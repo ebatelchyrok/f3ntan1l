@@ -442,6 +442,12 @@ constexpr size_t kMaxObjSymbols = 131072;
 constexpr size_t kMaxObjFileBytes = 32u * 1024u * 1024u;
 constexpr size_t kMaxImageBytes = 64u * 1024u * 1024u;
 
+// Sections the image never holds: debug records and linker directives.
+bool IsNotLoaded(const IMAGE_SECTION_HEADER &sec) noexcept {
+  return (sec.Characteristics &
+          (IMAGE_SCN_LNK_REMOVE | IMAGE_SCN_MEM_DISCARDABLE)) != 0;
+}
+
 bool ParseObjBytes(const uint8_t *data, size_t size, ParsedObj &out,
                    std::string &err) {
   out = {};
@@ -595,7 +601,10 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
       err = "section '" + sname + "' has a truncated relocation table";
       return AC::Truncated;
     }
-    for (uint16_t r = 0; r < sec.NumberOfRelocations; ++r) {
+    // Discardable sections (.debug$S/T from /Zi, .drectve) are never mapped
+    // or relocated, so their SECREL/SECTION fixups are not audited either.
+    for (uint16_t r = 0; !IsNotLoaded(sec) && r < sec.NumberOfRelocations;
+         ++r) {
       const auto *rel = reinterpret_cast<const IMAGE_RELOCATION *>(
           obj.data + sec.PointerToRelocations + r * sizeof(IMAGE_RELOCATION));
       uint32_t patch_size = 0;
@@ -1134,6 +1143,8 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
     return 1;
   };
   for (uint16_t i = 0; i < obj.nsec; ++i) {
+    if (IsNotLoaded(obj.secs[i]))
+      continue;
     size_t sz = obj.secs[i].SizeOfRawData;
     int g = group_of(i);
     if (g == 0) {
@@ -1200,7 +1211,7 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   };
 
   for (uint16_t i = 0; i < obj.nsec; ++i) {
-    if (obj.secs[i].SizeOfRawData == 0)
+    if (obj.secs[i].SizeOfRawData == 0 || IsNotLoaded(obj.secs[i]))
       continue;
     uint8_t *dst = group_base(i) + sec_offsets[i];
     if ((obj.secs[i].Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) != 0) {
@@ -1227,7 +1238,10 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   for (uint32_t i = 0; i < obj.nsym;) {
     const auto &s = obj.syms[i];
     std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
-    if (s.SectionNumber > 0 && s.SectionNumber <= obj.nsec) {
+    // Symbols of unmapped sections get no address: a loaded fixup aimed at
+    // one fails as unresolved instead of patching in a bogus pointer.
+    if (s.SectionNumber > 0 && s.SectionNumber <= obj.nsec &&
+        !IsNotLoaded(obj.secs[s.SectionNumber - 1])) {
       uintptr_t addr =
           sec_addr(static_cast<uint16_t>(s.SectionNumber - 1), s.Value);
       sym_addrs[i] = addr;
@@ -1292,7 +1306,7 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
 
   // Apply AMD64 relocations (audit already restricted the type set).
   for (uint16_t si = 0; si < obj.nsec; ++si) {
-    if (obj.secs[si].NumberOfRelocations == 0)
+    if (obj.secs[si].NumberOfRelocations == 0 || IsNotLoaded(obj.secs[si]))
       continue;
     if (obj.secs[si].PointerToRelocations +
             obj.secs[si].NumberOfRelocations * sizeof(IMAGE_RELOCATION) >
@@ -1700,6 +1714,7 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       return false;
     }
     mod->loaded = true;
+    PublishEnvRange(*mod);
     coff_modules_.push_back(std::move(mod));
     return true;
   }
@@ -1794,6 +1809,7 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
   // модуля (обе метки: зоны несут owner_token или module_id как fallback).
   MarkZoneOwnerUnloaded(mod.env.owner_token.load(std::memory_order_relaxed));
   MarkZoneOwnerUnloaded(mod.env.module_id);
+  RetractEnvRange(mod);
   FreeMappedImage(mod.image);
   mod.env.api.reset();
   mod.loaded = false;
@@ -1860,6 +1876,7 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   }
   slot.on_unload_called = false; // новое поколение — новый OnUnload
   slot.loaded = true;
+  PublishEnvRange(slot);
   // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
   slot.faulted = false;
   slot.fault_code = 0;
@@ -1946,17 +1963,41 @@ int ModuleManager::PollHotReload() {
   return changed;
 }
 
+void ModuleManager::PublishEnvRange(CoffModule &m) noexcept {
+  const auto base = reinterpret_cast<uintptr_t>(m.image.image_base);
+  if (!base || m.image.image_size == 0)
+    return;
+  RetractEnvRange(m);
+  for (auto &r : env_ranges_) {
+    if (r.base.load(std::memory_order_relaxed) != 0)
+      continue;
+    r.env.store(&m.env, std::memory_order_relaxed);
+    r.size.store(m.image.image_size, std::memory_order_relaxed);
+    r.base.store(base, std::memory_order_release);
+    return;
+  }
+}
+
+void ModuleManager::RetractEnvRange(const CoffModule &m) noexcept {
+  for (auto &r : env_ranges_)
+    if (r.env.load(std::memory_order_relaxed) == &m.env)
+      r.base.store(0, std::memory_order_release);
+}
+
 CoffEnvironment *ModuleManager::FindEnvByAddress(const void *addr) noexcept {
   if (!addr)
     return nullptr;
-  std::lock_guard<std::recursive_mutex> lock(mtx_);
-  auto p = static_cast<const uint8_t *>(addr);
-  for (auto &m : coff_modules_) {
-    if (!m->loaded || !m->image.image_base || m->image.image_size == 0)
+  // Lock-free (see env_ranges_): a module's range is retracted only after its
+  // owner drained, so no job of that module can be resolving here then.
+  const auto p = reinterpret_cast<uintptr_t>(addr);
+  for (auto &r : env_ranges_) {
+    const uintptr_t base = r.base.load(std::memory_order_acquire);
+    if (base == 0 || p < base)
       continue;
-    auto base = static_cast<const uint8_t *>(m->image.image_base);
-    if (p >= base && p < base + m->image.image_size)
-      return &m->env;
+    const size_t size = r.size.load(std::memory_order_relaxed);
+    CoffEnvironment *env = r.env.load(std::memory_order_relaxed);
+    if (p - base < size && r.base.load(std::memory_order_acquire) == base)
+      return env;
   }
   return nullptr;
 }

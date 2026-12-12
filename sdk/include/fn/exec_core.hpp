@@ -7,6 +7,7 @@
 #include "dota/units.hpp"
 #include "fn/crt.hpp"
 #include "fn/option_core.hpp"
+#include "fn/option_ops.hpp"  // fn::Tuple (unpacking in then/let)
 #include "fn/result_core.hpp"
 #include "fn/stop_token.hpp"
 
@@ -335,6 +336,15 @@ struct ValueSlot {
     void Emplace(Args&&... args) noexcept {
         Reset();
         ::new (static_cast<void*>(buf)) T(std::forward<Args>(args)...);
+        has = true;
+    }
+
+    // Builds T from make()'s prvalue in place: works for non-movable
+    // operation states (Connect results), which Emplace cannot forward.
+    template <typename Make>
+    void EmplaceFrom(Make&& make) noexcept {
+        Reset();
+        ::new (static_cast<void*>(buf)) T(static_cast<Make&&>(make)());
         has = true;
     }
 
@@ -1157,19 +1167,21 @@ struct FlattenLeft1 {
     using type = T;
 };
 
-template <typename... As, typename B>
-struct FlattenLeft1<Tuple<Tuple<As...>, B>> {
-    static_assert(sizeof...(As) < 8,
+// Peel the first element: Tuple<Tuple<As...>, Bs...> -> Tuple<As..., Bs...>.
+// After one peel the tuple has 3+ elements, so Bs must be a pack.
+template <typename... As, typename... Bs>
+struct FlattenLeft1<Tuple<Tuple<As...>, Bs...>> {
+    static_assert(sizeof...(As) + sizeof...(Bs) <= 8,
                   "fn::exec::WhenAll result needs a wider Tuple: extend "
                   "fn::Tuple before adding a 9th non-void arm");
-    using type = Tuple<As..., B>;
+    using type = Tuple<As..., Bs...>;
 };
 
 template <typename T>
 struct IsLeftNestedTuple : std::false_type {};
 
-template <typename... As, typename B>
-struct IsLeftNestedTuple<Tuple<Tuple<As...>, B>> : std::true_type {};
+template <typename... As, typename... Bs>
+struct IsLeftNestedTuple<Tuple<Tuple<As...>, Bs...>> : std::true_type {};
 
 // Fully-peeled result type: Tuple<Tuple<As...>, B> -> Tuple<As..., B>,
 // applied until flat. Anything else is already a final shape (void,
@@ -1179,22 +1191,25 @@ struct FlattenAllT {
     using type = T;
 };
 
-template <typename... As, typename B>
-struct FlattenAllT<Tuple<Tuple<As...>, B>> {
-    using type = typename FlattenAllT<Tuple<As..., B>>::type;
+template <typename... As, typename... Bs>
+struct FlattenAllT<Tuple<Tuple<As...>, Bs...>> {
+    using type = typename FlattenAllT<Tuple<As..., Bs...>>::type;
 };
 
 template <typename Tup>
 constexpr auto FlattenNested(Tup&& t) noexcept ->
     typename FlattenLeft1<std::decay_t<Tup>>::type {
     using Flat = typename FlattenLeft1<std::decay_t<Tup>>::type;
-    auto tail = std::move(t._1);
     return std::apply(
-        [moved = std::move(tail)](auto&&... as) mutable noexcept -> Flat {
-            return Flat{std::forward<decltype(as)>(as)...,
-                        std::move(moved)};
+        [](auto&& inner, auto&&... bs) noexcept -> Flat {
+            return std::apply(
+                [&](auto&&... as) noexcept -> Flat {
+                    return Flat{std::forward<decltype(as)>(as)...,
+                                std::forward<decltype(bs)>(bs)...};
+                },
+                std::move(inner).ToStdTuple());
         },
-        std::move(t._0).ToStdTuple());
+        std::move(t).ToStdTuple());
 }
 
 // Full left-nest peel: the raw fold nests once per non-void arm after the
@@ -1229,6 +1244,7 @@ inline double ExecNowSec() noexcept {
 } // namespace detail
 
 using detail::operator|;
+using detail::Overflow;  // public policy enum (EventBuffer, tests)
 
 // ==================== Public Sender Factories & Pipe Adaptors ====================
 inline constexpr detail::JustSender<void> Just() noexcept {
@@ -1646,6 +1662,12 @@ struct UponErrorReceiver {
     }
 };
 
+// Defined below the senders; declared here so Connect() can name them.
+template <typename Child, typename Fn, typename Rcvr>
+struct UponErrorOp;
+template <typename Child, typename Fn, typename Rcvr>
+struct UponStoppedOp;
+
 template <typename Child, typename Fn>
 struct UponErrorSender : SenderTag {
     using value_type = typename Child::value_type;
@@ -1960,7 +1982,7 @@ struct LetValueReceiver {
                 return state->fn(tmp);
             }
         }();
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
+        state->inner.EmplaceFrom([&]() noexcept { return std::move(next).Connect(state->rcvr); });
         state->inner.Ptr()->Start();
     }
 
@@ -1969,7 +1991,7 @@ struct LetValueReceiver {
         using FnT         = decltype(state->fn);
         using NextSenderT = typename LetNextSender<FnT, ChildVal>::type;
         NextSenderT next = state->fn();
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
+        state->inner.EmplaceFrom([&]() noexcept { return std::move(next).Connect(state->rcvr); });
         state->inner.Ptr()->Start();
     }
 
@@ -2051,7 +2073,7 @@ struct LetErrorReceiver {
                       "fn::exec::let_error function must accept the child "
                       "wire error type (sender<T, E>)");
         NextSenderT next = state->fn(e);
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
+        state->inner.EmplaceFrom([&]() noexcept { return std::move(next).Connect(state->rcvr); });
         state->inner.Ptr()->Start();
     }
 
@@ -2093,7 +2115,7 @@ struct LetStoppedReceiver {
         using FnT         = decltype(state->fn);
         using NextSenderT = typename LetNextSender<FnT, void>::type;
         NextSenderT next = state->fn();
-        state->inner.Emplace(std::move(next).Connect(state->rcvr));
+        state->inner.EmplaceFrom([&]() noexcept { return std::move(next).Connect(state->rcvr); });
         state->inner.Ptr()->Start();
     }
 };
@@ -2131,14 +2153,12 @@ struct LetErrorSender : SenderTag {
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(Child&& c, Fn&& f, Rcvr&& r) noexcept
+                : Op(static_cast<Child&&>(c), static_cast<Fn&&>(f),
+                     std::move(r), SeedEnv(r)) {}
+            Op(Child&& c, Fn&& f, Rcvr&& r, const Env& e) noexcept
+                : state{static_cast<Fn&&>(f), std::move(r), e},
+                  child_op(static_cast<Child&&>(c).Connect(
                       LetErrorReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -2165,14 +2185,12 @@ struct LetErrorSender : SenderTag {
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(const Child& c, const Fn& f, Rcvr&& r) noexcept
+                : Op(static_cast<const Child&>(c), static_cast<const Fn&>(f),
+                     std::move(r), SeedEnv(r)) {}
+            Op(const Child& c, const Fn& f, Rcvr&& r, const Env& e) noexcept
+                : state{static_cast<const Fn&>(f), std::move(r), e},
+                  child_op(static_cast<const Child&>(c).Connect(
                       LetErrorReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -2220,14 +2238,12 @@ struct LetStoppedSender : SenderTag {
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(Child&& c, Fn&& f, Rcvr&& r) noexcept
+                : Op(static_cast<Child&&>(c), static_cast<Fn&&>(f),
+                     std::move(r), SeedEnv(r)) {}
+            Op(Child&& c, Fn&& f, Rcvr&& r, const Env& e) noexcept
+                : state{static_cast<Fn&&>(f), std::move(r), e},
+                  child_op(static_cast<Child&&>(c).Connect(
                       LetStoppedReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -2254,14 +2270,12 @@ struct LetStoppedSender : SenderTag {
             // Env is seeded before the child Connect (round-2): the child
             // snapshots it in its own ctor.
             static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r) noexcept
-                : Op(std::forward<C>(c), std::forward<F>(f),
-                     std::forward<R>(r), SeedEnv(r)) {}
-            template <typename C, typename F, typename R>
-            Op(C&& c, F&& f, R&& r, const Env& e) noexcept
-                : state{std::forward<F>(f), std::forward<R>(r), e},
-                  child_op(std::forward<C>(c).Connect(
+            Op(const Child& c, const Fn& f, Rcvr&& r) noexcept
+                : Op(static_cast<const Child&>(c), static_cast<const Fn&>(f),
+                     std::move(r), SeedEnv(r)) {}
+            Op(const Child& c, const Fn& f, Rcvr&& r, const Env& e) noexcept
+                : state{static_cast<const Fn&>(f), std::move(r), e},
+                  child_op(static_cast<const Child&>(c).Connect(
                       LetStoppedReceiver<StateT, ChildVal>{&state})) {}
             Op(const Op&) = delete;
             Op& operator=(const Op&) = delete;
@@ -2617,13 +2631,16 @@ struct WithEnvOp {
         if (p.has_deadline) e.deadline_sec = p.deadline_sec;
         if (p.has_rel_deadline) {
             const double now = ExecNowSec();
-            e.deadline_sec = now >= 0.0 ? now + p.deadline_sec : -1.0;
+            // Clamp at 0: a past deadline early in the clock (now < |rel|)
+            // must read as expired, not as "no deadline" (< 0).
+            const double abs = now + p.deadline_sec;
+            e.deadline_sec = now >= 0.0 ? (abs > 0.0 ? abs : 0.0) : -1.0;
         }
         if (p.has_quantum) e.quantum = p.quantum;
         return e;
     }
 
-    template <typename C, typename P, typename R>
+    template <typename C, typename R>
     WithEnvOp(C&& c, const EnvPatch& p, R&& r) noexcept
         : WithEnvOp(std::forward<C>(c), p, std::forward<R>(r),
                     SeedEnv(r, p)) {}

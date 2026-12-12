@@ -20,7 +20,6 @@ namespace dota::gcmsg {
 struct CMsgGCBanStatusRequest {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCBanStatusRequest);
-  using Fields = proto::CMsgGCBanStatusRequest_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -29,7 +28,6 @@ struct CMsgGCBanStatusRequest {
 struct CMsgGCBanStatusResponse {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCBanStatusResponse);
-  using Fields = proto::CMsgGCBanStatusResponse_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -38,7 +36,6 @@ struct CMsgGCBanStatusResponse {
 struct CMsgGCMatchDetailsRequest {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCMatchDetailsRequest);
-  using Fields = proto::CMsgGCMatchDetailsRequest_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -47,7 +44,6 @@ struct CMsgGCMatchDetailsRequest {
 struct CMsgGCMatchDetailsResponse {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCMatchDetailsResponse);
-  using Fields = proto::CMsgGCMatchDetailsResponse_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -56,7 +52,6 @@ struct CMsgGCMatchDetailsResponse {
 struct CMsgLeaverDetected {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCLeaverDetected);
-  using Fields = proto::CMsgLeaverDetected_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -65,7 +60,6 @@ struct CMsgLeaverDetected {
 struct CMsgLeaverDetectedResponse {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCLeaverDetectedResponse);
-  using Fields = proto::CMsgLeaverDetectedResponse_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -74,7 +68,6 @@ struct CMsgLeaverDetectedResponse {
 struct CMsgSpectateFriendGame {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCSpectateFriendGame);
-  using Fields = proto::CMsgSpectateFriendGame_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -83,7 +76,6 @@ struct CMsgSpectateFriendGame {
 struct CMsgStartFindingMatch {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCStartFindingMatch);
-  using Fields = proto::CMsgStartFindingMatch_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.
@@ -92,7 +84,6 @@ struct CMsgStartFindingMatch {
 struct CMsgStopFindingMatch {
   static constexpr uint32_t kMsgId =
       static_cast<uint32_t>(schema_enum::server::EDOTAGCMsg::k_EMsgGCStopFindingMatch);
-  using Fields = proto::CMsgStopFindingMatch_fields;
   template <size_t kReqSize, size_t kRespSize>
   using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;
   // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.

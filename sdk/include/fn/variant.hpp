@@ -259,6 +259,15 @@ class Variant {
         ::new (storage_) T(std::forward<Args>(args)...);
     }
 
+    template <size_t I>
+    struct IndexTag {};
+
+    template <size_t I, typename... Args>
+    explicit Variant(IndexTag<I>, Args&&... args) noexcept
+        : index_(I) {
+        ::new (storage_) detail_variant::TypeAt<I, Ts...>(std::forward<Args>(args)...);
+    }
+
 public:
     using FirstT = detail_variant::TypeAt<0, Ts...>;
 
@@ -294,6 +303,14 @@ public:
     requires (detail_variant::TypeCount<T, Ts...>() == 1 && std::is_constructible_v<T, Args&&...>)
     static Variant Make(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         return Variant(InPlaceTag<T>{}, std::forward<Args>(args)...);
+    }
+
+    // By alternative index: the only way to pick an arm when Ts repeat
+    // (Variant<int, int>).
+    template <size_t I, typename... Args>
+    requires (I < sizeof...(Ts))
+    static Variant MakeAt(Args&&... args) noexcept {
+        return Variant(IndexTag<I>{}, std::forward<Args>(args)...);
     }
 
     ~Variant() requires (std::is_trivially_destructible_v<Ts> && ...) = default;
