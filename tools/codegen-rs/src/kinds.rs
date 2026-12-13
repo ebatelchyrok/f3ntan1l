@@ -950,9 +950,9 @@ mod tests {
         );
         // Row contract: `{0xHASHu, SpecialValueKind::Kind},` lines, strictly
         // ascending by hash between the header tail and TRAILER: the
-        // body starts after header() + HEADER_TAIL (enum + table open),
+        // body starts after head (header() + HEADER_TAIL, enum + table open),
         // not after header() alone (SAM-132/K0 split HEADER in two).
-        let body = &out[head.len() + HEADER_TAIL.len()..out.len() - TRAILER.len()];
+        let body = &out[head.len()..out.len() - TRAILER.len()];
         let mut hashes: Vec<u32> = Vec::new();
         for line in body.lines() {
             let line = line.trim();
