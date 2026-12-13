@@ -17,7 +17,6 @@
 #include <utility>
 
 namespace fn::exec {
-<<<<<<< HEAD
 // Bulk/WhenAll senders live in detail like the rest of the machinery: the
 // factories below name them as detail::, and every unqualified helper here
 // (Env, WireErrorOrExec, SenderTag, ...) is a detail member (exec_core.hpp).
@@ -30,9 +29,6 @@ template <typename S1, typename S2>
 struct WhenAllSender;
 template <typename... Ss>
 struct WhenAnySenderN;
-=======
-namespace detail {
->>>>>>> origin/dev
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
@@ -2074,18 +2070,6 @@ static_assert(std::is_same_v<
                   ExecError>,
               "let_error output wire is the recovery sender's E");
 
-<<<<<<< HEAD
-// Terminal receiver for StartDetached: drops the result, then releases the
-// quota box. Namespace scope, not function-local: MSVC rejects member
-// templates in local classes (C2951); every other toolchain accepts both,
-// so this changes nothing for them.
-template <typename ValueT>
-struct StartDetachedDrop {
-    void* ctx = nullptr;
-    void (*release)(void* ctx) noexcept = nullptr;
-    detail::Env env{};
-    const detail::Env& GetEnv() const noexcept { return env; }
-=======
 namespace detail {
 template <typename ValueT>
 struct DetachedDrop {
@@ -2093,7 +2077,6 @@ struct DetachedDrop {
     void (*release)(void* ctx) noexcept = nullptr;
     Env env{};
     const Env& GetEnv() const noexcept { return env; }
->>>>>>> origin/dev
     template <typename U>
     requires (!std::is_void_v<ValueT>)
     void SetValue(U&&) noexcept { release(ctx); }
@@ -2102,8 +2085,6 @@ struct DetachedDrop {
     void SetError(Err) noexcept { release(ctx); }
     void SetStopped() noexcept { release(ctx); }
 };
-<<<<<<< HEAD
-=======
 template <typename SenderT>
 struct DetachedBlock {
     using ValueT = typename SenderT::value_type;
@@ -2131,7 +2112,6 @@ struct DetachedBlock {
     }
 };
 } // namespace detail
->>>>>>> origin/dev
 
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
@@ -2140,40 +2120,7 @@ template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     using SenderT = std::remove_cvref_t<Sender>;
-<<<<<<< HEAD
-    using ValueT  = typename SenderT::value_type;
-    // Carries Env (owner stamped by StartDetached) so schedulers route via
-    // EnqueueVia; 0 falls back to the module token there.
-    using Drop = StartDetachedDrop<ValueT>;
-    using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
-    struct Block {
-        std::atomic<uint32_t> refs{2};  // launcher + terminal signal
-        size_t                bytes = 0;
-        size_t                align = 0;
-        uint8_t               kind  = 0;
-        OpT                   op;
-        // Non-template ctor: Block lives in a function template but is
-        // itself a local class, and MSVC rejects member templates in
-        // local classes (C2951). Sender is the enclosing template's
-        // parameter, so no member template is needed.
-        Block(Sender&& src, void* self, detail::Env e, size_t b, size_t a,
-              uint8_t k) noexcept
-            : bytes(b), align(a), kind(k),
-              op(std::forward<Sender>(src).Connect(Drop{self, &Release, e})) {}
-        static void Release(void* ctx) noexcept {
-            auto* blk = static_cast<Block*>(ctx);
-            if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
-                const size_t  bytes = blk->bytes;
-                const size_t  align = blk->align;
-                const uint8_t kind  = blk->kind;
-                blk->~Block();
-                detail::ExecFree(blk, bytes, align, kind);
-            }
-        }
-    };
-=======
     using Block   = detail::DetachedBlock<SenderT>;
->>>>>>> origin/dev
     detail::Env env{};
     env.owner = owner;
     uint8_t kind = 0;

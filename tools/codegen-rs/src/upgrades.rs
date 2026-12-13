@@ -274,13 +274,8 @@ mod tests {
     }
 
     fn ability_values() -> OrderedMap {
-<<<<<<< HEAD
-        let binding = finger_values();
-        let ab = match binding.get("lion_finger_of_death") {
-=======
         let fv = finger_values();
         let ab = match fv.get("lion_finger_of_death") {
->>>>>>> origin/dev
             Some(Kv::Table(t)) => t,
             _ => panic!("fixture ability missing"),
         };
@@ -352,10 +347,6 @@ mod tests {
             },
             _ => panic!("fixture"),
         };
-        let av = match av.get("AbilityValues") {
-            Some(Kv::Table(t)) => t,
-            _ => panic!("fixture"),
-        };
         assert!(parse_special_upgrade(av.get("x").unwrap()).is_none());
         let amb = kv::parse(
             "\"a\" {\"AbilityValues\" {\"x\" {\"value\" \"100\" \
@@ -366,10 +357,6 @@ mod tests {
                 Some(Kv::Table(v)) => v,
                 _ => panic!("fixture AbilityValues"),
             },
-            _ => panic!("fixture"),
-        };
-        let av = match av.get("AbilityValues") {
-            Some(Kv::Table(t)) => t,
             _ => panic!("fixture"),
         };
         assert!(parse_special_upgrade(av.get("x").unwrap()).is_none());
