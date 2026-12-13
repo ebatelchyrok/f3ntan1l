@@ -173,6 +173,30 @@ int main() {
     hub.Cancel(&t);  // already fired: no-op
     CHECK(hub.Pending() == 0u);
   }
+  // SAM-112 fix: rewound game clock (MockReset/new match) runs behind the
+  // hub — the forward-only ns wheel cannot serve such deadlines, so the
+  // waiter takes the legacy per-tick poll instead of stranding a node.
+  {
+    fn::TimerHub hub;
+    hub.PumpGameNs(300000000000ULL);  // earlier suite pumped at t=300s
+    CHECK(!hub.ClockRewound(300000000000ULL));  // equal: still wheelable
+    CHECK(!hub.ClockRewound(300000000001ULL));
+    CHECK(hub.ClockRewound(104220000000ULL));  // rewound to t=104.22s
+    CHECK(hub.ClockRewound(0ULL));
+  }
+  // SAM-112 fix: unload reset primitive — Jobs_CancelByOwner evicts the
+  // queued pump dispatch while pump_armed_ stays true; OnUnload disarms so
+  // the next wait re-arms the pump instead of hanging.
+  {
+    fn::TimerHub hub;
+    CHECK(!hub.pump_armed());
+    hub.ArmPump();
+    CHECK(hub.pump_armed());
+    hub.DisarmPump();  // what central OnUnload does after CancelByOwner
+    CHECK(!hub.pump_armed());
+    hub.ArmPump();  // next wait re-arms
+    CHECK(hub.pump_armed());
+  }
   if (failures == 0) std::printf("timer_wheel: all passed\n");
   return failures == 0 ? 0 : 1;
 }

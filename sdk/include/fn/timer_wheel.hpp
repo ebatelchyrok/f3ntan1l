@@ -252,6 +252,13 @@ struct TimerHub {
   uint32_t Pending() const noexcept {
     return ticks.Pending() + nanos.Pending();
   }
+  // True when a fresh ns reading runs behind the hub clock (game clock
+  // rewound: tests MockReset, new match). The ns wheel only moves forward,
+  // so a deadline stamped from the rewound clock would strand; the caller
+  // falls back to a per-tick poll for that wait instead of arming a node.
+  bool ClockRewound(uint64_t now_ns) const noexcept {
+    return now_ns < game_ns_now;
+  }
   void Cancel(TimerNode* n) noexcept {
     ticks.Cancel(n);
     nanos.Cancel(n);

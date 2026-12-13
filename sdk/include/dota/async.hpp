@@ -32,6 +32,14 @@ inline float CurrentPing() noexcept {
                : 0.0f;
 }
 
+// Fresh game-clock reading in ns for wheel deadlines (SAM-112 fix): stamped
+// at arm time, never from hub_->game_ns_now (the hub only moves on pump runs,
+// so its clock goes stale before the first run or across a clock rewind).
+inline uint64_t GameNowNs() noexcept {
+    return static_cast<uint64_t>(static_cast<double>(CurrentGameTime()) *
+                                 1000000000.0);
+}
+
 // ---- Timer-wheel pump (SAM-112): one GameTick dispatch per tick serves all
 // armed WaitTicks/WaitSeconds/WaitUntil-deadline nodes. The pump advances
 // both hub scales (tick count + game-clock ns) and re-arms itself while the
@@ -692,8 +700,18 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
             // scale: stamps are caller units, the pump advances the scale
             // from CurrentGameTime each tick.
             hub_ = &::fn::DefaultTimerHub();
+            const uint64_t now_ns = detail_async::GameNowNs();
+            if (hub_->ClockRewound(now_ns)) {
+                // Game clock rewound behind the hub (MockReset/new match):
+                // the forward-only ns wheel cannot serve this deadline —
+                // legacy per-tick poll (same expiry as before the wheel).
+                hub_ = nullptr;
+                deadline_ = detail_async::CurrentGameTime() + seconds;
+                fn::exec::GameTick().Enqueue(&DispatchLegacy, this);
+                return;
+            }
             const uint64_t at =
-                hub_->game_ns_now +
+                now_ns +
                 static_cast<uint64_t>(static_cast<double>(seconds) *
                                       1000000000.0);
             if (!hub_->nanos.Schedule(&node_, at, this, &OnFire)) {
@@ -821,11 +839,20 @@ struct WaitUntil : fn::exec::detail::SenderTag {
             // The predicate still needs its per-tick poll, but the deadline
             // rides the ns scale (same game-clock expiry as before).
             hub_ = &::fn::DefaultTimerHub();
-            const uint64_t at =
-                hub_->game_ns_now +
-                static_cast<uint64_t>(static_cast<double>(timeout) *
-                                      1000000000.0);
-            if (!hub_->nanos.Schedule(&node_, at, this, &OnFire)) {
+            const uint64_t now_ns = detail_async::GameNowNs();
+            if (hub_->ClockRewound(now_ns)) {
+                // Game clock rewound behind the hub (MockReset/new match):
+                // the forward-only ns wheel cannot serve this deadline —
+                // the predicate poll below observes the legacy timeout.
+                hub_ = nullptr;  // quota-exhausted path shape, same poll
+                deadline_ = detail_async::CurrentGameTime() + timeout;
+            } else if (!hub_->nanos.Schedule(
+                           &node_,
+                           now_ns +
+                               static_cast<uint64_t>(
+                                   static_cast<double>(timeout) *
+                                   1000000000.0),
+                           this, &OnFire)) {
                 hub_ = nullptr;  // quota-exhausted: the predicate poll
                                  // below still observes the legacy timeout.
                 deadline_ = detail_async::CurrentGameTime() + timeout;
