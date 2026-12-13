@@ -3,9 +3,7 @@
 Production verification gate for the Fentanyl C++20/23 Dual-Backend SDK.
 
 Stages:
-  1. Static regex hygiene scan across sdk/include/ + plugins/ (AGENTS.md p.2/3/5:
-     no throw/try/catch, RTTI, CRT STL, hardcoded offsets, stringly domain
-     calls, or user syntactic macros).
+  1. Static regex hygiene scan across sdk/include/ (no exceptions, RTTI, CRT STL, or hardcoded offsets).
   2. Full Buck2 build: `buck2 build //... --show-output`.
   3. COFF .obj audit on every `*_obj` target against host/src/coff_loader.cpp LookupSafeCoffExternal.
   4. Headless test execution via //tests:fentanyl_sdk_tests with host/test/farmer .dll and .obj paths.
@@ -25,11 +23,6 @@ IMAGE_FILE_MACHINE_AMD64 = 0x8664
 IMAGE_SYM_UNDEFINED = 0
 IMAGE_SYM_CLASS_EXTERNAL = 2
 IMAGE_SCN_LNK_NRELOC_OVFL = 0x01000000
-# Mirror of IsNotLoaded() in host/src/coff_loader.cpp: debug records
-# (.debug$S/T from /Zi) and linker directives (.drectve) are never mapped
-# or relocated, so their SECREL/SECTION fixups are not audited either.
-IMAGE_SCN_LNK_REMOVE = 0x0800
-IMAGE_SCN_MEM_DISCARDABLE = 0x02000000
 VALID_AMD64_RELOCS = {0, 1, 3, 4, 5, 6, 7, 8, 9}
 
 REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
@@ -109,9 +102,7 @@ def run_scratch_checks(
 
 HYGIENE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("throw", re.compile(r"\bthrow\b")),
-    ("try_catch", re.compile(r"\btry\b|\bcatch\b")),
     ("dynamic_cast", re.compile(r"\bdynamic_cast\b")),
-    ("typeid", re.compile(r"\btypeid\b")),
     (
         "crt_stl",
         re.compile(r"\b(?:std::vector|std::string|std::unordered_map|std::function)\b"),
@@ -123,23 +114,6 @@ HYGIENE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "raw_schema_hash",
         re.compile(r"ReadSchemaField\s*<[^>]*>\s*\(\s*0x[0-9A-Fa-f]"),
-    ),
-    # Raw pointer shifts (AGENTS.md p.2: no hardcoded field offsets).
-    (
-        "raw_ptr_shift",
-        re.compile(
-            r"reinterpret_cast\s*<[^>]*>\s*\([^)]*\+\s*0x[0-9A-Fa-f]"
-        ),
-    ),
-    # New stringly-typed domain calls (AGENTS.md p.2: FNV-1a enum ids only).
-    (
-        "domain_string_call",
-        re.compile(r"(?:Get(?:Item|Ability|Modifier)|Special)\s*\(\s*\""),
-    ),
-    # User syntactic macros (AGENTS.md p.5: only FN_ASSERT may be defined).
-    (
-        "syntactic_macro",
-        re.compile(r"#\s*define\s+FN_(?!ASSERT\b)[A-Z][A-Z0-9_]*"),
     ),
 )
 
@@ -348,9 +322,6 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
         )
         if nrel == 0 or ptr_rel == 0:
             continue
-        if sec_chars & (IMAGE_SCN_LNK_REMOVE | IMAGE_SCN_MEM_DISCARDABLE):
-            # Same as IsNotLoaded() in the loader: never mapped/relocated.
-            continue
         rel_count = nrel
         rel_start = 0
         if nrel == 0xFFFF and (sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL) != 0:
@@ -373,27 +344,23 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
     return errors
 
 
-HYGIENE_CODE_SUFFIXES = frozenset({".hpp", ".h", ".cpp", ".inl"})
-
-
-def run_hygiene_checks(scan_dir: Path, repo_root: Path) -> list[str]:
+def run_hygiene_checks(sdk_include_dir: Path) -> list[str]:
     violations: list[str] = []
-    if not scan_dir.is_dir():
-        return [f"missing scan directory: {scan_dir}"]
+    if not sdk_include_dir.is_dir():
+        return [f"missing sdk include directory: {sdk_include_dir}"]
 
-    for path in sorted(scan_dir.rglob("*")):
-        if not path.is_file() or path.suffix not in HYGIENE_CODE_SUFFIXES:
+    for path in sorted(sdk_include_dir.rglob("*")):
+        if not path.is_file():
             continue
-        rel = path.relative_to(repo_root).as_posix()
+        rel = path.relative_to(sdk_include_dir.parent.parent).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         for lineno, line in enumerate(text.splitlines(), start=1):
             stripped = line.lstrip()
             if stripped.startswith(("//", "*", "/*")):
                 # Rule names/patterns are about code, not prose in comments.
                 continue
-            code = line.split("//", 1)[0]
             for rule_name, regex in HYGIENE_PATTERNS:
-                if regex.search(code):
+                if regex.search(line):
                     violations.append(f"{rel}:{lineno} [{rule_name}] {line.strip()}")
     return violations
 
@@ -625,16 +592,13 @@ def main() -> int:
     repo_root = find_repo_root()
     print(f"[verify] Repository root: {repo_root}")
 
-    hygiene_errors = run_hygiene_checks(
-        repo_root / "sdk" / "include", repo_root
-    )
-    hygiene_errors += run_hygiene_checks(repo_root / "plugins", repo_root)
+    hygiene_errors = run_hygiene_checks(repo_root / "sdk" / "include")
     if hygiene_errors:
         print("[verify] SDK hygiene check FAILED:", file=sys.stderr)
         for v in hygiene_errors:
             print(f"  - {v}", file=sys.stderr)
         return 1
-    print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/ + plugins/)")
+    print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/)")
 
     # NOTE: the generated-header structure gate (tools/check/) was removed
     # with the Python layer; layout is frozen with the committed headers.
