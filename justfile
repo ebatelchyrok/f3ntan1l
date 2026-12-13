@@ -164,6 +164,38 @@ bench-pool *args="":
     Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
     exit 0
 
+# SAM-124: bench InRadius 300 (scalar/SSE2/verb/grid).
+# Full: just bench-query; smoke: just bench-query --quick.
+# Goal <= 2 us per call; a miss is an honest table in bench/query_baseline.json.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-query *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 missing"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:query_bench --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck gave no path" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:query_bench') --host-dll (Output '//host:fentanyl_host') `
+        --out bench/query_baseline.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/query_baseline.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/query_baseline.json Ð±ÐµÐ· scenarios"; exit 1 }
+    Write-Host "ok bench-query: JSON valid" -ForegroundColor Green
+    exit 0
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Дымовой: just stress-pool --rounds 5.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]

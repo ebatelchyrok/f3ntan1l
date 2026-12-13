@@ -25,12 +25,13 @@ DOTA_COFF_PREPROCESSOR_FLAGS = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
 DOTA_BASE_COMPILER_FLAGS = [
     "/std:c++20",
     "/utf-8",
-    # C1041 под -j: все cl.exe делят vc140.pdb по умолчанию; /FS
-    # сериализует запись в PDB (совет из текста самой ошибки).
-    "/FS",
 ]
 
 DOTA_DLL_COMPILER_FLAGS = DOTA_BASE_COMPILER_FLAGS + [
+    # C1041 под -j: все cl.exe делят vc140.pdb по умолчанию; /FS
+    # сериализует запись в PDB (совет из текста самой ошибки).
+    # Только DLL/хост: COFF-правило пишет свой PDB через /Fd (см. ниже).
+    "/FS",
     "/O2",
     "/Z7",
     "/EHsc",

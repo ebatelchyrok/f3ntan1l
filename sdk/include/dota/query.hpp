@@ -9,6 +9,7 @@
 #include "dota/world_objects.hpp"
 #include "fn/frame_arena.hpp"
 #include <cmath>
+#include <span>
 
 namespace dota {
 
@@ -43,7 +44,7 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   bool fuse_ok_ = true;
 
   // Where() that keeps fusion: records the FilterSpec projection, but only if
-  // the chain was still fusable before this call (Where() itself clears it).
+  // the chain was still fusable before this call (plain Where() clears it).
   template <typename Pred, typename Apply>
   UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
     const bool was = fuse_ok_;
@@ -52,6 +53,29 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
     if (was)
       apply(spec_);
     return *this;
+  }
+
+  // Fused snapshot path (SAM-124): one pass over SoA columns via
+  // dota::simd::SnapshotFilterRows (host verb AVX2/SSE2, else grid, else SSE2).
+  // Valid only for fully fused chains — check Fused() first; a broken chain
+  // (plain Where/Push-mix/empty-by-construction) returns 0, never partial.
+  bool Fused() const noexcept { return fuse_ok_; }
+  const FilterSpec &Spec() const noexcept { return spec_; }
+
+  size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows,
+                            size_t cap,
+                            const SpatialGrid *grid = nullptr) const noexcept {
+    if (!fuse_ok_ || out_rows == nullptr || cap == 0)
+      return 0;
+    return simd::SnapshotFilterRows(view, spec_, out_rows, cap, grid);
+  }
+
+  // Same fused pass, result as tick-bound indices into the caller's buffer.
+  fn::FrameSpan<uint32_t>
+  FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
+                 const SpatialGrid *grid = nullptr) const noexcept {
+    const size_t n = FilterSnapshotRows(snap.cols, out.data(), out.size(), grid);
+    return fn::FrameSpan<uint32_t>(out.data(), n, snap.tick);
   }
 
   template <typename ScoreFn>
@@ -105,6 +129,7 @@ public:
         [my_team](FilterSpec &s) noexcept {
           s.team_mode = FilterSpec::kTeamNotEqual;
           s.team = static_cast<uint8_t>(my_team);
+          s.exclude_none_team = true; // scalar also drops TeamNum::None
         });
   }
 
@@ -158,19 +183,24 @@ public:
   UnitStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
     if (!center_ent) {
       count_ = 0;
+      fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
     }
     return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
   UnitStream &ExcludeIllusions() noexcept {
-    return Where([](const TUnit &u) {
-      if constexpr (requires { u.IsIllusion(); }) {
-        return !u.IsIllusion();
-      } else {
-        return true;
-      }
-    });
+    return WhereTracked(
+        [](const TUnit &u) {
+          if constexpr (requires { u.IsIllusion(); }) {
+            return !u.IsIllusion();
+          } else {
+            return true;
+          }
+        },
+        [](FilterSpec &s) noexcept {
+          s.forbidden_flags |= SoAEntityView::kFlagIllusion;
+        });
   }
 
   UnitStream &Exclude(CEntity other) noexcept {
@@ -178,11 +208,19 @@ public:
   }
 
   UnitStream &Alive() noexcept {
-    return Where([](const TUnit &u) { return u.IsAlive(); });
+    return WhereTracked(
+        [](const TUnit &u) { return u.IsAlive(); },
+        [](FilterSpec &s) noexcept {
+          s.required_flags |= SoAEntityView::kFlagAlive;
+        });
   }
 
   UnitStream &NotDormant() noexcept {
-    return Where([](const TUnit &u) { return !u.IsDormant(); });
+    return WhereTracked(
+        [](const TUnit &u) { return !u.IsDormant(); },
+        [](FilterSpec &s) noexcept {
+          s.forbidden_flags |= SoAEntityView::kFlagDormant;
+        });
   }
 
   UnitStream &VisibleToEnemies() noexcept {
@@ -282,6 +320,7 @@ public:
   }
 
   template <typename Pred> UnitStream &Where(Pred &&pred) noexcept {
+    fuse_ok_ = false; // ad-hoc predicate has no FilterSpec projection
     size_t write_idx = 0;
     for (size_t i = 0; i < count_; ++i) {
       if (pred(items_[i]))

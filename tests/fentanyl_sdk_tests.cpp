@@ -3542,6 +3542,133 @@ bool RunSuite6(const HostBindings &host,
     CHECK(dota::simd::CountInRadius2D(soa, center, Distance{-10.0f}) == 0u);
   }
 
+  // 4. SAM-124 fused FilterSpec: FilterRows == Scalar бит-в-бит на 10^4
+  // случайных наборах (порядок возрастающий), верб хоста == скаляру,
+  // сетка == перебору (границы ячеек 512, радиусы больше ячейки).
+  {
+    struct Qrng {
+      uint64_t s = 0x123456789ABCDEFULL;
+      uint64_t Next() noexcept {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        return s;
+      }
+    } qrng;
+    constexpr float kRadii[] = {0.0f,  50.0f,  511.0f, 512.0f,
+                                513.0f, 600.0f, 1500.0f, 5000.0f,
+                                20000.0f, -10.0f};
+    for (int iter = 0; iter < 10000; ++iter) {
+      const size_t n = 1 + qrng.Next() % 40;
+      std::array<dota::Vec3, 40> pos{};
+      std::array<uint8_t, 40> teams{};
+      std::array<uint32_t, 40> flags{};
+      std::array<dota::Handle, 40> handles{};
+      for (size_t i = 0; i < n; ++i) {
+        // Каждая 5-я точка — ровно на границе ячейки (кратно 512).
+        const float gx = (qrng.Next() % 5 == 0)
+                             ? static_cast<float>(qrng.Next() % 7) * 512.0f -
+                                   1024.0f
+                             : static_cast<float>(qrng.Next() % 4000) -
+                                   2000.0f;
+        const float gy = (qrng.Next() % 5 == 0)
+                             ? static_cast<float>(qrng.Next() % 7) * 512.0f -
+                                   1024.0f
+                             : static_cast<float>(qrng.Next() % 4000) -
+                                   2000.0f;
+        pos[i] = dota::Vec3{gx, gy, 0.0f};
+        const uint8_t tm[] = {0, 2, 3, 4};
+        teams[i] = tm[qrng.Next() % 4];
+        uint32_t fl = 0;
+        if (qrng.Next() % 2)
+          fl |= dota::SoAEntityView::kFlagAlive;
+        if (qrng.Next() % 3 == 0)
+          fl |= dota::SoAEntityView::kFlagDormant;
+        if (qrng.Next() % 4 == 0)
+          fl |= dota::SoAEntityView::kFlagIllusion;
+        flags[i] = fl;
+        handles[i].raw = 0x1000u + i + 1u;
+      }
+      dota::SoAEntityView v{};
+      v.handles = handles.data();
+      v.positions = pos.data();
+      v.teams = teams.data();
+      v.flags = flags.data();
+      v.count = n;
+      dota::FilterSpec spec{};
+      spec.has_radius = true;
+      spec.center_x = (qrng.Next() % 9 == 0)
+                          ? std::numeric_limits<float>::quiet_NaN()
+                          : static_cast<float>(qrng.Next() % 4000) - 2000.0f;
+      spec.center_y = static_cast<float>(qrng.Next() % 4000) - 2000.0f;
+      spec.radius = kRadii[qrng.Next() % 10];
+      const int tmode = qrng.Next() % 4;
+      if (tmode == 1) {
+        spec.team_mode = dota::FilterSpec::kTeamEqual;
+        spec.team = 2;
+      } else if (tmode == 2) {
+        spec.team_mode = dota::FilterSpec::kTeamNotEqual;
+        spec.team = 2;
+        spec.exclude_none_team = (qrng.Next() % 2 == 0);
+      }
+      if (qrng.Next() % 2) {
+        spec.required_flags = dota::SoAEntityView::kFlagAlive;
+        spec.forbidden_flags = dota::SoAEntityView::kFlagDormant |
+                               dota::SoAEntityView::kFlagIllusion;
+      }
+      // Полный cap + усечённый: согласие проверяем и на усечении.
+      const size_t cap = (iter % 7 == 0) ? n / 2 : n;
+      std::array<uint32_t, 40> o_scalar{}, o_sse2{}, o_verb{};
+      const size_t n_scalar =
+          dota::simd::FilterRowsScalar(v, spec, o_scalar.data(), cap);
+      const size_t n_sse2 =
+          dota::simd::FilterRows(v, spec, o_sse2.data(), cap);
+      CHECK(n_sse2 == n_scalar);
+      for (size_t i = 0; i < n_scalar; ++i) {
+        CHECK(o_sse2[i] == o_scalar[i]);
+        if (i > 0)
+          CHECK(o_sse2[i] > o_sse2[i - 1]);
+      }
+      if (api->Snapshot_FilterUnits != nullptr) {
+        const size_t n_verb =
+            api->Snapshot_FilterUnits(&v, &spec, o_verb.data(), cap);
+        CHECK(n_verb == n_scalar);
+        for (size_t i = 0; i < n_scalar; ++i)
+          CHECK(o_verb[i] == o_scalar[i]);
+      }
+      // Сетка против перебора по тому же радиусу (валидный радиус).
+      if (spec.radius >= 0.0f && spec.radius == spec.radius &&
+          spec.center_x == spec.center_x) {
+        dota::SpatialGrid grid;
+        std::vector<uint32_t> heads, next(n);
+        {
+          const auto bounds = dota::SpatialGrid::Measure(v);
+          heads.assign(bounds.cells, 0u);
+          CHECK(grid.Build(v, heads, next));
+        }
+        std::vector<uint32_t> grid_rows;
+        grid_rows.reserve(n);
+        grid.ForEachRowInRadius(
+            dota::Vec3{spec.center_x, spec.center_y, 0.0f}, spec.radius,
+            [&](uint32_t r) {
+              grid_rows.push_back(r);
+              return true;
+            });
+        std::vector<uint32_t> brute;
+        const float r2 = spec.radius * spec.radius;
+        for (uint32_t i = 0; i < n; ++i) {
+          const float dx = pos[i].x - spec.center_x;
+          const float dy = pos[i].y - spec.center_y;
+          if (dx * dx + dy * dy <= r2)
+            brute.push_back(i);
+        }
+        CHECK(grid_rows.size() == brute.size());
+        for (size_t i = 0; i < brute.size(); ++i)
+          CHECK(grid_rows[i] == brute[i]);
+      }
+    }
+  }
+
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6] PASSED\n");
   return true;

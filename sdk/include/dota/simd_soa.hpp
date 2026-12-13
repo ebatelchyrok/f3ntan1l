@@ -41,6 +41,10 @@ constexpr bool TeamMatchesRow(const uint8_t *teams, size_t i,
     if (teams == nullptr)
         return false;
     const uint8_t t = teams[i];
+    if (spec.team_mode == FilterSpec::kTeamNotEqual &&
+        spec.exclude_none_team &&
+        t == static_cast<uint8_t>(Enum::TeamNum::None))
+        return false;
     return spec.team_mode == FilterSpec::kTeamEqual ? (t == spec.team)
                                                    : (t != spec.team);
 }

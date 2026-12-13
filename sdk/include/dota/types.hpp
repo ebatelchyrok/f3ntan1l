@@ -1514,6 +1514,9 @@ struct FilterSpec {
   float radius = 0.0f;
   uint8_t team_mode = kTeamAny;
   uint8_t team = 0;
+  // SAM-124: EnemiesOf скалярно отбрасывает и TeamNum::None, а голый
+  // kTeamNotEqual — нет; флаг держит fused-путь бит-в-бит со скаляром.
+  bool exclude_none_team = false;
   uint32_t required_flags = 0u;
   uint32_t forbidden_flags = 0u;
 };

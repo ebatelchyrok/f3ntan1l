@@ -12,6 +12,7 @@
 
 #include "fn/math.hpp"
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -264,6 +265,22 @@ struct f32x8 {
   }
   bool any() const noexcept { return movemask() != 0; }
   bool all() const noexcept { return movemask() == 0xFF; }
+
+  // Same API as the AVX2 branch (bitwise reinterpret as u32 lanes);
+  // the container differs (__m256i needs __AVX2__) but round-trips.
+  using bits_t = std::array<uint32_t, 8>;
+  bits_t bits() const noexcept {
+    bits_t b{};
+    for (size_t i = 0; i < 8; ++i)
+      b[i] = std::bit_cast<uint32_t>(v[i]);
+    return b;
+  }
+  static f32x8 from_bits(bits_t b) noexcept {
+    f32x8 r;
+    for (size_t i = 0; i < 8; ++i)
+      r.v[i] = std::bit_cast<float>(b[i]);
+    return r;
+  }
 };
 
 #endif // __AVX2__
