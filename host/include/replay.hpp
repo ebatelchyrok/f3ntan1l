@@ -1380,6 +1380,406 @@ inline bool DecodeGameEx(detail::Reader &r, ReplayGameEx &e) {
   }
   return r.ok;
 }
+// Декод одного чанка (payload без u32 len-префикса). Общая для
+// DecodeFile и проигрывателя (ReplayApplyChunk): один код — один
+// контракт, расхождений толкований формата быть не может.
+inline bool DecodeTickPayload(const uint8_t *payload, size_t len,
+                              ReplayTick &t, uint32_t tick_idx,
+                              size_t have, std::string &err) {
+  detail::Reader r(payload, len);
+  t.tick_no = r.U32();
+  t.game_time = r.F32();
+  t.dota_time = r.F32();
+  t.game_state = r.I32();
+  t.is_daytime = r.U8();
+  t.game_paused = r.U8();
+  t.input_captured = r.U8();
+  (void)r.U8(); // pad
+  t.time_of_day = r.F32();
+  t.local_hero = r.U64();
+  t.local_player_id = r.I32();
+  t.next_handle_seq = r.U64();
+  for (float &v : t.glyph_cd)
+    v = r.F32();
+  for (float &v : t.scan_cd)
+    v = r.F32();
+  for (int32_t &v : t.scan_charges)
+    v = r.I32();
+  t.cursor_screen[0] = r.F32();
+  t.cursor_screen[1] = r.F32();
+  r.F32x3(t.cursor_world);
+  t.under_cursor = r.U64();
+  t.down_vk = 0;
+  for (int m = 0; m < 3; ++m) {
+    const uint32_t count = r.U32();
+    if (!r.ok)
+      break;
+    if (count > 64) {
+      err = "tick " + std::to_string(t.tick_no) + ": input map too large";
+      return false;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+      const uint32_t vk = r.U32();
+      const uint8_t v = r.U8();
+      if (m == 0 && i == 0 && v != 0)
+        t.down_vk = vk;
+    }
+  }
+  r.F32x3(t.cam_pos);
+  r.F32x3(t.cam_angles);
+  t.cam_distance = r.F32();
+  t.cam_fov = r.F32();
+  // §4: юниты.
+  uint32_t nu = 0;
+  if (!GetCount(r, nu))
+    return false;
+  t.units.resize(nu);
+  for (uint32_t i = 0; i < nu && r.ok; ++i)
+    DecodeUnit(r, t.units[i]);
+  // §5: действия.
+  uint32_t na = 0;
+  if (!GetCount(r, na))
+    return false;
+  t.actions.resize(na);
+  for (uint32_t i = 0; i < na && r.ok; ++i)
+    DecodeAction(r, t.actions[i]);
+  // §6: баффы.
+  uint32_t nb = 0;
+  if (!GetCount(r, nb))
+    return false;
+  t.buffs.resize(nb);
+  for (uint32_t i = 0; i < nb && r.ok; ++i)
+    DecodeBuff(r, t.buffs[i]);
+  // §7: schema-поля.
+  uint32_t ns = 0;
+  if (!GetCount(r, ns))
+    return false;
+  t.schema_fields.resize(ns);
+  for (uint32_t i = 0; i < ns && r.ok; ++i) {
+    t.schema_fields[i].target = r.U64();
+    t.schema_fields[i].key = r.U32();
+    if (!GetBytes(r, t.schema_fields[i].bytes))
+      break;
+  }
+  // §8: массивы мира.
+  const auto get_tree = [&r](ReplayTree &e) {
+    e.id = r.U64();
+    e.tree_id = r.U32();
+    r.F32x3(e.pos);
+    e.is_alive = r.U8();
+    e.is_temp = r.U8();
+  };
+  uint32_t n = 0;
+  if (!GetCount(r, n))
+    return false;
+  t.trees.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    get_tree(t.trees[i]);
+  if (!GetCount(r, n))
+    return false;
+  t.runes.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.runes[i].id = r.U64();
+    t.runes[i].type = r.I32();
+    r.F32x3(t.runes[i].pos);
+    t.runes[i].spawn_time = r.F32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.phys_items.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.phys_items[i].id = r.U64();
+    t.phys_items[i].item = r.U64();
+    t.phys_items[i].item_hash = r.U32();
+    r.F32x3(t.phys_items[i].pos);
+    t.phys_items[i].spawn_time = r.F32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.thinkers.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.thinkers[i].id = r.U64();
+    t.thinkers[i].caster = r.U64();
+    t.thinkers[i].ability = r.U64();
+    t.thinkers[i].modifier_hash = r.U32();
+    r.F32x3(t.thinkers[i].pos);
+    t.thinkers[i].radius = r.F32();
+    t.thinkers[i].create_time = r.F32();
+    t.thinkers[i].expire_time = r.F32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.wards.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.wards[i].id = r.U64();
+    t.wards[i].owner = r.U64();
+    t.wards[i].team = r.U8();
+    r.F32x3(t.wards[i].pos);
+    t.wards[i].is_sentry = r.U8();
+    t.wards[i].vision_range = r.F32();
+    t.wards[i].spawn_time = r.F32();
+    t.wards[i].expire_time = r.F32();
+  }
+  const auto get_track = [&r](ReplayTrackProj &e) {
+    e.source = r.U64();
+    e.target = r.U64();
+    e.ability = r.U64();
+    r.F32x3(e.pos);
+    r.F32x3(e.target_pos);
+    e.speed = r.F32();
+    e.dodgeable = r.U8();
+    e.is_attack = r.U8();
+    e.handle_id = r.U32();
+  };
+  if (!GetCount(r, n))
+    return false;
+  t.track_projs.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    get_track(t.track_projs[i]);
+  if (!GetCount(r, n))
+    return false;
+  t.linear_projs.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.linear_projs[i].source = r.U64();
+    t.linear_projs[i].ability = r.U64();
+    r.F32x3(t.linear_projs[i].origin);
+    r.F32x3(t.linear_projs[i].velocity);
+    t.linear_projs[i].max_dist = r.F32();
+    t.linear_projs[i].max_speed = r.F32();
+    t.linear_projs[i].fow_radius = r.F32();
+    t.linear_projs[i].handle_id = r.U32();
+  }
+  const auto get_attack = [&r](ReplayAttack &e) {
+    e.source = r.U64();
+    e.target = r.U64();
+    r.F32x3(e.source_pos);
+    r.F32x3(e.target_pos);
+    e.start_time = r.F32();
+    e.attack_point = r.F32();
+    e.impact_time = r.F32();
+    e.damage = r.F32();
+    e.is_ranged = r.U8();
+    e.is_crit = r.U8();
+  };
+  if (!GetCount(r, n))
+    return false;
+  t.attacks.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    get_attack(t.attacks[i]);
+  if (!GetCount(r, n))
+    return false;
+  t.pending_track.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    get_track(t.pending_track[i]);
+  if (!GetCount(r, n))
+    return false;
+  t.pending_attack.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    get_attack(t.pending_attack[i]);
+  // §8: карты.
+  if (!GetCount(r, n))
+    return false;
+  t.economies.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    DecodeEconomy(r, t.economies[i]);
+  if (!GetCount(r, n))
+    return false;
+  t.identities.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.identities[i].player_id = r.I32();
+    t.identities[i].team = r.U8();
+    t.identities[i].name_hash = r.U32();
+    t.identities[i].xuid = r.U64();
+    t.identities[i].userid = r.I32();
+    t.identities[i].is_bot = r.U8();
+    t.identities[i].is_hltv = r.U8();
+    t.identities[i].has_identity = r.U8();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.team_stats.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.team_stats[i].team = r.U8();
+    t.team_stats[i].entity = r.U64();
+    t.team_stats[i].valid = r.U8();
+    t.team_stats[i].read_mask = r.U8();
+    t.team_stats[i].score = r.I32();
+    t.team_stats[i].hero_kills = r.I32();
+    t.team_stats[i].tower_kills = r.I32();
+    t.team_stats[i].barracks_kills = r.I32();
+    t.team_stats[i].name_hash = r.U32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.quickbuy.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.quickbuy[i].player_id = r.I32();
+    uint32_t m = 0;
+    if (!GetCount(r, m))
+      break;
+    t.quickbuy[i].items.resize(m);
+    for (uint32_t j = 0; j < m; ++j)
+      t.quickbuy[i].items[j] = r.U32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.item_costs.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.item_costs[i].hash = r.U32();
+    t.item_costs[i].cost = r.I32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.item_stock.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.item_stock[i].hash = r.U32();
+    for (int32_t &v : t.item_stock[i].stock)
+      v = r.I32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.cvar_floats.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.cvar_floats[i].hash = r.U32();
+    t.cvar_floats[i].value = r.F32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.cvar_ints.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.cvar_ints[i].hash = r.U32();
+    t.cvar_ints[i].value = r.I32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.cvar_strs.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.cvar_strs[i].hash = r.U32();
+    if (!GetStr(r, t.cvar_strs[i].value))
+      break;
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.panels.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.panels[i].hash = r.U32();
+    t.panels[i].rect[0] = r.F32();
+    t.panels[i].rect[1] = r.F32();
+    t.panels[i].rect[2] = r.F32();
+    t.panels[i].rect[3] = r.F32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.panel_visible.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.panel_visible[i].hash = r.U32();
+    t.panel_visible[i].visible = r.U8();
+  }
+  // §9: события тика.
+  if (!GetCount(r, n))
+    return false;
+  t.chat.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    DecodeChat(r, t.chat[i]);
+  if (!GetCount(r, n))
+    return false;
+  t.overhead.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.overhead[i].unit = r.U64();
+    t.overhead[i].alert = r.U32();
+    t.overhead[i].value = r.I32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.text_ev.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.text_ev[i].codepoint = r.U32();
+    t.text_ev[i].vk = r.U16();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.game_ev.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.game_ev[i].name = r.U32();
+    t.game_ev[i].entity = r.U64();
+    t.game_ev[i].n = r.I32();
+    t.game_ev[i].f = r.F32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.gameex.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i)
+    DecodeGameEx(r, t.gameex[i]);
+  if (!GetCount(r, n))
+    return false;
+  t.gestures.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.gestures[i].unit = r.U64();
+    t.gestures[i].activity = r.I32();
+    t.gestures[i].rate = r.F32();
+  }
+  if (!GetU64Vec(r, t.spawned) || !GetU64Vec(r, t.dying))
+    return false;
+  // §10: Рошан + tps + camps.
+  t.roshan.is_alive = r.U8();
+  t.roshan.hp = r.F32();
+  r.F32x3(t.roshan.pos);
+  t.roshan.loc = r.U8();
+  t.roshan.respawn_min = r.F32();
+  t.roshan.respawn_max = r.F32();
+  if (!GetCount(r, n))
+    return false;
+  t.tps.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.tps[i].hero = r.U64();
+    r.F32x3(t.tps[i].start_pos);
+    r.F32x3(t.tps[i].end_pos);
+    t.tps[i].color[0] = r.U8();
+    t.tps[i].color[1] = r.U8();
+    t.tps[i].color[2] = r.U8();
+    t.tps[i].color[3] = r.U8();
+    t.tps[i].end_time = r.F32();
+  }
+  if (!GetCount(r, n))
+    return false;
+  t.camps.resize(n);
+  for (uint32_t i = 0; i < n && r.ok; ++i) {
+    t.camps[i].id = r.U32();
+    t.camps[i].tier = r.U8();
+    r.F32x3(t.camps[i].pos);
+    t.camps[i].stacked = r.U8();
+  }
+  const uint32_t order_count = r.U32();
+  if (!r.ok || order_count > 4096) {
+    err = "tick " + std::to_string(t.tick_no) + ": bad order count";
+    return false;
+  }
+  t.orders.reserve(order_count);
+  for (uint32_t i = 0; i < order_count; ++i) {
+    ReplayOrder e;
+    e.order = r.U32();
+    e.issuer = r.U64();
+    e.target_unit = r.U64();
+    r.F32x3(e.target_pos);
+    e.ability = r.U64();
+    e.queue = r.U8();
+    e.show_effects = r.U8();
+    e.execute_fast = r.U8();
+    e.is_from_script = r.U8();
+    r.F32x3(e.vector_direction);
+    e.int_param = r.I32();
+    t.orders.push_back(e);
+  }
+  t.render_delta = r.U64();
+  if (!r.ok) {
+    err = "truncated at tick " + std::to_string(t.tick_no) + " (need " +
+          std::to_string(len) + " bytes, have " +
+          std::to_string(have) + ")";
+    return false;
+  }
+  SortReplayTick(t);
+  return true;
+}
 // Чтение файла; false + текст причины (без крэша на битых данных).
 inline bool DecodeFile(const std::vector<uint8_t> &bytes, ReplayFile &out,
                        std::string &err) {
@@ -1436,399 +1836,10 @@ inline bool DecodeFile(const std::vector<uint8_t> &bytes, ReplayFile &out,
             std::to_string(bytes.size() - off) + ")";
       return false;
     }
-    Reader r(bytes.data() + off, len);
     ReplayTick t;
-    t.tick_no = r.U32();
-    t.game_time = r.F32();
-    t.dota_time = r.F32();
-    t.game_state = r.I32();
-    t.is_daytime = r.U8();
-    t.game_paused = r.U8();
-    t.input_captured = r.U8();
-    (void)r.U8(); // pad
-    t.time_of_day = r.F32();
-    t.local_hero = r.U64();
-    t.local_player_id = r.I32();
-    t.next_handle_seq = r.U64();
-    for (float &v : t.glyph_cd)
-      v = r.F32();
-    for (float &v : t.scan_cd)
-      v = r.F32();
-    for (int32_t &v : t.scan_charges)
-      v = r.I32();
-    t.cursor_screen[0] = r.F32();
-    t.cursor_screen[1] = r.F32();
-    r.F32x3(t.cursor_world);
-    t.under_cursor = r.U64();
-    t.down_vk = 0;
-    for (int m = 0; m < 3; ++m) {
-      const uint32_t count = r.U32();
-      if (!r.ok)
-        break;
-      if (count > 64) {
-        err = "tick " + std::to_string(t.tick_no) + ": input map too large";
-        return false;
-      }
-      for (uint32_t i = 0; i < count; ++i) {
-        const uint32_t vk = r.U32();
-        const uint8_t v = r.U8();
-        if (m == 0 && i == 0 && v != 0)
-          t.down_vk = vk;
-      }
-    }
-    r.F32x3(t.cam_pos);
-    r.F32x3(t.cam_angles);
-    t.cam_distance = r.F32();
-    t.cam_fov = r.F32();
-    // §4: юниты.
-    uint32_t nu = 0;
-    if (!GetCount(r, nu))
+    if (!DecodeTickPayload(bytes.data() + off, len, t, tick_idx,
+                           bytes.size() - off, err))
       return false;
-    t.units.resize(nu);
-    for (uint32_t i = 0; i < nu && r.ok; ++i)
-      DecodeUnit(r, t.units[i]);
-    // §5: действия.
-    uint32_t na = 0;
-    if (!GetCount(r, na))
-      return false;
-    t.actions.resize(na);
-    for (uint32_t i = 0; i < na && r.ok; ++i)
-      DecodeAction(r, t.actions[i]);
-    // §6: баффы.
-    uint32_t nb = 0;
-    if (!GetCount(r, nb))
-      return false;
-    t.buffs.resize(nb);
-    for (uint32_t i = 0; i < nb && r.ok; ++i)
-      DecodeBuff(r, t.buffs[i]);
-    // §7: schema-поля.
-    uint32_t ns = 0;
-    if (!GetCount(r, ns))
-      return false;
-    t.schema_fields.resize(ns);
-    for (uint32_t i = 0; i < ns && r.ok; ++i) {
-      t.schema_fields[i].target = r.U64();
-      t.schema_fields[i].key = r.U32();
-      if (!GetBytes(r, t.schema_fields[i].bytes))
-        break;
-    }
-    // §8: массивы мира.
-    const auto get_tree = [&r](ReplayTree &e) {
-      e.id = r.U64();
-      e.tree_id = r.U32();
-      r.F32x3(e.pos);
-      e.is_alive = r.U8();
-      e.is_temp = r.U8();
-    };
-    uint32_t n = 0;
-    if (!GetCount(r, n))
-      return false;
-    t.trees.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      get_tree(t.trees[i]);
-    if (!GetCount(r, n))
-      return false;
-    t.runes.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.runes[i].id = r.U64();
-      t.runes[i].type = r.I32();
-      r.F32x3(t.runes[i].pos);
-      t.runes[i].spawn_time = r.F32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.phys_items.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.phys_items[i].id = r.U64();
-      t.phys_items[i].item = r.U64();
-      t.phys_items[i].item_hash = r.U32();
-      r.F32x3(t.phys_items[i].pos);
-      t.phys_items[i].spawn_time = r.F32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.thinkers.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.thinkers[i].id = r.U64();
-      t.thinkers[i].caster = r.U64();
-      t.thinkers[i].ability = r.U64();
-      t.thinkers[i].modifier_hash = r.U32();
-      r.F32x3(t.thinkers[i].pos);
-      t.thinkers[i].radius = r.F32();
-      t.thinkers[i].create_time = r.F32();
-      t.thinkers[i].expire_time = r.F32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.wards.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.wards[i].id = r.U64();
-      t.wards[i].owner = r.U64();
-      t.wards[i].team = r.U8();
-      r.F32x3(t.wards[i].pos);
-      t.wards[i].is_sentry = r.U8();
-      t.wards[i].vision_range = r.F32();
-      t.wards[i].spawn_time = r.F32();
-      t.wards[i].expire_time = r.F32();
-    }
-    const auto get_track = [&r](ReplayTrackProj &e) {
-      e.source = r.U64();
-      e.target = r.U64();
-      e.ability = r.U64();
-      r.F32x3(e.pos);
-      r.F32x3(e.target_pos);
-      e.speed = r.F32();
-      e.dodgeable = r.U8();
-      e.is_attack = r.U8();
-      e.handle_id = r.U32();
-    };
-    if (!GetCount(r, n))
-      return false;
-    t.track_projs.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      get_track(t.track_projs[i]);
-    if (!GetCount(r, n))
-      return false;
-    t.linear_projs.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.linear_projs[i].source = r.U64();
-      t.linear_projs[i].ability = r.U64();
-      r.F32x3(t.linear_projs[i].origin);
-      r.F32x3(t.linear_projs[i].velocity);
-      t.linear_projs[i].max_dist = r.F32();
-      t.linear_projs[i].max_speed = r.F32();
-      t.linear_projs[i].fow_radius = r.F32();
-      t.linear_projs[i].handle_id = r.U32();
-    }
-    const auto get_attack = [&r](ReplayAttack &e) {
-      e.source = r.U64();
-      e.target = r.U64();
-      r.F32x3(e.source_pos);
-      r.F32x3(e.target_pos);
-      e.start_time = r.F32();
-      e.attack_point = r.F32();
-      e.impact_time = r.F32();
-      e.damage = r.F32();
-      e.is_ranged = r.U8();
-      e.is_crit = r.U8();
-    };
-    if (!GetCount(r, n))
-      return false;
-    t.attacks.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      get_attack(t.attacks[i]);
-    if (!GetCount(r, n))
-      return false;
-    t.pending_track.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      get_track(t.pending_track[i]);
-    if (!GetCount(r, n))
-      return false;
-    t.pending_attack.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      get_attack(t.pending_attack[i]);
-    // §8: карты.
-    if (!GetCount(r, n))
-      return false;
-    t.economies.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      DecodeEconomy(r, t.economies[i]);
-    if (!GetCount(r, n))
-      return false;
-    t.identities.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.identities[i].player_id = r.I32();
-      t.identities[i].team = r.U8();
-      t.identities[i].name_hash = r.U32();
-      t.identities[i].xuid = r.U64();
-      t.identities[i].userid = r.I32();
-      t.identities[i].is_bot = r.U8();
-      t.identities[i].is_hltv = r.U8();
-      t.identities[i].has_identity = r.U8();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.team_stats.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.team_stats[i].team = r.U8();
-      t.team_stats[i].entity = r.U64();
-      t.team_stats[i].valid = r.U8();
-      t.team_stats[i].read_mask = r.U8();
-      t.team_stats[i].score = r.I32();
-      t.team_stats[i].hero_kills = r.I32();
-      t.team_stats[i].tower_kills = r.I32();
-      t.team_stats[i].barracks_kills = r.I32();
-      t.team_stats[i].name_hash = r.U32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.quickbuy.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.quickbuy[i].player_id = r.I32();
-      uint32_t m = 0;
-      if (!GetCount(r, m))
-        break;
-      t.quickbuy[i].items.resize(m);
-      for (uint32_t j = 0; j < m; ++j)
-        t.quickbuy[i].items[j] = r.U32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.item_costs.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.item_costs[i].hash = r.U32();
-      t.item_costs[i].cost = r.I32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.item_stock.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.item_stock[i].hash = r.U32();
-      for (int32_t &v : t.item_stock[i].stock)
-        v = r.I32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.cvar_floats.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.cvar_floats[i].hash = r.U32();
-      t.cvar_floats[i].value = r.F32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.cvar_ints.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.cvar_ints[i].hash = r.U32();
-      t.cvar_ints[i].value = r.I32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.cvar_strs.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.cvar_strs[i].hash = r.U32();
-      if (!GetStr(r, t.cvar_strs[i].value))
-        break;
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.panels.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.panels[i].hash = r.U32();
-      t.panels[i].rect[0] = r.F32();
-      t.panels[i].rect[1] = r.F32();
-      t.panels[i].rect[2] = r.F32();
-      t.panels[i].rect[3] = r.F32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.panel_visible.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.panel_visible[i].hash = r.U32();
-      t.panel_visible[i].visible = r.U8();
-    }
-    // §9: события тика.
-    if (!GetCount(r, n))
-      return false;
-    t.chat.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      DecodeChat(r, t.chat[i]);
-    if (!GetCount(r, n))
-      return false;
-    t.overhead.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.overhead[i].unit = r.U64();
-      t.overhead[i].alert = r.U32();
-      t.overhead[i].value = r.I32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.text_ev.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.text_ev[i].codepoint = r.U32();
-      t.text_ev[i].vk = r.U16();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.game_ev.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.game_ev[i].name = r.U32();
-      t.game_ev[i].entity = r.U64();
-      t.game_ev[i].n = r.I32();
-      t.game_ev[i].f = r.F32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.gameex.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i)
-      DecodeGameEx(r, t.gameex[i]);
-    if (!GetCount(r, n))
-      return false;
-    t.gestures.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.gestures[i].unit = r.U64();
-      t.gestures[i].activity = r.I32();
-      t.gestures[i].rate = r.F32();
-    }
-    if (!GetU64Vec(r, t.spawned) || !GetU64Vec(r, t.dying))
-      return false;
-    // §10: Рошан + tps + camps.
-    t.roshan.is_alive = r.U8();
-    t.roshan.hp = r.F32();
-    r.F32x3(t.roshan.pos);
-    t.roshan.loc = r.U8();
-    t.roshan.respawn_min = r.F32();
-    t.roshan.respawn_max = r.F32();
-    if (!GetCount(r, n))
-      return false;
-    t.tps.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.tps[i].hero = r.U64();
-      r.F32x3(t.tps[i].start_pos);
-      r.F32x3(t.tps[i].end_pos);
-      t.tps[i].color[0] = r.U8();
-      t.tps[i].color[1] = r.U8();
-      t.tps[i].color[2] = r.U8();
-      t.tps[i].color[3] = r.U8();
-      t.tps[i].end_time = r.F32();
-    }
-    if (!GetCount(r, n))
-      return false;
-    t.camps.resize(n);
-    for (uint32_t i = 0; i < n && r.ok; ++i) {
-      t.camps[i].id = r.U32();
-      t.camps[i].tier = r.U8();
-      r.F32x3(t.camps[i].pos);
-      t.camps[i].stacked = r.U8();
-    }
-    const uint32_t order_count = r.U32();
-    if (!r.ok || order_count > 4096) {
-      err = "tick " + std::to_string(t.tick_no) + ": bad order count";
-      return false;
-    }
-    t.orders.reserve(order_count);
-    for (uint32_t i = 0; i < order_count; ++i) {
-      ReplayOrder e;
-      e.order = r.U32();
-      e.issuer = r.U64();
-      e.target_unit = r.U64();
-      r.F32x3(e.target_pos);
-      e.ability = r.U64();
-      e.queue = r.U8();
-      e.show_effects = r.U8();
-      e.execute_fast = r.U8();
-      e.is_from_script = r.U8();
-      r.F32x3(e.vector_direction);
-      e.int_param = r.I32();
-      t.orders.push_back(e);
-    }
-    t.render_delta = r.U64();
-    if (!r.ok) {
-      err = "truncated at tick " + std::to_string(t.tick_no) + " (need " +
-            std::to_string(len) + " bytes, have " +
-            std::to_string(bytes.size() - off) + ")";
-      return false;
-    }
-    SortReplayTick(t);
     out.ticks.push_back(std::move(t));
     off += len;
   }

@@ -66,36 +66,15 @@ void Recorder::NoteTickBoundary(const ReplayTick &meta) {
       return;
     if (have_pending_ && pending_.tick_no != meta.tick_no)
       SealPendingLocked();
-    pending_.orders.insert(pending_.orders.end(), meta.orders.begin(),
-                           meta.orders.end());
-    ReplayTick sealed = pending_;
-    sealed.tick_no = meta.tick_no;
-    sealed.game_time = meta.game_time;
-    sealed.dota_time = meta.dota_time;
-    sealed.game_state = meta.game_state;
-    sealed.is_daytime = meta.is_daytime;
-    sealed.game_paused = meta.game_paused;
-    sealed.input_captured = meta.input_captured;
-    sealed.time_of_day = meta.time_of_day;
-    sealed.local_hero = meta.local_hero;
-    sealed.local_player_id = meta.local_player_id;
-    sealed.next_handle_seq = meta.next_handle_seq;
-    std::memcpy(sealed.glyph_cd, meta.glyph_cd, sizeof(sealed.glyph_cd));
-    std::memcpy(sealed.scan_cd, meta.scan_cd, sizeof(sealed.scan_cd));
-    std::memcpy(sealed.scan_charges, meta.scan_charges,
-                sizeof(sealed.scan_charges));
-    std::memcpy(sealed.cursor_screen, meta.cursor_screen,
-                sizeof(sealed.cursor_screen));
-    std::memcpy(sealed.cursor_world, meta.cursor_world,
-                sizeof(sealed.cursor_world));
-    sealed.under_cursor = meta.under_cursor;
-    sealed.down_vk = meta.down_vk;
-    std::memcpy(sealed.cam_pos, meta.cam_pos, sizeof(sealed.cam_pos));
-    std::memcpy(sealed.cam_angles, meta.cam_angles, sizeof(sealed.cam_angles));
-    sealed.cam_distance = meta.cam_distance;
-    sealed.cam_fov = meta.cam_fov;
-    sealed.render_delta = meta.render_delta;
-    SortOrders(sealed.orders);
+    // SAM-123 R11: meta — полный снимок §1–§11 от ReplayOnTickEnd; pending_
+    // держит только ордера, поданные через NoteOrder в этом тике. Копируем
+    // снимок целиком (§4–§10 терять нельзя), ордера сливаем из обоих мест.
+    ReplayTick sealed = meta;
+    sealed.orders.insert(sealed.orders.end(), pending_.orders.begin(),
+                         pending_.orders.end());
+    // Канонический порядок всех секций: байт-стабильность при любом числе
+    // воркеров (см. SortReplayTick в replay.hpp).
+    SortReplayTick(sealed);
     have_pending_ = false;
     pending_ = ReplayTick{};
     chunk = EncodeChunk(sealed);
