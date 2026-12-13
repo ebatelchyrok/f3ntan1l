@@ -571,7 +571,7 @@ pub fn render_talents(
             .entry(hname.clone())
             .or_insert_with(|| ident::sanitize_ident(cls));
     }
-    let mut hnames = hero_class_engine_names(inp.canonical_heroes, inp.extra_heroes.clone());
+    let mut hnames = hero_class_engine_names(inp.canonical_heroes, &inp.extra_heroes);
     hnames.sort();
     hnames.dedup();
     let sp_map = &inp.abilities.special_str_to_enum;
@@ -587,7 +587,7 @@ pub fn render_talents(
         if let Some(b) = block {
             for slot in 10..=17u32 {
                 match b.get_str(&format!("Ability{slot}")) {
-                    Some(ab) if !ab.is_empty() && ab != "generic_hidden" => talents.push(ab),
+                    Some(ab) if !ab.is_empty() && ab != "generic_hidden" => talents.push(ab.to_string()),
                     _ => {}
                 }
             }
