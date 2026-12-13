@@ -5,7 +5,9 @@
 #include "dota/generated/schema_enums_server.gen.hpp"
 #include "dota/monitors.hpp"
 #include "dota/player_economy.hpp"
+#include "dota/simd_soa.hpp"
 #include "dota/world_objects.hpp"
+#include "fn/frame_arena.hpp"
 #include <cmath>
 
 namespace dota {
@@ -34,6 +36,23 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   std::array<TUnit, MaxCap> items_{};
   size_t count_ = 0;
   bool overflowed_ = false;
+  // SAM-124 fused snapshot path: fusable filters (InRadius, Enemies/Allies,
+  // Alive, NotDormant, ExcludeIllusions) record into spec_; any other Where()
+  // clears fuse_ok_. FilterSnapshotRows()/FilterSnapshot() run one fused pass.
+  FilterSpec spec_{};
+  bool fuse_ok_ = true;
+
+  // Where() that keeps fusion: records the FilterSpec projection, but only if
+  // the chain was still fusable before this call (Where() itself clears it).
+  template <typename Pred, typename Apply>
+  UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
+    const bool was = fuse_ok_;
+    Where(std::forward<Pred>(pred));
+    fuse_ok_ = was;
+    if (was)
+      apply(spec_);
+    return *this;
+  }
 
   template <typename ScoreFn>
   nx::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
@@ -75,22 +94,33 @@ public:
     auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
       count_ = 0;
+      fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
     }
-    return Where([my_team](const TUnit &u) {
-      auto t = u.Team();
-      return t != my_team && t != Enum::TeamNum::None;
-    });
+    return WhereTracked(
+        [my_team](const TUnit &u) {
+          auto t = u.Team();
+          return t != my_team && t != Enum::TeamNum::None;
+        },
+        [my_team](FilterSpec &s) noexcept {
+          s.team_mode = FilterSpec::kTeamNotEqual;
+          s.team = static_cast<uint8_t>(my_team);
+        });
   }
 
   UnitStream &AlliesOf(CEntity me) noexcept {
     auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
       count_ = 0;
+      fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
     }
-    return Where(
-        [my_team](const TUnit &u) { return u.Team() == my_team; });
+    return WhereTracked(
+        [my_team](const TUnit &u) { return u.Team() == my_team; },
+        [my_team](FilterSpec &s) noexcept {
+          s.team_mode = FilterSpec::kTeamEqual;
+          s.team = static_cast<uint8_t>(my_team);
+        });
   }
 
   inline UnitStream &Enemies() noexcept;
@@ -99,12 +129,26 @@ public:
   UnitStream &InRadius(Vector center, float radius) noexcept {
     if (radius < 0.0f) {
       count_ = 0;
+      // Negative radius fails ValidateSpec too, so the fused rerun is also 0.
+      if (fuse_ok_) {
+        spec_.has_radius = true;
+        spec_.center_x = center.x;
+        spec_.center_y = center.y;
+        spec_.radius = radius;
+      }
       return *this;
     }
     float r2 = radius * radius;
-    return Where([center, r2](const TUnit &u) {
-      return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
-    });
+    return WhereTracked(
+        [center, r2](const TUnit &u) {
+          return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
+        },
+        [center, radius](FilterSpec &s) noexcept {
+          s.has_radius = true;
+          s.center_x = center.x;
+          s.center_y = center.y;
+          s.radius = radius;
+        });
   }
 
   UnitStream &InRadius(Vector center, Distance radius) noexcept {
