@@ -1,4 +1,5 @@
 #include <dota/coff_caps.hpp>
+#include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
@@ -3549,6 +3550,322 @@ bool RunSuite6(const HostBindings &host,
     CHECK(dota::simd::CountInRadius2D(soa, center, Distance{-10.0f}) == 0u);
   }
 
+  // 4. SAM-124 fused FilterSpec: FilterRows == Scalar бит-в-бит на 10^4
+  // случайных наборах (порядок возрастающий), верб хоста == скаляру,
+  // сетка == перебору (границы ячеек 512, радиусы больше ячейки).
+  {
+    struct Qrng {
+      uint64_t s = 0x123456789ABCDEFULL;
+      uint64_t Next() noexcept {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        return s;
+      }
+    } qrng;
+    constexpr float kRadii[] = {0.0f,  50.0f,  511.0f, 512.0f,
+                                513.0f, 600.0f, 1500.0f, 5000.0f,
+                                20000.0f, -10.0f};
+    for (int iter = 0; iter < 10000; ++iter) {
+      const size_t n = 1 + qrng.Next() % 40;
+      std::array<dota::Vec3, 40> pos{};
+      std::array<uint8_t, 40> teams{};
+      std::array<uint32_t, 40> flags{};
+      std::array<dota::Handle, 40> handles{};
+      for (size_t i = 0; i < n; ++i) {
+        // Каждая 5-я точка — ровно на границе ячейки (кратно 512).
+        const float gx = (qrng.Next() % 5 == 0)
+                             ? static_cast<float>(qrng.Next() % 7) * 512.0f -
+                                   1024.0f
+                             : static_cast<float>(qrng.Next() % 4000) -
+                                   2000.0f;
+        const float gy = (qrng.Next() % 5 == 0)
+                             ? static_cast<float>(qrng.Next() % 7) * 512.0f -
+                                   1024.0f
+                             : static_cast<float>(qrng.Next() % 4000) -
+                                   2000.0f;
+        pos[i] = dota::Vec3{gx, gy, 0.0f};
+        const uint8_t tm[] = {0, 2, 3, 4};
+        teams[i] = tm[qrng.Next() % 4];
+        uint32_t fl = 0;
+        if (qrng.Next() % 2)
+          fl |= dota::SoAEntityView::kFlagAlive;
+        if (qrng.Next() % 3 == 0)
+          fl |= dota::SoAEntityView::kFlagDormant;
+        if (qrng.Next() % 4 == 0)
+          fl |= dota::SoAEntityView::kFlagIllusion;
+        flags[i] = fl;
+        handles[i].raw = 0x1000u + i + 1u;
+      }
+      dota::SoAEntityView v{};
+      v.handles = handles.data();
+      v.positions = pos.data();
+      v.teams = teams.data();
+      v.flags = flags.data();
+      v.count = n;
+      dota::FilterSpec spec{};
+      spec.has_radius = true;
+      spec.center_x = (qrng.Next() % 9 == 0)
+                          ? std::numeric_limits<float>::quiet_NaN()
+                          : static_cast<float>(qrng.Next() % 4000) - 2000.0f;
+      spec.center_y = static_cast<float>(qrng.Next() % 4000) - 2000.0f;
+      spec.radius = kRadii[qrng.Next() % 10];
+      const int tmode = qrng.Next() % 4;
+      if (tmode == 1) {
+        spec.team_mode = dota::FilterSpec::kTeamEqual;
+        spec.team = 2;
+      } else if (tmode == 2) {
+        spec.team_mode = dota::FilterSpec::kTeamNotEqual;
+        spec.team = 2;
+        spec.exclude_none_team = (qrng.Next() % 2 == 0);
+      }
+      if (qrng.Next() % 2) {
+        spec.required_flags = dota::SoAEntityView::kFlagAlive;
+        spec.forbidden_flags = dota::SoAEntityView::kFlagDormant |
+                               dota::SoAEntityView::kFlagIllusion;
+      }
+      // Полный cap + усечённый: согласие проверяем и на усечении.
+      const size_t cap = (iter % 7 == 0) ? n / 2 : n;
+      std::array<uint32_t, 40> o_scalar{}, o_sse2{}, o_verb{};
+      const size_t n_scalar =
+          dota::simd::FilterRowsScalar(v, spec, o_scalar.data(), cap);
+      const size_t n_sse2 =
+          dota::simd::FilterRows(v, spec, o_sse2.data(), cap);
+      CHECK(n_sse2 == n_scalar);
+      for (size_t i = 0; i < n_scalar; ++i) {
+        CHECK(o_sse2[i] == o_scalar[i]);
+        if (i > 0)
+          CHECK(o_sse2[i] > o_sse2[i - 1]);
+      }
+      if (api->Snapshot_FilterUnits != nullptr) {
+        const size_t n_verb =
+            api->Snapshot_FilterUnits(&v, &spec, o_verb.data(), cap);
+        CHECK(n_verb == n_scalar);
+        for (size_t i = 0; i < n_scalar; ++i)
+          CHECK(o_verb[i] == o_scalar[i]);
+      }
+      // Сетка против перебора по тому же радиусу (валидный радиус).
+      if (spec.radius >= 0.0f && spec.radius == spec.radius &&
+          spec.center_x == spec.center_x) {
+        dota::SpatialGrid grid;
+        std::vector<uint32_t> heads, next(n);
+        {
+          const auto bounds = dota::SpatialGrid::Measure(v);
+          heads.assign(bounds.cells, 0u);
+          CHECK(grid.Build(v, heads, next));
+        }
+        std::vector<uint32_t> grid_rows;
+        grid_rows.reserve(n);
+        grid.ForEachRowInRadius(
+            dota::Vec3{spec.center_x, spec.center_y, 0.0f}, spec.radius,
+            [&](uint32_t r) {
+              grid_rows.push_back(r);
+              return true;
+            });
+        std::vector<uint32_t> brute;
+        const float r2 = spec.radius * spec.radius;
+        for (uint32_t i = 0; i < n; ++i) {
+          const float dx = pos[i].x - spec.center_x;
+          const float dy = pos[i].y - spec.center_y;
+          if (dx * dx + dy * dy <= r2)
+            brute.push_back(i);
+        }
+        CHECK(grid_rows.size() == brute.size());
+        for (size_t i = 0; i < brute.size(); ++i)
+          CHECK(grid_rows[i] == brute[i]);
+      }
+    }
+  }
+
+  // 5. SAM-124 UnitStream fused chains: fused == scalar; повторный
+  //    InRadius / фильтр команды и любой Push размыкают fusion (!Fused,
+  //    FilterSnapshotRows == 0), spec_ при этом не перезаписывается.
+  {
+    struct FakeUnit {
+      Vector pos{};
+      bool alive = true;
+      bool dormant = false;
+      bool illusion = false;
+      explicit operator bool() const noexcept { return true; }
+      fn::Option<Vector> Pos() const noexcept { return pos; }
+      bool IsAlive() const noexcept { return alive; }
+      bool IsDormant() const noexcept { return dormant; }
+      bool IsIllusion() const noexcept { return illusion; }
+    };
+    constexpr size_t kN = 12;
+    std::array<FakeUnit, kN> fu{};
+    for (size_t i = 0; i < kN; ++i) {
+      fu[i].pos = Vector{static_cast<float>(i) * 100.0f - 500.0f,
+                         static_cast<float>((i * 53) % 7) * 100.0f - 300.0f,
+                         0.0f};
+      fu[i].alive = (i % 4 != 3);
+      fu[i].dormant = (i % 5 == 4);
+      fu[i].illusion = (i % 6 == 5);
+    }
+    const Vector qc{100.0f, 0.0f, 0.0f};
+    constexpr float qr = 450.0f;
+    auto inside = [&](const Vector &p) noexcept {
+      const float dx = p.x - qc.x, dy = p.y - qc.y;
+      return (dx * dx + dy * dy) <= qr * qr;
+    };
+    std::array<Vec3, kN> spos{};
+    std::array<uint32_t, kN> sflags{};
+    for (size_t i = 0; i < kN; ++i) {
+      spos[i] = fu[i].pos;
+      uint32_t fl = 0;
+      if (fu[i].alive)
+        fl |= SoAEntityView::kFlagAlive;
+      if (fu[i].dormant)
+        fl |= SoAEntityView::kFlagDormant;
+      if (fu[i].illusion)
+        fl |= SoAEntityView::kFlagIllusion;
+      sflags[i] = fl;
+    }
+    SoAEntityView v{};
+    v.positions = spos.data();
+    v.flags = sflags.data();
+    v.count = kN;
+    size_t expect = 0;
+    for (auto &u : fu)
+      if (u.alive && !u.dormant && !u.illusion && inside(u.pos))
+        ++expect;
+
+    // (a) Push-микс: только скалярный путь, fused-перезапуск — 0.
+    UnitStream<FakeUnit, 32> s;
+    for (auto &u : fu)
+      CHECK(s.Push(u));
+    CHECK(!s.Fused());
+    s.Alive().NotDormant().ExcludeIllusions().InRadius(qc, qr);
+    CHECK(!s.Fused());
+    CHECK(s.Size() == expect);
+    std::array<uint32_t, kN> o_push{};
+    CHECK(s.FilterSnapshotRows(v, o_push.data(), o_push.size()) == 0u);
+
+    // (b) Чистая цепочка без Push: fused == скаляр, порядок возрастающий.
+    UnitStream<FakeUnit, 32> q;
+    q.Alive().NotDormant().ExcludeIllusions().InRadius(qc, qr);
+    CHECK(q.Fused());
+    const FilterSpec &spec = q.Spec();
+    CHECK(spec.has_radius && spec.center_x == qc.x && spec.center_y == qc.y &&
+          spec.radius == qr);
+    CHECK(spec.required_flags == SoAEntityView::kFlagAlive);
+    CHECK(spec.forbidden_flags ==
+          (SoAEntityView::kFlagDormant | SoAEntityView::kFlagIllusion));
+    std::array<uint32_t, kN> o_fused{}, o_scalar{};
+    const size_t n_f =
+        q.FilterSnapshotRows(v, o_fused.data(), o_fused.size());
+    const size_t n_s =
+        simd::FilterRowsScalar(v, spec, o_scalar.data(), o_scalar.size());
+    CHECK(n_f == n_s && n_f == expect);
+    for (size_t i = 0; i < n_s; ++i) {
+      CHECK(o_fused[i] == o_scalar[i]);
+      if (i > 0)
+        CHECK(o_fused[i] > o_fused[i - 1]);
+    }
+    // Та же цепочка скалярно (п. a) даёт те же элементы в том же порядке.
+    CHECK(s.Size() == n_f);
+    const auto col = s.Collect();
+    for (size_t i = 0; i < n_f; ++i)
+      CHECK(col[i].pos.x == spos[o_fused[i]].x &&
+            col[i].pos.y == spos[o_fused[i]].y);
+
+    // (c) Повторный InRadius: пересечение скалярно, fusion разомкнута,
+    // spec_ хранит первый круг.
+    const Vector qc2{-200.0f, 100.0f, 0.0f};
+    q.InRadius(qc2, 300.0f);
+    CHECK(!q.Fused());
+    CHECK(q.FilterSnapshotRows(v, o_fused.data(), o_fused.size()) == 0u);
+    CHECK(q.Spec().center_x == qc.x && q.Spec().center_y == qc.y &&
+          q.Spec().radius == qr);
+    // Скаляр даёт пересечение двух кругов.
+    UnitStream<FakeUnit, 32> x;
+    for (auto &u : fu)
+      CHECK(x.Push(u));
+    x.InRadius(qc, qr);
+    x.InRadius(qc2, 300.0f);
+    CHECK(!x.Fused());
+    size_t expect2 = 0;
+    for (auto &u : fu) {
+      if (!inside(u.pos))
+        continue;
+      const float dx = u.pos.x - qc2.x, dy = u.pos.y - qc2.y;
+      if ((dx * dx + dy * dy) <= 300.0f * 300.0f)
+        ++expect2;
+    }
+    CHECK(x.Size() == expect2);
+
+    // (d) Повторный фильтр команды: смена и повтор режима размыкают fusion.
+    const SoAEntityView wv = World::SoA();
+    Handle team_h{};
+    for (size_t i = 0; i < wv.count; ++i) {
+      CEntity e(wv.handles[i]);
+      if (e.Team() != Enum::TeamNum::None) {
+        team_h = wv.handles[i];
+        break;
+      }
+    }
+    CHECK(team_h.IsValid());
+    const CEntity me(team_h);
+    UnitStream<CNPC, 64> t;
+    t.EnemiesOf(me);
+    CHECK(t.Fused());
+    CHECK(t.Spec().team_mode == FilterSpec::kTeamNotEqual);
+    CHECK(t.Spec().team == static_cast<uint8_t>(me.Team()));
+    t.AlliesOf(me);
+    CHECK(!t.Fused());
+    std::array<uint32_t, 64> o_t{};
+    CHECK(t.FilterSnapshotRows(wv, o_t.data(), o_t.size()) == 0u);
+    CHECK(t.Spec().team_mode == FilterSpec::kTeamNotEqual);
+    UnitStream<CNPC, 64> t2;
+    t2.AlliesOf(me);
+    CHECK(t2.Fused());
+    t2.AlliesOf(me);
+    CHECK(!t2.Fused());
+    CHECK(t2.FilterSnapshotRows(wv, o_t.data(), o_t.size()) == 0u);
+
+    // (e) Push после fused-цепочки размыкает fusion.
+    UnitStream<CNPC, 64> p;
+    p.Alive().InRadius(qc, qr);
+    CHECK(p.Fused());
+    CHECK(p.Push(CNPC(team_h)));
+    CHECK(!p.Fused());
+    CHECK(p.FilterSnapshotRows(wv, o_t.data(), o_t.size()) == 0u);
+
+    // (f) Контракт отсутствующей flags-колонки: запрошенный фильтр без
+    // данных — 0 строк; без флаговых условий колонка не нужна.
+    SoAEntityView nv = v;
+    nv.flags = nullptr;
+    FilterSpec freq{};
+    freq.has_radius = true;
+    freq.center_x = qc.x;
+    freq.center_y = qc.y;
+    freq.radius = qr;
+    freq.required_flags = SoAEntityView::kFlagAlive;
+    CHECK(simd::FilterRows(nv, freq, o_scalar.data(), o_scalar.size()) == 0u);
+    FilterSpec fforb = freq;
+    fforb.required_flags = 0u;
+    fforb.forbidden_flags = SoAEntityView::kFlagDormant;
+    CHECK(simd::FilterRows(nv, fforb, o_scalar.data(), o_scalar.size()) == 0u);
+    FilterSpec fnone = freq;
+    fnone.required_flags = 0u;
+    size_t expect_r = 0;
+    for (auto &u : fu)
+      if (inside(u.pos))
+        ++expect_r;
+    CHECK(simd::FilterRows(nv, fnone, o_scalar.data(), o_scalar.size()) ==
+          expect_r);
+
+    // (g) Скалярный f32x8: bits()/from_bits() — бит-в-бит round-trip.
+    const fn::f32x8 a8 = fn::f32x8::pack(1.0f, -2.0f, 0.5f, 0.0f, -0.0f, 1.5f,
+                                        2.5f, -3.25f);
+    const fn::f32x8 c8 = fn::f32x8::from_bits(a8.bits());
+    float sa8[8]{}, sc8[8]{};
+    a8.store(sa8);
+    c8.store(sc8);
+    for (int i = 0; i < 8; ++i)
+      CHECK(sc8[i] == sa8[i]);
+  }
+
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6] PASSED\n");
   return true;
@@ -5717,8 +6034,8 @@ bool RunSuite8(const HostBindings &host,
     uint32_t hurts = 0;
     uint32_t keys = 0;
     void OnFrame() { ++frames; }
-    void OnEntityHurt(const EntityHurtEventAbi &) { ++hurts; }
-    void OnKeyEvent(const KeyEventAbi &ev) {
+    void OnEntityHurt(const EntityHurtEvent &) { ++hurts; }
+    void OnKeyEvent(const KeyEvent &ev) {
       if (ev.key == Enum::KeyCode::Space && ev.event == Enum::KeyEvent::KeyDown)
         ++keys;
     }
@@ -6091,7 +6408,7 @@ bool RunSuite10(const HostBindings &host,
   auto max_hp_opt = me.TryRead<schema::FieldId::m_iMaxHealth>();
   CHECK(max_hp_opt.has_value() && *max_hp_opt == 1200);
   CHECK(me.ReadField<int32_t>(schema::FieldId::m_iHealth) == 777);
-  CHECK(me.WriteClientField<schema::FieldId::m_flTurnRate>(0.85f));
+  CHECK(fields::Write<schema::FieldId::m_flTurnRate>(me, 0.85f));
   CHECK_NEAR(me.Read<schema::FieldId::m_flTurnRate>(), 0.85f, 1e-4f);
   CHECK_NEAR(me.TurnRate(), 0.85f, 1e-4f);
 
@@ -6179,12 +6496,23 @@ bool RunSuite10(const HostBindings &host,
     };
     AuraUnitsBlob blob{nullptr, 4, 4, 3};
     SetSchema(host, me_raw, "m_hAuraUnits", blob);
-    const auto bytes = me.ReadBlob<schema::blob::m_hAuraUnits>();
-    CHECK(sizeof(bytes.data) == 24);
-    const auto header = me.UtlVector<schema::blob::m_hAuraUnits>();
+    const auto bytes =
+        detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(me.Id(), me.ModuleScope());
+    // §4.4/П10: успешное чтение — непустой Option, а не правдоподобные нули.
+    CHECK(bytes.HasValue());
+    CHECK(sizeof(bytes.Value().data) == 24);
+    const auto header = detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
+        me.Id(), me.ModuleScope());
     CHECK(header.HasValue());
     CHECK(header.Value().size == 3);
     CHECK(header.Value().allocation_count == 4);
+    // Нет данных — пусто, а не 0: невалидный хэндл даёт пустой Option.
+    CHECK(!detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(Handle{},
+                                                             me.ModuleScope())
+               .HasValue());
+    CHECK(!detail::raw::UtlVector<schema::blob::m_hAuraUnits>(Handle{},
+                                                              me.ModuleScope())
+               .HasValue());
   }
 
   // Unified dota::ctx facade
@@ -11265,22 +11593,28 @@ bool RunSuite32(const HostBindings &host,
     CHECK(opt.has_value() && *opt == expect);
     CHECK(me.ReadField<Handle>(schema::FieldId::m_hOwnerEntity) == expect);
 
-    // SchemaFieldRef (Prop<T>) and FieldProxy (obj["field"]) readers.
-    // NOTE: CEntity/CNPC define Field<Id>(), which hides
-    // CObject::Field<T>(name); the string-path accessor is Prop<T>.
-    auto ref = me.Prop<Handle>("m_hOwnerEntity");
-    CHECK(ref.Get() == expect);
-    CHECK(static_cast<Handle>(me["m_hOwnerEntity"]) == expect);
+    // Untyped readers (§4.1): detail::raw::Get / dota::low::GetField.
+    // The typed path is covered by Read/TryRead/ReadField above.
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hOwnerEntity")) == expect);
+    CHECK(low::GetField<Handle>(me.Id(), me.ModuleScope(),
+                                     Hash("m_hOwnerEntity"))
+              .ValueOr(Handle{}) == expect);
 
     // A missing field falls back instead of returning truncated bytes.
-    CHECK(me.Prop<Handle>("m_hFentanylMissingField").Get().raw == 0u);
-    CHECK(me.Get<Handle>(Hash("m_hFentanylMissingField")) == std::nullopt);
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hFentanylMissingField"))
+              .value_or(Handle{})
+              .raw == 0u);
+    CHECK(detail::raw::Get<Handle>(me.Id(), me.ModuleScope(),
+                                       Hash("m_hFentanylMissingField")) ==
+          std::nullopt);
 
     // Writers emit the 4-byte wire CHandle and round-trip through the reader.
     const uint64_t raw2 = (uint64_t{3} << 32) | 77u;
-    CHECK(ref.Set(Handle{raw2}));
+    CHECK(fields::Write<schema::FieldId::m_hOwnerEntity>(me, Handle{raw2}));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == Handle{raw2});
-    CHECK(me.WriteClientField<schema::FieldId::m_hOwnerEntity>(expect));
+    CHECK(fields::Write<schema::FieldId::m_hOwnerEntity>(me, expect));
     CHECK(me.Read<schema::FieldId::m_hOwnerEntity>() == expect);
   }
 
@@ -14409,6 +14743,46 @@ bool RunSuite40Sam63(const HostBindings &host,
     CHECK(got[0].issuer == Handle{lion_raw});
     CHECK_NEAR(got[0].target_pos.x, home.x, 1e-3f);
     CHECK_NEAR(got[0].target_pos.y, home.y, 1e-3f);
+  }
+
+  // (f) §4.4: SpawnPhase — в доставке, а не в сноске. Двухаргументные
+  // OnEntityCreate(CEntity, SpawnPhase) = Spawning, OnNpcSpawned(CNPC,
+  // SpawnPhase) = Spawned; одноаргументные формы по-прежнему завайрены.
+  {
+    struct SpawnPhaseRx {
+      uint32_t created = 0;
+      uint32_t spawned = 0;
+      SpawnPhase last_create = SpawnPhase::Spawned;
+      SpawnPhase last_spawn = SpawnPhase::Spawning;
+      void OnEntityCreate(CEntity, SpawnPhase ph) {
+        ++created;
+        last_create = ph;
+      }
+      void OnNpcSpawned(CNPC, SpawnPhase ph) {
+        ++spawned;
+        last_spawn = ph;
+      }
+    } rx{};
+    detail::AutoWireCallbacks(&rx);
+    const CEntity ent(Handle{creep_raw});
+    api->Hook_Publish(Topic::OnEntityCreate, &ent, sizeof(ent));
+    const Handle npc{axe_raw};
+    api->Hook_Publish(Topic::OnNpcSpawned, &npc, sizeof(npc));
+    CHECK(rx.created == 1 && rx.last_create == SpawnPhase::Spawning);
+    CHECK(rx.spawned == 1 && rx.last_spawn == SpawnPhase::Spawned);
+    detail::CleanupPluginHooks();
+
+    struct SpawnLegacyRx {
+      uint32_t created = 0;
+      uint32_t spawned = 0;
+      void OnEntityCreate(CEntity) { ++created; }
+      void OnNpcSpawned(CNPC) { ++spawned; }
+    } legacy{};
+    detail::AutoWireCallbacks(&legacy);
+    api->Hook_Publish(Topic::OnEntityCreate, &ent, sizeof(ent));
+    api->Hook_Publish(Topic::OnNpcSpawned, &npc, sizeof(npc));
+    CHECK(legacy.created == 1 && legacy.spawned == 1);
+    detail::CleanupPluginHooks();
   }
 
   host.MockReset();
@@ -19527,8 +19901,9 @@ bool RunSuite128Sam128() {
     CHECK(std::string_view(s.CStr()) == "abcdefg"); // stays NUL-terminated
     s.Clear();
     CHECK(s.Empty() && !s.Truncated() && s.View().empty());
-    s << "hp=" << 850 << " " << true << " " << 1.5f;
-    CHECK(s.View() == "hp=850 true 1.50");
+    fn::SmallString<32> big;
+    big << "hp=" << 850 << " " << true << " " << 1.5f;
+    CHECK(big.View() == "hp=850 true 1.50");
     fn::SmallString<8> t("hi");
     CHECK(t == "hi" && t == std::string_view("hi"));
     t.Append(t.View()); // self-append overlaps: memmove path

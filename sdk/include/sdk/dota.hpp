@@ -54,13 +54,8 @@ public:
     Vec3 Pos() const noexcept { return Info().pos; }
     float DistTo(const Entity& o) const noexcept { return Pos().Dist2D(o.Pos()); }
 
-#if defined(DOTA_BACKEND_DIRECT)
-    template <typename RawSchemaClass>
-    RawSchemaClass* RawSchema() const noexcept {
-        if (!::dota::detail::g_Api || !::dota::detail::g_Api->Schema_ResolveRawPtr) return nullptr;
-        return static_cast<RawSchemaClass*>(::dota::detail::g_Api->Schema_ResolveRawPtr(raw_));
-    }
-#endif
+    // §4.1 (раунд ревью-1): engine-указатели — только dota::detail::raw,
+    // legacy sdk::Entity сырого доступа не держит.
 };
 
 class Unit : public Entity {
