@@ -587,7 +587,9 @@ pub fn render_talents(
         if let Some(b) = block {
             for slot in 10..=17u32 {
                 match b.get_str(&format!("Ability{slot}")) {
-                    Some(ab) if !ab.is_empty() && ab != "generic_hidden" => talents.push(ab.to_string()),
+                    Some(ab) if !ab.is_empty() && ab != "generic_hidden" => {
+                        talents.push(ab.to_string())
+                    }
                     _ => {}
                 }
             }
