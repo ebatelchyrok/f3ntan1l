@@ -135,6 +135,19 @@ public:
       return {};
     return ItemT(it.Id());
   }
+  // Typed presence check (K8): `inv.Has<items::Sheepstick>()`.
+  template <typename ItemT>
+  [[nodiscard]] bool Has(bool include_backpack = true) const noexcept {
+    return Get<ItemT>(include_backpack).HasValue();
+  }
+  // Items sitting in the six active slots (K8 inventory iteration).
+  [[nodiscard]] fn::SmallVec<CItem, 6> Active() const noexcept {
+    fn::SmallVec<CItem, 6> out;
+    for (uint32_t i = 0; i < 6; ++i) {
+      if (CItem it = InActiveSlot(i)) out.Push(it);
+    }
+    return out;
+  }
 
   // Summed charges of every copy of ItemId (e.g. stacked consumables).
   [[nodiscard]] int32_t

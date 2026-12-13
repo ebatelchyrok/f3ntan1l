@@ -422,6 +422,20 @@ fn hardcoded_item_methods(cls: &str, used: &mut HashSet<String>) -> Vec<String> 
     Vec::new()
 }
 
+/// C*Item base -> K8 ItemOf Target spelling. None keeps the direct base
+/// (CVectorTargetItem has no Target spelling; unknown bases stay as-is).
+fn item_of_target(base_cls: &str) -> Option<&'static str> {
+    match base_cls {
+        "CNoTargetItem" => Some("Target::NoTarget"),
+        "CTargetedUnitItem" => Some("Target::Unit"),
+        "CTargetedPointItem" => Some("Target::Point"),
+        "CTargetedPointOrUnitItem" => Some("Target::PointOrUnit"),
+        "CToggleItem" => Some("Target::Toggle"),
+        "CPassiveItem" => Some("Target::Passive"),
+        _ => None,
+    }
+}
+
 /// One canonical item class body (curated specials, hardcoded methods for
 /// BlinkDagger/Bottle/PowerTreads, schema + special methods).
 #[allow(clippy::too_many_arguments)]
@@ -442,11 +456,21 @@ pub fn render_canonical_item(
     for (mname, _, _) in field_specs {
         used.insert(mname.clone());
     }
+    // K8: items derive ItemOf (Target from the C*Item base); the static
+    // facts (kCost/kComponents/kNeutralTier) and Charges() live in the base.
+    let (base_decl, base_use) = match item_of_target(base_cls) {
+        Some(t) => (
+            format!("ItemOf<{cls}, ItemId::{enum_ident}, {t}>"),
+            format!("ItemOf<{cls}, ItemId::{enum_ident}, {t}>"),
+        ),
+        None => (base_cls.to_string(), base_cls.to_string()),
+    };
     let mut lines = vec![
-        format!("class {cls} : public {base_cls} {{"),
+        format!("class {cls} : public {base_decl} {{"),
         "public:".to_string(),
         format!("    static constexpr ItemId kId = ItemId::{enum_ident};"),
-        format!("    using {base_cls}::{base_cls};"),
+        format!("    using Base = {base_use};"),
+        "    using Base::Base;".to_string(),
     ];
     // Canonical curated specials render WITHOUT lvl (oracle parity:
     // write_items_header emits the seed loop with no level argument).
@@ -507,11 +531,20 @@ pub fn render_extra_item(
 ) -> Vec<String> {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(cls.to_string());
+    // K8: same ItemOf base as canonical items (Target from the C*Item base).
+    let (base_decl, base_use) = match item_of_target(base_cls) {
+        Some(t) => (
+            format!("ItemOf<{cls}, ItemId::{cls}, {t}>"),
+            format!("ItemOf<{cls}, ItemId::{cls}, {t}>"),
+        ),
+        None => (base_cls.to_string(), base_cls.to_string()),
+    };
     let mut lines = vec![
-        format!("class {cls} : public {base_cls} {{"),
+        format!("class {cls} : public {base_decl} {{"),
         "public:".to_string(),
         format!("    static constexpr ItemId kId = ItemId::{cls};"),
-        format!("    using {base_cls}::{base_cls};"),
+        format!("    using Base = {base_use};"),
+        "    using Base::Base;".to_string(),
     ];
     let reserved: HashSet<String> = tables.item_base_reserved.iter().cloned().collect();
     let win: HashSet<String> = tables.cpp_win_macros.iter().cloned().collect();
