@@ -164,6 +164,38 @@ bench-pool *args="":
     Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
     exit 0
 
+# SAM-124: bench InRadius 300 (scalar/SSE2/verb/grid).
+# Full: just bench-query; smoke: just bench-query --quick.
+# Goal <= 2 us per call; a miss is an honest table in bench/query_baseline.json.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-query *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 missing"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:query_bench --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck gave no path" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:query_bench') --host-dll (Output '//host:fentanyl_host') `
+        --out bench/query_baseline.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/query_baseline.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/query_baseline.json Ð±ÐµÐ· scenarios"; exit 1 }
+    Write-Host "ok bench-query: JSON valid" -ForegroundColor Green
+    exit 0
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Дымовой: just stress-pool --rounds 5.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -306,6 +338,20 @@ test:
     exit $LASTEXITCODE
 
 
+# SAM-114: негативные compile-тесты человеческих ошибок SDK.
+# Каждый tests/compile_fail/*.cpp обязан упасть с подсказкой [SAM114-Exx]
+# (tools/compile_fail.py сверяет подстроку); файл, который скомпилировался, —
+# провал, что проверяет и сам харнесс (--self-test). Входит в just verify.
+# just compile-fail
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+compile-fail:
+    $ErrorActionPreference = 'Stop'
+    python tools/compile_fail.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/compile_fail.py --self-test
+    exit $LASTEXITCODE
+
+
 # Полная проверка: гигиена SDK, сборка, COFF, тесты.
 # (Python-гейты бейзлайнов/раскладки удалены вместе с Python-слоем;
 # детерминизм кодогена покрывает just codegen-rs-check.)
@@ -317,6 +363,8 @@ verify:
     just fn-budget-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just reflect-tie-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just compile-fail
     exit $LASTEXITCODE
 
 
@@ -639,7 +687,7 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 72024, T1 = 177018, all = 659465 (measured on the merged tree:
+# T0 = 72024, T1 = 177018, all = 668133 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
 # (SAM-86), reflect.hpp (SAM-113, counted in T1/all); SAM-119 observability
@@ -647,7 +695,8 @@ vscript-coverage-check:
 # frame_arena.hpp (counted in T1/all); SAM-122 pool-aware sync (+34096 to
 # all vs the pre-merge pins: sync.hpp Mutex/AtomicCell/Once + untiered
 # sync_send.hpp Channel/Event/Latch; T0/T1 drift at HEAD also re-pinned;
-# review (+6388 to all: TryCallOnce/docs) re-pinned to fact);
+# review (+6388 to all: TryCallOnce/docs) re-pinned to fact; SAM-124
+# simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact);
 # exec split into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
 # and co_await, auto-included by the full headers). T0 is the LEAN path:
@@ -667,7 +716,7 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 177018
-    $allmax = 659465
+    $allmax = 668133
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')

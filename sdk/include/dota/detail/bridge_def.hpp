@@ -873,6 +873,13 @@ struct GlobalSpec;
   X(void, Reload_StashState, (const void *data, size_t size))                  \
   X(size_t, Reload_TakeState, (void *out, size_t cap))                         \
                                                                                \
+  /* SAM-124: fused SoA-фильтр снапшота (SIMD-ядра хоста, выбор AVX2/SSE2 по  \
+   * cpuid при старте; SDK без верба идёт SSE2-путём с тем же результатом). \
+   * Только append. */                                                         \
+  X(size_t, Snapshot_FilterUnits,                                              \
+    (const dota::SoAEntityView *view, const dota::FilterSpec *spec,            \
+     uint32_t *out_rows, size_t cap))                                         \
+                                                                               \
   /* SAM-136: host-canonical data tables. The generated globals,              \
    * game_database and ability_specials tables live in the host image          \
    * (dedicated host TUs); plugins read rows through verbs so thin TUs do     \

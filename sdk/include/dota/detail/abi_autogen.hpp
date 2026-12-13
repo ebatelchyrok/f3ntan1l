@@ -15,9 +15,11 @@ namespace dota::detail {
 // SAM-129: +Reload_StashState/TakeState (перенос состояния при hot reload) →
 // 0x0016.
 // Merge SAM-119 + SAM-129: обе группы append-only (534 + 2 + 2 = 538) → 0x0017.
+// SAM-124: +Snapshot_FilterUnits (fused SoA-фильтр, AVX2/SSE2 по cpuid) → 0x0018.
 // SAM-136: +Data_FindHeroSpec/Data_FindAbilitySpec/Data_FindItemSpec/
 // Data_FindGlobalSpec (host-canonical таблицы globals/game_database) → 0x0018.
-inline constexpr uint32_t kCurrentApiVersion = 0x0018'0000u;
+// Merge SAM-124 + SAM-136: обе группы append-only (538 + 1 + 4 = 543) → 0x0019.
+inline constexpr uint32_t kCurrentApiVersion = 0x0019'0000u;
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -37,17 +39,17 @@ inline constexpr uint32_t kApiPin =
     ApiPinCombine(kApiPinSeeds, sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
 inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
     sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
-// SAM-87: hex-пин закреплён литералом (== recomputed 0x77D56171 при 542
-// записях: было 0x18D941EA при 538, +4 верба SAM-136 в конце таблицы);
-// static_assert сравнивает с литералом и ловит дрейф таблицы. При изменении
-// таблицы обновить ОБА литерала, kPinnedApiPin и версию (AGENTS.md п.4);
-// `just verify` печатает пересчитанный pin.
-inline constexpr uint32_t kPinnedApiPin = 0x77D56171u;
-inline constexpr uint32_t kPinnedApiCount = 542u;
-static_assert(kApiPin == 0x77D56171u,
+// SAM-87: hex-пин закреплён литералом (== recomputed 0xFD7EA021 при 543
+// записях: было 0x18D941EA при 538, +1 верб SAM-124 и +4 верба SAM-136 в конце
+// таблицы); static_assert сравнивает с литералом и ловит дрейф таблицы. При
+// изменении таблицы обновить ОБА литерала, kPinnedApiPin и версию
+// (AGENTS.md п.4); `just verify` печатает пересчитанный pin.
+inline constexpr uint32_t kPinnedApiPin = 0xFD7EA021u;
+inline constexpr uint32_t kPinnedApiCount = 543u;
+static_assert(kApiPin == 0xFD7EA021u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 542u,
+static_assert(kApiCount == 543u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

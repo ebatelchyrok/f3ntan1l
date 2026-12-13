@@ -5245,6 +5245,10 @@ size_t Events_CopyGameExSince(dota::GameEventExAbi *out, size_t max_count,
 size_t Events_CopyGesture(dota::GestureEvent *out, size_t max_count);   // L9491
 size_t Events_CopySpawned(dota::Handle *out, size_t max_count);         // L9496
 size_t Events_CopyDying(dota::Handle *out, size_t max_count);           // L9501
+// SAM-124: fused SoA-фильтр снапшота (AVX2/SSE2 по cpuid, иначе SSE2 SDK).
+size_t Snapshot_FilterUnits(const dota::SoAEntityView *view,
+                            const dota::FilterSpec *spec, uint32_t *out_rows,
+                            size_t cap); // host/src/snapshot_filter.cpp
 const dota::detail::CoreApiTable *GetHostApiTable() noexcept;           // L9513
 
 namespace seh {

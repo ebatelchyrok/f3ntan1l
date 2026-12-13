@@ -36,6 +36,23 @@ enum class TickPhase : uint8_t {
     Draw = 5,
 };
 
+// Жизненный цикл сущности (§4.4, SAM-63): событие создания приходит в фазе
+// Spawning (часть полей ещё пуста — чтения, способные отсутствовать,
+// возвращают fn::Option, а не нули), полный доступ — с onSpawned.
+// Для NPC onSpawned — это OnNpcSpawned (сущность уже валидна, `if (unit)`
+// достаточно) либо курсорная подписка
+// events::ListenAs<payload::NpcSpawned::View>; для остальных сущностей —
+// первое появление всех полей (low::GetField/TryRead возвращают Option).
+// Тип, а не сноска: AutoWire доставляет создание узким типом (гейт G7:
+// OnEntityCreate — CEntity, OnNpcSpawned — CNPC) и фазой в сигнатуре:
+// двухаргументные OnEntityCreate(CEntity, SpawnPhase) = Spawning,
+// OnNpcSpawned(CNPC, SpawnPhase) = Spawned (одноаргументные формы сохранены
+// для совместимости); выбор колбэка дублирует фазу, параметр — фиксирует.
+enum class SpawnPhase : uint8_t {
+    Spawning = 0, // OnEntityCreate: поля частично пусты, чтения — Option
+    Spawned = 1,  // onSpawned (OnNpcSpawned): полный доступ к полям
+};
+
 // Явный маяк фазы. Выставляет драйвер тика плагина (единственное место,
 // которое знает, где кончается Think и начинается окно ордеров). Трогает
 // только игровой поток. Unknown — строгий: фаза не наступила, выдача
