@@ -1,18 +1,8 @@
 #pragma once
 
-// fn::TimerWheel — hierarchical timing wheel (SAM-112; notes: docs/fn_runtime.md).
-//
-// O(1) Schedule/Cancel; per-tick cost is O(fired + levels), never O(waiting).
-// Stamps are plain uint64_t in caller-chosen units (game ticks for logic,
-// milliseconds of game time for waits); the clock is supplied by the caller,
-// so the wheel needs no host verbs, no heap, no TLS, no atomics and no CRT:
-// every method runs on the thread that pumps the tick (game thread).
-// Nodes are intrusive (they live in the awaiter's op-state); Cancel unlinks
-// in O(1). Timers sharing a stamp fire in insertion order (FIFO per slot,
-// order-preserving cascade). Timers past the top-level horizon wait in an
-// overflow list and are pulled in on wrap. Same-stamp order is insertion
-// order; sub-stamp precision is the caller's unit (1 tick / 1 ms — a per-ns
-// loop would cost 5e8 steps per 0.5 s jump and break the O(fired) tick).
+// fn::TimerWheel — hierarchical timing wheel (SAM-112; docs/fn_runtime.md).
+// O(1) Schedule/Cancel; tick cost O(fired + levels). Caller-unit stamps,
+// intrusive nodes, FIFO per stamp; beyond-horizon timers wait for wrap.
 
 #include <cstdint>
 
@@ -45,8 +35,6 @@ class TimerWheel {
   uint64_t Now() const noexcept { return now_; }
   uint32_t Pending() const noexcept { return pending_; }
   bool Empty() const noexcept { return pending_ == 0; }
-  // Node visits (cascade moves + fired pops), not time: the tick cost is
-  // proportional to fired timers, asserted by unit tests, not wall time.
   uint64_t Visited() const noexcept { return visited_; }
   void ResetStats() noexcept { visited_ = 0; }
 
@@ -54,8 +42,7 @@ class TimerWheel {
     return n != nullptr && n->head_ != nullptr;
   }
 
-  // Arm (or re-arm) a node for stamp `at`. Unlinks a linked node first, so
-  // re-arming is safe. Stamps at/before now fire on the next Advance.
+  // Arm (or re-arm); linked nodes unlinked first.
   void Schedule(TimerNode* n, uint64_t at, void* ctx,
                 void (*fire)(void*) noexcept) noexcept {
     if (n == nullptr || fire == nullptr) return;
@@ -67,11 +54,9 @@ class TimerWheel {
     ++pending_;
   }
 
-  // O(1) detach; safe on unlinked nodes.
   void Cancel(TimerNode* n) noexcept { Unlink(n); }
 
-  // Move the clock to `now` (never backwards: clamped) and fire due timers
-  // one-shot via their fire(ctx). Returns the fired count.
+  // Advance to `now` (clamped); fire due timers.
   uint32_t Advance(uint64_t now) noexcept {
     uint32_t fired = 0;
     while (now_ < now) {
@@ -116,7 +101,7 @@ class TimerWheel {
     --pending_;
   }
 
-  // Link by stamp distance; caller counted pending_. d >= 1 by Schedule clamp.
+  // Caller counted pending_; d >= 1 by the Schedule clamp.
   void Place(TimerNode* n) noexcept {
     const uint64_t d = n->at_ - now_;
     if (d >= kHorizon) {
