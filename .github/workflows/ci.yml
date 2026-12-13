@@ -98,6 +98,17 @@ jobs:
       - name: frozen game-event headers agree
         if: ${{ !cancelled() }}
         run: just frozen-headers-check
+      # SAM-95 coverage ratchet: typed-API share only grows, a drop fails.
+      - name: coverage ratchet
+        if: ${{ !cancelled() }}
+        run: just coverage-check
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-${{ github.ref_name }}-${{ github.sha }}
+          path: build/coverage.json
+          retention-days: 14
 
   build-test:
     name: build + tests (windows, msvc)
