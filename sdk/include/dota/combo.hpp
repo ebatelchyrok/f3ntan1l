@@ -63,10 +63,8 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     if (!ok) {
       continue;
     }
+    // Zero-damage spells stay: disables (hex, silence) are combo steps too.
     const Damage dealt = spell.DealtTo(me, target).dealt;
-    if (!(dealt.value > 0.0f)) {
-      continue;
-    }
     Vector aim = target.Pos().ValueOr(Vector{});
     if (spell.IsPointTarget() && !spell.IsUnitTarget()) {
       aim = target.PredictPos(spell.CastPoint(), true);

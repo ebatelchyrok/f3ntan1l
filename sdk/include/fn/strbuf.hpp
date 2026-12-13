@@ -108,7 +108,6 @@ constexpr size_t CountHoles(std::string_view f) noexcept {
   return n;
 }
 
-// Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>".
 // Every lone '}' closes an escape. Anything else is malformed.
 constexpr bool ValidSpecs(std::string_view f) noexcept {
   size_t i = 0;
@@ -124,10 +123,12 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
       if (j >= f.size())
         return false;
       size_t k = i + 1;
+      if (k < j && f[k] == ':') // std::format style "{:.N}"
+        ++k;
       if (k < j && f[k] == '.')
         ++k;
       if (k == j) {
-        if (k != i + 1)
+        if (f[k - 1] == '.')
           return false; // "{.}" has a dot but no digits
       } else {
         for (; k < j; ++k) {
@@ -358,6 +359,8 @@ void AppendFmt(StrBuf<C> &sb, FmtString<std::type_identity_t<A>...> fmt,
         ++j;
       int prec = -1;
       size_t k = i + 1;
+      if (k < j && f[k] == ':')
+        ++k;
       if (k < j && f[k] == '.')
         ++k;
       if (k < j) {

@@ -2,7 +2,7 @@
 
 // SAM-122: ожидание как sender (дизайн: docs/sdk_v4_runtime_and_dx.md §2.8).
 // Channel<T, N, Kind> — ограниченная очередь «воркеры -> игровой поток» без
-// аллокаций; Event — одноразовый флаг; Latch — счётный барьер. Блокирующих
+// аллокаций; Event — одноразовый флаг; CountdownLatch — счётный барьер. Блокирующих
 // Wait/Recv в сигнатурах нет: всё ожидание — sender на планировщике
 // получателя (по умолчанию GameTickScheduler), закрытие — stopped.
 // Без исключений, RTTI, TLS, аллокаций; Direct и COFF; новые externals не
@@ -135,7 +135,7 @@ enum class ChannelKind : uint8_t { Spsc = 0, Mpsc = 1 };
 template <typename T, size_t N, ChannelKind Kind = ChannelKind::Spsc>
 class Channel {
     static_assert(!std::is_void_v<T>,
-                  "fn::Channel payload must not be void (Event/Latch cover pure signalling)");
+                  "fn::Channel payload must not be void (Event/CountdownLatch cover pure signalling)");
     static_assert(N > 0, "fn::Channel capacity must be at least 1");
     static_assert(std::is_nothrow_move_constructible_v<T> ||
                       std::is_nothrow_copy_constructible_v<T>,
@@ -284,7 +284,7 @@ public:
     // но едет через AsyncSlot со спином на IsReady.
     template <typename Sched = exec::GameTickScheduler>
     auto RecvSender(Sched = {}) noexcept {
-        return RecvSenderT<Sched>{this};
+        return RecvSenderT<Sched>{{}, this};
     }
 
     auto Recv() noexcept { return RecvSender(); }
@@ -488,7 +488,7 @@ public:
 
     template <typename Sched = exec::GameTickScheduler>
     auto Wait(Sched = {}) noexcept {
-        return WaitSenderT<Sched>{this};
+        return WaitSenderT<Sched>{{}, this};
     }
 
     bool IsSet() const noexcept {
@@ -505,17 +505,17 @@ private:
 };
 
 // Счётный барьер как sender (SAM-122): Wait завершается, когда счётчик
-// дойдёт до нуля. Одноразовый (сброса нет): Latch(0) отпущен сразу.
-class Latch {
+// дойдёт до нуля. Одноразовый (сброса нет): CountdownLatch(0) отпущен сразу.
+class CountdownLatch {
 public:
     template <typename Sched, typename Rcvr>
     struct WaitOp {
-        Latch*           latch_;
+        CountdownLatch*           latch_;
         sync_detail::SignalNode node_{};
         Rcvr             rcvr_;
         exec::detail::Env env_;
 
-        WaitOp(Latch* latch, Rcvr rcvr) noexcept
+        WaitOp(CountdownLatch* latch, Rcvr rcvr) noexcept
             : latch_(latch), rcvr_(std::move(rcvr)), env_(exec::detail::GetEnvOf(rcvr_)) {
             node_.env = env_;
         }
@@ -576,7 +576,7 @@ public:
         using value_type = void;
         using error_type = exec::ExecError;
         static constexpr bool kNeedsMainTick = Sched::kIsMainTick;
-        Latch* latch_ = nullptr;
+        CountdownLatch* latch_ = nullptr;
 
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
@@ -589,9 +589,9 @@ public:
         }
     };
 
-    explicit Latch(uint32_t n) noexcept : count_(n) {}
-    Latch(const Latch&) = delete;
-    Latch& operator=(const Latch&) = delete;
+    explicit CountdownLatch(uint32_t n) noexcept : count_(n) {}
+    CountdownLatch(const CountdownLatch&) = delete;
+    CountdownLatch& operator=(const CountdownLatch&) = delete;
 
     // Последний пришедший будит всех ждущих (ровно по одному терминалу).
     // Лишние вызовы после нуля — no-op.
@@ -611,7 +611,7 @@ public:
 
     template <typename Sched = exec::GameTickScheduler>
     auto Wait(Sched = {}) noexcept {
-        return WaitSenderT<Sched>{this};
+        return WaitSenderT<Sched>{{}, this};
     }
 
     uint32_t Count() const noexcept {

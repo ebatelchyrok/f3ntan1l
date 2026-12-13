@@ -180,9 +180,9 @@ template <typename PayloadView> PayloadView From(GameEventView view) noexcept {
 // Copies the newest Ex events into the caller buffer (newest last). Returns
 // the number of entries written; never touches TLS or statics.
 inline size_t CopyRecent(std::span<GameEventExAbi> out) noexcept {
-  if (!detail::g_Api || !detail::g_Api->Events_CopyGameEx || out.empty())
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_CopyGameEx || out.empty())
     return 0;
-  return detail::g_Api->Events_CopyGameEx(out.data(), out.size());
+  return ::dota::detail::g_Api->Events_CopyGameEx(out.data(), out.size());
 }
 
 // Newest Ex event with this id (scans newest-first). Returns false when no
@@ -259,7 +259,7 @@ inline GameEventValueAbi MakeUInt64(GameEventKey key, uint64_t v) noexcept {
 // absent or the payload exceeds kMaxGameEventValues; never touches TLS.
 inline bool Fire(GameEventId id, CEntity entity,
                  std::span<const GameEventValueAbi> values) noexcept {
-  if (!detail::g_Api || !detail::g_Api->Events_PostGameEx)
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_PostGameEx)
     return false;
   if (values.size() > kMaxGameEventValues)
     return false;
@@ -269,7 +269,7 @@ inline bool Fire(GameEventId id, CEntity entity,
   ev.value_count = static_cast<uint8_t>(values.size());
   for (size_t i = 0; i < values.size(); ++i)
     ev.values[i] = values[i];
-  detail::g_Api->Events_PostGameEx(&ev);
+  ::dota::detail::g_Api->Events_PostGameEx(&ev);
   return true;
 }
 
@@ -289,9 +289,9 @@ inline bool Fire(GameEventId id) noexcept {
 // the traversal buffer is caller-owned (here: a stack snapshot).
 inline size_t ListenSince(std::span<GameEventExAbi> out,
                           uint64_t &cursor) noexcept {
-  if (!detail::g_Api || !detail::g_Api->Events_CopyGameExSince || out.empty())
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_CopyGameExSince || out.empty())
     return 0;
-  return detail::g_Api->Events_CopyGameExSince(out.data(), out.size(),
+  return ::dota::detail::g_Api->Events_CopyGameExSince(out.data(), out.size(),
                                               &cursor);
 }
 
