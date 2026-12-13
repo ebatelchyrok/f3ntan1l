@@ -205,7 +205,19 @@ def run_self_test(compiler: str | None) -> int:
     return 0
 
 
+def _fix_stdio() -> None:
+    # Раннер Windows держит консоль в cp1252: печать кириллицы (статусы
+    # гейта) роняла бы print с UnicodeEncodeError. Переводим stdout/stderr
+    # на UTF-8 с заменой непредставимых символов.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def main(argv: list[str]) -> int:
+    _fix_stdio()
     parser = argparse.ArgumentParser(description="SAM-114: негативный compile-гейт")
     parser.add_argument("--compiler", default=None, help="компилятор (по умолчанию авто)")
     parser.add_argument("--dir", default=str(DEFAULT_DIR), help="каталог с *.cpp")
