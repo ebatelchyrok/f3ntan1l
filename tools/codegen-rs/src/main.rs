@@ -3355,6 +3355,8 @@ mod tests {
             ("dx::Key", "{\"easy/ult\", 0x58, UI::KeyMode::Hold}")
         );
         let text = render_script_config(TEST_BANNER, &name, &vars).unwrap();
+        // Self-sufficiency: dx:: members need dota/dx.hpp, not only menu_and_callbacks.hpp.
+        assert!(text.contains("#include <dota/dx.hpp>"));
         assert!(text.contains("struct EasyConfig {"));
         assert!(text.contains("namespace dota::script::config"));
         assert!(text.contains("dx::Toggle enabled_{\"easy/enabled\", true};"));
