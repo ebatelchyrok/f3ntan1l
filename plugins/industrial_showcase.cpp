@@ -48,10 +48,6 @@ class IndustrialShowcase {
     }};
     rx::BakedCanvas canvas_{rx::BakedCanvas::Create("industrial_hud_badge", ShowcaseConfig::kCanvasSize)};
 
-    // Recorder annotation for the orbwalk decision: movement order plus the
-    // instant Phase Boots trigger issued on the same tick.
-    static constexpr Enum::ResourceChannel kOrbwalkChannels =
-        Enum::ResourceChannel::Movement | Enum::ResourceChannel::InstantAction;
     fn::StopSource      stop_{};
     Task<void>          orbwalk_{};
     GuardTelemetryService telemetry_{};
@@ -88,7 +84,7 @@ class IndustrialShowcase {
             step.priority = Enum::OrderPriority::OrbwalkMove;
             (void)co_await orders::SubmitAsync(step);
             FlightRecorder::RecordDecision(
-                "orbwalk_step", me, move_goal, static_cast<uint8_t>(kOrbwalkChannels),
+                "orbwalk_step", me, move_goal, static_cast<uint8_t>(1 | 8),
                 static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));
             co_await WaitTicks{1};
         }

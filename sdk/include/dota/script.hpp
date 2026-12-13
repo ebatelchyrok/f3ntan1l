@@ -19,36 +19,32 @@
 //   void OnGameEnd()
 //
 // World events. The argument types are the ones AutoWire already binds.
-//   void OnEntityCreate(CEntity)   // фаза Spawning (dota::SpawnPhase):
-//                                  // часть полей ещё пуста, чтения — Option
-//   void OnEntityCreate(CEntity, SpawnPhase)  // та же доставка + фаза в сигнатуре
+//   void OnEntityCreate(CEntity)
 //   void OnEntityDestroy(CEntity)
 //   void OnEntityHurt(const EntityHurtEvent&)
 //   void OnEntityKilled(const EntityKilledEvent&)
 //   void OnModifierCreate(CNPC parent, CModifier)
 //   void OnModifierDestroy(CNPC parent, CModifier)
 //   void OnParticleCreate(const ParticleCreateEvent&)
-//   void OnParticleUpdate(const TrackedParticle&)
-//   void OnParticleDestroy(const TrackedParticle&)
+//   void OnParticleUpdate(const TrackedParticleAbi&)
+//   void OnParticleDestroy(const TrackedParticleAbi&)
 //   void OnLinearProjectileCreate(const monitors::LinearProjectileEvent&)
 //   void OnLinearProjectileDestroy(uint32_t handle_id)
 //   void OnTrackingProjectile(const TrackingProjectile&)
 //   void OnAttackStart(const AttackRecord&)
-//   void OnUnitAnimation(const UnitAnimationState&)
-//   void OnUnitAnimationEnd(const UnitAnimationState&)
+//   void OnUnitAnimation(const UnitAnimationStateAbi&)
+//   void OnUnitAnimationEnd(const UnitAnimationStateAbi&)
 //   bool OnPrepareUnitOrders(PrepareOrderEvent&)     return false to swallow
 //   void OnOrderIntercept(InterceptContext<OrderPayload>&)
 //   void OnTeleportChanged(const monitors::TeleportInfo&, bool started)
 //   void OnRoshanChanged(const monitors::RoshanStatus&)
 //   void OnFocusFire(const monitors::FocusFireAlert&)
 //   void OnFoWCampActivity(monitors::CCamp camp, CHero enemy, Vector pos)
-//   void OnGameSound(const SoundEvent&)
+//   void OnGameSound(const SoundEventAbi&)
 //   void OnGameStateChange(Enum::GameState old_st, Enum::GameState new_st)
 //   void OnKeyEvent(const KeyEvent&)
 //   void OnUpdateEx(float dt)
-//   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)   // onSpawned: полный доступ,
-//                                              // сущность валидна (if (unit))
-//   void OnNpcSpawned(CNPC, SpawnPhase)        // та же доставка + фаза в сигнатуре
+//   void OnNpcSpawned(CNPC)  OnNpcDying(CNPC)
 //   void OnSetDormant(CNPC, bool dormant)
 //   void OnModifierUpdate(CNPC parent, CModifier)
 //   void OnUnitAddGesture(const GestureEvent&)
@@ -56,6 +52,7 @@
 //   void OnChat(const ChatLineEvent&)
 //   void OnOverhead(const OverheadEvent&)
 //   void OnTextInput(const TextInputEvent&)
+//   void OnGameEvent(const GameEventAbi&)              legacy, см. Ex ниже
 //   void OnGameEventEx(const events::GameEventView&) typed game events (Ex ring);
 //              see dota/events.hpp: GameEventView, CopyRecent, FindRecent,
 //              ForEachRecent, Listen(cursor, visitor) subscriptions,
@@ -220,7 +217,6 @@
 //   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version
 //   bump.
 
-#include "dota/human_errors.hpp"
 #include "dota/omni.hpp"
 #include "dota/zone.hpp"
 
@@ -260,11 +256,6 @@ template <class Spell, class Target>
 bool CastIfReady(
     const Spell &spell, const Target &target,
     Enum::OrderPriority prio = Enum::OrderPriority::ComboCast) noexcept {
-  // SAM-114 E11: цель — сущность с Id(), не число и не сырой handle.
-  static_assert(OrderTarget<Target>,
-                "[SAM114-E11] Цель приказа — сущность с методом Id() "
-                "(CEntity, CNPC, CHero, CAbility): передайте объект сущности, "
-                "а не сырой handle или число.");
   if (!static_cast<bool>(spell) || !spell.CanCastOn(target))
     return false;
   spell.CastOn(target, prio);

@@ -9,7 +9,6 @@
 #include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
 #include "dota/generated/special_kinds.gen.hpp"
-#include "dota/low.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/units.hpp"
 #include "fn/option.hpp"
@@ -30,11 +29,13 @@ namespace nx = ::fn;
 #endif
 
 #if defined(DOTA_BACKEND_DIRECT)
-// Только указательный резолв (detail::raw::ResolveRaw) для inline
-// host-only fast-path'ов ниже. Весь raw-слой (dota/detail/raw.hpp: Get/Set,
-// ReadBlob, VCall) сюда НЕ входит транзитивно (§4.1): COFF-сборка плагина
-// этот include не видит.
-#include "dota/detail/direct_resolve.hpp"
+#include "internal-sdk/client/structs/CDOTA_Buff.hpp"
+#include "internal-sdk/client/structs/CGameSceneNode.hpp"
+#include "internal-sdk/client/structs/C_BaseEntity.hpp"
+#include "internal-sdk/client/structs/C_DOTABaseAbility.hpp"
+#include "internal-sdk/client/structs/C_DOTA_BaseNPC.hpp"
+#include "internal-sdk/client/structs/C_DOTA_BaseNPC_Hero.hpp"
+#include "internal-sdk/client/structs/C_DOTA_Item.hpp"
 #endif
 
 namespace dota {
@@ -87,12 +88,6 @@ inline size_t FetchNpcHandlesInto(Handle h, FnT fn,
   return n;
 }
 
-// SAM-63 §4.1: host-only engine-pointer resolve живёт только в
-// dota::detail::raw::ResolveRaw (detail/direct_resolve.hpp, канонический дом;
-// полный raw-слой — detail/raw.hpp). Ниже используется ResolveRaw напрямую,
-// direct_resolve.hpp включается только под DOTA_BACKEND_DIRECT — в
-// COFF-сборке плагина его здесь нет, raw.hpp — тем более.
-
 template <typename WrapT, size_t Cap = 64, typename FnT>
 [[deprecated("Use detail::FetchNpcHandlesInto(h, fn, out) or "
              "detail::FetchNpcHandlesStream(h, fn): shared static buffer is "
@@ -105,8 +100,15 @@ inline std::span<const WrapT> FetchNpcHandles(Handle h, FnT fn) noexcept {
   return {s_buf.data(), n};
 }
 
-// Каноническая митигация живёт в dota/low.hpp (detail:: + low:: имена);
-// здесь только использования (см. CNPC::EstimatedAttackDamageTo ниже).
+inline float PhysicalDamageMultiplier(float armor) noexcept {
+  float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
+  return mult < 0.05f ? 0.05f : mult;
+}
+
+inline float MagicalDamageMultiplier(float resistance) noexcept {
+  float mult = 1.0f - resistance;
+  return mult < 0.05f ? 0.05f : mult;
+}
 
 } // namespace detail
 
@@ -137,16 +139,14 @@ public:
                     Hash32 module_scope = Hash("client")) noexcept
       : h_(h), mod_(module_scope) {}
 
-  // Сырой void* в доменном типе запрещён (§4.1, раунд ревью-1):
-  // engine-указатель -> Handle — только detail::raw::HandleFromRawPtr
-  // (dota/detail/raw.hpp, host-only). Бывший конструктор
-  // CObject(const void*) удалён; без изменений поведения для
-  // Handle-конструирования выше.
+#if defined(DOTA_BACKEND_DIRECT)
+  explicit CObject(const void *raw_engine_ptr) noexcept
+      : h_(detail::g_Api && detail::g_Api->Schema_HandleFromRawPtr
+               ? detail::g_Api->Schema_HandleFromRawPtr(raw_engine_ptr)
+               : Handle{}) {}
+#endif
 
   constexpr Handle Id() const noexcept { return h_; }
-  // Hash32 — валюта low-слоя (первоклассный по поправке владельца
-  // 2026-12-06); scope нужен low::GetField/SetField 1:1, доменной логики тут нет.
-  constexpr Hash32 ModuleScope() const noexcept { return mod_; }
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
@@ -170,42 +170,87 @@ public:
     return detail::g_Api->Schema_GetClassName(h_);
   }
 
-  // Raw surface lives outside the domain type (SAM-63 §4.1): engine
-  // pointers and vtable calls are host-only `dota::detail::raw`
-  // (dota/detail/raw.hpp, DOTA_BACKEND_DIRECT); untyped field access is
-  // `dota::low::GetField` (dota/low.hpp, typeless Hash32 currency of the
-  // low layer) or `dota::detail::raw::Get`. Author code uses the typed
-  // schema::FieldId wrappers below. The Hash-chain Get()/SetClient() and the
-  // host-only Raw()/Schema()/RawSchema() are gone (раунд ревью-1): single
-  // point — detail::raw. The string-chained operator[]/Prop()/Field() are
-  // gone with FieldProxy/SchemaFieldRef (removed from schema_proxy.hpp
-  // by §4.1).
+#if defined(DOTA_BACKEND_DIRECT)
+  template <typename RawSdkType = ::sdk::C_BaseEntity>
+  RawSdkType *Raw() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Schema_ResolveRawPtr || !h_.IsValid())
+      return nullptr;
+    return static_cast<RawSdkType *>(detail::g_Api->Schema_ResolveRawPtr(h_));
+  }
+
+  template <typename SchemaClass> const SchemaClass *Schema() const noexcept {
+    return Raw<const SchemaClass>();
+  }
+
+  template <typename RawSchemaClass>
+  RawSchemaClass *RawSchema() const noexcept {
+    return Raw<RawSchemaClass>();
+  }
+#endif
+
+  FieldProxy operator[](std::string_view field_name) const noexcept {
+    return FieldProxy(h_, mod_, Hash(field_name));
+  }
+
+  template <typename T, typename... PathStr>
+  SchemaFieldRef<T> Prop(std::string_view first_field,
+                         PathStr... nested_fields) const noexcept {
+    const std::array<Hash32, 1 + sizeof...(PathStr)> chain{
+        Hash(first_field), Hash(std::string_view(nested_fields))...};
+    return SchemaFieldRef<T>(h_, mod_, chain);
+  }
+
+  template <typename T, typename... PathStr>
+  SchemaFieldRef<T> Field(std::string_view first_field,
+                          PathStr... nested_fields) const noexcept {
+    return Prop<T>(first_field, nested_fields...);
+  }
+
+  template <typename T, size_t N>
+  std::optional<T> Get(const Hash32 (&path)[N]) const noexcept {
+    // Wire-size conversion (4-byte CHandle -> 8-byte Handle, Vec3 ->
+    // WorldPos) is owned by detail::ReadSchemaFieldByChain; copying sizeof(T)
+    // bytes straight into the result truncated Handle fields before.
+    bool ok = false;
+    const T value = detail::ReadSchemaFieldByChain<T>(
+        h_, mod_, std::span<const Hash32>(path, N), T{}, &ok);
+    if (ok)
+      return value;
+    return std::nullopt;
+  }
+
+  template <typename T>
+  std::optional<T> Get(Hash32 single_field) const noexcept {
+    const Hash32 path[1] = {single_field};
+    return Get<T>(path);
+  }
+
+  template <typename T>
+  bool SetClient(Hash32 single_field, const T &val) const noexcept {
+    const Hash32 path[1] = {single_field};
+    // Handle fields are 4-byte CHandles on the wire; write through the same
+    // conversion the readers use.
+    return detail::WriteSchemaFieldByChain<T>(
+        h_, mod_, std::span<const Hash32>(path, 1), val);
+  }
+
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
   std::optional<T> TryRead() const noexcept {
-    bool ok = false;
-    const Hash32 path[1] = {static_cast<Hash32>(Id)};
-    const T v = detail::ReadSchemaFieldByChain<T>(
-        h_, mod_, std::span<const Hash32>(path, 1), T{}, &ok);
-    if (ok)
-      return v;
-    return std::nullopt;
+    return Get<T>(static_cast<Hash32>(Id));
   }
 
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
   T Read(T fallback = T{}) const noexcept {
-    return detail::ReadSchemaFieldByHash<T>(h_, mod_, static_cast<Hash32>(Id),
-                                            fallback);
+    auto v = Get<T>(static_cast<Hash32>(Id));
+    return v.has_value() ? *v : fallback;
   }
 
-  // Каноническое типизированное чтение (§4.1): принимает только
-  // schema::FieldId, сырой Hash32/строка сюда не проходят. Untyped-путь —
-  // low::GetField / detail::raw::Get.
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
-    return detail::ReadSchemaFieldByHash<T>(h_, mod_, static_cast<Hash32>(id),
-                                            fallback);
+    auto v = Get<T>(static_cast<Hash32>(id));
+    return v.has_value() ? *v : fallback;
   }
 
   // Enum-typed schema field read. Only enum-bound ids compile
@@ -218,13 +263,21 @@ public:
     static_assert(schema::FieldTrait<Id>::kIsEnum,
                   "ReadEnum requires an enum-bound FieldId");
     using Val = typename schema::FieldTrait<Id>::ValueType;
-    bool ok = false;
-    const Hash32 path[1] = {static_cast<Hash32>(Id)};
-    const Val v = detail::ReadSchemaFieldByChain<Val>(
-        h_, mod_, std::span<const Hash32>(path, 1), Val{}, &ok);
-    if (!ok)
+    auto v = Get<Val>(static_cast<Hash32>(Id));
+    if (!v.has_value())
       return fn::Option<Raw>{};
-    return fn::Option<Raw>{static_cast<Raw>(v)};
+    return fn::Option<Raw>{static_cast<Raw>(*v)};
+  }
+
+  template <schema::FieldId Id,
+            typename T = typename schema::FieldTrait<Id>::ValueType>
+  bool WriteClientField(const T &val) const noexcept {
+    return SetClient<T>(static_cast<Hash32>(Id), val);
+  }
+
+  template <typename T>
+  bool WriteClientField(schema::FieldId id, const T &val) const noexcept {
+    return SetClient<T>(static_cast<Hash32>(id), val);
   }
 
   // ---- Fixed inline FIELD_ARRAY accessors -------------------------------
@@ -328,9 +381,32 @@ public:
     return out;
   }
 
-  // Opaque FIELD_BLOB overlays moved to dota::detail::raw (SAM-63 §4.1):
-  // raw::ReadBlob<Name>(Id(), ModuleScope()),
-  // raw::UtlVector<Name>(Id(), ModuleScope()).
+  // ---- Opaque FIELD_BLOB overlays ---------------------------------------
+
+  template <uint32_t Name> schema::BlobBytes<Name> ReadBlob() const noexcept {
+    schema::BlobBytes<Name> out{};
+    if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
+      return out;
+    const Hash32 path[1] = {Name};
+    detail::g_Api->Schema_ReadField(h_, mod_, path, out.data, sizeof(out.data));
+    return out;
+  }
+
+  // Decode the CUtlVector header (data pointer + counts) of a vector blob.
+  // Element bytes still live in engine memory; only the header is copied.
+  template <uint32_t Name>
+  fn::Option<schema::UtlVectorHeader> UtlVector() const noexcept {
+    static_assert(schema::BlobTrait<Name>::kKnown, "unknown BLOB name");
+    static_assert(schema::BlobTrait<Name>::kKind == schema::BlobKind::UtlVector,
+                  "BLOB is not a CUtlVector overlay");
+    auto bytes = ReadBlob<Name>();
+    static_assert(sizeof(bytes.data) >= sizeof(schema::UtlVectorHeader));
+    schema::UtlVectorHeader hdr{};
+    uint8_t *dst = reinterpret_cast<uint8_t *>(&hdr);
+    for (size_t i = 0; i < sizeof(hdr); ++i)
+      dst[i] = bytes.data[i];
+    return fn::Option<schema::UtlVectorHeader>{hdr};
+  }
 
   // ---- String-typed fields ----------------------------------------------
   // Inline char[N] arrays copy out NUL-terminated text (no CRT, no heap).
@@ -452,7 +528,7 @@ public:
   // Канон §4.2: единственное имя — Team(); GetTeamNum удалён.
   Enum::TeamNum Team() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       return static_cast<Enum::TeamNum>(p->m_iTeamNum());
     }
 #endif
@@ -477,7 +553,7 @@ public:
 
   bool IsAlive() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       return p->m_lifeState() == 0 && p->m_iHealth() > 0;
     }
 #endif
@@ -486,7 +562,7 @@ public:
 
   bool IsDormant() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       if (auto *sn =
               static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
         return sn->m_bDormant();
@@ -501,7 +577,7 @@ public:
   // канон возвращает Option при отсутствии данных, единственное имя.
   fn::Option<int32_t> Health() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
+    if (auto *p = Raw<::sdk::C_BaseEntity>())
       return fn::Option<int32_t>{p->m_iHealth()};
 #endif
     // 1:1 over the same Entity_GetHealth verb that low::UnitHealth reads:
@@ -516,7 +592,7 @@ public:
 
   fn::Option<int32_t> MaxHealth() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
+    if (auto *p = Raw<::sdk::C_BaseEntity>())
       return fn::Option<int32_t>{p->m_iMaxHealth()};
 #endif
     // Same 1:1 contract as Health() above.
@@ -547,7 +623,7 @@ public:
 
   fn::Option<Vector> Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       if (auto *sn =
               static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
         return fn::Option<Vector>{sn->m_vecAbsOrigin()};
@@ -647,11 +723,16 @@ public:
       Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
       bool omit_illusions = true, bool omit_dormant = true) const noexcept;
 
-  // Типизированное чтение поля (§4.1): только schema::FieldId.
-  // Untyped-путь — low::GetField / detail::raw::Get, не метод этого класса.
+  template <typename T>
+  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
+    return detail::ReadSchemaFieldByHash<T>(h_, mod_, field_hash, fallback);
+  }
+
   template <schema::FieldId Id>
   typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
-    return Read<Id>();
+    using T = typename schema::FieldTrait<Id>::ValueType;
+    static_assert(schema::FieldTrait<Id>::kKnown);
+    return ReadSchemaField<T>(schema::FieldTrait<Id>::kHash, T{});
   }
 };
 
@@ -665,20 +746,22 @@ public:
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
   constexpr bool operator==(const CModifier &) const noexcept = default;
 
-  // Типизированное чтение поля (§4.1): только schema::FieldId; hash-каст
-  // — один, внутри detail::. Untyped-путь — low::GetField /
-  // detail::raw::Get, не метод этого класса.
+  template <typename T>
+  T ReadSchemaField(Hash32 field_hash, T fallback = T{}) const noexcept {
+    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"), field_hash,
+                                            fallback);
+  }
+
   template <typename T>
   T ReadField(schema::FieldId id, T fallback = T{}) const noexcept {
-    return detail::ReadSchemaFieldByHash<T>(h_, Hash("client"),
-                                            static_cast<Hash32>(id), fallback);
+    return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
   }
 
   template <schema::FieldId Id>
   typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
     using T = typename schema::FieldTrait<Id>::ValueType;
     static_assert(schema::FieldTrait<Id>::kKnown);
-    return ReadField<T>(Id, T{});
+    return ReadSchemaField<T>(schema::FieldTrait<Id>::kHash, T{});
   }
 
   std::string_view GetName() const noexcept {
@@ -939,7 +1022,7 @@ public:
   }
   int32_t Level() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
       return p->m_iLevel();
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetLevel(h_) : 0;
@@ -958,14 +1041,14 @@ public:
   }
   bool IsInAbilityPhase() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
       return p->m_bInAbilityPhase();
 #endif
     return detail::g_Api ? detail::g_Api->Ability_IsInAbilityPhase(h_) : false;
   }
   bool IsHidden() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
       return p->m_bHidden();
 #endif
     return detail::g_Api ? detail::g_Api->Ability_IsHidden(h_) : false;
@@ -988,7 +1071,7 @@ public:
   }
   float ManaCost() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
+    if (auto *p = Raw<::sdk::C_DOTABaseAbility>())
       return static_cast<float>(p->m_iManaCost());
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetManaCost(h_) : 0.0f;
@@ -1265,7 +1348,7 @@ public:
 
   int32_t Charges() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_Item>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_Item>())
       return p->m_iCurrentCharges();
 #endif
     return detail::g_Api ? detail::g_Api->Item_GetCurrentCharges(h_) : 0;
@@ -1473,7 +1556,7 @@ public:
   // §4.4: мана может отсутствовать до OnNpcSpawned — пусто, а не 0.
   fn::Option<float> Mana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return fn::Option<float>{p->m_flMana()};
 #endif
     if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMana)
@@ -1485,7 +1568,7 @@ public:
   // 1:1 over the same NPC_GetMaxMana verb that low::NpcMaxMana reads.
   fn::Option<float> MaxMana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return fn::Option<float>{p->m_flMaxMana()};
 #endif
     if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMaxMana)
@@ -1545,14 +1628,18 @@ public:
       return 0.0f;
     float barrier = GetBarrier(dmg_type);
     if (dmg_type == Enum::DamageType::Physical) {
-      // Каноническая формула — low::PhysicalDamageMultiplier (гейт G10math);
-      // копий формулы здесь нет.
-      return (hp + barrier) /
-             low::PhysicalDamageMultiplier(GetPhysicalArmor());
+      float armor = GetPhysicalArmor();
+      float mult = 1.0f - (0.06f * armor) / (1.0f + 0.06f * std::fabs(armor));
+      if (mult < 0.05f)
+        mult = 0.05f;
+      return (hp + barrier) / mult;
     }
     if (dmg_type == Enum::DamageType::Magical) {
-      return (hp + barrier) /
-             low::MagicalDamageMultiplier(GetMagicalResistance());
+      float mr = GetMagicalResistance();
+      float mult = 1.0f - mr;
+      if (mult < 0.05f)
+        mult = 0.05f;
+      return (hp + barrier) / mult;
     }
     return hp + barrier;
   }
@@ -1570,14 +1657,14 @@ public:
 
   float MoveSpeed() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return static_cast<float>(p->m_iMoveSpeed());
 #endif
     return detail::g_Api ? detail::g_Api->NPC_GetMoveSpeed(h_) : 0.0f;
   }
   Distance AttackRange() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return Distance{static_cast<float>(p->m_iAttackRange())};
 #endif
     return Distance{static_cast<float>(
@@ -1589,7 +1676,7 @@ public:
   }
   AngleDeg Yaw() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
+    if (auto *p = Raw<::sdk::C_BaseEntity>()) {
       if (auto *sn =
               static_cast<::sdk::CGameSceneNode *>(p->m_pGameSceneNode())) {
         return AngleDeg{sn->m_angAbsRotation().yaw};
@@ -1679,7 +1766,7 @@ public:
   }
   bool IsIllusion() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return p->m_bIsIllusion();
 #endif
     return detail::g_Api ? detail::g_Api->NPC_IsIllusion(h_) : false;
@@ -2369,16 +2456,16 @@ public:
   // Server-only field: returns an empty Handle on client builds and whenever
   // the host cannot serve it — never a stale target.
   Handle AttackTarget() const noexcept {
-    return ReadField<Handle>(schema::FieldId::m_hAttackTarget, Handle{});
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_hAttackTarget>::kHash;
+    return ReadSchemaField<Handle>(kHash, Handle{});
   }
 
   // Current queued order overlay (m_CurrentQueuedOrder, 64-byte BLOB read
   // into QueuedOrder). Server-only: zeroed overlay when unavailable.
-  // BLOB-константа именованная (schema::blob), untyped Hash32/строк в API
-  // нет; чтение — прямым detail::-вызовом, не методом доменного типа.
   QueuedOrder CurrentOrder() const noexcept {
-    return detail::ReadSchemaFieldByHash<QueuedOrder>(
-        h_, mod_, schema::blob::m_CurrentQueuedOrder, QueuedOrder{});
+    return ReadSchemaField<QueuedOrder>(schema::blob::m_CurrentQueuedOrder,
+                                        QueuedOrder{});
   }
 
   void HoldPosition(bool queue = false) const noexcept {
@@ -2393,17 +2480,28 @@ public:
     return static_cast<bool>(As<TargetT>());
   }
 
-// Строковая версия DOTA_NPC_SCHEMA_READ удалена (§4.1): сырых строковых
-// входов в доменных типах больше нет. Единственная версия — _ID, только
-// типизированный schema::FieldId (Fallback — значение при отсутствии данных).
+#if defined(DOTA_BACKEND_DIRECT)
+#define DOTA_NPC_SCHEMA_READ(T, MemberCall, FieldNameStr, Fallback)            \
+  if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())                                  \
+    return static_cast<T>(p->MemberCall);                                      \
+  static constexpr Hash32 kFieldHash = Hash(FieldNameStr);                     \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
+#else
+#define DOTA_NPC_SCHEMA_READ(T, MemberCall, FieldNameStr, Fallback)            \
+  static constexpr Hash32 kFieldHash = Hash(FieldNameStr);                     \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
+#endif
+
 #if defined(DOTA_BACKEND_DIRECT)
 #define DOTA_NPC_SCHEMA_READ_ID(T, MemberCall, Id, Fallback)                   \
-  if (auto *p = ::dota::detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))      \
+  if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())                                  \
     return static_cast<T>(p->MemberCall);                                      \
-  return ReadField<T>(Id, Fallback);
+  static constexpr Hash32 kFieldHash = schema::FieldTrait<Id>::kHash;          \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
 #else
 #define DOTA_NPC_SCHEMA_READ_ID(T, MemberCall, Id, Fallback)                   \
-  return ReadField<T>(Id, Fallback);
+  static constexpr Hash32 kFieldHash = schema::FieldTrait<Id>::kHash;          \
+  return ReadSchemaField<T>(kFieldHash, Fallback);
 #endif
 
   Enum::AttackCapability AttackCapability() const noexcept {
@@ -2448,28 +2546,31 @@ public:
   }
 
   Damage BaseAttackDamageMin() const noexcept {
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iDamageMin>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return Damage{static_cast<float>(p->m_iDamageMin())};
 #endif
-    return Damage{static_cast<float>(
-        ReadField<int32_t>(schema::FieldId::m_iDamageMin, 0))};
+    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
   }
   Damage BaseAttackDamageMax() const noexcept {
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iDamageMax>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return Damage{static_cast<float>(p->m_iDamageMax())};
 #endif
-    return Damage{static_cast<float>(
-        ReadField<int32_t>(schema::FieldId::m_iDamageMax, 0))};
+    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
   }
   Damage BonusAttackDamage() const noexcept {
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iDamageBonus>::kHash;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       return Damage{static_cast<float>(p->m_iDamageBonus())};
 #endif
-    return Damage{static_cast<float>(
-        ReadField<int32_t>(schema::FieldId::m_iDamageBonus, 0))};
+    return Damage{static_cast<float>(ReadSchemaField<int32_t>(kHash, 0))};
   }
   Damage AttackDamageMin() const noexcept {
     return BaseAttackDamageMin() + BonusAttackDamage();
@@ -2482,25 +2583,28 @@ public:
   }
   Duration BaseAttackTime() const noexcept {
     static constexpr float kDefaultBat = 1.7f;
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_flBaseAttackTime>::kHash;
     float bat = 0.0f;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       bat = p->m_flBaseAttackTime();
     else
 #endif
-      bat = ReadField<float>(schema::FieldId::m_flBaseAttackTime, kDefaultBat);
+      bat = ReadSchemaField<float>(kHash, kDefaultBat);
     return Duration{bat > 0.05f ? bat : kDefaultBat};
   }
   int32_t BaseAttackSpeed() const noexcept {
     static constexpr int32_t kDefaultBaseAttackSpeed = 100;
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_iBaseAttackSpeed>::kHash;
     int32_t bas = 0;
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC>())
       bas = p->m_iBaseAttackSpeed();
     else
 #endif
-      bas = ReadField<int32_t>(schema::FieldId::m_iBaseAttackSpeed,
-                               kDefaultBaseAttackSpeed);
+      bas = ReadSchemaField<int32_t>(kHash, kDefaultBaseAttackSpeed);
     return bas > 0 ? bas : kDefaultBaseAttackSpeed;
   }
   float AttackSpeed() const noexcept {
@@ -2516,7 +2620,9 @@ public:
   }
   float TurnRate() const noexcept {
     static constexpr float kDefaultTurnRate = 0.6f;
-    float tr = ReadField<float>(schema::FieldId::m_flTurnRate, 0.0f);
+    static constexpr Hash32 kHash =
+        schema::FieldTrait<schema::FieldId::m_flTurnRate>::kHash;
+    float tr = ReadSchemaField<float>(kHash, 0.0f);
     if (tr > 0.0f)
       return tr;
     if (const auto *hspec = db::FindHero(static_cast<HeroId>(NameHash()))) {
@@ -2805,7 +2911,7 @@ public:
 
   int32_t GetCurrentLevel() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
       return p->m_iCurrentLevel();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetCurrentLevel(h_) : 0;
@@ -2815,21 +2921,21 @@ public:
   }
   float GetStrengthTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
       return p->m_flStrengthTotal();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetStrengthTotal(h_) : 0.0f;
   }
   float GetAgilityTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
       return p->m_flAgilityTotal();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetAgilityTotal(h_) : 0.0f;
   }
   float GetIntellectTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
-    if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
+    if (auto *p = Raw<::sdk::C_DOTA_BaseNPC_Hero>())
       return p->m_flIntellectTotal();
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetIntellectTotal(h_) : 0.0f;

@@ -35,7 +35,6 @@
 // Spawn(task) — корутина §3.1 с шагом на игровом тике.
 
 #include "dota/config.hpp"
-#include "dota/human_errors.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/phase.hpp"
 #include "dota/query.hpp"
@@ -623,15 +622,6 @@ template <typename T> struct Plugin {
 template <typename T>
 bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                     const Plugin<T> &desc) noexcept {
-  // SAM-114 E16: состояние плагина живёт между тиками — класс по значению,
-  // без видов на чужое хранение. new ScriptClass() ниже уже требует
-  // default-конструктор, новое здесь только !ShortView.
-  static_assert(PluginState<T>,
-                "[SAM114-E16] Состояние плагина живёт между тиками: класс по "
-                "значению, без видов на чужое хранение (fn::Span, FrameSpan). "
-                "Проверка — по самому типу: поля-виды внутри struct отдельно "
-                "проверьте через RequireOwnedStorage. См. "
-                "docs/sdk_v4_runtime_and_dx.md, раздел 2.7.");
   static_assert(!kHasThinkName<T> || HasThink<T>,
                 "dota::Plugin: T::Think has an unrecognized signature "
                 "(ignored would be silent). Expected one of:\n"

@@ -1,12 +1,9 @@
-// SAM-63 эталон (в-low): map-awareness целиком на low. Намеренно
-// синхронен: линейный проход по срезу снапшота без dispatch-ветвления —
-// самый быстрый путь; параллелизм набора покрывает эталон (г); см. §13.
+// SAM-63 эталон (в-low): map-awareness целиком на low.
 //
-// Только low:: — срез low::SnapshotNow читается напрямую из колонок
-// SoA (позиции/команды/флаги) одним последовательным проходом (без fn::par),
-// точка отхода проверяется low::Traversable, выдача — low::EmitOrder.
-// Backpressure-курсор по тикам снапшота: один и тот же tick не обрабатывается
-// дважды. Полный разбор телепортов/троп —
+// Только low:: + fn::par: срез low::SnapshotNow читается напрямую из колонок
+// SoA (позиции/команды/флаги), точка отхода проверяется low::Traversable,
+// выдача — low::EmitOrder. Backpressure-курсор по тикам снапшота: один и тот
+// же tick не обрабатывается дважды. Полный разбор телепортов/троп —
 // core map_aware::PathDanger (см. sam63_map_aware.cpp).
 
 #include <dota/low.hpp>
@@ -31,7 +28,7 @@ public:
         !snap.cols.flags)
       return;
 
-    const Vec3 here = low::UnitPos(me).ValueOr(Vec3{});
+    const Vec3 here = low::UnitPos(me);
     const Enum::TeamNum my_team = low::UnitTeam(me);
     size_t n = snap.cols.count;
     if (n > 256)
