@@ -1146,37 +1146,40 @@ gameir-export out="gameir.json":
     Write-Host "ok gameIR exported to {{out}}" -ForegroundColor Green
     exit 0
 
-# IR-diff для patch-check (SAM-62 §2.4): что изменилось между двумя
-# GameIR-слепками (старый/новый патч): добавленные (+) и удалённые (-)
-# ветви как плоские path=value строки. Hermetic: два JSON-файла, без игры.
-# Шаг патч-флоу: снять слепок до обновления игры, снять после, прогнать дифф —
-# вывод и есть список изменений SDK вместо ручного аудита. Это репорт, а не
-# гейт: exit 0 и при различиях (гейт упал бы на каждом патче игры).
+# Coverage ratchet (SAM-95, дизайн §3.3): какая доля героев/способностей/
+# предметов/специалов имеет типизированный API — только растёт. Hermetic:
+# только закоммиченные заголовки, без игры и cue. Падение любой метрики
+# ниже tools/coverage/baseline.json = exit 1 (ошибка CI). Отчёт-артефакт:
+# build/coverage.json. Рост проходит; re-pin baseline фиксирует новый уровень.
+# just coverage-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+coverage-check:
+    $ErrorActionPreference = 'Stop'
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'coverage-check FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/coverage/coverage.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
+# IR-diff для patch-check (SAM-62 §2.4, SAM-95): что изменилось между двумя
+# GameIR-слепками (старый/новый патч): добавленные/удалённые/изменённые
+# сущности и поля по таблицам (ключи: имя сущности; классы изменений:
+# added/removed/changed; offset-only — только информация). Hermetic: два
+# JSON-файла, без игры. Шаг патч-флоу: снять слепок до обновления игры
+# (just gameir-export), снять после, прогнать дифф — build/ir-diff.md и есть
+# список изменений SDK вместо ручного аудита. Это репорт, а не гейт:
+# exit 0 и при различиях (гейт упал бы на каждом патче игры).
 # just gameir-diff <old.json> <new.json>
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 gameir-diff old new:
     $ErrorActionPreference = 'Stop'
     foreach ($f in @('{{old}}', '{{new}}')) { if (-not (Test-Path $f)) { Write-Error "нет $f (сначала just gameir-export)"; exit 1 } }
-    function Flat($v, $p) {
-        if ($v -is [System.Collections.IDictionary]) {
-            foreach ($k in ($v.Keys | Sort-Object)) { Flat $v[$k] ($p + '/' + $k) }
-        } elseif (($v -is [System.Collections.IEnumerable]) -and -not ($v -is [string])) {
-            $i = 0
-            foreach ($e in $v) { Flat $e ($p + '/' + $i); $i++ }
-        } else {
-            "$p=$v"
-        }
-    }
-    $a = @(Flat (Get-Content '{{old}}' -Raw | ConvertFrom-Json -Depth 64 -AsHashtable) '' | Sort-Object)
-    $b = @(Flat (Get-Content '{{new}}' -Raw | ConvertFrom-Json -Depth 64 -AsHashtable) '' | Sort-Object)
-    $d = @(Compare-Object $a $b)
-    if ($d.Count -gt 0) {
-        $d | ForEach-Object { Write-Host ("{0} {1}" -f $_.SideIndicator, $_.InputObject) }
-        Write-Host ('gameir-diff: {0} differing line(s), report above (<= only in old, => only in new)' -f $d.Count)
-        exit 0
-    }
-    Write-Host 'ok gameIR snapshots identical' -ForegroundColor Green
-    exit 0
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gameir-diff FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --out build/ir-diff.md
+    exit $LASTEXITCODE
 
 # GameIR artifact gate (SAM-62 §2.4): the exported gameIR JSON is the single
 # versioned codegen artifact. Fails when the export drifts: wrong version, a

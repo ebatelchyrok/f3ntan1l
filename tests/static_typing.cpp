@@ -9,6 +9,7 @@
 // ST-01..07 unit scalars, ST-08 no cross-unit mixing, ST-09 strong IDs,
 // ST-10 SpecialKey, ST-11 8-byte wrappers, ST-12 trivially copyable + vtable.
 
+#include <dota/ability_base.hpp>
 #include <dota/core_entities.hpp>
 #include <dota/core_objects.hpp>
 #include <dota/pipe.hpp>
@@ -407,6 +408,43 @@ static_assert(!kHasOrdersName<ProbeTypo>);
 static_assert(kHasThinkName<ProbeTypo> && !HasThink<ProbeTypo>);
 static_assert(kHasDrawName<ProbeTypo> && !HasDraw<ProbeTypo>);
 static_assert(!kHasOrdersName<ProbeTypo> && !HasOrders<ProbeTypo>);
+// SAM-143/K6: новая форма способностей — AbilityOf<>, концепты вместо
+// заглушек. Проверки герметичны: тестовые способности поверх AbilityOf<>
+// вручную, без зависимости от перегенерированных заголовков (регенерация
+// с VPK — [owner-check]).
+struct ProbeStunSpell : AbilityOf<ProbeStunSpell, Target::PointOrUnit> {
+  static constexpr AbilityTraits kTraits = AbilityTrait::Nuke | AbilityTrait::Disable;
+  static constexpr DisableSet kDisables = Disable::Stun;
+  static constexpr fn::Span<const BuffId> kApplies{};
+  Duration StunDuration() const noexcept { return Duration{1.0f}; }
+};
+struct ProbeDrainSpell : AbilityOf<ProbeDrainSpell, Target::Unit> {
+  static constexpr AbilityTraits kTraits = AbilityTraits{};
+  static constexpr DisableSet kDisables = DisableSet{};
+  static constexpr fn::Span<const BuffId> kApplies{};
+};
+struct ProbeNoTargetSpell : AbilityOf<ProbeNoTargetSpell, Target::NoTarget> {
+  static constexpr AbilityTraits kTraits = AbilityTraits{};
+  static constexpr DisableSet kDisables = DisableSet{};
+  static constexpr fn::Span<const BuffId> kApplies{};
+};
+template <abilities::Stuns A>
+constexpr bool TakesStunner(const A &) noexcept { return true; }
+static_assert(TakesStunner(ProbeStunSpell{}));
+static_assert(abilities::HasAbilityData<ProbeStunSpell>);
+static_assert(!abilities::Stuns<ProbeDrainSpell>);
+// DepT-обёртка: голый requires с несуществующим членом — hard error C2039
+// на MSVC вместо false (та же причина, что у LocksWithoutTag ниже).
+static_assert(![]<class Z>() {
+  return requires(DepT<ProbeDrainSpell, Z> a) { a.StunDuration(); };
+}.template operator()<void>());
+static_assert(![]<class Z>() {
+  return requires(DepT<ProbeNoTargetSpell, Z> a, DepT<CNPC, Z> u) { a.CastOn(u); };
+}.template operator()<void>());
+static_assert([]<class Z>() {
+  return requires(DepT<ProbeDrainSpell, Z> a, DepT<CNPC, Z> u) { a.CastOn(u); };
+}.template operator()<void>());
+
 // OnEvent с типом вне каталога — та же диагностика (список поддержанных E
 // в сообщении static_assert RegisterPlugin).
 struct ProbeBadEvent {
