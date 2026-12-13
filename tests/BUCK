@@ -39,12 +39,24 @@ cxx_binary(
 )
 
 # SAM-100: микробенчмарки нулевой стоимости абстракций (UnitStream, fn::,
-// корутины, strict-типы vs сырой код). Без игры, через экспорты host DLL.
-// Запуск: just bench-sdk. Плагинный ABI не затрагивает (только чтение
-// CoreApiTable + Crt_GetQuotaUsedBytes).
+# корутины, strict-типы vs сырой код). Без игры, через экспорты host DLL.
+# Запуск: just bench-sdk. Плагинный ABI не затрагивает (только чтение
+# CoreApiTable + Crt_GetQuotaUsedBytes).
 cxx_binary(
     name = "sdk_bench",
     srcs = ["sdk_bench.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-124: бенчмарк InRadius 300 юнитов (скаляр/SSE2/верб/сетка, цель ≤ 2 мкс).
+# Запуск: just bench-query. Плагинный ABI не затрагивает.
+cxx_binary(
+    name = "query_bench",
+    srcs = ["query_bench.cpp"],
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     linker_flags = DOTA_DLL_LINKER_FLAGS,
