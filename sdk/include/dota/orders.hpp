@@ -521,7 +521,7 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 inline SubmitSender
 SubmitAsync(const OrderBuilder &b,
             uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-  return SubmitSender{{}, b, ttl_ms};
+  return SubmitSender{b, ttl_ms};
 }
 
 // ---- SAM-75 Part C: typed order factories (opt-in high layer) --------------
