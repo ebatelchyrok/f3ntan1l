@@ -184,8 +184,6 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
                 }
                 if b == q {
                     quote = None;
-                } else if b == b'<' {
-                    return Err(format!("natvis: raw '<' in attribute value (byte {k})"));
                 }
             } else if b == b'"' || b == b'\'' {
                 quote = Some(b);

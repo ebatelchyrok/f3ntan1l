@@ -337,16 +337,6 @@ mod tests {
 
     #[test]
     fn dynamic_and_ambiguous_rows_are_skipped_like_specials() {
-        fn values_of(table: &OrderedMap) -> &OrderedMap {
-            let ability = match table.get("a") {
-                Some(Kv::Table(t)) => t,
-                _ => panic!("fixture"),
-            };
-            match ability.get("AbilityValues") {
-                Some(Kv::Table(t)) => t,
-                _ => panic!("fixture"),
-            }
-        }
         let dyn_table = kv::parse(
             "\"a\" {\"AbilityValues\" {\"x\" {\"value\" \"1 2\" \"dynamic_value\" \"1\"}}}",
         );

@@ -253,7 +253,6 @@ def cmd_gen(all_funcs):
             lines.append("```")
             lines.append("")
             for key in ("What", "Low-level", "Cost", "Thread"):
-                mark = "TODO" if not fields[key] else fields[key] and ""
                 if fields[key]:
                     # print the matching doc line(s)
                     got = [d for d in f["doc"]
