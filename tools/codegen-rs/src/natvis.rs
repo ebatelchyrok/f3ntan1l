@@ -174,12 +174,11 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
         while k < bytes.len() {
             let b = bytes[k];
             if let Some(q) = quote {
+                if b == b'<' {
+                    return Err(format!("natvis: raw '<' in attribute value at byte {k}"));
+                }
                 if b == q {
                     quote = None;
-                } else if b == b'<' {
-                    // Raw '<' inside an attribute value is not well-formed
-                    // XML (must be &lt;): unescaping entities must fail.
-                    return Err(format!("natvis: raw '<' in attribute at byte {k}"));
                 }
             } else if b == b'"' || b == b'\'' {
                 quote = Some(b);

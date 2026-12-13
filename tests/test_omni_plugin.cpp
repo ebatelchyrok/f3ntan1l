@@ -145,7 +145,7 @@ class TestOmniPlugin {
     fn::Channel<uint32_t, 4> sam122_chan_;
     fn::Channel<uint32_t, 2> sam122_close_chan_;
     fn::Event sam122_event_;
-    fn::Latch sam122_latch_{1};
+    fn::CountdownLatch sam122_latch_{1};
     fn::AtomicCell<uint64_t> sam122_cell64_;
     fn::AtomicCell<Sam122Pair> sam122_cell128_;
     fn::Once sam122_once_;

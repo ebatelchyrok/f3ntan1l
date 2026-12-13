@@ -88,7 +88,11 @@ def dota_plugin(name: str, src = None, deps: list[str] = []):
         srcs = [actual_src],
         preferred_linkage = "static",
         preprocessor_flags = DOTA_COFF_PREPROCESSOR_FLAGS,
-        compiler_flags = DOTA_COFF_COMPILER_FLAGS,
+        # /Zi without /Fd makes every parallel cl share vc140.pdb in the build
+        # root (C1041/C1090). One PDB per target instead.
+        # shortcut: PDB lands in buck-out, not next to the .obj where the host's
+        # PdbPathForObj looks; upgrade once the rule can name the .obj dir.
+        compiler_flags = DOTA_COFF_COMPILER_FLAGS + ["/Fdbuck-out\\" + name + "_coff.pdb"],
         deps = DOTA_COFF_DEPS + deps,
         visibility = ["PUBLIC"],
     )
