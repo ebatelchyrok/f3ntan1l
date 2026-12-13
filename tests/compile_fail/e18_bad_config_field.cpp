@@ -4,7 +4,9 @@
 
 namespace {
 struct ProbeToggle {
+  using Snap = bool;
   bool Snapshot() const noexcept { return value; }
+  void Restore(bool v) noexcept { value = v; }
   bool value = true;
 };
 } // namespace

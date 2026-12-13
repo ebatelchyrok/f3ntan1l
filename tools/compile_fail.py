@@ -109,18 +109,29 @@ def output_contains(raw: bytes, needle: str) -> bool:
     return needle in text
 
 
+def decide(expects: list[str], code: int, raw: bytes) -> str:
+    """Чистый вердикт по результату компиляции. check_file строит текст поверх."""
+    if not expects:
+        return _FAIL
+    if code == 0:
+        return _FAIL
+    if code == 127:
+        return _FAIL
+    return _OK if all(output_contains(raw, e) for e in expects) else _FAIL
+
+
 def check_file(compiler: str, path: Path, workdir: Path) -> tuple[str, str]:
     """Возвращает (ok|fail, пояснение). Компиляция обязана упасть."""
     expects = parse_expects(path)
     if not expects:
         return _FAIL, f"{path.name}: нет комментария // EXPECT: — добавьте ожидаемую подстроку"
     code, raw = compile_capture(compiler, path, workdir)
-    if code == 0:
-        return _FAIL, f"{path.name}: скомпилировался, а должен был упасть (ожидалось: {expects})"
-    if code == 127:
-        return _FAIL, f"{path.name}: нет компилятора ({raw.decode(errors='replace')})"
-    missing = [e for e in expects if not output_contains(raw, e)]
-    if missing:
+    if decide(expects, code, raw) != _OK:
+        if code == 0:
+            return _FAIL, f"{path.name}: скомпилировался, а должен был упасть (ожидалось: {expects})"
+        if code == 127:
+            return _FAIL, f"{path.name}: нет компилятора ({raw.decode(errors='replace')})"
+        missing = [e for e in expects if not output_contains(raw, e)]
         tail = raw.decode("utf-8", errors="replace")[-2000:]
         return _FAIL, f"{path.name}: в выводе нет {missing}\n{tail}"
     return _OK, f"{path.name}: упал как ожидалось ({', '.join(expects)})"
@@ -153,21 +164,17 @@ def _write_fixture(path: Path, body: str) -> None:
 def run_self_test(compiler: str | None) -> int:
     failures: list[str] = []
 
-    def verdict(returncode: int, raw: bytes, expects: list[str]) -> str:
-        if not expects:
-            return _FAIL
-        if returncode == 0:
-            return _FAIL
-        return _OK if all(output_contains(raw, e) for e in expects) else _FAIL
-
+    # Вердикты проверяются через боевую decide(), а не локальный дубликат.
     token = "[SAM114-E01]"
-    if verdict(0, b"", [token]) != _FAIL:
+    if decide([token], 0, b"") != _FAIL:
         failures.append("скомпилировавшийся файл не помечен как провал")
-    if verdict(1, token.encode(), [token]) != _OK:
+    if decide([token], 0, token.encode()) != _FAIL:
+        failures.append("скомпилировавшийся файл с токеном в выводе не помечен как провал")
+    if decide([token], 1, token.encode()) != _OK:
         failures.append("упавший файл с подсказкой не помечен как успех")
-    if verdict(1, b"something else", [token]) != _FAIL:
+    if decide([token], 1, b"something else") != _FAIL:
         failures.append("упавший файл без подсказки не помечен как провал")
-    if verdict(1, b"", []) != _FAIL:
+    if decide([], 1, b"") != _FAIL:
         failures.append("файл без EXPECT не помечен как провал")
 
     if compiler is None:
@@ -179,6 +186,7 @@ def run_self_test(compiler: str | None) -> int:
             bad_src = workdir / "selftest_bad.cpp"
             _write_fixture(
                 ok_src,
+                '// EXPECT: [SAM114-E01]\n'
                 '#include "dota/human_errors.hpp"\n'
                 'void SelfTestOk() { dota::RequireDistance(dota::Distance{}); }\n',
             )

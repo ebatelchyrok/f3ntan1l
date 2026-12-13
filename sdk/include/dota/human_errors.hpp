@@ -13,17 +13,21 @@
 // харнесс tests/compile_fail (tools/compile_fail.py, рецепт just compile-fail).
 // Код устойчив к перекодировке вывода компилятора, русский текст — для людей.
 //
-// Соответствие аудиту (файл:строка → концепт) — в отчёте к PR; имена ниже
-// повторяют те, что требует задача: UnitQuantity, DomainId, OrderTarget,
-// PluginState. Канонические аналоги не дублируются, а упоминаются:
-// OrderTarget повторяет форму config::IsEntityHandle, GameThreadScheduler —
-// fn::CanEmitOrders, VecMemPolicy — политики fn::Vec (QuotaPolicy/ScratchPolicy),
-// ShortView покрывает fn::Span/ArrayView/FrameSpan по форме.
+// Переиспользование вместо дублирования (канонические концепты — источник
+// правды, здешние имена — короткие алиасы для подсказок):
+//   * OrderTarget — config::IsEntityHandle (dota/config.hpp);
+//   * GameThreadScheduler — fn::exec::CanEmitOrders (fn/exec_core.hpp);
+//   * VecMemPolicy — политики fn::Vec: fn::QuotaPolicy / fn::ScratchPolicy;
+//   * ConfigField — config::IsConfigField (dota/config.hpp).
+// Остальные концепты (UnitQuantity, DomainId, ShortView, PluginState,
+// ReloadableState, SliderUnit) — в dota/human_concepts.hpp: листовой заголовок
+// без config/exec, его же включают static_assert на входе шаблонов конфига.
+// Таблица аудита «публичный шаблон → концепт» — в
+// docs/sam114_human_errors_audit.md.
 
-#include "dota/generated/domain_ids.gen.hpp"
-#include "dota/units.hpp"
-#include "fn/mem.hpp"
-#include "fn/span.hpp"
+#include "dota/human_concepts.hpp"
+#include "dota/config.hpp"
+#include "fn/exec_core.hpp"
 
 #include <concepts>
 #include <cstddef>
@@ -33,138 +37,38 @@
 
 namespace dota {
 
-// Часовые длительности ClockDuration<Tag> (GameDur и др., см.
-// dota/detail/spaces_types.hpp): любая из них — единица количества.
-template <typename T> struct ClockDurationProbe : std::false_type {};
-template <typename Tag>
-struct ClockDurationProbe<ClockDuration<Tag>> : std::true_type {};
-
-// Строгая единица количества: Distance, Duration, Speed, часы, углы, мана,
-// здоровье, урон, проценты, золото, стаки. Голое число единицей не является.
+// Цель приказа: сущность (CEntity, CNPC, CHero, CAbility, ...).
+// Алиас config::IsEntityHandle: ручка, обёртка с приведением либо сущность
+// с Id() и конструктором из Handle. Указатели не подходят.
 template <typename T>
-concept UnitQuantity =
-    std::is_same_v<std::remove_cvref_t<T>, Distance> ||
-    std::is_same_v<std::remove_cvref_t<T>, Duration> ||
-    std::is_same_v<std::remove_cvref_t<T>, Speed> ||
-    std::is_same_v<std::remove_cvref_t<T>, Seconds> ||
-    std::is_same_v<std::remove_cvref_t<T>, Radians> ||
-    std::is_same_v<std::remove_cvref_t<T>, AngleDeg> ||
-    std::is_same_v<std::remove_cvref_t<T>, Mana> ||
-    std::is_same_v<std::remove_cvref_t<T>, Health> ||
-    std::is_same_v<std::remove_cvref_t<T>, Damage> ||
-    std::is_same_v<std::remove_cvref_t<T>, Percent> ||
-    std::is_same_v<std::remove_cvref_t<T>, Gold> ||
-    std::is_same_v<std::remove_cvref_t<T>, Stacks> ||
-    ClockDurationProbe<std::remove_cvref_t<T>>::value;
-
-// Идентификатор домена: типизированный enum из dota::generated.
-// Текст и числа идентификаторами не являются (инвариант Zero-Hardcode).
-template <typename T>
-concept DomainId =
-    std::is_same_v<std::remove_cvref_t<T>, AbilityId> ||
-    std::is_same_v<std::remove_cvref_t<T>, ItemId> ||
-    std::is_same_v<std::remove_cvref_t<T>, BuffId> ||
-    std::is_same_v<std::remove_cvref_t<T>, HeroId> ||
-    std::is_same_v<std::remove_cvref_t<T>, UnitClassId>;
-
-// Цель приказа: сущность с методом Id() (CEntity, CNPC, CHero, CAbility, ...)
-// либо значение, приводимое к Handle. Форма повторяет config::IsEntityHandle.
-template <typename T>
-concept OrderTarget =
-    std::convertible_to<const std::remove_cvref_t<T> &, Handle> ||
-    requires(const std::remove_cvref_t<T> &t) {
-      { t.Id() } -> std::convertible_to<Handle>;
-    };
+concept OrderTarget = ::dota::config::IsEntityHandle<T>;
 
 // Элемент UnitStream: только сущность (см. dota/query.hpp UnitStream).
 // Для произвольных данных — ObjectStream или fn::Vec.
 template <typename T>
 concept UnitStreamElement = OrderTarget<T>;
 
-// Невладеющий вид на чужое хранение: data() + size(), тривиально копируемый.
-// Подходят fn::Span, ArrayView, FrameSpan, std::span и виды строк.
-template <typename T>
-concept ShortView =
-    std::is_trivially_copyable_v<std::remove_cvref_t<T>> &&
-    !std::is_arithmetic_v<std::remove_cvref_t<T>> &&
-    requires(const std::remove_cvref_t<T> &v) {
-      { v.data() } -> std::convertible_to<const void *>;
-      { v.size() } -> std::convertible_to<size_t>;
-    };
-
-// Состояние плагина живёт между тиками (см. docs/sdk_v4_runtime_and_dx.md
-// §2.7): класс по значению, без видов на чужое хранение в полях.
-template <typename T>
-concept PluginState =
-    std::is_class_v<std::remove_cvref_t<T>> &&
-    std::is_default_constructible_v<std::remove_cvref_t<T>> &&
-    !ShortView<T>;
-
-// Состояние, переживающее hot reload: тривиально копируемое, без указателей,
-// ссылок и видов (иначе перенос через stash невозможен).
-template <typename T>
-concept ReloadableState =
-    std::is_trivially_copyable_v<std::remove_cvref_t<T>> &&
-    !std::is_pointer_v<std::remove_cvref_t<T>> &&
-    !std::is_reference_v<T> && !ShortView<T>;
-
-// Планировщик игрового потока: может издавать приказы (форма повторяет
-// fn::CanEmitOrders: флаг kCanEmitOrders). Воркеры пула ему не удовлетворяют.
+// Планировщик игрового потока. Алиас fn::exec::CanEmitOrders: планировщик
+// (Enqueue) с флагом kCanEmitOrders. Воркеры пула ему не удовлетворяют.
 template <typename Sched>
-concept GameThreadScheduler = requires {
-  { Sched::kCanEmitOrders } -> std::convertible_to<bool>;
-  requires Sched::kCanEmitOrders;
-};
+concept GameThreadScheduler = ::fn::exec::CanEmitOrders<Sched>;
 
-// Политика аллокации для fn::Vec (форма повторяет fn::QuotaPolicy).
+// Политика аллокации для fn::Vec: QuotaPolicy (владение плагина, значение
+// по умолчанию) или ScratchPolicy (временный буфер тика).
 template <typename P>
-concept VecMemPolicy = requires {
-  { P::Alloc(size_t{}, size_t{}) } -> std::convertible_to<void *>;
-  { P::Free(static_cast<void *>(nullptr), size_t{}, size_t{}) } ->
-      std::same_as<void>;
-};
+concept VecMemPolicy =
+    std::is_same_v<std::remove_cvref_t<P>, ::fn::QuotaPolicy> ||
+    std::is_same_v<std::remove_cvref_t<P>, ::fn::ScratchPolicy>;
 
-// Поле конфига плагина (форма повторяет config::IsConfigField): виджетные
-// типы со Snapshot/Restore (Toggle, Slider, Key, Choice, PriorityList).
+// Поле конфига плагина. Алиас config::IsConfigField: Toggle, Key либо тип
+// со Snapshot (Slider<Unit>, Choice<Enum>, PriorityList<Id>).
 template <typename T>
-concept ConfigField = requires(const std::remove_cvref_t<T> &f) {
-  f.Snapshot();
-};
+concept ConfigField = ::dota::config::IsConfigField<T>;
 
-// Единица для Slider: Distance (.units), Duration (.seconds), float, int32_t.
-template <typename U>
-concept SliderUnit = std::is_same_v<std::remove_cvref_t<U>, float> ||
-    std::is_same_v<std::remove_cvref_t<U>, int32_t> ||
-    requires(const std::remove_cvref_t<U> &u) { u.units; } ||
-    requires(const std::remove_cvref_t<U> &u) { u.seconds; };
-
-// Самопроверка концептов на валидных типах: срабатывает в любой единице
-// трансляции, доказывает отсутствие ложных отказов для корректного кода.
-static_assert(UnitQuantity<Distance>);
-static_assert(UnitQuantity<Duration>);
-static_assert(UnitQuantity<Speed>);
-static_assert(UnitQuantity<GameDur>);
-static_assert(UnitQuantity<Seconds>);
-static_assert(UnitQuantity<Percent>);
-static_assert(UnitQuantity<Gold>);
-static_assert(UnitQuantity<Stacks>);
-static_assert(!UnitQuantity<float>);
-static_assert(!UnitQuantity<int32_t>);
-static_assert(DomainId<AbilityId>);
-static_assert(DomainId<ItemId>);
-static_assert(DomainId<BuffId>);
-static_assert(DomainId<HeroId>);
-static_assert(!DomainId<std::string_view>);
-static_assert(!DomainId<const char *>);
-static_assert(!DomainId<float>);
+// Самопроверка алиасов на канонических типах.
 static_assert(VecMemPolicy<::fn::QuotaPolicy>);
 static_assert(VecMemPolicy<::fn::ScratchPolicy>);
 static_assert(!VecMemPolicy<int>);
-static_assert(ShortView<::fn::Span<int>>);
-static_assert(ShortView<::fn::ArrayView<int>>);
-static_assert(!ShortView<Distance>);
-static_assert(!ShortView<Handle>);
-static_assert(!PluginState<::fn::Span<int>>);
 static_assert(!OrderTarget<int>);
 static_assert(!OrderTarget<float>);
 
@@ -232,8 +136,8 @@ template <typename T> constexpr void RequireBuffId(const T &) noexcept {
 template <typename T> constexpr void RequireDomainId() noexcept {
   static_assert(DomainId<T>,
                 "[SAM114-E09] Здесь нужен идентификатор домена: AbilityId, "
-                "ItemId, BuffId, HeroId или UnitClassId. Проверьте, из какого "
-                "каталога идентификатор.");
+                "ItemId, BuffId, HeroId, UnitClassId или SpecialKey. Проверьте, "
+                "из какого каталога идентификатор.");
 }
 
 template <typename A, typename B>
@@ -269,9 +173,10 @@ template <typename T> constexpr void RequireUnitStreamElement() noexcept {
 
 template <typename P> constexpr void RequireVecPolicy() noexcept {
   static_assert(VecMemPolicy<P>,
-                "[SAM114-E14] Укажите политику аллокации fn::Vec<T, N, "
-                "Policy>: QuotaPolicy для владения плагина или ScratchPolicy "
-                "для временного буфера тика.");
+                "[SAM114-E14] У fn::Vec<T, N, Policy> политика по умолчанию — "
+                "QuotaPolicy (память плагина). Укажите политику явно, когда "
+                "владение важно: QuotaPolicy для долгоживущего хранения, "
+                "ScratchPolicy для временного буфера тика.");
 }
 
 template <typename T> constexpr void RequireOwnedStorage() noexcept {
@@ -284,15 +189,18 @@ template <typename T> constexpr void RequireOwnedStorage() noexcept {
 template <typename T> constexpr void RequirePluginState() noexcept {
   static_assert(PluginState<T>,
                 "[SAM114-E16] Состояние плагина живёт между тиками: класс по "
-                "значению, без видов на чужое хранение (fn::Span, FrameSpan) "
-                "в полях. См. docs/sdk_v4_runtime_and_dx.md, раздел 2.7.");
+                "значению, без видов на чужое хранение (fn::Span, FrameSpan). "
+                "Проверка — по самому типу: поля-виды внутри struct отдельно "
+                "проверьте через RequireOwnedStorage. См. "
+                "docs/sdk_v4_runtime_and_dx.md, раздел 2.7.");
 }
 
 template <typename T> constexpr void RequireReloadableState() noexcept {
   static_assert(ReloadableState<T>,
                 "[SAM114-E17] Состояние для переноса при hot reload должно "
-                "быть тривиально копируемым, без указателей и ссылок: "
-                "уберите их из полей.");
+                "быть тривиально копируемым, без указателей и ссылок. "
+                "Проверка — по самому типу: поле-указатель внутри struct "
+                "этим гардом не увидеть, каждое поле проверяйте отдельно.");
 }
 
 template <typename T> constexpr void RequireConfigField() noexcept {

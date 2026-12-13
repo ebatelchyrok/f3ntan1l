@@ -4,7 +4,10 @@
 
 namespace {
 struct FakeUnit {
-  dota::Handle Id() const noexcept { return {}; }
+  FakeUnit() noexcept = default;
+  explicit FakeUnit(dota::Handle h) noexcept : h_(h) {}
+  dota::Handle Id() const noexcept { return h_; }
+  dota::Handle h_{};
 };
 } // namespace
 

@@ -5,6 +5,7 @@
 namespace {
 struct ProbeTick {
   static constexpr bool kCanEmitOrders = true;
+  void Enqueue(void (*)(void *) noexcept, void *) noexcept {}
 };
 struct ProbeWorker {
   static constexpr bool kCanEmitOrders = false;

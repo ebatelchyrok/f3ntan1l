@@ -217,6 +217,7 @@
 //   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version
 //   bump.
 
+#include "dota/human_errors.hpp"
 #include "dota/omni.hpp"
 #include "dota/zone.hpp"
 
@@ -256,6 +257,11 @@ template <class Spell, class Target>
 bool CastIfReady(
     const Spell &spell, const Target &target,
     Enum::OrderPriority prio = Enum::OrderPriority::ComboCast) noexcept {
+  // SAM-114 E11: цель — сущность с Id(), не число и не сырой handle.
+  static_assert(OrderTarget<Target>,
+                "[SAM114-E11] Цель приказа — сущность с методом Id() "
+                "(CEntity, CNPC, CHero, CAbility): передайте объект сущности, "
+                "а не сырой handle или число.");
   if (!static_cast<bool>(spell) || !spell.CanCastOn(target))
     return false;
   spell.CastOn(target, prio);
