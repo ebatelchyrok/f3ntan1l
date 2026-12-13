@@ -214,8 +214,8 @@ int main(int argc, char **argv) {
   }
   std::vector<std::vector<uint8_t>> seeds = ValidSeeds();
   seeds.insert(seeds.end(), kRegressionCases.begin(), kRegressionCases.end());
-#if !defined(_WIN32)
   for (const auto &p : corpus_paths) {
+#if !defined(_WIN32)
     std::error_code ec;
     if (std::filesystem::is_directory(p, ec)) {
       for (const auto &e : std::filesystem::directory_iterator(p, ec)) {
@@ -237,15 +237,14 @@ int main(int argc, char **argv) {
       }
     }
 #else
-  for (const auto &p : corpus_paths) {
     auto bytes = ReadFile(p.c_str());
     if (!bytes.empty()) {
       FuzzOne(bytes.data(), bytes.size());
       ++ran;
       seeds.push_back(std::move(bytes));
     }
-  }
 #endif
+  }
   const uint64_t t0 = NowMs();
   std::vector<uint8_t> buf;
   for (uint64_t i = 0; i < iters; ++i) {
