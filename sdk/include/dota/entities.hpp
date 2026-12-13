@@ -1858,6 +1858,9 @@ public:
     return GetBuff(id).GetStacks();
   }
 
+  // SAM-141: the typed Get<B>() below hides the schema readers
+  // CObject::Get<T>(Hash32); keep both overload sets visible.
+  using CObject::Get;
   // SAM-141 typed buff queries (codegen_v4.md §3.2). The Buff concept keeps
   // misuse a compile error naming dota::Buff (e.g. Remaining<int>).
   template <Buff B> bool HasBuff() const noexcept {
