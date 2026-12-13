@@ -2,10 +2,7 @@
 // EXPECT: [SAM114-E17]
 #include "dota/human_errors.hpp"
 
-namespace {
-struct RawPtrState {
-  int *p = nullptr;
-};
-} // namespace
-
-void Sam114E17() { dota::RequireReloadableState<RawPtrState>(); }
+// Указатель проверяется на верхнем уровне: поле-указатель внутри struct
+// концептом не увидеть без макросов и рефлексии (в C++20 их нет, а макросы
+// запрещены AGENTS.md §5), поэтому негатив — сам указатель как состояние.
+void Sam114E17() { dota::RequireReloadableState<int *>(); }
