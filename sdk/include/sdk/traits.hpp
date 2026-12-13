@@ -69,10 +69,10 @@ public:
     using TransformTrait::TransformTrait;
     static bool IsSupported(const Object& o) noexcept { return o.IsA(::dota::schema_class::kBaseNPC); }
 
-    int32_t Health() const noexcept { return Get<int32_t>(Hash("m_iHealth")).value_or(0); }
-    float Mana() const noexcept { return Get<float>(Hash("m_flMana")).value_or(0.0f); }
-    uint8_t TeamNum() const noexcept { return Get<uint8_t>(Hash("m_iTeamNum")).value_or(0); }
-    bool IsAlive() const noexcept { return Get<uint8_t>(Hash("m_lifeState")).value_or(2) == 0 && Health() > 0; }
+    int32_t Health() const noexcept { return ReadField<int32_t>(::dota::schema::FieldId::m_iHealth, 0); }
+    float Mana() const noexcept { return ReadField<float>(::dota::schema::FieldId::m_flMana, 0.0f); }
+    uint8_t TeamNum() const noexcept { return ReadField<uint8_t>(::dota::schema::FieldId::m_iTeamNum, 0); }
+    bool IsAlive() const noexcept { return ReadField<uint8_t>(::dota::schema::FieldId::m_lifeState, 2) == 0 && Health() > 0; }
     bool IsDormant() const noexcept {
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Entity_IsDormant) {
             return ::dota::detail::g_Api->Entity_IsDormant(h_);
@@ -81,7 +81,7 @@ public:
     }
 
     UnitState States() const noexcept {
-        return static_cast<UnitState>(Get<uint64_t>(Hash("m_nUnitState64")).value_or(0));
+        return static_cast<UnitState>(ReadField<uint64_t>(::dota::schema::FieldId::m_nUnitState64, 0));
     }
 
     bool HasState(UnitState s) const noexcept { return HasFlag(States(), s); }
@@ -92,15 +92,15 @@ public:
     using Object::Object;
     static bool IsSupported(const Object& o) noexcept { return o.IsA(::dota::schema_class::kBaseAbility); }
 
-    int32_t Level() const noexcept { return Get<int32_t>(Hash("m_iLevel")).value_or(0); }
-    float ManaCost() const noexcept { return static_cast<float>(Get<int32_t>(Hash("m_iManaCost")).value_or(0)); }
+    int32_t Level() const noexcept { return ReadField<int32_t>(::dota::schema::FieldId::m_iLevel, 0); }
+    float ManaCost() const noexcept { return static_cast<float>(ReadField<int32_t>(::dota::schema::FieldId::m_iManaCost, 0)); }
     float CastRange() const noexcept {
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Ability_GetCastRange) {
             return ::dota::detail::g_Api->Ability_GetCastRange(h_);
         }
         return 0.0f;
     }
-    bool IsHidden() const noexcept { return Get<bool>(Hash("m_bHidden")).value_or(false); }
+    bool IsHidden() const noexcept { return ReadField<bool>(::dota::schema::FieldId::m_bHidden, false); }
 
     AbilityBehavior Behavior() const noexcept {
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Ability_GetBehavior) {
@@ -113,7 +113,7 @@ public:
         if (Level() <= 0 || IsHidden()) return false;
         if (HasFlag(Behavior(), AbilityBehavior::Passive)) return false;
 
-        float cd_end = Get<float>(Hash("m_fCooldown")).value_or(0.0f);
+        float cd_end = ReadField<float>(::dota::schema::FieldId::m_fCooldown, 0.0f);
         if (cd_end > game_time || owner.Mana() < ManaCost()) return false;
 
         bool is_item = HasFlag(Behavior(), AbilityBehavior::Item);

@@ -75,7 +75,7 @@ struct ArcFluxAlone : CModifier {
     using CModifier::CModifier;
     static constexpr BuffId kId = BuffId::Modifier_ArcWarden_FluxAlone;
     bool IsTargetAlone() const noexcept {
-        return ReadSchemaField<float>(Hash("m_flSoloBonus"), 1.0f) > 0.0f;
+        return low::GetField<float>(Id(), low::kClientMod(), Hash("m_flSoloBonus")).ValueOr(1.0f) > 0.0f;
     }
 };
 struct TempestDouble : CModifier {
