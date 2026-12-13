@@ -10,13 +10,8 @@
 //! byte-identical on every regen, which `gen-check` enforces by diffing.
 
 /// ID enums the visualizer must cover. Checked against `domain_ids.gen.hpp`.
-pub(crate) const NATVIS_ENUM_IDS: &[&str] = &[
-    "AbilityId",
-    "ItemId",
-    "BuffId",
-    "HeroId",
-    "SpecialKey",
-];
+pub(crate) const NATVIS_ENUM_IDS: &[&str] =
+    &["AbilityId", "ItemId", "BuffId", "HeroId", "SpecialKey"];
 
 /// The full `sdk/fentanyl.natvis` content (LF, single trailing newline).
 /// `Type Name` attributes escape `<...>` as `&lt;...&gt;` (raw `<` would
@@ -179,6 +174,9 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
         while k < bytes.len() {
             let b = bytes[k];
             if let Some(q) = quote {
+                if b == b'<' {
+                    return Err(format!("natvis: raw '<' in attribute value at byte {k}"));
+                }
                 if b == q {
                     quote = None;
                 }
@@ -201,7 +199,11 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
             .split(|c: char| c.is_whitespace())
             .next()
             .unwrap_or("");
-        if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':') {
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '_' || c == ':')
+        {
             return Err(format!("natvis: bad tag name '{name}'"));
         }
         if self_closing {

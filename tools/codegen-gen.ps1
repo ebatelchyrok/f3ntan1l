@@ -29,8 +29,10 @@ function Get-CodegenIrHash {
             if ($arr.Length -gt 0) { $sha.TransformBlock($arr, 0, $arr.Length, $null, 0) | Out-Null }
         }
         $sha.TransformFinalBlock([byte[]]@(), 0, 0) | Out-Null
+        # Read before Dispose(): .NET clears Hash on dispose.
+        $hash = $sha.Hash
     } finally { $sha.Dispose() }
-    return (-join ($sha.Hash | ForEach-Object { $_.ToString('x2') })).Substring(0, 16)
+    return (-join ($hash | ForEach-Object { $_.ToString('x2') })).Substring(0, 16)
 }
 
 function Get-CodegenBannerArgs {

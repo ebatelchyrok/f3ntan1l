@@ -346,7 +346,10 @@ pub struct SchemaEnumsOut {
 }
 
 /// Byte-exact `schema_enums*.gen.hpp` + umbrella + suggested aliases.
-pub fn render_schema_enums(banner: &str, modules: &HashMap<String, Vec<SchemaEnum>>) -> SchemaEnumsOut {
+pub fn render_schema_enums(
+    banner: &str,
+    modules: &HashMap<String, Vec<SchemaEnum>>,
+) -> SchemaEnumsOut {
     let client: HashMap<&str, (&String, &Vec<(String, i64)>)> = modules
         .get("client")
         .map(|v| v.iter().map(|(n, u, m)| (n.as_str(), (u, m))).collect())

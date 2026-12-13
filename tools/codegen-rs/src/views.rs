@@ -34,10 +34,7 @@ fn is_cxx_ident(name: &str) -> bool {
     name.len() <= 64 && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-fn check_roster(
-    roster: &[SchemaViewRaw],
-    types: &HashMap<String, String>,
-) -> Result<(), String> {
+fn check_roster(roster: &[SchemaViewRaw], types: &HashMap<String, String>) -> Result<(), String> {
     if roster.is_empty() {
         return Err("schema views roster is empty".to_string());
     }
@@ -68,7 +65,10 @@ fn check_roster(
                 return Err(format!("bad accessor name '{}'", f.accessor));
             }
             if !seen_field.insert(f.field.as_str()) {
-                return Err(format!("duplicate field '{}' in view '{}'", f.field, v.view));
+                return Err(format!(
+                    "duplicate field '{}' in view '{}'",
+                    f.field, v.view
+                ));
             }
             if !seen_accessor.insert(f.accessor.as_str()) {
                 return Err(format!(

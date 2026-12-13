@@ -1188,21 +1188,21 @@ public:
   // Typed special read: the C++ type comes from the IR kind table
   // (SpecialType<Key>), so a stale special fails at compile time.
   template <SpecialKey Key>
-  typename SpecialType<Key>::Type Special(int32_t lvl = -1) const noexcept {
+  SpecialType<Key> Special(int32_t lvl = -1) const noexcept {
     float raw = Special(Key, lvl);
-    using T = typename SpecialType<Key>::Type;
+    using T = SpecialType<Key>;
     if constexpr (std::is_same_v<T, Distance>)
-      return Distance{raw};
+      return ::dota::Distance{raw};
     else if constexpr (std::is_same_v<T, Duration>)
-      return Duration{raw};
+      return ::dota::Duration{raw};
     else if constexpr (std::is_same_v<T, Damage>)
-      return Damage{raw};
+      return ::dota::Damage{raw};
     else if constexpr (std::is_same_v<T, Mana>)
-      return Mana{raw};
-    else if constexpr (std::is_same_v<T, Health>)
-      return Health{static_cast<int32_t>(raw)};
+      return ::dota::Mana{raw};
+    else if constexpr (std::is_same_v<T, ::dota::Health>)
+      return ::dota::Health{static_cast<int32_t>(raw)};
     else if constexpr (std::is_same_v<T, Percent>)
-      return Percent{raw};
+      return ::dota::Percent{raw};
     else if constexpr (std::is_same_v<T, bool>)
       return raw != 0.0f;
     else
@@ -1447,8 +1447,8 @@ public:
   Gold Cost() const noexcept { return ItemCost(); }
   // Localized display name via the generated loc token table, falling back
   // to Localizer_FindItemName and finally the internal name
-  // (e.g. "item_blink"). None when the handle is invalid or neither source
-  // has a name.
+  // (e.g. the Blink internal name). None when the handle is invalid or
+  // neither source has a name.
   fn::Option<std::string_view> Name() const noexcept {
     if (!h_.IsValid())
       return {};

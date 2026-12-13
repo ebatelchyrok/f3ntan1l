@@ -54,10 +54,7 @@ fn cpp_escape(s: &str) -> String {
     out
 }
 
-pub fn render_concommands(
-    banner: &str,
-    json_text: &str,
-) -> Result<(String, usize), String> {
+pub fn render_concommands(banner: &str, json_text: &str) -> Result<(String, usize), String> {
     let entries: Vec<CommandEntry> = serde_json::from_str(json_text)
         .map_err(|e| format!("cannot parse canonical commands: {e}"))?;
     if entries.is_empty() {

@@ -1987,7 +1987,8 @@ using Enum::DrawFlags;
 using Enum::DrunkenBrawlerState;
 using Enum::GameMode;
 using Enum::ImmunityType;
-using Enum::KeyEvent;
+// NB: no `using Enum::KeyEvent` — `dota::KeyEvent` is the domain callback
+// struct above (SAM-63); the enumerators stay qualified as `Enum::KeyEvent`.
 using Enum::PanelId;
 using Enum::PingType;
 using Enum::PlayerOrderIssuer;
