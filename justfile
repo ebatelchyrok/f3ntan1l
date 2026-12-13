@@ -164,6 +164,76 @@ bench-pool *args="":
     Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
     exit 0
 
+# SAM-100: микробенчмарки нулевой стоимости абстракций (UnitStream, fn::,
+# корутины, strict-типы vs сырой код) — таблица + bench/sdk_current.json.
+# Полный прогон: just bench-sdk; дымовой: just bench-sdk --quick.
+# JSON сверяется с bench/sdk_baseline.json скриптом tools/bench_sdk_check.py
+# (регрессия > порога config.regression_threshold_pct — только ::warning::).
+# Промоушен эталона: скопировать bench/sdk_current.json в bench/sdk_baseline.json.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-sdk *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:sdk_bench //tests:test_omni_plugin_obj --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:sdk_bench') --host-dll (Output '//host:fentanyl_host') `
+        --obj (Output '//tests:test_omni_plugin_obj') `
+        --out bench/sdk_current.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/sdk_current.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/sdk_current.json без scenarios"; exit 1 }
+    python tools/bench_sdk_check.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok bench-sdk: JSON валиден" -ForegroundColor Green
+    exit 0
+
+# SAM-124: bench InRadius 300 (scalar/SSE2/verb/grid).
+# Full: just bench-query; smoke: just bench-query --quick.
+# Goal <= 2 us per call; a miss is an honest table in bench/query_baseline.json.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-query *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:query_bench --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:query_bench') --host-dll (Output '//host:fentanyl_host') `
+        --out bench/query_baseline.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/query_baseline.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/query_baseline.json без scenarios"; exit 1 }
+    Write-Host "ok bench-query: JSON valid" -ForegroundColor Green
+    exit 0
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Дымовой: just stress-pool --rounds 5.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -306,6 +376,20 @@ test:
     exit $LASTEXITCODE
 
 
+# SAM-114: негативные compile-тесты человеческих ошибок SDK.
+# Каждый tests/compile_fail/*.cpp обязан упасть с подсказкой [SAM114-Exx]
+# (tools/compile_fail.py сверяет подстроку); файл, который скомпилировался, —
+# провал, что проверяет и сам харнесс (--self-test). Входит в just verify.
+# just compile-fail
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+compile-fail:
+    $ErrorActionPreference = 'Stop'
+    python tools/compile_fail.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/compile_fail.py --self-test
+    exit $LASTEXITCODE
+
+
 # Полная проверка: гигиена SDK, сборка, COFF, тесты.
 # (Python-гейты бейзлайнов/раскладки удалены вместе с Python-слоем;
 # детерминизм кодогена покрывает just codegen-rs-check.)
@@ -317,6 +401,8 @@ verify:
     just fn-budget-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just reflect-tie-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just compile-fail
     exit $LASTEXITCODE
 
 
@@ -639,7 +725,7 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 72024, T1 = 177018, all = 659465 (measured on the merged tree:
+# T0 = 72024, T1 = 177018, all = 668133 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
 # (SAM-86), reflect.hpp (SAM-113, counted in T1/all); SAM-119 observability
@@ -647,7 +733,8 @@ vscript-coverage-check:
 # frame_arena.hpp (counted in T1/all); SAM-122 pool-aware sync (+34096 to
 # all vs the pre-merge pins: sync.hpp Mutex/AtomicCell/Once + untiered
 # sync_send.hpp Channel/Event/Latch; T0/T1 drift at HEAD also re-pinned;
-# review (+6388 to all: TryCallOnce/docs) re-pinned to fact);
+# review (+6388 to all: TryCallOnce/docs) re-pinned to fact; SAM-124
+# simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact);
 # exec split into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
 # and co_await, auto-included by the full headers). T0 is the LEAN path:
@@ -667,7 +754,7 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 177018
-    $allmax = 659465
+    $allmax = 668133
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')
@@ -1113,37 +1200,40 @@ gameir-export out="gameir.json":
     Write-Host "ok gameIR exported to {{out}}" -ForegroundColor Green
     exit 0
 
-# IR-diff для patch-check (SAM-62 §2.4): что изменилось между двумя
-# GameIR-слепками (старый/новый патч): добавленные (+) и удалённые (-)
-# ветви как плоские path=value строки. Hermetic: два JSON-файла, без игры.
-# Шаг патч-флоу: снять слепок до обновления игры, снять после, прогнать дифф —
-# вывод и есть список изменений SDK вместо ручного аудита. Это репорт, а не
-# гейт: exit 0 и при различиях (гейт упал бы на каждом патче игры).
+# Coverage ratchet (SAM-95, дизайн §3.3): какая доля героев/способностей/
+# предметов/специалов имеет типизированный API — только растёт. Hermetic:
+# только закоммиченные заголовки, без игры и cue. Падение любой метрики
+# ниже tools/coverage/baseline.json = exit 1 (ошибка CI). Отчёт-артефакт:
+# build/coverage.json. Рост проходит; re-pin baseline фиксирует новый уровень.
+# just coverage-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+coverage-check:
+    $ErrorActionPreference = 'Stop'
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'coverage-check FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/coverage/coverage.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
+# IR-diff для patch-check (SAM-62 §2.4, SAM-95): что изменилось между двумя
+# GameIR-слепками (старый/новый патч): добавленные/удалённые/изменённые
+# сущности и поля по таблицам (ключи: имя сущности; классы изменений:
+# added/removed/changed; offset-only — только информация). Hermetic: два
+# JSON-файла, без игры. Шаг патч-флоу: снять слепок до обновления игры
+# (just gameir-export), снять после, прогнать дифф — build/ir-diff.md и есть
+# список изменений SDK вместо ручного аудита. Это репорт, а не гейт:
+# exit 0 и при различиях (гейт упал бы на каждом патче игры).
 # just gameir-diff <old.json> <new.json>
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 gameir-diff old new:
     $ErrorActionPreference = 'Stop'
     foreach ($f in @('{{old}}', '{{new}}')) { if (-not (Test-Path $f)) { Write-Error "нет $f (сначала just gameir-export)"; exit 1 } }
-    function Flat($v, $p) {
-        if ($v -is [System.Collections.IDictionary]) {
-            foreach ($k in ($v.Keys | Sort-Object)) { Flat $v[$k] ($p + '/' + $k) }
-        } elseif (($v -is [System.Collections.IEnumerable]) -and -not ($v -is [string])) {
-            $i = 0
-            foreach ($e in $v) { Flat $e ($p + '/' + $i); $i++ }
-        } else {
-            "$p=$v"
-        }
-    }
-    $a = @(Flat (Get-Content '{{old}}' -Raw | ConvertFrom-Json -Depth 64 -AsHashtable) '' | Sort-Object)
-    $b = @(Flat (Get-Content '{{new}}' -Raw | ConvertFrom-Json -Depth 64 -AsHashtable) '' | Sort-Object)
-    $d = @(Compare-Object $a $b)
-    if ($d.Count -gt 0) {
-        $d | ForEach-Object { Write-Host ("{0} {1}" -f $_.SideIndicator, $_.InputObject) }
-        Write-Host ('gameir-diff: {0} differing line(s), report above (<= only in old, => only in new)' -f $d.Count)
-        exit 0
-    }
-    Write-Host 'ok gameIR snapshots identical' -ForegroundColor Green
-    exit 0
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gameir-diff FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --out build/ir-diff.md
+    exit $LASTEXITCODE
 
 # GameIR artifact gate (SAM-62 §2.4): the exported gameIR JSON is the single
 # versioned codegen artifact. Fails when the export drifts: wrong version, a
@@ -1435,3 +1525,18 @@ new-plugin name:
 # just docs-check
 docs-check:
     python tools/api_docs.py --check
+# SAM-142/K13: patch-flow CHANGES. After a game update: export IR before/after,
+# then this writes docs/api/CHANGES-<build>.md (plugin-author language) plus
+# docs/api/renames-<build>.json (fix-api/K12 input). Build pin comes from
+# source2-dump/EXPECTED_REVISION; renames keep a one-patch deprecated alias.
+# just gameir-changes <old.json> <new.json>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gameir-changes old new:
+    $ErrorActionPreference = 'Stop'
+    foreach ($f in @('{{old}}', '{{new}}')) { if (-not (Test-Path $f)) { Write-Error "no $f (first just gameir-export)"; exit 1 } }
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gameir-changes FAIL: need python3 (or python) on PATH'; exit 1 }
+    $build = (Get-Content 'source2-dump/EXPECTED_REVISION' -Raw).Trim()
+    & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --changes-out "docs/api/CHANGES-$build.md" --renames-out "docs/api/renames-$build.json" --build $build
+    exit $LASTEXITCODE
