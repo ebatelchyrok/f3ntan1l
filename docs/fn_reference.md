@@ -67,7 +67,7 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 
 Блокирующего ожидания на игровом потоке нет как сигнатуры:
 `Mutex::Lock` без тега воркера не компилируется. `TryLock/TrySend` — везде;
-`Channel::Recv`, `Event/Latch::Wait` — sender на планировщике получателя;
+`Channel::Recv`, `Event/CountdownLatch::Wait` — sender на планировщике получателя;
 `AtomicCell` — lock-free CAS; `Once` — однократный init.
 
 ## Мини-шпаргалка ошибок

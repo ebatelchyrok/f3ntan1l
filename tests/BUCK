@@ -113,6 +113,8 @@ cxx_library(
 cxx_library(
     name = "doc_cookbook",
     srcs = ["doc_cookbook.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],
