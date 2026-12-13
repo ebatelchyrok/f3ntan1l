@@ -1,14 +1,9 @@
 #pragma once
 
-// fn::f32x4 (SSE2, везде) и fn::f32x8 (AVX2 на хосте, иначе скаляр) — тонкие
-// SIMD-типы для SoA-ядер фильтров (SAM-124, §2.11 дизайна). Тир T2.
-//
-// COFF-правила: header-only, noexcept, без CRT/STL/исключений; одни интринсики
-// (ноль новых externals для аудита .obj). x86-64 гарантирует SSE2, поэтому
-// f32x4 собирается везде; AVX2-код существует только под __AVX2__ (хост TU с
-// /arch:AVX2), в COFF f32x8 — скалярный fallback с тем же API.
-// shortcut: в ядрах фильтров fma() НЕ используется — одиночное округление FMA
-// сломало бы бит-в-бит совпадение SIMD со скалярным путём; только mul+add.
+// fn::f32x4 (SSE2 везде) и fn::f32x8 (AVX2 на хосте, иначе скаляр) — тонкие
+// SIMD-типы SoA-ядер фильтров (SAM-124). Тир T2: header-only, noexcept, без
+// CRT/STL; x86-64 гарантирует SSE2, AVX2-код только под __AVX2__. В ядрах
+// фильтров только mul+add: округление FMA сломало бы бит-в-бит совпадение.
 
 #include "fn/math.hpp"
 
@@ -265,22 +260,11 @@ struct f32x8 {
   bool any() const noexcept { return movemask() != 0; }
   bool all() const noexcept { return movemask() == 0xFF; }
 
-  // Скалярный эквивалент битового образа: AVX2-ветвь отдаёт __m256i,
-  // недоступный без <immintrin.h>; здесь те же 8 слов u32 по порядку лейнов.
-  struct bits_t {
-    uint32_t w[8]{};
-  };
-  bits_t bits() const noexcept {
-    bits_t b;
-    for (size_t i = 0; i < 8; ++i)
-      b.w[i] = std::bit_cast<uint32_t>(v[i]);
-    return b;
-  }
+  // Битовый образ лейнов (скалярный аналог __m256i AVX2-ветви).
+  struct bits_t { uint32_t w[8]{}; };
+  bits_t bits() const noexcept { return std::bit_cast<bits_t>(*this); }
   static f32x8 from_bits(bits_t b) noexcept {
-    f32x8 r;
-    for (size_t i = 0; i < 8; ++i)
-      r.v[i] = std::bit_cast<float>(b.w[i]);
-    return r;
+    return std::bit_cast<f32x8>(b);
   }
 };
 
