@@ -259,12 +259,12 @@ public:
 };
 
 class CWard {
-  static constexpr float kDefaultObserverVision = 1600.0f;
-  static constexpr float kSentryTrueSight = 1000.0f;
-
   WardInfoAbi raw_{};
 
 public:
+  static constexpr float kDefaultObserverVision = 1600.0f;
+  static constexpr float kSentryTrueSight = 1000.0f;
+
   constexpr CWard() noexcept = default;
   constexpr explicit CWard(const WardInfoAbi &abi) noexcept : raw_(abi) {}
 

@@ -18,13 +18,6 @@
 
 namespace fn::exec {
 namespace detail {
-// MSVC looks up dependent sender names at definition: forward-declare the
-// senders referenced by the Op types below (GCC/Clang accept the later
-// definition, MSVC C2653 does not).
-template <typename S1, typename S2>
-struct WhenAllSender;
-template <typename... Ss>
-struct WhenAnySenderN;
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
@@ -316,6 +309,9 @@ struct WhenAllReceiver<StateT, void, Idx> {
     }
 };
 
+template <typename S1, typename S2>
+struct WhenAllSender;
+
 template <typename S1, typename S2, typename Rcvr>
 struct WhenAllOp {
     using R1     = typename std::remove_cvref_t<S1>::value_type;
@@ -391,8 +387,9 @@ struct WhenAllSender : SenderTag {
         return WhenAllOp<const S1&, const S2&, Rcvr>(s1, s2, std::move(rcvr));
     }
 };
-} // namespace detail
 
+
+} // namespace detail
 
 // Bulk/WhenAll factories (moved from the shared factory block).
 template <typename Fn>
@@ -658,7 +655,7 @@ struct RetryOp {
 
     void Reconnect() noexcept {
         cur ^= 1u;
-        slots[cur].Emplace(static_cast<const Child&>(child).Connect(RcvrT{this}));
+        slots[cur].EmplaceFrom([&]() noexcept { return static_cast<const Child&>(child).Connect(RcvrT{this}); });
     }
 
     void Start() noexcept {
@@ -673,7 +670,7 @@ struct RetryOp {
         }
         cur      = 0;
         in_start = true;
-        slots[0].Emplace(static_cast<const Child&>(child).Connect(RcvrT{this}));
+        slots[0].EmplaceFrom([&]() noexcept { return static_cast<const Child&>(child).Connect(RcvrT{this}); });
         for (;;) {
             retry_pending = false;
             slots[cur].Ptr()->Start();
@@ -684,8 +681,7 @@ struct RetryOp {
             // symmetric with the sync loop.
             slots[cur].Reset();
             cur ^= 1u;
-            slots[cur].Emplace(
-                static_cast<const Child&>(child).Connect(RcvrT{this}));
+            slots[cur].EmplaceFrom([&]() noexcept { return static_cast<const Child&>(child).Connect(RcvrT{this}); });
         }
         in_start = false;
     }
@@ -860,7 +856,8 @@ struct WhenAnyReceiver {
         if (TryWinValue(&err)) return;
         if (err != typename StateT::error_type{}) return;  // expired: won
         if (state->won.exchange(1u, std::memory_order_acq_rel) == 0u) {
-            state->rcvr.SetValue(typename StateT::VariantT{std::forward<U>(v)});
+            state->rcvr.SetValue(
+                StateT::VariantT::template MakeAt<Idx>(std::forward<U>(v)));
         }
     }
 
@@ -922,6 +919,9 @@ struct WhenAnyStateN {
     using VariantT = ::fn::Variant<Vs...>;
 };
 
+template <typename... Ss>
+struct WhenAnySenderN;
+
 template <typename Rcvr, typename Seq, typename... Ss>
 struct WhenAnyOpNImpl;
 
@@ -941,13 +941,17 @@ struct WhenAnyOpNImpl<Rcvr, std::index_sequence<Is...>, Ss...> {
     // own ctor, so filling it in the body would arrive too late (round-2).
     static Env SeedEnv(const Rcvr& r) noexcept { return GetEnvOf(r); }
 
+    // Tag: `const Env&` recursed (MSVC C1202).
+    struct Seeded {};
+
     template <typename R, typename... As>
+    requires (!std::is_same_v<std::remove_cvref_t<R>, Seeded>)
     WhenAnyOpNImpl(R&& r, As&&... as) noexcept
-        : WhenAnyOpNImpl(std::forward<R>(r), SeedEnv(r),
+        : WhenAnyOpNImpl(Seeded{}, std::forward<R>(r), SeedEnv(r),
                          std::forward<As>(as)...) {}
 
     template <typename R, typename... As>
-    WhenAnyOpNImpl(R&& r, const Env& e, As&&... as) noexcept
+    WhenAnyOpNImpl(Seeded, R&& r, const Env& e, As&&... as) noexcept
         : state{std::forward<R>(r), e},
           ops{std::forward<As>(as).Connect(
               WhenAnyReceiver<StateT, Is>{&state})...} {}
@@ -997,8 +1001,8 @@ struct WhenAnySenderN : SenderTag {
 
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) && noexcept {
-        return ConnectImpl(std::move(rcvr),
-                           std::index_sequence_for<Ss...>{});
+        return std::move(*this).ConnectImpl(std::move(rcvr),
+                                            std::index_sequence_for<Ss...>{});
     }
 
     template <typename Rcvr, size_t... Is>
@@ -1063,7 +1067,7 @@ inline void ReleaseSplitWaiter(SplitWaiterBase<T, E>* w) noexcept {
         const uint8_t kind  = w->kind;
         auto*         dfn   = w->destroy_typed;
         if (dfn) dfn(w);
-        else w->~SplitWaiterBase<T>();
+        else w->~SplitWaiterBase<T, E>();
         ExecFree(w, bytes, align, kind);
     }
 }
@@ -1094,7 +1098,7 @@ struct SplitWaiterTyped {
     }
 
     static void DestroyTyped(SplitWaiterBase<T, E>* b) noexcept {
-        static_cast<SplitWaiterTyped*>(b)->~SplitWaiterTyped();
+        reinterpret_cast<SplitWaiterTyped*>(b)->~SplitWaiterTyped();
     }
 };
 
@@ -1989,11 +1993,13 @@ class AnySender : detail::SenderTag {
     auto Connect(Rcvr rcvr) && noexcept {
         // Transfer box ownership into the op: after Connect the sender is
         // empty and the op is self-contained (no borrow of sender storage).
-        auto op = detail::AnySenderOp<T, E, Rcvr>(box_, vt_, bytes_, align_,
-                                                  kind_, std::move(rcvr));
+        // Prvalue: op is non-movable (C2280).
+        auto* box = box_;
+        auto* vt  = vt_;
         box_ = nullptr;
         vt_  = nullptr;
-        return op;
+        return detail::AnySenderOp<T, E, Rcvr>(box, vt, bytes_, align_, kind_,
+                                               std::move(rcvr));
     }
 
     // Borrow: the op references box_ without stealing it; the sender must
@@ -2053,17 +2059,13 @@ static_assert(std::is_same_v<
                   ExecError>,
               "let_error output wire is the recovery sender's E");
 
-// Terminal receiver for StartDetached: drops the result, then releases the
-// quota block. Namespace scope, not function-local: MSVC rejects member
-// templates in local classes (C2951). Carries Env (owner stamped by
-// StartDetached) so schedulers route via EnqueueVia; 0 falls back to the
-// module token there.
+namespace detail {
 template <typename ValueT>
-struct StartDetachedDrop {
+struct DetachedDrop {
     void* ctx = nullptr;
     void (*release)(void* ctx) noexcept = nullptr;
-    detail::Env env{};
-    const detail::Env& GetEnv() const noexcept { return env; }
+    Env env{};
+    const Env& GetEnv() const noexcept { return env; }
     template <typename U>
     requires (!std::is_void_v<ValueT>)
     void SetValue(U&&) noexcept { release(ctx); }
@@ -2072,6 +2074,33 @@ struct StartDetachedDrop {
     void SetError(Err) noexcept { release(ctx); }
     void SetStopped() noexcept { release(ctx); }
 };
+template <typename SenderT>
+struct DetachedBlock {
+    using ValueT = typename SenderT::value_type;
+    using Drop   = DetachedDrop<ValueT>;
+    using OpT    = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
+    std::atomic<uint32_t> refs{2};  // launcher + terminal signal
+    size_t                bytes = 0;
+    size_t                align = 0;
+    uint8_t               kind  = 0;
+    OpT                   op;
+    template <typename S>
+    DetachedBlock(S&& src, void* self, Env e, size_t b, size_t a,
+                  uint8_t k) noexcept
+        : bytes(b), align(a), kind(k),
+          op(std::forward<S>(src).Connect(Drop{self, &Release, e})) {}
+    static void Release(void* ctx) noexcept {
+        auto* blk = static_cast<DetachedBlock*>(ctx);
+        if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
+            const size_t  bytes = blk->bytes;
+            const size_t  align = blk->align;
+            const uint8_t kind  = blk->kind;
+            blk->~DetachedBlock();
+            ExecFree(blk, bytes, align, kind);
+        }
+    }
+};
+} // namespace detail
 
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
@@ -2080,32 +2109,7 @@ template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
     using SenderT = std::remove_cvref_t<Sender>;
-    using ValueT  = typename SenderT::value_type;
-    using Drop    = StartDetachedDrop<ValueT>;
-    using OpT = decltype(std::declval<SenderT>().Connect(std::declval<Drop>()));
-    struct Block {
-        std::atomic<uint32_t> refs{2};  // launcher + terminal signal
-        size_t                bytes = 0;
-        size_t                align = 0;
-        uint8_t               kind  = 0;
-        OpT                   op;
-        // Non-template ctor (takes the deduced Sender): a member template in
-        // a local class is the same MSVC C2951 violation as Drop above.
-        Block(Sender&& src, void* self, detail::Env e, size_t b, size_t a,
-              uint8_t k) noexcept
-            : bytes(b), align(a), kind(k),
-              op(std::forward<Sender>(src).Connect(Drop{self, &Release, e})) {}
-        static void Release(void* ctx) noexcept {
-            auto* blk = static_cast<Block*>(ctx);
-            if (blk->refs.fetch_sub(1u, std::memory_order_acq_rel) == 1u) {
-                const size_t  bytes = blk->bytes;
-                const size_t  align = blk->align;
-                const uint8_t kind  = blk->kind;
-                blk->~Block();
-                detail::ExecFree(blk, bytes, align, kind);
-            }
-        }
-    };
+    using Block   = detail::DetachedBlock<SenderT>;
     detail::Env env{};
     env.owner = owner;
     uint8_t kind = 0;

@@ -31,3 +31,9 @@ target/
 
 # Doxygen output (just docs)
 docs/build/
+
+# MSVC /Zi side product of COFF builds (see bzl/dota_rules.bzl)
+vc140.pdb
+# SAM-129 test persist blobs (Storage_* fallback root); 2B95B66C.bin is tracked
+/dota2/fenv/7937F0BD.bin
+/dota2/fenv/FFB96211.bin

@@ -941,7 +941,7 @@ mod tests {
         let (out2, n2) = emit_kinds(TEST_BANNER, &raws, &t, &g).unwrap();
         assert_eq!((out.clone(), n), (out2, n2));
         // Template wiring: enum member and trait come from HEADER/TRAILER.
-        let head = header(TEST_BANNER);
+        let head = header(TEST_BANNER) + HEADER_TAIL;
         assert!(out.starts_with(&head));
         assert!(out.ends_with(TRAILER));
         assert!(out.contains("    Percent,\n"));
