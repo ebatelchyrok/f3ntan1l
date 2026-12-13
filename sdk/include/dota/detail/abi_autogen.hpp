@@ -47,7 +47,14 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // `just verify` печатает пересчитанный pin.
 // SAM-124: +Snapshot_FilterUnits (fused SoA-фильтр) → 0x0018.
 // SAM-127: +8 Inspector_* (инспекторы сущности и плагина) → 0x0018.
-// Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547) → 0x0019.
+// Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547, 0x484CF6BF)
+// → 0x0019.
+inline constexpr uint32_t kPinnedApiPin = 0x484CF6BFu;
+inline constexpr uint32_t kPinnedApiCount = 547u;
+static_assert(kApiPin == 0x484CF6BFu,
+              "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
+              "kCurrentApiVersion (AGENTS.md p.4)");
+static_assert(kApiCount == 547u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 
