@@ -1136,7 +1136,8 @@ enum class SaveKind : uint32_t {
 
 // Planner/order channel mask bits (Planner_SubmitIntent channel_mask,
 // FlightRecordEntry.channel_mask). Typed so call sites name channels
-// instead of hardcoding bit numbers.
+// instead of hardcoding bit numbers. Host side arbitrates four anonymous
+// lanes (channels[4], bits 0..3); names below cover the two lanes used here.
 enum class ResourceChannel : uint8_t {
   None = 0,
   Movement = 1u << 0,
