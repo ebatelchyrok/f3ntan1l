@@ -2806,6 +2806,9 @@ private:
   // inc счётчика (acq_rel) ДО проверки предиката у ждущего — обе стороны
   // acq_rel/acquire, на x86 стабилизируется TSO и так.
   void WakeWaiters() noexcept {
+    // Dekker pairing with WaitHandle: our state store must be globally visible
+    // before we read join_waiters_ (x86 lets that load pass the store).
+    std::atomic_thread_fence(std::memory_order_seq_cst);
     if (join_waiters_.load(std::memory_order_acquire) != 0) {
       // Empty lock: a waiter between its predicate check and wait() holds
       // join_mtx_, so this orders the notify after it sleeps (lost wakeup).
