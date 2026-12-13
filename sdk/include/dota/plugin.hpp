@@ -62,8 +62,7 @@ namespace detail_plugin {
 template <typename T> struct IsTask : std::false_type {};
 template <typename T> struct IsTask<Task<T>> : std::true_type {};
 
-// Определения — ниже шаблона Tick (использует их в Spawn): нужны раньше,
-// т.к. квалифицированное имя в шаблоне ищется в точке определения.
+// Defined below; declared here so Phase<P>::Spawn can name them.
 template <typename Fn> void EnqueueOwned(Fn &&fn) noexcept;
 inline void EnqueueCoroOwned(Task<void> &&task) noexcept;
 

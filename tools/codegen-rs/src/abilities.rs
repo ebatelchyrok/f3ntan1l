@@ -39,6 +39,99 @@ pub struct AbilityDiscoveryInputs<'a> {
     /// to the wrapper ThirdParty source.
     pub ability_modifier_pins: Option<&'a effects::AbilityModifierPins>,
     pub modifier_semantics: Option<&'a effects::ModifierSemanticsTable>,
+    /// K6 curated inputs (`cue export -e semanticMethods` /
+    /// `-e specialKeyRenames`); empty = no semantic accessors, exact
+    /// SpecialKey ties keep a legacy tail flagged in the report.
+    pub semantic_pins: &'a [SemanticPin],
+    pub special_renames: &'a [discover::SpecialRename],
+    /// Localization table for class doc comments (`--loc`); `None` =
+    /// docs render without the localized name line.
+    pub loc: Option<&'a HashMap<u32, String>>,
+}
+
+/// Targeting kind (SAM-143/K6): mirrors `dota::Target` in
+/// `sdk/include/dota/ability_base.hpp`; the class derives from
+/// `AbilityOf<Self, Target::X>` unless an autocast/vector base applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    NoTarget,
+    Unit,
+    Point,
+    PointOrUnit,
+    Toggle,
+    Passive,
+    Channel,
+}
+
+impl Default for Target {
+    fn default() -> Self {
+        Target::Passive
+    }
+}
+
+impl Target {
+    pub fn as_target_path(&self) -> &'static str {
+        match self {
+            Target::NoTarget => "dota::Target::NoTarget",
+            Target::Unit => "dota::Target::Unit",
+            Target::Point => "dota::Target::Point",
+            Target::PointOrUnit => "dota::Target::PointOrUnit",
+            Target::Toggle => "dota::Target::Toggle",
+            Target::Passive => "dota::Target::Passive",
+            Target::Channel => "dota::Target::Channel",
+        }
+    }
+
+    pub fn doc_word(&self) -> &'static str {
+        match self {
+            Target::NoTarget => "no target",
+            Target::Unit => "unit",
+            Target::Point => "point",
+            Target::PointOrUnit => "point or unit",
+            Target::Toggle => "toggle",
+            Target::Passive => "passive",
+            Target::Channel => "channel",
+        }
+    }
+}
+
+/// `AbilityBehavior` tokens to `Target` (SAM-143/K6): unit+point wins,
+/// then each single kind, then toggle/no-target/channelled; autocast and
+/// vector targeting never reach here (they keep their legacy C* base).
+pub fn target_from_behaviors(behaviors: &HashSet<String>) -> Target {
+    let has = |f: &str| behaviors.contains(f);
+    let unit = has("DOTA_ABILITY_BEHAVIOR_UNIT_TARGET");
+    let point = has("DOTA_ABILITY_BEHAVIOR_POINT");
+    if unit && point {
+        return Target::PointOrUnit;
+    }
+    if unit {
+        return Target::Unit;
+    }
+    if point {
+        return Target::Point;
+    }
+    if has("DOTA_ABILITY_BEHAVIOR_TOGGLE") {
+        return Target::Toggle;
+    }
+    if has("DOTA_ABILITY_BEHAVIOR_NO_TARGET") {
+        return Target::NoTarget;
+    }
+    if has("DOTA_ABILITY_BEHAVIOR_CHANNELLED") {
+        return Target::Channel;
+    }
+    Target::Passive
+}
+
+/// One CUE `semanticMethods` row (SAM-143/K6): a curated semantic accessor
+/// for one ability (`StunDuration()` from the `duration` special).
+/// Full render in `render_ability_class` follows in the next pass.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct SemanticPin {
+    pub ability: String,
+    pub method: String,
+    pub special: String,
+    pub note: String,
 }
 
 /// Full `AbilityMeta` state for the class headers (roles, behaviors,
@@ -60,6 +153,15 @@ pub struct AbilityMeta {
     /// Winning per-role provenance (SAM-138/K4): the trusted fact that set
     /// the role, or the wrapper ThirdParty fallback. `None` = role false.
     pub role_facts: [Option<crate::fact::Fact<bool>>; 5],
+    /// K6 class surface: `AbilityBehavior` mapping (falls back to the
+    /// legacy `base_cls` for autocast/vector only), `///` doc lines,
+    /// K4 disable states (e.g. `Stunned`), applied-modifier `BuffId`
+    /// idents (e.g. `Modifier_LionImpale`) and matched CUE semantic pins.
+    pub target: Target,
+    pub doc: Vec<String>,
+    pub disables: Vec<String>,
+    pub applies: Vec<String>,
+    pub semantics: Vec<crate::classes::MatchedSemantic>,
 }
 
 impl AbilityMeta {
@@ -102,7 +204,11 @@ pub struct AbilityState {
 impl AbilityState {}
 
 impl AbilityState {
-    fn new(canonical: &[CanonicalAbility], special_keys: &[(String, String)]) -> Self {
+    fn new(
+        canonical: &[CanonicalAbility],
+        special_keys: &[(String, String)],
+        renames: &[discover::SpecialRename],
+    ) -> Self {
         let mut st = Self {
             known_names: HashSet::new(),
             known_enum_low: HashSet::new(),
@@ -113,6 +219,7 @@ impl AbilityState {
             specials: discover::SpecialSet::new(),
             kv_abs: None,
         };
+        st.specials.set_renames(renames);
         for (name, raw) in special_keys {
             st.specials.insert_canonical(name, raw);
         }
@@ -495,6 +602,13 @@ pub struct AbilityDiscovery {
 /// K4 facts pass for one ability meta: KV Nuke plus link/state-derived
 /// roles. Trusted facts set roles; surviving wrapper trues keep their
 /// ThirdParty provenance (fallback until the owner sanctions removal).
+/// `BuffId` enumerator for an applied modifier (`modifier_lion_impale` →
+/// `Modifier_LionImpale`, mirroring `buffs.rs`/`codegen-report`).
+pub fn buff_enum_ident(modifier: &str) -> String {
+    let stem = modifier.strip_prefix("modifier_").unwrap_or(modifier);
+    format!("Modifier_{}", ident::to_pascal(stem))
+}
+
 fn apply_fact_roles(
     meta: &mut AbilityMeta,
     kv_abs: Option<&kv::OrderedMap>,
@@ -525,6 +639,104 @@ fn apply_fact_roles(
             ));
         }
     }
+    // K6: exact disabling states and applied-modifier BuffIds ride with
+    // the roles. Only trusted links feed `kApplies`: a heuristic guess
+    // must never become a typed fact without a CUE pin or KV row.
+    meta.disables = inf.disables;
+    let mut applies: Vec<String> = links
+        .iter()
+        .filter(|f| f.source.is_trusted())
+        .map(|f| buff_enum_ident(&f.value))
+        .collect();
+    applies.sort();
+    applies.dedup();
+    meta.applies = applies;
+}
+
+/// One `///` class doc line per game fact (SAM-143/K6): localized name +
+/// short description, game key, target, damage type, immunity piercing,
+/// dispellability, mana/cooldown/range runs. Missing facts are skipped,
+/// never stubbed.
+pub fn ability_doc_lines(
+    raw: &str,
+    target: Target,
+    block: Option<&kv::OrderedMap>,
+    loc: Option<&HashMap<u32, String>>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(table) = loc {
+        if let Some(doc) = crate::items::entity_doc(table, "ability", raw) {
+            out.push(doc);
+        }
+    }
+    let run = |key: &str| -> Option<String> {
+        let b = block?;
+        let v = b.get_str(key)?;
+        let toks: Vec<&str> = v.split_whitespace().filter(|t| !t.is_empty()).collect();
+        if toks.is_empty() {
+            return None;
+        }
+        Some(toks.join("/"))
+    };
+    let mut facts: Vec<String> = vec![
+        format!("game: {raw}"),
+        format!("target: {}", target.doc_word()),
+    ];
+    if let Some(b) = block {
+        let dtype = b.get_str("AbilityUnitDamageType").unwrap_or_default();
+        let dtype = dtype.strip_prefix("DAMAGE_TYPE_").unwrap_or(dtype);
+        if !dtype.is_empty() && dtype != "NONE" {
+            facts.push(format!("damage: {}", dtype.to_lowercase()));
+        }
+        match b.get_str("SpellImmunityType").unwrap_or_default() {
+            "SPELL_IMMUNITY_ENEMIES_YES" => facts.push("pierces immunity".to_string()),
+            "SPELL_IMMUNITY_ENEMIES_NO" => facts.push("blocked by immunity".to_string()),
+            _ => {}
+        }
+        match b.get_str("SpellDispellableType").unwrap_or_default() {
+            s if s.contains("STRONG") => facts.push("dispel: strong".to_string()),
+            s if s.contains("BASIC") => facts.push("dispel: basic".to_string()),
+            _ => {}
+        }
+    }
+    if let Some(m) = run("AbilityManaCost") {
+        facts.push(format!("mana: {m}"));
+    }
+    if let Some(c) = run("AbilityCooldown") {
+        facts.push(format!("cooldown: {c}"));
+    }
+    if let Some(r) = run("AbilityCastRange") {
+        facts.push(format!("range: {r}"));
+    }
+    out.push(format!("/// {}", facts.join(" · ")));
+    out
+}
+
+/// K6 class surface for one meta (SAM-143): behavior mapping, doc lines
+/// and matched CUE semantic pins. Fail-closed: a pin naming an unknown
+/// special, a reserved method name or a shadowed accessor aborts
+/// generation with the ability name in the message.
+fn apply_k6(
+    meta: &mut AbilityMeta,
+    kv_abs: Option<&kv::OrderedMap>,
+    loc: Option<&HashMap<u32, String>>,
+    sem_pins: &[SemanticPin],
+    base_reserved: &HashSet<String>,
+) -> Result<(), String> {
+    meta.target = target_from_behaviors(&meta.behaviors);
+    let block = kv_abs.and_then(|abs| match abs.get(&meta.raw_name) {
+        Some(kv::Kv::Table(b)) => Some(b),
+        _ => None,
+    });
+    meta.doc = ability_doc_lines(&meta.raw_name, meta.target, block, loc);
+    meta.semantics = crate::classes::match_semantic_pins(
+        &meta.raw_name,
+        &meta.specials,
+        sem_pins,
+        base_reserved,
+    )
+    .map_err(|e| format!("{} (ability {})", e, meta.raw_name))?;
+    Ok(())
 }
 
 fn vpk_beh(block: &kv::OrderedMap) -> HashSet<String> {
@@ -540,7 +752,7 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
         .iter()
         .map(|p| (p.norm.as_str(), p.cls.as_str()))
         .collect();
-    let mut st = AbilityState::new(inp.canonical, inp.special_keys);
+    let mut st = AbilityState::new(inp.canonical, inp.special_keys, inp.special_renames);
     let mut extras: Vec<(String, String)> = Vec::new();
 
     // 1. wrapper-master.zip abilities (behaviors are ThirdParty facts).
@@ -925,6 +1137,25 @@ pub fn discover_abilities(inp: &AbilityDiscoveryInputs) -> Result<AbilityDiscove
         for meta in st.canon_meta.values_mut() {
             apply_fact_roles(meta, st.kv_abs.as_ref(), &pins, &sem, &known);
         }
+        // 5b. K6 class surface (SAM-143): behavior mapping, doc lines and
+        // matched semantic pins, fail-closed on a bad pin.
+        let base_reserved: HashSet<String> = inp
+            .class_tables
+            .map(|t| t.ability_base_reserved.iter().cloned().collect())
+            .unwrap_or_default();
+        for meta in st
+            .ability_map
+            .values_mut()
+            .chain(st.canon_meta.values_mut())
+        {
+            apply_k6(
+                meta,
+                st.kv_abs.as_ref(),
+                inp.loc,
+                inp.semantic_pins,
+                &base_reserved,
+            )?;
+        }
     }
 
     // Base classes resolve after all behavior flags are merged (map and
@@ -982,13 +1213,14 @@ pub fn ability_group_key(meta: &AbilityMeta) -> String {
     }
 }
 
-/// Per-ability `kData` tables (SAM-140/K5): constexpr per-level values plus
-/// talent/scepter/shard delta runs for the SDK `Special<T>` offline view.
-/// Only specials with an `AbilityValues` row render; the live
-/// (talent/scepter/shard-applied) value stays with the host verb. Facet
-/// variants are IR/report facts only — the chosen facet is hero state, not
-/// a single run. Member names derive from the SpecialKey enum ident
-/// (`Damage` -> `kDamageData`); first wins on collision.
+/// Per-ability `kData` tables (SAM-140/K5, K6 form): constexpr per-level
+/// values plus talent/scepter/shard delta runs backing the SDK
+/// `Special<T>` accessors. Every special renders its table, even without
+/// an `AbilityValues` run (empty spans; the live value stays with the
+/// host verb), because each accessor holds a `SpecialData` pointer.
+/// Facet variants are IR/report facts only — the chosen facet is hero
+/// state, not a single run. Member names derive from the SpecialKey enum
+/// ident (`Damage` -> `kDamageData`); first wins on collision.
 pub fn render_kdata_tables(
     sp_str_to_enum: &HashMap<String, String>,
     specials: &[String],
@@ -1003,11 +1235,9 @@ pub fn render_kdata_tables(
     };
     let mut used: HashSet<String> = HashSet::new();
     let mut lines: Vec<String> = Vec::new();
+    let empty = crate::upgrades::SpecialUpgrade::default();
     for raw in specials {
-        let up = match upgrades.get(raw) {
-            Some(u) if !u.base.is_empty() => u,
-            _ => continue,
-        };
+        let up = upgrades.get(raw).unwrap_or(&empty);
         let stem = match sp_str_to_enum.get(raw) {
             Some(s) => s.clone(),
             None => continue,
@@ -1015,7 +1245,11 @@ pub fn render_kdata_tables(
         if !used.insert(stem.clone()) {
             continue;
         }
-        let mut comment = format!("{raw}: {}", run(&up.base).replace(", ", "/"));
+        let mut comment = if up.base.is_empty() {
+            format!("{raw}: live host value (no per-level table)")
+        } else {
+            format!("{raw}: {}", run(&up.base).replace(", ", "/"))
+        };
         if let Some(t) = &up.talent_name {
             comment += &format!(" · talent {t} ({})", up.talent_op);
         }
@@ -1065,7 +1299,30 @@ pub fn render_kdata_tables(
     lines
 }
 
-/// One ability class body (without the shard wrapper).
+/// K6 role bits in declaration order (Nuke, Disable, Shield,
+/// HealthRestore, ManaRestore), matching `AbilityMeta.roles`.
+const ROLE_TRAIT_IDENTS: [&str; 5] = ["Nuke", "Disable", "Shield", "HealthRestore", "ManaRestore"];
+
+/// K6 disable states in canonical order with their `Disable` variant.
+const DISABLE_STATE_IDENTS: &[(&str, &str)] = &[
+    ("Stunned", "Stun"),
+    ("Hexed", "Hex"),
+    ("Rooted", "Root"),
+    ("Silenced", "Silence"),
+    ("Muted", "Mute"),
+    ("Disarmed", "Disarm"),
+    ("Sleep", "Sleep"),
+    ("Fear", "Fear"),
+    ("Taunt", "Taunt"),
+    ("Break", "Break"),
+];
+
+/// One ability class body (without the shard wrapper, K6 form): doc from
+/// game data, `AbilityOf<Self, Target::X>` base (autocast/vector keep the
+/// legacy C* base: `Target` has no spelling for them), `kTraits` /
+/// `kDisables` / `kApplies` with one-release deprecated `kIs*` aliases,
+/// one `Special<T>` accessor per special (semantic pins in place of their
+/// consumed specials, no `Value` tails, no `Special_*`, no stubs).
 pub fn render_ability_class(
     meta: &AbilityMeta,
     sp_str_to_enum: &HashMap<String, String>,
@@ -1076,37 +1333,77 @@ pub fn render_ability_class(
 ) -> (String, Vec<String>) {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(meta.cpp_cls.clone());
-    let base = if meta.base_cls.is_empty() {
-        "CAbilityBase"
+    // Autocast/vector keep their direct bases (no Target spelling for them).
+    let legacy = matches!(
+        meta.base_cls.as_str(),
+        "CAutoCastAbility" | "CVectorTargetAbility"
+    );
+    let (base_decl, ctor_name): (String, &str) = if legacy {
+        let b = if meta.base_cls.is_empty() {
+            "CAbilityBase"
+        } else {
+            meta.base_cls.as_str()
+        };
+        (b.to_string(), b)
     } else {
-        meta.base_cls.as_str()
+        (
+            format!(
+                "dota::AbilityOf<{}, {}>",
+                meta.cpp_cls,
+                meta.target.as_target_path()
+            ),
+            "AbilityOf",
+        )
     };
-    let mut lines = vec![
-        format!("class {} : public {} {{", meta.cpp_cls, base),
+    let mut lines: Vec<String> = meta.doc.clone();
+    lines.extend([
+        format!("class {} : public {} {{", meta.cpp_cls, base_decl),
         "public:".to_string(),
         format!(
             "    static constexpr AbilityId kId = AbilityId::{};",
             meta.enum_ident
         ),
-        format!("    static constexpr bool kIsNuke = {};", tf(meta.roles[0])),
         format!(
-            "    static constexpr bool kIsDisable = {};",
-            tf(meta.roles[1])
+            "    static constexpr AbilityTraits kTraits = {};",
+            traits_expr(meta)
         ),
         format!(
-            "    static constexpr bool kIsShield = {};",
-            tf(meta.roles[2])
+            "    static constexpr DisableSet kDisables = {};",
+            disables_expr(meta)
         ),
-        format!(
-            "    static constexpr bool kIsHealthRestore = {};",
-            tf(meta.roles[3])
-        ),
-        format!(
-            "    static constexpr bool kIsManaRestore = {};",
-            tf(meta.roles[4])
-        ),
-        format!("    using {base}::{base};"),
-    ];
+    ]);
+    if meta.applies.is_empty() {
+        lines.push("    static constexpr fn::Span<const BuffId> kApplies{};".to_string());
+    } else {
+        let ids: Vec<String> = meta
+            .applies
+            .iter()
+            .map(|a| format!("BuffId::{a}"))
+            .collect();
+        lines.push(format!(
+            "    static constexpr BuffId kAppliesData[] = {{{}}};",
+            ids.join(", ")
+        ));
+        lines.push(
+            "    static constexpr fn::Span<const BuffId> kApplies{kAppliesData};".to_string(),
+        );
+    }
+    for (i, name) in [
+        "kIsNuke",
+        "kIsDisable",
+        "kIsShield",
+        "kIsHealthRestore",
+        "kIsManaRestore",
+    ]
+    .iter()
+    .enumerate()
+    {
+        lines.push(format!(
+            "    [[deprecated(\"use kTraits (K6 roles bitset)\")]] static constexpr bool {name} = {};",
+            tf(meta.roles[i])
+        ));
+    }
+    lines.push(format!("    using {base_decl}::{ctor_name};"));
     if !meta.fields.is_empty() {
         let reserved: HashSet<String> = tables.ability_base_reserved.iter().cloned().collect();
         let win: HashSet<String> = tables.cpp_win_macros.iter().cloned().collect();
@@ -1126,14 +1423,22 @@ pub fn render_ability_class(
         .collect();
     let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, game, kinds);
     let reserved: HashSet<String> = tables.ability_base_reserved.iter().cloned().collect();
-    lines.extend(crate::classes::emit_special_methods(
+    let mut doc_lines: HashMap<String, String> = HashMap::new();
+    for sp in &meta.specials {
+        let d = match upgrades.get(sp) {
+            Some(up) => crate::upgrades::doc_line(sp, up),
+            None => format!("{sp}: live host value (no per-level table)"),
+        };
+        doc_lines.insert(sp.clone(), d);
+    }
+    lines.extend(crate::classes::emit_ability_specials(
         &meta.specials,
         sp_str_to_enum,
         &mut used,
         &reserved,
         &infer,
-        None,
-        &tables.uniform_aliases,
+        &meta.semantics,
+        &doc_lines,
         "    ",
     ));
     lines.extend(render_kdata_tables(
@@ -1143,6 +1448,33 @@ pub fn render_ability_class(
     ));
     lines.push("};".to_string());
     (ability_group_key(meta), lines)
+}
+
+fn traits_expr(meta: &AbilityMeta) -> String {
+    let on: Vec<String> = ROLE_TRAIT_IDENTS
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| meta.roles[*i])
+        .map(|(_, t)| format!("AbilityTrait::{t}"))
+        .collect();
+    if on.is_empty() {
+        "AbilityTraits{}".to_string()
+    } else {
+        on.join(" | ")
+    }
+}
+
+fn disables_expr(meta: &AbilityMeta) -> String {
+    let on: Vec<String> = DISABLE_STATE_IDENTS
+        .iter()
+        .filter(|(state, _)| meta.disables.iter().any(|d| d == state))
+        .map(|(_, v)| format!("Disable::{v}"))
+        .collect();
+    if on.is_empty() {
+        "DisableSet{}".to_string()
+    } else {
+        on.join(" | ")
+    }
 }
 
 /// Byte-exact AbilityId section: `};`, blank, enum, doc/member rows, `};`.
@@ -1210,6 +1542,8 @@ pub fn emit_ability_ids(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod golden;
 
     #[test]
     fn canon_enum_ident_resolves_pinned_wrapper_names() {
@@ -1339,9 +1673,87 @@ mod tests {
         assert!(text.contains("::dota::SpecialData kDamageData"));
         assert!(text.contains("talent special_bonus_unique_lion_8 (+)"));
         assert!(text.contains("static constexpr float kDamagePerKillTalent[] = {20.0f};"));
-        // Unknown specials and empty bases render nothing.
-        let empty = render_kdata_tables(&sp_map, &["unknown_key".to_string()], &ups);
-        assert!(empty.is_empty());
+        // Unknown specials render nothing; K6 always emits a table per
+        // known special (empty spans = live host value only), because
+        // every accessor holds a SpecialData pointer.
+        let unknown = render_kdata_tables(&sp_map, &["unknown_key".to_string()], &ups);
+        assert!(unknown.is_empty());
+        let no_run =
+            render_kdata_tables(&sp_map, &["damage_per_kill".to_string()], &HashMap::new());
+        let no_run_text = no_run.join("\n");
+        assert!(
+            no_run_text.contains("// kData damage_per_kill: live host value (no per-level table)")
+        );
+        assert!(no_run_text.contains("::dota::SpecialData kDamagePerKillData"));
+        assert!(!no_run_text.contains("kDamagePerKillLevels"));
+    }
+
+    #[test]
+    fn target_maps_from_behavior_tokens() {
+        // SAM-143/K6: AbilityBehavior tokens decide the AbilityOf Target.
+        let toks = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<HashSet<String>>();
+        assert_eq!(
+            target_from_behaviors(&toks(&[
+                "DOTA_ABILITY_BEHAVIOR_UNIT_TARGET",
+                "DOTA_ABILITY_BEHAVIOR_POINT"
+            ])),
+            Target::PointOrUnit
+        );
+        assert_eq!(
+            target_from_behaviors(&toks(&["DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"])),
+            Target::Unit
+        );
+        assert_eq!(
+            target_from_behaviors(&toks(&["DOTA_ABILITY_BEHAVIOR_POINT"])),
+            Target::Point
+        );
+        assert_eq!(
+            target_from_behaviors(&toks(&["DOTA_ABILITY_BEHAVIOR_TOGGLE"])),
+            Target::Toggle
+        );
+        assert_eq!(
+            target_from_behaviors(&toks(&["DOTA_ABILITY_BEHAVIOR_NO_TARGET"])),
+            Target::NoTarget
+        );
+        assert_eq!(
+            target_from_behaviors(&toks(&["DOTA_ABILITY_BEHAVIOR_CHANNELLED"])),
+            Target::Channel
+        );
+        assert_eq!(target_from_behaviors(&toks(&[])), Target::Passive);
+    }
+
+    #[test]
+    fn doc_lines_cover_game_facts() {
+        // SAM-143/K6: class doc from KV facts; missing facts are skipped.
+        let block = crate::kv::parse(
+            "\"lion_impale\" {\"AbilityBehavior\" \"DOTA_ABILITY_BEHAVIOR_POINT\" \
+             \"AbilityUnitDamageType\" \"DAMAGE_TYPE_MAGICAL\" \
+             \"SpellImmunityType\" \"SPELL_IMMUNITY_ENEMIES_YES\" \
+             \"AbilityManaCost\" \"100 110 120 130\" \
+             \"AbilityCooldown\" \"15 14 13 12\" \
+             \"AbilityCastRange\" \"1200\"}",
+        );
+        let table = block.get_table("lion_impale").unwrap();
+        let lines = ability_doc_lines("lion_impale", Target::Point, Some(table), None);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].starts_with("/// game: lion_impale · target: point"));
+        assert!(lines[0].contains("damage: magical"));
+        assert!(lines[0].contains("pierces immunity"));
+        assert!(lines[0].contains("mana: 100/110/120/130"));
+        assert!(lines[0].contains("cooldown: 15/14/13/12"));
+        assert!(lines[0].contains("range: 1200"));
+        // No block: key + target only, never a stub value.
+        let bare = ability_doc_lines("foo", Target::Passive, None, None);
+        assert_eq!(bare, vec!["/// game: foo · target: passive".to_string()]);
+    }
+
+    #[test]
+    fn buff_enum_ident_prefixes_modifier() {
+        assert_eq!(
+            buff_enum_ident("modifier_lion_impale"),
+            "Modifier_LionImpale"
+        );
+        assert_eq!(buff_enum_ident("modifier_sun_strike"), "Modifier_SunStrike");
     }
 
     #[test]

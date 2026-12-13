@@ -6,6 +6,7 @@
 #include "manual_map.hpp"
 #include <Windows.h>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -433,6 +434,19 @@ class ModuleManager {
 
   std::recursive_mutex mtx_;
   std::vector<std::unique_ptr<CoffModule>> coff_modules_;
+  // Lock-free address -> env index for the job hot path (FindEnvByAddress):
+  // UnloadAll holds mtx_ while draining, and a job starting under it must not
+  // wait on mtx_ (it would never start before the drain times out). Written
+  // under mtx_ (publish after load, retract before unmap); read without it.
+  struct EnvRange {
+    std::atomic<uintptr_t> base{0}; // 0 = free slot
+    std::atomic<size_t> size{0};
+    std::atomic<CoffEnvironment *> env{nullptr};
+  };
+  static constexpr size_t kMaxEnvRanges = 64;
+  EnvRange env_ranges_[kMaxEnvRanges];
+  void PublishEnvRange(CoffModule &m) noexcept;
+  void RetractEnvRange(const CoffModule &m) noexcept;
   std::vector<LoadedDll> dll_modules_;
   std::vector<ManualMapModule> manual_modules_;
   bool hot_reload_enabled_ = false;

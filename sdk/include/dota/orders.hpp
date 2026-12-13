@@ -478,13 +478,8 @@ SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy,
 //   orders::Submit(builder, ttl) called from a GameTick dispatch.
 struct SubmitSender : fn::exec::detail::SenderTag {
   using value_type = fn::Result<OrderReceipt, OrderError>;
+  using error_type = fn::exec::ExecError;
   static constexpr bool kNeedsMainTick = true;
-
-  SubmitSender() noexcept = default;
-  // Явный конструктор: с базой SenderTag структура не агрегат, поэтому
-  // SubmitSender{b, ttl} списком не собирается (C2440 на MSVC).
-  SubmitSender(const OrderBuilder &b, uint32_t ttl) noexcept
-      : builder(b), ttl_ms(ttl) {}
 
   OrderBuilder builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
@@ -521,7 +516,7 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 inline SubmitSender
 SubmitAsync(const OrderBuilder &b,
             uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-  return SubmitSender{b, ttl_ms};
+  return SubmitSender{{}, b, ttl_ms};
 }
 
 // ---- SAM-75 Part C: typed order factories (opt-in high layer) --------------
@@ -590,7 +585,7 @@ template <Enum::UnitOrder Kind> struct Draft {
   // NTTP-вариант: .Tag<SugarModule::Orbwalk>() (любая константа,
   // приводимая к uint32_t) либо runtime .Tag(module)/.Tag(OrderTag).
   template <auto M>
-    requires(std::is_constructible_v<uint32_t, decltype(M)>)
+    requires(requires { static_cast<uint32_t>(M); })  // scoped enums too
   Draft &Tag() noexcept {
     builder.module = static_cast<uint32_t>(M);
     return *this;
