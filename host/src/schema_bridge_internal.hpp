@@ -5732,5 +5732,32 @@ void Chat_Say(
 void Chat_Roll(int32_t min_val,
                int32_t max_val); // host/src/detail/umbrella_phase3.inl:1240
 void Chat_Flip();                // host/src/detail/umbrella_phase3.inl:1246
+// SAM-127 in-game inspectors (defined in schema_bridge_inspector.cpp; the
+// kHostTable in schema_bridge_events.cpp binds &host_impl::name per verb,
+// so each new DOTA_SDK_API_TABLE verb needs a visible declaration here).
+size_t Inspector_GetEntityFieldCount(
+    dota::Handle target); // host/src/schema_bridge_inspector.cpp:75
+bool Inspector_GetEntityFieldAt(
+    dota::Handle target, size_t index,
+    dota::InspectorFieldInfo
+        *out); // host/src/schema_bridge_inspector.cpp:94
+bool Inspector_GetEntityClass(
+    dota::Handle target,
+    dota::InspectorClassInfo *out); // host/src/schema_bridge_inspector.cpp:144
+void Inspector_RegisterPlugin(
+    std::string_view name,
+    const void *instance); // host/src/schema_bridge_inspector.cpp:183
+void Inspector_UnregisterPlugin(
+    dota::Hash32 plugin_hash); // host/src/schema_bridge_inspector.cpp:205
+void Inspector_RegisterPluginField(
+    dota::Hash32 plugin_hash,
+    const dota::InspectorFieldDesc
+        *field); // host/src/schema_bridge_inspector.cpp:210
+bool Inspector_ReadPluginField(
+    dota::Hash32 plugin_hash, dota::Hash32 field_hash, void *out_bytes,
+    size_t size); // host/src/schema_bridge_inspector.cpp:229
+bool Inspector_WritePluginField(
+    dota::Hash32 plugin_hash, dota::Hash32 field_hash, const void *src_bytes,
+    size_t size); // host/src/schema_bridge_inspector.cpp:248
 
 } // namespace host_impl
