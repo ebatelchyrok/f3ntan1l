@@ -36,7 +36,7 @@ void ClearLocked() noexcept {
 ## `fn::exec::KeyedEventBuffer::Init`
 
 ```cpp
-bool Init(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
 ```
 
 - **What:** TODO
@@ -146,7 +146,7 @@ bool Full() const noexcept {
 ## `fn::exec::MakeEventBuffer`
 
 ```cpp
-template <typename T> inline EventBuffer<T> MakeEventBuffer(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+template <typename T> inline EventBuffer<T> MakeEventBuffer(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
 ```
 
 - **What:** TODO
@@ -157,7 +157,7 @@ template <typename T> inline EventBuffer<T> MakeEventBuffer(size_t cap, Overflow
 ## `fn::exec::MakeKeyedEventBuffer`
 
 ```cpp
-template <typename T, typename Key, typename KeyFn> inline KeyedEventBuffer<T, Key, KeyFn> MakeKeyedEventBuffer(size_t cap, KeyFn keyfn, Overflow pol = Overflow::DropOldest) noexcept {
+template <typename T, typename Key, typename KeyFn> inline KeyedEventBuffer<T, Key, KeyFn> MakeKeyedEventBuffer(size_t cap, KeyFn keyfn, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
 ```
 
 - **What:** TODO

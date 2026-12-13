@@ -8,7 +8,7 @@ Headers under `detail/` and `generated/` are out of scope
 |---|---|---|
 | `sdk/include/dota/ability_base.hpp` | 5 | 5 |
 | `sdk/include/dota/arena_soa.hpp` | 13 | 0 |
-| `sdk/include/dota/async.hpp` | 36 | 0 |
+| `sdk/include/dota/async.hpp` | 37 | 2 |
 | `sdk/include/dota/automation.hpp` | 19 | 0 |
 | `sdk/include/dota/awareness.hpp` | 7 | 0 |
 | `sdk/include/dota/build.hpp` | 2 | 0 |
@@ -23,15 +23,15 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/dx.hpp` | 70 | 0 |
 | `sdk/include/dota/dx_combo.hpp` | 4 | 0 |
 | `sdk/include/dota/engine_io.hpp` | 112 | 0 |
-| `sdk/include/dota/entities.hpp` | 494 | 0 |
+| `sdk/include/dota/entities.hpp` | 481 | 1 |
 | `sdk/include/dota/entity_map.hpp` | 24 | 0 |
 | `sdk/include/dota/event_semantics.hpp` | 13 | 0 |
 | `sdk/include/dota/events.hpp` | 32 | 0 |
 | `sdk/include/dota/farm.hpp` | 1 | 0 |
 | `sdk/include/dota/hud_ui.hpp` | 9 | 0 |
 | `sdk/include/dota/human.hpp` | 26 | 0 |
+| `sdk/include/dota/human_errors.hpp` | 21 | 21 |
 | `sdk/include/dota/jobs.hpp` | 32 | 0 |
-| `sdk/include/dota/low.hpp` | 36 | 0 |
 | `sdk/include/dota/map_aware.hpp` | 1 | 0 |
 | `sdk/include/dota/map_data.hpp` | 15 | 0 |
 | `sdk/include/dota/match_objects.hpp` | 78 | 0 |
@@ -40,7 +40,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/nav_anim.hpp` | 13 | 0 |
 | `sdk/include/dota/net.hpp` | 1 | 0 |
 | `sdk/include/dota/net_messages.hpp` | 5 | 0 |
-| `sdk/include/dota/orders.hpp` | 32 | 0 |
+| `sdk/include/dota/orders.hpp` | 30 | 0 |
 | `sdk/include/dota/par_query.hpp` | 42 | 0 |
 | `sdk/include/dota/phase.hpp` | 6 | 0 |
 | `sdk/include/dota/pipe.hpp` | 4 | 0 |
@@ -52,7 +52,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/prediction.hpp` | 49 | 0 |
 | `sdk/include/dota/profiler.hpp` | 5 | 0 |
 | `sdk/include/dota/proto_wire.hpp` | 26 | 0 |
-| `sdk/include/dota/query.hpp` | 62 | 0 |
+| `sdk/include/dota/query.hpp` | 67 | 5 |
 | `sdk/include/dota/registries.hpp` | 13 | 0 |
 | `sdk/include/dota/reliability.hpp` | 10 | 0 |
 | `sdk/include/dota/rx.hpp` | 9 | 0 |
@@ -98,6 +98,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/ring_buffer.hpp` | 25 | 0 |
 | `sdk/include/fn/scratch.hpp` | 17 | 0 |
 | `sdk/include/fn/scratch_kv.hpp` | 3 | 0 |
+| `sdk/include/fn/simd.hpp` | 47 | 47 |
 | `sdk/include/fn/sleeper.hpp` | 11 | 0 |
 | `sdk/include/fn/span.hpp` | 33 | 0 |
 | `sdk/include/fn/speculate.hpp` | 3 | 0 |
@@ -109,8 +110,9 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/task.hpp` | 32 | 0 |
 | `sdk/include/fn/temporal.hpp` | 15 | 0 |
 | `sdk/include/fn/time.hpp` | 8 | 0 |
+| `sdk/include/fn/timer_wheel.hpp` | 20 | 20 |
 | `sdk/include/fn/variant.hpp` | 2 | 0 |
 | `sdk/include/fn/vec.hpp` | 44 | 0 |
 | `sdk/include/fn/views.hpp` | 17 | 0 |
 
-Total: 3144 functions, 11 documented.
+Total: 3187 functions, 107 documented.

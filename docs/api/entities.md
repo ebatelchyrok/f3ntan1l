@@ -14,13 +14,24 @@ Hash32 mod_ = Hash();
 ## `dota::CObject::Hash`
 
 ```cpp
-public: constexpr CObject(Handle h = {}, Hash32 module_scope = Hash()) noexcept : h_(h), mod_(module_scope) {} explicit CObject(const void *raw_engine_ptr) noexcept : h_(detail::g_Api && detail::g_Api->Schema_HandleFromRawPtr ? detail::g_Ap
+public: constexpr CObject(Handle h = {}, Hash32 module_scope = Hash()) noexcept : h_(h), mod_(module_scope) {} constexpr Handle Id() const noexcept { return h_; }
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::CObject::ModuleScope`
+
+```cpp
+constexpr Hash32 ModuleScope() const noexcept { return mod_; }
+```
+
+- **What:** What: returns the module scope of this object (client/server split for schema field access).
+- **Low-level:** Hash32 — валюта low-слоя (первоклассный по поправке владельца 2026-12-06); scope нужен low::GetField/SetField 1:1, доменной логики тут нет. Low-level: returns mod_ set at construction; scope for low::GetField/SetField.
+- **Cost:** Cost: O(1), no allocation.
+- **Thread:** Thread: any; reads immutable handle state.
 
 ## `dota::CObject::HandleRaw`
 
@@ -77,94 +88,6 @@ std::string_view ClassName() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::CObject::Raw`
-
-```cpp
-template <typename RawSdkType = ::sdk::C_BaseEntity> RawSdkType *Raw() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::Schema`
-
-```cpp
-template <typename SchemaClass> const SchemaClass *Schema() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::RawSchema`
-
-```cpp
-template <typename RawSchemaClass> RawSchemaClass *RawSchema() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::Prop`
-
-```cpp
-template <typename T, typename... PathStr> SchemaFieldRef<T> Prop(std::string_view first_field, PathStr... nested_fields) const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::Field`
-
-```cpp
-template <typename T, typename... PathStr> SchemaFieldRef<T> Field(std::string_view first_field, PathStr... nested_fields) const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::Get`
-
-```cpp
-template <typename T, size_t N> std::optional<T> Get(const Hash32 (&path)[N]) const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::Get`
-
-```cpp
-template <typename T> std::optional<T> Get(Hash32 single_field) const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::SetClient`
-
-```cpp
-template <typename T> bool SetClient(Hash32 single_field, const T &val) const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
 ## `dota::CObject::TryRead`
 
 ```cpp
@@ -180,28 +103,6 @@ template <schema::FieldId Id, typename T = typename schema::FieldTrait<Id>::Valu
 
 ```cpp
 template <schema::FieldId Id> fn::Option<typename schema::FieldTrait<Id>::Raw> ReadEnum() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::WriteClientField`
-
-```cpp
-template <schema::FieldId Id, typename T = typename schema::FieldTrait<Id>::ValueType> bool WriteClientField(const T &val) const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::WriteClientField`
-
-```cpp
-template <typename T> bool WriteClientField(schema::FieldId id, const T &val) const noexcept {
 ```
 
 - **What:** TODO
@@ -235,28 +136,6 @@ template <schema::FieldArrayId Id> fn::Option<typename schema::FieldArrayTrait<I
 
 ```cpp
 template <schema::FieldArrayId Id> fn::SmallVec<typename schema::FieldArrayTrait<Id>::Element, schema::FieldArrayTrait<Id>::kCount> ReadArray() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::ReadBlob`
-
-```cpp
-template <uint32_t Name> schema::BlobBytes<Name> ReadBlob() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CObject::UtlVector`
-
-```cpp
-template <uint32_t Name> fn::Option<schema::UtlVectorHeader> UtlVector() const noexcept {
 ```
 
 - **What:** TODO
@@ -3513,28 +3392,6 @@ void HoldPosition(Enum::OrderPriority prio, bool queue = false) const noexcept {
 
 ```cpp
 template <typename TargetT> bool Is() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CNPC::Hash`
-
-```cpp
-static constexpr Hash32 kFieldHash = Hash(FieldNameStr); \
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CNPC::Hash`
-
-```cpp
-static constexpr Hash32 kFieldHash = Hash(FieldNameStr); \
 ```
 
 - **What:** TODO

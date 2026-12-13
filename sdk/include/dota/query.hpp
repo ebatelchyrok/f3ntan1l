@@ -45,11 +45,11 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
 
   // Where() that keeps fusion: records the FilterSpec projection, but only if
   // the chain was still fusable before this call (plain Where() clears it).
-  template <typename Pred, typename Apply>
-    // What: records the FilterSpec projection while keeping the chain fused (plain Where() clears fusion).
+  // What: records the FilterSpec projection while keeping the chain fused (plain Where() clears fusion).
   // Low-level: Where() plus FilterSpec apply; flips fuse_ok_ back when it was set.
   // Cost: O(1) bookkeeping, no allocation.
   // Thread: any; pure chain builder.
+  template <typename Pred, typename Apply>
 UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
     const bool was = fuse_ok_;
     Where(std::forward<Pred>(pred));
@@ -63,11 +63,11 @@ UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
   // dota::simd::SnapshotFilterRows (host verb AVX2/SSE2, else grid, else SSE2).
   // Valid only for fully fused chains — check Fused() first; a broken chain
   // (plain Where/Push-mix/empty-by-construction) returns 0, never partial.
-public:
-    // What: reports whether the chain is still fully fused.
+  // What: reports whether the chain is still fully fused.
   // Low-level: reads fuse_ok_.
   // Cost: O(1) field read.
   // Thread: any.
+public:
 bool Fused() const noexcept { return fuse_ok_; }
     // What: returns the recorded filter projection for the fused path.
   // Low-level: reads spec_.
@@ -88,11 +88,11 @@ size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows,
   }
 
   // Same fused pass, result as tick-bound indices into the caller's buffer.
-  fn::FrameSpan<uint32_t>
-    // What: same fused pass, result as tick-bound indices into the caller buffer.
+  // What: same fused pass, result as tick-bound indices into the caller buffer.
   // Low-level: FilterSnapshotRows plus tick-bound fn::FrameSpan.
   // Cost: no allocation beyond the caller buffer.
   // Thread: tick-bound result; emits nothing.
+  fn::FrameSpan<uint32_t>
 FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
                  const SpatialGrid *grid = nullptr) const noexcept {
     const size_t n = FilterSnapshotRows(snap.cols, out.data(), out.size(), grid);

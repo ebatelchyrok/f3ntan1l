@@ -289,7 +289,7 @@ size_t CountInRadius(Vec3 center, float radius) const noexcept {
 ## `dota::SpatialGrid::ForEachRowInRadius`
 
 ```cpp
-template <typename EmitFn> size_t ForEachRowInRadius(Vec3 center, float radius, EmitFn&& emit) const noexcept {
+public: template <typename EmitFn> size_t ForEachRowInRadius(Vec3 center, float radius, EmitFn&& emit) const noexcept {
 ```
 
 - **What:** TODO
@@ -300,7 +300,7 @@ template <typename EmitFn> size_t ForEachRowInRadius(Vec3 center, float radius, 
 ## `dota::SpatialGrid::CellX`
 
 ```cpp
-uint32_t CellX(float x) const noexcept {
+private: uint32_t CellX(float x) const noexcept {
 ```
 
 - **What:** TODO

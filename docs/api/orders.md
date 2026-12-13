@@ -209,28 +209,6 @@ inline fn::Result<OrderReceipt, OrderError> SubmitGated(const OrderBuilder &prop
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::orders::SubmitSender::Op::Start`
-
-```cpp
-void Start() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::orders::SubmitSender::Op::Dispatch`
-
-```cpp
-static void Dispatch(void *ctx) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
 ## `dota::orders::SubmitSender::Connect`
 
 ```cpp

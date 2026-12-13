@@ -71,10 +71,11 @@ static_assert(!OrderTarget<float>);
 
 // --- Guard-шаблоны: одна типовая ошибка — одно сообщение. ---
 
-template <typename T> // What: guard: fails compilation unless T is dota::Distance.
+// What: guard: fails compilation unless T is dota::Distance.
 // Low-level: static_assert over std::is_same_v<T, Distance>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireDistance(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Distance>,
                 "[SAM114-E01] Здесь нужна дистанция dota::Distance, а не "
@@ -82,10 +83,11 @@ constexpr void RequireDistance(const T &) noexcept {
                 "dota::literals) или явный Distance{значение}.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is dota::Duration.
+// What: guard: fails compilation unless T is dota::Duration.
 // Low-level: static_assert over std::is_same_v<T, Duration>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireDuration(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Duration>,
                 "[SAM114-E02] Здесь нужна длительность dota::Duration, а не "
@@ -93,11 +95,11 @@ constexpr void RequireDuration(const T &) noexcept {
                 "namespace dota::literals) или явный Duration{секунды}.");
 }
 
-template <typename A, typename B>
 // What: guard: fails compilation when A and B use different units.
 // Low-level: static_assert over UnitQuantity<A/B> and same decayed type.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename A, typename B>
 constexpr void RequireSameUnits(const A &, const B &) noexcept {
   static_assert(UnitQuantity<A> && UnitQuantity<B> &&
                     std::is_same_v<std::remove_cvref_t<A>,
@@ -107,10 +109,11 @@ constexpr void RequireSameUnits(const A &, const B &) noexcept {
                 "значения к одной единице.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is dota::Percent.
+// What: guard: fails compilation unless T is dota::Percent.
 // Low-level: static_assert over std::is_same_v<T, Percent>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequirePercent(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Percent>,
                 "[SAM114-E04] Здесь нужен процент dota::Percent, а не доля. "
@@ -118,10 +121,11 @@ constexpr void RequirePercent(const T &) noexcept {
                 "или Percent{значение}: 100 означает 100%.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is dota::Gold.
+// What: guard: fails compilation unless T is dota::Gold.
 // Low-level: static_assert over std::is_same_v<T, Gold>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireGold(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Gold>,
                 "[SAM114-E05] Золото dota::Gold — целое. Используйте литерал "
@@ -129,10 +133,11 @@ constexpr void RequireGold(const T &) noexcept {
                 "дробную часть округлите сами.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is a typed AbilityId.
+// What: guard: fails compilation unless T is a typed AbilityId.
 // Low-level: static_assert over std::is_same_v<T, AbilityId>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireAbilityId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, AbilityId>,
                 "[SAM114-E06] Здесь нужен AbilityId (например "
@@ -140,10 +145,11 @@ constexpr void RequireAbilityId(const T &) noexcept {
                 "запрещены: используйте типизированный enum из dota.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is a typed ItemId.
+// What: guard: fails compilation unless T is a typed ItemId.
 // Low-level: static_assert over std::is_same_v<T, ItemId>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireItemId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, ItemId>,
                 "[SAM114-E07] Здесь нужен ItemId (например ItemId::Blink), а "
@@ -151,10 +157,11 @@ constexpr void RequireItemId(const T &) noexcept {
                 "типизированный enum из dota.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is a typed BuffId.
+// What: guard: fails compilation unless T is a typed BuffId.
 // Low-level: static_assert over std::is_same_v<T, BuffId>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireBuffId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, BuffId>,
                 "[SAM114-E08] Здесь нужен BuffId (например "
@@ -162,10 +169,11 @@ constexpr void RequireBuffId(const T &) noexcept {
                 "запрещены: используйте типизированный enum из dota.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is a domain identifier.
+// What: guard: fails compilation unless T is a domain identifier.
 // Low-level: static_assert over the DomainId<T> concept.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireDomainId() noexcept {
   static_assert(DomainId<T>,
                 "[SAM114-E09] Здесь нужен идентификатор домена: AbilityId, "
@@ -173,11 +181,11 @@ constexpr void RequireDomainId() noexcept {
                 "из какого каталога идентификатор.");
 }
 
-template <typename A, typename B>
 // What: guard: fails compilation when A and B are ids of different catalogs.
 // Low-level: static_assert over DomainId<A/B> and same decayed type.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename A, typename B>
 constexpr void RequireSameDomainId(const A &, const B &) noexcept {
   static_assert(DomainId<A> && DomainId<B> &&
                     std::is_same_v<std::remove_cvref_t<A>,
@@ -187,10 +195,11 @@ constexpr void RequireSameDomainId(const A &, const B &) noexcept {
                 "именно Id там ждут.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is an order target entity.
+// What: guard: fails compilation unless T is an order target entity.
 // Low-level: static_assert over the OrderTarget<T> concept.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireOrderTarget(const T &) noexcept {
   static_assert(OrderTarget<T>,
                 "[SAM114-E11] Цель приказа — сущность с методом Id() "
@@ -198,10 +207,11 @@ constexpr void RequireOrderTarget(const T &) noexcept {
                 "а не сырой handle или число.");
 }
 
-template <typename Sched> // What: guard: fails compilation unless Sched can emit orders (game thread).
+// What: guard: fails compilation unless Sched can emit orders (game thread).
 // Low-level: static_assert over the GameThreadScheduler<Sched> concept.
 // Cost: compile time only, no runtime code.
-// any for the guard itself (constant-evaluated); the guarded verb needs a game-thread scheduler with kCanEmitOrders.
+// Thread: any for the guard itself (constant-evaluated); the guarded verb needs a game-thread scheduler with kCanEmitOrders.
+template <typename Sched>
 constexpr void RequireGameThread() noexcept {
   static_assert(GameThreadScheduler<Sched>,
                 "[SAM114-E12] Этот verb работает только на игровом потоке "
@@ -209,10 +219,11 @@ constexpr void RequireGameThread() noexcept {
                 "результат через канал и издайте приказ на тике.");
 }
 
-template <typename P> // What: guard: fails compilation unless P is an fn::Vec memory policy.
+// What: guard: fails compilation unless P is an fn::Vec memory policy.
 // Low-level: static_assert over the VecMemPolicy<P> concept.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename P>
 constexpr void RequireVecPolicy() noexcept {
   static_assert(VecMemPolicy<P>,
                 "[SAM114-E14] У fn::Vec<T, N, Policy> политика по умолчанию — "
@@ -221,10 +232,11 @@ constexpr void RequireVecPolicy() noexcept {
                 "ScratchPolicy для временного буфера тика.");
 }
 
-template <typename T> // What: guard: fails compilation when T is a short-lived view.
+// What: guard: fails compilation when T is a short-lived view.
 // Low-level: static_assert over !ShortView<T>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireOwnedStorage() noexcept {
   static_assert(!ShortView<T>,
                 "[SAM114-E15] Временный вид (fn::Span, ArrayView, FrameSpan) "
@@ -232,10 +244,11 @@ constexpr void RequireOwnedStorage() noexcept {
                 "fn::Vec или держите вид в локальной переменной тика.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is valid plugin state.
+// What: guard: fails compilation unless T is valid plugin state.
 // Low-level: static_assert over the PluginState<T> concept.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequirePluginState() noexcept {
   static_assert(PluginState<T>,
                 "[SAM114-E16] Состояние плагина живёт между тиками: класс по "
@@ -245,10 +258,11 @@ constexpr void RequirePluginState() noexcept {
                 "docs/sdk_v4_runtime_and_dx.md, раздел 2.7.");
 }
 
-template <typename T> // What: guard: fails compilation unless T survives hot reload.
+// What: guard: fails compilation unless T survives hot reload.
 // Low-level: static_assert over the ReloadableState<T> concept.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireReloadableState() noexcept {
   static_assert(ReloadableState<T>,
                 "[SAM114-E17] Состояние для переноса при hot reload должно "
@@ -257,10 +271,11 @@ constexpr void RequireReloadableState() noexcept {
                 "этим гардом не увидеть, каждое поле проверяйте отдельно.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is a plugin config field.
+// What: guard: fails compilation unless T is a plugin config field.
 // Low-level: static_assert over the ConfigField<T> concept.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireConfigField() noexcept {
   static_assert(ConfigField<T>,
                 "[SAM114-E18] Поле cfg — Toggle, Slider<Unit>, Key, "
@@ -268,10 +283,11 @@ constexpr void RequireConfigField() noexcept {
                 "(см. dota/config.hpp). Произвольные типы меню не строит.");
 }
 
-template <typename I> // What: guard: fails compilation unless I is a domain identifier.
+// What: guard: fails compilation unless I is a domain identifier.
 // Low-level: static_assert over DomainId<I>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename I>
 constexpr void RequirePriorityId() noexcept {
   static_assert(DomainId<I>,
                 "[SAM114-E19] PriorityList хранит идентификаторы домена "
@@ -279,10 +295,11 @@ constexpr void RequirePriorityId() noexcept {
                 "возьмите enum из dota.");
 }
 
-template <typename U> // What: guard: fails compilation unless U is a slider unit.
+// What: guard: fails compilation unless U is a slider unit.
 // Low-level: static_assert over the SliderUnit<U> concept.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename U>
 constexpr void RequireSliderUnit() noexcept {
   static_assert(SliderUnit<U>,
                 "[SAM114-E20] Slider — Distance, Duration, float или int32_t: "
@@ -290,10 +307,11 @@ constexpr void RequireSliderUnit() noexcept {
                 "(Duration).");
 }
 
-template <typename T> // What: guard: fails compilation unless T is dota::Damage.
+// What: guard: fails compilation unless T is dota::Damage.
 // Low-level: static_assert over std::is_same_v<T, Damage>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireDamage(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Damage>,
                 "[SAM114-E21] Урон — dota::Damage (литерал 100_dmg), запас "
@@ -301,10 +319,11 @@ constexpr void RequireDamage(const T &) noexcept {
                 "разные.");
 }
 
-template <typename T> // What: guard: fails compilation unless T is dota::Speed.
+// What: guard: fails compilation unless T is dota::Speed.
 // Low-level: static_assert over std::is_same_v<T, Speed>.
 // Cost: compile time only, no runtime code.
-// any; constant-evaluated.
+// Thread: any; constant-evaluated.
+template <typename T>
 constexpr void RequireSpeed(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Speed>,
                 "[SAM114-E22] Скорость — dota::Speed (литерал 300_ups): "

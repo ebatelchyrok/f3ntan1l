@@ -29,7 +29,6 @@ sdk/include/dota/async.hpp:dota::Task::SetStopToken
 sdk/include/dota/async.hpp:dota::Task::Step
 sdk/include/dota/async.hpp:dota::WaitDuration::Connect
 sdk/include/dota/async.hpp:dota::WaitSeconds::Connect
-sdk/include/dota/async.hpp:dota::WaitSeconds::Op::Dispatch
 sdk/include/dota/async.hpp:dota::WaitSeconds::Op::Start
 sdk/include/dota/async.hpp:dota::WaitUntil
 sdk/include/dota/async.hpp:dota::WaitUntil::Connect
@@ -1231,8 +1230,6 @@ sdk/include/dota/orders.hpp:dota::orders::ReviewOrder
 sdk/include/dota/orders.hpp:dota::orders::SubmitAsync
 sdk/include/dota/orders.hpp:dota::orders::SubmitGated
 sdk/include/dota/orders.hpp:dota::orders::SubmitSender::Connect
-sdk/include/dota/orders.hpp:dota::orders::SubmitSender::Op::Dispatch
-sdk/include/dota/orders.hpp:dota::orders::SubmitSender::Op::Start
 sdk/include/dota/orders.hpp:dota::orders::SubmitTagged
 sdk/include/dota/orders.hpp:dota::orders::TagHash
 sdk/include/dota/orders.hpp:dota::orders::UnitLeaseGuard::Acquired

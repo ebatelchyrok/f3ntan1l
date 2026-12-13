@@ -75,11 +75,15 @@ public:
     info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
     info.team = Team::Dire;
     info.is_alive = true;
+    info.is_dormant = false;
     info.hp = 40.0f;
     info.max_hp = 550.0f;
     creep_raw_ = host_.MockSpawnUnit(&info, "C_DOTA_BaseNPC_Creep_Lane",
                                      "C_DOTA_BaseNPC_Creep_Lane", false);
     last_ = creep_raw_;
+    // Chained At/Hp/Mana edit the last spawned unit through this cache:
+    // without the sync the creep inherits the enemy hero snapshot.
+    info_of_last_ = info;
     return *this;
   }
 

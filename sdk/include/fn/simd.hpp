@@ -164,11 +164,11 @@ struct f32x8 {
   // Cost: no allocation, no locks; register/stack only.
   // Thread: any; pure lane math, no tick-phase constraint.
   static f32x8 zero() noexcept { return f32x8{_mm256_setzero_ps()}; }
-  static f32x8 pack(float a, float b, float c, float d, float e, float f,
   // What: packs scalars into lanes in argument order
   // Low-level: _mm_set_ps / _mm256_set_ps; element stores in scalar fallback
   // Cost: no allocation, no locks; register/stack only.
   // Thread: any; pure lane math, no tick-phase constraint.
+  static f32x8 pack(float a, float b, float c, float d, float e, float f,
                     float g, float h) noexcept {
     return f32x8{_mm256_set_ps(h, g, f, e, d, c, b, a)};
   }
@@ -306,11 +306,11 @@ struct f32x8 {
   // Cost: no allocation, no locks; register/stack only.
   // Thread: any; pure lane math, no tick-phase constraint.
   static f32x8 zero() noexcept { return f32x8{}; }
-  static f32x8 pack(float a, float b, float c, float d, float e, float f,
   // What: packs scalars into lanes in argument order
   // Low-level: _mm_set_ps / _mm256_set_ps; element stores in scalar fallback
   // Cost: no allocation, no locks; register/stack only.
   // Thread: any; pure lane math, no tick-phase constraint.
+  static f32x8 pack(float a, float b, float c, float d, float e, float f,
                     float g, float h) noexcept {
     f32x8 r;
     r.v[0] = a;
@@ -433,6 +433,10 @@ struct f32x8 {
         m |= 1 << i;
     return m;
   }
+  // What: true if any lane mask bit is set
+  // Low-level: movemask() != 0
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; pure lane math, no tick-phase constraint.
   bool any() const noexcept { return movemask() != 0; }
   // What: true if all lane mask bits are set
   // Low-level: movemask() == full mask (0xF / 0xFF)
