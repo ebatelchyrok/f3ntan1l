@@ -13866,8 +13866,14 @@ bool RunSuite41(const HostBindings &host,
       CHECK(host.MockPopOrders(got, 4) == 0);
       CHECK(pend3.Size() == 0);
       dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
-      for (int t = 0; t < 12 && slot3.IsPending(); ++t)
-        host.Tick(500 + t, 0.033f);
+      // Скоринг идёт на пуле: ждём готовности с дедлайном, а не
+      // фиксированные 12 тиков (на загруженной машине пул отстаёт).
+      const auto slot3_deadline =
+          std::chrono::steady_clock::now() + std::chrono::seconds(10);
+      for (int t = 500;
+           slot3.IsPending() && std::chrono::steady_clock::now() < slot3_deadline;
+           ++t)
+        host.Tick(t, 0.033f);
       CHECK(slot3.IsReady());
       auto r3 = slot3.TakeResult();
       CHECK(r3.HasValue() && r3->IsOk() && r3->Value() == 240);

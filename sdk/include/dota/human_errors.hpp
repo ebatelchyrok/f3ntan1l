@@ -1,0 +1,315 @@
+#pragma once
+
+// SAM-114: человеческие ошибки компиляции.
+//
+// Каскад MSVC из сотен строк на типовой ошибке автора плагина заменяется
+// одним сообщением с действием. Правила:
+//   * только именованные концепты и static_assert, без макросов (AGENTS.md §5);
+//   * текст подсказок на русском, с конкретным действием («Используйте …»);
+//   * заголовок только добавляется: существующие шаблоны не меняются,
+//     валидный код компилируется без правок.
+//
+// Каждое сообщение начинается с кода [SAM114-Exx]: его ищет негативный
+// харнесс tests/compile_fail (tools/compile_fail.py, рецепт just compile-fail).
+// Код устойчив к перекодировке вывода компилятора, русский текст — для людей.
+//
+// Переиспользование вместо дублирования (канонические концепты — источник
+// правды, здешние имена — короткие алиасы для подсказок):
+//   * OrderTarget — config::IsEntityHandle (dota/config.hpp);
+//   * GameThreadScheduler — fn::exec::detail::CanEmitOrders
+//     (fn/exec_core.hpp);
+//   * VecMemPolicy — политики fn::Vec: fn::QuotaPolicy / fn::ScratchPolicy;
+//   * ConfigField — config::IsConfigField (dota/config.hpp).
+// Остальные концепты (UnitQuantity, DomainId, ShortView, PluginState,
+// ReloadableState, SliderUnit) — в dota/human_concepts.hpp: листовой заголовок
+// без config/exec, его же включают static_assert на входе шаблонов конфига.
+// Таблица аудита «публичный шаблон → концепт» — в
+// docs/sam114_human_errors_audit.md.
+
+#include "dota/human_concepts.hpp"
+#include "dota/config.hpp"
+#include "fn/exec_core.hpp"
+
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <type_traits>
+
+namespace dota {
+
+// Цель приказа: сущность (CEntity, CNPC, CHero, CAbility, ...).
+// Алиас config::IsEntityHandle: ручка, обёртка с приведением либо сущность
+// с Id() и конструктором из Handle. Указатели не подходят.
+template <typename T>
+concept OrderTarget = ::dota::config::IsEntityHandle<T>;
+
+// Планировщик игрового потока. Алиас fn::exec::detail::CanEmitOrders:
+// планировщик (Enqueue) с флагом kCanEmitOrders. Воркеры пула ему
+// не удовлетворяют.
+template <typename Sched>
+concept GameThreadScheduler = ::fn::exec::detail::CanEmitOrders<Sched>;
+
+// Политика аллокации для fn::Vec: QuotaPolicy (владение плагина, значение
+// по умолчанию) или ScratchPolicy (временный буфер тика).
+template <typename P>
+concept VecMemPolicy =
+    std::is_same_v<std::remove_cvref_t<P>, ::fn::QuotaPolicy> ||
+    std::is_same_v<std::remove_cvref_t<P>, ::fn::ScratchPolicy>;
+
+// Поле конфига плагина. Алиас config::IsConfigField: Toggle, Key либо тип
+// со Snapshot (Slider<Unit>, Choice<Enum>, PriorityList<Id>).
+template <typename T>
+concept ConfigField = ::dota::config::IsConfigField<T>;
+
+// Самопроверка алиасов на канонических типах.
+static_assert(VecMemPolicy<::fn::QuotaPolicy>);
+static_assert(VecMemPolicy<::fn::ScratchPolicy>);
+static_assert(!VecMemPolicy<int>);
+static_assert(!OrderTarget<int>);
+static_assert(!OrderTarget<float>);
+
+// --- Guard-шаблоны: одна типовая ошибка — одно сообщение. ---
+
+template <typename T> // What: guard: fails compilation unless T is dota::Distance.
+// Low-level: static_assert over std::is_same_v<T, Distance>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireDistance(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, Distance>,
+                "[SAM114-E01] Здесь нужна дистанция dota::Distance, а не "
+                "голое число. Используйте литерал 900_u (using namespace "
+                "dota::literals) или явный Distance{значение}.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is dota::Duration.
+// Low-level: static_assert over std::is_same_v<T, Duration>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireDuration(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, Duration>,
+                "[SAM114-E02] Здесь нужна длительность dota::Duration, а не "
+                "голое число. Используйте литерал 2_s или 500_ms (using "
+                "namespace dota::literals) или явный Duration{секунды}.");
+}
+
+template <typename A, typename B>
+// What: guard: fails compilation when A and B use different units.
+// Low-level: static_assert over UnitQuantity<A/B> and same decayed type.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireSameUnits(const A &, const B &) noexcept {
+  static_assert(UnitQuantity<A> && UnitQuantity<B> &&
+                    std::is_same_v<std::remove_cvref_t<A>,
+                                   std::remove_cvref_t<B>>,
+                "[SAM114-E03] Нельзя смешивать разные единицы (например "
+                "Distance с Duration): у результата нет смысла. Приведите оба "
+                "значения к одной единице.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is dota::Percent.
+// Low-level: static_assert over std::is_same_v<T, Percent>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequirePercent(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, Percent>,
+                "[SAM114-E04] Здесь нужен процент dota::Percent, а не доля. "
+                "Используйте литерал 25_pct (using namespace dota::literals) "
+                "или Percent{значение}: 100 означает 100%.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is dota::Gold.
+// Low-level: static_assert over std::is_same_v<T, Gold>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireGold(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, Gold>,
+                "[SAM114-E05] Золото dota::Gold — целое. Используйте литерал "
+                "500_gold (using namespace dota::literals) или Gold{целое}: "
+                "дробную часть округлите сами.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is a typed AbilityId.
+// Low-level: static_assert over std::is_same_v<T, AbilityId>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireAbilityId(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, AbilityId>,
+                "[SAM114-E06] Здесь нужен AbilityId (например "
+                "AbilityId::LionImpale), а не текст. Текстовые имена "
+                "запрещены: используйте типизированный enum из dota.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is a typed ItemId.
+// Low-level: static_assert over std::is_same_v<T, ItemId>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireItemId(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, ItemId>,
+                "[SAM114-E07] Здесь нужен ItemId (например ItemId::Blink), а "
+                "не текст. Текстовые имена запрещены: используйте "
+                "типизированный enum из dota.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is a typed BuffId.
+// Low-level: static_assert over std::is_same_v<T, BuffId>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireBuffId(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, BuffId>,
+                "[SAM114-E08] Здесь нужен BuffId (например "
+                "BuffId::Modifier_Stunned), а не текст. Текстовые имена "
+                "запрещены: используйте типизированный enum из dota.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is a domain identifier.
+// Low-level: static_assert over the DomainId<T> concept.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireDomainId() noexcept {
+  static_assert(DomainId<T>,
+                "[SAM114-E09] Здесь нужен идентификатор домена: AbilityId, "
+                "ItemId, BuffId, HeroId, UnitClassId или SpecialKey. Проверьте, "
+                "из какого каталога идентификатор.");
+}
+
+template <typename A, typename B>
+// What: guard: fails compilation when A and B are ids of different catalogs.
+// Low-level: static_assert over DomainId<A/B> and same decayed type.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireSameDomainId(const A &, const B &) noexcept {
+  static_assert(DomainId<A> && DomainId<B> &&
+                    std::is_same_v<std::remove_cvref_t<A>,
+                                   std::remove_cvref_t<B>>,
+                "[SAM114-E10] Нельзя смешивать идентификаторы разных каталогов "
+                "(например AbilityId с ItemId). Проверьте сигнатуру: какой "
+                "именно Id там ждут.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is an order target entity.
+// Low-level: static_assert over the OrderTarget<T> concept.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireOrderTarget(const T &) noexcept {
+  static_assert(OrderTarget<T>,
+                "[SAM114-E11] Цель приказа — сущность с методом Id() "
+                "(CEntity, CNPC, CHero, CAbility): передайте объект сущности, "
+                "а не сырой handle или число.");
+}
+
+template <typename Sched> // What: guard: fails compilation unless Sched can emit orders (game thread).
+// Low-level: static_assert over the GameThreadScheduler<Sched> concept.
+// Cost: compile time only, no runtime code.
+// any for the guard itself (constant-evaluated); the guarded verb needs a game-thread scheduler with kCanEmitOrders.
+constexpr void RequireGameThread() noexcept {
+  static_assert(GameThreadScheduler<Sched>,
+                "[SAM114-E12] Этот verb работает только на игровом потоке "
+                "(планировщик с kCanEmitOrders). С воркера пула верните "
+                "результат через канал и издайте приказ на тике.");
+}
+
+template <typename P> // What: guard: fails compilation unless P is an fn::Vec memory policy.
+// Low-level: static_assert over the VecMemPolicy<P> concept.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireVecPolicy() noexcept {
+  static_assert(VecMemPolicy<P>,
+                "[SAM114-E14] У fn::Vec<T, N, Policy> политика по умолчанию — "
+                "QuotaPolicy (память плагина). Укажите политику явно, когда "
+                "владение важно: QuotaPolicy для долгоживущего хранения, "
+                "ScratchPolicy для временного буфера тика.");
+}
+
+template <typename T> // What: guard: fails compilation when T is a short-lived view.
+// Low-level: static_assert over !ShortView<T>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireOwnedStorage() noexcept {
+  static_assert(!ShortView<T>,
+                "[SAM114-E15] Временный вид (fn::Span, ArrayView, FrameSpan) "
+                "нельзя хранить в долгоживущем состоянии: скопируйте данные в "
+                "fn::Vec или держите вид в локальной переменной тика.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is valid plugin state.
+// Low-level: static_assert over the PluginState<T> concept.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequirePluginState() noexcept {
+  static_assert(PluginState<T>,
+                "[SAM114-E16] Состояние плагина живёт между тиками: класс по "
+                "значению, без видов на чужое хранение (fn::Span, FrameSpan). "
+                "Проверка — по самому типу: поля-виды внутри struct отдельно "
+                "проверьте через RequireOwnedStorage. См. "
+                "docs/sdk_v4_runtime_and_dx.md, раздел 2.7.");
+}
+
+template <typename T> // What: guard: fails compilation unless T survives hot reload.
+// Low-level: static_assert over the ReloadableState<T> concept.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireReloadableState() noexcept {
+  static_assert(ReloadableState<T>,
+                "[SAM114-E17] Состояние для переноса при hot reload должно "
+                "быть тривиально копируемым, без указателей и ссылок. "
+                "Проверка — по самому типу: поле-указатель внутри struct "
+                "этим гардом не увидеть, каждое поле проверяйте отдельно.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is a plugin config field.
+// Low-level: static_assert over the ConfigField<T> concept.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireConfigField() noexcept {
+  static_assert(ConfigField<T>,
+                "[SAM114-E18] Поле cfg — Toggle, Slider<Unit>, Key, "
+                "Choice<Enum>, PriorityList<Id> или вложенный агрегат из них "
+                "(см. dota/config.hpp). Произвольные типы меню не строит.");
+}
+
+template <typename I> // What: guard: fails compilation unless I is a domain identifier.
+// Low-level: static_assert over DomainId<I>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequirePriorityId() noexcept {
+  static_assert(DomainId<I>,
+                "[SAM114-E19] PriorityList хранит идентификаторы домена "
+                "(AbilityId, ItemId, HeroId). Текст и числа не подойдут: "
+                "возьмите enum из dota.");
+}
+
+template <typename U> // What: guard: fails compilation unless U is a slider unit.
+// Low-level: static_assert over the SliderUnit<U> concept.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireSliderUnit() noexcept {
+  static_assert(SliderUnit<U>,
+                "[SAM114-E20] Slider — Distance, Duration, float или int32_t: "
+                "у единицы должны быть поля .units (Distance) или .seconds "
+                "(Duration).");
+}
+
+template <typename T> // What: guard: fails compilation unless T is dota::Damage.
+// Low-level: static_assert over std::is_same_v<T, Damage>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireDamage(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, Damage>,
+                "[SAM114-E21] Урон — dota::Damage (литерал 100_dmg), запас "
+                "здоровья — dota::Health (100_hp): не смешивайте их, единицы "
+                "разные.");
+}
+
+template <typename T> // What: guard: fails compilation unless T is dota::Speed.
+// Low-level: static_assert over std::is_same_v<T, Speed>.
+// Cost: compile time only, no runtime code.
+// any; constant-evaluated.
+constexpr void RequireSpeed(const T &) noexcept {
+  static_assert(std::is_same_v<std::remove_cvref_t<T>, Speed>,
+                "[SAM114-E22] Скорость — dota::Speed (литерал 300_ups): "
+                "дистанцию на время делит готовый оператор Distance / Speed, "
+                "вручную не пересчитывайте.");
+}
+
+} // namespace dota
