@@ -164,6 +164,44 @@ bench-pool *args="":
     Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
     exit 0
 
+# SAM-100: микробенчмарки нулевой стоимости абстракций (UnitStream, fn::,
+# корутины, strict-типы vs сырой код) — таблица + bench/sdk_current.json.
+# Полный прогон: just bench-sdk; дымовой: just bench-sdk --quick.
+# JSON сверяется с bench/sdk_baseline.json скриптом tools/bench_sdk_check.py
+# (регрессия > порога config.regression_threshold_pct — только ::warning::).
+# Промоушен эталона: скопировать bench/sdk_current.json в bench/sdk_baseline.json.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-sdk *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:sdk_bench //tests:test_omni_plugin_obj --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:sdk_bench') --host-dll (Output '//host:fentanyl_host') `
+        --obj (Output '//tests:test_omni_plugin_obj') `
+        --out bench/sdk_current.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/sdk_current.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/sdk_current.json без scenarios"; exit 1 }
+    python tools/bench_sdk_check.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok bench-sdk: JSON валиден" -ForegroundColor Green
+    exit 0
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Дымовой: just stress-pool --rounds 5.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]

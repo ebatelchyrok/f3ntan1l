@@ -6,7 +6,7 @@
 #   build-test  (windows, MSVC)    ОДНА сборка дерева buck2, на её выходах — всё остальное:
 #                                  just verify (гигиена, ABI-пин, бюджет fn, //..., аудит COFF .obj, тесты SDK)
 #                                  -> just test (тесты SDK со всеми эталонными плагинами)
-#                                  -> just hooks-smoke -> just stress-pool (дымовой) -> just gen-check
+#                                  -> just hooks-smoke -> just stress-pool (дымовой) -> just bench-sdk --quick (артефакт) -> just gen-check
 # push в dev/master — тот же контур + артефакт dist (host DLL, плагины DLL/.obj, заголовки SDK).
 # тег v*            — тот же контур + GitHub Release с dist.
 #
@@ -174,6 +174,20 @@ jobs:
 
       - name: Job pool stress (smoke)
         run: just stress-pool --rounds 5
+
+      # SAM-100: микробенчмарки нулевой стоимости абстракций (дымовой прогон).
+      # Регрессия > порога — только ::warning:: (bench_sdk_check.py всегда
+      # exit 0), результат — артефакт CI.
+      - name: SDK zero-cost benchmarks (smoke)
+        run: just bench-sdk --quick
+
+      - name: Upload sdk bench results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sdk-bench-${{ github.run_id }}-${{ github.sha }}
+          path: bench/sdk_current.json
+          retention-days: 14
 
       # gen-check needs cue; the module proxy verifies the pinned version
       # against the Go checksum database.
