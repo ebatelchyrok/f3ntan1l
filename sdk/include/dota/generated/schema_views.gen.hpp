@@ -1,6 +1,6 @@
 #pragma once
 
-// Сгенерировано: just gen (IR c3f15a865228aaef, Dota build 11300839). Не править.
+// Сгенерировано: just gen (IR 626e0ed66e41a841, Dota build 11300839). Не править.
 // Typed schema views over SchemaSystem_001: every view resolves its
 // field offsets once via Schema_ResolveOffsetByHash (Hash32 -> offset,
 // host-side SchemaSystem_001 cache) and caches them per view object.
