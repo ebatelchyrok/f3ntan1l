@@ -10,7 +10,7 @@
 // mixed field types (Distance/Duration units, fn:: container, nested
 // aggregate, std::array and C array, enum, pointer); exact field names and
 // counts; non-const ForEachField mutation in a constant expression; const
-// Negative half: static_assert on
+// ForEachField read-only traversal. Negative half: static_assert on
 // !fn::Reflectable for a private-member struct, a union wrapper and a
 // 65-field struct — each must be rejected, and any direct use of those types
 // fails with the header's static_assert hint (what to fix). Base-class
@@ -100,7 +100,6 @@ struct ReflectMixed {
 // a type is a hard error, not a substitution failure. Bitfields stay out of
 // this file (see above).
 struct ReflectPrivate {
-struct ReflectPrivate {
   int a;
 
  private:
@@ -165,15 +164,15 @@ static_assert(::fn::reflect::FieldName<ReflectMixed, 7> == "tag");
 static_assert(::fn::reflect::FieldName<ReflectMixed, 8> == "mode");
 static_assert(::fn::reflect::FieldName<ReflectMixed, 9> == "ptr");
 
-// --- Tie: declaration order and reference types ----------------------------
+// --- Tie: declaration order; elements are references to the fields ---------
 static_assert(std::is_same_v<
               std::tuple_element_t<0, decltype(::fn::reflect::Tie(
                                              std::declval<ReflectTwo&>()))>,
-              int>);
+              int&>);
 static_assert(std::is_same_v<
               std::tuple_element_t<1, decltype(::fn::reflect::Tie(
                                              std::declval<ReflectTwo&>()))>,
-              float>);
+              float&>);
 static_assert(std::tuple_size_v<decltype(::fn::reflect::Tie(
     std::declval<ReflectS64&>()))> == 64u);
 

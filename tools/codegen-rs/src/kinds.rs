@@ -941,9 +941,7 @@ mod tests {
         let (out2, n2) = emit_kinds(TEST_BANNER, &raws, &t, &g).unwrap();
         assert_eq!((out.clone(), n), (out2, n2));
         // Template wiring: enum member and trait come from HEADER/TRAILER.
-        // Rows sit between HEADER_TAIL and TRAILER (header() alone would
-        // leave the enum tail inside the sliced body).
-        let head = format!("{}{HEADER_TAIL}", header(TEST_BANNER));
+        let head = header(TEST_BANNER) + HEADER_TAIL;
         assert!(out.starts_with(&head));
         assert!(out.ends_with(TRAILER));
         assert!(out.contains("    Percent,\n"));
@@ -951,7 +949,7 @@ mod tests {
             out.contains("SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; }")
         );
         // Row contract: `{0xHASHu, SpecialValueKind::Kind},` lines, strictly
-        // ascending by hash between HEADER and TRAILER.
+        // ascending by hash between head (header() + HEADER_TAIL) and TRAILER.
         let body = &out[head.len()..out.len() - TRAILER.len()];
         let mut hashes: Vec<u32> = Vec::new();
         for line in body.lines() {
