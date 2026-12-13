@@ -6,6 +6,7 @@
 #include "fn/option.hpp"
 #include "fn/result.hpp"
 #include "fn/stop_token.hpp"
+#include "fn/timer_wheel.hpp"
 
 #include <array>
 #include <atomic>
@@ -29,6 +30,39 @@ inline float CurrentPing() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetPing)
                ? detail::g_Api->GameRules_GetPing()
                : 0.0f;
+}
+
+// Fresh game-clock reading in ns for wheel deadlines (SAM-112 fix): stamped
+// at arm time, never from hub_->game_ns_now (the hub only moves on pump runs,
+// so its clock goes stale before the first run or across a clock rewind).
+inline uint64_t GameNowNs() noexcept {
+    return static_cast<uint64_t>(static_cast<double>(CurrentGameTime()) *
+                                 1000000000.0);
+}
+
+// ---- Timer-wheel pump (SAM-112): one GameTick dispatch per tick serves all
+// armed WaitTicks/WaitSeconds/WaitUntil-deadline nodes. The pump advances
+// both hub scales (tick count + game-clock ns) and re-arms itself while the
+// hub has pending timers. Game-thread only; waiters never poll per tick.
+inline void TimerPumpDispatch(void* ctx) noexcept {
+    (void)ctx;
+    ::fn::TimerHub& hub = ::fn::DefaultTimerHub();
+    hub.PumpTick();
+    hub.PumpGameNs(static_cast<uint64_t>(
+        static_cast<double>(CurrentGameTime()) * 1000000000.0));
+    if (hub.Pending() > 0) {
+        ::fn::exec::GameTick().Enqueue(&TimerPumpDispatch, nullptr);
+    } else {
+        hub.DisarmPump();
+    }
+}
+
+inline void EnsureTimerPump() noexcept {
+    ::fn::TimerHub& hub = ::fn::DefaultTimerHub();
+    if (!hub.pump_armed()) {
+        hub.ArmPump();
+        ::fn::exec::GameTick().Enqueue(&TimerPumpDispatch, nullptr);
+    }
 }
 
 enum class CoroMemKind : uint8_t {
@@ -529,11 +563,14 @@ inline bool StepChildHandle(void* p) noexcept {
 
 } // namespace detail_async
 
-// ---- Wait senders (SAM-59): the old Tick/Time/Predicate await-machine as
-// plain exec senders over GameTickScheduler. Low-level equivalent of each op
-// is one GameTick dispatch, re-enqueued until the condition holds:
-//   Schedule(GameTick()) | Then(check-and-repeat)
-// co_await on any of them yields Result<..., ExecError> (stopped parks).
+// ---- Wait senders (SAM-59, wheel-armed in SAM-112): Tick/Time/Predicate
+// waits as plain exec senders. WaitTicks/WaitSeconds arm one intrusive node
+// on the process TimerHub (tick scale / game-clock ns scale, §7.6) and park;
+// a single GameTick pump dispatch per tick fires everything due — no waiter
+// polls per tick. WaitUntil still polls its predicate each tick (a predicate
+// cannot be wheeled) but its deadline rides the ns scale. Public signatures
+// unchanged. co_await on any of them yields Result<..., ExecError> (stopped
+// parks).
 
 struct WaitTicks : fn::exec::detail::SenderTag {
     using value_type = void;
@@ -550,16 +587,55 @@ struct WaitTicks : fn::exec::detail::SenderTag {
     struct Op {
         uint32_t left = 0;
         Rcvr rcvr;
+        ::fn::TimerHub* hub_ = nullptr;
+        ::fn::TimerNode node_{};
+
+        Op(uint32_t l, Rcvr r) noexcept : left(l), rcvr(std::move(r)) {}
+        Op(const Op&) = delete;
+        Op& operator=(const Op&) = delete;
+        Op(Op&&) = delete;
+        Op& operator=(Op&&) = delete;
+        // Unlinks the node if still armed (stop-teardown, coroutine destroy
+        // or synchronous completion race): a no-op after FireDue popped it.
+        ~Op() noexcept {
+            if (hub_ != nullptr) hub_->Cancel(&node_);
+        }
 
         void Start() noexcept {
             if (left == 0) {
                 rcvr.SetValue();
                 return;
             }
-            fn::exec::GameTick().Enqueue(&Dispatch, this);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (rcvr.Abandoned()) {
+                    rcvr.SetStopped();
+                    return;
+                }
+            }
+            hub_ = &::fn::DefaultTimerHub();
+            if (!hub_->ticks.Schedule(&node_, hub_->tick_now + left, this,
+                                     &OnFire)) {
+                // Quota-exhausted (fail-closed): degrade to one legacy
+                // per-tick poll for this op only, so the wait stays live.
+                hub_ = nullptr;
+                fn::exec::GameTick().Enqueue(&DispatchLegacy, this);
+                return;
+            }
+            detail_async::EnsureTimerPump();
         }
 
-        static void Dispatch(void* ctx) noexcept {
+        static void OnFire(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            self->rcvr.SetValue();
+        }
+
+        static void DispatchLegacy(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
                 if (self->rcvr.Abandoned()) {
@@ -571,7 +647,7 @@ struct WaitTicks : fn::exec::detail::SenderTag {
                 self->rcvr.SetValue();
                 return;
             }
-            fn::exec::GameTick().Enqueue(&Dispatch, self);
+            fn::exec::GameTick().Enqueue(&DispatchLegacy, self);
         }
     };
 
@@ -595,19 +671,61 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
     template <typename Rcvr>
     struct Op {
         float seconds = 0.0f;
-        float deadline = 0.0f;
         Rcvr rcvr;
+        ::fn::TimerHub* hub_ = nullptr;
+        ::fn::TimerNode node_{};
+
+        Op(float s, Rcvr r) noexcept : seconds(s), rcvr(std::move(r)) {}
+        Op(const Op&) = delete;
+        Op& operator=(const Op&) = delete;
+        Op(Op&&) = delete;
+        Op& operator=(Op&&) = delete;
+        // Unlinks the node if still armed: a no-op after FireDue popped it.
+        ~Op() noexcept {
+            if (hub_ != nullptr) hub_->Cancel(&node_);
+        }
 
         void Start() noexcept {
             if (seconds <= 0.0f) {
                 rcvr.SetValue();
                 return;
             }
-            deadline = detail_async::CurrentGameTime() + seconds;
-            fn::exec::GameTick().Enqueue(&Dispatch, this);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (rcvr.Abandoned()) {
+                    rcvr.SetStopped();
+                    return;
+                }
+            }
+            // Same deadline as before (game-clock seconds), armed on the ns
+            // scale: stamps are caller units, the pump advances the scale
+            // from CurrentGameTime each tick.
+            hub_ = &::fn::DefaultTimerHub();
+            const uint64_t now_ns = detail_async::GameNowNs();
+            if (hub_->ClockRewound(now_ns)) {
+                // Game clock rewound behind the hub (MockReset/new match):
+                // the forward-only ns wheel cannot serve this deadline —
+                // legacy per-tick poll (same expiry as before the wheel).
+                hub_ = nullptr;
+                deadline_ = detail_async::CurrentGameTime() + seconds;
+                fn::exec::GameTick().Enqueue(&DispatchLegacy, this);
+                return;
+            }
+            const uint64_t at =
+                now_ns +
+                static_cast<uint64_t>(static_cast<double>(seconds) *
+                                      1000000000.0);
+            if (!hub_->nanos.Schedule(&node_, at, this, &OnFire)) {
+                // Quota-exhausted (fail-closed): one legacy per-tick poll
+                // for this op only, so the wait stays live.
+                hub_ = nullptr;
+                deadline_ = detail_async::CurrentGameTime() + seconds;
+                fn::exec::GameTick().Enqueue(&DispatchLegacy, this);
+                return;
+            }
+            detail_async::EnsureTimerPump();
         }
 
-        static void Dispatch(void* ctx) noexcept {
+        static void OnFire(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
                 if (self->rcvr.Abandoned()) {
@@ -615,21 +733,34 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
                     return;
                 }
             }
-            if (detail_async::CurrentGameTime() >= self->deadline) {
+            self->rcvr.SetValue();
+        }
+
+        static void DispatchLegacy(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            if (detail_async::CurrentGameTime() >= self->deadline_) {
                 self->rcvr.SetValue();
                 return;
             }
-            fn::exec::GameTick().Enqueue(&Dispatch, self);
+            fn::exec::GameTick().Enqueue(&DispatchLegacy, self);
         }
+
+        float deadline_ = 0.0f;  // legacy fallback only
     };
 
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
-        return Op<Rcvr>{seconds, 0.0f, std::move(rcvr)};
+        return Op<Rcvr>{seconds, std::move(rcvr)};
     }
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
-        return Op<Rcvr>{seconds, 0.0f, std::move(rcvr)};
+        return Op<Rcvr>{seconds, std::move(rcvr)};
     }
 };
 
@@ -646,11 +777,11 @@ struct WaitDuration : fn::exec::detail::SenderTag {
 
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) && noexcept {
-        return WaitSeconds::Op<Rcvr>{duration.seconds, 0.0f, std::move(rcvr)};
+        return WaitSeconds::Op<Rcvr>{duration.seconds, std::move(rcvr)};
     }
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) const& noexcept {
-        return WaitSeconds::Op<Rcvr>{duration.seconds, 0.0f, std::move(rcvr)};
+        return WaitSeconds::Op<Rcvr>{duration.seconds, std::move(rcvr)};
     }
 };
 
@@ -674,8 +805,21 @@ struct WaitUntil : fn::exec::detail::SenderTag {
     struct Op {
         Pred predicate;
         float timeout = 5.0f;
-        float deadline = 0.0f;
+        bool done = false;
         Rcvr rcvr;
+        ::fn::TimerHub* hub_ = nullptr;
+        ::fn::TimerNode node_{};
+
+        Op(Pred p, float t, Rcvr r) noexcept
+            : predicate(std::move(p)), timeout(t), rcvr(std::move(r)) {}
+        Op(const Op&) = delete;
+        Op& operator=(const Op&) = delete;
+        Op(Op&&) = delete;
+        Op& operator=(Op&&) = delete;
+        // Unlinks the deadline node if still armed: no-op after it fired.
+        ~Op() noexcept {
+            if (hub_ != nullptr) hub_->Cancel(&node_);
+        }
 
         void Start() noexcept {
             if (predicate()) {
@@ -686,39 +830,89 @@ struct WaitUntil : fn::exec::detail::SenderTag {
                 rcvr.SetValue(false);
                 return;
             }
-            deadline = detail_async::CurrentGameTime() + timeout;
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (rcvr.Abandoned()) {
+                    rcvr.SetStopped();
+                    return;
+                }
+            }
+            // The predicate still needs its per-tick poll, but the deadline
+            // rides the ns scale (same game-clock expiry as before).
+            hub_ = &::fn::DefaultTimerHub();
+            const uint64_t now_ns = detail_async::GameNowNs();
+            if (hub_->ClockRewound(now_ns)) {
+                // Game clock rewound behind the hub (MockReset/new match):
+                // the forward-only ns wheel cannot serve this deadline —
+                // the predicate poll below observes the legacy timeout.
+                hub_ = nullptr;  // quota-exhausted path shape, same poll
+                deadline_ = detail_async::CurrentGameTime() + timeout;
+            } else if (!hub_->nanos.Schedule(
+                           &node_,
+                           now_ns +
+                               static_cast<uint64_t>(
+                                   static_cast<double>(timeout) *
+                                   1000000000.0),
+                           this, &OnFire)) {
+                hub_ = nullptr;  // quota-exhausted: the predicate poll
+                                 // below still observes the legacy timeout.
+                deadline_ = detail_async::CurrentGameTime() + timeout;
+            } else {
+                detail_async::EnsureTimerPump();
+            }
             fn::exec::GameTick().Enqueue(&Dispatch, this);
         }
 
         static void Dispatch(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
+            if (self->done) return;
+            if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
+                if (self->rcvr.Abandoned()) {
+                    self->done = true;
+                    if (self->hub_ != nullptr) self->hub_->Cancel(&self->node_);
+                    self->rcvr.SetStopped();
+                    return;
+                }
+            }
+            if (self->predicate()) {
+                self->done = true;
+                if (self->hub_ != nullptr) self->hub_->Cancel(&self->node_);
+                self->rcvr.SetValue(true);
+                return;
+            }
+            if (self->hub_ == nullptr &&
+                detail_async::CurrentGameTime() >= self->deadline_) {
+                // Legacy path only (wheel rejected the deadline node).
+                self->done = true;
+                self->rcvr.SetValue(false);
+                return;
+            }
+            fn::exec::GameTick().Enqueue(&Dispatch, self);
+        }
+
+        static void OnFire(void* ctx) noexcept {
+            auto* self = static_cast<Op*>(ctx);
+            if (self->done) return;
+            self->done = true;
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
                 if (self->rcvr.Abandoned()) {
                     self->rcvr.SetStopped();
                     return;
                 }
             }
-            if (self->predicate()) {
-                self->rcvr.SetValue(true);
-                return;
-            }
-            if (detail_async::CurrentGameTime() >= self->deadline) {
-                self->rcvr.SetValue(false);
-                return;
-            }
-            fn::exec::GameTick().Enqueue(&Dispatch, self);
+            self->rcvr.SetValue(false);
         }
+
+        float deadline_ = 0.0f;  // legacy path only
     };
 
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
-        return Op<Rcvr>{std::move(predicate), timeout, 0.0f,
-                       std::move(rcvr)};
+        return Op<Rcvr>{std::move(predicate), timeout, std::move(rcvr)};
     }
     template <typename Rcvr>
         requires std::is_copy_constructible_v<Pred>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
-        return Op<Rcvr>{predicate, timeout, 0.0f, std::move(rcvr)};
+        return Op<Rcvr>{predicate, timeout, std::move(rcvr)};
     }
 };
 

@@ -208,3 +208,15 @@ cxx_binary(
     ],
     visibility = ["PUBLIC"],
 )
+
+# SAM-112: TimerWheel unit tests (insert/cancel/fire, level boundaries,
+# overflow, 10^5 timers with the visited_ counter). Standalone TU, no host.
+cxx_binary(
+    name = "test_timer_wheel",
+    srcs = ["test_timer_wheel.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)

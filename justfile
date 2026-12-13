@@ -336,6 +336,7 @@ test:
     $targets = @(
         '//host:fentanyl_host',
         '//tests:fentanyl_sdk_tests',
+        '//tests:test_timer_wheel',
         '//tests:test_omni_plugin_dll',
         '//tests:test_omni_plugin_obj',
         '//plugins:safe_auto_farmer_dll',
@@ -373,6 +374,9 @@ test:
         --sam68-stacker-obj (Output '//plugins:sam68_stacker_obj') `
         --sam68-ward-dll    (Output '//plugins:sam68_ward_tri_dll') `
         --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    & (Output '//tests:test_timer_wheel')
     exit $LASTEXITCODE
 
 
@@ -758,7 +762,7 @@ fn-budget-check:
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')
-    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo')
+    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
@@ -806,7 +810,7 @@ fn-budget-check:
     if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
     $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
     if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
-    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @() }
+    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @(); timer_wheel = @() }
     foreach ($h in $t2) {
         $got = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "(dota/[^"]+)"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique | Sort-Object)
         $want = @($t2dota[$h] | Sort-Object)
