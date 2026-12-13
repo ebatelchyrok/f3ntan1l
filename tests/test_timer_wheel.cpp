@@ -163,7 +163,7 @@ int main() {
   // Determinism: same insertion sequence fires identically twice.
   {
     int log1[16]{}, log2[16]{}, p1 = 0, p2 = 0;
-    OrderCtx c1[4]{{{log1, &p1, 1}}, {{log1, &p1, 2}}};
+    OrderCtx c1[4]{{log1, &p1, 1}, {log1, &p1, 2}};
     (void)c1;
     auto run = [](int* log, int* pos, int base) {
       fn::TimerWheel<4u, 6u> w;
