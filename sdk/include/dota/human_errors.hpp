@@ -16,7 +16,8 @@
 // Переиспользование вместо дублирования (канонические концепты — источник
 // правды, здешние имена — короткие алиасы для подсказок):
 //   * OrderTarget — config::IsEntityHandle (dota/config.hpp);
-//   * GameThreadScheduler — fn::exec::CanEmitOrders (fn/exec_core.hpp);
+//   * GameThreadScheduler — fn::exec::detail::CanEmitOrders
+//     (fn/exec_core.hpp);
 //   * VecMemPolicy — политики fn::Vec: fn::QuotaPolicy / fn::ScratchPolicy;
 //   * ConfigField — config::IsConfigField (dota/config.hpp).
 // Остальные концепты (UnitQuantity, DomainId, ShortView, PluginState,
@@ -43,15 +44,11 @@ namespace dota {
 template <typename T>
 concept OrderTarget = ::dota::config::IsEntityHandle<T>;
 
-// Элемент UnitStream: только сущность (см. dota/query.hpp UnitStream).
-// Для произвольных данных — ObjectStream или fn::Vec.
-template <typename T>
-concept UnitStreamElement = OrderTarget<T>;
-
-// Планировщик игрового потока. Алиас fn::exec::CanEmitOrders: планировщик
-// (Enqueue) с флагом kCanEmitOrders. Воркеры пула ему не удовлетворяют.
+// Планировщик игрового потока. Алиас fn::exec::detail::CanEmitOrders:
+// планировщик (Enqueue) с флагом kCanEmitOrders. Воркеры пула ему
+// не удовлетворяют.
 template <typename Sched>
-concept GameThreadScheduler = ::fn::exec::CanEmitOrders<Sched>;
+concept GameThreadScheduler = ::fn::exec::detail::CanEmitOrders<Sched>;
 
 // Политика аллокации для fn::Vec: QuotaPolicy (владение плагина, значение
 // по умолчанию) или ScratchPolicy (временный буфер тика).
@@ -162,13 +159,6 @@ template <typename Sched> constexpr void RequireGameThread() noexcept {
                 "[SAM114-E12] Этот verb работает только на игровом потоке "
                 "(планировщик с kCanEmitOrders). С воркера пула верните "
                 "результат через канал и издайте приказ на тике.");
-}
-
-template <typename T> constexpr void RequireUnitStreamElement() noexcept {
-  static_assert(UnitStreamElement<T>,
-                "[SAM114-E13] Элемент UnitStream — только сущность (CNPC, "
-                "CHero, CEntity): для произвольных данных используйте "
-                "ObjectStream или fn::Vec.");
 }
 
 template <typename P> constexpr void RequireVecPolicy() noexcept {

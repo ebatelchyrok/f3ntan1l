@@ -7,7 +7,6 @@
 
 | Шаблон | Концепт | Код |
 |---|---|---|
-| `dota::UnitStream<TUnit>` (query.hpp) | `UnitStreamElement` (= `config::IsEntityHandle`) | E13 |
 | `dota::config::PriorityList<Id, N>` (config.hpp) | `DomainId` | E19 |
 | `dota::config::Slider<U>` (config.hpp) | `SliderUnit` | E20 |
 | `dota::config::Choice<E>` (config.hpp) | `std::is_enum` (поле — `config::IsConfigField`) | E18 |
@@ -17,15 +16,20 @@
 | `dota::RegisterPlugin<T>` (plugin.hpp) | `PluginState` | E16 |
 | `dota::script::CastIfReady<Spell, Target>` (script.hpp) | `OrderTarget` | E11 |
 
-`dota/human_errors.hpp` включён из `dota/script.hpp` (парадная дверь плагина),
-`dota/query.hpp` и `dota/plugin.hpp`: гарды видны реальному автору плагина.
+`dota/human_errors.hpp` включён из `dota/script.hpp` (парадная дверь плагина)
+и `dota/plugin.hpp`: гарды видны реальному автору плагина. `dota/query.hpp`
+его не подключает (там больше нет assert'ов на входе шаблона).
+
+E13 удалён: ограничение «`UnitStream` — только сущности» было ложным —
+валидный код использует `UnitStream<int, 64>` для параллельных выборок
+(tests/fentanyl_sdk_tests.cpp, `.par()`-цепочки над числами).
 
 ## Переиспользованные канонические концепты
 
 | Алиас SAM-114 | Канон |
 |---|---|
 | `OrderTarget` | `config::IsEntityHandle` (dota/config.hpp) |
-| `GameThreadScheduler` | `fn::exec::CanEmitOrders` (fn/exec_core.hpp) |
+| `GameThreadScheduler` | `fn::exec::detail::CanEmitOrders` (fn/exec_core.hpp) |
 | `ConfigField` | `config::IsConfigField` (dota/config.hpp) |
 | `VecMemPolicy` | `fn::QuotaPolicy` / `fn::ScratchPolicy` (политики `fn::Vec`) |
 

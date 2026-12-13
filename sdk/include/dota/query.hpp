@@ -3,7 +3,6 @@
 #include "dota/engine_io.hpp"
 #include "dota/entities.hpp"
 #include "dota/generated/schema_enums_server.gen.hpp"
-#include "dota/human_errors.hpp"
 #include "dota/monitors.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/world_objects.hpp"
@@ -32,12 +31,6 @@ template <typename T> struct IdentityPred;
 template <typename T, typename Pred> class ParQuery;
 
 template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
-  // SAM-114 E13: элемент выборки — только сущность (CEntity, CNPC, CHero,
-  // CAbility, ...). Произвольные данные — в ObjectStream или fn::Vec.
-  static_assert(UnitStreamElement<TUnit>,
-                "[SAM114-E13] Элемент UnitStream — только сущность (CNPC, "
-                "CHero, CEntity): для произвольных данных используйте "
-                "ObjectStream или fn::Vec.");
   std::array<TUnit, MaxCap> items_{};
   size_t count_ = 0;
   bool overflowed_ = false;
