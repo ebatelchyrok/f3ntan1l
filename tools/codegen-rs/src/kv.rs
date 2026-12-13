@@ -290,7 +290,9 @@ mod tests {
             if !buf.is_empty() {
                 match xorshift64(&mut rng) % 4 {
                     0 => {
-                        buf[xorshift64(&mut rng) as usize % buf.len()] = xorshift64(&mut rng) as u8
+                        let idx = xorshift64(&mut rng) as usize % buf.len();
+                        let byte = xorshift64(&mut rng) as u8;
+                        buf[idx] = byte;
                     }
                     1 => buf.truncate(xorshift64(&mut rng) as usize % (buf.len() + 1)),
                     2 => buf.insert(
