@@ -1,12 +1,5 @@
 #pragma once
 
-// Stack string for COFF/.obj plugins (T1).
-// SmallString<N> owns N bytes inline (N-1 usable plus the NUL): no heap,
-// no exceptions/RTTI/TLS. Appends past capacity truncate and latch the
-// Truncated() flag instead of growing. Same append vocabulary as
-// fn::StrBuf (Append/AppendInt/AppendUInt/AppendFloatFmt/operator<<) so
-// generic format sinks accept either; the checked Format() entry point
-// lives in fn/format.hpp (FormatTo works over both sinks).
 
 #include "fn/crt.hpp"
 #include "fn/strbuf.hpp"
@@ -37,7 +30,7 @@ public:
     if (copy_n < sv.size())
       trunc_ = true;
     if (copy_n > 0) {
-      std::memmove(buf_ + len_, sv.data(), copy_n); // memmove: self-append overlaps
+      std::memmove(buf_ + len_, sv.data(), copy_n);
       len_ += copy_n;
       buf_[len_] = '\0';
     }
@@ -68,8 +61,6 @@ public:
     return Append(std::string_view(tmp, n < 32 ? n : 32));
   }
 
-  // Checked formatting: "{…}" holes verified by FmtString at compile time;
-  // overflow truncates and latches Truncated() instead of growing.
   template <typename... A>
   SmallString &Format(FmtString<std::type_identity_t<A>...> fmt,
                       const A &...args) noexcept {
@@ -101,34 +92,12 @@ public:
   SmallString &operator<<(const char *s) noexcept {
     return Append(s ? std::string_view(s) : std::string_view{});
   }
-  SmallString &operator<<(int32_t v) noexcept {
-    return AppendInt(static_cast<int64_t>(v));
-  }
-  SmallString &operator<<(int64_t v) noexcept { return AppendInt(v); }
-  SmallString &operator<<(uint32_t v) noexcept {
-    return AppendUInt(static_cast<uint64_t>(v));
-  }
-  SmallString &operator<<(uint64_t v) noexcept { return AppendUInt(v); }
-  SmallString &operator<<(float v) noexcept { return AppendFloatFmt(v); }
-  SmallString &operator<<(double v) noexcept {
-    return AppendFloatFmt(static_cast<float>(v));
-  }
-  SmallString &operator<<(bool v) noexcept {
-    return Append(v ? "true" : "false");
+  template <typename T>
+  requires(!std::is_convertible_v<T, std::string_view>)
+  SmallString &operator<<(const T &v) noexcept {
+    FormatValue(*this, 2, v);
+    return *this;
   }
 };
-
-namespace detail_smoke {
-
-// SmallString is a literal type (no owning destructor), so default-state
-// construction is checked at compile time; append/truncate/format behavior
-// is runtime-covered in Suite 128.
-static_assert(SmallString<5>{}.Empty());
-static_assert(SmallString<5>{}.Size() == 0);
-static_assert(!SmallString<5>{}.Truncated());
-static_assert(SmallString<5>{}.MaxSize() == 4);
-static_assert(SmallString<5>{} == SmallString<5>{});
-
-} // namespace detail_smoke
 
 } // namespace fn

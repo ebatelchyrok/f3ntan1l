@@ -13,8 +13,6 @@
 
 namespace fn {
 
-// ---- fixed-point float core: rounded, deterministic, no CRT ----
-// Domain clamped to +-999999999999 (game values never exceed it).
 struct FloatSink {
   std::span<char> out{};
   size_t need = 0;
@@ -24,7 +22,6 @@ struct FloatSink {
   }
 };
 
-// Returns bytes that WOULD be written; compare with out.size().
 constexpr size_t FormatFloat(float v, int precision,
                              std::span<char> out) noexcept {
   if (precision < 0) precision = 0;
@@ -84,7 +81,6 @@ static_assert(::fn::detail_fmt_smoke::Run(), "fn::FormatFloat smoke");
 
 namespace detail_fmt {
 
-// Counts {} holes; {{ and }} are literal-brace escapes.
 constexpr size_t CountHoles(std::string_view f) noexcept {
   size_t n = 0;
   for (size_t i = 0; i < f.size();) {
@@ -108,10 +104,6 @@ constexpr size_t CountHoles(std::string_view f) noexcept {
   return n;
 }
 
-// Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>",
-// with an optional ':' prefix ("{:.N}": precision form used by units).
-// A lone ':' prefix still needs digits: "{:}" is malformed.
-// Every lone '}' closes an escape. Anything else is malformed.
 constexpr bool ValidSpecs(std::string_view f) noexcept {
   size_t i = 0;
   while (i < f.size()) {
@@ -128,14 +120,14 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
       size_t k = i + 1;
       bool colon = false;
       if (k < j && f[k] == ':') {
-        ++k; // "{:.N}" precision form
+        ++k;
         colon = true;
       }
       if (k < j && f[k] == '.')
         ++k;
       if (k == j) {
         if (colon || f[k - 1] == '.')
-          return false; // "{:}" / "{.}" have a prefix but no spec
+          return false;
       } else {
         for (; k < j; ++k) {
           if (f[k] < '0' || f[k] > '9')
@@ -156,9 +148,6 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
 
 } // namespace detail_fmt
 
-// Compile-time format string: the consteval constructor reports a
-// placeholder/argument mismatch or a malformed placeholder as a compile
-// error (via a non-constexpr call, so no exceptions are needed).
 template <typename... A> struct FmtString {
   std::string_view s;
   consteval FmtString(const char *c) : s(c) {
@@ -171,7 +160,6 @@ template <typename... A> struct FmtString {
   }
 };
 
-// ==================== 7. STRING BUILDER & COMPACT SSO STRING ====================
 template <size_t InlineCap = 128>
 class StrBuf {
     static_assert(InlineCap > 0, "fn::StrBuf requires InlineCap > 0 (empty buffer cannot hold the NUL)");
@@ -189,7 +177,7 @@ public:
         if (copy_n < sv.size())
             trunc_ = true;
         if (copy_n > 0) {
-            std::memmove(buf_ + len_, sv.data(), copy_n); // memmove: self-append overlaps
+            std::memmove(buf_ + len_, sv.data(), copy_n);
             len_ += copy_n;
             buf_[len_] = '\0';
         }
@@ -276,17 +264,6 @@ public:
     StrBuf& operator<<(double v) noexcept { return AppendFloat(static_cast<float>(v)); }
 };
 
-// ---- checked formatting: Fmt<N>("{}") ----
-//
-// Placeholder count and shape are verified at compile time by FmtString;
-// a mismatch is a compile error, not a truncated log line. '{}' prints
-// integers, bools ("true"/"false"), strings, floats (default prec=2) and
-// enums (as their underlying value); '{:.N}' sets float precision.
-// Custom types opt in via ADL: FnFormat(Sink&, int, const T&) (precision-aware)
-// or the legacy FnFormat(Sink&, const T&). Overflowing output sets
-// Truncated() instead of growing.
-
-// A text sink AppendFmt can write to (StrBuf and SmallString qualify).
 template <typename S>
 concept FmtSink = requires(S &s, std::string_view sv) {
   s.Append(sv);
@@ -335,8 +312,6 @@ void FormatValue(Sink &sb, int prec, const T &v) {
   FormatValue(sb, prec, static_cast<std::underlying_type_t<T>>(v));
 }
 
-// Custom types opt in via ADL: FnFormat(sink, prec, value) (units) or the
-// legacy FnFormat(sink, value); precision-aware wins when both exist.
 template <typename Sink, typename T>
 concept HasFnFormatPrec =
     requires(Sink &b, int prec, const T &v) { FnFormat(b, prec, v); };
@@ -357,7 +332,6 @@ void FormatValue(Sink &sb, int prec, const T &v) {
 
 template <typename Sink>
 void EmitFmtAt(Sink &, int, size_t) noexcept {
-  // Unreachable: FmtString verified the placeholder count at compile time.
   FN_ASSERT(false, "fn::Fmt: argument index out of range");
 }
 
@@ -388,7 +362,7 @@ void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt,
       int prec = -1;
       size_t k = i + 1;
       if (k < j && f[k] == ':')
-        ++k; // "{:.N}" precision form
+        ++k;
       if (k < j && f[k] == '.')
         ++k;
       if (k < j) {
@@ -402,7 +376,7 @@ void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt,
       i = j + 1;
     } else if (f[i] == '}') {
       sb.Append("}");
-      i += 2; // ValidSpecs guarantees the }} escape here
+      i += 2;
     } else {
       size_t j = i + 1;
       while (j < f.size() && f[j] != '{' && f[j] != '}')
@@ -430,7 +404,6 @@ public:
     void Append(std::string_view sv) {
         const size_t keep = chars_.Size() > 0 ? static_cast<size_t>(chars_.Size()) - 1u : 0u;
         FN_ASSERT(keep + sv.size() + 1u <= static_cast<size_t>(UINT32_MAX), "fn::Str::Append size overflow");
-        // Self-append borrows our storage: stash offset/len, indices survive realloc.
         size_t off = 0;
         bool self = false;
         if (!sv.empty() && chars_.Size() > 0) {

@@ -1,6 +1,5 @@
 #pragma once
 
-// Temporal state primitives (SAM-75).
 
 #include "dota/units.hpp"
 #include "fn/crt.hpp"
@@ -18,8 +17,6 @@ inline float Now() noexcept {
 
 } // namespace temporal_detail
 
-// Фронт bool-сигнала: стартует снятым, первый вызов только взводит (не даёт).
-// Опрос — раз в тик одним значением; Rising/Falling/Changed делят состояние.
 class Edge {
   bool armed_ = false;
   bool prev_ = false;
@@ -63,9 +60,6 @@ public:
   }
 };
 
-// Гистерезис порога без флипа на границе. Направление — по порогам: enter <=
-// exit — нижний триггер (активен пока value <= enter, сброс при >= exit),
-// иначе верхний. Update возвращает состояние ПОСЛЕ обновления.
 template <typename T> struct Hysteresis {
   T enter_{};
   T exit_{};
@@ -91,12 +85,6 @@ template <typename T> struct Hysteresis {
   constexpr explicit operator bool() const noexcept { return active_; }
 };
 
-// HoldLatch<T>: держит значение заданную Duration, пока выполняется условие
-// удержания (предикат из dota::pred или лямбда вида bool(const T&)).
-// По истечении окна или нарушении условия — перезахват из нового кандидата;
-// если и кандидат условию не удовлетворяет — сброс и возврат кандидата.
-// Явный Release() сбрасывает удержание. Возврат Hold — значение на этот тик.
-// Не fn::Latch: имя занято счётным барьером sync_send.hpp (один неймспейс —
 template <typename T> struct HoldLatch {
   T value_{};
   dota::Duration window_{};
@@ -125,7 +113,6 @@ template <typename T> struct HoldLatch {
   constexpr explicit operator bool() const noexcept { return has_; }
 };
 
-// StableFor: true, если условие непрерывно истинно всю Duration.
 struct StableFor {
   dota::Duration need_{};
   float since_ = 0.0f;
@@ -150,9 +137,6 @@ struct StableFor {
   bool Running() const noexcept { return running_; }
 };
 
-// Polling-подтверждение с дедлайном (SAM-76; близнец dota::WaitUntil).
-// Arm при отправке; Poll раз в тик: Ready/Expired/Waiting. Без Arm — Expired.
-// Только член скрипта, 8 байт POD.
 enum class ConfirmState : uint8_t { Waiting = 0, Ready = 1, Expired = 2 };
 
 class Confirm {

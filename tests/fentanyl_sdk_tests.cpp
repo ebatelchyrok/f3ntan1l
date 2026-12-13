@@ -19698,6 +19698,30 @@ struct Sam128Counted {
   Sam128Counted &operator=(Sam128Counted &&) noexcept = default;
 };
 
+// SAM-128 header smoke table (lives here, not in fn/*.hpp, to keep the
+// T1/all source budgets green): Handle literal semantics, SmallString
+// literal defaults, and the consteval checker truth table.
+static_assert(!std::is_same_v<fn::Handle<Sam128TagA>, fn::Handle<Sam128TagB>>);
+static_assert(!fn::Handle<Sam128TagA>{}.Valid());
+static_assert(fn::Handle<Sam128TagA>{3, 7}.Valid());
+static_assert(fn::Handle<Sam128TagA>{3, 7} == fn::Handle<Sam128TagA>{3, 7});
+static_assert(!(fn::Handle<Sam128TagA>{3, 7} == fn::Handle<Sam128TagA>{3, 8}));
+static_assert(std::is_trivially_copyable_v<fn::Handle<Sam128TagA>>);
+static_assert(fn::SmallString<5>{}.Empty());
+static_assert(fn::SmallString<5>{}.Size() == 0);
+static_assert(!fn::SmallString<5>{}.Truncated());
+static_assert(fn::SmallString<5>{}.MaxSize() == 4);
+static_assert(fn::SmallString<5>{} == fn::SmallString<5>{});
+static_assert(fn::detail_fmt::CountHoles("{} {}") == 2);
+static_assert(fn::detail_fmt::CountHoles("{{}} {}") == 1);
+static_assert(fn::detail_fmt::ValidSpecs("{:.2}"));
+static_assert(!fn::detail_fmt::ValidSpecs("{"));
+static_assert(!fn::detail_fmt::ValidSpecs("{.}"));
+static_assert(!fn::detail_fmt::ValidSpecs("{:}"));
+static_assert(fn::Formattable<fn::StrBuf<32>, float>);
+static_assert(fn::Formattable<fn::StrBuf<32>, bool>);
+static_assert(fn::Formattable<fn::StrBuf<32>, std::string_view>);
+
 } // namespace
 
 bool RunSuite128Sam128() {

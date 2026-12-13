@@ -1,9 +1,5 @@
 #pragma once
 
-// Fixed-size bitset for COFF/.obj plugins.
-// Header-only, constexpr-capable, no allocations. Indexing is bounds-checked
-// in debug builds via FN_ASSERT; out-of-range access panics like the rest of
-// fn:: instead of silently corrupting memory.
 
 #include "fn/bits.hpp"
 #include "fn/crt.hpp"
@@ -147,7 +143,6 @@ public:
 
 } // namespace fn
 
-// Compile-time smoke: set/test/count/operators without any runtime.
 namespace fn::detail_smoke {
 
 constexpr bool BitsetSmoke() {

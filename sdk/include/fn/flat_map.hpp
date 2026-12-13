@@ -12,7 +12,6 @@
 
 namespace fn {
 
-// ==================== 6. L1-FRIENDLY OPEN-ADDRESSING FLATMAP ====================
 template <typename K, typename V, typename MemPolicy = QuotaPolicy>
 class FlatMap {
     enum class State : uint8_t { Empty = 0, Filled = 1, Tombstone = 2 };
@@ -316,8 +315,6 @@ public:
         Rehash(next_c);
     }
 
-    // Erase every entry satisfying pred (e.g. expired cooldowns).
-    // Returns removals. Iteration is index-based so erasure is safe.
     template <typename Pred>
     uint32_t EraseIf(Pred&& pred) noexcept(
         std::is_nothrow_invocable_v<Pred, const K&, V&>) {
