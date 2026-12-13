@@ -10,6 +10,8 @@
 // core map_aware::PathDanger (см. sam63_map_aware.cpp).
 
 #include <dota/low.hpp>
+#include <dota/menu_and_callbacks.hpp>
+#include <fn/parallel.hpp>
 
 using namespace dota;
 

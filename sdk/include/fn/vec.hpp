@@ -7,6 +7,7 @@
 #include <span>
 #include <type_traits>
 #include <utility>
+#include <memory>
 
 #include "fn/crt.hpp"
 #include "fn/mem.hpp"
@@ -17,12 +18,31 @@ namespace fn {
 // ==================== 5. SBO VECTOR WITH FLUENT SCRATCH PIPELINES ====================
 template <typename T, size_t InlineN = 16, typename MemPolicy = QuotaPolicy>
 class Vec {
+    static_assert(InlineN > 0, "fn::Vec requires InlineN > 0 (zero inline storage cannot hold elements)");
+    static_assert(InlineN <= static_cast<size_t>(UINT32_MAX), "fn::Vec InlineN exceeds uint32 capacity");
+
     alignas(T) uint8_t inline_buf_[InlineN * sizeof(T)]{};
     T*       data_ = reinterpret_cast<T*>(inline_buf_);
     uint32_t size_ = 0;
     uint32_t cap_  = static_cast<uint32_t>(InlineN);
 
     bool IsInline() const noexcept { return data_ == reinterpret_cast<const T*>(inline_buf_); }
+
+    // Index of v when it borrows our own storage, else UINT32_MAX. Pure integer
+    // arithmetic, so foreign pointers are safe to test. Lets Push survive Realloc.
+    uint32_t OwnIndexOf(const T& v) const noexcept {
+        const uintptr_t base = reinterpret_cast<uintptr_t>(data_);
+        const uintptr_t addr = reinterpret_cast<uintptr_t>(std::addressof(v));
+        const uintptr_t span = static_cast<uintptr_t>(size_) * sizeof(T);
+        if (addr < base || addr >= base + span) return UINT32_MAX;
+        return static_cast<uint32_t>((addr - base) / sizeof(T));
+    }
+
+    void GrowForInsert() {
+        FN_ASSERT(cap_ > 0, "fn::Vec has zero capacity");
+        FN_ASSERT(cap_ <= UINT32_MAX / 2u, "fn::Vec capacity overflow");
+        Realloc(cap_ * 2u);
+    }
 
     static void MoveSlot(T& dst, T& src) noexcept(
         std::is_move_assignable_v<T> ? std::is_nothrow_move_assignable_v<T>
@@ -36,6 +56,8 @@ class Vec {
     }
 
     void Realloc(uint32_t new_cap) {
+        FN_ASSERT(new_cap > cap_, "fn::Vec::Realloc requires growth");
+        FN_ASSERT(new_cap <= SIZE_MAX / sizeof(T), "fn::Vec size overflow");
         T* next = static_cast<T*>(MemPolicy::Alloc(new_cap * sizeof(T), alignof(T)));
         for (uint32_t i = 0; i < size_; ++i) {
             ::new (&next[i]) T(std::move(data_[i]));
@@ -50,6 +72,7 @@ public:
     constexpr Vec() noexcept = default;
 
     Vec(std::initializer_list<T> init) {
+        FN_ASSERT(init.size() <= static_cast<size_t>(UINT32_MAX), "fn::Vec initializer too large");
         Reserve(static_cast<uint32_t>(init.size()));
         for (const T& v : init) Push(v);
     }
@@ -124,18 +147,35 @@ public:
     }
 
     void Reserve(uint32_t want) {
-        if (want > cap_) Realloc(want > cap_ * 2u ? want : cap_ * 2u);
+        if (want <= cap_) return;
+        uint32_t next = cap_ <= UINT32_MAX / 2u ? cap_ * 2u : UINT32_MAX;
+        if (next < want) next = want;
+        Realloc(next);
     }
 
     template <typename... Args>
     T& Emplace(Args&&... args) {
-        if (size_ >= cap_) Realloc(cap_ * 2u);
+        // NOTE: args must not borrow our storage across growth; Push guards T for that.
+        if (size_ >= cap_) GrowForInsert();
         T* slot = ::new (&data_[size_++]) T(std::forward<Args>(args)...);
         return *slot;
     }
 
-    void Push(const T& v) { Emplace(v); }
-    void Push(T&& v) { Emplace(std::move(v)); }
+    void Push(const T& v) {
+        const uint32_t idx = OwnIndexOf(v);
+        if (size_ >= cap_) GrowForInsert();
+        // data_[idx] is the relocated element; v itself may dangle past growth.
+        ::new (&data_[size_]) T(idx != UINT32_MAX ? data_[idx] : v);
+        ++size_;
+    }
+
+    void Push(T&& v) {
+        const uint32_t idx = OwnIndexOf(v);
+        if (size_ >= cap_) GrowForInsert();
+        // Self-move keeps the element alive: copy, never move from ourselves.
+        ::new (&data_[size_]) T(idx != UINT32_MAX ? data_[idx] : std::move(v));
+        ++size_;
+    }
 
     void Pop() {
         FN_ASSERT(size_ > 0, "Vec::Pop on empty vector");

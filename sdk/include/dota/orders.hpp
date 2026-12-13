@@ -31,6 +31,19 @@
 
 namespace dota::orders {
 
+// Named order options (SAM-134 §3.6): replaces the positional tail
+// (tag_hash, prio, dedup_window_sec, queue). An unset prio (nullopt, the
+// default) resolves to the per-order IR default from canonical_orders.cue
+// (OrbwalkMove for MoveToPosition, StandardCast for the rest) inside each
+// generated helper, so `{.queue = true}` keeps the old positional-tail
+// defaults instead of forcing StandardCast on every order.
+struct OrderOpts {
+  bool queue = false;
+  std::optional<Enum::OrderPriority> prio = std::nullopt;
+  Hash32 tag_hash = 0;
+  Duration dedup = Duration{0.05f}; // 50 ms
+};
+
 // Strong order tag, assigned by the SDK (SAM-62 §3.4). `module` is the
 // caller plugin slot (0 = unspecified); `seq` is assigned by Submit via
 // NextTag and is unique per module until the 32-bit counter wraps or the
@@ -334,9 +347,13 @@ IssueTagged(Enum::UnitOrder order, CEntity issuer, CEntity target = {},
 // Per-order typed submit helpers (MoveToPosition, AttackTarget, CastTarget,
 // CastPosition, CastNoTarget and 39 more) are generated in
 // dota/generated/orders_issue.gen.hpp from
-// tools/codegen-cue/canonical_orders.cue. The retired handwritten spelling
-// MoveTo survives as a thin generated wrapper; AttackTarget, CastTarget and
-// CastNoTarget keep their call shapes through new defaults.
+// tools/codegen-cue/canonical_orders.cue: `X(issuer, args, OrderOpts)` plus
+// a no-opts overload with the IR default priority, and the old positional
+// tails kept as deprecated delegating wrappers (tag required, the rest
+// defaulted, so partial tails keep compiling). The retired spelling MoveTo
+// is deprecated the same way. CNPC unit methods (MoveTo, AttackTarget, Hold,
+// Stop and the other ability-less orders) are generated into the same file;
+// the (prio, queue) CNPC overloads above stay on the L0 Order_Submit path.
 
 inline bool IsUnderManualOverride(CEntity unit,
                                   Duration window = Duration{0.35f}) noexcept {
@@ -365,6 +382,30 @@ inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
       !detail::g_Api->Orders_IsUnitClaimedByOther)
     return false;
   return detail::g_Api->Orders_IsUnitClaimedByOther(unit.Id(), owner_token);
+}
+
+// Thin wrappers over the Planner_* arbitration verbs (no new ABI): intent
+// submit for one scoped order, plus scope preemption query and release.
+inline bool PlannerSubmitIntent(CEntity unit, uint8_t channel_mask,
+                               int32_t priority, uint64_t scope_id,
+                               const OrderEvent &order) noexcept {
+  if (!unit.IsValid() || !detail::g_Api ||
+      !detail::g_Api->Planner_SubmitIntent)
+    return false;
+  return detail::g_Api->Planner_SubmitIntent(unit.Id(), channel_mask, priority,
+                                            scope_id, order);
+}
+
+inline bool PlannerIsScopePreempted(uint64_t scope_id) noexcept {
+  if (scope_id == 0 || !detail::g_Api ||
+      !detail::g_Api->Planner_IsScopePreempted)
+    return false;
+  return detail::g_Api->Planner_IsScopePreempted(scope_id);
+}
+
+inline void PlannerReleaseScope(uint64_t scope_id) noexcept {
+  if (scope_id != 0 && detail::g_Api && detail::g_Api->Planner_ReleaseScope)
+    detail::g_Api->Planner_ReleaseScope(scope_id);
 }
 
 class UnitLeaseGuard {
@@ -437,6 +478,7 @@ SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy,
 //   orders::Submit(builder, ttl) called from a GameTick dispatch.
 struct SubmitSender : fn::exec::detail::SenderTag {
   using value_type = fn::Result<OrderReceipt, OrderError>;
+  using error_type = fn::exec::ExecError;
   static constexpr bool kNeedsMainTick = true;
 
   OrderBuilder builder{};
@@ -474,7 +516,7 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 inline SubmitSender
 SubmitAsync(const OrderBuilder &b,
             uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-  return SubmitSender{b, ttl_ms};
+  return SubmitSender{{}, b, ttl_ms};
 }
 
 // ---- SAM-75 Part C: typed order factories (opt-in high layer) --------------
@@ -543,7 +585,7 @@ template <Enum::UnitOrder Kind> struct Draft {
   // NTTP-вариант: .Tag<SugarModule::Orbwalk>() (любая константа,
   // приводимая к uint32_t) либо runtime .Tag(module)/.Tag(OrderTag).
   template <auto M>
-    requires(std::is_constructible_v<uint32_t, decltype(M)>)
+    requires(requires { static_cast<uint32_t>(M); })  // scoped enums too
   Draft &Tag() noexcept {
     builder.module = static_cast<uint32_t>(M);
     return *this;

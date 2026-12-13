@@ -29,29 +29,27 @@ public:
     CHero me = World::LocalHero();
     if (!me || !me.IsAlive())
       return;
-    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
-    if (!lion)
-      return;
+    if (auto lion = me.As<heroes::Lion>()) {
+      auto enemies =
+          World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+      auto target = enemies.ClosestTo(me);
+      if (!target.HasValue())
+        return;
 
-    auto enemies =
-        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
-    auto target = enemies.ClosestTo(me);
-    if (!target.HasValue())
-      return;
-
-    // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
-    CAbility pool[3] = {
-        lion.Voodoo().RawAbility(),
-        lion.Impale().RawAbility(),
-        lion.FingerOfDeath().RawAbility(),
-    };
-    // Start — один раз на цель: каждый тик перепланировал бы комбо и вечно
-    // стрелял первым шагом, не доходя до Finger.
-    if (!seq_.Active() || cur_target_ != target->Id()) {
-      seq_.Start(lion, *target, std::span<const CAbility>(pool, 3));
-      cur_target_ = target->Id();
+      // Пул в порядке приоритета автора: Voodoo -> Impale -> Finger.
+      CAbility pool[3] = {
+          lion->Voodoo().RawAbility(),
+          lion->Impale().RawAbility(),
+          lion->FingerOfDeath().RawAbility(),
+      };
+      // Start — один раз на цель: каждый тик перепланировал бы комбо и вечно
+      // стрелял первым шагом, не доходя до Finger.
+      if (!seq_.Active() || cur_target_ != target->Id()) {
+        seq_.Start(*lion, *target, std::span<const CAbility>(pool, 3));
+        cur_target_ = target->Id();
+      }
+      seq_.Tick(*lion); // один шаг в тик: re-validate + re-aim + cast point
     }
-    seq_.Tick(lion); // один шаг в тик: re-validate + re-aim + cast point
   }
 };
 
@@ -70,6 +68,12 @@ DOTA_SCRIPT(Sam63LionCombo)
    `ComboCast` (Linken — через `combat::TryPopLinkens`).
 4. Low-эквивалент шага: `OrderEvent` + `low::EmitOrder` (см. комментарий в
    `plugins/sam63_lion_combo.cpp`); core здесь — обозримая обёртка над ним.
+
+### QoL-стиль: литералы, `As<T>`, natvis
+
+- Единицы — только литералами (`1200_u`, `0.5_s`, `80_ms`, `40_pct`, `200_hp`): конструкторы `Distance{...}`/`Duration{...}` в плагинах не пишите.
+- Геройская форма — `if (auto lion = me.As<heroes::Lion>())`: `As<T>` возвращает `fn::Option<T>`, `ValueOr` с пустым героем — прошлый стиль.
+- Отладчик: `sdk/fentanyl.natvis` показывает единицы (`150 u`, `1.5 s`), ID-enum'ы по имени, `fn::Option`/`Result`/`Vec`/`StrBuf` — содержимым. Подключите файл рядом с PDB/vcxproj; регенерация — `just gen`, проверка — `just gen-check`.
 
 Остальные эталоны — в `plugins/`: `sam63_farm_assist.cpp` (б, last-hit),
 `sam63_map_aware.cpp` (в, backpressure-подписки), `sam63_threat_par.cpp`
@@ -472,6 +476,26 @@ fn::par::par_for(enemies.Size(), [&](size_t i) {
 
 `par_map`, `par_reduce` (ordered, deterministic), `par_find` (min index), `par_any`.
 Не мутируйте общие объекты из worker-потока; результат применяйте на main tick.
+Правило SAM-84: сущности (`CEntity`/`CNPC`/`CHero`/спешлы, чтения schema-полей) —
+только из игрового потока, нарушение ловит `dota::jobs::assert_main_thread`
+(FN_ASSERT хоста). С воркера читайте колонки `SnapshotView`.
+Для коротких критических секций — `fn::SpinLock` (= `fn::Mutex`, без CRT),
+однократная инициализация — `fn::Once`; backoff уступают пулу через хост-верб
+`Jobs_YieldNow`. Канонический возврат результата в игровой поток через корутину:
+
+```cpp
+// Пул считает, игровой тик забирает: commit — только на main tick.
+auto h = fn::spawn([] { return EvalSnapshot(snap); }); // pool
+t.Spawn([h = std::move(h)]() mutable {                  // game thread
+  if (auto r = h.TryJoin())   // Option<Result<T>>: пусто = ещё не готово
+    if (r->IsOk())            // Err = отменено/упало: коммитить нечего
+      ApplyOnTick(std::move(r->Value()));
+});
+// или senders-пайплайн: Just() | ContinuesOn(WorkerPool()) | Then(work)
+//   | ContinuesOn(GameTick()) | Then(done) — await из dota::Task.
+```
+При выгрузке висящие задачи отменяются `Jobs_CancelByOwner` + sweep'ом трекера
+в OnUnload-пути; `Join/JoinAll` — только вне main thread.
 
 ### Structured async
 
@@ -490,15 +514,29 @@ auto r = h.Join(50_ms);
 `fn::Result<T, E>`, `fn::Option<T>`; `SyncWaitTimeout(sender, Duration)`; `ExecError::Timeout`.
 Старый `SyncWait` ограничен и deprecated.
 
+### Отказ spawn/lane_submit: `RejectReason` (SAM-121)
+
+`Jobs_Spawn`/`Jobs_LaneSubmit` возвращают `kInvalidJob` (0) при отказе —
+причину отдаёт верб `Jobs_LastRejectReason() -> uint8_t` (`dota::RejectReason`:
+`None`/`Busy`/`Expired`/`NoPool`/`BadDesc`). Значение — на поток вызывающего
+(хост хранит его в своём TLS; `thread_local` в COFF запрещён, читать — только
+через верб). Слои как обычно: low-level — прямое чтение
+`CoreApiTable->Jobs_LastRejectReason` с проверкой на `nullptr` (без верба,
+старый хост — считать `None`, плагин работает без изменений);
+`dota::jobs::ll::last_reject_reason()`; core — `dota::jobs::last_reject_reason()`
+(та же развёртка, ноль скрытого состояния). `Busy` — превышен лимит задач в
+очереди на owner и полосу (конфиг хоста, вес плагина задаёт владелец хоста);
+`Expired` — дедлайн задачи уже прошёл (задача не ставилась и не исполнялась).
+
 ## 10. COFF: что можно и нельзя
 
 `.obj`/`.coff` — **без CRT/STL**:
 
-- Разрешено: `fn::Vec`, `SmallVec`, `StrBuf`, `FlatMap`, `RingBuffer`, `Option`, `Result`, `Variant`, `Defer`, `ArrayView`, `fn::par`, `dota::`/`sdk::` заголовки, `std::span/array/string_view` (header-only).
-- Запрещено: `std::vector/string/function/unordered_map`, `new/delete` без shim, исключения, RTTI, `dynamic_cast`, `typeid`, `thread_local`, `static` с нетривиальным конструктором, `__CxxFrameHandler4`.
+- Разрешено: `fn::Vec`, `SmallVec`, `StrBuf`, `FlatMap`, `RingBuffer`, `Option`, `Result`, `Variant`, `Defer`, `ArrayView`, `fn::par`, `dota::`/`sdk::` заголовки. Из `std` — только header-only без externals: `<type_traits> <utility> <limits> <cstddef> <cstdint> <span> <array> <string_view> <atomic> <optional> <tuple> <iterator> <ranges> <coroutine> <memory> <initializer_list> <cstring> <new>` (полный перечень того, что уже включают `fn/*.hpp`; всё остальное — через аудит externals, см. ниже).
+- Запрещено: `std::vector/string/function/unordered_map`, `new/delete` без shim, исключения, RTTI, `dynamic_cast`, `typeid`, `thread_local`, `static` с нетривиальным конструктором, `__CxxFrameHandler4`, `<cmath> <cstdio> <algorithm> <random> <iostream>` в COFF-коде (замены: `fn/math.hpp`, `StrBuf`, `fn/algo.hpp`, `fn/rand.hpp`).
 - Нет TLS: не используйте `thread_local`; SDK-хелперы, возвращающие `span`, используют caller-buffer варианты.
 - Плагин получает **свой** `CoreApiTable` с capability-маской и quota; `kCurrentApiVersion` проверяется.
-- `.CRT$XCU` не исполняется: никакой динамической инициализации.
+- `.CRT$XCU` не исполняется: никакой динамической инициализации. Глобалы — только `constexpr`/`constinit` без побочных эффектов (ненулевой `.CRT$XCU` аудит отклонит). Состояние тика — в членах объекта плагина, между перезагрузками — в `HotState<T>`/`Storage::Set/Get`.
 - Строки/имена — только `Hash32`/`FNV`, не держите `const char*` из чужих таблиц.
 
 Если COFF-модуль не загружается: проверьте `verify`/`CoffAuditBuffer`, whitelist внешних символов, TLS/exception-секции, quota.
@@ -655,7 +693,45 @@ orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
 сгенерированными хелперами, поэтому фабрики — в `orders::draft::`
 (прогон кодогена — отдельным шагом владельца).
 
-## 17. Ограничения (важно)
+### Выдача ордеров: `OrderOpts` и методы юнита (SAM-134)
+
+Канонический путь — именованные опции поверх транспорта `Orders_SubmitTagged`:
+
+```cpp
+orders::MoveToPosition(me, pos, orders::OrderOpts{.queue = true});
+me.AttackTarget(creep, orders::OrderOpts{.prio = Enum::OrderPriority::ComboCast});
+me.Hold(orders::OrderOpts{});
+```
+
+Дефолты без `OrderOpts` — из IR: `OrbwalkMove` у перемещения, `StandardCast`
+у остальных, dedup 50 мс, без очереди; `{.queue = true}` их сохраняет.
+Старые позиционные хвосты и `orders::MoveTo` — `[[deprecated]]`, но собираются
+(частичный хвост `X(issuer, args, tag)` тоже). Безабилочные ордера — методы
+`CNPC` (`MoveTo`, `AttackTarget`, `Hold`, `Stop(OrderOpts)` и другие);
+голые `Stop()`/`Taunt()`/`Continue()` — легаси-форма на `Order_Submit`.
+Ордера со способностью — только free-хелперы с `CAbility` (касты — в SAM-6).
+
+## 17. Opt-in сахар: выбор по скору / подтверждение / fog-итерация / меню (SAM-76)
+
+Тот же контракт, что у §16: opt-in high-слой, каждая строка разложима в
+core/low, состояние — только членами скрипта. Эталон рядом:
+`plugins/sam76_sugar_reference.cpp` (сахар + core-версия той же логики).
+
+| Сахар | Во что разворачивается | Когда НЕ использовать |
+|---|---|---|
+| `fn::MaxOf/MinOf(span, score)` (`fn/algo.hpp`) — argmax/argmin по скору, пустой спан → `nullptr`, NaN скипается, ничья → первый | ручной best-цикл (`starter_script.cpp:59-66`); индексные `MinElement/MaxElement` — только `operator<`, пустой спан у них даёт индекс 0 | скор уже считается `UnitStream::BestBy/MinBy` (не плодить дубль); нужен индекс, а не указатель — индексные версии выше |
+| `fn::Confirm` (`fn/temporal.hpp`) — `Arm(window)` + `Poll(verify)` → `Waiting/Ready/Expired`; `Poll` без `Arm` → `Expired` | ручные `{armed, due}`-поля + `now >= due` (`tinker_brain.cpp:248-275`) | async-контекст — там `co_await WaitUntil(pred, t)` (тот же смысл окна); нужен переход по условию, а не подтверждение, — `Edge/StableFor` |
+| `awareness::ForSeen(units, max_age, fn)` — fog-итерация, `!is_valid` и возраст старше окна скипаются внутри | ручной `LastSeen` + `is_valid` + `TimeSinceSeen` + окно (`sam68_tinker_farm.cpp:118-127`) | нужен early-out на первом совпадении — ручной цикл (full-scan по построению); политика тумана/весов — внутри `fn`, не в хелпере |
+| `dota::MenuSync` — `Follow(dep, master)` один раз + `Refresh()` из колбэка мастера; кап 8, переполнение и нулевые id → `false` | ручной `Disabled()`-fan-out в `SetCallback` (тот же shape, что `example_umbrella.cpp:44-59`) | мастер не bool (`Get()` обязан вернуть `bool`, иначе не скомпилируется); `Refresh()` каждый тик — вербы в хост, дешевле из события; начальное состояние — `SetCallback(..., true)` |
+
+Композиция с соседями: `MaxOf(creeps, pred::hp_pct)` — pred-проекции SAM-75
+работают скорами как есть, стримы подключаются через `AsSpan()`
+(стрим — в именованную переменную: возврат `MaxOf/MinOf` — указатель внутрь
+спана, `AsSpan()` временного стрима даёт висячий указатель);
+`Confirm` — опросный близнец `WaitUntil`-сендера (те же часы, то же окно);
+`ForSeen` принимает готовую query-цепочку (`EnemiesOf/Alive/...` снаружи).
+
+## 18. Ограничения (важно)
 
 - **Live DX11 Present/WndProc** и реальный ввод/device-loss не проверялись в CI (headless).
 - **Engine-backed ConVar** (`ICvar`) — нет паттернов/layout; read-only registry/override, live значения — fallback.
@@ -670,3 +746,71 @@ orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
 - **Manual-map implicit TLS** — индекс мигрируется на dispatch-границах; сторонние `thread_local` в плагинах — ограниченно.
 - Legacy `DOTA_SCRATCH_TLS` API и старый `SyncWait` — deprecated, могут быть удалены.
 - C1060 на холодной сборке обходится `-j 4` (уже дефолт в `just build`/`verify`).
+
+## 19. Плагин одной структурой: `Plugin<T>` (SAM-126)
+
+Форма §3.1 из `docs/sdk_v4_runtime_and_dx.md`: хост находит колбэки по
+сигнатурам через концепты, фаза тика и affinity выражены типом
+`Tick<TickPhase::X>`, подписки живут ровно столько, сколько экземпляр.
+Заголовок — `dota/plugin.hpp` (уже в `dota/omni.hpp`).
+
+```cpp
+#include <dota/omni.hpp>
+
+using namespace dota;
+
+struct LionCombo {
+  fn::Vec<OrderEvent, 4> pending_{}; // очередь фазового гейта, член плагина
+
+  void Think(Tick<TickPhase::Think>, WorldView& w) {
+    // ...решение...; ордеров у Think нет — только отложить:
+    PhaseGate::SubmitPhased(ev, pending_);
+  }
+  void Orders(Tick<TickPhase::Orders>, WorldView&) {
+    PhaseGate::FlushPhased(pending_); // уход — только при маяке Orders
+  }
+  void Draw(Tick<TickPhase::Draw>, WorldView&) { /* только отрисовка */ }
+  void OnEvent(const EntityHurtEvent& ev) { /* типизированное событие */ }
+  bool OnLoad() { return true; }
+  void OnUnload() { pending_.Clear(); }
+};
+
+inline constexpr auto kPlugin = Plugin<LionCombo>{
+    .name = "Lion combo", .lane_weight = 1,
+};
+DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable* api,
+                                      dota::PluginCallbacks* out_cb) {
+  return PluginEntry(api, out_cb, kPlugin); // инстанцирование, не макрос
+}
+```
+
+Всё опционально; у `Think`/`Draw`/`Orders` второй параметр (`WorldView&`)
+можно опустить. Живой пример — `plugins/sam126_lion_combo.cpp`.
+
+Во что разворачивается:
+
+| Форма | Low-level эквивалент |
+|---|---|
+| `Think` | та же подписка, но вызов только пока `PhaseBeacon` — `Think` |
+| `Orders` | та же подписка, но вызов только пока `PhaseBeacon` — `Orders` |
+| `Draw` | подписка `Topic::OnDraw` (ордеров у тика нет — не скомпилируется) |
+| `OnEvent(const E&)` | подписка топика события с тем же декодом payload, что `AutoWire`; каталог — все одноаргументные события (`EntityHurt`, `Overhead`, `GameEventView`, ...), чужой `E` — `static_assert` с подсказкой |
+| `Tick<Orders>::Orders().Submit(ev)` | прямой `Order_Submit` (маяк уже `Orders`); вне фазы — дроп с диагностикой |
+| `Tick::Spawn(fn)` | `Jobs_EnqueueMainTick` с owner-токеном + трекер; висящие освобождаются sweep'ом при выгрузке |
+| `Tick::Spawn(task)` | корутина `dota::Task<void>` (§3.1): кадр в квоте, шаг на игровом тике, отмена при выгрузке |
+| подписки | `SubscribeTrackedHook` + учёт + `Jobs_CancelByOwner`; `OnUnload`-путь `RegisterPluginImpl` снимает всё гарантированно |
+
+Опечатка в узнаваемом имени (`Think`/`Draw`/`Orders` с чужой сигнатурой,
+одиночный `OnEvent` с типом вне каталога) — `static_assert` с ожидаемой
+сигнатурой, а не тихое игнорирование. Классические `On*` вяжет тот же
+`AutoWire`: старые плагины и смешанная форма (`Think` + `OnEntityHurt`)
+работают без правок.
+
+Спуск на low-level: напишите `DotaPluginEntry` руками через
+`AutoWireCallbacks` + `SubscribeTrackedHook` (см. `menu_and_callbacks.hpp`) —
+путь первоклассный и остаётся рабочим. `DOTA_SCRIPT` для новой формы не
+нужен (точку входа порождает инстанцирование `PluginEntry<T>`, не макрос).
+
+Ограничение: отдельного топика фаз у хоста пока нет, поэтому `Orders`
+срабатывает на `OnUpdate` с гейтом по маяку; хост должен выставлять маяк и
+публиковать тик в фазе `Orders` (owner-check на живой игре).

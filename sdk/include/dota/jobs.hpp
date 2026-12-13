@@ -16,8 +16,24 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/jobs_abi.hpp"
+#include "fn/crt.hpp"
 
 namespace dota::jobs::ll {
+
+// Игровой поток? Без верба (старый хост, тесты без привязки) — true:
+// задач без пула не существует, всё уже на игровом потоке.
+inline bool is_main_thread() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_IsMainThread)
+        return true;
+    return detail::g_Api->Jobs_IsMainThread();
+}
+
+// Диагностика правила SAM-84: сущности читаются только из игрового потока.
+// Нарушение с воркера — FN_ASSERT хоста; без верба — no-op.
+inline void assert_main_thread(const char* op) noexcept {
+    if (!is_main_thread())
+        FN_ASSERT(false, op);
+}
 
 // Тонкая 1:1 обёртка: верб есть — вызываем, нет — честный fallback (false/0).
 inline bool pool_info(JobsPoolInfo* out) noexcept {
@@ -106,6 +122,17 @@ inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_LaneSubmit)
         return kInvalidJob;
     return detail::g_Api->Jobs_LaneSubmit(static_cast<uint8_t>(lane), &desc);
+}
+
+// Причина последнего отказа spawn/lane_submit на этом потоке
+// (None/Busy/Expired/NoPool/BadDesc). Без верба (старый хост) — None,
+// плагин работает без изменений. Low-level эквивалент: прямое чтение
+// CoreApiTable->Jobs_LastRejectReason с проверкой на nullptr.
+inline RejectReason last_reject_reason() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_LastRejectReason)
+        return RejectReason::None;
+    return static_cast<RejectReason>(
+        detail::g_Api->Jobs_LastRejectReason());
 }
 
 } // namespace dota::jobs::ll
@@ -222,6 +249,22 @@ inline void snapshot_release(SnapHandle snap) noexcept {
 // Полоса — явный параметр (единственный источник правды), как ll.
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     return ll::lane_submit(lane, desc);
+}
+
+// Core-обёртка над ll (критерий слоёв (б) поправки владельца): развёртка —
+// прямой вызов одноимённого ll-верба, ноль скрытого состояния.
+inline RejectReason last_reject_reason() noexcept {
+    return ll::last_reject_reason();
+}
+
+// Правило SAM-84: доступ к сущностям только из игрового потока.
+// Core-обёртки: развёртка — прямой вызов одноимённого ll-хелпера.
+inline bool is_main_thread() noexcept {
+    return ll::is_main_thread();
+}
+
+inline void assert_main_thread(const char* op) noexcept {
+    ll::assert_main_thread(op);
 }
 
 } // namespace dota::jobs

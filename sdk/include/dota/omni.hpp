@@ -29,6 +29,7 @@
 #include "dota/map_data.hpp"
 #include "dota/par_query.hpp"
 #include "dota/phase.hpp"
+#include "dota/plugin.hpp"
 #if __has_include("dota/generated/loc_tokens.gen.hpp")
 #include "dota/generated/loc_tokens.gen.hpp"
 #endif
@@ -39,10 +40,12 @@
 #include "dota/map_aware.hpp"
 #include "dota/match_objects.hpp"
 #include "dota/menu_and_callbacks.hpp"
+#include "dota/scoped_subs.hpp"
 #include "dota/orders.hpp"
 #include "dota/play.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/pred.hpp"
+#include "dota/pipe.hpp"
 #include "dota/prediction.hpp"
 #include "dota/registries.hpp"
 #include "dota/reliability.hpp"
@@ -51,6 +54,7 @@
 #include "dota/sdk.hpp"
 #include "dota/simd_soa.hpp"
 #include "dota/snapshot.hpp"
+#include "dota/shapes.hpp"
 #include "dota/spaces.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/targeting.hpp"
@@ -73,12 +77,12 @@
 #include "fn/task.hpp"
 // Granular fn/ surface (SAM-61): the exact former core_stl.hpp umbrella
 // content, listed explicitly — no umbrella edge (umbrellas removed in
-// round 1: fn/core_stl.hpp, nx/core_stl.hpp and fn/ext.hpp are tombstones).
+// round 1 and deleted in the SAM-61 follow-up: fn/core_stl.hpp,
+// nx/core_stl.hpp and fn/ext.hpp no longer exist).
 // dota/omni.hpp stays a dota-level convenience aggregate, enforced by
 // fn-budget-check (umbrella-include ban plus tier closure).
-// fn/temporal.hpp merged from origin/dev (SAM-75); nx/core_stl.hpp edge from
-// dev not restored — it is a SAM-61 round-1 tombstone (#error), its content
-// is already covered by the granular list above.
+// fn/temporal.hpp merged from origin/dev (SAM-75); no nx/core_stl.hpp edge —
+// its content is already covered by the granular list above.
 #include "fn/fn.hpp"
 #include "fn/vec.hpp"
 #include "fn/flat_map.hpp"
@@ -87,9 +91,13 @@
 #include "fn/ring_buffer.hpp"
 #include "fn/scratch_kv.hpp"
 #include "fn/variant.hpp"
+#include "fn/match.hpp"
 #include "fn/math.hpp"
+#include "fn/persist.hpp"
+#include "fn/reflect.hpp"
 #include "fn/time.hpp"
 #include "fn/temporal.hpp"
+#include "fn/views.hpp"
 #include "sdk/foundation.hpp"
 
 // NOTE: the backward-compat alias `namespace nx = ::fn` (AGENTS.md) lives in

@@ -235,7 +235,8 @@ private:
         if (per_robot <= 0.0f) {
             per_robot = TinkerBrainPolicy::kMarchTableDmg[fn::Clamp(lvl - 1, 0, 3)];
         }
-        return per_robot * TinkerBrainPolicy::kMarchRobotsPerCast * (1.0f + me.SpellAmplification());
+        return per_robot * TinkerBrainPolicy::kMarchRobotsPerCast *
+               (1.0f + me.SpellAmplification().ValueOr(0.0f));
     }
 
     float RearmChannelTime() const noexcept {

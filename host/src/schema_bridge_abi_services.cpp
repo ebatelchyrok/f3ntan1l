@@ -65,6 +65,76 @@
 
 // Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_abi_services.cpp
 namespace host_impl {
+namespace {
+
+// SEH-only inner helper (no destructible locals: no guard, no lock, no
+// std:: types — MSVC C2712 forbids __try next to objects that need
+// unwinding under /EHsc). The guard and the disable-on-crash lock stay in
+// FireMenuCallback below, mirroring CallEntryInner/InvokeSubscriberSEH.
+bool InvokeMenuCallbackInner(void (*cb)(void *), void *ctx) noexcept {
+  __try {
+    cb(ctx);
+    return true;
+  } __except (host::RecordSehFault(GetExceptionCode(),
+                                   GetExceptionInformation())) {
+    return false;
+  }
+}
+
+// Fire one menu callback with both host-hardening guards: unload liveness
+// (mirrors the EventBus::Publish liveness guard) plus SEH crash containment.
+// The unload sweep can miss untracked callbacks (DLL / test-harness paths),
+// and calling one would jump into a freed image, so unmapped code is
+// skipped; stale callbacks are dropped because their widget was already
+// erased or detached by the owning module's cleanup. Like EventBus
+// subscribers, a crashing plugin must not take the host down: on a crash the
+// offending widget's callback is cleared (disabled) so the fault does not
+// repeat on every update.
+void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
+  if (!cb)
+    return;
+  if (!host::GetModuleManager().IsLiveCodeAddress(
+          reinterpret_cast<const void *>(cb)))
+    return;
+  host::CoffEnvironment *fault_env =
+      host::CoffEnvForAddress(reinterpret_cast<const void *>(cb));
+  host::PluginDispatchGuard guard(fault_env);
+  if (InvokeMenuCallbackInner(cb, ctx))
+    return;
+  // SAM-125: полный Faulted вместо точечного detach.
+  uint32_t code = 0;
+  const void *fault_addr = nullptr;
+  host::TakeLastSehFault(&code, &fault_addr);
+  if (fault_env &&
+      host::HostOnPluginFault(fault_env, code, fault_addr)) {
+    char msg[192]{};
+    std::snprintf(msg, sizeof(msg),
+                  "[Fentanyl] SEH exception 0x%08lX in menu callback "
+                  "(widget=%llu); plugin stopped with error\n",
+                  static_cast<unsigned long>(code),
+                  static_cast<unsigned long long>(widget_id));
+    OutputDebugStringA(msg);
+    return;
+  }
+  char msg[160]{};
+  std::snprintf(msg, sizeof(msg),
+                "[Fentanyl] SEH exception in menu callback (widget=%llu); "
+                "disabling the crashing callback\n",
+                static_cast<unsigned long long>(widget_id));
+  OutputDebugStringA(msg);
+  if (!fault_env)
+    host::GetModuleManager().MarkDllFaulted(
+        reinterpret_cast<const void *>(cb), code);
+  std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  auto it = host::g_MenuWidgets.find(widget_id);
+  if (it != host::g_MenuWidgets.end() && it->second.cb == cb) {
+    it->second.cb = nullptr;
+    it->second.cb_ctx = nullptr;
+  }
+}
+
+} // namespace
+
 // ==================== Modifier_* Implementations ====================
 
 std::string_view Modifier_GetName(dota::Handle mod) {
@@ -205,6 +275,10 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
                  static_cast<uint32_t>(dota::Hash("Order_Submit")), eff.issuer,
                  eff.target_pos);
   }
+  // Трейс order (lock-free, поведение не меняет: только запись события).
+  host::RecordPoolTrace(
+      static_cast<uint32_t>(host::PoolTraceKind::Order), eff.issuer.raw, 0,
+      static_cast<uint32_t>(host::tl_WorkerIndex));
 }
 
 void Order_SetHumanizerMode(dota::HumanizerMode mode) {
@@ -436,6 +510,11 @@ uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
   }
   return host::g_JobSystem.LaneSubmit(lane, desc);
 }
+
+// SAM-121: причина последнего отказа Spawn/LaneSubmit на этом потоке
+// (None/Busy/Expired/NoPool/BadDesc). Хост хранит значение в своём TLS;
+// COFF-контракт (без TLS) держится: чтение своего thread_local здесь.
+uint8_t Jobs_LastRejectReason() { return host::tl_LastReject; }
 
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/) {
@@ -822,6 +901,32 @@ uint64_t Menu_CreateGroup(uint64_t tab_id, std::string_view group_name) {
   return id;
 }
 
+namespace {
+// SAM-129: применение init_data под kind виджета (создание и смена kind).
+void ApplyWidgetInit(host::MenuWidgetState &st, uint8_t kind,
+                     const void *init_data) {
+  if (!init_data)
+    return;
+  if (kind == 0)
+    st.bval = *static_cast<const bool *>(init_data);
+  else if (kind == 1)
+    st.ival = static_cast<const int32_t *>(init_data)[2];
+  else if (kind == 2)
+    st.fval = static_cast<const float *>(init_data)[2];
+  else if (kind == 3)
+    st.cval = *static_cast<const dota::Color *>(init_data);
+  else if (kind == 4) {
+    struct KbInit {
+      int32_t vk;
+      uint8_t mode;
+    };
+    const auto *kb = static_cast<const KbInit *>(init_data);
+    st.vk = kb->vk;
+    st.key_mode = kb->mode;
+  }
+}
+} // namespace
+
 uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
                            std::string_view name, const void *init_data) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
@@ -829,6 +934,14 @@ uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
   dota::Hash64 key = dota::Hash64Str(name) ^ (group_id * 1099511628211ULL);
   if (auto it = host::g_MenuPathIndex.find(key);
       it != host::g_MenuPathIndex.end()) {
+    // Повторная регистрация того же пути (reload): тот же kind — значение
+    // живёт, только перепривязка владельца; смена типа поля между версиями
+    // (Slider->Toggle) обязана сменить kind+init, иначе UI врёт.
+    if (auto wit = host::g_MenuWidgets.find(it->second);
+        wit != host::g_MenuWidgets.end() && wit->second.kind != kind) {
+      wit->second.kind = kind;
+      ApplyWidgetInit(wit->second, kind, init_data);
+    }
     if (coff_env)
       host::TrackMenuWidget(coff_env, it->second);
     return it->second;
@@ -841,25 +954,7 @@ uint64_t Menu_CreateWidget(uint64_t group_id, uint8_t kind,
   st.parent = group_id;
   st.path_hash = key;
   st.name = std::string(name);
-  if (init_data) {
-    if (kind == 0)
-      st.bval = *static_cast<const bool *>(init_data);
-    else if (kind == 1)
-      st.ival = static_cast<const int32_t *>(init_data)[2];
-    else if (kind == 2)
-      st.fval = static_cast<const float *>(init_data)[2];
-    else if (kind == 3)
-      st.cval = *static_cast<const dota::Color *>(init_data);
-    else if (kind == 4) {
-      struct KbInit {
-        int32_t vk;
-        uint8_t mode;
-      };
-      const auto *kb = static_cast<const KbInit *>(init_data);
-      st.vk = kb->vk;
-      st.key_mode = kb->mode;
-    }
-  }
+  ApplyWidgetInit(st, kind, init_data);
   host::g_MenuWidgets[id] = std::move(st);
   host::g_MenuPathIndex[key] = id;
   if (coff_env) {
@@ -969,11 +1064,7 @@ void Menu_SetMultiSelectMask(uint64_t widget_id, uint64_t mask) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 uint64_t Menu_CreatePriorityList(uint64_t group_id, std::string_view name,
@@ -1033,11 +1124,7 @@ void Menu_SetPriorityOrder(uint64_t widget_id,
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 uint64_t Menu_CreateButton(uint64_t group_id, std::string_view name) {
@@ -1195,7 +1282,12 @@ bool Config_SaveProfile(std::string_view profile_name) {
 bool Config_LoadProfile(std::string_view profile_name) {
   if (profile_name.empty())
     return false;
-  std::vector<std::pair<void (*)(void *), void *>> pending_cbs;
+  struct PendingMenuCb {
+    uint64_t wid;
+    void (*cb)(void *);
+    void *ctx;
+  };
+  std::vector<PendingMenuCb> pending_cbs;
   {
     std::lock_guard<std::mutex> lock(host::g_MenuMtx);
     auto pit = host::g_ConfigProfiles.find(std::string(profile_name));
@@ -1247,15 +1339,12 @@ bool Config_LoadProfile(std::string_view profile_name) {
       w.multi_mask = ws->multi_mask;
       w.priority_order = ws->priority_order;
       if (changed && w.cb) {
-        pending_cbs.emplace_back(w.cb, w.cb_ctx);
+        pending_cbs.push_back({wid, w.cb, w.cb_ctx});
       }
     }
   }
-  for (auto &[cb, ctx] : pending_cbs) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  for (const auto &p : pending_cbs)
+    FireMenuCallback(p.wid, p.cb, p.ctx);
   return true;
 }
 
@@ -1278,11 +1367,7 @@ void Menu_SetBool(uint64_t widget_id, bool v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 int32_t Menu_GetInt(uint64_t widget_id) {
@@ -1308,11 +1393,7 @@ void Menu_SetInt(uint64_t widget_id, int32_t v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 float Menu_GetFloat(uint64_t widget_id) {
@@ -1334,11 +1415,7 @@ void Menu_SetFloat(uint64_t widget_id, float v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 dota::Color Menu_GetColor(uint64_t widget_id) {
@@ -1359,11 +1436,7 @@ void Menu_SetColor(uint64_t widget_id, dota::Color v) {
     cb = it->second.cb;
     ctx = it->second.cb_ctx;
   }
-  if (cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  FireMenuCallback(widget_id, cb, ctx);
 }
 
 void Menu_SetWidgetMeta(uint64_t widget_or_tab_id, uint8_t meta_kind,
@@ -1392,11 +1465,8 @@ void Menu_SetWidgetCallback(uint64_t widget_id, void (*cb)(void *), void *ctx,
     it->second.cb = cb;
     it->second.cb_ctx = ctx;
   }
-  if (force_call && cb) {
-    host::PluginDispatchGuard guard(
-        host::CoffEnvForAddress(reinterpret_cast<const void *>(cb)));
-    cb(ctx);
-  }
+  if (force_call)
+    FireMenuCallback(widget_id, cb, ctx);
 }
 
 uint64_t Hook_Subscribe(dota::TopicId topic,
@@ -1471,4 +1541,24 @@ void Log_Write(uint8_t /*level*/, std::string_view msg) {
   s.push_back('\n');
   OutputDebugStringA(s.c_str());
 }
+// SAM-119 (R10): зоны fn::Zone. Owner — исполняемый узел, иначе вызывающий
+// модуль (dispatch/caller env), иначе module_id; 0 — вне плагина.
+uint64_t ResolveZoneOwner() noexcept {
+  if (uint64_t o = host::tl_CurrentOwner)
+    return o;
+  const host::CoffEnvironment *env = host::CurrentDispatchEnv();
+  if (!env)
+    env = host::ResolveCallerCoffEnv();
+  if (env) {
+    if (uint64_t o = env->owner_token.load(std::memory_order_relaxed))
+      return o;
+    return env->module_id;
+  }
+  return 0;
+}
+void Trace_ZoneBegin(const char *name, const char *file, uint32_t line) {
+  host::RecordZoneBegin(ResolveZoneOwner(), name ? name : "",
+                        file ? file : "", line);
+}
+void Trace_ZoneEnd() { host::RecordZoneEnd(ResolveZoneOwner()); }
 } // namespace host_impl

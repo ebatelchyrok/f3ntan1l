@@ -74,7 +74,7 @@ public:
                 now - pulled_at_ > StackerTuning::kPullRetryDelay.seconds) {
                 if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
                 pulled_at_ = now;
-                me.AttackTarget(*neutral, Enum::OrderPriority::StandardCast);
+                me.AttackTarget(*neutral, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
                 return;
             }
             // Pull issued this minute: leave the box so the camp spawns.
@@ -91,12 +91,12 @@ public:
             const Vector exit{center.x + dir.x * StackerTuning::kExitDistance.units,
                               center.y + dir.y * StackerTuning::kExitDistance.units,
                               center.z};
-            me.MoveTo(exit, Enum::OrderPriority::StandardCast);
+            me.MoveTo(exit, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
             return;
         }
 
         if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
-        me.AttackTarget(*neutral, Enum::OrderPriority::StandardCast);
+        me.AttackTarget(*neutral, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
         // No delivery confirmation exists (void order): the minute mark means
         // "pull issued", so it is set only after the order went out.
         pulled_ = neutral->Id();

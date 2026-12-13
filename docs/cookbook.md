@@ -434,6 +434,8 @@ public:
   тот же RAII поверх `Net_InterceptPacket` / `Net_UninterceptPacket`.
 - `EntityHurtEventAbi` в примере выше — wire-формат на границе подписки, не
   авторский API: в обычных плагинах урон — через `OnEntityHurt(EntityHurtEvent)`.
+- Коллбэки меню — `dota::ScopedMenuCallback`: деструктор гасит колбэк
+  виджета и снимает трекинг, пустой хендл — no-op.
 
 ## 15. Ошибки без макросов: fn::Result / fn::Option
 
@@ -585,3 +587,49 @@ uint32_t r = rng.Range(1u, 101u); // полуинтервал [lo, hi): 1..100 �
 - Tick-модель: `script::Every`, `fn::Sleeper`, `Jobs_*` вместо колбэков.
 - Fail-closed: нет поля/энума в дампе — реген падает, а не читает 0.
 - События: 276 типизированных `GameEventId` + payload-вью вместо таблиц.
+
+## 18. Посчитать на воркере, применить на игровом потоке (Channel)
+
+```cpp
+#include <fn/sync_send.hpp>
+
+struct PushState {
+  fn::Channel<uint32_t, 8> decisions_; // член плагина: живёт дольше задач
+};
+
+// Воркер: тяжёлый скоринг без доступа к кастам.
+void ScoreThunk(void* ctx) noexcept {
+  auto* st = static_cast<PushState*>(ctx);
+  uint32_t best = 0;
+  float best_score = 0.0f;
+  for (uint32_t i = 0; i < 8; ++i) {
+    const float s = EvalLane(i); // только чтение мира
+    if (s > best_score) { best_score = s; best = i; }
+  }
+  // Latest-wins с верхней границей: решение устаревает за один тик, поэтому
+  // зависший потребитель — это дроп, а не вечный спин (без bound воркер
+  // сжёг бы слот пула). TrySend не ждёт по контракту.
+  for (uint32_t spin = 0; spin < 64; ++spin) {
+    if (st->decisions_.TrySend(best)) return;
+    _mm_pause(); // кольцо полно: тик ещё не забрал
+  }
+  // Кольцо так и не освободилось — решение протухло, дропаем молча:
+  // следующий тик посчитает заново по свежему миру.
+}
+
+// Игровой поток: тик забирает готовое решение и кастует.
+dota::Task<void> ApplyDecisions(PushState& st) {
+  for (;;) {
+    const auto r = co_await st.decisions_.Recv(); // sender, не блокировка
+    if (r.IsErr()) co_return;                     // канал закрыт
+    CastPush(r.Value());                          // ордера — только здесь
+  }
+}
+```
+
+Правила: `TrySend` не ждёт (при переполнении — `false`, решение можно
+пересчитать в следующем вызове; повторные пробы — только с верхней
+границей и дропом, вечный спин на воркере запрещён); `Recv` — sender на
+`GameTickScheduler`, игровой поток не блокируется; `Close()` в `OnUnload`
+будит ждущих `stopped`. Мьютекс здесь не нужен: очередь сама
+синхронизирует передачу.

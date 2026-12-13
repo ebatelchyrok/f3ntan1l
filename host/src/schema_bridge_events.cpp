@@ -510,6 +510,7 @@ size_t Events_CopyDying(dota::Handle *out, size_t max_count) {
 
 inline constexpr dota::detail::CoreApiTable kHostTable = {
     .version = dota::detail::kCurrentApiVersion,
+    .pin = dota::detail::kApiPin,
 #define DOTA_GEN_API_BIND(ret, name, args) .name = &host_impl::name,
     DOTA_SDK_API_TABLE(DOTA_GEN_API_BIND)
 #undef DOTA_GEN_API_BIND

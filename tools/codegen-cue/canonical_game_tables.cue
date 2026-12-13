@@ -1,7 +1,7 @@
 package codegen
 
 // Game-database tables (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py).
+// the legacy Python generator).
 
 gameTables: {
     linkensPopperExcluded: [...string] & [

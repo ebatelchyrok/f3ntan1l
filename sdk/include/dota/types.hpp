@@ -126,6 +126,15 @@ constexpr Hash64 Hash64Str(std::string_view s) noexcept {
   return h;
 }
 
+// Canonical schema class-name hashes (SAM-89): the single place holding these
+// literals. Call sites use the constants via IsA<k...>(), never raw names.
+namespace schema_class {
+inline constexpr Hash32 kBaseEntity = Hash("C_BaseEntity");
+inline constexpr Hash32 kBaseNPC = Hash("C_DOTA_BaseNPC");
+inline constexpr Hash32 kBaseAbility = Hash("C_DOTABaseAbility");
+inline constexpr Hash32 kPlayerController = Hash("C_DOTAPlayerController");
+} // namespace schema_class
+
 struct Handle {
   uint64_t raw = 0;
   constexpr bool IsValid() const noexcept { return raw != 0; }
@@ -1978,7 +1987,8 @@ using Enum::DrawFlags;
 using Enum::DrunkenBrawlerState;
 using Enum::GameMode;
 using Enum::ImmunityType;
-using Enum::KeyEvent;
+// NB: no `using Enum::KeyEvent` — `dota::KeyEvent` is the domain callback
+// struct above (SAM-63); the enumerators stay qualified as `Enum::KeyEvent`.
 using Enum::PanelId;
 using Enum::PingType;
 using Enum::PlayerOrderIssuer;

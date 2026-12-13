@@ -1,5 +1,6 @@
 #pragma once
 
+// Сгенерировано: just gen (IR e085a2ee66f97c49, Dota build 11300839). Не править.
 // items umbrella; classes live in items/*.gen.hpp shards
 
 #include "dota/generated/items/items.gen.hpp"

@@ -1,7 +1,7 @@
 package codegen
 
 // Curated hero roster (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py: CANONICAL_HEROES). Order matters:
+// the legacy Python generator: CANONICAL_HEROES). Order matters:
 // the generator emits them first, in this order.
 
 canonicalHeroes: [...#CuratedHero] & [

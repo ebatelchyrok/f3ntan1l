@@ -1,5 +1,4 @@
-//! C++ identifier helpers: exact port of `sanitize_ident` /
-//! `to_pascal` from tools/gen/gen_domain_sdk.py, including the
+//! C++ identifier helpers (`sanitize_ident` / `to_pascal`), including the
 //! curated `CPP_KEYWORDS_AND_MACROS` set (transcribed verbatim;
 //! end-to-end parity runs are the tripwire for drift).
 

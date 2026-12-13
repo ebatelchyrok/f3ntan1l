@@ -67,9 +67,9 @@ class Sam75SugarReference {
     }
 
     // 4. Фронт опасности: запуск async-каста Phase (core: ручной prev-флаг).
-    const size_t near = World::EnemyHeroesNearCount(
+    const size_t nearby = World::EnemyHeroesNearCount(
         me.Pos().ValueOr(Vector{}), me, 600_u);
-    if (danger_.Rising(near > 0)) {
+    if (danger_.Rising(nearby > 0)) {
       if (auto phase = me.Item<items::PhaseBoots>();
           phase && phase->CanTrigger() && !phase_cast_.IsRunning()) {
         phase_cast_ = CastPhase(me, phase->RawAbility());
@@ -96,11 +96,11 @@ class Sam75SugarReference {
 
     // 1. Тот же отбор ручной лямбдой (core-методы напрямую).
     auto cands = ::dota::Entities::Heroes().EnemiesOf(me).InRadiusOf(
-        me, Distance{1200.0f});
+        me, 1200_u);
     cands.Where([&](const CHero &u) noexcept {
       return u.IsAlive() && !u.IsDormant() && !u.IsMagicImmune() &&
-             Percent::FromRatio(u.HealthPct()) < Percent{40.0f} &&
-             u.DistanceTo(me) < Distance{900.0f};
+             Percent::FromRatio(u.HealthPct()) < 40_pct &&
+             u.DistanceTo(me) < 900_u;
     });
     const CHero target = cands.MinBy([&](const CHero &u) noexcept {
       return u.DistanceTo(me).units / 1200.0f +

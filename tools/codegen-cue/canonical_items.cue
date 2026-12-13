@@ -1,7 +1,7 @@
 package codegen
 
 // Curated item roster (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py: CANONICAL_ITEMS). Order matters:
+// the legacy Python generator: CANONICAL_ITEMS). Order matters:
 // the generator emits them first, in this order.
 
 canonicalItems: [...#CuratedItem] & [

@@ -208,7 +208,8 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
             static_cast<uint32_t>((delta * 1'000'000ULL) / g_Ind.qpc_freq);
       }
       g_Ind.last_tick_qpc = static_cast<uint64_t>(now_qpc.QuadPart);
-      g_Ind.arena_offset = 0;
+      // SAM-118: arena flip moved to FrameTickArm (FentanylTick entry), so
+      // plugin callbacks published after BeginTick stay inside the same half.
       if (g_Ind.planner_tick != tick_count) {
         g_Ind.planner_tick = tick_count;
         g_Ind.planner_claims.clear();
@@ -921,6 +922,8 @@ void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
       return nullptr;
     }
     g_Ind.quota_used_bytes += sz;
+    if (g_Ind.quota_used_bytes > g_Ind.quota_peak_bytes)
+      g_Ind.quota_peak_bytes = g_Ind.quota_used_bytes; // SAM-118: peak
   }
   void *ptr = _aligned_malloc(sz, al);
   if (!ptr) {
@@ -934,7 +937,58 @@ void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
     std::lock_guard<std::mutex> lock(g_Ind.mtx);
     g_Ind.quota_alloc_sizes[reinterpret_cast<uintptr_t>(ptr)] = {sz, env};
   }
+  // SAM-118: every heap byte committed during a tick bumps the counter.
+  if (g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
+    g_Ind.tick_alloc_count.fetch_add(1, std::memory_order_relaxed);
   return ptr;
+}
+
+// SAM-118: saturating credit of a module's arena footprint (caller holds
+// g_Ind.mtx). CAS loop mirrors QuotaFreeForEnv so a concurrent heap-side
+// charge cannot slip under the subtraction.
+void CreditArenaEnvLocked(CoffEnvironment *env, size_t bytes) noexcept {
+  if (!env || bytes == 0)
+    return;
+  size_t prev = env->quota_used.load(std::memory_order_relaxed);
+  for (;;) {
+    const size_t credit = prev < bytes ? prev : bytes;
+    if (credit == 0)
+      return;
+    if (env->quota_used.compare_exchange_weak(prev, prev - credit,
+                                              std::memory_order_relaxed,
+                                              std::memory_order_relaxed))
+      return;
+  }
+}
+
+// SAM-118: flip the frame-arena halves (previous tick's data keeps its
+// grace until the next flip recycles it), then reset + arm the per-tick
+// allocation counter. Called at the top of FentanylTick, before BeginTick.
+void FrameTickArm() noexcept {
+  std::lock_guard<std::mutex> lock(g_Ind.mtx);
+  const uint32_t incoming = g_Ind.arena_active ^ 1u;
+  const size_t freed = g_Ind.arena_half_offset[incoming];
+  g_Ind.quota_used_bytes = g_Ind.quota_used_bytes >= freed
+                               ? g_Ind.quota_used_bytes - freed
+                               : 0;
+  for (size_t i = 0; i < g_Ind.arena_half_env_n[incoming]; ++i)
+    CreditArenaEnvLocked(g_Ind.arena_half_env[incoming][i].env,
+                         g_Ind.arena_half_env[incoming][i].bytes);
+  g_Ind.arena_half_env_n[incoming] = 0;
+  g_Ind.arena_half_offset[incoming] = 0;
+  g_Ind.arena_active = incoming;
+  g_Ind.tick_alloc_count.store(0, std::memory_order_relaxed);
+  g_Ind.tick_alloc_armed.store(true, std::memory_order_relaxed);
+}
+
+// SAM-118: freeze the tick counter; QA reads it via
+// FentanylTickAllocCountForTest. A missed disarm self-heals: the next
+// FrameTickArm resets the count before re-arming.
+void FrameTickDisarm() noexcept {
+  g_Ind.tick_alloc_armed.store(false, std::memory_order_relaxed);
+  g_Ind.tick_alloc_last.store(
+      g_Ind.tick_alloc_count.load(std::memory_order_relaxed),
+      std::memory_order_relaxed);
 }
 
 void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
@@ -999,6 +1053,21 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
                 ? (g_Ind.quota_used_bytes - it->second.size)
                 : 0;
         g_Ind.quota_alloc_sizes.erase(it);
+      }
+    }
+    // SAM-118: drop the module's arena footprint records (its quota_used is
+    // zeroed below; live arena bytes stay in the global aggregate until the
+    // next flip recycles the half — host-held, unattributed).
+    for (uint32_t h = 0; h < 2; ++h) {
+      auto &uses = g_Ind.arena_half_env[h];
+      size_t &n = g_Ind.arena_half_env_n[h];
+      for (size_t i = 0; i < n;) {
+        if (uses[i].env == env) {
+          uses[i] = uses[n - 1];
+          --n;
+        } else {
+          ++i;
+        }
       }
     }
     env->quota_used.store(0, std::memory_order_relaxed);

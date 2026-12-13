@@ -1,7 +1,7 @@
 package codegen
 
 // Curated SpecialKey names (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py: CANONICAL_SPECIAL_KEYS). Order matters:
+// the legacy Python generator: CANONICAL_SPECIAL_KEYS). Order matters:
 // the generator emits them first, in this order.
 
 canonicalSpecialKeys: [...#CuratedSpecial] & [
@@ -30,7 +30,11 @@ canonicalSpecialKeys: [...#CuratedSpecial] & [
     {name: "MagneticAttackSpeed", value: "attack_speed_bonus"},
     {name: "PushLength", value: "push_length"},
     {name: "DamageAbsorb", value: "damage_absorb"},
-    {name: "ShieldDuration", value: "buff_duration"},
+    // SAM-143/K6: faithful name for the generic buff length; the old
+    // ShieldDuration spelling stays one release as a deprecated alias so
+    // existing SpecialKey::ShieldDuration uses keep compiling.
+    {name: "BuffDuration", value: "buff_duration"},
+    {name: "ShieldDuration", value: "buff_duration", deprecated: "Use BuffDuration"},
     {name: "AbilityCooldown", value: "AbilityCooldown"},
     {name: "BonusDamage", value: "bonus_damage"},
     {name: "BonusArmor", value: "bonus_armor"},

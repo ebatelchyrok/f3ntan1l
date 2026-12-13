@@ -13,6 +13,7 @@
 
 #include "dota/generated/schema_fields.gen.hpp"
 #include <dota/low.hpp>
+#include <dota/menu_and_callbacks.hpp>
 
 using namespace dota;
 

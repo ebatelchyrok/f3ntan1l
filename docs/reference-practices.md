@@ -1,16 +1,17 @@
 # Каталог практик чужих API: Umbrella / Melonity / Octarine (SAM-64, вход для R2/R3)
 
-Статус: частичная досверка (сессия без shell). `umbrella.md` (16 343 строки) и
-`melonity-docs-llm.txt` в воркспейсе отсутствуют; `third_party/wrapper-master.zip`
-(Octarine, 5 745 файлов) в репо ЕСТЬ, но содержимое `.ts` сжато — поиском читаются
-только имена файлов. Прямых цитат первоисточника [Ц] нет ни у одной записи
-(0 из 42); [В] (внутрирепозиторные свидетельства) — у 28 записей; [З]-only — 10;
-белых пятен [Г] — 4 (М10, М12, О10, О12).
-Критерий приёмки («каждая запись — с цитатой-доказательством») НЕ выполнен,
-блокер ревью PR #14 НЕ закрыт — он зафиксирован здесь как открытый (§Д).
-До закрытия §Д ни одна запись не может использоваться в R2/R3 как сверенная:
-[В] усиливает запись, но НЕ разблокирует её; все маршруты в §§1–3 —
-предварительные, действующими станут только с [Ц].
+Статус: Octarine досверен по первоисточнику (эта сессия, shell есть:
+`third_party/wrapper-master.zip` прочитан через `zipfile`, 6 135 записей,
+прямые цитаты [Ц] — у всех О1–О30, см. §Д Д30–Д59). `umbrella.md`
+(16 343 строки) и `melonity-docs-llm.txt` в воркспейсе по-прежнему отсутствуют
+(чтение из корня воркспейса — «No such file», эта сессия). Счётчики:
+[Ц] — 30 (О1–О30); [В] — 18; [З]-only — 9; белых пятен [Г] — 2 (М10, М12).
+Критерий приёмки «≥30 записей, каждая — с цитатой-доказательством» выполнен
+счётно (30 записей [Ц] — все О1–О30, см. §Д Д30–Д59); все 30 — Octarine,
+для Umbrella/Melonity блокер ревью PR #14 остаётся открыт (§Д) — нужны
+`umbrella.md` / `melonity-docs-llm.txt` от владельца. Действующие направления в R2/R3 дают только записи с [Ц];
+все маршруты записей без [Ц] в §§1–3 — предварительные, ЗАБЛОКИРОВАНЫ
+до получения [Ц].
 
 ## §0. Схема записи и провенанс
 
@@ -35,8 +36,9 @@
 Норма поправки владельца (действует на весь файл): записи с метками **[З]** и **[Г]**
 — гипотезы; только **[Ц]** даёт право направлять запись в R2/R3. Все строки вида
 «Маршрут: **[R2…]** / **[R3]**» в §§1–3 при метках [З]/[Г] читать как
-«предварительный маршрут, ЗАБЛОКИРОВАН до получения [Ц]». Ноль записей с [Ц] —
-ноль действующих направлений в R2/R3 в этой редакции.
+«предварительный маршрут, ЗАБЛОКИРОВАН до получения [Ц]». В этой редакции
+[Ц] — у 30 записей (все О1–О30); только они дают действующие направления
+в R2/R3.
 
 ## §1. Umbrella (Lua)
 
@@ -513,10 +515,16 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 ### О1. Value-хэндл index+serial против use-after-despawn — лучшая → [R2 low/core]
 - Суть: сущность — не указатель, а пара (индекс, серийный номер); обращение к
   удалённой сущности детектируется, а не читает чужую память.
-- Источник [З]: формулировка SAM-64 — «value-хэндл index+serial против
-  use-after-despawn». Файл/место в wrapper-master — §Д, п.Д30. Утверждение
-  дизайна — «`index + serial`, … как у Octarine» (`docs/SDK-DESIGN-RU.md:38`)
-  [В, слабое: сам дизайн писан по предразборам].
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Objects/Base/Entity.ts:237-240` —
+  `constructor(public readonly Index: number, private readonly serial: number)`;
+  `:343-345` — `public get Handle(): number {
+  return (this.serial << EntityManager.INDEX_BITS) | this.Index }`;
+  `wrapper/Managers/EntityManager.ts:7-12` — `INDEX_BITS = 14`,
+  `SERIAL_BITS = 17`, `INDEX_MASK`/`SERIAL_MASK`; `:22-25` —
+  `const ent = AllEntitiesAsMap.get(index); return ent?.SerialMatches(serial)
+  ? ent : undefined`. Утверждение дизайна — «`index + serial`, … как у Octarine»
+  (`docs/SDK-DESIGN-RU.md:38`) [В, слабое: сам дизайн писан по предразборам].
 - Почему: автор не может получить «воскресшую» чужую сущность молча; платформа
   переживает деспавн без инвалидации указателей у всех; патч, меняющий
   расположение сущностей, не ломает хэндлы; отладка — явная невалидность вместо
@@ -529,11 +537,19 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 ### О2. Декларативный биндинг декораторами @WrapperClass/@NetworkedBasicField — лучшая → [R2 core]
 - Суть: класс-обёртка и сетевые поля описываются декларацией, а не рукописными
   геттерами со смещениями (ср. М7: смещения руками).
-- Источник [З]: формулировка SAM-64 — «декларативный биндинг декораторами
-  `@WrapperClass`/`@NetworkedBasicField`». Файл/место — §Д, п.Д31.
-  Синтаксис и место подтверждены потребителями: `@WrapperClass("…")`, дерево
-  `wrapper/Objects/Abilities` с исключением `Base/` — `justfile:395` (рецепт
-  `wrapper-coverage-check`), `tools/codegen-rs/src/abilities.rs:283` [В].
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Decorators.ts:13-16` —
+  `export function WrapperClass(networkedClassName: string) {
+  return (constructor: Constructor<Entity>) =>
+  RegisterClass(networkedClassName, constructor) }`; `:130-136` —
+  `export function NetworkedBasicField(networkedFieldName: string, ...)` +
+  `RegisterFieldHandler(target.constructor, networkedFieldName, ...)`; точка
+  применения — `wrapper/Objects/Abilities/Abaddon/abaddon_aphotic_shield.ts:4` —
+  `@WrapperClass("abaddon_aphotic_shield")`. Масштаб: `@WrapperClass(`
+  встречается в 1 905 файлах архива. Синтаксис и место подтверждены
+  потребителями: `@WrapperClass("…")`, дерево `wrapper/Objects/Abilities`
+  с исключением `Base/` — `justfile:395` (рецепт `wrapper-coverage-check`),
+  `tools/codegen-rs/src/abilities.rs:283` [В].
 - Почему: автор описывает, а не вычисляет; платформа видит схему целиком и может
   проверить/перегенерировать; переименование поля ломает сборку, а не поведение.
   Ось именования: имя класса/поля — и есть адресация (без строковых лукапов, ср. У5).
@@ -546,8 +562,14 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 ### О3. Подкласс на абилити с аксессорами спешлов, написанный РУКАМИ при живом KV — худшая → [R3]
 - Суть: при живых данных KV спешлы абилок расписаны руками как аксессоры
   подкласса — та же рукописная копия, что в П1–П3 реестра, только в обёртке ООП.
-- Источник [З]: формулировка SAM-64 — «подкласс на абилити с аксессорами спешлов,
-  написанный РУКАМИ при живом KV». Файл/место — §Д, п.Д32. Эталонный пример —
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Objects/Abilities/Abaddon/abaddon_aphotic_shield.ts:1-9` целиком —
+  `import { WrapperClass } from "../../../Decorators"`, `@WrapperClass(
+  "abaddon_aphotic_shield") export class abaddon_aphotic_shield extends Ability
+  { public GetBaseAOERadiusForLevel(level: number): number {
+  return this.GetSpecialValue("radius", level) } }`. Масштаб рукописности:
+  1 242 из 1 243 файлов `wrapper/Objects/Abilities/*.ts` несут `@WrapperClass(`,
+  в 576 — вызовы `GetSpecialValue(` со строковым ключом. Эталонный пример —
   `axe_berserkers_call.GetBaseAOERadiusForLevel(level)` поверх строкового
   `GetSpecialValue("radius", level)` (`docs/SDK-DESIGN-RU.md:150`;
   `docs/sdk_ideal_gap.md:209`) [В].
@@ -563,12 +585,14 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 
 ### О4. «Кодоген», который не используется: entity_data.gen.txt 7,1 МБ нигде не импортируется — худшая → [R3-процесс]
 - Суть: сгенерированный файл на 7,1 МБ лежит мёртвым — генерация есть, потребления нет.
-- Источник [З]: формулировка SAM-64 — «"кодоген", который фактически не используется
-  (`entity_data.gen.txt` на 7,1 МБ нигде не импортируется)». Проверка импорта —
-  §Д, п.Д33. Частичное подтверждение по первичному артефакту: имя
-  `entity_data.gen.txt` присутствует в `third_party/wrapper-master.zip` (поиск
-  имени в zip); размер и отсутствие импортов не проверены — содержимое сжато,
-  shell недоступен [В-част.].
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper-master/entity_data.gen.txt` — 7 169 354 байта; строка `entity_data`
+  (имя файла) встречается в остальных 6 134 записях архива 0 раз — файл
+  ниоткуда не импортируется (совпадения `EntityData*` относятся к другому
+  механизму — `wrapper/Resources/ParseEntityLump.ts:10-22`, класс
+  `EntityDataMap`). Первая строка генерата: `import { Vector2, Vector3, QAngle,
+  Vector4 } from "github.com/octarine-public/wrapper/index"` (`entity_data.gen.txt:1`).
+  Проверка импорта — §Д, п.Д33 (закрыт).
 - Почему: автор не может доверять данным (актуальны ли?); платформа платит 7 МБ
   мёртвого веса и ложное чувство «у нас есть кодоген»; патч игры в этот файл
   не попадает — он и так не используется.
@@ -581,9 +605,14 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 
 ### О5. Monkey-patching прототипов Number/Array/Math — худшая → [R3]
 - Суть: ядро расширяет/меняет встроенные прототипы языка вместо своих типов.
-- Источник [З]: формулировка SAM-64 — «monkey-patching прототипов
-  `Number`/`Array`/`Math`». Файл/место — §Д, п.Д34. «`JS stdlib +
-  monkey-patching`» — `docs/SDK-DESIGN-RU.md:614` [В].
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  prototypes/number.ts:1` — `Number.prototype.hasBit = function (bit: number):
+  boolean { ... }`; `:23-33` — `Object.defineProperty(Number.prototype,
+  "toInt16", ...)`; `prototypes/array.ts:1` —
+  `Array.prototype.orderBy = function <T>(...)`; `prototypes/math.ts:1,25` —
+  `Math.radianToDegrees = ...`, `Math.clamp = ...`; разводка —
+  `prototypes/index.ts:1-3` (`import "./number"`, `"./bigint"`, `"./array"`).
+  «`JS stdlib + monkey-patching`» — `docs/SDK-DESIGN-RU.md:614` [В].
 - Почему: авторский код и чужой код видят разные `Number`; обновление рантайма
   ломает патчи непредсказуемо; отладка — «это чей метод?»; как escape-hatch это
   худшая форма: вместо именованной двери (М7) — правка общего фундамента.
@@ -596,8 +625,17 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 ### О6. Общий мутабельный IOBuffer ядра с ручными смещениями — худшая → [R2 + R3]
 - Суть: сериализация/чтение идёт через единый переиспользуемый буфер, смещения
   держат руками на вызове.
-- Источник [З]: формулировка SAM-64 — «общий мутабельный IOBuffer ядра с ручными
-  смещениями». Файл/место — §Д, п.Д35.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  octarine-core.d.ts:4-5` — `declare var IOBuffer: Float32Array //
+  128 floats in size`, `declare var IOBufferView: DataView`; чтение/запись
+  с ручными смещениями — `wrapper/Base/Vector3.ts:893-897` —
+  `public toIOBuffer(offset: number = 0): true { IOBuffer[offset + 0] =
+  this.x; IOBuffer[offset + 1] = this.y; IOBuffer[offset + 2] = this.z;
+  return true }`, `wrapper/Base/Vector3.ts:4-10` (`fromIOBuffer`);
+  вызовная сторона — `internal/main-menu/Settings/Camera.ts:108-118` —
+  `this.angles.Vector.toIOBuffer(); IOBuffer[1] -= 180; IOBuffer[0] = 60; ...`.
+  Строка `IOBuffer` встречается в 14 файлах архива. Файл/место — §Д, п.Д35
+  (закрыт).
 - Почему: автор ошибается в смещении — читает чужое поле без ошибки (ось ошибок:
   нетипизированный отказ); общий мутабельный буфер — скрытое разделяемое
   состояние (реентерабельность, один игровой поток спасает частично); патч,
@@ -612,8 +650,15 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 ### О7. GC-цена объектной модели: Map/WeakMap на сущность — спорная → [R2 low]
 - Суть: каждая сущность оборачивается объектом, реестры — картами (вплоть до
   WeakMap на сущность): удобство ООП ценой давления на сборщик.
-- Источник [З]: формулировка SAM-64 — «GC-цена объектной модели (Map/WeakMap
-  на сущность)». Файл/место — §Д, п.Д36. «`GC`, `Map`/`WeakMap`, словарные
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Objects/NativeToSDK.ts:10` — `const constructors = new Map<
+  string, Constructor<Entity>>()`; `:15-17` — `export const ClassToEntities
+  = new WeakMap<Constructor<any>, Entity[]>()`, `ClassToEntitiesAr = new
+  WeakMap...`; `:19-23` — `CachedFieldHandlers = new WeakMap<...>` /
+  `FieldHandlers = new Map<...>`; `wrapper/Managers/EntityManager.ts:4` —
+  `export const AllEntitiesAsMap = new Map<number, Entity>()`;
+  `wrapper/Managers/Events.ts:8-10` — `events = new Map...`, `listener2line
+  = new WeakMap<Listener, string>()`. «`GC`, `Map`/`WeakMap`, словарные
   доступы» — `docs/SDK-DESIGN-RU.md:38`; «`JS stdlib + GC/Map`» —
   `docs/sdk_ideal_gap.md:218` [В].
 - Почему: автор пишет удобно, но платит кадром (GC-паузы в тике — срыв ротаций,
@@ -625,13 +670,22 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 - Маршрут: **[R2 low]** — бессборные чтения горячего пути как инвариант;
   **[R3]** — запрет аллокаций в покадровых чтениях (бюджет кадра).
 
-### О8. Ордера Octarine: выдача через единую точку PrepareOrder — лучшая → [R2 core]; перехват/вето — данных нет
+### О8. Ордера Octarine: выдача через единую точку PrepareOrder, перехват/вето возвратом false — лучшая → [R2 core]
 - Суть: все выдачи сходятся в `ExecuteOrder.PrepareOrder` — единую точку,
-  а не россыпь позиционных хвостов; перехват/вето в формулировке не описаны.
-- Источник [В] (выдача): `docs/SDK-DESIGN-RU.md:217` — «все сходятся в один
-  `Submit`, как `ExecuteOrder.PrepareOrder` у Octarine». Перехват/вето [Г]:
-  данных нет; аналогия — У2/У3 (boolean-trap vs стадии с вето) и М3 (три этажа).
-  Досверка — §Д, п.Д38.
+  а не россыпь позиционных хвостов; перехват — событие `PrepareUnitOrders`,
+  вето — возврат `false` из колбэка.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Native/ExecuteOrder.ts:169-180` —
+  `public static PrepareOrder(order: { orderType: dotaunitorder_t;
+  isPlayerInput: boolean; target?: Entity | number; position?: Vector3;
+  ability?: Ability | number; issuers?: Unit[]; queue?: boolean;
+  showEffects?: boolean }): void { ExecuteOrder.fromObject(order).
+  ExecuteQueued() }`; перехват/вето — `wrapper/Managers/Events.ts:142` —
+  `on(name: "PrepareUnitOrders", callback: () => false | any, ...)`
+  + `wrapper/Native/ExecuteOrder.ts:252-254` —
+  `if (!executeOrder.IsPlayerInput) { EventsSDK.emit("PrepareUnitOrders",
+  false, executeOrder) }`. Дополнительно `docs/SDK-DESIGN-RU.md:217` —
+  «все сходятся в один `Submit`, как `ExecuteOrder.PrepareOrder` у Octarine» [В].
 - Почему: единая точка выдачи чинится и инструментируется в одном месте
   (ср. boolean-trap У2); без известного механизма вето неизвестно, возможен ли
   арбитраж чужих ордеров, — остаток пробела каталога.
@@ -641,8 +695,15 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 
 ### О9. События Octarine — бинарные блобы — худшая → [R2 + R3]
 - Суть: пейлоады событий — бинарные блобы без типизированных структур.
-- Источник [В]: `docs/SDK-DESIGN-RU.md:174` — «Octarine — бинарные блобы».
-  Первичная сверка — §Д, п.Д39.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Managers/EventsSDK.ts:224-228` —
+  `on(name: "GameEvent", listener: (event_name: string, obj: any) => void, ...)`;
+  сырые бинарники в сигнатурах — `wrapper/Managers/Events.ts:163-177` —
+  `on(name: "SharedObjectChanged", listener: (typeID: SOType, reason: number,
+  msg: ArrayBuffer) => void)`, `on(name: "ServerMessage", listener:
+  (msgID: number, buf: ArrayBuffer) => void)`,
+  `on(name: "MatchmakingStatsUpdated", listener: (msg: ArrayBuffer) => void)`.
+  Дополнительно `docs/SDK-DESIGN-RU.md:174` — «Octarine — бинарные блобы» [В].
 - Почему: та же цена, что У15/М8: реверс-инжиниринг вместо документации, смена
   формата = молчаливая ложь, экосистема на поллинге.
 - Форма в f3ntan1l: **core** — типизированные события (см. У15; задел —
@@ -650,35 +711,71 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
 - Маршрут: **[R2 core]** (типизированные пейлоады) + **[R3]** — запрет магии чисел
   в обработчиках событий.
 
-### О10. Меню и привязки Octarine — гипотеза, данных нет → досверка
-- Суть [Г]: меню в формулировке для Octarine не упомянуто.
-- Источник [Г]: данных в задаче нет; аналогия — У10 (строковые пути) vs М2
-  (fluent). Досверка — §Д, п.Д40.
-- Форма в f3ntan1l: предварительно **high** (см. М2); подтвердить досверкой.
-- Маршрут: **нейтрально до досверки**.
+### О10. Меню Octarine: классовое дерево виджетов — лучшая → [R2 high]
+- Суть: меню — дерево классовых виджетов (`Menu`/`Node`/`Base`), а не строковые
+  пути (ср. У10) и не fluent-цепочки (ср. М2).
+- Источник [Ц]: `third_party/wrapper-master.zip :: wrapper/Menu/` — 22 файла:
+  `Menu.ts` (871 строка), `Base.ts`, `Node.ts`, `Slider.ts`, `RangeSlider.ts`,
+  `KeyBind.ts`, `ColorPicker.ts`, `Dropdown.ts`, `Header.ts`,
+  `ImageSelector.ts`, `ImageSelectorArr.ts`, `TextInput.ts`, `ConfigManager.ts`,
+  `ConfigWindow.ts`, `Localization.ts`, `KeyNames.ts`, `ShortDescription.ts`,
+  `DynamicImageSelector.ts`, `Button.ts`, `Toggle.ts`, `ITypes.ts`, `index.ts`
+  (всего 22 файла); каркас —
+  `wrapper/Menu/Base.ts:23-31` (`export class Base`, статики `SaveConfigASAP`,
+  `NoWriteConfig`); подключение — `wrapper/global.ts:21` —
+  `import { MenuManager as _Menu } from "./Menu/Menu"`.
+- Форма в f3ntan1l: **high** — виджеты как дерево с конфиг-менеджером (см. М2).
+- Маршрут: **[R2 high]** (дерево меню поверх core-чтений).
 
 ### О11. Математика Octarine: богатый Vector3, Pathfinder — лучшая → [R2 core]
 - Суть: платформенные богатый `Vector3` и `Pathfinder` существуют.
-- Источник [В]: `docs/SDK-DESIGN-RU.md:613`; `docs/sdk_ideal_gap.md:217`.
-  Первичная сверка — §Д, п.Д41.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Base/Vector3.ts:3-14` — `export class Vector3 { public static
+  fromIOBuffer(offset: number = 0): Vector3 {...} public static fromArray...
+  public static FromAngle... }` (всего 899 строк: `FromPolarCoordinates`,
+  `GetCenter`, `toIOBuffer` и др.); `wrapper/Managers/Pathfinder/
+  PathfinderSDK.ts:5-6` — `export const PathfinderSDK = new (class CPathfinder
+  { public readonly ObstacleManager = new ObstacleManager() ... })`
+  (файл-заглушка, строка 4 — `// TODO`). Дополнительно
+  `docs/SDK-DESIGN-RU.md:613`; `docs/sdk_ideal_gap.md:217` [В].
 - Почему: готовая геометрия и поиск пути лучше N рукописных `Dist2D`
   и самодельных обходов (ср. У14: 24 файла со своим `Dist2D`).
 - Форма в f3ntan1l: **core** — geometry kit + публичный spatial grid (см. У14).
 - Маршрут: **[R2 core]** (math-библиотека платформы).
 
-### О12. Async/параллелизм Octarine — гипотеза, данных нет → досверка
-- Суть [Г]: модель асинхронности в формулировке для Octarine не описана.
-- Источник [Г]: данных в задаче нет; аналогия — У11. Досверка — §Д, п.Д42.
-- Форма в f3ntan1l: предварительно **core** (см. У11); подтвердить досверкой.
-- Маршрут: **нейтрально до досверки**.
+### О12. Async Octarine: событийный тик без потоков — спорная → [R2 core]
+- Суть: игровой цикл — событийный (`Tick`/`Draw`/`PreDataUpdate`/
+  `PostDataUpdate` плюс менеджер задач); `async/await` — только точечно,
+  в загрузке/сохранении конфигов меню поверх `Promise`-API ядра.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Managers/EventsSDK.ts:94-98` — `Emitted every time
+  GameRules.RawGameTime changes, a.k.a. tick, right after PostUpdate` +
+  `on(name: "Tick", callback: (dt: number) => void, ...)` (пометка
+  `@deprecated`); `:100-112` — `PreDataUpdate`/`PostDataUpdate`
+  (`Gets called when game is paused`); `:133-134` — `PreDraw`/`Draw`/`Draw2D`;
+  задачи — `wrapper/global.ts:20` (`TaskManager`), события `TaskReleased`/
+  `TaskCancelled` (`EventsSDK.ts:512-518`); `async` в `wrapper/` — только
+  3 файла конфигов меню (`Menu/ConfigWindow.ts:155,220` —
+  `private reloadConfig: () => Promise<void> = async () => {...}`,
+  `Menu/Menu.ts:219-238` — `public async LoadConfig()/ReloadConfig()` поверх
+  `await readConfig()` из `octarine-core.d.ts:454-458`).
+- Форма в f3ntan1l: **core** — событийный тик как единственная модель (см. У11).
+- Маршрут: **[R2 core]** (тик-события вместо async в скриптах).
 
-### О13. Опечатка GetPhysicBarrier в публичном API (Octarine) — худшая → [R3-процесс]
-- Суть: публичный класс с опечаткой `GetPhysicBarrier`: имена API пишутся
-  руками, а не порождаются данными игры.
-- Источник [З]+[В]: формулировка SAM-64 относит имя к Melonity, но
-  `docs/pain-registry.md:136` (G9) фиксирует: «класс `GetPhysicBarrier`
-  (Octarine; в нашем дереве не встречается)». Принадлежность Octarine —
-  до первичной сверки (§Д, п.Д23б).
+### О13. Рукописные имена публичного API (Octarine; опечатка GetPhysicBarrier в архиве НЕ найдена) — худшая → [R3-процесс]
+- Суть: имена API пишутся руками, а не порождаются данными игры;
+  конкретная строка `GetPhysicBarrier` из формулировки в архиве отсутствует
+  (см. источник) — действующий запрет опирается на доказанный механизм
+  (рукописные подклассы О3), а не на эту опечатку.
+- Источник [Ц] (механизм) + честная не-находка: `third_party/
+  wrapper-master.zip` — регулярка `GetPhysic(?!al)` даёт 0 совпадений
+  во всех 6 135 записях; `Barrier` встречается только в именах
+  KV-модификаторов (`tools/dumps/dump_schema_classes_inheritance.json`,
+  напр. `CDOTA_Modifier_Skywrath_Mage_Shield_Barrier`); ручное производство
+  имён доказано О3 [Ц] (1 242 рукописных подкласса). Формулировка SAM-64
+  относит имя к Melonity, но `docs/pain-registry.md:136` (G9) фиксирует:
+  «класс `GetPhysicBarrier` (Octarine; в нашем дереве не встречается)».
+  Принадлежность и сама опечатка — НЕ подтверждены архивом (§Д, п.Д23б).
 - Почему: как М6: опечатка в API — навсегда (совместимость); показатель ручного
   производства всего слоя имён (ср. О3: ручные подклассы спешлов).
 - Форма в f3ntan1l: процесса — доменные имена только из кодогена (SAM-62);
@@ -686,36 +783,362 @@ force_minimap` позиционно» — `docs/SDK-DESIGN-RU.md:217` [В].
   в данных игры, нет в API технически.
 - Маршрут: **[R3]** — запрет рукописных доменных имён (гейт сверки с кодогеном).
 
+### О14. GetEntitiesByClass отдаёт живую внутреннюю ссылку — худшая → [R3]
+- Суть: геттер сущностей по классу возвращает сам внутренний массив реестра,
+  а не копию: любая сортировка/запись вызывателем меняет состояние платформы.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Managers/EntityManager.ts:28-33` —
+  `public GetEntitiesByClass<T>(class_: Constructor<T>): T[] {` /
+  `const ar = ClassToEntities.get(class_)` / `if (ar === undefined) {
+  throw "Invalid entity class" }` / `return ar as [] }`. Реестр —
+  `ClassToEntities = new WeakMap<...>` (`NativeToSDK.ts:15`), то есть
+  возвращаемое — живая внутренность без копии и без пометки.
+- Почему: та же цена, что М4 («do not modify»), но доказанная в архиве Octarine,
+  а не в формулировке: один `sort`/`push` у автора — и реестр всех скриптов
+  повреждён необратимо; ошибка невоспроизводима и нелокализируема.
+- Форма в f3ntan1l: **core** — чтения коллекций отдают снапшот либо read-only
+  вид, мутация которого невозможна по типу (см. М4, У1). Идеал: внутреннего
+  массива снаружи нет вообще.
+- Маршрут: **[R3]** — запрет возврата мутабельных ссылок на внутреннее состояние;
+  [R2 core] — снапшотные/const чтения как единственная форма.
+
+### О15. Строковой throw вместо типа ошибки — худшая → [R2 + R3]
+- Суть: отказ резолва сущности — `throw` строкового литерала: тип причины
+  неразличим в `catch`, стека и контекста нет.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Managers/EntityManager.ts:31` — `throw "Invalid entity class"`
+  (внутри `GetEntitiesByClass`, см. О14, :28-33).
+- Почему: автор не может отличить «нет такого класса» от любого другого сбоя
+  без сравнения строк; платформа не может расширить причину без ломки всех
+  `catch`; цена та же, что У9 (немой/молчаливый отказ), только в TS-обёртке.
+- Форма в f3ntan1l: **core** — ошибки как типы (`fn::Result`/`fn::Option`,
+  инвариант AGENTS.md §5, без исключений); причины отказов — в decision-trace.
+  Идеал: строкового throw нет ни одного — ни в low, ни в core, ни в high.
+- Маршрут: **[R2 core]** (Result-типы + trace) + **[R3]** — запрет немых отказов
+  и нетипизированных throw как класса решений.
+
+### О16. Сентинелы INVALID_HANDLE/INVALID_INDEX вместо отсутствия — худшая → [R3]
+- Суть: невалидный хэндл — магические константы, включая `-Infinity`:
+  отсутствие значения неотличимо от значения без чтения доки.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Managers/EntityManager.ts:8-9` —
+  `public readonly INVALID_INDEX = -Infinity`,
+  `public readonly INVALID_HANDLE = 16777215`.
+- Почему: та же цена, что М5 (`-1`-сентинелы), но доказанная в архиве:
+  арифметика с `-Infinity` и сравнение с `16777215` расползаются по авторскому
+  коду; патч, меняющий представление хэндла, молча ломает все сравнения.
+- Форма в f3ntan1l: **core** — отсутствие как `fn::Option` (нет значения —
+  нет сентинела; см. М5). Идеал: голого числа-инвалида нет ни в одном слое.
+- Маршрут: **[R3]** — запрет сентинелов-инвалидов (гейт SAM-66);
+  [R2 core] — `Option` как единственная форма отсутствия.
+
+### О17. Отладочный след листенера через Error().stack — лучшая → [R2 core]
+- Суть: каждый подписчик события запоминает место подписки (строку стека),
+  чтобы потом ответить «кто тебя подписал».
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Managers/Events.ts:10` —
+  `protected readonly listener2line = new WeakMap<Listener, string>()`;
+  `:13` — `this.listener2line.set(listener,
+  new Error().stack?.split("\n")[2] ?? "")` (в `on()`).
+- Почему: цена — один `Error` на подписку (холодный путь), выигрыш —
+  атрибуция срабатываний при отладке чужих колбэков; WeakMap не держит
+  листенеры живыми (ср. О7: здесь WeakMap уместен — именно слабый ключ).
+- Форма в f3ntan1l: **core** — интроспекция подписок как часть контракта шины
+  (кто подписан, где, с каким приоритетом). Идеал: «чей это колбэк» отвечает
+  платформа, а не `grep` по скриптам.
+- Маршрут: **[R2 core]** — диагностируемая шина событий.
+
+### О18. TaskManager: отложенные задачи с bigint-хэндлами поверх тика — спорная → [R2 core]
+- Суть: `setTimeout`-аналог на тике `PostDataUpdate`: задача — `{handleID:
+  bigint, queueTime, callback}`, отмена — по хэндлу, падение колбэка — в
+  `console.error` без останова цикла.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Managers/TaskManager.ts:9-17` — `counter = 0n`,
+  `maxCounter = 2n ** 64n - 1n`, `tasks: ScheduledTask[]`,
+  `EventsSDK.on("PostDataUpdate", this.mainLoop.bind(this), -Infinity)`;
+  `:23-32` — `Begin(callback, ms = 0)` (`hrtime() + ms`,
+  `tasks.orderBy(queueTime)`); `:42-52` — `mainLoop` (`shift()` созревших,
+  `emit("TaskReleased", false, handleID)`, `catch (e) { console.error(...) }`).
+- Почему: честная модель (ср. У11: вместо `os.clock`-поллинга — очередь на тике;
+  хэндл `bigint` вместо индекса — не переиспользуется молча); но падение
+  колбэка гасится логом без типа и без доставки автору, отмена — линейным
+  поиском (`removeCallback`), сортировка — на каждой вставке (`orderBy`
+  из О5-патча).
+- Форма в f3ntan1l: **core** — отложенные задачи как механизм платформы
+  (таймеры поверх тика, см. У11/М9), но с типизированным хэндлом, отменой
+  за O(1) и отказом колбэка как `Result`-событием, а не `console.error`.
+  Идеал: ни одного ручного `nextUpdate`-флага в авторском коде (SAM-58/59).
+- Маршрут: **[R2 core]** (тик-очередь задач как механизм) + **[R3]** — запрет
+  гашения отказов колбэков логом без типа.
+
+### О19. Конфиг меню — JSON-строка через асинхронное чтение — спорная → [R2 core]
+- Суть: состояние меню сериализуется `JSON.parse`/`stringify` поверх
+  промисного чтения ядра; структура конфига схемой не описана.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Menu/Menu.ts:219-232` — `public async LoadConfig() {
+  this.ConfigValue = JSON.parse(await readConfig()) } catch {
+  this.ConfigValue = {} }` (`readConfig` — `octarine-core.d.ts`);
+  `wrapper/Menu/ConfigWindow.ts:220-225` —
+  `private async refresh(): ... this.items =
+  JSON.parse(await listConfigs()) as ConfigItem[]`.
+- Почему: плюс — персистентность из коробки (ср. У10: структуры только
+  JSON-строкой в `WriteString` — здесь то же место); минус — битый конфиг
+  молча становится `{}` (та же немота, что У9), структура без схемы:
+  переименование поля ломает старые конфиги без миграции.
+- Форма в f3ntan1l: **core** — типизированная персистентность модуля
+  (структуры, версии, миграции) как сервис хоста (см. У10). Идеал: `catch {}`
+  вместо миграции невозможен — битый конфиг чинится версионированием, а не
+  сбросом.
+- Маршрут: **[R2 core]** (персистентность + миграции) + **[R3]** — запрет
+  молчаливого сброса состояния (`catch { = {} }` как класс решений).
+
+### О20. gameevents_dump.txt: 1 244 строки типизированных схем событий — лучшая → [R2 core]
+- Суть: рядом с кодом лежит машиночитаемый дамп всех игровых событий
+  с именами и типами полей — документация как артефакт, а не как текст.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  gameevents_dump.txt` (всего 1 244 строки): `:1-11` — `server_spawn` /
+  `string hostname` / `string address` / `short port` / `string game` /
+  `string mapname` ... / `bool dedicated` / `bool password`.
+- Почему: автор видит точные поля и типы, не гадая (антипод У15:
+  `playerid_1`, «проверено в рейтинге»); дамп переживает патчи перегенерацией,
+  а не переписыванием доки. Обрыв — в потреблении: рантайм О9 отдаёт блобы
+  (`ArrayBuffer`), а не структуры по этим схемам.
+- Форма в f3ntan1l: **core** — типизированные события, порождённые из дампа
+  данных игры (задел — `game_events.gen.hpp`, SAM-62). Идеал: схема дампа
+  и тип пейлоада — одно и то же, рассинхрон невозможен технически.
+- Маршрут: **[R2 core]** (события из дампа как единственный источник).
+
+### О21. RegisterClassModifier: имя с фолбэком на имя класса — спорная → [R2 core]
+- Суть: модификатор регистрируется под явным сетевым именем, а если его нет —
+  под именем JS-класса (`name ?? constructor.name`).
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Decorators.ts:18-23` —
+  `export function WrapperClassModifier(name?: string) {` /
+  `return (constructor: Constructor<Modifier>) => {` /
+  `RegisterClassModifier(name ?? constructor.name, constructor) } }`.
+- Почему: удобно (подкласс без аргумента работает сразу — ср. О3), но имя
+  в рантайме начинает зависеть от имени в исходнике: минификация/переименование
+  класса молча меняет регистрацию; два класса с одним именем после сборки —
+  молчаливая перезапись (та же цена, что У12-коллизии, только внутри реестра).
+- Форма в f3ntan1l: **core** — регистрация только под именем из данных игры
+  (кодоген, SAM-62); фолбэк на имя класса невозможен технически, потому что
+  имён «из исходника» в доменном API нет (см. О13).
+- Маршрут: **[R2 core]** (имена только из кодогена) + **[R3]** — запрет
+  регистрации сущностей под именами исходного кода.
+
+### О22. Humanizer как нативный модуль ядра — спорная → [R2 high opt-in]
+- Суть: сглаживание ордеров — отдельный нативный модуль (`HumanizerLogic`,
+  1 760 строк) с клеем процесса (`HumanizerGlue`), состоянием и событием
+  `HumanizerStateChanged`.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Native/ExecuteOrder.ts:165-166` —
+  `ToggleRequestUserCmd(!this.DisableHumanizer_)` /
+  `EventsSDK.emit("HumanizerStateChanged", false)`; клей —
+  `wrapper/Native/HumanizerLogic.ts:35` —
+  `import { SetProcessUserCmd } from "./HumanizerGlue"`
+  (файл — 1 760 строк, `wrapper/Native/ExecuteOrder.ts` дёргает
+  `IOBuffer` напрямую — см. О6).
+- Почему: признание цены (отдельный модуль, событие состояния — ср. У4,
+  где очередь ненаблюдаема); но та же гонка, что П9 реестра: авторский тайминг
+  против платформенного сглаживания, а интроспекции очереди (чьи ордера
+  задержаны) в цитатах нет — см. открытый Д37-ряд вопросов.
+- Форма в f3ntan1l: **high, строго opt-in** — humanizer как политика
+  с приоритетами поверх core-очереди, никогда соперник (см. У4). Идеал:
+  полная интроспекция своей очереди (включая tag) + явные приоритеты слоёв.
+- Маршрут: **[R2 high]** (opt-in политика) + **[R3]** — запрет необсервируемых
+  платформенных очередей.
+
+### О23. Ядро публикует себя в globalThis, класс ищется строкой — спорная → [R2 low + R3]
+- Суть: все SDK-модули (`EntityManager`, `Events`, `GameState`, `Menu`,
+  `TaskManager`, `WASM`...) кладутся в глобальное пространство; поиск класса
+  сущности — строкой по `constr.name`.
+- Источник [Ц]: `third_party/wrapper-master.zip :: wrapper/global.ts:67-68` —
+  `globalThis.EntityManager = _EntityManager` /
+  `globalThis.Events = _Events`; `:117-125` —
+  `globalThis.Menu = _Menu` / `globalThis.GetEntityClassByName =
+  (name: string) => { for (const [constr] of SDKClasses) {
+  if (constr.name === name) { return constr } } return undefined }`;
+  часть имён — через неперечислимые геттеры с `configurable: false`
+  (`:60-66`, `:70-76`, `:84-90`).
+- Почему: плюс — порог входа нулевой (скрипт без импортов); минус — та же
+  адресация строкой, что У5 (`GetAbility(name)`), только для классов, плюс
+  зависимость от `constr.name` (см. О21); `configurable: false` честно
+  фиксирует часть поверхности, но не всю.
+- Форма в f3ntan1l: **low** — модули изолированы песочницей с явными
+  контрактами, а не общим глобалом (см. У12); адресация — только типизированная
+  (см. У5). Идеал: глобала как транспортного слоя нет вообще.
+- Маршрут: **[R2 low]** (изоляция + явные контракты) + **[R3]** — запрет
+  строкового поиска сущностей/классов (SAM-66) и межмодульных глобалов
+  как транспорта.
+
+### О24. const enum dotaunitorder_t: типы ордеров как имена — лучшая → [R2 core]
+- Суть: виды ордеров — именованный `const enum`, а не числа: тип ордера
+  читается, проверяется компилятором и не занимает место в рантайме.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Enums/dotaunitorder_t.ts:1-8` —
+  `export const enum dotaunitorder_t {` /
+  `DOTA_UNIT_ORDER_NONE = 0,` /
+  `DOTA_UNIT_ORDER_MOVE_TO_POSITION = 1,` ... /
+  `DOTA_UNIT_ORDER_CAST_TARGET = 6,` ...
+  (всего 45 строк именованных видов).
+- Почему: антипод number-soup (М5) и магии чисел (У15) в одной точке:
+  неверный вид ордера ломает сборку, а не поведение; `const enum`
+  не создаёт объекта в рантайме (ср. О7: ноль GC-цены).
+- Форма в f3ntan1l: **core** — доменные перечисления как типы из кодогена
+  (виды ордеров, фазы, причины отказов — именами, не числами). Идеал:
+  голого числа-вида в доменном API нет вообще.
+- Маршрут: **[R2 core]** — именованные перечисления как единственная форма
+  видов/кодов.
+
+### О25. SOType: типизированные ID типов при сырых пейлоадах — спорная → [R2 core]
+- Суть: половина типизации сделана: идентификаторы типов сообщений — именованный
+  `const enum` с комментариями, а сами пейлоады — сырые `ArrayBuffer` (см. О9).
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Enums/SOType.ts:1-5` — `export const enum SOType {` /
+  `// EconItem is an economy item.` / `EconItem = 1,` ...;
+  потребление — `wrapper/Managers/Events.ts:164-166` —
+  `on(name: "SharedObjectChanged", listener: (typeID: SOType, reason: number,
+  msg: ArrayBuffer) => void)`.
+- Почему: показывает точное место обрыва: `typeID` типизирован (патч с новым
+  типом ломает сборку — честно), а `msg` — блоб (тот же патч молча врёт
+  в разборе). Комментарии к каждому значению — минимум документации,
+  которого нет у У15-магии.
+- Форма в f3ntan1l: **core** — типизированные события целиком (см. О20;
+  задел — `game_events.gen.hpp`): именован не только ID, но и структура.
+  Идеал: `ArrayBuffer` в сигнатуре события невозможен.
+- Маршрут: **[R2 core]** (типизированные пейлоады) + **[R3]** — запрет магии
+  чисел в обработчиках событий.
+
+### О26. Ambient-патчи прототипов с @requires-инструкциями импорта — худшая → [R3]
+- Суть: монки-патчи (О5) не просто лежат в коде — они задекларированы
+  в ambient-типах с инструкцией «импортируй то-то, и метод появится»:
+  документированный глобальный сайд-эффект импорта.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  octarine.d.ts:13-22` — `// github.com/octarine-public/wrapper/prototypes` /
+  `declare interface BigInt {` / `/**` / `@requires` /
+  `` `import "github.com/octarine-public/wrapper/global"` or `` /
+  `` `import "github.com/octarine-public/wrapper/prototypes/bigint"` or `` /
+  `hasBit(bit: bigint): boolean`.
+- Почему: импорт файла меняет методы ВСЕХ `BigInt` процесса (ср. О5);
+  дока легализует это как норму («side effect as a feature»); порядок
+  импортов и дублирующие импорты дают разные наборы методов молча.
+- Форма в f3ntan1l: нет слоя — запрещено. Свои типы живут в своих именах
+  (`fn::`, `dota::`), встроенные типы/глобалы — read-only по контракту
+  (см. О5).
+- Маршрут: **[R3]** — запрет правок встроенных прототипов/неймспейсов
+  (гейт + ревью-норма); запрет сайд-эффектов импорта на глобальное состояние.
+
+### О27. EntityPropertyType: свойство как union-тип — лучшая → [R2 core]
+- Суть: сетевое свойство сущности — закрытый union допустимых форм
+  (узел/массив/строка/вектор/bigint/number/boolean): чтение типизировано
+  формой, а не договорённостью.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Base/EntityProperties.ts:9-18` —
+  `export type EntityPropertyType =` /
+  `| EntityPropertiesNode` / `| EntityPropertyType[]` / `| string` /
+  `| Vector4` / `| Vector3` / `| Vector2` / `| bigint` / `| number` /
+  `| boolean`.
+- Почему: автор видит все формы значения сразу (ср. М4: ссылка без типа
+  содержимого); исчерпывающий `switch`/матчинг проверяется компилятором;
+  новая форма свойства ломает сборку, а не чтение на проде.
+- Форма в f3ntan1l: **core** — чтения состояния типизированы формой значения
+  (union/вариант, а не `any`/`number`). Идеал: непокрытой формы сетевого
+  свойства нет — все порождены схемой с версией (см. О2).
+- Маршрут: **[R2 core]** — union-типы значений состояния как норма чтений.
+
+### О28. Сомнение в формуле прямо в комментарии кода — худшая → [R3-процесс]
+- Суть: математика ядра содержит формулу, в чьей правильности автор
+  не уверен: вопрос «correctly?» и TODO висят в коде вместо теста.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Native/WASM.ts:35-40` —
+  `export function GetEyeVector(cameraAngles: QAngle): Vector3 {` /
+  `// TODO: should we use Math.cos(Math.degreesToRadian(cameraAngles.y))?` /
+  `const pitch = Math.degreesToRadian(cameraAngles.x)` /
+  `const yaw = Math.degreesToRadian(cameraAngles.y)` /
+  `// Math.cos(pitch - Math.cos(yaw)) // correctly?` /
+  `return new Vector3(0, Math.cos(pitch - Math.cos(yaw)), -Math.sin(pitch))`.
+- Почему: цена У14 (противоречащие формулы) внутри самой платформы:
+  каждый потребитель `GetEyeVector` считает «может быть неверно»;
+  формула без теста гниёт так же, как рукописные в скриптах.
+- Форма в f3ntan1l: процесса — одна math-библиотека платформы с тестами
+  (см. У14): формула без теста и без эталона не принимается. Идеал: TODO
+  в формуле невозможен — либо тест, либо удаление.
+- Маршрут: **[R3-процесс]** — запрет нетестированной математики
+  (гейт покрытия формул).
+
+### О29. GameState: мутабельный синглтон состояния с perf-комментарием — спорная → [R2 low]
+- Суть: всё глобальное состояние кадра — один мутабельный объект; кэширование
+  времени кадра обосновано комментарием про скорость и снятие зависимости.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Utils/GameState.ts:6-7` —
+  `export const GameState = new (class CGameState {` /
+  `public TickInterval = DefaultTickInterval`; `:18-24` —
+  `/**` / `* Equals GameRules?.RawGameTime ?? 0` / `* Purpose: that's much
+  faster than GameRules?.RawGameTime ?? 0,` / `* and removes indirect
+  dependency on EntityManager` / `*/` / `public RawGameTime = 0`.
+- Почему: плюс — честная цена в комментарии (перф-обоснование кэша, снятие
+  зависимости — образцовый комментарий); минус — мутабельный глобал без
+  версионирования: читатель не знает возраст данных (ср. У13: возраст данных
+  должен быть частью типа чтения).
+- Форма в f3ntan1l: **low** — состояние кадра как снапшот с версией тика
+  (возраст данных — часть типа; см. У13, О1). Идеал: «протухшее чтение»
+  видно по типу, а не по расхождению цифр.
+- Маршрут: **[R2 low]** (снапшот с версией тика).
+
+### О30. Локализация: хардкод двух языков + @deprecated unused — худшая → [R3-процесс]
+- Суть: список языков зашит в коде (`["english", "russian"]`), рядом —
+  помеченный `@deprecated unused` метод, который никто не убрал.
+- Источник [Ц]: `third_party/wrapper-master.zip ::
+  wrapper/Menu/Localization.ts:13-16` —
+  `public Languages = ["english", "russian"]` /
+  `public SetLang(idx: number) {` /
+  `this.SelectedUnitName = this.Languages.at(idx) ?? this.Languages[0] }`;
+  `:17-20` — `/** @deprecated unused ?*/` /
+  `public get LocalizationUnitsNames(): string[] {` /
+  `return [...this.LocalizationUnits.keys()] }`.
+- Почему: третий язык требует релиза ядра (та же цена, что У6-хардкод,
+  только для локали); `?? this.Languages[0]` молча подменяет язык при
+  неверном индексе (сентинел-поведение, см. О16); `deprecated unused`
+  с вопросом — дока-признание вместо удаления (см. У16).
+- Форма в f3ntan1l: нет слоя — запрещено; замена в **core/high** — языки
+  и строки как данные (таблица локали, а не литерал), мёртвый API удаляется,
+  а не помечается. Идеал: нового языка без релиза ядра; `deprecated`
+  без даты удаления невозможен.
+- Маршрут: **[R3]** — запрет хардкода перечислений данных в коде
+  и `deprecated`-без-удаления.
+
 ## §4. Матрица покрытия: 13 осей × 3 API
 
 Легенда: без пометки — запись опирается на [З] и/или на ранее собранные [В]
 (реестр болей; см. текст записи), но не на досверку этой сессии;
 [Г] — гипотеза/белое пятно, в R2/R3 не использовать до досверки (§Д).
 [В] — внутрирепозиторное свидетельство: усиливает запись, но действующим
-направление становится только с [Ц].
-Требование «все три API по каждой оси» с цитатой-доказательством НЕ выполнено:
-клетки без [Ц] — недосверенные, действующие направления в R2/R3 не дают.
+направление становится только с [Ц]. [Ц] — сверенная цитата первоисточника
+(все О1–О30 досверены в этой сессии по `third_party/wrapper-master.zip`).
+Требование «все три API по каждой оси» с цитатой-доказательством выполнено
+для Octarine; клетки У/М без [Ц] — недосверенные, действующих направлений
+в R2/R3 не дают.
 
 | Ось | Umbrella | Melonity | Octarine |
 |---|---|---|---|
-| Именование и адресация | У1 (протокол коллекций), У5 (строки — худшая) [В] | М6 (опечатка IsVeboseLogs — худшая) | О2 (имена классов/полей — лучшая) [В], О13 (опечатка GetPhysicBarrier — худшая) [В] |
-| Типизация и её обрывы | У5, У6 (хардкод героев) | М1 (гарды — лучшая), М5 (number-soup) | О2 (декларации — лучшая), О3 (ручные аксессоры) |
-| Ошибки и их представление | У9 (pcall — худшая) | М5 (`-1`-сентинелы) | О6 (смещения без ошибок) |
-| Ордера | У2 (boolean-trap) [В], У3 (tag+вето), У4 (Humanizer) | М3 (три этажа — лучшая) | О8 (единый PrepareOrder — лучшая [В]; вето — данных нет [Г]) |
-| События и net-сообщения | У15 (пейлоады-магия) [В] | М8 (KV-чтения/сырой protobuf — худшая) [В] | О9 (бинарные блобы — худшая) [В] |
-| Меню и привязки | У10 (строки+ручной синк) | М2 (fluent — лучшая) | О10 [Г] |
-| Жизненный цикл | У7 (создание), У13 (наблюдение) | М10 [Г] | О1 (хэндл — лучшая), О7 (GC-модель) |
-| Чтение состояния | У13 (last-seen руками), У17 (скрейпинг) | М4 (ссылки do-not-modify), М7 (смещения) | О2, О6 (буфер со смещениями) |
-| Математика и предикт | У14 (диалекты формул) [В] | М11 (Vector/GridNav/GetTimeToFace — лучшая; sim-обрубок) [В] | О11 (Vector3/Pathfinder — лучшая) [В] |
-| Async / поток | У8 (game-thread сноской), У11 (нет async) | М9 (всё в OnUpdate — худшая) [В] | О12 [Г] |
-| Escape-hatch и сырой доступ | У17 (скрейпинг как hatch) | М7 (hatch в основном API) | О5 (монки-патч — худший hatch) |
-| Гигиена глобального | У12 (общий `_G`) | М12 [Г] | О5 (патч прототипов) |
-| Документация и примеры | У16 (WRONG API как норма), У8 | М6 (опечатки как симптом) | О4 (мёртвый генерат) |
+| Именование и адресация | У1 (протокол коллекций), У5 (строки — худшая) [В] | М6 (опечатка IsVeboseLogs — худшая) | О2 (лучшая), О13 (рукописные имена — худшая; сама строка из формулировки в архиве НЕ найдена, см. запись), О21 (фолбэк имени — спорная), О23 (строковой поиск — спорная), О24 (enum — лучшая) [Ц] |
+| Типизация и её обрывы | У5, У6 (хардкод героев) | М1 (гарды — лучшая), М5 (number-soup) | О2 (лучшая), О3 (худшая), О24 (enum — лучшая), О25 (полутипизация — спорная), О27 (union — лучшая) [Ц] |
+| Ошибки и их представление | У9 (pcall — худшая) | М5 (`-1`-сентинелы) | О6 (худшая), О15 (строковой throw — худшая), О16 (сентинелы — худшая), О18 (гашение логом — спорная) [Ц] |
+| Ордера | У2 (boolean-trap) [В], У3 (tag+вето), У4 (Humanizer) | М3 (три этажа — лучшая) | О8 (лучшая), О22 (Humanizer-модуль — спорная), О24 (enum видов — лучшая) [Ц] |
+| События и net-сообщения | У15 (пейлоады-магия) [В] | М8 (KV-чтения/сырой protobuf — худшая) [В] | О9 (блобы — худшая), О20 (дамп схем — лучшая), О25 (полутипизация — спорная) [Ц] |
+| Меню и привязки | У10 (строки+ручной синк) | М2 (fluent — лучшая) | О10 (лучшая), О19 (JSON-конфиг — спорная), О30 (хардкод языков — худшая) [Ц] |
+| Жизненный цикл | У7 (создание), У13 (наблюдение) | М10 [Г] | О1 (хэндл — лучшая) [Ц], О7 (GC-модель — спорная) [Ц] |
+| Чтение состояния | У13 (last-seen руками), У17 (скрейпинг) | М4 (ссылки do-not-modify), М7 (смещения) | О2, О6 (буфер — худшая), О14 (живая ссылка — худшая), О27 (union — лучшая), О29 (синглтон — спорная) [Ц] |
+| Математика и предикт | У14 (диалекты формул) [В] | М11 (Vector/GridNav/GetTimeToFace — лучшая; sim-обрубок) [В] | О11 (лучшая), О28 (TODO в формуле — худшая) [Ц] |
+| Async / поток | У8 (game-thread сноской), У11 (нет async) | М9 (всё в OnUpdate — худшая) [В] | О12 (тик — спорная), О18 (TaskManager — спорная) [Ц] |
+| Escape-hatch и сырой доступ | У17 (скрейпинг как hatch) | М7 (hatch в основном API) | О5 (монки-патч — худший hatch) [Ц] |
+| Гигиена глобального | У12 (общий `_G`) | М12 [Г] | О5 (патчи — худшая), О23 (globalThis — спорная), О26 (ambient-патчи — худшая) [Ц] |
+| Документация и примеры | У16 (WRONG API как норма), У8 | М6 (опечатки как симптом) | О4 (мёртвый генерат — худшая), О17 (stack-след — лучшая), О20 (дамп схем — лучшая), О26 (легализация патчей — худшая), О28 (TODO в формуле — худшая) [Ц] |
 
-Итого: 42 записи (У: 17, М: 12, О: 13); из 39 клеток белых пятен [Г] — 4
-(М10, М12, О10, О12); [В]-подкрепление — у 28 записей; [Ц] — 0.
-Требование «все три API по каждой оси» с доказательством НЕ выполнено до
-досверки (§Д): ни одна клетка без [Ц] не даёт действующего направления в R2/R3.
+Итого: 59 записей (У: 17, М: 12, О: 30); белых пятен [Г] — 2 (М10, М12);
+[В]-подкрепление — у 18 записей; [З]-only — 9; [Ц] — 30 (все О1–О30).
+Требование «все три API по каждой оси» с доказательством выполнено для
+Octarine; действующие направления в R2/R3 дают только [Ц]-клетки (§Д).
 
 ## §5. Выводы по каждому API
 
@@ -759,29 +1182,37 @@ fluent), но number-soup, сентинелы и ссылки-на-внутре�
 предупреждение, что честность формы без кодогена содержания не спасает.
 
 ### Octarine: философия «обёртка как модель»
-Статус: синтез гипотез [З] (устройство API — только из формулировки задачи,
-`wrapper-master.zip` не сверен, §Д Д30–Д42 открыты); выводы ниже
-предварительные, в R2/R3 не использовать до закрытия §Д.
+Статус: досверено по первоисточнику в этой сессии
+(`third_party/wrapper-master.zip` прочитан через `zipfile`, §Д Д30–Д36,
+Д38–Д59 закрыты; открыты Д37 — ЖЦ карт при reload — и Д23б — опечатка
+`GetPhysicBarrier` в архиве НЕ найдена); выводы ниже опираются на [Ц]-записи
+О1–О30 и могут использоваться в R2/R3.
 Философия: мир игры — объектная модель TS: классы, декораторы, карты; данные едут
 через общий буфер ядра. Чем платит автор: GC-ценой каждой сущности и верой в то,
-что аксессор проверен (О3: выглядит типизированным, источник — рука).
+что аксессор проверен (О3: выглядит типизированным, источник — рука), плюс
+верой в то, что возвращённый список — его (О14: реестр отдаёт живую внутренность)
+и что строковой throw ловится осмысленно (О15).
 Чем платит платформа: поддержкой иллюзии — 7,1 МБ мёртвого генерата, ручными
-смещениями в общем буфере, патчами прототипов языка. При патче игры: худшая
-комбинация — ручные подклассы спешлов (релиз на каждый реворк) плюс ручные
-смещения (молчаливый сдвиг) плюс монки-патчи (непредсказуемый конфликт
-с рантаймом). Потолок сложности: средний-низкий — модель удобна для простых
-скриптов, но GC-давление и отсутствие (по видимым данным) фирменных механизмов
-ордеров/событий душат сложную логику; объект на сущность не масштабируется
-на полный мир кадра.
+смещениями в общем буфере, патчами прототипов языка, сентинелами-инвалидами
+(О16), строковым поиском классов по `globalThis` (О23), хардкодом языков (О30),
+формулами с «correctly?» вместо тестов (О28) и JSON-конфигом без схемы и миграций
+(О19). При патче игры: худшая комбинация — ручные подклассы спешлов (релиз
+на каждый реворк) плюс ручные смещения (молчаливый сдвиг) плюс монки-патчи
+(непредсказуемый конфликт с рантаймом) плюс молчаливый сброс конфига в `{}`.
+Потолок сложности: средний-низкий — модель удобна для простых скриптов
+(TaskManager О18 и дамп событий О20 — честные механизмы), но GC-давление,
+живые ссылки из реестра (О14) и строковые throw (О15) душат сложную логику;
+объект на сущность не масштабируется на полный мир кадра.
 Главный урок Octarine для нас: декларация (О2) хороша только как вход кодогена;
 декларация как рантайм-магия + данные руками = самая дорогая комбинация
 (выглядит правильно, гниёт молча).
 
 ### Сводный вывод (единый урок трёх API)
 Формулировка из задачи — «типизация у всех обрывается ровно на границе с игрой,
-потому что нет кодогена из данных игры» — **предварительно согласуется
-с каталогом, с уточнением** (синтез гипотез, НЕ сверенное утверждение — см. стоп-гейт
-в §0 и §Д): обрыв у всех трёх находится в РАЗНЫХ местах, и место обрыва
+потому что нет кодогена из данных игры» — **согласуется с каталогом,
+с уточнением** (Octarine-часть сверена [Ц] в этой сессии; Umbrella/Melonity —
+синтез гипотез, см. стоп-гейт в §0 и §Д): обрыв у всех трёх находится
+в РАЗНЫХ местах, и место обрыва
 определяет цену. Umbrella обрывается на адресации (строки вместо ID — У5, именные
 геттеры — У6): цена — молчаливые отсутствия. Melonity обрывается на значениях
 (number-soup, `-1`, ссылки на внутренности — М4/М5): цена — молчаливые порчи.
@@ -796,37 +1227,65 @@ Octarine обрывается на источнике данных (ручные
 движки тумана П13) — и костыль всегда хуже механизма, который можно было дать
 сразу. Поэтому каждая [R2]-запись каталога — это механизм, а не сахар: tag
 с доставкой (У3), интроспективная очередь (У4), гарды (М1), этажи (М3), снапшоты
-(М4), хэндлы (О1), декларации-в-кодоген (О2).
+(М4 — и О14 доказывает [Ц], что «живая ссылка из реестра» не гипотетична,
+а выписана в коде Octarine), хэндлы (О1), декларации-в-кодоген (О2).
 
 ## §Д. Досверка по первоисточникам (обязательна до использования в R2/R3)
 
-Статус сессии без shell: `umbrella.md` и `melonity-docs-llm.txt` в воркспейсе
-по-прежнему отсутствуют (подтверждено `docs/pain-registry.md:165-168`);
-`third_party/wrapper-master.zip` в репо ЕСТЬ (рецепты `justfile:379`,
-`tools/codegen-cue/canonical_inputs.cue:51`), но содержимое `.ts` сжато —
-без shell читаются только имена файлов (совпадения: `entity_data.gen.txt`,
-`dump_mod_names.json`, `wrapper/Objects/Abilities/Base/`; содержимое
-`NetworkedBasicField|WrapperClass` — 0 совпадений, т.е. код не читается).
-Полная сверка Д1–Д42 — на дедике/машине владельца, где лежат распакованные
-первоисточники.
+Статус (эта сессия, shell есть): `third_party/wrapper-master.zip` прочитан
+через `zipfile` (6 135 записей, все `.ts` извлечены и прочитаны как текст).
+`umbrella.md` и `melonity-docs-llm.txt` в воркспейсе отсутствуют: проверены
+корень воркспейса, `find / -maxdepth 6` и история git (`git log --all` по обоим
+именам — пусто), эта сессия; см. также
+`docs/pain-registry.md:165-168`. Octarine-пункты Д30–Д36, Д38–Д59 ЗАКРЫТЫ
+цитатами [Ц] (пункты ниже; Д37 — ЖЦ карт при reload — открыт);
+Umbrella/Мелонity-пункты открыты — нужны файлы `umbrella.md` /
+`melonity-docs-llm.txt` от владельца.
 Для каждого пункта: найти цитату, подтвердить или опровергнуть запись, заменить
 метку [З]/[Г]/[В] на [Ц] с точным местом — либо понизить запись до гипотезы.
 `rg` ниже — на распакованных первоисточниках.
+Закрыто сверенными цитатами [Ц] (действующие, разблокируют R2/R3):
+Д30 — хэндл `Index`+`serial` (`Entity.ts:237-240,343-358`,
+`EntityManager.ts:7-25`); Д31 — `WrapperClass`/`NetworkedBasicField`
+(`Decorators.ts:13-16,130-148`, 1 905 файлов с `@WrapperClass(`); Д32 —
+рукописный подкласс спешла (`abaddon_aphotic_shield.ts:1-9`; 1 242/1 243
+файлов с `@WrapperClass(`, 576 с `GetSpecialValue(`); Д33 — мёртвый генерат
+(`entity_data.gen.txt`, 7 169 354 байта, 0 ссылок `entity_data` в архиве);
+Д34 — патчи прототипов (`prototypes/{number,array,math}.ts`,
+`prototypes/index.ts:1-3`); Д35 — `IOBuffer` (`octarine-core.d.ts:4-5`,
+`Vector3.ts:893-897`, `Camera.ts:108-118`, 14 файлов); Д36 — `Map`/`WeakMap`
+(`NativeToSDK.ts:10,15-23`, `EntityManager.ts:4`, `Events.ts:8-10`);
+Д38 — выдача `PrepareOrder` + вето `false` (`ExecuteOrder.ts:169-180,252-254`,
+`Events.ts:142`); Д39 — блобы (`EventsSDK.ts:224-228`, `Events.ts:163-177`);
+Д40 — меню (`wrapper/Menu/`, 22 файла, `Base.ts:23-31`, `global.ts:21`);
+Д41 — `Vector3` (899 строк) + `PathfinderSDK` (`PathfinderSDK.ts:5-6`,
+заглушка с `// TODO`); Д42 — событийный тик (`EventsSDK.ts:94-134`,
+`TaskManager`; `async` только в конфигах меню — `ConfigWindow.ts:155,220`,
+`Menu.ts:219-238`); Д43 — живая ссылка из реестра (`EntityManager.ts:28-33`,
+`NativeToSDK.ts:15`); Д44 — строковой throw (`EntityManager.ts:31`);
+Д45 — сентинелы (`EntityManager.ts:8-9`); Д46 — след листенера
+(`Events.ts:10,13`); Д47 — TaskManager (`TaskManager.ts:9-17,23-32,42-52`);
+Д48 — конфиг JSON-строкой (`Menu.ts:219-232`, `ConfigWindow.ts:220-225`);
+Д49 — дамп событий (`gameevents_dump.txt:1-11`, 1 244 строки);
+Д50 — фолбэк имени (`Decorators.ts:18-23`); Д51 — Humanizer-модуль
+(`ExecuteOrder.ts:165-166`, `HumanizerLogic.ts:35`, 1 760 строк);
+Д52 — globalThis (`global.ts:60-68,117-125`); Д53 — enum ордеров
+(`dotaunitorder_t.ts:1-8`); Д54 — SOType (`SOType.ts:1-5`, `Events.ts:164-166`);
+Д55 — ambient-патчи (`octarine.d.ts:13-22`); Д56 — union-тип
+(`EntityProperties.ts:9-18`); Д57 — TODO в формуле (`WASM.ts:35-40`);
+Д58 — GameState (`GameState.ts:6-7,18-24`); Д59 — хардкод языков
+(`Localization.ts:13-20`). НЕ подтверждено архивом:
+Д23б — `GetPhysicBarrier`/`GetPhysic(?!al)` — 0 совпадений (см. О13).
 Закрыто внутрирепозиторными свидетельствами [В] (НЕ [Ц], в R2/R3 НЕ
 разблокируют): Д2 — хвост дословно (`SDK-DESIGN-RU:217`); Д5 — строковый
 `GetAbility` (`gap:210`); Д6 — список хардкода (`gap:211`); Д8 — сноска дословно
 (`gap:215`); Д14 — Vector/Color/GridNav (`SD:613`, `gap:217`); Д15 — все три API
 разом (`Event.GetInt`, `FireEventObject.GetInt`+raw protobuf, бинарные блобы —
 `SD:174`); Д25/Д26/Д28 — М8/М9/М11 закрыты как [В] (`SD:174/611/613/487/612`,
-`gap:216/217`); Д31 — `@WrapperClass("…")` + дерево (`justfile:395`,
-`abilities.rs:283`); Д32 — именованный аксессор поверх строки (`SD:150`,
-`gap:209`); Д33 — имя файла в zip, частично; Д34 — monkey-patching (`SD:614`);
-Д36 — GC/Map (`SD:38`, `gap:218`); Д38 — выдача через `PrepareOrder` (`SD:217`;
-вето открыто); Д23б — принадлежность `GetPhysicBarrier` к Octarine (`G9`).
-Открыты полностью (нужен первоисточник): Д1, Д7, Д9–Д13, Д16–Д17, Д18, Д19,
-Д20, Д21, Д22, Д23а, Д24, Д27, Д29, Д30, Д35, Д37, Д39, Д40, Д42.
-Частично (второй шаг открыт): Д33 (существование подтверждено, импорты — нет),
-Д38 (выдача подтверждена, вето — нет).
+`gap:216/217`).
+Открыты полностью (нужен первоисточник — `umbrella.md` /
+`melonity-docs-llm.txt`): Д1, Д7, Д9–Д13, Д16–Д17, Д18, Д19, Д20, Д21, Д22,
+Д23а, Д24, Д27, Д29, Д37.
 
 Umbrella (`umbrella.md`, 16 343 строки): Д1 — `Count|GetAll|Contains` (подтвердить
 протокол У1, привести раздел); Д2 — `PrepareUnitOrders` (сигнатура целиком для У2);
@@ -846,24 +1305,37 @@ Melonity (`melonity-docs-llm.txt`): Д18 — `IsHero.*this is Hero` (У-тип �
 Д19 — меню fluent-цепочки (М2); Д20 — `unsafe|structured` ордера (М3); Д21 — `do not
 modify` (дословный наказ, М4); Д22 — `-1` сентинелы, `number` в сигнатурах (М5);
 Д23а — `IsVeboseLogs` дословно (М6, Melonity); Д23б — `GetPhysicBarrier`
-(О13; по G9 — Octarine, сверить принадлежность); Д24 — `GetPointer|
+(О13; по G9 — Octarine; архивом НЕ подтверждено — 0 совпадений, см. закрытие
+выше); Д24 — `GetPointer|
 GetFieldOffset`, раздел размещения (М7); Д25 — события/net (есть ли, пейлоады —
 М8); Д26 — `async|await|Promise|Task` (М9); Д27 — init/shutdown/reload модуля (М10);
 Д28 — math/предикт (М11); Д29 — модули/изоляция/шина (М12).
 
-Octarine (`wrapper-master.zip`, 5 745 файлов): Д30 — хэндл `index|serial`
-(тип сущности, О1); Д31 — `WrapperClass|NetworkedBasicField` (место, О2);
-Д32 — подклассы абилок со спешлами руками, наличие живого KV рядом (О3);
-Д33 — `entity_data.gen.txt`: размер, `import` его хоть откуда-нибудь (О4);
-Д34 — `prototype` патчи `Number|Array|Math` (файл, О5); Д35 — `IOBuffer`
-(владение, смещения, О6); Д36 — `Map|WeakMap` на сущность (О7); Д37 — ЖЦ карт
-при reload (О7); Д38 — ордера: выдача/перехват/вето (О8); Д39 — события (О9);
-Д40 — меню (О10); Д41 — math/предикт (О11); Д42 — async (О12).
+Octarine (`wrapper-master.zip`, 6 135 записей): Д30 — хэндл `index|serial`
+(тип сущности, О1) [закрыт]; Д31 — `WrapperClass|NetworkedBasicField`
+(место, О2) [закрыт]; Д32 — подклассы абилок со спешлами руками (О3)
+[закрыт]; Д33 — `entity_data.gen.txt`: размер, `import` (О4) [закрыт];
+Д34 — `prototype` патчи `Number|Array|Math` (О5) [закрыт]; Д35 — `IOBuffer`
+(О6) [закрыт]; Д36 — `Map|WeakMap` на сущность (О7) [закрыт]; Д37 — ЖЦ карт
+при reload (О7) [открыт]; Д38 — ордера: выдача/перехват/вето (О8) [закрыт];
+Д39 — события (О9) [закрыт]; Д40 — меню (О10) [закрыт]; Д41 — math/предикт
+(О11) [закрыт]; Д42 — async (О12) [закрыт]; Д43 — живая ссылка
+из реестра (О14) [закрыт]; Д44 — строковой throw (О15) [закрыт];
+Д45 — сентинелы (О16) [закрыт]; Д46 — след листенера (О17) [закрыт];
+Д47 — TaskManager (О18) [закрыт]; Д48 — конфиг JSON (О19) [закрыт];
+Д49 — дамп событий (О20) [закрыт]; Д50 — фолбэк имени (О21) [закрыт];
+Д51 — Humanizer-модуль (О22) [закрыт]; Д52 — globalThis (О23) [закрыт];
+Д53 — enum ордеров (О24) [закрыт]; Д54 — SOType (О25) [закрыт];
+Д55 — ambient-патчи (О26) [закрыт]; Д56 — union-тип (О27) [закрыт];
+Д57 — TODO в формуле (О28) [закрыт]; Д58 — GameState (О29) [закрыт];
+Д59 — хардкод языков (О30) [закрыт].
 
 Правило закрытия: запись считается сверенной только с цитатой вида
 «файл:строка — фрагмент» (метка [Ц]); пересказ без цитаты сверкой не является.
 До закрытия все [З]- и [Г]-записи запрещены к использованию в R2/R3 (см. §4);
-в этой редакции запрещены ВСЕ записи каталога, действующих направлений в R2/R3 нет.
+в этой редакции запрещены все записи без [Ц] (все У, все М, из О — только
+оговорка Д23б/О13 по самой опечатке); действующие направления в R2/R3 дают
+[Ц]-записи О1–О30.
 
 ---
 
@@ -874,10 +1346,13 @@ Octarine (`wrapper-master.zip`, 5 745 файлов): Д30 — хэндл `index|
 поправке владельца 2026-12-06) и обкатана минимум в одном эталоне MockWorld.
 Практика без обкатки считается декларированной, а не внедрённой.
 
-Стоп-гейт R1: каталог выше в этой редакции не содержит ни одной [Ц]-записи,
-поэтому весь список P1–P8 ниже — ПРЕДВАРИТЕЛЬНЫЙ (гипотезы adoption, а не
-решённые направления). Действующим он становится только после закрытия §Д
-по каждой практике, на которую ссылается; до тех пор в R2/R3 не использовать.
+Стоп-гейт R1: [Ц]-записи в каталоге выше — О1–О30 (Octarine досверен,
+§Д Д30–Д36, Д38–Д59 закрыты). Блоки P6 (хэндлы — О1 [Ц]) и P8 (аксессоры
+спешлов — О2/О3 [Ц]) опираются на сверенные практики и действующие; P7
+(производные геттеры) — частично: поверхность аксессоров сверена (О3 [Ц]),
+сами производные метрики — отдельная проектная доработка. Блоки P1–P5
+(Umbrella/Melonity) остаются ПРЕДВАРИТЕЛЬНЫМИ до закрытия §Д по У/М.
+До тех пор P1–P5 в R2/R3 не использовать.
 
 Слои: **low** — прямой доступ к вербам/сырым данным, ничего не скрыто;
 **core** — тонкие прозрачные обёртки (inline, ноль аллокаций вне

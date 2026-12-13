@@ -44,6 +44,8 @@ class FlatMap {
     }
 
     void Rehash(uint32_t new_cap) {
+        FN_ASSERT(new_cap > 0 && (new_cap & (new_cap - 1u)) == 0u, "fn::FlatMap::Rehash needs pow2 capacity");
+        FN_ASSERT(new_cap <= SIZE_MAX / sizeof(Bucket), "fn::FlatMap size overflow");
         Bucket* next = static_cast<Bucket*>(MemPolicy::Alloc(new_cap * sizeof(Bucket), alignof(Bucket)));
         for (uint32_t i = 0; i < new_cap; ++i) next[i].state = State::Empty;
 
@@ -307,7 +309,10 @@ public:
     void Reserve(uint32_t min_cap) {
         if (min_cap <= cap_) return;
         uint32_t next_c = 16;
-        while (next_c < min_cap) next_c *= 2;
+        while (next_c < min_cap) {
+            FN_ASSERT(next_c <= UINT32_MAX / 2u, "fn::FlatMap::Reserve capacity overflow");
+            next_c *= 2;
+        }
         Rehash(next_c);
     }
 

@@ -335,6 +335,29 @@ template <typename L, typename R>
 constexpr Expr<Kind::Bool, OrFn<L, R>> operator||(L l, R r) noexcept {
   return Expr<Kind::Bool, OrFn<L, R>>{OrFn<L, R>{l, r}};
 }
+// `|` как композиция условий (тот же OrFn, что `||`; порядок вычисления —
+// слева направо внутри OrFn::operator()). Нужен в pipe-цепочках, где `||`
+// визуально теряется рядом с конвейерным `|`. Внимание: по правилам C++ `|`
+// связывает сильнее `&&`, чем `||`, — смешанное с `&&` пишите в скобках:
+// `(alive && visible) | stunned`, иначе разберётся как `alive && (visible |
+// stunned)`.
+template <typename L, typename R>
+  requires(BoolExpr<L> && BoolExpr<R>)
+constexpr Expr<Kind::Bool, OrFn<L, R>> operator|(L l, R r) noexcept {
+  return Expr<Kind::Bool, OrFn<L, R>>{OrFn<L, R>{l, r}};
+}
+template <typename L, typename R>
+  requires(BoolExpr<L> && !AnyExpr<R> &&
+           !std::is_arithmetic_v<std::remove_cvref_t<R>>)
+constexpr Expr<Kind::Bool, OrFn<L, R>> operator|(L l, R r) noexcept {
+  return Expr<Kind::Bool, OrFn<L, R>>{OrFn<L, R>{l, r}};
+}
+template <typename L, typename R>
+  requires(!AnyExpr<L> && !std::is_arithmetic_v<std::remove_cvref_t<L>> &&
+           BoolExpr<R>)
+constexpr Expr<Kind::Bool, OrFn<L, R>> operator|(L l, R r) noexcept {
+  return Expr<Kind::Bool, OrFn<L, R>>{OrFn<L, R>{l, r}};
+}
 template <typename E>
   requires BoolExpr<E>
 constexpr Expr<Kind::Bool, NotFn<E>> operator!(E e) noexcept {

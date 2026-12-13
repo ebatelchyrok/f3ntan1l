@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "status": "pending-owner-run",
+  "provenance": {
+    "cpu": "pending: снять через just bench-pool",
+    "cores": 0,
+    "windows": "pending",
+    "commit": "pending",
+    "when_utc": "pending",
+    "tsc_hz": 0,
+    "note": "[owner-check] Значения ниже — нулевые заглушки схемы, а не измерения. Регенерация одной командой: just bench-pool (CI-раннер после SAM-102 или машина владельца). Бенчмарк сам перезаписывает этот файл вместе с пометкой происхождения."
+  },
+  "config": {
+    "trace_default_enabled": true,
+    "trace_event_bytes": 32,
+    "trace_ring_capacity": 65536
+  },
+  "scenarios": {
+    "spawn_from_game_thread": {"tasks": 1000000, "median_ns": 0.0, "p99_ns": 0.0},
+    "spawn_from_worker": {"tasks": 1000000, "median_ns": 0.0, "p99_ns": 0.0},
+    "join2_pair": {"tasks": 200000, "median_ns": 0.0, "p99_ns": 0.0},
+    "wake_parked_pool": {"tasks": 200, "median_ns": 0.0, "p99_ns": 0.0},
+    "allocs_per_spawn_join": 0.0,
+    "trace_record_cost_ns": {"enabled": 0.0, "disabled": 0.0},
+    "parallel_for_ex_300": {
+      "w1": {"light_median_ns": 0.0, "light_seq_ns": 0.0, "heavy_median_ns": 0.0, "heavy_seq_ns": 0.0},
+      "w4": {"light_median_ns": 0.0, "light_seq_ns": 0.0, "heavy_median_ns": 0.0, "heavy_seq_ns": 0.0},
+      "w8": {"light_median_ns": 0.0, "light_seq_ns": 0.0, "heavy_median_ns": 0.0, "heavy_seq_ns": 0.0}
+    }
+  }
+}

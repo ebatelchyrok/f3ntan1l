@@ -8,6 +8,7 @@
 #include "dota/generated/schema_fields.gen.hpp"
 #include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
+#include "dota/generated/special_kinds.gen.hpp"
 #include "dota/low.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/units.hpp"
@@ -112,20 +113,13 @@ inline std::span<const WrapT> FetchNpcHandles(Handle h, FnT fn) noexcept {
 // Каноническая митигация живёт в dota/low.hpp (detail:: + low:: имена);
 // здесь только использования (см. CNPC::EstimatedAttackDamageTo ниже).
 
-// String-key special lookup (SAM-62: public CAbility API is SpecialKey-typed
-// only; the string form lives here for migration/debug code, never as a
-// method). Same verb, same fallback: unbound bridge or invalid handle = 0.
-inline float EvalSpecialByName(Handle h, std::string_view key,
-                               int32_t lvl = -1) noexcept {
-  return (h.IsValid() && g_Api && g_Api->Data_EvalAbilitySpecial)
-             ? g_Api->Data_EvalAbilitySpecial(h, Hash(key), lvl)
-             : 0.0f;
-}
-
 } // namespace detail
 
 class CNPC;
 class CHero;
+namespace orders {
+struct OrderOpts;
+} // namespace orders
 class CAbility;
 class CItem;
 class CModifier;
@@ -165,11 +159,15 @@ public:
     return h_ == o.h_;
   }
 
-  bool IsA(std::string_view schema_class) const noexcept {
+  bool IsA(Hash32 class_hash) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Schema_IsA)
       return false;
-    return detail::g_Api->Schema_IsA(h_, mod_, Hash(schema_class));
+    return detail::g_Api->Schema_IsA(h_, mod_, class_hash);
   }
+
+  // Typed shorthand over the schema_class::k* constants (dota/types.hpp):
+  // `e.IsA<schema_class::kBaseNPC>()`. No strings in the public API.
+  template <Hash32 H> bool IsA() const noexcept { return IsA(H); }
 
   std::string_view ClassName() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Schema_GetClassName)
@@ -181,10 +179,57 @@ public:
   // pointers and vtable calls are host-only `dota::detail::raw`
   // (dota/detail/raw.hpp, DOTA_BACKEND_DIRECT); untyped field access is
   // `dota::low::GetField` (dota/low.hpp, typeless Hash32 currency of the
-  // low layer) or `dota::detail::raw::Get`. No string-keyed or Hash32-keyed
-  // readers on this class: the wrappers below accept only the typed
-  // schema::FieldId, so every author-visible read names its field at the
-  // type level and the hash cast happens once inside detail::.
+  // low layer) or `dota::detail::raw::Get`. Author code should use the typed
+  // schema::FieldId wrappers below (the hash cast happens once inside
+  // detail::); the Hash-chain Get()/SetClient() and the host-only
+  // Raw()/Schema() are retained dev API for compatibility. The string-chained
+  // operator[]/Prop()/Field() are gone with FieldProxy/SchemaFieldRef
+  // (removed from schema_proxy.hpp by §4.1).
+#if defined(DOTA_BACKEND_DIRECT)
+  template <typename RawSdkType = ::sdk::C_BaseEntity>
+  RawSdkType *Raw() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->Schema_ResolveRawPtr || !h_.IsValid())
+      return nullptr;
+    return static_cast<RawSdkType *>(detail::g_Api->Schema_ResolveRawPtr(h_));
+  }
+
+  template <typename SchemaClass> const SchemaClass *Schema() const noexcept {
+    return Raw<const SchemaClass>();
+  }
+
+  template <typename RawSchemaClass>
+  RawSchemaClass *RawSchema() const noexcept {
+    return Raw<RawSchemaClass>();
+  }
+#endif
+
+  template <typename T, size_t N>
+  std::optional<T> Get(const Hash32 (&path)[N]) const noexcept {
+    // Wire-size conversion (4-byte CHandle -> 8-byte Handle, Vec3 ->
+    // WorldPos) is owned by detail::ReadSchemaFieldByChain; copying sizeof(T)
+    // bytes straight into the result truncated Handle fields before.
+    bool ok = false;
+    const T value = detail::ReadSchemaFieldByChain<T>(
+        h_, mod_, std::span<const Hash32>(path, N), T{}, &ok);
+    if (ok)
+      return value;
+    return std::nullopt;
+  }
+
+  template <typename T>
+  std::optional<T> Get(Hash32 single_field) const noexcept {
+    const Hash32 path[1] = {single_field};
+    return Get<T>(path);
+  }
+
+  template <typename T>
+  bool SetClient(Hash32 single_field, const T &val) const noexcept {
+    const Hash32 path[1] = {single_field};
+    // Handle fields are 4-byte CHandles on the wire; write through the same
+    // conversion the readers use.
+    return detail::WriteSchemaFieldByChain<T>(
+        h_, mod_, std::span<const Hash32>(path, 1), val);
+  }
 
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
@@ -722,6 +767,7 @@ public:
   int32_t GetStackCount() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_GetStackCount(h_) : 0;
   }
+  Stacks GetStacks() const noexcept { return Stacks{GetStackCount()}; }
   bool IsDebuff() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_IsDebuff(h_) : false;
   }
@@ -1083,14 +1129,39 @@ public:
                                       const CNPC &target) const noexcept;
   fn::Result<bool, CastError> CanCast(const CNPC &target) const noexcept;
   float Special(SpecialKey key, int32_t lvl = -1) const noexcept {
-    return (h_.IsValid() && detail::g_Api &&
-            detail::g_Api->Data_EvalAbilitySpecial)
-               ? detail::g_Api->Data_EvalAbilitySpecial(
-                     h_, static_cast<Hash32>(key), lvl)
-               : 0.0f;
+    if (!h_.IsValid() || !detail::g_Api ||
+        !detail::g_Api->Data_EvalAbilitySpecial)
+      return 0.0f;
+    // SAM-84: спешлы сущностей — только из игрового потока.
+    ::dota::jobs::ll::assert_main_thread("entity special read off the game thread");
+    return detail::g_Api->Data_EvalAbilitySpecial(h_,
+                                                  static_cast<Hash32>(key), lvl);
   }
-  // String-key lookup lives in detail::EvalSpecialByName (SAM-62: public
-  // API is SpecialKey-typed only).
+  // Typed special read: the C++ type comes from the IR kind table
+  // (SpecialType<Key>), so a stale special fails at compile time.
+  template <SpecialKey Key>
+  SpecialType<Key> Special(int32_t lvl = -1) const noexcept {
+    float raw = Special(Key, lvl);
+    using T = SpecialType<Key>;
+    if constexpr (std::is_same_v<T, Distance>)
+      return ::dota::Distance{raw};
+    else if constexpr (std::is_same_v<T, Duration>)
+      return ::dota::Duration{raw};
+    else if constexpr (std::is_same_v<T, Damage>)
+      return ::dota::Damage{raw};
+    else if constexpr (std::is_same_v<T, Mana>)
+      return ::dota::Mana{raw};
+    else if constexpr (std::is_same_v<T, ::dota::Health>)
+      return ::dota::Health{static_cast<int32_t>(raw)};
+    else if constexpr (std::is_same_v<T, Percent>)
+      return ::dota::Percent{raw};
+    else if constexpr (std::is_same_v<T, bool>)
+      return raw != 0.0f;
+    else
+      return static_cast<T>(raw);
+  }
+  // No string-key lookup exists: the public API is SpecialKey-typed only
+  // (SAM-62, SAM-89).
   const AbilityVData *VData() const noexcept {
     return detail::g_Api ? detail::g_Api->Data_FindAbilityVData(GetName())
                          : nullptr;
@@ -1328,8 +1399,8 @@ public:
   Gold Cost() const noexcept { return ItemCost(); }
   // Localized display name via the generated loc token table, falling back
   // to Localizer_FindItemName and finally the internal name
-  // (e.g. "item_blink"). None when the handle is invalid or neither source
-  // has a name.
+  // (e.g. the Blink internal name). None when the handle is invalid or
+  // neither source has a name.
   fn::Option<std::string_view> Name() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -1668,9 +1739,13 @@ public:
     return detail::g_Api ? detail::g_Api->NPC_IsClone(h_) : false;
   }
 
-  Vector BonePos(std::string_view bone_or_attachment) const noexcept {
-    return detail::g_Api ? detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)
-                         : Pos().ValueOr(Vector{});
+  // Bone names have no typed-ID registry; the name stays a string, but a
+  // missing bridge yields empty, not a guessed position.
+  fn::Option<Vector> BonePos(std::string_view bone_or_attachment) const noexcept {
+    if (!detail::g_Api || !detail::g_Api->NPC_GetBonePos)
+      return {};
+    return fn::Option<Vector>{
+        detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)};
   }
 
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
@@ -1708,6 +1783,27 @@ public:
     return detail::g_Api
                ? CModifier(detail::g_Api->NPC_GetModifierById(h_, buff_id_hash))
                : CModifier{};
+  }
+
+  // Typed ID overloads (SAM-91): strong IDs need no static_cast at the
+  // call site. Same verbs as the Hash32 versions above, no new ABI.
+  CAbility Ability(AbilityId id) const noexcept {
+    return GetAbilityById(static_cast<Hash32>(id));
+  }
+  CItem Item(ItemId id, bool include_backpack = false) const noexcept {
+    return GetItemById(static_cast<Hash32>(id), !include_backpack);
+  }
+  bool HasBuff(BuffId id) const noexcept {
+    return HasModifierById(static_cast<Hash32>(id));
+  }
+  CModifier GetBuff(BuffId id) const noexcept {
+    return GetModifierById(static_cast<Hash32>(id));
+  }
+  Duration BuffRemaining(BuffId id) const noexcept {
+    return GetBuff(id).Remaining();
+  }
+  Stacks BuffStacks(BuffId id) const noexcept {
+    return GetBuff(id).GetStacks();
   }
 
   template <typename BuffT> bool HasBuff() const noexcept {
@@ -1878,14 +1974,18 @@ public:
   CAbility GetAbilityInSlot(Enum::AbilitySlot slot) const noexcept {
     return GetAbilityByIndex(static_cast<int32_t>(slot));
   }
-  float SpellAmplification() const noexcept {
-    return GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) *
-           0.01f;
+  fn::Option<float> SpellAmplification() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->NPC_GetModifierProperty)
+      return {};
+    return fn::Option<float>{
+        GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) *
+        0.01f};
   }
-  Distance HullRadius() const noexcept {
-    return Distance{(detail::g_Api && detail::g_Api->NPC_GetHullRadius)
-                        ? detail::g_Api->NPC_GetHullRadius(h_)
-                        : 32.0f};
+  fn::Option<Distance> HullRadius() const noexcept {
+    if (!detail::g_Api || !detail::g_Api->NPC_GetHullRadius)
+      return {};
+    return fn::Option<Distance>{
+        Distance{detail::g_Api->NPC_GetHullRadius(h_)}};
   }
   Vec3 PredictPos(Duration ahead, bool clamp_path = false) const noexcept {
     return PredictPos(ahead.seconds, clamp_path);
@@ -1987,8 +2087,10 @@ public:
   Distance GetCollisionPadding() const noexcept {
     return Distance{Field<schema::FieldId::m_flCollisionPadding>()};
   }
-  Distance GetPaddedCollisionRadius() const noexcept {
-    return HullRadius() + GetCollisionPadding();
+  fn::Option<Distance> GetPaddedCollisionRadius() const noexcept {
+    if (auto hull = HullRadius())
+      return fn::Option<Distance>{*hull + GetCollisionPadding()};
+    return {};
   }
 
   Duration GetCreationTime() const noexcept {
@@ -2667,6 +2769,40 @@ public:
     SubmitUnitOrder(OrderType::Stop, {}, {}, queue, false, prio);
   }
 
+  // SAM-134: OrderOpts forms over orders::* (Orders_SubmitTagged transport;
+  // definitions are generated in dota/generated/orders_issue.gen.hpp). No
+  // defaults here: OrderOpts is only forward-declared above, and per-order
+  // defaults live in the generated no-opts overloads. The (prio, queue)
+  // overloads above stay on the L0 Order_Submit path.
+  void MoveTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  void MoveToTarget(const CNPC &target, orders::OrderOpts opts) const noexcept;
+  void AttackMoveTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  void AttackTarget(const CNPC &target, orders::OrderOpts opts) const noexcept;
+  void MoveToDirection(Vector pos, Vector dir,
+                       orders::OrderOpts opts) const noexcept;
+  void Patrol(Vector pos, orders::OrderOpts opts) const noexcept;
+  void VectorTargetPosition(Vector pos, Vector dir,
+                            orders::OrderOpts opts) const noexcept;
+  void PickUpItem(CEntity item, orders::OrderOpts opts) const noexcept;
+  void PickUpRune(CEntity rune, orders::OrderOpts opts) const noexcept;
+  void InteractWithTarget(const CNPC &target,
+                          orders::OrderOpts opts) const noexcept;
+  void PurchaseItem(int32_t item_id, orders::OrderOpts opts) const noexcept;
+  void TakeItemFromNeutralItemStash(int32_t slot,
+                                    orders::OrderOpts opts) const noexcept;
+  void Hold() const noexcept;
+  void Hold(orders::OrderOpts opts) const noexcept;
+  void Stop(orders::OrderOpts opts) const noexcept;
+  void Taunt(orders::OrderOpts opts) const noexcept;
+  void Buyback() const noexcept;
+  void Buyback(orders::OrderOpts opts) const noexcept;
+  void Glyph() const noexcept;
+  void Glyph(orders::OrderOpts opts) const noexcept;
+  void Radar() const noexcept;
+  void Radar(orders::OrderOpts opts) const noexcept;
+  void Continue(orders::OrderOpts opts) const noexcept;
+  void CancelVectorTarget(orders::OrderOpts opts) const noexcept;
+
   Enum::UnitTypeFlags UnitTypeFlags() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->NPC_GetUnitTypeFlags)
@@ -2868,7 +3004,9 @@ public:
           cr = 600.0f;
         }
       }
-      const Distance eff_range = Distance{cr} + target.HullRadius();
+      // Unknown hull fails closed to cast range only, no fabricated padding.
+      const Distance eff_range =
+          Distance{cr} + target.HullRadius().ValueOr(Distance{});
       if (IsInRange(target, eff_range)) {
         return it;
       }

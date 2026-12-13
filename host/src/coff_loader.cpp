@@ -1,5 +1,6 @@
 #include "coff_env.hpp"
 #include "host_core.hpp"
+#include "pool_trace.hpp"
 
 #include <algorithm>
 #include <climits>
@@ -8,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -37,19 +39,19 @@ int __cdecl AtexitStub(void (*)(void)) { return 0; }
 
 void *__cdecl CoffMalloc(size_t size) noexcept {
   return QuotaAllocForEnv(ResolveCallerCoffEnv(), size,
-                          alignof(std::max_align_t));
+                          __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 void *__cdecl CoffCalloc(size_t count, size_t size) noexcept {
   if (count != 0 && size > (SIZE_MAX / count))
     return nullptr;
   void *p = QuotaAllocForEnv(ResolveCallerCoffEnv(), count * size,
-                             alignof(std::max_align_t));
+                             __STDCPP_DEFAULT_NEW_ALIGNMENT__);
   if (p)
     std::memset(p, 0, count * size);
   return p;
 }
 void __cdecl CoffFree(void *ptr) noexcept {
-  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, alignof(std::max_align_t));
+  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 void *__cdecl CoffRealloc(void *ptr, size_t size) noexcept {
   if (!ptr)
@@ -60,11 +62,11 @@ void *__cdecl CoffRealloc(void *ptr, size_t size) noexcept {
   }
   size_t old_sz = QuotaAllocSize(ptr);
   void *fresh =
-      QuotaAllocForEnv(ResolveCallerCoffEnv(), size, alignof(std::max_align_t));
+      QuotaAllocForEnv(ResolveCallerCoffEnv(), size, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
   if (!fresh)
     return nullptr;
   std::memcpy(fresh, ptr, old_sz < size ? old_sz : size);
-  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, alignof(std::max_align_t));
+  QuotaFreeForEnv(ResolveCallerCoffEnv(), ptr, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
   return fresh;
 }
 
@@ -84,7 +86,7 @@ bool CallEntryInner(EntryFn fn, const dota::detail::CoreApiTable *api,
   bool ok = false;
   __try {
     ok = fn(api, cb);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
     ok = false;
   }
   return ok;
@@ -94,14 +96,24 @@ bool CallEntrySEH(EntryFn fn, const dota::detail::CoreApiTable *api,
                   dota::PluginCallbacks *cb,
                   const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
-  return CallEntryInner(fn, api, cb);
+  const bool ok = CallEntryInner(fn, api, cb);
+  if (!ok) {
+    // Load-time: модуль ещё не активен, изолировать нечего — только гасим
+    // TLS, чтобы чужой крэш не подобрала следующая граница этого потока.
+    uint32_t code = 0;
+    const void *addr = nullptr;
+    void *stack[64]{};
+    TakeLastSehFault(&code, &addr);
+    TakeLastSehStack(stack, 64);
+  }
+  return ok;
 }
 
 bool CallOnLoadInner(OnLoadFn fn, void *instance) noexcept {
   bool ok = true;
   __try {
     ok = fn(instance);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
     ok = false;
   }
   return ok;
@@ -110,13 +122,21 @@ bool CallOnLoadInner(OnLoadFn fn, void *instance) noexcept {
 bool CallOnLoadSEH(OnLoadFn fn, void *instance,
                    const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
-  return CallOnLoadInner(fn, instance);
+  const bool ok = CallOnLoadInner(fn, instance);
+  if (!ok) {
+    uint32_t code = 0;
+    const void *addr = nullptr;
+    void *stack[64]{};
+    TakeLastSehFault(&code, &addr);
+    TakeLastSehStack(stack, 64);
+  }
+  return ok;
 }
 
 void CallOnUnloadInner(OnUnloadFn fn, void *instance) noexcept {
   __try {
     fn(instance);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
   }
 }
 
@@ -124,6 +144,11 @@ void CallOnUnloadSEH(OnUnloadFn fn, void *instance,
                      const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
   CallOnUnloadInner(fn, instance);
+  uint32_t code = 0; // unload-путь: только гасим TLS, как выше
+  const void *addr = nullptr;
+  void *stack[64]{};
+  TakeLastSehFault(&code, &addr);
+  TakeLastSehStack(stack, 64);
 }
 
 // --- Controlled external table ---
@@ -316,17 +341,25 @@ void *LookupSafeCoffExternal(const char *name) noexcept {
   return nullptr;
 }
 
+// Bounded: a hostile strtab must fail the audit, never over-read the buffer.
 std::string ReadSymbolName(const IMAGE_SYMBOL &sym, const char *string_table,
                            size_t str_tab_sz) {
   if (sym.N.Name.Short != 0) {
     char buf[9]{};
     std::memcpy(buf, sym.N.ShortName, 8);
-    return std::string(buf);
+    buf[8] = '\0';
+    return std::string(buf, strnlen(buf, 8));
   }
   uint32_t off = sym.N.Name.Long;
-  if (!string_table || off >= str_tab_sz)
+  // First 4 strtab bytes are the size field, not name data: an offset there
+  // (or past the end) is corruption, never a name.
+  if (!string_table || off < 4 || off >= str_tab_sz)
     return {};
-  return std::string(string_table + off);
+  const size_t max_len = str_tab_sz - off;
+  const size_t len = strnlen(string_table + off, max_len);
+  if (len == max_len)
+    return {}; // unterminated: corrupt strtab, not a name
+  return std::string(string_table + off, len);
 }
 
 size_t AlignUp(size_t v, size_t align) noexcept {
@@ -401,6 +434,20 @@ struct ParsedObj {
   size_t str_tab_sz = 0;
 };
 
+// Hostile .obj caps: bounding the audit loops and the image before touching
+// them. Real plugin objects are single TUs (dozens of sections, thousands of
+// symbols); anything past these is corruption or a fuzzing DoS.
+constexpr size_t kMaxObjSections = 4096;
+constexpr size_t kMaxObjSymbols = 131072;
+constexpr size_t kMaxObjFileBytes = 32u * 1024u * 1024u;
+constexpr size_t kMaxImageBytes = 64u * 1024u * 1024u;
+
+// Sections the image never holds: debug records and linker directives.
+bool IsNotLoaded(const IMAGE_SECTION_HEADER &sec) noexcept {
+  return (sec.Characteristics &
+          (IMAGE_SCN_LNK_REMOVE | IMAGE_SCN_MEM_DISCARDABLE)) != 0;
+}
+
 bool ParseObjBytes(const uint8_t *data, size_t size, ParsedObj &out,
                    std::string &err) {
   out = {};
@@ -413,14 +460,25 @@ bool ParseObjBytes(const uint8_t *data, size_t size, ParsedObj &out,
     err = "unsupported machine (need AMD64)";
     return false;
   }
+  if (hdr->NumberOfSections > kMaxObjSections) {
+    err = "section count beyond hostile-object cap";
+    return false;
+  }
+  if (hdr->NumberOfSymbols > kMaxObjSymbols) {
+    err = "symbol count beyond hostile-object cap";
+    return false;
+  }
   size_t sec_off = sizeof(IMAGE_FILE_HEADER) + hdr->SizeOfOptionalHeader;
-  if (sec_off + hdr->NumberOfSections * sizeof(IMAGE_SECTION_HEADER) > size) {
+  if (sec_off + static_cast<size_t>(hdr->NumberOfSections) *
+                    sizeof(IMAGE_SECTION_HEADER) >
+      size) {
     err = "truncated section table";
     return false;
   }
-  if (hdr->PointerToSymbolTable == 0 ||
-      hdr->PointerToSymbolTable + hdr->NumberOfSymbols * sizeof(IMAGE_SYMBOL) >
-          size) {
+  const uint64_t sym_end =
+      static_cast<uint64_t>(hdr->PointerToSymbolTable) +
+      static_cast<uint64_t>(hdr->NumberOfSymbols) * sizeof(IMAGE_SYMBOL);
+  if (hdr->PointerToSymbolTable == 0 || sym_end > size) {
     err = "truncated symbol table";
     return false;
   }
@@ -496,8 +554,11 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
       // ADDR64 slot for the Scheduler registry initializer, all zeros)
       // are tolerated with a diagnostic; anything else is rejected.
       bool nonzero = false;
-      if (sec.PointerToRawData != 0 &&
-          sec.PointerToRawData + sec.SizeOfRawData <= obj.size &&
+      // 64-bit end: DWORD+DWORD wraps before a 32-bit compare (hostile .obj
+      // reads out of bounds inside the audit itself).
+      const uint64_t xcu_end =
+          static_cast<uint64_t>(sec.PointerToRawData) + sec.SizeOfRawData;
+      if (sec.PointerToRawData != 0 && xcu_end <= obj.size &&
           (sec.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0) {
         const uint8_t *raw = obj.data + sec.PointerToRawData;
         for (uint32_t k = 0; k < sec.SizeOfRawData; ++k) {
@@ -516,24 +577,43 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
       if (out_xcu_slots)
         *out_xcu_slots += sec.SizeOfRawData / 8;
     }
+    // Raw-data bounds (uint64 arithmetic: DWORD+DWORD may wrap). BSS has no
+    // raw data; anything else must sit fully inside the file.
+    const uint64_t raw_end =
+        static_cast<uint64_t>(sec.PointerToRawData) + sec.SizeOfRawData;
+    if ((sec.Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) == 0 &&
+        (sec.SizeOfRawData != 0 &&
+         (sec.PointerToRawData == 0 || raw_end > obj.size))) {
+      err = "section '" + sname + "' has raw data outside the file";
+      return AC::Truncated;
+    }
     if (sec.Characteristics & IMAGE_SCN_LNK_NRELOC_OVFL) {
       err = "section '" + sname +
             "' uses extended relocation counts (unsupported)";
       return AC::OverflowRelocs;
     }
+    const uint64_t rel_end =
+        static_cast<uint64_t>(sec.PointerToRelocations) +
+        static_cast<uint64_t>(sec.NumberOfRelocations) *
+            sizeof(IMAGE_RELOCATION);
     if (sec.NumberOfRelocations != 0 &&
-        sec.PointerToRelocations +
-                sec.NumberOfRelocations * sizeof(IMAGE_RELOCATION) >
-            obj.size) {
+        (sec.PointerToRelocations == 0 || rel_end > obj.size)) {
       err = "section '" + sname + "' has a truncated relocation table";
       return AC::Truncated;
     }
-    for (uint16_t r = 0; r < sec.NumberOfRelocations; ++r) {
+    // Discardable sections (.debug$S/T from /Zi, .drectve) are never mapped
+    // or relocated, so their SECREL/SECTION fixups are not audited either.
+    for (uint16_t r = 0; !IsNotLoaded(sec) && r < sec.NumberOfRelocations;
+         ++r) {
       const auto *rel = reinterpret_cast<const IMAGE_RELOCATION *>(
           obj.data + sec.PointerToRelocations + r * sizeof(IMAGE_RELOCATION));
+      uint32_t patch_size = 0;
       switch (rel->Type) {
       case IMAGE_REL_AMD64_ABSOLUTE:
+        break;
       case IMAGE_REL_AMD64_ADDR64:
+        patch_size = 8;
+        break;
       case IMAGE_REL_AMD64_ADDR32NB:
       case IMAGE_REL_AMD64_REL32:
       case IMAGE_REL_AMD64_REL32_1:
@@ -541,6 +621,7 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
       case IMAGE_REL_AMD64_REL32_3:
       case IMAGE_REL_AMD64_REL32_4:
       case IMAGE_REL_AMD64_REL32_5:
+        patch_size = 4;
         break;
       default: {
         char buf[128]{};
@@ -552,6 +633,18 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
         return AC::BadReloc;
       }
       }
+      if (rel->SymbolTableIndex >= obj.nsym) {
+        err = "section '" + sname +
+              "' has a relocation with an out-of-range symbol";
+        return AC::UnresolvedReloc;
+      }
+      if (patch_size != 0 &&
+          static_cast<uint64_t>(rel->VirtualAddress) + patch_size >
+              sec.SizeOfRawData) {
+        err = "section '" + sname + "' has a relocation patch outside the "
+                                    "section raw data";
+        return AC::Truncated;
+      }
     }
   }
 
@@ -560,7 +653,19 @@ CoffLoader::AuditCode AuditParsed(const ParsedObj &obj, bool require_entry,
     const auto &s = obj.syms[i];
     std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
     if (s.StorageClass == IMAGE_SYM_CLASS_EXTERNAL) {
+      if (sname.empty()) {
+        err = "corrupt symbol name (bad strtab offset or unterminated name)";
+        return AC::Truncated;
+      }
+      if (s.NumberOfAuxSymbols != 0) {
+        err = "external '" + sname + "' carries aux records (corrupt)";
+        return AC::Truncated;
+      }
       if (s.SectionNumber > 0) {
+        if (s.SectionNumber > obj.nsec) {
+          err = "symbol '" + sname + "' defined in a missing section";
+          return AC::Truncated;
+        }
         if (sname == "DotaPluginEntry")
           saw_entry = true;
       } else if (s.SectionNumber == IMAGE_SYM_UNDEFINED) {
@@ -847,6 +952,7 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Jobs_SnapshotAcquire = nullptr;
     api->Jobs_SnapshotRelease = nullptr;
     api->Jobs_LaneSubmit = nullptr;
+    api->Jobs_LastRejectReason = nullptr;
     api->Planner_SubmitIntent = nullptr;
     api->Planner_IsScopePreempted = nullptr;
     api->Planner_ReleaseScope = nullptr;
@@ -862,6 +968,8 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   if ((caps & kCapDebug) == 0) {
     api->Profiler_BeginZone = nullptr;
     api->Profiler_EndZone = nullptr;
+    api->Trace_ZoneBegin = nullptr;
+    api->Trace_ZoneEnd = nullptr;
     api->DevTools_IsInspectorOpen = nullptr;
     api->DevTools_SetInspectorOpen = nullptr;
     api->Watchdog_SetBudgetUs = nullptr;
@@ -942,7 +1050,7 @@ CoffLoader::AuditCode CoffLoader::AuditBuffer(const void *data, size_t size,
     return AuditCode::Truncated;
   }
   size_t xcu_slots = 0;
-  AuditCode code = AuditParsed(obj, false, local, &xcu_slots);
+  AuditCode code = AuditParsed(obj, true, local, &xcu_slots);
   if (err)
     *err = code == AuditCode::Ok ? std::string() : local;
   if (code != AuditCode::Ok)
@@ -988,9 +1096,11 @@ FileSnap SnapshotFile(const std::wstring &path) {
     snap.mtime =
         (static_cast<uint64_t>(wt.dwHighDateTime) << 32) | wt.dwLowDateTime;
     snap.size = static_cast<uint64_t>(fsz.QuadPart);
-    // Content hash: files are small (< a few MB); read fully.
+    // Content hash: files are small (< a few MB); read fully. Files past the
+    // hostile-object cap are never loaded, so skip hashing them as well.
     std::vector<uint8_t> bytes;
-    if (fsz.QuadPart > 0 && fsz.QuadPart < 256 * 1024 * 1024) {
+    if (fsz.QuadPart > 0 &&
+        fsz.QuadPart <= static_cast<LONGLONG>(kMaxObjFileBytes)) {
       bytes.resize(static_cast<size_t>(fsz.QuadPart));
       DWORD got = 0;
       if (ReadFile(h, bytes.data(), static_cast<DWORD>(bytes.size()), &got,
@@ -1033,6 +1143,8 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
     return 1;
   };
   for (uint16_t i = 0; i < obj.nsec; ++i) {
+    if (IsNotLoaded(obj.secs[i]))
+      continue;
     size_t sz = obj.secs[i].SizeOfRawData;
     int g = group_of(i);
     if (g == 0) {
@@ -1053,6 +1165,16 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   ro_size = AlignUp(ro_size, 16);
   rw_size = AlignUp(rw_size, 16);
 
+  // Image cap: a hostile .obj packs huge SizeOfRawData values; bounding the
+  // summed raw image (and the final committed allocation) keeps one file
+  // from exhausting host memory (kMaxImageBytes, see caps above).
+  const uint64_t raw_total = static_cast<uint64_t>(exec_size) +
+                             static_cast<uint64_t>(ro_size) +
+                             static_cast<uint64_t>(rw_size);
+  if (raw_total > kMaxImageBytes) {
+    err = "image exceeds hostile-object cap";
+    return false;
+  }
   size_t max_stubs = obj.nsym + 1;
   size_t exec_total = exec_size + max_stubs * sizeof(StubSlot);
   size_t ro_base = AlignUp(exec_total, kPage);
@@ -1060,6 +1182,10 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   size_t alloc_size = AlignUp(rw_base + rw_size, kPage);
   if (alloc_size == 0) {
     err = "empty image";
+    return false;
+  }
+  if (alloc_size > kMaxImageBytes) {
+    err = "image exceeds hostile-object cap";
     return false;
   }
 
@@ -1085,7 +1211,7 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   };
 
   for (uint16_t i = 0; i < obj.nsec; ++i) {
-    if (obj.secs[i].SizeOfRawData == 0)
+    if (obj.secs[i].SizeOfRawData == 0 || IsNotLoaded(obj.secs[i]))
       continue;
     uint8_t *dst = group_base(i) + sec_offsets[i];
     if ((obj.secs[i].Characteristics & IMAGE_SCN_CNT_UNINITIALIZED_DATA) != 0) {
@@ -1112,7 +1238,10 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   for (uint32_t i = 0; i < obj.nsym;) {
     const auto &s = obj.syms[i];
     std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
-    if (s.SectionNumber > 0 && s.SectionNumber <= obj.nsec) {
+    // Symbols of unmapped sections get no address: a loaded fixup aimed at
+    // one fails as unresolved instead of patching in a bogus pointer.
+    if (s.SectionNumber > 0 && s.SectionNumber <= obj.nsec &&
+        !IsNotLoaded(obj.secs[s.SectionNumber - 1])) {
       uintptr_t addr =
           sec_addr(static_cast<uint16_t>(s.SectionNumber - 1), s.Value);
       sym_addrs[i] = addr;
@@ -1177,7 +1306,7 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
 
   // Apply AMD64 relocations (audit already restricted the type set).
   for (uint16_t si = 0; si < obj.nsec; ++si) {
-    if (obj.secs[si].NumberOfRelocations == 0)
+    if (obj.secs[si].NumberOfRelocations == 0 || IsNotLoaded(obj.secs[si]))
       continue;
     if (obj.secs[si].PointerToRelocations +
             obj.secs[si].NumberOfRelocations * sizeof(IMAGE_RELOCATION) >
@@ -1423,10 +1552,11 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
     env.api.reset();
     return false;
   }
-  if (cb.api_version != dota::detail::kCurrentApiVersion) {
+  if (cb.api_version != dota::detail::kCurrentApiVersion ||
+      cb.api_pin != dota::detail::kApiPin) {
     if (cb.OnUnload)
       CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
-    err = "plugin ABI version mismatch";
+    err = "plugin ABI version/pin mismatch";
     SetLastErrorStr(err);
     FreeMappedImage(out);
     SweepQuotaForModule(&env);
@@ -1494,7 +1624,8 @@ bool CoffLoader::Load(const std::wstring &path,
     return false;
   LARGE_INTEGER fsz{};
   if (!GetFileSizeEx(hfile, &fsz) ||
-      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) ||
+      fsz.QuadPart > static_cast<LONGLONG>(kMaxObjFileBytes)) {
     CloseHandle(hfile);
     return false;
   }
@@ -1543,7 +1674,8 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       return false;
     LARGE_INTEGER fsz{};
     if (!GetFileSizeEx(hfile, &fsz) ||
-        fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+        fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) ||
+        fsz.QuadPart > static_cast<LONGLONG>(kMaxObjFileBytes)) {
       CloseHandle(hfile);
       return false;
     }
@@ -1561,6 +1693,7 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     auto mod = std::make_unique<CoffModule>();
     mod->env.module_id = ModuleIdForPath(CanonicalPath(path));
     mod->env.path = CanonicalPath(path);
+    mod->env.pdb_path = PdbPathForObj(mod->env.path);
     mod->env.generation = 1;
     mod->env.capabilities = caps;
     mod->env.quota_limit.store(
@@ -1581,6 +1714,7 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       return false;
     }
     mod->loaded = true;
+    PublishEnvRange(*mod);
     coff_modules_.push_back(std::move(mod));
     return true;
   }
@@ -1613,6 +1747,17 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
         FreeLibrary(hmod);
         return false;
       }
+    }
+    if (!cb.instance) {
+      FreeLibrary(hmod);
+      return false;
+    }
+    if (cb.api_version != dota::detail::kCurrentApiVersion ||
+        cb.api_pin != dota::detail::kApiPin) {
+      if (cb.OnUnload)
+        CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
+      FreeLibrary(hmod);
+      return false;
     }
     if (cb.OnLoad) {
       PluginDispatchGuard guard;
@@ -1660,6 +1805,11 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
   quarantine_retry_ms_.erase(mod.env.module_id);
   ClearCoffOwnership(&mod.env);
   SweepQuotaForModule(&mod.env);
+  // SAM-119: нейтрализация зон до unmap — экспорт больше не читает память
+  // модуля (обе метки: зоны несут owner_token или module_id как fallback).
+  MarkZoneOwnerUnloaded(mod.env.owner_token.load(std::memory_order_relaxed));
+  MarkZoneOwnerUnloaded(mod.env.module_id);
+  RetractEnvRange(mod);
   FreeMappedImage(mod.image);
   mod.env.api.reset();
   mod.loaded = false;
@@ -1683,7 +1833,8 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
     return false;
   LARGE_INTEGER fsz{};
   if (!GetFileSizeEx(hfile, &fsz) ||
-      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER))) {
+      fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) ||
+      fsz.QuadPart > static_cast<LONGLONG>(kMaxObjFileBytes)) {
     CloseHandle(hfile);
     return false;
   }
@@ -1725,6 +1876,12 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   }
   slot.on_unload_called = false; // новое поколение — новый OnUnload
   slot.loaded = true;
+  PublishEnvRange(slot);
+  // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
+  slot.faulted = false;
+  slot.fault_code = 0;
+  slot.fault_tick = 0;
+  slot.fault_report.clear();
   return true;
 }
 
@@ -1806,17 +1963,41 @@ int ModuleManager::PollHotReload() {
   return changed;
 }
 
+void ModuleManager::PublishEnvRange(CoffModule &m) noexcept {
+  const auto base = reinterpret_cast<uintptr_t>(m.image.image_base);
+  if (!base || m.image.image_size == 0)
+    return;
+  RetractEnvRange(m);
+  for (auto &r : env_ranges_) {
+    if (r.base.load(std::memory_order_relaxed) != 0)
+      continue;
+    r.env.store(&m.env, std::memory_order_relaxed);
+    r.size.store(m.image.image_size, std::memory_order_relaxed);
+    r.base.store(base, std::memory_order_release);
+    return;
+  }
+}
+
+void ModuleManager::RetractEnvRange(const CoffModule &m) noexcept {
+  for (auto &r : env_ranges_)
+    if (r.env.load(std::memory_order_relaxed) == &m.env)
+      r.base.store(0, std::memory_order_release);
+}
+
 CoffEnvironment *ModuleManager::FindEnvByAddress(const void *addr) noexcept {
   if (!addr)
     return nullptr;
-  std::lock_guard<std::recursive_mutex> lock(mtx_);
-  auto p = static_cast<const uint8_t *>(addr);
-  for (auto &m : coff_modules_) {
-    if (!m->loaded || !m->image.image_base || m->image.image_size == 0)
+  // Lock-free (see env_ranges_): a module's range is retracted only after its
+  // owner drained, so no job of that module can be resolving here then.
+  const auto p = reinterpret_cast<uintptr_t>(addr);
+  for (auto &r : env_ranges_) {
+    const uintptr_t base = r.base.load(std::memory_order_acquire);
+    if (base == 0 || p < base)
       continue;
-    auto base = static_cast<const uint8_t *>(m->image.image_base);
-    if (p >= base && p < base + m->image.image_size)
-      return &m->env;
+    const size_t size = r.size.load(std::memory_order_relaxed);
+    CoffEnvironment *env = r.env.load(std::memory_order_relaxed);
+    if (p - base < size && r.base.load(std::memory_order_acquire) == base)
+      return env;
   }
   return nullptr;
 }
@@ -1896,6 +2077,173 @@ bool ModuleManager::ModuleStats(const std::wstring &path,
       *out_quota_used = m->env.quota_used.load(std::memory_order_relaxed);
     if (out_quota_limit)
       *out_quota_limit = m->env.quota_limit.load(std::memory_order_relaxed);
+    return true;
+  }
+  return false;
+}
+
+// SAM-125: Faulted-статусы для меню + изоляция упавшего модуля.
+void ModuleManager::PluginStatuses(std::vector<PluginStatusInfo> &out) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    PluginStatusInfo s{};
+    s.path = m->env.path;
+    s.loaded = m->loaded;
+    s.faulted = m->faulted;
+    s.fault_code = m->fault_code;
+    s.fault_tick = m->fault_tick;
+    s.report_path = m->fault_report;
+    out.push_back(std::move(s));
+  }
+  for (auto &d : dll_modules_) {
+    PluginStatusInfo s{};
+    s.path = d.original_path;
+    s.loaded = true;
+    s.faulted = d.faulted;
+    s.fault_code = d.fault_code;
+    out.push_back(std::move(s));
+  }
+}
+
+// Первый крэш побеждает: находка + установка флага под замком, вся очистка
+// (event bus, меню, net, задачи) — после, уже без mtx_, своим порядком локов.
+// Образ не трогаем: он нужен символизатору и последующему ReloadPlugin.
+bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
+                                    uint32_t code, const void *fault_addr,
+                                    CrashReportSnapshot *out_snap) {
+  if (!env || !out_snap)
+    return false;
+  void *image_base = nullptr;
+  size_t image_size = 0;
+  uint64_t module_id = 0;
+  uint64_t owner_token = 0;
+  std::vector<uint64_t> widgets;
+  std::vector<uint64_t> intercepts;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    CoffModule *found = nullptr;
+    for (auto &m : coff_modules_) {
+      if (&m->env == env) {
+        found = m.get();
+        break;
+      }
+    }
+    if (!found || !found->loaded || found->faulted)
+      return false;
+    found->faulted = true;
+    found->fault_code = code;
+    found->fault_tick = CurrentTickCount();
+    image_base = found->image.image_base;
+    image_size = found->image.image_size;
+    module_id = found->env.module_id;
+    owner_token = found->env.owner_token.load(std::memory_order_relaxed);
+    widgets = found->env.menu_widgets;
+    intercepts = found->env.net_intercepts;
+    CrashReportSnapshot snap{};
+    snap.plugin_path = found->env.path;
+    snap.pdb_path = found->env.pdb_path;
+    if (found->image.callbacks.name)
+      snap.plugin_name = found->image.callbacks.name;
+    snap.module_id = module_id;
+    snap.generation = found->env.generation;
+    snap.api_version = found->image.callbacks.api_version;
+    snap.api_pin = found->image.callbacks.api_pin;
+    snap.code = code;
+    snap.tick = found->fault_tick;
+    snap.fault_addr = fault_addr;
+    snap.image_base = image_base;
+    snap.image_size = image_size;
+    snap.owner_token = owner_token;
+    *out_snap = std::move(snap);
+  }
+  if (image_base && image_size)
+    GetEventBus().UnsubscribeInRange(reinterpret_cast<uintptr_t>(image_base),
+                                    reinterpret_cast<uintptr_t>(image_base) +
+                                        image_size);
+  if (module_id != 0) {
+    ClearMenuWidgetsForModule(module_id, widgets);
+    UninterceptNetForModule(intercepts);
+  }
+  CancelJobsByOwner(owner_token);
+  // Стек и FN_ASSERT забирает HostOnPluginFault (тот же поток) до/после нас.
+  return true;
+}
+
+void ModuleManager::SetFaultReport(uint64_t module_id,
+                                   const std::string &path) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (m->env.module_id == module_id) {
+      m->fault_report = path;
+      return;
+    }
+  }
+}
+
+void ModuleManager::MarkDllFaulted(const void *cb_addr,
+                                   uint32_t code) noexcept {
+  if (!cb_addr)
+    return;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &d : dll_modules_) {
+    if (d.faulted)
+      continue;
+    // HMODULE — база образа; точный размер без psapi неизвестен, поэтому
+    // сверяем окрестность: адрес в пределах первых 64 МБ от базы (модули в
+    // памяти далеко друг от друга), а точное равенство — ниже.
+    const uintptr_t base = reinterpret_cast<uintptr_t>(d.hmod);
+    const uintptr_t addr = reinterpret_cast<uintptr_t>(cb_addr);
+    const bool near_image = addr >= base && addr < base + 0x4000000ULL;
+    const bool known_cb =
+        cb_addr == reinterpret_cast<const void *>(d.callbacks.OnLoad) ||
+        cb_addr == reinterpret_cast<const void *>(d.callbacks.OnUnload);
+    if (near_image || known_cb) {
+      d.faulted = true;
+      d.fault_code = code;
+      return;
+    }
+  }
+}
+
+const char *ModuleManager::ModuleNameForOwner(uint64_t owner) noexcept {
+  if (owner == 0)
+    return nullptr;
+  thread_local std::string buf;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (!m->loaded)
+      continue;
+    if (owner != m->env.module_id &&
+        owner != m->env.owner_token.load(std::memory_order_relaxed))
+      continue;
+    const std::wstring &p = m->env.path;
+    const size_t slash = p.find_last_of(L"/\\");
+    const std::wstring base =
+        slash == std::wstring::npos ? p : p.substr(slash + 1);
+    buf.clear();
+    buf.reserve(base.size());
+    for (wchar_t c : base)
+      buf.push_back(c < 128 ? static_cast<char>(c) : '?');
+    return buf.empty() ? nullptr : buf.c_str();
+  }
+  return nullptr;
+}
+
+bool ModuleManager::QuotaForOwner(uint64_t owner, size_t *out_used,
+                                 size_t *out_limit) noexcept {
+  if (owner == 0)
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (!m->loaded)
+      continue;
+    if (owner != m->env.module_id &&
+        owner != m->env.owner_token.load(std::memory_order_relaxed))
+      continue;
+    if (out_used)
+      *out_used = m->env.quota_used.load(std::memory_order_relaxed);
+    if (out_limit)
+      *out_limit = m->env.quota_limit.load(std::memory_order_relaxed);
     return true;
   }
   return false;
