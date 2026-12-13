@@ -14,18 +14,22 @@ bool Recorder::Start(std::string path, std::string plugin, uint64_t max_bytes) {
   std::lock_guard<std::mutex> lock(mtx_);
   if (recording_)
     return false;
-  std::ofstream f(path, std::ios::binary | std::ios::trunc);
-  if (!f)
-    return false;
   // Заголовок с tick_count=0; Stop() патчит реальное число.
+  // NB: файл открывается сразу в out_: фоновый WriterLoop пишет только в
+  // out_, локальный поток оставлял бы его закрытым и запись падала бы
+  // с "write failed" на первом же чанке.
+  out_.open(path, std::ios::binary | std::ios::trunc);
+  if (!out_)
+    return false;
   std::vector<uint8_t> head;
   EncodeHeader(head, plugin, 0);
-  f.write(reinterpret_cast<const char *>(head.data()),
-          static_cast<std::streamsize>(head.size()));
-  if (!f)
+  out_.write(reinterpret_cast<const char *>(head.data()),
+             static_cast<std::streamsize>(head.size()));
+  if (!out_) {
+    out_.close();
     return false;
+  }
   path_ = std::move(path);
-  out_.clear();
   queue_.clear();
   pending_ = ReplayTick{};
   have_pending_ = false;

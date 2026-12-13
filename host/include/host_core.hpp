@@ -172,6 +172,20 @@ void MockSetConVarFloat(uint32_t cvar_hash, float val);
 size_t MockPopOrders(dota::OrderEvent *out_orders, size_t max_count);
 void MockUpdateUnit(uint64_t handle_raw, const dota::HeroInfo *info);
 void MockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
+
+// --- SAM-123 [R11]: replay-рекордер (реализация — host/src/replay_host.cpp).
+// Игровой поток дёшево сериализует чанк и кладёт в очередь; пишет на диск
+// фоновый поток Recorder. max_bytes=0 — лимит по умолчанию (256 МБ).
+bool ReplayStartRecording(const std::string &path, const std::string &plugin,
+                          uint64_t max_bytes);
+void ReplayStopRecording();
+bool ReplayIsRecording();
+uint32_t ReplayTicksWritten();
+std::string ReplayLastError();
+std::string ReplayActivePlugin();
+std::string ReplayActivePath();
+void ReplayOnTickEnd(uint32_t tick_no); // хук конца FentanylTick
+void ReplayNoteOrder(const dota::OrderEvent &order); // хук Order_Submit
 bool CancelJobsByOwner(uint64_t owner_token) noexcept;
 // Quota/ownership primitives shared with the COFF controlled loader.
 // CoffEnvironment is fully defined via coff_env.hpp (included above).
@@ -771,5 +785,14 @@ FENTANYL_HOST_API void FentanylMockUpdateUnit(uint64_t handle_raw,
                                               const dota::HeroInfo *info);
 FENTANYL_HOST_API void
 FentanylMockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
+
+// --- SAM-123 [R11]: хостовые экспорты управления записью replay ---
+FENTANYL_HOST_API bool FentanylReplayStart(const char *path_utf8,
+                                          const char *plugin_name,
+                                          uint64_t max_bytes);
+FENTANYL_HOST_API void FentanylReplayStop();
+FENTANYL_HOST_API bool FentanylReplayIsRecording();
+FENTANYL_HOST_API uint32_t FentanylReplayTicksWritten();
+FENTANYL_HOST_API size_t FentanylReplayLastError(char *out, size_t cap);
 
 } // extern "C"

@@ -83,6 +83,15 @@ struct ReplayFile {
 
 // Канонический порядок выходов тика: порядок подачи через воркеры —
 // планирование, а не семантика; сравнение идёт по канонической форме.
+// Сравнение float — по битовому полному порядку (NaN консистентны и не
+// нарушают строгий слабый порядок, в отличие от прямого `<`).
+inline uint32_t FloatOrderKey(float v) {
+  uint32_t u = 0;
+  std::memcpy(&u, &v, sizeof(u));
+  // Полный порядок: отрицательные (включая -0) идут первыми, NaN —
+  // стабильно в конце своей знаковой половины.
+  return (u & 0x80000000u) != 0u ? ~u : (u ^ 0x80000000u);
+}
 inline void SortOrders(std::vector<ReplayOrder> &orders) {
   std::sort(orders.begin(), orders.end(), [](const ReplayOrder &a,
                                              const ReplayOrder &b) {
@@ -95,8 +104,10 @@ inline void SortOrders(std::vector<ReplayOrder> &orders) {
     if (a.ability != b.ability)
       return a.ability < b.ability;
     for (int i = 0; i < 3; ++i) {
-      if (a.target_pos[i] != b.target_pos[i])
-        return a.target_pos[i] < b.target_pos[i];
+      const uint32_t ka = FloatOrderKey(a.target_pos[i]);
+      const uint32_t kb = FloatOrderKey(b.target_pos[i]);
+      if (ka != kb)
+        return ka < kb;
     }
     return a.int_param < b.int_param;
   });
