@@ -65,7 +65,10 @@ fn fact_table<'a>(
             return Err(format!("buff facts: unknown buff {}", f.modifier));
         }
         if f.kind != "Buff" && f.kind != "Debuff" {
-            return Err(format!("buff facts {}: unknown kind {}", f.modifier, f.kind));
+            return Err(format!(
+                "buff facts {}: unknown kind {}",
+                f.modifier, f.kind
+            ));
         }
         if f.dispel != "None" && f.dispel != "Basic" && f.dispel != "Strong" {
             return Err(format!(
@@ -555,8 +558,7 @@ pub fn render_buffs_header(
                 f.kind
             ));
             if !own.is_empty() {
-                let chain: Vec<String> =
-                    own.iter().map(|s| format!("State::{s}")).collect();
+                let chain: Vec<String> = own.iter().map(|s| format!("State::{s}")).collect();
                 // A lone State has no implicit StateSet conversion, so a
                 // single state starts from an empty set; longer chains read
                 // as plain `State::A | State::B`.
@@ -708,9 +710,17 @@ mod tests {
             name: name.to_string(),
         };
         vec![
-            row("SheepstickHex", "Modifier_SheepstickDebuff", "modifier_sheepstick_debuff"),
+            row(
+                "SheepstickHex",
+                "Modifier_SheepstickDebuff",
+                "modifier_sheepstick_debuff",
+            ),
             row("LionVoodoo", "Modifier_LionVoodoo", "modifier_lion_voodoo"),
-            row("BottleRegen", "Modifier_BottleRegeneration", "modifier_bottle_regeneration"),
+            row(
+                "BottleRegen",
+                "Modifier_BottleRegeneration",
+                "modifier_bottle_regeneration",
+            ),
         ]
     }
 
@@ -758,7 +768,11 @@ mod tests {
         HashMap::from([
             (
                 "modifier_sheepstick_debuff".to_string(),
-                vec!["Hexed".to_string(), "Silenced".to_string(), "Disarmed".to_string()],
+                vec![
+                    "Hexed".to_string(),
+                    "Silenced".to_string(),
+                    "Disarmed".to_string(),
+                ],
             ),
             (
                 "modifier_lion_voodoo".to_string(),
