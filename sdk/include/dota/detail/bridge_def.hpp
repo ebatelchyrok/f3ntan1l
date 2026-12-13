@@ -871,4 +871,11 @@
      size_t size))                                                            \
   X(bool, Inspector_WritePluginField,                                        \
     (dota::Hash32 plugin_hash, dota::Hash32 field_hash, const void *src_bytes, \
-     size_t size))
+     size_t size))                                                             \
+                                                                               \
+  /* SAM-124: fused SoA-фильтр снапшота (SIMD-ядра хоста, выбор AVX2/SSE2 по  \
+   * cpuid при старте; SDK без верба идёт SSE2-путём с тем же результатом). \
+   * Только append. */                                                         \
+  X(size_t, Snapshot_FilterUnits,                                              \
+    (const dota::SoAEntityView *view, const dota::FilterSpec *spec,            \
+     uint32_t *out_rows, size_t cap))

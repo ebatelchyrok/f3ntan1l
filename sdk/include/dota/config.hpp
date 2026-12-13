@@ -32,6 +32,7 @@
 // COFF-safe (только вербы хоста, счётные буферы, ручные циклы).
 
 #include "dota/detail/runtime_bind.hpp"
+#include "dota/human_concepts.hpp"
 #include "fn/persist.hpp"
 #include "fn/reflect.hpp"
 #include "fn/stop_token.hpp"
@@ -77,6 +78,11 @@ struct Toggle {
 // Агрегат без конструкторов: так проб fn::reflect (Slider{p} -> value{p})
 // видит поле; инициализация Slider<Distance>{900_u, 300_u, 1500_u}.
 template <typename U> struct Slider {
+  // SAM-114 E20: шкала только в единицах с .units/.seconds, float, int32_t.
+  static_assert(::dota::SliderUnit<U>,
+                "[SAM114-E20] Slider — Distance, Duration, float или int32_t: "
+                "у единицы должны быть поля .units (Distance) или .seconds "
+                "(Duration).");
   U value{};
   U min_{};
   U max_{};
@@ -172,6 +178,11 @@ struct Key {
 // Агрегат без конструкторов (проб fn::reflect однозначен):
 // Choice<Mode>{Mode::B, kModeLabels}.
 template <typename E> struct Choice {
+  // SAM-114 E18: выбор — из перечисления с базой 0 (индекс = int(value)).
+  static_assert(std::is_enum_v<E>,
+                "[SAM114-E18] Choice<E> — перечисление с базой 0 (индекс "
+                "виджета = int(value), при чтении clamp): не-enum меню не "
+                "строит.");
   using Snap = E;
   E value{};
   std::span<const std::string_view> labels{};
@@ -205,6 +216,11 @@ template <typename E> struct Choice {
 // Порядок приоритетов поверх Menu_CreatePriorityList (Id: AbilityId/ItemId/
 // HeroId — static_cast<Hash32>, как PackMenuHashes в menu_and_callbacks).
 template <typename Id, size_t N = 8> struct PriorityList {
+  // SAM-114 E19: порядок приоритетов — только идентификаторы домена.
+  static_assert(::dota::DomainId<Id>,
+                "[SAM114-E19] PriorityList хранит идентификаторы домена "
+                "(AbilityId, ItemId, HeroId). Текст и числа не подойдут: "
+                "возьмите enum из dota.");
   Id ids_[N]{};
   uint8_t count_ = 0;
   mutable uint64_t widget_ = 0;
@@ -295,6 +311,11 @@ concept IsEntityHandle =
 
 // Единый путь поле -> Handle: приведением, иначе через Id().
 template <typename F> Handle ToHandle(const F &f) noexcept {
+  // SAM-114 E11: ручка или сущность с Id(), не число и не указатель.
+  static_assert(IsEntityHandle<F>,
+                "[SAM114-E11] Цель приказа — сущность с методом Id() "
+                "(CEntity, CNPC, CHero, CAbility): передайте объект сущности, "
+                "а не сырой handle или число.");
   if constexpr (std::is_convertible_v<const F &, Handle>)
     return static_cast<Handle>(f);
   else
@@ -489,7 +510,10 @@ bool RestoreLeaf(F &field, const Record *r, std::string_view full,
                  const char *origin) noexcept {
   if constexpr (IsConfigField<F>) {
     using S = SnapshotT<F>;
-    static_assert(std::is_trivially_copyable_v<S>);
+    // SAM-114 E17: снапшот для stash обязан быть тривиально копируемым.
+    static_assert(std::is_trivially_copyable_v<S>,
+                  "[SAM114-E17] Snapshot поля конфига обязан быть тривиально "
+                  "копируемым: снапшот переносится в stash побайтово.");
     if (r && r->tag == ::fn::TypeTag<S>() && r->size == sizeof(S)) {
       S s{};
       for (size_t i = 0; i < sizeof(S); ++i)
@@ -847,8 +871,8 @@ void BuildFields(Cfg &cfg, uint64_t tab, uint64_t group) noexcept {
         BuildFields(field, sub, sub); // глубже — под свою подгруппу, не на таб
     } else {
       static_assert(!sizeof(F *),
-                    "dota::config: unsupported Config field type — use "
-                    "Toggle, Slider<Unit>, Key, Choice<Enum>, "
+                    "[SAM114-E18] dota::config: unsupported Config field "
+                    "type — use Toggle, Slider<Unit>, Key, Choice<Enum>, "
                     "PriorityList<Id> or a nested aggregate (see "
                     "docs/sdk_v4_runtime_and_dx.md section 3.1)");
     }
