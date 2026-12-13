@@ -951,7 +951,9 @@ mod tests {
             out.contains("SpecialKindType<SpecialValueKind::Percent> { using Type = Percent; }")
         );
         // Row contract: `{0xHASHu, SpecialValueKind::Kind},` lines, strictly
-        // ascending by hash between head (header() + HEADER_TAIL) and TRAILER.
+        // ascending by hash between head (header() + HEADER_TAIL: enum + table open)
+        // and TRAILER: the body starts after header() + HEADER_TAIL,
+        // not after header() alone (SAM-132/K0 split HEADER in two).
         let body = &out[head.len()..out.len() - TRAILER.len()];
         let mut hashes: Vec<u32> = Vec::new();
         for line in body.lines() {

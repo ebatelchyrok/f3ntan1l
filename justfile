@@ -164,6 +164,44 @@ bench-pool *args="":
     Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
     exit 0
 
+# SAM-100: микробенчмарки нулевой стоимости абстракций (UnitStream, fn::,
+# корутины, strict-типы vs сырой код) — таблица + bench/sdk_current.json.
+# Полный прогон: just bench-sdk; дымовой: just bench-sdk --quick.
+# JSON сверяется с bench/sdk_baseline.json скриптом tools/bench_sdk_check.py
+# (регрессия > порога config.regression_threshold_pct — только ::warning::).
+# Промоушен эталона: скопировать bench/sdk_current.json в bench/sdk_baseline.json.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-sdk *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:sdk_bench //tests:test_omni_plugin_obj --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:sdk_bench') --host-dll (Output '//host:fentanyl_host') `
+        --obj (Output '//tests:test_omni_plugin_obj') `
+        --out bench/sdk_current.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/sdk_current.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/sdk_current.json без scenarios"; exit 1 }
+    python tools/bench_sdk_check.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok bench-sdk: JSON валиден" -ForegroundColor Green
+    exit 0
+
 # SAM-124: bench InRadius 300 (scalar/SSE2/verb/grid).
 # Full: just bench-query; smoke: just bench-query --quick.
 # Goal <= 2 us per call; a miss is an honest table in bench/query_baseline.json.
@@ -173,7 +211,7 @@ bench-query *args="":
     $ErrorActionPreference = 'Stop'
     Start-SccacheServer
     $buck = Find-Buck2
-    if (-not $buck) { Write-Error "buck2 missing"; exit 1 }
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
     $lines = & $buck build -j 8 //host:fentanyl_host //tests:query_bench --show-output
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $paths = @{}
@@ -183,7 +221,7 @@ bench-query *args="":
         }
     }
     function Output([string]$target) {
-        if (-not $paths.ContainsKey($target)) { throw "Buck gave no path" }
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
         return (Resolve-Path $paths[$target]).Path
     }
     $commit = (git rev-parse --short HEAD 2>$null)
@@ -192,7 +230,7 @@ bench-query *args="":
         --out bench/query_baseline.json --commit $commit {{args}}
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $json = Get-Content bench/query_baseline.json -Raw | ConvertFrom-Json
-    if (-not $json.scenarios) { Write-Error "bench/query_baseline.json Ð±ÐµÐ· scenarios"; exit 1 }
+    if (-not $json.scenarios) { Write-Error "bench/query_baseline.json без scenarios"; exit 1 }
     Write-Host "ok bench-query: JSON valid" -ForegroundColor Green
     exit 0
 
@@ -298,6 +336,7 @@ test:
     $targets = @(
         '//host:fentanyl_host',
         '//tests:fentanyl_sdk_tests',
+        '//tests:test_timer_wheel',
         '//tests:test_omni_plugin_dll',
         '//tests:test_omni_plugin_obj',
         '//plugins:safe_auto_farmer_dll',
@@ -335,6 +374,9 @@ test:
         --sam68-stacker-obj (Output '//plugins:sam68_stacker_obj') `
         --sam68-ward-dll    (Output '//plugins:sam68_ward_tri_dll') `
         --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    & (Output '//tests:test_timer_wheel')
     exit $LASTEXITCODE
 
 
@@ -687,7 +729,7 @@ vscript-coverage-check:
 # (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
 # check below (exact per-header allowlist, not just a prefix).
 # Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
-# T0 = 72024, T1 = 177018, all = 668133 (measured on the merged tree:
+# T0 = 72024, T1 = 177018, all = 669094 (measured on the merged tree:
 # umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
 # and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
 # (SAM-86), reflect.hpp (SAM-113, counted in T1/all); SAM-119 observability
@@ -696,7 +738,7 @@ vscript-coverage-check:
 # all vs the pre-merge pins: sync.hpp Mutex/AtomicCell/Once + untiered
 # sync_send.hpp Channel/Event/Latch; T0/T1 drift at HEAD also re-pinned;
 # review (+6388 to all: TryCallOnce/docs) re-pinned to fact; SAM-124
-# simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact);
+# simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact; SAM-101 MSVC compat (+961 to all) re-pinned to fact);
 # exec split into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
 # and co_await, auto-included by the full headers). T0 is the LEAN path:
@@ -716,11 +758,11 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 177018
-    $allmax = 668133
+    $allmax = 669094
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')
-    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo')
+    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
@@ -768,7 +810,7 @@ fn-budget-check:
     if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
     $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
     if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
-    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @() }
+    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @(); timer_wheel = @() }
     foreach ($h in $t2) {
         $got = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "(dota/[^"]+)"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique | Sort-Object)
         $want = @($t2dota[$h] | Sort-Object)
@@ -1476,3 +1518,18 @@ reflect-tie-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0
+# SAM-142/K13: patch-flow CHANGES. After a game update: export IR before/after,
+# then this writes docs/api/CHANGES-<build>.md (plugin-author language) plus
+# docs/api/renames-<build>.json (fix-api/K12 input). Build pin comes from
+# source2-dump/EXPECTED_REVISION; renames keep a one-patch deprecated alias.
+# just gameir-changes <old.json> <new.json>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gameir-changes old new:
+    $ErrorActionPreference = 'Stop'
+    foreach ($f in @('{{old}}', '{{new}}')) { if (-not (Test-Path $f)) { Write-Error "no $f (first just gameir-export)"; exit 1 } }
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gameir-changes FAIL: need python3 (or python) on PATH'; exit 1 }
+    $build = (Get-Content 'source2-dump/EXPECTED_REVISION' -Raw).Trim()
+    & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --changes-out "docs/api/CHANGES-$build.md" --renames-out "docs/api/renames-$build.json" --build $build
+    exit $LASTEXITCODE

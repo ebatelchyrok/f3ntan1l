@@ -1,6 +1,6 @@
 #pragma once
 
-// Structured concurrency over the Jobs ABI (design notes: docs/fn_runtime.md §7).
+// Structured concurrency over the Jobs ABI.
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/units.hpp"
@@ -135,9 +135,8 @@ class Scope {
 
   Entry entries_[16]{};
   uint8_t count_ = 0;
-  // SAM-59: the single cancellation mechanism. The owner calls Stop() on
-  // unload/hot reload; spawned jobs poll Token() at safe points. Receivers
-  // do not consume it automatically (poll it where the job can stop).
+  // SAM-59: single cancellation mechanism — owner calls Stop() on unload;
+  // jobs poll Token() at safe points.
   StopSource stop_{};
 
   void DestroyAt(uint8_t idx) noexcept {
@@ -174,11 +173,7 @@ public:
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
   bool Spawn(Sender &&sender) noexcept {
     using S = std::remove_cvref_t<Sender>;
-    // async_scope binding: the scope StopSource is the senders' stop token.
-    // Spawn-after-stop is rejected (nothing starts, no slot is consumed);
-    // in-flight entries observe CancelAll via AsyncSlot::Cancel, and the
-    // detached-sender rule holds: pool work goes through senders that carry
-    // the plugin owner token, never as bare detached threads.
+    // Spawn-after-stop is rejected; pool work only via senders with owner token.
     if (stop_.stop_requested())
       return false;
     if (count_ >= kMaxEntries)
@@ -213,8 +208,7 @@ public:
     }
   }
 
-  // Non-blocking barrier: true when every non-cancelled entry is ready.
-  // Never waits: callers poll it or pair it with a Tick pump.
+  // Non-blocking barrier: no wait, poll or pair with a Tick pump.
   bool PollReady() const noexcept { return PendingCount() == 0; }
 
   bool JoinAll(dota::Duration timeout) noexcept {
@@ -235,10 +229,7 @@ public:
 
   bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 
-  // Cancel everything and release all entries. Non-blocking with respect
-  // to running jobs: their results are dropped on completion. Resets the
-  // stop flag so the Scope is reusable after Clear (CancelAll alone stays
-  // stopped until Clear).
+  // Cancel everything, drop results, reset the stop flag (reusable Scope).
   void Clear() noexcept {
     CancelAll();
     stop_.reset();
@@ -251,21 +242,12 @@ public:
 
 namespace par {
 
-// Structured scope (rayon-style): the only permitted "bare" parallelism
-// outside senders. All scope.Spawn(...) senders are joined (or cancelled) on
-// scope exit. Quarantine caveat (SAM-57 §6.4 Р7): if the host reports
-// ScopeExit/CancelByOwner false, live tasks OUTLIVE the exit call — unload
-// safety comes from the module staying loaded (unload is forbidden until
-// they drain), not from task absence. Never unload on false; retry JoinAll
-// or let CancelByOwner finish the scope.
-// Joining blocks: call from a worker/thread, never from the game thread
-// (AssertNotMainThread trips otherwise). Host Jobs_ScopeEnter/Exit verbs link
-// the scope to the owner token when present (SAM-57).
+// Structured scope: all Spawn(...) senders joined/cancelled on scope exit.
+// Quarantine (SAM-57 §6.4): on host false tasks OUTLIVE the exit — never
+// unload, retry JoinAll or let CancelByOwner finish; never join on game thread.
 class Scope {
 public:
-    // SAM-57: structured scope поверх Jobs_ScopeEnter/Exit: хост гарантирует,
-    // что unload/reload ждёт или отменяет все задачи scope. Без вербов —
-    // прежний fn::Scope + owner-токен (совместимость).
+    // SAM-57: хост ждёт/отменяет задачи scope при unload; без вербов — fn::Scope.
     explicit Scope(uint64_t owner) noexcept : owner_(owner) {
         if (auto* api = ::dota::detail::g_Api; api && api->Jobs_ScopeEnter)
             scope_ = api->Jobs_ScopeEnter(owner);
@@ -274,12 +256,8 @@ public:
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
 
-    // Деструктор НЕ трогает хост: Jobs_ScopeExit дренирует до таймаута хоста
-    // (10с), скрытый блок в noexcept-деструкторе запрещён — контракт
-    // «never blocks», как у dota::jobs::Scope без магии в деструкторе.
-    // Незакрытый scope подбирает CancelByOwner при unload (host стирает
-    // запись scope и стек owner_scopes_); результат карантина (false) и
-    // повторный выход — только через явный JoinAll.
+    // Деструктор НЕ трогает хост («never blocks»); незакрытый scope
+    // подбирает CancelByOwner при unload, повторный выход — через JoinAll.
     ~Scope() noexcept = default;
 
     template <typename Sender>
@@ -291,8 +269,7 @@ public:
     void CancelAll() noexcept { inner_.CancelAll(); }
     bool PollReady() const noexcept { return inner_.PollReady(); }
 
-    // false = карантин хоста (задачи scope живы): unload запрещён, повторный
-    // JoinAll или CancelByOwner при unload добьёт scope.
+    // false = карантин хоста: unload запрещён, добей JoinAll/CancelByOwner.
     bool JoinAll(dota::Duration timeout) noexcept {
         AssertNotMainThread("fn::par::Scope::JoinAll must not run on main thread");
         const bool ok = inner_.JoinAll(timeout);
@@ -322,9 +299,7 @@ private:
     ::fn::Scope inner_{};
 };
 
-// Structured fork-join: f receives a Scope&, all spawned work completes (or
-// is cancelled with timeout) before scope() returns. Returns true when every
-// spawned sender finished.
+// Structured fork-join: all spawned work completes (or is cancelled) before return.
 template <typename Fn>
 requires std::invocable<Fn&, Scope&>
 inline bool scope(uint64_t owner, Fn&& f,

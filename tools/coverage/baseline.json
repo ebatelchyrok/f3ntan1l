@@ -19,6 +19,32 @@
             "den": 4410,
             "num": 1783,
             "value": 0.4043
+        },
+        "hero_abilities": {
+            "den": 2557,
+            "num": 188,
+            "value": 0.0735
+        },
+        "active_items": {
+            "den": 426,
+            "num": 0,
+            "value": 0.0
+        },
+        "buffs": {
+            "den": 3895,
+            "num": 0,
+            "value": 0.0
+        },
+        "talents": {
+            "den": 2054,
+            "num": 0,
+            "value": 0.0
+        },
+        "events": {
+            "den": 13,
+            "num": 13,
+            "value": 1.0
         }
-    }
+    },
+    "waivers": {}
 }

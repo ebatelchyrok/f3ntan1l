@@ -1,22 +1,10 @@
 #pragma once
 
-// fn:: CRT-free scalar math (SAM-86). No <cmath>, no CrtApi calls: constexpr
-// polynomials over doubles, inline SSE2 on MSVC, zero .obj externals, so no
-// InitCrt binding is required (unlike the pre-SAM-86 host-verb version).
-// Callers (plugins, dota::math shapes) link the same code in Direct and COFF.
-//
-// Precision (max abs err vs std:: reference, float32; measured by simulation
-// over 2e5 uniform samples, re-verified by Suite 86 against the host CRT):
-//   Sin/Cos |x| <= 1e4 : <= 1e-6   (reduction in double; past ~5e16 -> NaN)
-//   Atan2               : <= 1e-6   (half-angle + degree-13 Taylor)
-//   Sqrt    rel err     : <= 2e-7  (bit-guess + 7 Newton steps)
-//   Hypot   rel err     : <= 4e-7  (overflow-safe scaling over local Sqrt)
-// Non-finite inputs propagate as quiet NaN (bit pattern, no trap);
-// Atan2(0, 0) is 0 by convention. WrapPi maps into (-pi, pi].
-//
-// Clamp/Lerp/Min/Max are NOT redefined here: the single definition lives in
-// fn/algo.hpp (SAM-40/gap rule — no duplication) and is re-exported through
-// the include below, so `fn::Clamp`/`fn::Lerp` resolve via <fn/math.hpp>.
+// fn:: CRT-free scalar math (SAM-86): constexpr polynomials, inline SSE2 on
+// MSVC, zero .obj externals (no InitCrt needed). Max abs err vs std (Suite 86):
+// Sin/Cos <=1e-6, Atan2 <=1e-6, Sqrt rel <=2e-7, Hypot rel <=4e-7;
+// non-finites propagate as quiet NaN; Atan2(0,0)==0; WrapPi maps to (-pi,pi].
+// Clamp/Lerp/Min/Max live in fn/algo.hpp and are re-exported below.
 
 #include "fn/algo.hpp"
 

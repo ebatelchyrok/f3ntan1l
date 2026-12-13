@@ -1940,6 +1940,10 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       if (g_Api && g_Api->Jobs_CancelByOwner && g_PluginOwnerToken) {
         g_Api->Jobs_CancelByOwner(g_PluginOwnerToken);
       }
+      // SAM-112: CancelByOwner evicted the queued pump dispatch (if any)
+      // while pump_armed_ stayed true — disarm so the next wait re-arms it
+      // instead of hanging on a pump that never runs again.
+      ::fn::DefaultTimerHub().DisarmPump();
       // Main-tick Spawn continuations evicted above never ran: free their
       // quota blocks + Fn destructors here, otherwise they leak (Thunk is
       // the only other path that releases them).
