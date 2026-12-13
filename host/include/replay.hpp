@@ -1367,7 +1367,7 @@ inline bool DecodeGameEx(detail::Reader &r, ReplayGameEx &e) {
   e.name = r.U32();
   e.entity = r.U64();
   const uint8_t n = r.U8();
-  if (!r.ok || n > kMaxReplayGameExValues) {
+  if (!r.ok || n > detail::kMaxReplayGameExValues) {
     r.ok = false;
     return false;
   }
@@ -1420,9 +1420,9 @@ inline bool DecodeFile(const std::vector<uint8_t> &bytes, ReplayFile &out,
   out.plugin_name = name;
   (void)h.U32(); // reserved: толерантность вперёд
   size_t off = kHeaderSize;
-  for (uint32_t n = 0; n < tick_count; ++n) {
+  for (uint32_t tick_idx = 0; tick_idx < tick_count; ++tick_idx) {
     if (bytes.size() - off < 4) {
-      err = "truncated at tick " + std::to_string(n) + " (need 4 bytes, have " +
+      err = "truncated at tick " + std::to_string(tick_idx) + " (need 4 bytes, have " +
             std::to_string(bytes.size() - off) + ")";
       return false;
     }
@@ -1431,7 +1431,7 @@ inline bool DecodeFile(const std::vector<uint8_t> &bytes, ReplayFile &out,
       len |= static_cast<uint32_t>(bytes[off + i]) << (8 * i);
     off += 4;
     if (bytes.size() - off < len) {
-      err = "truncated at tick " + std::to_string(n) + " (need " +
+      err = "truncated at tick " + std::to_string(tick_idx) + " (need " +
             std::to_string(len) + " bytes, have " +
             std::to_string(bytes.size() - off) + ")";
       return false;
@@ -1823,7 +1823,7 @@ inline bool DecodeFile(const std::vector<uint8_t> &bytes, ReplayFile &out,
     }
     t.render_delta = r.U64();
     if (!r.ok) {
-      err = "truncated at tick " + std::to_string(n) + " (need " +
+      err = "truncated at tick " + std::to_string(t.tick_no) + " (need " +
             std::to_string(len) + " bytes, have " +
             std::to_string(bytes.size() - off) + ")";
       return false;
