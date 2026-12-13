@@ -3,9 +3,13 @@
 // UnitStream-запросы, fn:: контейнеры, корутины (co_await over Option/Result),
 // strict-типы против «сырого» кода. Каждый сценарий: fn-вариант vs raw-вариант
 // (ratio = fn_ns / raw_ns; 1.00 = нулевая стоимость). Плюс учёт аллокаций на
-// горячем пути (глобальный new/delete + дельта квоты хоста) и размер эталонного
-// COFF .obj (--obj). Без игры: сущности — фабрикованные Handle, предикаты не
-// трогают вербы; куча fn:: — через квоту хоста (InitControlledRuntimes).
+// горячем пути fn-варианта: счётчик глобального new/delete и пик квоты хоста
+// за одну партию (quota_bytes_per_op/newdelete_per_op — на одну задачу;
+// raw-вариант в метрику не входит). Пик меряется при живых объектах, поэтому
+// транзиентные alloc+free не маскируются под 0.0, в отличие от net-дельты.
+// Плюс размер эталонного COFF .obj (--obj). Без игры: сущности —
+// фабрикованные Handle, предикаты не трогают вербы; куча fn:: — через квоту
+// хоста (InitControlledRuntimes).
 //
 // Использование (см. just bench-sdk):
 //   sdk_bench --host-dll <path> --obj <test_omni_plugin.obj> --out <json> [--quick]
@@ -42,6 +46,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <malloc.h>
+#include <new>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -65,6 +71,49 @@ void *operator new[](std::size_t n) {
 }
 void operator delete[](void *p) noexcept { std::free(p); }
 void operator delete[](void *p, std::size_t) noexcept { std::free(p); }
+
+// Полная замена: aligned-формы (иначе over-aligned типы молча уйдут в
+// дефолтный аллокатор) и nothrow-формы (иначе вызовутся глобальные из CRT).
+void *operator new(std::size_t n, std::align_val_t al) {
+  g_alloc_count.fetch_add(1, std::memory_order_relaxed);
+  if (void *p = _aligned_malloc(n, static_cast<size_t>(al)))
+    return p;
+  throw std::bad_alloc();
+}
+void operator delete(void *p, std::align_val_t) noexcept {
+  _aligned_free(p);
+}
+void operator delete(void *p, std::size_t,
+                     std::align_val_t) noexcept {
+  _aligned_free(p);
+}
+void *operator new[](std::size_t n, std::align_val_t al) {
+  g_alloc_count.fetch_add(1, std::memory_order_relaxed);
+  if (void *p = _aligned_malloc(n, static_cast<size_t>(al)))
+    return p;
+  throw std::bad_alloc();
+}
+void operator delete[](void *p, std::align_val_t) noexcept {
+  _aligned_free(p);
+}
+void operator delete[](void *p, std::size_t,
+                       std::align_val_t) noexcept {
+  _aligned_free(p);
+}
+void *operator new(std::size_t n, const std::nothrow_t &) noexcept {
+  g_alloc_count.fetch_add(1, std::memory_order_relaxed);
+  return std::malloc(n);
+}
+void operator delete(void *p, const std::nothrow_t &) noexcept {
+  std::free(p);
+}
+void *operator new[](std::size_t n, const std::nothrow_t &) noexcept {
+  g_alloc_count.fetch_add(1, std::memory_order_relaxed);
+  return std::malloc(n);
+}
+void operator delete[](void *p, const std::nothrow_t &) noexcept {
+  std::free(p);
+}
 
 namespace {
 
@@ -92,6 +141,44 @@ size_t QuotaUsed() noexcept {
   return (g_api && g_api->Crt_GetQuotaUsedBytes)
              ? g_api->Crt_GetQuotaUsedBytes()
              : 0;
+}
+
+// Аллокации одной fn-партии горячего пути (raw-вариант не входит).
+struct AllocSample {
+  uint64_t newdelete_count = 0; // вызовы глобального new/new[] за партию
+  size_t quota_peak_bytes = 0;  // макс. живых байт квоты за партию
+};
+
+// Пик квоты при живых объектах: net-дельта q1-q0 после освобождения всего
+// даёт 0.0 и маскирует транзиентные alloc+free каждой итерации. Хост не
+// экспортирует пик/счётчик, поэтому семплируем сами, пока объекты партии
+// живы, плюс точка после дестроя (остаток = утечка тоже попадает в пик).
+// Остаточное ограничение: quota-транзиенты внутри одного выражения (кадр
+// корутины при недоступном scratch — освобождается в FromCoro до возврата)
+// до точки семплирования не доживают; кадры предпочитают scratch-арену,
+// утечки ловит пост-дестрой семпл (пик > 0).
+struct QuotaPeak {
+  size_t base;
+  size_t peak = 0;
+  QuotaPeak() : base(QuotaUsed()) {}
+  void Sample() noexcept {
+    const size_t q = QuotaUsed();
+    if (q >= base && q - base > peak)
+      peak = q - base;
+  }
+};
+
+inline AllocSample FinishProbe(QuotaPeak &qp, uint64_t a0) noexcept {
+  qp.Sample(); // пост-дестрой: остаток-утечка тоже попадает в пик
+  const uint64_t a1 = g_alloc_count.load(std::memory_order_relaxed);
+  AllocSample s;
+  s.newdelete_count = a1 >= a0 ? a1 - a0 : 0;
+  s.quota_peak_bytes = qp.peak;
+  return s;
+}
+
+inline uint64_t NewDeleteNow() noexcept {
+  return g_alloc_count.load(std::memory_order_relaxed);
 }
 
 using Clock = std::chrono::steady_clock;
@@ -255,12 +342,17 @@ Times BenchVecHeap() {
     auto t0 = Clock::now();
     int64_t acc = 0;
     for (uint64_t k = 0; k < kIters; ++k) {
-      std::vector<int> v;
-      v.reserve(256);
+      // Тот же аллокатор, что у fn::Vec (квота хоста): ratio меряет
+      // стоимость абстракции, а не разницу аллокаторов CRT/квота.
+      int *buf = static_cast<int *>(
+          g_api->Crt_QuotaAlloc(256 * sizeof(int), alignof(int)));
+      if (!buf)
+        Fail("vec_heap raw: Crt_QuotaAlloc failed");
       for (int i = 0; i < 256; ++i)
-        v.push_back(i);
-      for (int x : v)
-        acc += x;
+        buf[i] = i;
+      for (int i = 0; i < 256; ++i)
+        acc += buf[i];
+      g_api->Crt_QuotaFree(buf, 256 * sizeof(int), alignof(int));
     }
     g_sink += static_cast<uint64_t>(acc);
     return Clock::now() - t0;
@@ -287,16 +379,42 @@ Times BenchFlatMapLookup() {
     g_sink += static_cast<uint64_t>(acc);
     return Clock::now() - t0;
   };
+  // Тот же алгоритм, что у fn::FlatMap (тот же хеш + линейные пробы по
+  // маске степени двойки, та же ёмкость 128 после 64 вставок): ratio меряет
+  // стоимость абстракции, а не O(1) против O(n^2) линейного поиска.
+  auto hash_key = [](uint32_t k) noexcept -> uint64_t {
+    uint64_t x = k;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    return x ^ (x >> 27);
+  };
+  constexpr uint32_t kRawCap = 128;
+  uint32_t rkeys[kRawCap]{};
+  int rvals[kRawCap]{};
+  uint8_t rstate[kRawCap]{}; // 0 = empty, 1 = filled
+  for (uint32_t i = 0; i < 64; ++i) {
+    const uint32_t k = i * 2u;
+    uint32_t idx = static_cast<uint32_t>(hash_key(k)) & (kRawCap - 1u);
+    while (rstate[idx] != 0u)
+      idx = (idx + 1u) & (kRawCap - 1u);
+    rkeys[idx] = k;
+    rvals[idx] = static_cast<int>(i);
+    rstate[idx] = 1u;
+  }
   auto raw = [&]() {
     auto t0 = Clock::now();
     int64_t acc = 0;
     for (uint64_t k = 0; k < kIters; ++k)
-      for (uint32_t i = 0; i < 64; ++i)
-        for (uint32_t j = 0; j < 64; ++j)
-          if (keys[i] == j * 2u) {
-            acc += static_cast<int>(j);
+      for (uint32_t i = 0; i < 64; ++i) {
+        uint32_t idx =
+            static_cast<uint32_t>(hash_key(keys[i])) & (kRawCap - 1u);
+        while (rstate[idx] != 0u) {
+          if (rkeys[idx] == keys[i]) {
+            acc += rvals[idx];
             break;
           }
+          idx = (idx + 1u) & (kRawCap - 1u);
+        }
+      }
     g_sink += static_cast<uint64_t>(acc);
     return Clock::now() - t0;
   };
@@ -325,15 +443,26 @@ Times BenchStrBuf() {
     auto t0 = Clock::now();
     uint64_t n = 0;
     for (uint64_t k = 0; k < kIters; ++k) {
+      // Та же работа, что fn-вариант, без разбора формата: ratio меряет
+      // стоимость абстракции, а не цену snprintf.
       char buf[128]{};
       size_t off = 0;
       for (uint64_t i = 0; i < 8; ++i) {
-        int w = std::snprintf(buf + off, sizeof(buf) - off, "id=%llu;",
-                              (unsigned long long)i);
-        if (w > 0)
-          off += static_cast<size_t>(w);
+        buf[off++] = 'i';
+        buf[off++] = 'd';
+        buf[off++] = '=';
+        char rev[20]{};
+        size_t nd = 0;
+        uint64_t v = i;
+        do {
+          rev[nd++] = static_cast<char>('0' + (v % 10u));
+          v /= 10u;
+        } while (v != 0u);
+        while (nd != 0u)
+          buf[off++] = rev[--nd];
+        buf[off++] = ';';
       }
-      n += off + static_cast<uint64_t>(buf[0]);
+      n += off + static_cast<uint64_t>(static_cast<unsigned char>(buf[0]));
     }
     g_sink += n;
     return Clock::now() - t0;
@@ -480,11 +609,172 @@ Times BenchStrictDamage() {
   return {MedianNs(fn, kIters), MedianNs(raw, kIters)};
 }
 
+// --- Пробы аллокаций: одна fn-партия, объекты живы в точке семпла ---
+// Делитель per-op точный (tasks одной партии), а не tasks всего bench();
+// raw-вариант в пробу не входит, поэтому метрика приписана fn-варианту.
+
+AllocSample ProbeUnitStreamFilter() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    dota::UnitStream<dota::CNPC, 64> s;
+    for (uint32_t i = 0; i < 64; ++i)
+      s.Push(FakeUnit(i));
+    s.Where([](const dota::CNPC &u) noexcept {
+      return (u.Id().raw & 1u) == 0u;
+    });
+    qp.Sample();
+    g_sink += s.Size();
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeUnitStreamMin() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    dota::UnitStream<dota::CNPC, 64> s;
+    for (uint32_t i = 0; i < 64; ++i)
+      s.Push(FakeUnit(i));
+    const uint64_t id = s.MinBy([](const dota::CNPC &u) noexcept {
+                            return static_cast<float>(u.Id().Index());
+                          })
+                            .Id()
+                            .raw;
+    qp.Sample();
+    g_sink += id;
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeVecInline() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    fn::Vec<int, 16> v;
+    for (int i = 0; i < 16; ++i)
+      v.Push(i);
+    qp.Sample();
+    int64_t acc = 0;
+    for (uint32_t i = 0; i < 16; ++i)
+      acc += v[i];
+    g_sink += static_cast<uint64_t>(acc);
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeVecHeap() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    fn::Vec<int> v;
+    for (int i = 0; i < 256; ++i)
+      v.Push(i);
+    qp.Sample(); // буфер квоты жив: транзиент виден, а не 0.0
+    int64_t acc = 0;
+    for (uint32_t i = 0; i < 256; ++i)
+      acc += v[i];
+    g_sink += static_cast<uint64_t>(acc);
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeFlatMapLookup() {
+  fn::FlatMap<uint32_t, int> m; // сетап вне пробы: горячий путь — только Find
+  for (uint32_t i = 0; i < 64; ++i)
+    m.InsertOrAssign(i * 2u, static_cast<int>(i));
+  uint32_t keys[64]{};
+  for (uint32_t i = 0; i < 64; ++i)
+    keys[i] = i;
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    int64_t acc = 0;
+    for (uint32_t i = 0; i < 64; ++i)
+      if (const int *p = m.Find(keys[i]))
+        acc += *p;
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(acc);
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeStrBuf() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    fn::StrBuf<128> sb;
+    for (uint64_t i = 0; i < 8; ++i) {
+      sb.Append("id=");
+      sb.AppendInt(static_cast<int64_t>(i));
+      sb.Append(";");
+    }
+    qp.Sample();
+    g_sink += sb.Size() + static_cast<uint64_t>(sb.CStr()[0]);
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeCoroOption() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    auto o = ZipCoro(fn::Option<int32_t>(1), fn::Option<int32_t>(2),
+                     fn::Option<int32_t>(3));
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(o.ValueOr(0));
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeCoroResult() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    auto r =
+        ResCoro(fn::Result<int32_t, int32_t>::MakeOk(static_cast<int32_t>(0)));
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(r.IsOk() ? r.Value() : 0);
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeStrictDistance() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    dota::Distance sum{0.0f};
+    for (int i = 0; i < 1024; ++i)
+      sum += dota::Distance{static_cast<float>(i) * 0.5f};
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(
+        sum.Clamp(dota::Distance{0.0f}, dota::Distance{1.0e9f}).units);
+  }
+  return FinishProbe(qp, a0);
+}
+
+AllocSample ProbeStrictDamage() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    dota::Damage best{0.0f};
+    for (int i = 0; i < 1024; ++i) {
+      const dota::Damage d{static_cast<float>(i) * 1.5f};
+      if (d > best)
+        best = d;
+    }
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(best.value);
+  }
+  return FinishProbe(qp, a0);
+}
+
 struct Scenario {
   const char *name = nullptr;
   uint64_t tasks = 0;
-  bool zero_alloc = true; // горячий путь: квота хоста обязана не расти
+  bool zero_alloc = true; // горячий путь fn: пик квоты и new/delete — 0
   Times (*bench)() = nullptr;
+  AllocSample (*probe)() = nullptr;
 };
 
 } // namespace
@@ -512,12 +802,30 @@ int main(int argc, char **argv) {
   std::wstring wpath;
   {
     const int n = MultiByteToWideChar(CP_UTF8, 0, host_dll, -1, nullptr, 0);
+    if (n <= 0) {
+      char msg[160]{};
+      std::snprintf(msg, sizeof(msg),
+                    "MultiByteToWideChar sizing failed (GetLastError=%lu)",
+                    static_cast<unsigned long>(GetLastError()));
+      Fail(msg);
+    }
     wpath.resize(static_cast<size_t>(n));
-    MultiByteToWideChar(CP_UTF8, 0, host_dll, -1, wpath.data(), n);
+    if (MultiByteToWideChar(CP_UTF8, 0, host_dll, -1, wpath.data(), n) <= 0) {
+      char msg[160]{};
+      std::snprintf(msg, sizeof(msg),
+                    "MultiByteToWideChar convert failed (GetLastError=%lu)",
+                    static_cast<unsigned long>(GetLastError()));
+      Fail(msg);
+    }
   }
   HMODULE mod = LoadLibraryW(wpath.c_str());
-  if (!mod)
-    Fail("LoadLibraryW(host-dll) failed");
+  if (!mod) {
+    char msg[160]{};
+    std::snprintf(msg, sizeof(msg),
+                  "LoadLibraryW(host-dll) failed (GetLastError=%lu)",
+                  static_cast<unsigned long>(GetLastError()));
+    Fail(msg);
+  }
 
   using GetApiFn = const dota::detail::CoreApiTable *(*)();
   auto get_api = reinterpret_cast<GetApiFn>(Bind(mod, "FentanylGetApiTable"));
@@ -529,16 +837,20 @@ int main(int argc, char **argv) {
   dota::detail::InitControlledRuntimes(g_api);
 
   const Scenario scenarios[] = {
-      {"unitstream_filter", 64, true, &BenchUnitStreamFilter},
-      {"unitstream_min", 64, true, &BenchUnitStreamMin},
-      {"vec_inline16", 16, true, &BenchVecInline},
-      {"vec_heap256", 256, false, &BenchVecHeap},
-      {"flatmap_lookup64", 64, false, &BenchFlatMapLookup},
-      {"strbuf_format8", 8, true, &BenchStrBuf},
-      {"coro_option_zip3", 1, true, &BenchCoroOption},
-      {"coro_result_map", 1, true, &BenchCoroResult},
-      {"strict_distance_sum", 1024, true, &BenchStrictDistance},
-      {"strict_damage_max", 1024, true, &BenchStrictDamage},
+      {"unitstream_filter", 64, true, &BenchUnitStreamFilter,
+       &ProbeUnitStreamFilter},
+      {"unitstream_min", 64, true, &BenchUnitStreamMin, &ProbeUnitStreamMin},
+      {"vec_inline16", 16, true, &BenchVecInline, &ProbeVecInline},
+      {"vec_heap256", 256, false, &BenchVecHeap, &ProbeVecHeap},
+      {"flatmap_lookup64", 64, false, &BenchFlatMapLookup,
+       &ProbeFlatMapLookup},
+      {"strbuf_format8", 8, true, &BenchStrBuf, &ProbeStrBuf},
+      {"coro_option_zip3", 1, true, &BenchCoroOption, &ProbeCoroOption},
+      {"coro_result_map", 1, true, &BenchCoroResult, &ProbeCoroResult},
+      {"strict_distance_sum", 1024, true, &BenchStrictDistance,
+       &ProbeStrictDistance},
+      {"strict_damage_max", 1024, true, &BenchStrictDamage,
+       &ProbeStrictDamage},
   };
 
   std::printf("%-20s %10s %12s %12s %8s %14s\n", "scenario", "tasks",
@@ -550,18 +862,17 @@ int main(int argc, char **argv) {
   };
   Row rows[sizeof(scenarios) / sizeof(scenarios[0])]{};
   for (size_t s = 0; s < sizeof(scenarios) / sizeof(scenarios[0]); ++s) {
-    const size_t q0 = QuotaUsed();
-    const uint64_t a0 = g_alloc_count.load(std::memory_order_relaxed);
     const Times t = scenarios[s].bench();
-    const size_t q1 = QuotaUsed();
-    const uint64_t a1 = g_alloc_count.load(std::memory_order_relaxed);
+    // Проба — одна fn-партия: делитель точный (tasks партии), транзиенты
+    // видны через пик при живых объектах, raw-вариант не входит.
+    const AllocSample al = scenarios[s].probe();
     rows[s].t = t;
     rows[s].quota_per_op =
-        static_cast<double>(q1 >= q0 ? q1 - q0 : 0) /
-        static_cast<double>(scenarios[s].tasks);
+        static_cast<double>(al.quota_peak_bytes) /
+        static_cast<double>(scenarios[s].tasks ? scenarios[s].tasks : 1);
     rows[s].newdelete_per_op =
-        static_cast<double>(a1 >= a0 ? a1 - a0 : 0) /
-        static_cast<double>(scenarios[s].tasks);
+        static_cast<double>(al.newdelete_count) /
+        static_cast<double>(scenarios[s].tasks ? scenarios[s].tasks : 1);
     std::printf("%-20s %10llu %12.1f %12.1f %8.2f %14.2f\n",
                 scenarios[s].name, (unsigned long long)scenarios[s].tasks,
                 t.fn_ns, t.raw_ns,
@@ -593,8 +904,14 @@ int main(int argc, char **argv) {
   }
 
   FILE *f = nullptr;
-  if (fopen_s(&f, out_path, "w") != 0 || !f)
-    Fail("cannot open --out for writing");
+  const errno_t open_err = fopen_s(&f, out_path, "w");
+  if (open_err != 0 || !f) {
+    char msg[300]{};
+    std::snprintf(msg, sizeof(msg),
+                  "cannot open --out '%s' for writing (errno=%d)", out_path,
+                  static_cast<int>(open_err));
+    Fail(msg);
+  }
   std::fprintf(f, "{\n  \"schema\": 1,\n  \"status\": \"current\",\n");
   std::fprintf(f, "  \"provenance\": {\n");
   std::fprintf(f, "    \"cores\": %lu,\n", (unsigned long)si.dwNumberOfProcessors);
@@ -626,5 +943,6 @@ int main(int argc, char **argv) {
   std::fprintf(f, "  \"sink\": %llu\n}\n", (unsigned long long)g_sink);
   std::fclose(f);
   std::printf("wrote %s\n", out_path);
+  FreeLibrary(mod);
   return 0;
 }

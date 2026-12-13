@@ -65,10 +65,14 @@ def main():
                   f"{cur['fn_ns']:.1f} vs baseline {base['fn_ns']:.1f} "
                   f"(+{delta:.1f}% > +{threshold:.0f}%)")
             warnings += 1
-        if cur.get("zero_alloc") and cur.get("quota_bytes_per_op", 0) > 0:
-            print(f"::warning::sdk_bench allocs on hot path '{name}': "
-                  f"quota {cur['quota_bytes_per_op']:.3f} B/op (want 0)")
-            warnings += 1
+        if cur.get("zero_alloc"):
+            quota = cur.get("quota_bytes_per_op", 0)
+            newdelete = cur.get("newdelete_per_op", 0)
+            if quota > 0 or newdelete > 0:
+                print(f"::warning::sdk_bench allocs on hot path '{name}': "
+                      f"quota {quota:.3f} B/op, "
+                      f"newdelete {newdelete:.3f} allocs/op (want 0)")
+                warnings += 1
     base_obj = (baseline.get("obj") or {}).get("bytes", 0)
     cur_obj = (current.get("obj") or {}).get("bytes", 0)
     if base_obj and cur_obj:
