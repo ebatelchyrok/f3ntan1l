@@ -24,6 +24,7 @@
 // возвращают fn::Option: нет данных — пусто, а не сноска.
 
 #include "dota/detail/abi_autogen.hpp"
+#include "dota/schema_proxy.hpp"
 #include "dota/types.hpp"
 #include "fn/option.hpp"
 
@@ -299,7 +300,6 @@ inline fn::Option<float> NpcMaxMana(Handle h) noexcept {
     return {};
   return fn::Option<float>{detail::g_Api->NPC_GetMaxMana(h)};
 }
-}
 
 // ---- состояние способностей 1:1 (те же вербы, что у CAbility) ----
 
@@ -375,7 +375,6 @@ inline fn::Option<float> HullRadius(Handle h) noexcept {
   if (!detail::g_Api || !detail::g_Api->NPC_GetHullRadius)
     return {};
   return fn::Option<float>{detail::g_Api->NPC_GetHullRadius(h)};
-}
 }
 
 inline Vec3 PredictPos(Handle h, float ahead_sec,
