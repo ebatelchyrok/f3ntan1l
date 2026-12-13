@@ -17,8 +17,9 @@
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/query.hpp"
 #include "dota/snapshot.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/algo.hpp"
 #include "fn/exec.hpp"
+#include "fn/option.hpp"
 #include "fn/parallel.hpp"
 #include "fn/vec.hpp"
 
@@ -341,7 +342,7 @@ public:
         for (size_t i = 0; i < items_.size(); ++i) {
             if (!pred_(items_[i]))
                 continue;
-            const float s = static_cast<float>(score_fn(items_[i]));
+            const float s = detail_query::ScoreOf(score_fn(items_[i]));
             if (!(s == s))
                 continue;
             if (!best.HasValue() || s < best_s) {
@@ -361,7 +362,7 @@ public:
         for (size_t i = 0; i < items_.size(); ++i) {
             if (!pred_(items_[i]))
                 continue;
-            const float s = static_cast<float>(score_fn(items_[i]));
+            const float s = detail_query::ScoreOf(score_fn(items_[i]));
             if (!(s == s))
                 continue;
             if (!best.HasValue() || s > best_s) {

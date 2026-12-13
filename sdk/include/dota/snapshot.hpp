@@ -13,7 +13,7 @@
 
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/types.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
 #include "fn/parallel.hpp"
 
 #include <atomic>
@@ -35,6 +35,8 @@ inline std::atomic<int>& ActiveSnapshots() noexcept {
 }
 
 } // namespace detail_snapshot
+
+struct SnapshotView;
 
 namespace World {
 inline SnapshotView Snapshot() noexcept;

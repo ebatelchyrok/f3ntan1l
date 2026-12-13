@@ -94,11 +94,102 @@ build-plugins:
 build-tests:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck build -j 8 //tests/... --show-output
 
+# SAM-129: hot reload одного плагина. Сборка одного .obj с кэшем sccache +
+# копия на watch-путь (файл, который хост загрузил: его опрашивает
+# PollHotReload каждый тик) + явная команда хосту FentanylReloadPlugin(path);
+# цель — правка → новое поведение < 1 с, конфиг и состояние на месте —
+# проверяется владельцем в живой игре, см. [owner-check] в SAM-129).
+# Пример: just reload sam68_stacker C:/fentanyl/live/sam68_stacker.obj
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+reload name dest="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    if (-not (Test-Path "plugins/{{name}}.cpp")) { Write-Error "нет plugins/{{name}}.cpp"; exit 1 }
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $lines = & $buck build -j 8 "//plugins:{{name}}_obj" --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $obj = $null
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') { $obj = $Matches[2].Trim('"') }
+    }
+    if (-not $obj) { Write-Error "buck не отдал путь //plugins:{{name}}_obj"; exit 1 }
+    $obj = (Resolve-Path $obj).Path
+    if ("{{dest}}" -ne "") {
+        Copy-Item $obj "{{dest}}" -Force
+        Write-Output "reload {{name}}: copied -> {{dest}} (PollHotReload подхватит на следующем тике; сразу: FentanylReloadPlugin('{{dest}}'))"
+    } else {
+        Write-Output "reload {{name}}: built $obj (без dest: скопируйте на watch-путь плагина — файл, загруженный хостом)"
+    }
+    $sw.Stop()
+    $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    Write-Output "reload {{name}}: done ${sec} s (цель < 1 с — живая проверка за владельцем)"
+
 # Host-only hooking smoke tests (in-process only, no game, no RVA).
 # Duties split: safetyhook owns inline + mid-function hooks, PolyHook owns
 # VMT + IAT hooks; hardhooks_smoke_test proves McDota's HardHooks pattern
 # (libhat pattern -> address -> safetyhook install/toggle/RAII) on the
 # adopted stack. Runs all four smoke binaries; every one must print PASS.
+# SAM-111: бенчмарк-харнесс пула — таблица в консоль + bench/pool_baseline.json.
+# Полный прогон (~1-2 мин): just bench-pool; дымовой: just bench-pool --quick.
+# JSON проверяется парсингом обратно (невалидный файл = красный рецепт).
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-pool *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:pool_bench --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:pool_bench') --host-dll (Output '//host:fentanyl_host') `
+        --out bench/pool_baseline.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/pool_baseline.json -Raw | ConvertFrom-Json
+    if (-not $json.scenarios) { Write-Error "bench/pool_baseline.json без scenarios"; exit 1 }
+    Write-Host "ok bench-pool: JSON валиден" -ForegroundColor Green
+    exit 0
+
+# SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
+# Дымовой: just stress-pool --rounds 5.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+stress-pool *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:pool_stress --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    & (Output '//tests:pool_stress') --host-dll (Output '//host:fentanyl_host') {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok stress-pool" -ForegroundColor Green
+    exit 0
+
 hooks-smoke:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:safetyhook_smoke_test
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:polyhook_smoke_test
@@ -222,6 +313,10 @@ test:
 verify:
     $ErrorActionPreference = 'Stop'
     python .agents/skills/fentanyl-sdk-engineering/scripts/verify_sdk_production.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just fn-budget-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just reflect-tie-check
     exit $LASTEXITCODE
 
 
@@ -242,8 +337,14 @@ clean:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-build:
     $ErrorActionPreference = 'Stop'
-    cargo build --locked --offline --manifest-path tools/codegen-rs/Cargo.toml
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # Cargo discovers .cargo/config.toml from the working directory, not from
+    # --manifest-path: run inside the crate so the committed vendor tree
+    # (tools/codegen-rs/.cargo/config.toml -> vendor/) applies to --offline.
+    Push-Location tools/codegen-rs
+    cargo build --locked --offline
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { exit $code }
     Write-Host "ok codegen-rs build" -ForegroundColor Green
     exit 0
 
@@ -252,10 +353,13 @@ codegen-rs-build:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 codegen-rs-test:
     $ErrorActionPreference = 'Stop'
-    cargo fmt --manifest-path tools/codegen-rs/Cargo.toml --check
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    cargo test --locked --offline --manifest-path tools/codegen-rs/Cargo.toml
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Push-Location tools/codegen-rs
+    cargo fmt --check
+    if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }
+    cargo test --locked --offline
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { exit $code }
     Write-Host "ok codegen-rs tests" -ForegroundColor Green
     exit 0
 
@@ -269,7 +373,7 @@ cue-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $tmp = Join-Path $env:TEMP 'cue-check'
     New-Item -ItemType Directory -Force $tmp | Out-Null
-    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR')) {
+    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR','modifierStates','abilityModifiers')) {
         cue export ./tools/codegen-cue -e $e --out json -f -o (Join-Path $tmp ($e + '.json'))
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
@@ -294,7 +398,9 @@ codegen-rs-parity:
     Write-Host "==> rust render" -ForegroundColor Cyan
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --ir $irJson --out $scanOut --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --ir $irJson --out $scanOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($scanOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/entity_scan_families.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'parity FAIL: Rust render differs from committed header'; exit 1 }
@@ -329,9 +435,13 @@ codegen-rs-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gameir-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just schema-views-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just verb-coverage-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gc-messages-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gen-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok codegen-rs-check (cue + build + tests + parity + percent-parity + gen-config + no-handwritten + frozen + gameir + verbs + gcmsg)" -ForegroundColor Green
     exit 0
@@ -368,7 +478,9 @@ gen-config name:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --emit script-config --ir $irJson --script '{{name}}' --out 'sdk/include/dota/generated/{{name}}_config.gen.hpp' --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --emit script-config --ir $irJson --script '{{name}}' --out 'sdk/include/dota/generated/{{name}}_config.gen.hpp' --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok gen-config {{name}} installed" -ForegroundColor Green
     exit 0
@@ -389,7 +501,9 @@ gen-config-verify name="easy":
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
-    & $exe --emit script-config --ir $irJson --script '{{name}}' --out $rsOut --strict
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    & $exe @bannerArgs --emit script-config --ir $irJson --script '{{name}}' --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/{{name}}_config.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'gen-config-verify FAIL: Rust render differs from committed header'; exit 1 }
@@ -505,51 +619,156 @@ vscript-coverage-check:
     Write-Host ("ok vscript coverage: {0} facade rows implemented" -f $fac.Count) -ForegroundColor Green
     exit 0
 
-# fn:: granularity budgets (SAM-39, SDK-DESIGN-RU.md ch. 5.3): tier source
-# totals must not grow, and conformant headers may only include the same or
-# a lower tier (foundation crt/mem always allowed). Pinned 2026-12-04;
-# design end-state targets are T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB
-# (after str slimming, variant relocation, consumer migration). Grandfathered
-# umbrellas (core_stl.hpp facade, ext.hpp, str.hpp and other legacy
-# facade-consumers) are exempt by name until migrated.
+# fn:: granularity budgets (SAM-39/SAM-61, SDK-DESIGN-RU.md ch. 5.3): tier
+# source totals must not grow, and every tiered header may only include the
+# same or a lower tier (foundation crt/mem always allowed), proven over the
+# TRANSITIVE closure: including a header must not pull more than its tier,
+# directly or indirectly. SAM-61 removed all exemptions: no tiered header
+# includes an umbrella. $all intentionally pins the TOTAL
+# fn/ source size (every fn/*.hpp: tiered plus untiered variant.hpp and
+# temporal.hpp, T2 exec family included) as an anti-growth
+# pin, not a tier budget — "variant вне тирового учёта" (docs/fn_runtime.md
+# §2) covers the T0/T1 sums (tiered-only); the transitive tier-closure check
+# exempts the untiered variant edge (sole tiered includer: fn/exec.hpp).
+# Umbrella edges are banned repo-wide: no sdk header may include
+# fn/core_stl.hpp, nx/core_stl.hpp or fn/ext.hpp (deleted in SAM-61);
+# dota/omni.hpp lists the full granular surface explicitly.
+# Direct <cmath>/<cstdio>/<algorithm>/<random>/<iostream> in fn/ headers is
+# banned (round 2): scalar math via fn/math.hpp, strings via fn/strbuf.hpp,
+# algorithms via fn/algo.hpp; the fn T2 dota/ edge stays abi_autogen.hpp
+# (Jobs ABI) + units.hpp (Duration timeouts), enforced by the T2 dota/ edge
+# check below (exact per-header allowlist, not just a prefix).
+# Pins (ratchet, EXACT measured, no slack — re-pin from CI output if red):
+# T0 = 72024, T1 = 177018, all = 659465 (measured on the merged tree:
+# umbrella deletion + atomic LoadCrt (SAM-61) plus CrtApi Log/Crash verbs
+# and the PanicReport seam (SAM-85), CRT-free math.hpp and persist.hpp
+# (SAM-86), reflect.hpp (SAM-113, counted in T1/all); SAM-119 observability
+# merge (+25067 to all vs the pre-merge pins) re-pinned to fact; SAM-118
+# frame_arena.hpp (counted in T1/all); SAM-122 pool-aware sync (+34096 to
+# all vs the pre-merge pins: sync.hpp Mutex/AtomicCell/Once + untiered
+# sync_send.hpp Channel/Event/Latch; T0/T1 drift at HEAD also re-pinned;
+# review (+6388 to all: TryCallOnce/docs) re-pinned to fact);
+# exec split into exec_core/exec_sched/exec_algo with a thin
+# exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
+# and co_await, auto-included by the full headers). T0 is the LEAN path:
+# the sum counts option_core/result_core instead of the full headers, per
+# the owner decision on SAM-103 (full-API cost stays under the `all` pin).
+# Design end-state
+# targets T0 <= 25KB, T0+T1 <= 70KB, all <= 120KB are NOT met and stay
+# tracked as follow-up in docs/fn_runtime.md §2/§6 (SAM-103 did the exec
+# split and Option/Result slimming; remaining: str/Variant/temporal move
+# and the exec-in-fn/ decision). Conscious
+# acceptance (owner reviews 2026-12-06/10, PR #13): exact ratchet pins forbid
+# further growth; design-target pins now would fail against measured facts.
+# The check prints actuals: re-pin exact numbers from CI output if red.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 92112
-    $t1max = 108851
-    $allmax = 296022
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch')
-    $t2 = @('exec','parallel','task')
+    $t0max = 72024
+    $t1max = 177018
+    $allmax = 659465
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
+    $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')
+    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
     foreach ($h in $t2) { $tier[$h] = 2 }
     $tier['crt'] = -1; $tier['mem'] = -1
-    $exempt = @('core_stl','ext','str','fixed','algo','rand','parallel','task','scratch','bitset')
     $s0 = 0; $s1 = 0
-    foreach ($h in ($t0 + $t1)) {
+    foreach ($h in $t0lean) { $s0 += (Get-Item "sdk/include/fn/$h.hpp").Length }
+    $deps = @{}
+    foreach ($h in ($t0 + $t1 + $t2)) {
+        $deps[$h] = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique)
+    }
+    foreach ($h in ($t0 + $t1 + $t2)) {
         $f = "sdk/include/fn/$h.hpp"
         if (-not (Test-Path $f)) { Write-Error "fn-budget-check FAIL: missing sdk/include/fn/$h.hpp"; exit 1 }
         $s = (Get-Item $f).Length
-        if ($tier[$h] -le 0) { $s0 += $s } else { $s1 += $s }
-        $coreStl = Select-String -Path $f -Pattern '#include "fn/(core_stl|ext)\.hpp"' | Select-Object -First 1
-        if ($coreStl -and $exempt -notcontains $h) { Write-Error "fn-budget-check FAIL: conformant $h.hpp must not include the facade ($($coreStl.Line.Trim()))"; exit 1 }
-        $inc = Select-String -Path $f -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique
-        foreach ($d in $inc) {
-            if ($d -eq 'core_stl' -or $d -eq 'ext') { continue }
-            if ($exempt -contains $h) { continue }
-            if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: $h.hpp includes untiered fn/$d.hpp"; exit 1 }
-            if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp includes higher-tier fn/$d.hpp"; exit 1 }
+        if ($tier[$h] -eq 1) { $s1 += $s } # T0 sums $t0lean only (lean path, see above)
+        $umbrella = Select-String -Path $f -Pattern '#include "fn/(core_stl|ext)\.hpp"' | Select-Object -First 1
+        if ($umbrella) { Write-Error "fn-budget-check FAIL: tiered $h.hpp must not include an umbrella ($($umbrella.Line.Trim()))"; exit 1 }
+        $sysBad = Select-String -Path $f -Pattern '#include <(cmath|cstdio|algorithm|random|iostream)>' | Select-Object -First 1
+        if ($sysBad) { Write-Error "fn-budget-check FAIL: tiered $h.hpp must not include <$($sysBad.Matches.Groups[1].Value)> directly (use fn/math.hpp, fn/strbuf.hpp, fn/algo.hpp)"; exit 1 }
+        $seen = @{}
+        $queue = [System.Collections.Generic.List[string]]::new()
+        $queue.Add($h)
+        $qi = 0
+        while ($qi -lt $queue.Count) {
+            $cur = $queue[$qi]; $qi++
+            if ($seen.ContainsKey($cur)) { continue }
+            $seen[$cur] = $true
+            if ($deps.ContainsKey($cur)) {
+                foreach ($d in $deps[$cur]) { if (-not $seen.ContainsKey($d)) { $queue.Add($d) } }
+            }
         }
+        $seen.Remove($h)
+        foreach ($d in $seen.Keys) {
+            if ($d -eq 'variant') { continue }
+            if (-not $tier.ContainsKey($d)) { Write-Error "fn-budget-check FAIL: $h.hpp pulls untiered fn/$d.hpp transitively"; exit 1 }
+            if ($tier[$d] -gt $tier[$h]) { Write-Error "fn-budget-check FAIL: tier $($tier[$h]) file $h.hpp pulls higher-tier fn/$d.hpp transitively"; exit 1 }
+        }
+    }
+    $deletedUmbrellas = @('sdk/include/fn/core_stl.hpp', 'sdk/include/nx/core_stl.hpp', 'sdk/include/fn/ext.hpp')
+    foreach ($t in $deletedUmbrellas) {
+        if (Test-Path $t) { Write-Error "fn-budget-check FAIL: deleted umbrella $t resurrected"; exit 1 }
+    }
+    $umbrellaUsers = @(Get-ChildItem sdk/include -Filter *.hpp -Recurse | Select-String -Pattern '#include\s+"(fn|nx)/core_stl\.hpp"')
+    if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
+    $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
+    if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
+    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @() }
+    foreach ($h in $t2) {
+        $got = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "(dota/[^"]+)"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique | Sort-Object)
+        $want = @($t2dota[$h] | Sort-Object)
+        if (Compare-Object $got $want) { Write-Error ("fn-budget-check FAIL: T2 $h.hpp dota/ edge must stay [" + ($want -join ', ') + "] (got [" + ($got -join ', ') + "])"); exit 1 }
     }
     $all = (Get-ChildItem sdk/include/fn/*.hpp | Measure-Object Length -Sum).Sum
     Write-Host ("fn tiers: T0={0} (max {1}), T1={2} (max {3}), all={4} (max {5})" -f $s0, $t0max, $s1, $t1max, $all, $allmax)
     if ($s0 -gt $t0max) { Write-Error 'fn-budget-check FAIL: T0 source total grew'; exit 1 }
     if ($s1 -gt $t1max) { Write-Error 'fn-budget-check FAIL: T1 source total grew'; exit 1 }
     if ($all -gt $allmax) { Write-Error 'fn-budget-check FAIL: fn/ source total grew'; exit 1 }
-    Write-Host "ok fn budgets hold (T0+T1 tiers, include graph acyclic by tier)" -ForegroundColor Green
+    Write-Host "ok fn budgets hold (all tiers, include graph acyclic by tier)" -ForegroundColor Green
+    exit 0
+
+# Second metric (SAM-103 task p.1, owner item 6): preprocessed bytes of one TU
+# that includes ONLY the lean T0 headers ($t0lean above). Recipe: clang -E
+# where available, else cl /P; comments are stripped by the tool itself
+# (no -C/-CC, no /C), blank lines excluded from the count. Target T0 <= 25 KB
+# (25600 B) is an [owner-check] number, not a blocker: the recipe always
+# reports and exits 0; CI pins it once the toolchain lands there.
+# just fn-budget-preprocess
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fn-budget-preprocess:
+    $ErrorActionPreference = 'Stop'
+    $lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
+    $dir = Join-Path ([IO.Path]::GetTempPath()) 'fn_t0_tu'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $tu = Join-Path $dir 'fn_t0_tu.cpp'
+    (($lean | ForEach-Object { '#include "fn/' + $_ + '.hpp"' }) -join "`r`n") | Set-Content -Path $tu -Encoding ascii
+    $clang = Get-Command 'clang++' -ErrorAction SilentlyContinue
+    $cl = Get-Command 'cl' -ErrorAction SilentlyContinue
+    if ($clang) {
+        $out = Join-Path $dir 'fn_t0_tu.ii'
+        & $clang.Source -E -std=c++20 -I sdk/include $tu -o $out
+        if ($LASTEXITCODE -ne 0) { Write-Error 'fn-budget-preprocess FAIL: clang -E failed'; exit 1 }
+    } elseif ($cl) {
+        $out = Join-Path $dir 'fn_t0_tu.i'
+        $inc = (Resolve-Path 'sdk/include').Path
+        Push-Location $dir
+        & $cl.Source /P /std:clatest /I $inc (Split-Path $tu -Leaf) | Out-Null
+        Pop-Location
+        if ($LASTEXITCODE -ne 0) { Write-Error 'fn-budget-preprocess FAIL: cl /P failed'; exit 1 }
+    } else {
+        Write-Host 'fn-budget-preprocess SKIP: no clang++/cl on PATH [owner-check]'
+        exit 0
+    }
+    $n = ((Get-Content $out | Where-Object { $_.Trim() -ne '' }) -join "`n").Length
+    $target = 25600
+    $tag = if ($n -le $target) { 'PASS' } else { 'OVER [owner-check]' }
+    Write-Host ("preprocessed T0: {0} B (target <= {1} B) {2}" -f $n, $target, $tag)
     exit 0
 
 
@@ -572,9 +791,11 @@ orders-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
     if (Test-Path $rsOut) { Remove-Item $rsOut -Recurse -Force }
-    & $exe --emit orders --out-dir $rsOut --orders $ordersJson --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --strict
+    & $exe @bannerArgs --emit orders --out-dir $rsOut --orders $ordersJson --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $cmDir = 'sdk/include/dota/generated'
     foreach ($f in @('orders.gen.hpp','orders_issue.gen.hpp')) {
@@ -603,8 +824,10 @@ convars-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
-    & $exe --emit convars --convars $convarsJson --out $rsOut --strict
+    & $exe @bannerArgs --emit convars --convars $convarsJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/convars.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'convars-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -631,8 +854,10 @@ concommands-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     Write-Host "==> rust render" -ForegroundColor Cyan
-    & $exe --emit concommands --concommands $concommandsJson --out $rsOut --strict
+    & $exe @bannerArgs --emit concommands --concommands $concommandsJson --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/concommands.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'concommands-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -668,8 +893,10 @@ special-kinds-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
-    & $exe --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --prev-kinds $prev --out $prev --check --strict
+    & $exe @bannerArgs --emit special-kinds --canonical $canonJson --wrapper-zip 'third_party/wrapper-master.zip' --vpk-dir $vpk --canonical-kinds $kindsJson --out $prev --check --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok special kinds match committed header' -ForegroundColor Green
     exit 0
@@ -691,8 +918,10 @@ ability-specials-check:
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_ability_specials.gen.hpp'
-    & $exe --emit ability-specials --vpk-dir $vpk --out $rsOut --strict
+    & $exe @bannerArgs --emit ability-specials --vpk-dir $vpk --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/ability_specials.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'ability-specials-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -716,8 +945,10 @@ protobuf-check:
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_protobuf_fields.gen.hpp'
-    & $exe --emit protobuf --dump-dir $dump --out $rsOut --strict
+    & $exe @bannerArgs --emit protobuf --dump-dir $dump --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_fields.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'protobuf-check FAIL: Rust render differs from committed header'; exit 1 }
@@ -743,12 +974,45 @@ gc-messages-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $rsOut = Join-Path $tmp 'rs_protobuf_messages.gen.hpp'
-    & $exe --emit gc-messages --gc-messages $rosterJson --protobuf-fields 'sdk/include/dota/generated/protobuf_fields.gen.hpp' --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --out $rsOut --strict
+    & $exe @bannerArgs --emit gc-messages --gc-messages $rosterJson --protobuf-fields 'sdk/include/dota/generated/protobuf_fields.gen.hpp' --schema-enums 'sdk/include/dota/generated/schema_enums_server.gen.hpp' --out $rsOut --strict
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/protobuf_messages.gen.hpp')
     if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'gc-messages-check FAIL: Rust render differs from committed header'; exit 1 }
     Write-Host 'ok gc messages match committed header' -ForegroundColor Green
+    exit 0
+
+# Schema views gate (SAM-93): Rust render must match the committed header.
+# The roster (tools/codegen-cue/canonical_schema_views.cue) pins view structs
+# (class + module + fields); C++ types come from classTables.schemaTypes.
+# Hermetic: only CUE exports + the committed header, no game data.
+# just schema-views-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+schema-views-check:
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tmp = Join-Path $env:TEMP 'schema-views-check'
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $rosterJson = Join-Path $tmp 'schema_views.json'
+    cue export ./tools/codegen-cue -e schemaViews --out json -f -o $rosterJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tablesJson = Join-Path $tmp 'class_tables.json'
+    cue export ./tools/codegen-cue -e classTables --out json -f -o $tablesJson
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $exe = 'tools/codegen-rs/target/debug/codegen-rs'
+    if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
+    $rsOut = Join-Path $tmp 'rs_schema_views.gen.hpp'
+    & $exe @bannerArgs --emit schema-views --schema-views $rosterJson --class-tables $tablesJson --out $rsOut --strict
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $a = [IO.File]::ReadAllText($rsOut); $b = [IO.File]::ReadAllText('sdk/include/dota/generated/schema_views.gen.hpp')
+    if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { Write-Error 'schema-views-check FAIL: Rust render differs from committed header'; exit 1 }
+    Write-Host 'ok schema views match committed header' -ForegroundColor Green
     exit 0
 
 # Percent-parity gate, hermetic (SAM-62 P8/R1, round-2 review). The full
@@ -759,7 +1023,7 @@ gc-messages-check:
 # (`foo_percent_2` classifies as float, the gate demanded Percent: false
 # red). This version does not guess names at all: it runs the generator
 # itself (codegen-rs --emit special-kinds) on the hermetic corpus (canonical
-# + wrapper-if-present + pins + the committed prev table, no live VPK) and
+# + wrapper-if-present + pins (hermetic: empty game-facts oracle) and
 # requires every emitted row to exist byte-equal in the committed header.
 # Equivalent to the generator by construction. Also prints the kind
 # distribution (untagged Float share = R8 acceptance input, measured here in
@@ -782,11 +1046,13 @@ special-kinds-percent-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $exe = 'tools/codegen-rs/target/debug/codegen-rs'
     if ($IsWindows) { $exe += '.exe' }
+    . ./tools/codegen-gen.ps1
+    $bannerArgs = Get-CodegenBannerArgs
     $prev = 'sdk/include/dota/generated/special_kinds.gen.hpp'
     $rsOut = Join-Path $tmp 'rs_special_kinds.gen.hpp'
-    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson, '--prev-kinds', $prev, '--out', $rsOut, '--strict')
+    $emitArgs = @('--emit', 'special-kinds', '--canonical', $canonJson, '--canonical-kinds', $kindsJson,  '--out', $rsOut, '--strict')
     if (Test-Path 'third_party/wrapper-master.zip') { $emitArgs += @('--wrapper-zip', 'third_party/wrapper-master.zip') }
-    & $exe @emitArgs
+    & $exe @bannerArgs @emitArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     function Rows($file) {
         $rows = @{}
@@ -894,7 +1160,7 @@ gameir-check:
     cue export ./tools/codegen-cue -e gameIR --out json -f -o $gir
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $ir = Get-Content $gir -Raw | ConvertFrom-Json -Depth 64 -AsHashtable
-    if ($ir['version'] -ne 1) { Write-Error ('gameir-check FAIL: gameIR version={0}, want 1' -f $ir['version']); exit 1 }
+    if ($ir['version'] -ne 2) { Write-Error ('gameir-check FAIL: gameIR version={0}, want 2' -f $ir['version']); exit 1 }
     foreach ($s in @('schema', 'kv', 'events', 'protobuf', 'patterns')) {
         if (-not $ir['sources'].ContainsKey($s)) { Write-Error ("gameir-check FAIL: gameIR.sources missing '{0}'" -f $s); exit 1 }
         foreach ($f in @('kind', 'origin', 'ref', 'note')) {
@@ -908,11 +1174,11 @@ gameir-check:
         return 1
     }
     $tables = $ir['tables']
-    foreach ($t in @('orders', 'convars', 'concommands', 'specialKeys', 'specialKindTables', 'routing', 'manifests')) {
+    foreach ($t in @('orders', 'convars', 'concommands', 'heroes', 'abilities', 'items', 'buffs', 'specialKeys', 'specialKindTables', 'routing', 'manifests')) {
         if (-not $tables.ContainsKey($t)) { Write-Error ("gameir-check FAIL: gameIR.tables missing '{0}'" -f $t); exit 1 }
         if ((Size $tables[$t]) -eq 0) { Write-Error ("gameir-check FAIL: gameIR.tables.{0} is empty" -f $t); exit 1 }
     }
-    Write-Host "ok gameIR v1: 5 sources pinned, 7 tables non-empty" -ForegroundColor Green
+    Write-Host "ok gameIR v2: 5 sources pinned, 11 tables non-empty" -ForegroundColor Green
     exit 0
 
 # No-handwritten-entities gate (SDK-DESIGN-RU §2.4): сгенерированные заголовки
@@ -933,7 +1199,7 @@ no-handwritten-check:
     # 1. Маркер: каждый .gen.hpp — машинный вывод.
     $gen = @(Get-ChildItem 'sdk/include/dota/generated' -Filter '*.gen.hpp' -Recurse)
     if ($gen.Count -eq 0) { Write-Error 'no-handwritten-check FAIL: no generated headers found'; exit 1 }
-    $unmarked = @($gen | Where-Object { -not (Select-String -Path $_.FullName -Pattern 'Auto-generated|Generated by|DO NOT EDIT' -Quiet) })
+    $unmarked = @($gen | Where-Object { -not (Select-String -Path $_.FullName -Pattern 'Auto-generated|Generated by|DO NOT EDIT|Сгенерировано' -Quiet) })
     if ($unmarked.Count -gt 0) { Write-Error ('no-handwritten-check FAIL: generated headers without machine-output marker: ' + (($unmarked | ForEach-Object { $_.Name }) -join ', ')); exit 1 }
     # 2. Составные IR-имена как строковые литералы вне generated/.
     $cueFiles = @('tools/codegen-cue/canonical_special_keys.cue', 'tools/codegen-cue/canonical_abilities.cue', 'tools/codegen-cue/canonical_heroes.cue', 'tools/codegen-cue/canonical_items.cue', 'tools/codegen-cue/canonical_buffs.cue')
@@ -1079,4 +1345,82 @@ refgate-check:
     python tools/refgate/refgate.py --negatives
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok refgate-check (gates green, negatives red)" -ForegroundColor Green
+    exit 0
+
+# ---- SAM-132/K0: unified generation pipeline ----
+# Full regen: hermetic families always, live families only with oracles
+# (FENTANYL_VPK_DIR / FENTANYL_DUMP_DIR), loud skip otherwise.
+# One banner for all headers is built in tools/codegen-gen.ps1
+# (IR hash of the committed CUE snapshot + build from EXPECTED_REVISION)
+# and passed as --ir-hash/--dota-build (codegen-rs requires them fail-closed).
+# just gen
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen:
+    $ErrorActionPreference = 'Stop'
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    . ./tools/codegen-gen.ps1
+    Invoke-CodegenHermeticGen -DestRoot 'sdk/include/dota/generated'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenLiveGen -DestRoot 'sdk/include/dota/generated'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenNatvisGen -DestNatvis 'sdk/fentanyl.natvis'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-CodegenReport -DestReport 'build/codegen-report.md'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $sw.Stop()
+    $n = @(Get-ChildItem 'sdk/include/dota/generated' -Recurse -File).Count + 1  # + sdk/fentanyl.natvis
+    Write-Host ('ok gen: {0} files in {1:N1}s, report: build/codegen-report.md (live families need oracles)' -f $n, $sw.Elapsed.TotalSeconds) -ForegroundColor Green
+    exit 0
+
+# Empty-diff gate: regen hermetic families to a temp dir and diff vs the tree;
+# diff -> nonzero exit + file list. A hand edit of any generated/*.hpp fails
+# and names the file. Runs on the committed IR snapshot (CUE export), no game
+# files; live parity stays with special-kinds/ability-specials/protobuf checks
+# (codegen-rs-check-full, where oracles exist). just gen-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-check:
+    $ErrorActionPreference = 'Stop'
+    just codegen-rs-build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    . ./tools/codegen-gen.ps1
+    $tmp = Join-Path $env:TEMP 'gen-check'
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+    $dst = Join-Path $tmp 'generated'
+    New-Item -ItemType Directory -Force $dst | Out-Null
+    Copy-Item 'sdk/include/dota/generated/schema_enums_server.gen.hpp' $dst
+    Copy-Item 'sdk/include/dota/generated/protobuf_fields.gen.hpp' $dst
+    Invoke-CodegenHermeticGen -DestRoot $dst
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $files = @('entity_scan_families.gen.hpp','easy_config.gen.hpp','convars.gen.hpp','concommands.gen.hpp','orders.gen.hpp','orders_issue.gen.hpp','schema_views.gen.hpp','protobuf_messages.gen.hpp')
+    $bad = @()
+    foreach ($f in $files) {
+        $a = [IO.File]::ReadAllText((Join-Path $dst $f)); $b = [IO.File]::ReadAllText((Join-Path 'sdk/include/dota/generated' $f))
+        if (($a -replace "`r`n","`n") -ne ($b -replace "`r`n","`n")) { $bad += @($f) }
+    }
+    if ($bad.Count -gt 0) {
+        Write-Error ('gen-check FAIL: files differ from regen, run just gen and commit: ' + ($bad -join ', '))
+        exit 1
+    }
+    $natTmp = Join-Path $tmp 'fentanyl.natvis'
+    Invoke-CodegenNatvisGen -DestNatvis $natTmp
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $na = [IO.File]::ReadAllText($natTmp); $nb = [IO.File]::ReadAllText('sdk/fentanyl.natvis')
+    if (($na -replace "`r`n","`n") -ne ($nb -replace "`r`n","`n")) {
+        Write-Error 'gen-check FAIL: sdk/fentanyl.natvis differs from regen, run just gen and commit'
+        exit 1
+    }
+    Write-Host 'ok gen-check: hermetic families match the tree' -ForegroundColor Green
+    exit 0
+
+# SAM-113: freshness gate for the generated Tie block in sdk/include/fn/reflect.hpp.
+# Fails when the committed block drifts from tools/gen_reflect_tie.py output.
+# just reflect-tie-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+reflect-tie-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/gen_reflect_tie.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0

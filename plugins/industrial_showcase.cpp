@@ -48,12 +48,12 @@ class IndustrialShowcase {
     }};
     rx::BakedCanvas canvas_{rx::BakedCanvas::Create("industrial_hud_badge", ShowcaseConfig::kCanvasSize)};
 
-    fn::StopSource      stop_{};
-    Task<void>          orbwalk_{};
     // Recorder annotation for the orbwalk decision: movement order plus the
     // instant Phase Boots trigger issued on the same tick.
-    static constexpr ResourceChannel kOrbwalkChannels =
-        ResourceChannel::Movement | ResourceChannel::InstantAction;
+    static constexpr Enum::ResourceChannel kOrbwalkChannels =
+        Enum::ResourceChannel::Movement | Enum::ResourceChannel::InstantAction;
+    fn::StopSource      stop_{};
+    Task<void>          orbwalk_{};
     GuardTelemetryService telemetry_{};
     GameTime              last_decision_gt_{0.0f};
     EngineTime            last_heartbeat_et_{0.0f};
@@ -88,8 +88,7 @@ class IndustrialShowcase {
             step.priority = Enum::OrderPriority::OrbwalkMove;
             (void)co_await orders::SubmitAsync(step);
             FlightRecorder::RecordDecision(
-                "orbwalk_step", me, move_goal,
-                static_cast<uint8_t>(kOrbwalkChannels),
+                "orbwalk_step", me, move_goal, static_cast<uint8_t>(kOrbwalkChannels),
                 static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));
             co_await WaitTicks{1};
         }
@@ -152,8 +151,7 @@ public:
         if ((now_g - last_decision_gt_).seconds >= ShowcaseConfig::kDecisionInterval.seconds) {
             last_decision_gt_ = now_g;
             FlightRecorder::RecordDecision(
-                "scan_tick", me, my_pos,
-                static_cast<uint8_t>(ResourceChannel::None),
+                "scan_tick", me, my_pos, 0,
                 static_cast<uint16_t>(Enum::OrderPriority::PanicInterrupt));
         }
     }

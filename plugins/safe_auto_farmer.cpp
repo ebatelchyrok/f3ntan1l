@@ -221,7 +221,7 @@ class SafeAutoFarmer {
         active_goal_     = dest;
         auto path        = nav::FindSafePath(me, dest);
         Vector step      = !path.empty() ? path.front() : dest;
-        me.MoveTo(step, prio);
+        me.MoveTo(step, orders::OrderOpts{.prio = prio});
         return true;
     }
 
@@ -304,9 +304,9 @@ class SafeAutoFarmer {
         if (enemy_kill) {
             phase_           = FarmPhase::LaneLastHit;
             has_active_goal_ = true;
-            active_goal_     = enemy_kill->Pos();
+            active_goal_     = enemy_kill->Pos().ValueOr(Vector{});
             if (action_limiter_.TryAcquire(Duration{order_throttle_.Get()})) {
-                me.AttackTarget(*enemy_kill, Enum::OrderPriority::ComboCast);
+                me.AttackTarget(*enemy_kill, orders::OrderOpts{.prio = Enum::OrderPriority::ComboCast});
                 ++session_stats_->lasthit_attempts;
                 ++session_stats_->orders_issued;
             }
@@ -325,9 +325,9 @@ class SafeAutoFarmer {
             if (ally_deny) {
                 phase_           = FarmPhase::LaneLastHit;
                 has_active_goal_ = true;
-                active_goal_     = ally_deny->Pos();
+                active_goal_     = ally_deny->Pos().ValueOr(Vector{});
                 if (action_limiter_.TryAcquire(Duration{order_throttle_.Get()})) {
-                    me.AttackTarget(*ally_deny, Enum::OrderPriority::StandardCast);
+                    me.AttackTarget(*ally_deny, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
                     ++session_stats_->lasthit_attempts;
                     ++session_stats_->orders_issued;
                 }
@@ -355,7 +355,7 @@ class SafeAutoFarmer {
             if (!has_other_creep) {
                 phase_           = FarmPhase::LaneLastHit;
                 has_active_goal_ = true;
-                active_goal_     = tower_prep->Pos();
+                active_goal_     = tower_prep->Pos().ValueOr(Vector{});
                 return true;
             }
         }
@@ -464,9 +464,9 @@ class SafeAutoFarmer {
 
         phase_ = target->IsNeutralCreep() ? FarmPhase::JungleClear : FarmPhase::LaneWaveClear;
         has_active_goal_ = true;
-        active_goal_     = target->Pos();
+        active_goal_     = target->Pos().ValueOr(Vector{});
         if (action_limiter_.TryAcquire(Duration{order_throttle_.Get()})) {
-            me.AttackTarget(*target, Enum::OrderPriority::StandardCast);
+            me.AttackTarget(*target, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
             ++session_stats_->orders_issued;
         }
         return true;

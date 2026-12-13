@@ -9,10 +9,51 @@ namespace dota::detail {
 // SAM-57: Jobs ABI v2 — новые вербы append-only (AGENTS.md §4: расширение
 // таблицы только с инкрементом версии).
 // Round-1: +Jobs_ParallelForEx (min_batch-подсказка п.5) → 0x0013.
-inline constexpr uint32_t kCurrentApiVersion = 0x0013'0000u;
+// SAM-87: +pin/pin-count (ABI-отпечаток из DOTA_SDK_API_TABLE) → 0x0014.
+// SAM-119: +Trace_ZoneBegin/Trace_ZoneEnd (зоны fn::Zone в трейс) → 0x0015.
+// SAM-121: +Jobs_LastRejectReason (причина отказа Spawn/LaneSubmit) → 0x0015.
+// SAM-129: +Reload_StashState/TakeState (перенос состояния при hot reload) →
+// 0x0016.
+// Merge SAM-119 + SAM-129: обе группы append-only (534 + 2 + 2 = 538) → 0x0017.
+inline constexpr uint32_t kCurrentApiVersion = 0x0017'0000u;
+
+// SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
+// каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
+// любое расширение — только через X-Macro (AGENTS.md п.4).
+#define DOTA_API_PIN_ENTRY(ret, name, args) dota::Hash(#ret "|" #name "|" #args),
+inline constexpr uint32_t kApiPinSeeds[] = {DOTA_SDK_API_TABLE(DOTA_API_PIN_ENTRY)};
+#undef DOTA_API_PIN_ENTRY
+constexpr uint32_t ApiPinCombine(const uint32_t *seeds, size_t n) {
+  uint32_t h = 2166136261u;
+  for (size_t i = 0; i < n; ++i) {
+    h ^= seeds[i];
+    h *= 16777619u;
+  }
+  return h;
+}
+inline constexpr uint32_t kApiPin =
+    ApiPinCombine(kApiPinSeeds, sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
+inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
+    sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
+// SAM-87: hex-пин закреплён литералом (== recomputed 0x18D941EA при 538
+// записях, merge SAM-119 (Trace_ZoneBegin/End, 0x2DC326E8 при 536) + SAM-129
+// (Reload_StashState/TakeState, 0x5E3A71A1 при 536); порядок — обе группы
+// в конце таблицы: сначала Trace, затем Reload); static_assert сравнивает
+// с литералом и ловит дрейф таблицы. При изменении таблицы обновить ОБА
+// литерала, kPinnedApiPin и версию (AGENTS.md п.4);
+// `just verify` печатает пересчитанный pin.
+inline constexpr uint32_t kPinnedApiPin = 0x18D941EAu;
+inline constexpr uint32_t kPinnedApiCount = 538u;
+static_assert(kApiPin == 0x18D941EAu,
+              "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
+              "kCurrentApiVersion (AGENTS.md p.4)");
+static_assert(kApiCount == 538u,
+              "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
+              "kCurrentApiVersion (AGENTS.md p.4)");
 
 struct CoreApiTable {
   uint32_t version = kCurrentApiVersion;
+  uint32_t pin = kApiPin;
 #define DOTA_GEN_API_FIELD(ret, name, args) ret(*name) args = nullptr;
   DOTA_SDK_API_TABLE(DOTA_GEN_API_FIELD)
 #undef DOTA_GEN_API_FIELD
@@ -145,32 +186,34 @@ inline void CoffFreeImpl(void *p, std::size_t sz, std::size_t al) noexcept {
   }
 }
 
+// Default new must honour __STDCPP_DEFAULT_NEW_ALIGNMENT__ (16 on x64);
+// MSVC max_align_t is 8, which broke cmpxchg16b members (fn::AtomicCell).
 inline void *operator new(std::size_t sz) {
-  return CoffAllocImpl(sz, alignof(std::max_align_t));
+  return CoffAllocImpl(sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void *operator new(std::size_t sz, std::align_val_t al) {
   return CoffAllocImpl(sz, static_cast<std::size_t>(al));
 }
 inline void *operator new[](std::size_t sz) {
-  return CoffAllocImpl(sz, alignof(std::max_align_t));
+  return CoffAllocImpl(sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void *operator new[](std::size_t sz, std::align_val_t al) {
   return CoffAllocImpl(sz, static_cast<std::size_t>(al));
 }
 inline void operator delete(void *p) noexcept {
-  CoffFreeImpl(p, 0, alignof(std::max_align_t));
+  CoffFreeImpl(p, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete(void *p, std::size_t sz) noexcept {
-  CoffFreeImpl(p, sz, alignof(std::max_align_t));
+  CoffFreeImpl(p, sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete(void *p, std::align_val_t al) noexcept {
   CoffFreeImpl(p, 0, static_cast<std::size_t>(al));
 }
 inline void operator delete[](void *p) noexcept {
-  CoffFreeImpl(p, 0, alignof(std::max_align_t));
+  CoffFreeImpl(p, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete[](void *p, std::size_t sz) noexcept {
-  CoffFreeImpl(p, sz, alignof(std::max_align_t));
+  CoffFreeImpl(p, sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete[](void *p, std::align_val_t al) noexcept {
   CoffFreeImpl(p, 0, static_cast<std::size_t>(al));

@@ -9,7 +9,7 @@
 // before older scratch allocations made after its watermark are used.
 
 #include "dota/detail/abi_autogen.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/result.hpp"
 
 #include <cstddef>
 #include <cstdint>

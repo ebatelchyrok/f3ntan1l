@@ -107,7 +107,7 @@ private:
     t_issue_ = script::Time();
     tick_ = 0;
     intercept_seen_ = false;
-    me.MoveTo(dest_, Enum::OrderPriority::Move);
+    me.MoveTo(dest_, orders::OrderOpts{.prio = Enum::OrderPriority::Move});
     pending_ = true;
     fn::StrBuf<128> msg;
     msg << "b2probe: fired MoveTo t=" << t_issue_;

@@ -1,12 +1,14 @@
 #pragma once
 
 #include "dota/async.hpp"
+#include "dota/config.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/events.hpp"
 #include "dota/monitors.hpp"
 #include "dota/net.hpp"
 #include "dota/prediction.hpp"
 #include "dota/services.hpp"
+#include "fn/strbuf.hpp"
 
 #include <initializer_list>
 #include <ranges>
@@ -107,6 +109,74 @@ inline uint64_t SubscribeTrackedHook(TopicId topic, EventCallback cb, void *ctx,
   return id;
 }
 
+// Quota-owned main-tick continuations (Tick::Spawn in dota/plugin.hpp).
+// Jobs_CancelByOwner evicts queued main-tick items WITHOUT invoking them,
+// so an op dropped from the queue would leak its quota block and skip the
+// Fn destructor. Every Spawn op registers here under the plugin owner token;
+// Thunk unregisters on the normal run path, the OnUnload path sweeps the
+// rest (destroy Fn + Crt_QuotaFree). Game-thread only, like the queue itself.
+struct SpawnSlot {
+  uint64_t owner = 0;
+  void *op = nullptr;
+  void (*destroy_free)(void *) noexcept = nullptr;
+};
+
+struct SpawnRegistry {
+  static constexpr size_t kMax = 32;
+  SpawnSlot slots[kMax]{};
+  size_t count = 0;
+};
+
+inline SpawnRegistry g_SpawnRegistry{};
+
+inline bool TrackSpawn(uint64_t owner, void *op,
+                       void (*destroy_free)(void *) noexcept) noexcept {
+  if (owner == 0ULL || op == nullptr || destroy_free == nullptr)
+    return false;
+  for (auto &s : g_SpawnRegistry.slots) {
+    if (s.op == nullptr) {
+      s.owner = owner;
+      s.op = op;
+      s.destroy_free = destroy_free;
+      ++g_SpawnRegistry.count;
+      return true;
+    }
+  }
+  return false;
+}
+
+inline void UntrackSpawn(void *op) noexcept {
+  if (op == nullptr)
+    return;
+  for (auto &s : g_SpawnRegistry.slots) {
+    if (s.op == op) {
+      s = SpawnSlot{};
+      if (g_SpawnRegistry.count > 0)
+        --g_SpawnRegistry.count;
+      return;
+    }
+  }
+}
+
+// Runs after Jobs_CancelByOwner in the OnUnload path: everything still
+// registered was evicted from the main-tick queue without running, so
+// destroy the Fn and return the quota block here instead of leaking it.
+inline void CancelOwnedSpawns(uint64_t owner) noexcept {
+  if (owner == 0ULL)
+    return;
+  for (auto &s : g_SpawnRegistry.slots) {
+    if (s.op != nullptr && s.owner == owner) {
+      void *op = s.op;
+      auto destroy_free = s.destroy_free;
+      s = SpawnSlot{};
+      if (g_SpawnRegistry.count > 0)
+        --g_SpawnRegistry.count;
+      if (destroy_free != nullptr)
+        destroy_free(op);
+    }
+  }
+}
+
 inline void CleanupPluginHooks() noexcept {
   for (size_t i = 0; i < g_PluginSubscriptions.hook_count; ++i) {
     const uint64_t id = g_PluginSubscriptions.hook_ids[i];
@@ -188,6 +258,11 @@ inline size_t PackMenuHashes(std::span<const IdT> ids,
   return n;
 }
 
+// Meta-kind indices for Menu_SetWidgetMeta (mirror the bridge verb arity;
+// new code uses these names instead of bare 2/3).
+inline constexpr uint8_t kMenuMetaDisabled = 2;
+inline constexpr uint8_t kMenuMetaVisible = 3;
+
 template <typename Derived> class MenuWidgetCommon {
 protected:
   uint64_t widget_id_ = 0;
@@ -213,13 +288,13 @@ public:
 
   void Disabled(bool state) noexcept {
     if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
-      g_Api->Menu_SetWidgetMeta(widget_id_, 2, {}, state);
+      g_Api->Menu_SetWidgetMeta(widget_id_, kMenuMetaDisabled, {}, state);
     }
   }
 
   void Visible(bool state) noexcept {
     if (g_Api && g_Api->Menu_SetWidgetMeta && widget_id_) {
-      g_Api->Menu_SetWidgetMeta(widget_id_, 3, {}, state);
+      g_Api->Menu_SetWidgetMeta(widget_id_, kMenuMetaVisible, {}, state);
     }
   }
 
@@ -515,6 +590,83 @@ public:
     this->SetCallback(std::forward<Fn>(cb), false);
     return *this;
   }
+};
+
+// ==================== DECLARATIVE WIDGET DEPENDENCIES (SAM-76, high sugar) ===
+//
+// Low-level equivalent — ручной fan-out в SetCallback мастера, как было в
+// plugins/example_umbrella.cpp до портирования на этот сахар:
+//
+//   master_.SetCallback([this] {
+//     const bool off = !master_;
+//     dep_a_.Disabled(off); dep_b_.Disabled(off); // + строка на каждый виджет
+//   }, true);
+//
+// Классы ошибок ручного варианта: (1) виджет, забытый в списке, молча живёт
+// своей жизнью при выключенном мастере; (2) порядок колбэков значим (второй
+// читает состояние, взведённое первым); (3) без force_call(true) начальное
+// состояние не применено. MenuSync держит ОДИН список пар {зависимый, мастер}
+// и применяет его одним Refresh(): новый виджет — одна строка Follow, забыть
+// негде, порядка нет. Транспорт — те же вербы Menu_GetBool/Menu_SetWidgetMeta,
+// что у Get()/Disabled() выше (нового ABI нет); состояние — только этот
+// объект-член скрипта (фиксированный массив на 8 правил, без колбэков,
+// аллокаций и скрытых подписок).
+//
+// Канонический вызов — из колбэка мастера (ноль цены в тике):
+//
+//   sync_.Follow(dep_a_, master_); sync_.Follow(dep_b_, master_);
+//   master_.SetCallback([this] { sync_.Refresh(); }, true);
+//
+// Refresh() идемпотентен, его можно звать и каждый тик, но это вербы в хост
+// на каждый кадр — событие дешевле. invert — для «активен, пока мастер
+// выключен». UI::Var<bool> участвует через Id() (см. UI ниже).
+class MenuSync {
+public:
+  struct Rule {
+    uint64_t target = 0;
+    uint64_t source = 0;
+    bool invert = false;
+  };
+  static constexpr size_t kMaxRules = 8;
+
+private:
+  Rule rules_[kMaxRules]{};
+  uint8_t count_ = 0;
+
+public:
+  constexpr MenuSync() noexcept = default;
+
+  // Источник — bool-виджет (CMenuSwitch / UI::Var<bool>: Get() возвращает
+  // bool, чтение идёт вербом Menu_GetBool); приёмник — любой виджет с Id().
+  // Fail closed: нулевые id и переполнение капа (возврат false) правило не
+  // создают. Не-bool источник не скомпилируется: Get() обязан вернуть bool.
+  template <typename DstW, typename SrcW>
+    requires(requires(const DstW &d, const SrcW &s) {
+      { d.Id() } -> std::convertible_to<uint64_t>;
+      { s.Id() } -> std::convertible_to<uint64_t>;
+      { s.Get() } -> std::same_as<bool>;
+    })
+  bool Follow(const DstW &dst, const SrcW &src, bool invert = false) noexcept {
+    if (count_ >= kMaxRules || dst.Id() == 0 || src.Id() == 0)
+      return false;
+    rules_[count_++] = Rule{dst.Id(), src.Id(), invert};
+    return true;
+  }
+
+  void Refresh() noexcept {
+    if (!detail::g_Api || !detail::g_Api->Menu_GetBool ||
+        !detail::g_Api->Menu_SetWidgetMeta)
+      return;
+    for (uint8_t i = 0; i < count_; ++i) {
+      const bool on = detail::g_Api->Menu_GetBool(rules_[i].source);
+      const bool off = rules_[i].invert ? on : !on;
+      detail::g_Api->Menu_SetWidgetMeta(rules_[i].target,
+                                       detail::kMenuMetaDisabled, {}, off);
+    }
+  }
+
+  uint8_t Size() const noexcept { return count_; }
+  bool Empty() const noexcept { return count_ == 0; }
 };
 
 class CMenuGroup {
@@ -819,6 +971,13 @@ public:
       return def_;
   }
 
+  // Id виджета для MenuSync::Follow (та же ленивая инициализация, что у
+  // Get(): первый вызов создаёт виджет). 0 — виджет не создан (нет хоста).
+  uint64_t Id() const noexcept {
+    EnsureInit();
+    return id_;
+  }
+
   operator T() const noexcept { return Get(); }
 };
 
@@ -907,6 +1066,9 @@ struct FoWCampActivityAbi {
 
 struct PluginCallbacks {
   uint32_t api_version = detail::kCurrentApiVersion;
+  // SAM-87: 0 по умолчанию — плагин обязан записать pin явно
+  // (RegisterPluginImpl); host отклоняет незаполненный pin.
+  uint32_t api_pin = 0;
   const char *name = nullptr;
   void *instance = nullptr;
   bool (*OnLoad)(void *instance) = nullptr;
@@ -1699,7 +1861,7 @@ template <typename ScriptClass, typename WireFn>
 bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         const char *name, int32_t priority,
                         WireFn &&wire_fn) noexcept {
-  if (!api || api->version != kCurrentApiVersion)
+  if (!api || api->version != kCurrentApiVersion || api->pin != kApiPin)
     return false;
   InitCompatHost(api);
   InitControlledRuntimes(api);
@@ -1707,6 +1869,7 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
   wire_fn(inst, priority);
   if (out_cb) {
     out_cb->api_version = kCurrentApiVersion;
+    out_cb->api_pin = kApiPin;
     out_cb->name = name;
     out_cb->instance = inst;
     out_cb->OnLoad = [](void *p) -> bool {
@@ -1717,13 +1880,32 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         return true;
       }
     };
+    // OnUnload is a plain function pointer: no captures, so the name lives
+    // in a per-ScriptClass static (one registration per script class).
+    static const char *s_unload_name = nullptr;
+    s_unload_name = name;
     out_cb->OnUnload = [](void *p) {
+      const char *name = s_unload_name;
       auto *obj = static_cast<ScriptClass *>(p);
       if constexpr (requires(ScriptClass *s) { s->OnUnload(); })
         obj->OnUnload();
+      // SAM-129: состояние в арену хоста ДО отмены задач и delete — новая
+      // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
+      // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).
+      // Только когда новая версия это прочитает (WirePluginConfig): иначе
+      // low-level плагины без cfg засоряют одиночный stash чужими данными.
+      if constexpr (::fn::Reflectable<ScriptClass> &&
+                    ::dota::config::HasCfg<ScriptClass>) {
+        ::dota::config::StashInstance(*obj, name ? name : "");
+        ::dota::config::SaveIfCfg(*obj, name ? name : "");
+      }
       if (g_Api && g_Api->Jobs_CancelByOwner && g_PluginOwnerToken) {
         g_Api->Jobs_CancelByOwner(g_PluginOwnerToken);
       }
+      // Main-tick Spawn continuations evicted above never ran: free their
+      // quota blocks + Fn destructors here, otherwise they leak (Thunk is
+      // the only other path that releases them).
+      CancelOwnedSpawns(g_PluginOwnerToken);
       delete obj;
       CleanupPluginHooks();
       CleanupMenuCallbacks();

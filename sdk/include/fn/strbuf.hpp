@@ -5,6 +5,7 @@
 #include <cstring>
 #include <span>
 #include <string_view>
+#include <type_traits>
 
 #include "fn/crt.hpp"
 #include "fn/mem.hpp"
@@ -81,11 +82,97 @@ constexpr bool Run() {
 
 static_assert(::fn::detail_fmt_smoke::Run(), "fn::FormatFloat smoke");
 
+namespace detail_fmt {
+
+// Counts {} holes; {{ and }} are literal-brace escapes.
+constexpr size_t CountHoles(std::string_view f) noexcept {
+  size_t n = 0;
+  for (size_t i = 0; i < f.size();) {
+    if (f[i] == '{') {
+      if (i + 1 < f.size() && f[i + 1] == '{') {
+        i += 2;
+        continue;
+      }
+      ++n;
+      ++i;
+      while (i < f.size() && f[i] != '}')
+        ++i;
+      if (i < f.size())
+        ++i;
+    } else if (f[i] == '}' && i + 1 < f.size() && f[i + 1] == '}') {
+      i += 2;
+    } else {
+      ++i;
+    }
+  }
+  return n;
+}
+
+// Every lone '}' closes an escape. Anything else is malformed.
+constexpr bool ValidSpecs(std::string_view f) noexcept {
+  size_t i = 0;
+  while (i < f.size()) {
+    if (f[i] == '{') {
+      if (i + 1 < f.size() && f[i + 1] == '{') {
+        i += 2;
+        continue;
+      }
+      size_t j = i + 1;
+      while (j < f.size() && f[j] != '}')
+        ++j;
+      if (j >= f.size())
+        return false;
+      size_t k = i + 1;
+      if (k < j && f[k] == ':') // std::format style "{:.N}"
+        ++k;
+      if (k < j && f[k] == '.')
+        ++k;
+      if (k == j) {
+        if (f[k - 1] == '.')
+          return false; // "{.}" has a dot but no digits
+      } else {
+        for (; k < j; ++k) {
+          if (f[k] < '0' || f[k] > '9')
+            return false;
+        }
+      }
+      i = j + 1;
+    } else if (f[i] == '}') {
+      if (i + 1 >= f.size() || f[i + 1] != '}')
+        return false;
+      i += 2;
+    } else {
+      ++i;
+    }
+  }
+  return true;
+}
+
+} // namespace detail_fmt
+
+// Compile-time format string: the consteval constructor reports a
+// placeholder/argument mismatch or a malformed placeholder as a compile
+// error (via a non-constexpr call, so no exceptions are needed).
+template <typename... A> struct FmtString {
+  std::string_view s;
+  consteval FmtString(const char *c) : s(c) {
+    if (detail_fmt::CountHoles(s) != sizeof...(A))
+      ::fn::detail::PanicAbort("fn::Fmt: {} count != argument count",
+                               __FILE__, __LINE__);
+    if (!detail_fmt::ValidSpecs(s))
+      ::fn::detail::PanicAbort("fn::Fmt: malformed {} placeholder",
+                               __FILE__, __LINE__);
+  }
+};
+
 // ==================== 7. STRING BUILDER & COMPACT SSO STRING ====================
 template <size_t InlineCap = 128>
 class StrBuf {
+    static_assert(InlineCap > 0, "fn::StrBuf requires InlineCap > 0 (empty buffer cannot hold the NUL)");
+
     char   buf_[InlineCap]{};
     size_t len_ = 0;
+    bool   trunc_ = false;
 
 public:
     constexpr StrBuf() noexcept = default;
@@ -93,8 +180,10 @@ public:
     StrBuf& Append(std::string_view sv) noexcept {
         size_t avail = (InlineCap - 1) - len_;
         size_t copy_n = sv.size() < avail ? sv.size() : avail;
+        if (copy_n < sv.size())
+            trunc_ = true;
         if (copy_n > 0) {
-            std::memcpy(buf_ + len_, sv.data(), copy_n);
+            std::memmove(buf_ + len_, sv.data(), copy_n); // memmove: self-append overlaps
             len_ += copy_n;
             buf_[len_] = '\0';
         }
@@ -146,18 +235,25 @@ public:
 
     template <typename... Args>
     StrBuf& Format(const char* fmt, Args... args) noexcept {
-        if (detail::g_Crt && detail::g_Crt->FormatStr && len_ + 1 < InlineCap) {
-            int32_t wrote = detail::g_Crt->FormatStr(buf_ + len_, InlineCap - len_, fmt, args...);
+        const CrtApi* crt = detail::LoadCrt();
+        if (crt && crt->FormatStr && len_ + 1 < InlineCap) {
+            const size_t avail = InlineCap - len_;
+            int32_t wrote = crt->FormatStr(buf_ + len_, avail, fmt, args...);
             if (wrote > 0) {
-                len_ += static_cast<size_t>(wrote);
-                if (len_ >= InlineCap) len_ = InlineCap - 1;
+                if (static_cast<size_t>(wrote) >= avail) {
+                    len_ = InlineCap - 1;
+                    trunc_ = true;
+                } else {
+                    len_ += static_cast<size_t>(wrote);
+                }
                 buf_[len_] = '\0';
             }
         }
         return *this;
     }
 
-    void Clear() noexcept { len_ = 0; buf_[0] = '\0'; }
+    void Clear() noexcept { len_ = 0; trunc_ = false; buf_[0] = '\0'; }
+    constexpr bool             Truncated() const noexcept { return trunc_; }
     constexpr bool             Empty() const noexcept { return len_ == 0; }
     constexpr size_t           Size() const noexcept { return len_; }
     constexpr std::string_view View() const noexcept { return {buf_, len_}; }
@@ -174,6 +270,128 @@ public:
     StrBuf& operator<<(double v) noexcept { return AppendFloat(static_cast<float>(v)); }
 };
 
+// ---- checked formatting: Fmt<N>("{}") ----
+//
+// Placeholder count and shape are verified at compile time by FmtString;
+// a mismatch is a compile error, not a truncated log line. '{}' prints
+// integers, bools ("true"/"false"), strings, floats (default prec=2) and
+// enums (as their underlying value); '{:.N}' sets float precision.
+// Custom types opt in via ADL: void FnFormat(StrBuf<N>&, const T&).
+// Overflowing output sets Truncated() instead of growing.
+
+template <size_t C> void FormatValue(StrBuf<C> &sb, int, bool v) {
+  sb.Append(v ? "true" : "false");
+}
+
+template <size_t C> void FormatValue(StrBuf<C> &sb, int, char v) {
+  char tmp[2] = {v, '\0'};
+  sb.Append(std::string_view(tmp, 1));
+}
+
+template <size_t C, typename T>
+requires(std::is_integral_v<T> &&
+         !std::is_same_v<std::remove_cv_t<T>, bool> &&
+         !std::is_same_v<std::remove_cv_t<T>, char>)
+void FormatValue(StrBuf<C> &sb, int, const T &v) {
+  if constexpr (std::is_signed_v<T>)
+    sb.AppendInt(static_cast<int64_t>(v));
+  else
+    sb.AppendUInt(static_cast<uint64_t>(v));
+}
+
+template <size_t C, typename T>
+requires(std::is_floating_point_v<T>)
+void FormatValue(StrBuf<C> &sb, int prec, const T &v) {
+  sb.AppendFloatFmt(static_cast<float>(v), prec < 0 ? 2 : prec);
+}
+
+template <size_t C> void FormatValue(StrBuf<C> &sb, int, std::string_view v) {
+  sb.Append(v);
+}
+
+template <size_t C> void FormatValue(StrBuf<C> &sb, int, const char *v) {
+  sb.Append(v != nullptr ? std::string_view(v) : std::string_view{});
+}
+
+template <size_t C, typename T>
+requires(std::is_enum_v<T>)
+void FormatValue(StrBuf<C> &sb, int prec, const T &v) {
+  FormatValue(sb, prec, static_cast<std::underlying_type_t<T>>(v));
+}
+
+template <size_t C, typename T>
+requires(!std::is_arithmetic_v<T> && !std::is_enum_v<T> &&
+         !std::is_convertible_v<T, std::string_view> &&
+         requires(StrBuf<C> &b, const T &v) { FnFormat(b, v); })
+void FormatValue(StrBuf<C> &sb, int, const T &v) {
+  FnFormat(sb, v);
+}
+
+template <size_t C>
+void EmitFmtAt(StrBuf<C> &, int, size_t) noexcept {
+  // Unreachable: FmtString verified the placeholder count at compile time.
+  FN_ASSERT(false, "fn::Fmt: argument index out of range");
+}
+
+template <size_t C, typename First, typename... Rest>
+void EmitFmtAt(StrBuf<C> &sb, int prec, size_t i, const First &f,
+               const Rest &...r) {
+  if (i == 0)
+    FormatValue(sb, prec, f);
+  else
+    EmitFmtAt(sb, prec, i - 1, r...);
+}
+
+template <size_t C, typename... A>
+void AppendFmt(StrBuf<C> &sb, FmtString<std::type_identity_t<A>...> fmt,
+               const A &...args) {
+  const std::string_view f = fmt.s;
+  size_t arg = 0;
+  for (size_t i = 0; i < f.size();) {
+    if (f[i] == '{') {
+      if (i + 1 < f.size() && f[i + 1] == '{') {
+        sb.Append("{");
+        i += 2;
+        continue;
+      }
+      size_t j = i + 1;
+      while (j < f.size() && f[j] != '}')
+        ++j;
+      int prec = -1;
+      size_t k = i + 1;
+      if (k < j && f[k] == ':')
+        ++k;
+      if (k < j && f[k] == '.')
+        ++k;
+      if (k < j) {
+        int p = 0;
+        for (; k < j; ++k)
+          p = p * 10 + (f[k] - '0');
+        prec = p;
+      }
+      EmitFmtAt(sb, prec, arg, args...);
+      ++arg;
+      i = j + 1;
+    } else if (f[i] == '}') {
+      sb.Append("}");
+      i += 2; // ValidSpecs guarantees the }} escape here
+    } else {
+      size_t j = i + 1;
+      while (j < f.size() && f[j] != '{' && f[j] != '}')
+        ++j;
+      sb.Append(f.substr(i, j - i));
+      i = j;
+    }
+  }
+}
+
+template <size_t N, typename... A>
+StrBuf<N> Fmt(FmtString<std::type_identity_t<A>...> fmt, const A &...args) {
+  StrBuf<N> sb;
+  AppendFmt(sb, fmt, args...);
+  return sb;
+}
+
 class Str {
     Vec<char, 32, QuotaPolicy> chars_{};
 
@@ -182,9 +400,27 @@ public:
     explicit Str(std::string_view sv) { Append(sv); }
 
     void Append(std::string_view sv) {
+        const size_t keep = chars_.Size() > 0 ? static_cast<size_t>(chars_.Size()) - 1u : 0u;
+        FN_ASSERT(keep + sv.size() + 1u <= static_cast<size_t>(UINT32_MAX), "fn::Str::Append size overflow");
+        // Self-append borrows our storage: stash offset/len, indices survive realloc.
+        size_t off = 0;
+        bool self = false;
+        if (!sv.empty() && chars_.Size() > 0) {
+            const uintptr_t base = reinterpret_cast<uintptr_t>(chars_.begin());
+            const uintptr_t addr = reinterpret_cast<uintptr_t>(sv.data());
+            if (addr >= base && addr < base + chars_.Size()) {
+                self = true;
+                off = static_cast<size_t>(addr - base);
+            }
+        }
+        const size_t len = sv.size();
         if (chars_.Size() > 0) chars_.Pop();
-        chars_.Reserve(chars_.Size() + static_cast<uint32_t>(sv.size()) + 1);
-        for (char c : sv) chars_.Push(c);
+        chars_.Reserve(static_cast<uint32_t>(keep + len + 1u));
+        if (self) {
+            for (size_t k = 0; k < len; ++k) chars_.Push(chars_.begin()[off + k]);
+        } else {
+            for (char c : sv) chars_.Push(c);
+        }
         chars_.Push('\0');
     }
 

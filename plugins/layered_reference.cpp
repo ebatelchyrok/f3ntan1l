@@ -171,7 +171,7 @@ inline void Tick() {
     return;
   }
   const Vector p = target.Pos().ValueOr(Vector{});
-  me.MoveTo(p); // low-level: EmitTagged(MoveToPosition, ...) above
+  me.MoveTo(p, orders::OrderOpts{.prio = Enum::OrderPriority::Move}); // low-level: EmitTagged(MoveToPosition, ...) above
 }
 
 } // namespace ref_core
@@ -202,7 +202,7 @@ inline void Tick() {
     return (static_cast<uint64_t>(a.Behavior()) & kUnitTarget) != 0 &&
            a.IsReady();
   });
-  if (!nukes.IsValid())
+  if (!nukes.HasValue())
     return;
   // The single dropped-down line: raw cast range instead of a.Range().
   const float range =

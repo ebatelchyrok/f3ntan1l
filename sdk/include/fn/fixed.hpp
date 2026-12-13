@@ -5,7 +5,6 @@
 // the type. Insert past capacity fails gracefully (false / nullptr) instead
 // of growing.
 
-#include "fn/core_stl.hpp"
 #include "fn/hash.hpp"
 
 #include <cstddef>
@@ -174,6 +173,10 @@ public:
   constexpr bool Empty() const noexcept { return count_ == 0; }
   constexpr bool Full() const noexcept { return count_ >= N; }
 };
+
+// Flat set with inline storage (no heap, no rehash): the FixedSet above.
+// ("Flat" here means flat storage, like FlatMap — not a sorted vector.)
+template <typename T, size_t N> using FlatSet = FixedSet<T, N>;
 
 // ---- open-addressing map with linear probing, fixed capacity N ----
 

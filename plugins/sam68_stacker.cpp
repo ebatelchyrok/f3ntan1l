@@ -19,7 +19,7 @@
 
 #include <dota/omni.hpp>
 
-#include <cmath>
+#include <fn/math.hpp>
 
 using namespace dota;
 using namespace dota::literals;
@@ -74,14 +74,14 @@ public:
                 now - pulled_at_ > StackerTuning::kPullRetryDelay.seconds) {
                 if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
                 pulled_at_ = now;
-                me.AttackTarget(*neutral, Enum::OrderPriority::StandardCast);
+                me.AttackTarget(*neutral, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
                 return;
             }
             // Pull issued this minute: leave the box so the camp spawns.
             if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
             const Vector me_pos = me.Pos().ValueOr(Vector{});
             Vector dir{center.x - me_pos.x, center.y - me_pos.y, 0.0f};
-            const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y);
+            const float len = fn::Hypot(dir.x, dir.y);
             if (len < 1.0f) {
                 dir = Vector{1.0f, 0.0f, 0.0f};
             } else {
@@ -91,12 +91,12 @@ public:
             const Vector exit{center.x + dir.x * StackerTuning::kExitDistance.units,
                               center.y + dir.y * StackerTuning::kExitDistance.units,
                               center.z};
-            me.MoveTo(exit, Enum::OrderPriority::StandardCast);
+            me.MoveTo(exit, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
             return;
         }
 
         if (!gate_.TryAcquire(StackerTuning::kOrderGap)) return;
-        me.AttackTarget(*neutral, Enum::OrderPriority::StandardCast);
+        me.AttackTarget(*neutral, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
         // No delivery confirmation exists (void order): the minute mark means
         // "pull issued", so it is set only after the order went out.
         pulled_ = neutral->Id();

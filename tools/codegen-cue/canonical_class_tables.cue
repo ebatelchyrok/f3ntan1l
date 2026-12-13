@@ -1,6 +1,6 @@
 package codegen
 
-// Class-header tables (transcribed 1:1 from tools/gen/gen_domain_sdk.py).
+// Class-header tables (transcribed 1:1 from the legacy Python generator).
 // Sets are sorted (Python sets are unordered); ordered tuples keep
 // source order.
 

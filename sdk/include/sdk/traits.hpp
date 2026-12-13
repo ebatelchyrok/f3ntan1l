@@ -50,7 +50,7 @@ using ::dota::PluginBase;
 class TransformTrait : public Object {
 public:
     using Object::Object;
-    static bool IsSupported(const Object& o) noexcept { return o.IsA("C_BaseEntity"); }
+    static bool IsSupported(const Object& o) noexcept { return o.IsA(::dota::schema_class::kBaseEntity); }
 
     Vec3 Pos() const noexcept {
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Entity_GetAbsOrigin) {
@@ -67,7 +67,7 @@ public:
 class VitalityTrait : public TransformTrait {
 public:
     using TransformTrait::TransformTrait;
-    static bool IsSupported(const Object& o) noexcept { return o.IsA("C_DOTA_BaseNPC"); }
+    static bool IsSupported(const Object& o) noexcept { return o.IsA(::dota::schema_class::kBaseNPC); }
 
     int32_t Health() const noexcept { return Get<int32_t>(Hash("m_iHealth")).value_or(0); }
     float Mana() const noexcept { return Get<float>(Hash("m_flMana")).value_or(0.0f); }
@@ -90,7 +90,7 @@ public:
 class ActionTrait : public Object {
 public:
     using Object::Object;
-    static bool IsSupported(const Object& o) noexcept { return o.IsA("C_DOTABaseAbility"); }
+    static bool IsSupported(const Object& o) noexcept { return o.IsA(::dota::schema_class::kBaseAbility); }
 
     int32_t Level() const noexcept { return Get<int32_t>(Hash("m_iLevel")).value_or(0); }
     float ManaCost() const noexcept { return static_cast<float>(Get<int32_t>(Hash("m_iManaCost")).value_or(0)); }
@@ -132,7 +132,7 @@ public:
 class InventoryTrait : public Object {
 public:
     using Object::Object;
-    static bool IsSupported(const Object& o) noexcept { return o.IsA("C_DOTA_BaseNPC"); }
+    static bool IsSupported(const Object& o) noexcept { return o.IsA(::dota::schema_class::kBaseNPC); }
 
     ActionTrait ItemAtSlot(size_t slot) const noexcept {
         const Hash32 path[] = {Hash("m_Inventory"), Hash("m_hItems")};
@@ -147,7 +147,7 @@ public:
 class SpellbookTrait : public Object {
 public:
     using Object::Object;
-    static bool IsSupported(const Object& o) noexcept { return o.IsA("C_DOTA_BaseNPC"); }
+    static bool IsSupported(const Object& o) noexcept { return o.IsA(::dota::schema_class::kBaseNPC); }
 
     size_t Count() const noexcept {
         const Hash32 p[1] = {Hash("m_vecAbilities")};

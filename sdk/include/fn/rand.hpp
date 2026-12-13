@@ -4,8 +4,6 @@
 // Header-only, no global state: every Pcg32 instance carries its own stream.
 // Identical seeds always reproduce the identical sequence on any backend.
 
-#include "fn/core_stl.hpp"
-
 #include <cstddef>
 #include <cstdint>
 #include <span>

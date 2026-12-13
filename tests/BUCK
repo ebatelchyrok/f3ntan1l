@@ -17,9 +17,80 @@ dota_plugin(
 cxx_binary(
     name = "fentanyl_sdk_tests",
     srcs = ["fentanyl_sdk_tests.cpp"],
+    # One huge TU: past the default 2^16 COFF section limit (C1128).
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS + ["/bigobj"],
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-111: бенчмарк-харнесс HostJobSystem (без игры, через экспорты host DLL).
+# Запуск: just bench-pool. Плагинный ABI не затрагивает (только чтение
+# CoreApiTable + тестовые FentanylJobs*Restart/SetWorkerCountForTest).
+cxx_binary(
+    name = "pool_bench",
+    srcs = ["pool_bench.cpp"],
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
+# Запуск: just stress-pool. Плагинный ABI не затрагивает (только чтение
+# CoreApiTable + тестовый FentanylJobsSetWorkerCountForTest).
+cxx_binary(
+    name = "pool_stress",
+    srcs = ["pool_stress.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-90: compile-only probes for the strict type system (ST-01..12).
+# No main, never run: every check is a static_assert, so a violation fails
+# the //tests/... build in CI. Uses the same !requires idiom for negative
+# probes as fentanyl_sdk_tests.cpp.
+cxx_library(
+    name = "static_typing",
+    srcs = ["static_typing.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-86: consumer-TU probe — dota/shapes.hpp and fn/persist.hpp must compile
+# standalone (not only via dota/omni.hpp). No main, never linked alone: every
+# check is a static_assert, so a violation fails the //tests/... build in CI.
+cxx_library(
+    name = "sam86_consumer",
+    srcs = ["sam86_consumer.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-113: compile-time probes for fn::reflect — field counts (0/1/2/63/64),
+# exact field names, mixed field types, constexpr ForEachField mutation and
+# !Reflectable negatives. No main, never linked alone: every check is a
+# static_assert, so a violation fails the //tests/... build in CI.
+cxx_library(
+    name = "reflect_probe",
+    srcs = ["reflect_probe.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],
     visibility = ["PUBLIC"],
 )

@@ -148,6 +148,12 @@ def main():
         sys.stderr.write("Tool executable missing in JSON\n")
         sys.exit(1)
 
+    # /FS (force synchronous PDB writes): every cl.exe shares the default
+    # vc140.pdb in the action root (the prelude passes /Zi without /Fd), so
+    # parallel Buck actions race on it (fatal C1041). /FS serializes PDB
+    # access in-process; harmless without debug info (standard global flag).
+    # It travels through sccache like any other compiler flag.
+    arguments = ["/FS", *arguments]
     # sccache (when enabled) receives the real compiler and its arguments; the
     # compiler environment above is still what it needs to find headers/libs.
     sccache = resolve_sccache(env)

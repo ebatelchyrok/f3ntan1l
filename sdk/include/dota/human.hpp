@@ -33,6 +33,7 @@
 
 #include "dota/cast_types.hpp"
 #include "dota/combat.hpp"
+#include "dota/engine_io.hpp"
 #include "dota/match_objects.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/play.hpp"
@@ -40,7 +41,8 @@
 #include "dota/orders.hpp"
 #include "dota/query.hpp"
 #include "dota/services.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/option.hpp"
+#include "fn/result.hpp"
 
 #include <cstddef>
 #include <span>
@@ -286,14 +288,14 @@ inline bool ArbitratedAttack(CEntity issuer, CEntity target,
                              Hash32 tag = 0) noexcept {
   if (!issuer.IsValid() || !target.IsValid())
     return false;
-  return orders::AttackTarget(issuer, target, tag);
+  return orders::AttackTarget(issuer, target, orders::OrderOpts{.tag_hash = tag});
 }
 
 inline bool ArbitratedMove(CEntity issuer, Vector pos,
                            Hash32 tag = 0) noexcept {
   if (!issuer.IsValid())
     return false;
-  return orders::MoveTo(issuer, pos, tag);
+  return orders::MoveToPosition(issuer, pos, orders::OrderOpts{.tag_hash = tag});
 }
 
 // ---- 10. Draw canon: Render world, Draw text, MiniMap minimap ----

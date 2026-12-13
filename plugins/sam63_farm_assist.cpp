@@ -24,7 +24,7 @@ public:
     // при wait > 0 удар сейчас промахнётся/не добьёт — ждём этот тик.
     if (plan->wait.seconds > 0.25f)
       return;
-    me.AttackTarget(creep, Enum::OrderPriority::StandardCast);
+    me.AttackTarget(creep, orders::OrderOpts{.prio = Enum::OrderPriority::StandardCast});
   }
 };
 

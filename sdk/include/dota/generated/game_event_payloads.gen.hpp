@@ -12,7 +12,9 @@
 
 #include "dota/generated/game_events.gen.hpp"
 #include "dota/types.hpp"
-#include "fn/core_stl.hpp"
+// SAM-61 round 1: umbrella removed (tombstone); generator template
+// (tools/fenv-codegen --emit event-payloads) needs the same one-line change.
+#include "fn/option.hpp"
 
 namespace dota::events::payload {
 

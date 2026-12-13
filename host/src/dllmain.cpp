@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 extern "C" {
 
@@ -92,11 +93,25 @@ FENTANYL_HOST_API void FentanylShutdownHost() {
 }
 
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
+  host::FrameTickArm();
   host::GetSchemaBridge().BeginTick(tick_count, dt);
   host::GetModuleManager().PollHotReload();
   host::builtin::TickAll(tick_count, dt);
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
+  host::FrameTickDisarm();
+}
+
+// SAM-118: QA/overlay inspection without touching the plugin ABI
+// (CoreApiTable frozen): heap traffic committed during the last tick via
+// controlled allocators, and the high-water mark of the quota aggregate.
+FENTANYL_HOST_API uint64_t FentanylTickAllocCountForTest() {
+  return host::g_Ind.tick_alloc_last.load(std::memory_order_relaxed);
+}
+
+FENTANYL_HOST_API size_t FentanylQuotaPeakForTest() {
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  return host::g_Ind.quota_peak_bytes;
 }
 
 FENTANYL_HOST_API void FentanylDraw() {
@@ -124,6 +139,124 @@ FENTANYL_HOST_API bool FentanylJobsSetWorkerCount(uint32_t n) {
 
 FENTANYL_HOST_API bool FentanylJobsSetWorkerCountForTest(uint32_t n) {
   return host::g_JobSystem.SetWorkerCountForTest(n);
+}
+
+FENTANYL_HOST_API bool FentanylJobsSetScheduling(uint32_t aging_k,
+                                                 uint32_t quantum,
+                                                 uint32_t max_queued) {
+  return host::g_JobSystem.SetScheduling(aging_k, quantum, max_queued);
+}
+
+FENTANYL_HOST_API bool FentanylJobsSetOwnerWeight(uint64_t owner,
+                                                 uint32_t weight) {
+  return host::g_JobSystem.SetOwnerWeight(owner, weight);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerCpuNsForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerCpuNs(owner);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerExpiredForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerExpired(owner);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsAgedPromotedForTest() {
+  return host::g_JobSystem.AgedPromoted();
+}
+
+// SAM-147: хост-счётчики пула для оверлея Perf и тестов (структура —
+// host/src/pool_trace.hpp, плагинный ABI не затрагивается).
+FENTANYL_HOST_API void FentanylPoolTraceCountersForTest(
+    host::PoolTraceCountersSnapshot *out) {
+  if (!out)
+    return;
+  *out = host::g_JobSystem.PoolCountersSnapshot();
+}
+
+// Trace state is per module (inline statics of pool_trace.hpp): the test exe
+// must enable and read the host's own rings, not its private copy.
+FENTANYL_HOST_API void FentanylPoolTraceSetEnabledForTest(bool on) {
+  host::SetPoolTraceEnabled(on);
+  if (on)
+    host::EnsurePoolTraceCalibrated();
+}
+
+// Sum of Start->End durations (ns) of `owner`'s tasks over all host rings,
+// paired by job_id within a ring.
+FENTANYL_HOST_API uint64_t FentanylPoolTraceOwnerNsForTest(uint64_t owner) {
+  uint64_t tsc = 0;
+  {
+    std::lock_guard<std::mutex> lock(host::PoolTraceRingsMutex());
+    for (const host::PoolTraceRing *r : host::PoolTraceRings()) {
+      if (!r)
+        continue;
+      const uint64_t head = r->Head();
+      const uint64_t cap = host::PoolTraceRing::kCapacity;
+      const uint64_t from = head > cap ? head - cap : 0;
+      std::vector<std::pair<uint64_t, uint64_t>> starts;
+      for (uint64_t s = from; s < head; ++s) {
+        const host::PoolTraceEvent &e = r->At(s);
+        if (e.owner_token != owner)
+          continue;
+        const uint32_t base = host::PoolTraceKindBase(e.kind);
+        if (base == static_cast<uint32_t>(host::PoolTraceKind::Start)) {
+          bool found = false;
+          for (auto &p : starts) {
+            if (p.first == e.job_id) {
+              p.second = e.tsc;
+              found = true;
+              break;
+            }
+          }
+          if (!found)
+            starts.emplace_back(e.job_id, e.tsc);
+        } else if (base == static_cast<uint32_t>(host::PoolTraceKind::End)) {
+          for (size_t i = 0; i < starts.size(); ++i) {
+            if (starts[i].first == e.job_id) {
+              if (e.tsc >= starts[i].second)
+                tsc += e.tsc - starts[i].second;
+              starts[i] = starts.back();
+              starts.pop_back();
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  return static_cast<uint64_t>(static_cast<double>(tsc) *
+                               host::PoolTraceNsPerTick());
+}
+
+FENTANYL_HOST_API long long
+FentanylPoolTraceExportChromeJsonForTest(const char *path, uint64_t tsc_min,
+                                         uint64_t tsc_max) {
+  return host::ExportPoolTraceChromeJson(path, nullptr, tsc_min, tsc_max);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerRejectedForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerRejected(owner);
+}
+
+// SAM-117: тест-хуки governor кадра (как остальные *ForTest выше: хостовые
+// экспорты для сьютов, НЕ вербы DOTA_SDK_API_TABLE — ABI плагинов не меняется).
+FENTANYL_HOST_API bool FentanylJobsSetGovernorForTest(bool enabled,
+                                                      bool frame_windows) {
+  return host::g_JobSystem.SetGovernor(enabled, frame_windows);
+}
+
+FENTANYL_HOST_API bool FentanylJobsSetGovernorWindowNsForTest(uint64_t ns) {
+  return host::g_JobSystem.SetGovernorWindowNs(ns);
+}
+
+FENTANYL_HOST_API uint32_t FentanylJobsGovernorActiveForTest() {
+  return host::g_JobSystem.GovernorActiveWorkers();
+}
+
+FENTANYL_HOST_API void FentanylJobsGovernorInjectTickForTest(uint64_t tick_ns,
+                                                             uint64_t cont_ns,
+                                                             uint64_t busy_ns) {
+  host::g_JobSystem.GovernorInjectTickForTest(tick_ns, cont_ns, busy_ns);
 }
 
 FENTANYL_HOST_API void FentanylJobsRestartPool() {

@@ -433,6 +433,17 @@ thread_local uint64_t tl_CurrentOwner = 0;
 // SAM-57: индекс воркера пула (-1 вне пула) и исполняемый узел (YieldNow).
 thread_local int tl_WorkerIndex = -1;
 thread_local JobNode *tl_CurrentNode = nullptr;
+// SAM-115: per-thread slab-кэш узлов (ленивый). Объект кэша и его содержимое
+// при выходе потока НЕ трогаются (guard нет — иначе teardown-order UAF при
+// выгрузке DLL): home-указатели in-flight узлов остаются валидны всегда,
+// узлы мёртвого потока просто не переиспользуются (bounded leak числом узлов
+// в кэше на момент выхода; воркеры/игровой поток живут весь процесс).
+thread_local NodeCache *tl_NodeCache = nullptr;
+thread_local SubmitCacheEntry tl_SubmitCache{};
+thread_local uint16_t tl_ActiveSlotStack[16]{};
+thread_local uint8_t tl_ActiveSlotDepth = 0;
+// SAM-121 (R6): причина последнего отказа Spawn/LaneSubmit на поток вызывающего.
+thread_local uint8_t tl_LastReject = 0;
 
 std::atomic<bool> g_InDllDetach{false};
 std::atomic<bool> g_HostProcessTerminating{false};
@@ -440,7 +451,7 @@ std::atomic<bool> g_HostProcessTerminating{false};
 void InvokeJobVoidInner(void (*fn)(void *), void *ctx) noexcept {
   __try {
     fn(ctx);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
   }
 }
 
@@ -448,20 +459,38 @@ void InvokeJobVoidSEH(void (*fn)(void *), void *ctx) noexcept {
   PluginDispatchGuard guard(
       CoffEnvForAddress(reinterpret_cast<const void *>(fn)));
   InvokeJobVoidInner(fn, ctx);
+  // SAM-125: крэш задачи пула не убивает воркер (SEH выше уже сработал);
+  // модуль уходит в Faulted, остальные задачи исполняются дальше.
+  uint32_t code = 0;
+  const void *fault_addr = nullptr;
+  if (TakeLastSehFault(&code, &fault_addr)) {
+    CoffEnvironment *fault_env =
+        CoffEnvForAddress(reinterpret_cast<const void *>(fn));
+    HostOnPluginFault(fault_env, code, fault_addr);
+  }
 }
 
 void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *,
                            uint32_t) noexcept;
 void InvokeJobParItemSEH(void (*fn)(void *, uint32_t), void *ctx,
                          uint32_t idx) noexcept {
+  PluginDispatchGuard guard(
+      CoffEnvForAddress(reinterpret_cast<const void *>(fn)));
   InvokeJobParItemInner(fn, ctx, idx);
+  uint32_t code = 0;
+  const void *fault_addr = nullptr;
+  if (TakeLastSehFault(&code, &fault_addr)) {
+    CoffEnvironment *fault_env =
+        CoffEnvForAddress(reinterpret_cast<const void *>(fn));
+    HostOnPluginFault(fault_env, code, fault_addr);
+  }
 }
 
 void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *ctx,
                            uint32_t idx) noexcept {
   __try {
     fn(ctx, idx);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  } __except (RecordSehFault(GetExceptionCode(), GetExceptionInformation())) {
   }
 }
 
@@ -762,24 +791,84 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
         CoffEnvForAddress(reinterpret_cast<const void *>(s.cb)));
     dota::Enum::Flow flow = dota::Enum::Flow::Continue;
     DWORD exc_code = 0;
-    if (!InvokeSubscriberSEH(s.cb, s.ctx, payload, payload_size, &flow,
-                             &exc_code)) {
-      char msg[160]{};
+    LARGE_INTEGER t0{}, t1{};
+    QueryPerformanceCounter(&t0);
+    const bool invoked = InvokeSubscriberSEH(s.cb, s.ctx, payload,
+                                             payload_size, &flow, &exc_code);
+    QueryPerformanceCounter(&t1);
+    if (!invoked) {
+      // SAM-125: полный Faulted вместо точечного unsub. Первый крэш модуля
+      // отписывает все его тики/события, отменяет задачи и пишет отчёт.
+      uint32_t code = exc_code;
+      const void *fault_addr = nullptr;
+      TakeLastSehFault(&code, &fault_addr);
+      CoffEnvironment *fault_env =
+          CoffEnvForAddress(reinterpret_cast<const void *>(s.cb));
+      if (fault_env &&
+          HostOnPluginFault(fault_env, code, fault_addr)) {
+        char msg[192]{};
+        std::snprintf(
+            msg, sizeof(msg),
+            "[Fentanyl] SEH exception 0x%08lX in EventBus subscriber "
+            "(topic=0x%llX); plugin stopped with error, report queued\n",
+            static_cast<unsigned long>(code),
+            static_cast<unsigned long long>(topic));
+        OutputDebugStringA(msg);
+        continue;
+      }
+      char msg[192]{};
       std::snprintf(msg, sizeof(msg),
                     "[Fentanyl] SEH exception 0x%08lX in EventBus subscriber "
-                    "(topic=0x%llX)\n",
-                    static_cast<unsigned long>(exc_code),
+                    "(topic=0x%llX); unsubscribing the crashing callback\n",
+                    static_cast<unsigned long>(code),
                     static_cast<unsigned long long>(topic));
       OutputDebugStringA(msg);
+      Unsubscribe(s.id); // disable the crashing plugin callback
+      if (!fault_env)
+        GetModuleManager().MarkDllFaulted(reinterpret_cast<const void *>(s.cb),
+                                          code);
       std::lock_guard<std::mutex> ilock(g_Ind.mtx);
       dota::FlightRecordEntry rec{};
       rec.tick = g_Runtime.tick_count;
       rec.game_time = g_Runtime.game_time;
       rec.category = 3; // Anomaly
       rec.tag_hash =
-          static_cast<uint32_t>(topic ^ static_cast<uint64_t>(exc_code));
+          static_cast<uint32_t>(topic ^ static_cast<uint64_t>(code));
       RecordInternalLocked(rec);
       continue;
+    }
+    {
+      // Callback time limit: preemption is impossible in-process, so an
+      // overrun is diagnosed (log + flight recorder), not aborted.
+      uint32_t budget_us = 0;
+      uint64_t freq = 0;
+      {
+        std::lock_guard<std::mutex> ilock(g_Ind.mtx);
+        budget_us = g_Ind.watchdog_budget_us;
+        freq = g_Ind.qpc_freq;
+      }
+      if (budget_us != 0 && freq != 0) {
+        const uint64_t elapsed_us =
+            static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1000000ULL /
+            freq;
+        if (elapsed_us > budget_us) {
+          char msg[192]{};
+          std::snprintf(msg, sizeof(msg),
+                        "[Fentanyl] EventBus subscriber overran watchdog "
+                        "budget (%llu us > %u us, topic=0x%llX)\n",
+                        static_cast<unsigned long long>(elapsed_us), budget_us,
+                        static_cast<unsigned long long>(topic));
+          OutputDebugStringA(msg);
+          std::lock_guard<std::mutex> ilock(g_Ind.mtx);
+          dota::FlightRecordEntry rec{};
+          rec.tick = g_Runtime.tick_count;
+          rec.game_time = g_Runtime.game_time;
+          rec.category = 3; // Anomaly
+          rec.tag_hash = static_cast<uint32_t>(
+              topic ^ (elapsed_us & 0xFFFFFFFFULL));
+          RecordInternalLocked(rec);
+        }
+      }
     }
     if (flow == dota::Enum::Flow::Consume) {
       return dota::Enum::Flow::Consume;

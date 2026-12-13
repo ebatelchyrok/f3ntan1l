@@ -3,9 +3,13 @@
 #include "dota/detail/spaces_types.hpp"
 #include "dota/types.hpp"
 
-#include <cmath>
+// NOTE: <cmath> здесь был избыточен (в заголовке нет ни одного std::-вызова;
+// Vec-математика с <cmath> живёт в dota/types.hpp, который включён выше).
+// fn:: T2-заголовки тянут Duration отсюда, не из <cmath>.
+
 #include <compare>
 #include <cstdint>
+#include <type_traits>
 
 namespace dota {
 
@@ -37,6 +41,8 @@ struct Distance {
     friend constexpr auto operator<=>(Distance a, float b) noexcept { return a.units <=> b; }
 };
 
+// Declared before Speed: the Distance/Speed/Duration algebra below has
+// constexpr bodies, so it needs the complete type, not a forward declaration.
 struct Duration {
     float seconds = 0.0f;
 
@@ -70,6 +76,41 @@ struct Duration {
     friend constexpr bool operator==(Duration a, float b) noexcept { return a.seconds == b; }
     friend constexpr auto operator<=>(Duration a, float b) noexcept { return a.seconds <=> b; }
 };
+
+// Velocity in units/s (SAM-137/K3): the `speed`/`movespeed` special kind.
+// Lives next to Distance (not in types.hpp): the unit algebra below
+// (Distance/Speed, Speed*Duration) belongs to this header.
+struct Speed {
+    float ups = 0.0f;
+
+    constexpr Speed() noexcept = default;
+    constexpr explicit Speed(float v) noexcept : ups(v) {}
+
+    constexpr Speed operator+(Speed o) const noexcept { return Speed{ups + o.ups}; }
+    constexpr Speed operator-(Speed o) const noexcept { return Speed{ups - o.ups}; }
+    constexpr Speed operator*(float k) const noexcept { return Speed{ups * k}; }
+    constexpr Speed operator/(float k) const noexcept { return k != 0.0f ? Speed{ups / k} : Speed{}; }
+    constexpr Speed& operator+=(Speed o) noexcept { ups += o.ups; return *this; }
+    constexpr Speed& operator-=(Speed o) noexcept { ups -= o.ups; return *this; }
+    constexpr Speed& operator*=(float k) noexcept { ups *= k; return *this; }
+    constexpr Speed& operator/=(float k) noexcept { ups = (k != 0.0f) ? (ups / k) : 0.0f; return *this; }
+
+    constexpr bool IsPositive() const noexcept { return ups > 0.0f; }
+    constexpr explicit operator bool() const noexcept { return IsPositive(); }
+
+    constexpr bool operator==(const Speed&) const = default;
+    constexpr auto operator<=>(const Speed&) const = default;
+    friend constexpr bool operator==(Speed a, float b) noexcept { return a.ups == b; }
+    friend constexpr auto operator<=>(Speed a, float b) noexcept { return a.ups <=> b; }
+};
+
+constexpr Duration operator/(Distance d, Speed s) noexcept {
+    return s.ups != 0.0f ? Duration{d.units / s.ups} : Duration{};
+}
+constexpr Distance operator*(Speed s, Duration d) noexcept {
+    return Distance{s.ups * d.seconds};
+}
+constexpr Distance operator*(Duration d, Speed s) noexcept { return s * d; }
 
 struct AngleDeg {
     float degrees = 0.0f;
@@ -139,8 +180,6 @@ struct Mana {
     constexpr auto operator<=>(const Mana&) const = default;
     friend constexpr bool operator==(Mana a, float b) noexcept { return a.value == b; }
     friend constexpr auto operator<=>(Mana a, float b) noexcept { return a.value <=> b; }
-    friend constexpr Mana operator+(Mana a, float b) noexcept { return Mana{a.value + b}; }
-    friend constexpr Mana operator-(Mana a, float b) noexcept { return Mana{a.value - b}; }
 };
 
 struct Health {
@@ -259,10 +298,34 @@ struct Gold {
     friend constexpr auto operator<=>(Gold a, int32_t b) noexcept { return a.amount <=> b; }
 };
 
+// Modifier stack count: integral strong type (SAM-91), same shape as Health.
+struct Stacks {
+    int32_t count = 0;
+
+    constexpr Stacks() noexcept = default;
+    constexpr explicit Stacks(int32_t c) noexcept : count(c) {}
+
+    constexpr Stacks operator+(Stacks o) const noexcept { return Stacks{count + o.count}; }
+    constexpr Stacks operator-(Stacks o) const noexcept { return Stacks{count - o.count}; }
+
+    constexpr bool IsPositive() const noexcept { return count > 0; }
+    constexpr explicit operator bool() const noexcept { return IsPositive(); }
+
+    constexpr bool operator==(const Stacks&) const = default;
+    constexpr auto operator<=>(const Stacks&) const = default;
+    friend constexpr bool operator==(Stacks a, int32_t b) noexcept { return a.count == b; }
+    friend constexpr auto operator<=>(Stacks a, int32_t b) noexcept { return a.count <=> b; }
+};
+
 namespace literals {
 
 consteval Distance operator""_u(long double v) noexcept { return Distance{static_cast<float>(v)}; }
 consteval Distance operator""_u(unsigned long long v) noexcept { return Distance{static_cast<float>(v)}; }
+consteval Speed operator""_ups(long double v) noexcept { return Speed{static_cast<float>(v)}; }
+consteval Speed operator""_ups(unsigned long long v) noexcept { return Speed{static_cast<float>(v)}; }
+// Longhand alias for the task text (`500_units`); same unit, no new semantics.
+consteval Distance operator""_units(long double v) noexcept { return Distance{static_cast<float>(v)}; }
+consteval Distance operator""_units(unsigned long long v) noexcept { return Distance{static_cast<float>(v)}; }
 
 consteval Duration operator""_s(long double v) noexcept { return Duration{static_cast<float>(v)}; }
 consteval Duration operator""_s(unsigned long long v) noexcept { return Duration{static_cast<float>(v)}; }
@@ -283,5 +346,22 @@ consteval Percent  operator""_pct(unsigned long long v) noexcept { return Percen
 constexpr Gold     operator""_gold(unsigned long long v) noexcept { return Gold{static_cast<int32_t>(v)}; }
 
 } // namespace literals
+
+namespace k3_checks {
+// Compile-time QA (SAM-137/K3): size, trivial copyability, arithmetic,
+// comparisons, the _ups literal and the Distance/Speed/Duration algebra.
+using namespace literals;
+static_assert(sizeof(Speed) == 4);
+static_assert(sizeof(Distance) == 4);
+static_assert(std::is_trivially_copyable_v<Speed>);
+static_assert(Speed{300.0f} == 300_ups);
+static_assert(300_ups == 300.0f);
+static_assert((100_ups + 200_ups) == 300_ups);
+static_assert((300_ups - 100_ups) == 200_ups);
+static_assert((150_ups * 2.0f) == 300_ups);
+static_assert((600_u / 300_ups) == 2_s);
+static_assert((300_ups * 2_s) == 600_u);
+static_assert((2_s * 300_ups) == 600_u);
+} // namespace k3_checks
 
 } // namespace dota

@@ -18,7 +18,8 @@ package codegen
 // напрямую вне этих входов. Хэши нигде не хранятся: потребители
 // пересчитывают FNV-1a (= dota::Hash32).
 //
-// Версия: 1. Смена патча игры = новый слепок gameIR + `just gameir-diff`
+// Версия: 2 (v2: +heroes/abilities/items/buffs, SAM-93). Смена патча игры
+// = новый слепок gameIR + `just gameir-diff`
 // (IR-diff отчёт для patch-check, §2.4): что добавилось/удалилось —
 // автоматически список изменений SDK, без ручного аудита после патча.
 
@@ -35,7 +36,7 @@ package codegen
 }
 
 #GameIR: {
-	// Версия схемы артефакта (bump при смене состава источников).
+	// Версия схемы артефакта (bump при смене состава источников или таблиц).
 	version: int & >= 1
 	sources: {
 		schema:   #GameIRSource
@@ -49,6 +50,10 @@ package codegen
 		orders:      _
 		convars:     _
 		concommands: _
+		heroes:      _
+		abilities:   _
+		items:       _
+		buffs:       _
 		specialKeys: _
 		specialKindTables: _
 		routing:     _
@@ -57,7 +62,7 @@ package codegen
 }
 
 gameIR: #GameIR & {
-	version: 1
+	version: 2
 	sources: {
 		schema: {
 			kind:   "schema"
@@ -68,8 +73,8 @@ gameIR: #GameIR & {
 		kv: {
 			kind:   "kv"
 			origin: "live-vpk"
-			ref:    "FENTANYL_VPK_DIR pak01_dir.vpk (discovery) + canonicalSpecialKeys (curated snapshot)"
-			note:   "Полный корпус — VPK-открытие (just special-kinds-check); курируемый слепок — canonicalSpecialKeys в этом модуле"
+			ref:    "FENTANYL_VPK_DIR pak01_dir.vpk (discovery) + canonicalHeroes/canonicalAbilities/canonicalItems/canonicalBuffs/canonicalSpecialKeys (curated snapshots)"
+			note:   "Полный корпус — VPK-открытие (just special-kinds-check); курируемые слепки — canonicalHeroes/canonicalAbilities/canonicalItems/canonicalBuffs/canonicalSpecialKeys в этом модуле; модификаторы = buffs, спешлы = specialKeys + specialKindTables"
 		}
 		events: {
 			kind:   "events"
@@ -94,6 +99,10 @@ gameIR: #GameIR & {
 		orders:            canonicalOrders
 		convars:           canonicalConvars
 		concommands:       canonicalConCommands
+		heroes:            canonicalHeroes
+		abilities:         canonicalAbilities
+		items:             canonicalItems
+		buffs:             canonicalBuffs
 		specialKeys:       canonicalSpecialKeys
 		specialKindTables: specialKindTables
 		routing:           routing

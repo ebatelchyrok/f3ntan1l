@@ -46,6 +46,26 @@ constexpr uint64_t Fnv1a64(std::string_view s) noexcept {
   return h;
 }
 
+// Case-insensitive FNV-1a: ASCII A-Z folds to a-z, other bytes pass through,
+// so "Lion" and "lion" share one id. Non-ASCII bytes are NOT normalized.
+constexpr char FoldHashChar(char c) noexcept {
+  return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
+}
+
+constexpr uint32_t Fnv1a32Nocase(std::string_view s) noexcept {
+  uint32_t h = kFnv1a32Offset;
+  for (char c : s)
+    h = Fnv1a32Step(h, FoldHashChar(c));
+  return h;
+}
+
+constexpr uint64_t Fnv1a64Nocase(std::string_view s) noexcept {
+  uint64_t h = kFnv1a64Offset;
+  for (char c : s)
+    h = Fnv1a64Step(h, FoldHashChar(c));
+  return h;
+}
+
 // FNV-1a over raw object bytes. Runtime only: byte reinterpretation is
 // not permitted in constant evaluation.
 inline uint64_t HashBytes(const void *data, size_t size) noexcept {
@@ -195,3 +215,18 @@ static_assert(::fn::Crc32("") == 0u, "fn::Crc32 empty");
 static_assert(::fn::HexVal('f') == 15 && ::fn::HexVal('A') == 10 &&
                   ::fn::HexVal('0') == 0 && ::fn::HexVal('x') < 0,
               "fn::HexVal smoke");
+
+// Canonical FNV-1a test vectors (public spec): guards against seeding/step drift.
+static_assert(::fn::Fnv1a32("foobar") == 0xBF9CF968u,
+              "fn::Fnv1a32 vector");
+static_assert(::fn::Fnv1a64("foobar") == 0x85944171F73967E8ULL,
+              "fn::Fnv1a64 vector");
+// Case folding: same id whatever the case; neighbours still distinct.
+static_assert(::fn::Fnv1a32Nocase("Lion") == ::fn::Fnv1a32("lion"),
+              "fn::Fnv1a32Nocase folds case");
+static_assert(::fn::Fnv1a32Nocase("OnUpdate") == ::fn::Fnv1a32("onupdate"),
+              "fn::Fnv1a32Nocase topic fold");
+static_assert(::fn::Fnv1a64Nocase("OnUpdate") == ::fn::Fnv1a64("onupdate"),
+              "fn::Fnv1a64Nocase topic fold");
+static_assert(::fn::Fnv1a32("a") != ::fn::Fnv1a32("b"),
+              "fn::Fnv1a32 neighbours distinct");

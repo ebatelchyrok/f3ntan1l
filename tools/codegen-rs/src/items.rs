@@ -435,7 +435,7 @@ pub fn render_canonical_item(
     sp_map: &HashMap<String, String>,
     tables: &crate::classes::ClassTables,
     kinds: &crate::kinds::KindTables,
-    prev_kinds: &HashMap<u32, String>,
+    game: &crate::kinds::GameFacts,
 ) -> Vec<String> {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(cls.to_string());
@@ -473,7 +473,7 @@ pub fn render_canonical_item(
         .iter()
         .map(|p| (p.key.as_str(), p.rtype.as_str()))
         .collect();
-    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, prev_kinds, kinds);
+    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, game, kinds);
     let canon_seed: HashMap<String, (String, String)> = field_specs
         .iter()
         .map(|(m, r, e)| (e.clone(), (m.clone(), r.clone())))
@@ -503,7 +503,7 @@ pub fn render_extra_item(
     sp_map: &HashMap<String, String>,
     tables: &crate::classes::ClassTables,
     kinds: &crate::kinds::KindTables,
-    prev_kinds: &HashMap<u32, String>,
+    game: &crate::kinds::GameFacts,
 ) -> Vec<String> {
     let mut used: HashSet<String> = HashSet::new();
     used.insert(cls.to_string());
@@ -530,7 +530,7 @@ pub fn render_extra_item(
         .iter()
         .map(|p| (p.key.as_str(), p.rtype.as_str()))
         .collect();
-    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, prev_kinds, kinds);
+    let infer = |sp: &str| crate::kinds::infer_special_type(sp, &pins, game, kinds);
     lines.extend(crate::classes::emit_special_methods(
         sp_keys,
         sp_map,

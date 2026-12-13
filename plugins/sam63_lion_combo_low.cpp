@@ -31,6 +31,7 @@
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include <dota/low.hpp>
+#include <dota/menu_and_callbacks.hpp>
 
 using namespace dota;
 
@@ -60,7 +61,8 @@ class Sam63LionComboLow {
   // Поппер из инвентаря кастера 1:1 с CHero::BestLinkensPopper.
   static Handle PickPopper(Handle me, Handle target, float my_mana,
                            float dist2) noexcept {
-    const float hull = low::HullRadius(target);
+    // Unknown hull fails closed to 0: no fabricated range padding.
+    const float hull = low::HullRadius(target).ValueOr(0.0f);
     for (ItemId id : db::LinkensPoppers()) {
       const Handle it =
           low::ItemById(me, static_cast<Hash32>(id), true);

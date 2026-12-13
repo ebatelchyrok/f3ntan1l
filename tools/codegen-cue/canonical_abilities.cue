@@ -1,7 +1,7 @@
 package codegen
 
 // Curated ability roster + class pins (transcribed 1:1 from
-// tools/gen/gen_domain_sdk.py: CANONICAL_ABILITIES and
+// the legacy Python generator: CANONICAL_ABILITIES and
 // CANONICAL_ABILITY_CLASS_MAP). Order matters: the generator emits
 // canonical abilities first, in this order.
 

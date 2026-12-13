@@ -3,6 +3,7 @@
 #include "dota/entities.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/special_kinds.gen.hpp"
+#include "dota/special.hpp"
 #include "dota/units.hpp"
 
 #include <array>
@@ -303,25 +304,22 @@ public:
     return ReadSchemaField<T>(static_cast<Hash32>(id), fallback);
   }
 
+  // Typed special read: the C++ type comes from the IR kind table
+  // (SpecialType<Key>), same conversion as ReadSpecial<T> below.
+  template <SpecialKey Key>
+  SpecialType<Key> Special(int32_t lvl = -1) const noexcept {
+    return ReadSpecial<SpecialType<Key>>(Key, lvl);
+  }
+
   template <typename T>
   T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noexcept {
+    // SAM-84: спешлы сущностей — только из игрового потока.
+    ::dota::jobs::ll::assert_main_thread("entity special read off the game thread");
     float raw = detail::g_Api ? detail::g_Api->Data_EvalAbilitySpecial(
                                     h_, static_cast<Hash32>(key), lvl)
                               : 0.0f;
-    if constexpr (std::is_same_v<T, Distance>)
-      return Distance{raw};
-    else if constexpr (std::is_same_v<T, Duration>)
-      return Duration{raw};
-    else if constexpr (std::is_same_v<T, Damage>)
-      return Damage{raw};
-    else if constexpr (std::is_same_v<T, Mana>)
-      return Mana{raw};
-    else if constexpr (std::is_same_v<T, Health>)
-      return Health{static_cast<int32_t>(raw)};
-    else if constexpr (std::is_same_v<T, Percent>)
-      return Percent{raw};
-    else
-      return static_cast<T>(raw);
+    // Same conversion as Special<T> table sampling (dota/special.hpp).
+    return detail::SpecialFromFloat<T>(raw);
   }
 };
 
@@ -332,9 +330,9 @@ public:
 // compile time instead of silently returning float.
 namespace special {
 template <SpecialKey Key, typename ObjT>
-inline typename SpecialType<Key>::Type get(const ObjT &obj,
+inline SpecialType<Key> get(const ObjT &obj,
                                            int32_t lvl = -1) noexcept {
-  return obj.template ReadSpecial<typename SpecialType<Key>::Type>(Key, lvl);
+  return obj.template ReadSpecial<SpecialType<Key>>(Key, lvl);
 }
 } // namespace special
 
@@ -568,6 +566,58 @@ public:
 };
 
 #undef DOTA_ITEM_COMMON_METHODS
+
+// SAM-90 (ST-11/12): every Handle-only wrapper above stays an 8-byte
+// trivially copyable value type without vtable (CObject-derived facades
+// keep their 16-byte Handle + module scope and are asserted at their sites).
+static_assert(sizeof(CAbilityBase) == sizeof(Handle) &&
+              sizeof(CNoTargetAbility) == sizeof(Handle) &&
+              sizeof(CTargetedUnitAbility) == sizeof(Handle) &&
+              sizeof(CTargetedPointAbility) == sizeof(Handle) &&
+              sizeof(CTargetedPointOrUnitAbility) == sizeof(Handle) &&
+              sizeof(CToggleAbility) == sizeof(Handle) &&
+              sizeof(CVectorTargetAbility) == sizeof(Handle) &&
+              sizeof(CAutoCastAbility) == sizeof(Handle) &&
+              sizeof(CNoTargetItem) == sizeof(Handle) &&
+              sizeof(CTargetedUnitItem) == sizeof(Handle) &&
+              sizeof(CTargetedPointItem) == sizeof(Handle) &&
+              sizeof(CTargetedPointOrUnitItem) == sizeof(Handle) &&
+              sizeof(CToggleItem) == sizeof(Handle) &&
+              sizeof(CVectorTargetItem) == sizeof(Handle) &&
+              sizeof(CPassiveItem) == sizeof(Handle),
+              "Handle-only wrappers must stay 8 bytes");
+static_assert(std::is_trivially_copyable_v<CAbilityBase> &&
+              std::is_trivially_copyable_v<CNoTargetAbility> &&
+              std::is_trivially_copyable_v<CTargetedUnitAbility> &&
+              std::is_trivially_copyable_v<CTargetedPointAbility> &&
+              std::is_trivially_copyable_v<CTargetedPointOrUnitAbility> &&
+              std::is_trivially_copyable_v<CToggleAbility> &&
+              std::is_trivially_copyable_v<CVectorTargetAbility> &&
+              std::is_trivially_copyable_v<CAutoCastAbility> &&
+              std::is_trivially_copyable_v<CNoTargetItem> &&
+              std::is_trivially_copyable_v<CTargetedUnitItem> &&
+              std::is_trivially_copyable_v<CTargetedPointItem> &&
+              std::is_trivially_copyable_v<CTargetedPointOrUnitItem> &&
+              std::is_trivially_copyable_v<CToggleItem> &&
+              std::is_trivially_copyable_v<CVectorTargetItem> &&
+              std::is_trivially_copyable_v<CPassiveItem>,
+              "Handle-only wrappers must be trivially copyable (COFF-safe)");
+static_assert(!std::is_polymorphic_v<CAbilityBase> &&
+              !std::is_polymorphic_v<CNoTargetAbility> &&
+              !std::is_polymorphic_v<CTargetedUnitAbility> &&
+              !std::is_polymorphic_v<CTargetedPointAbility> &&
+              !std::is_polymorphic_v<CTargetedPointOrUnitAbility> &&
+              !std::is_polymorphic_v<CToggleAbility> &&
+              !std::is_polymorphic_v<CVectorTargetAbility> &&
+              !std::is_polymorphic_v<CAutoCastAbility> &&
+              !std::is_polymorphic_v<CNoTargetItem> &&
+              !std::is_polymorphic_v<CTargetedUnitItem> &&
+              !std::is_polymorphic_v<CTargetedPointItem> &&
+              !std::is_polymorphic_v<CTargetedPointOrUnitItem> &&
+              !std::is_polymorphic_v<CToggleItem> &&
+              !std::is_polymorphic_v<CVectorTargetItem> &&
+              !std::is_polymorphic_v<CPassiveItem>,
+              "Handle-only wrappers must have no vtable");
 
 // Канонический дом особых обёрток (SAM-63 §4.3): перенесено из
 // umbrella_parity.hpp. CBottle/CPowerTreads/CVambrace/CTierToken/

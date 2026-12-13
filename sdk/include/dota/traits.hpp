@@ -17,6 +17,8 @@ struct INuke {
     float RawDamage(CNPC /*target*/ = {}) const noexcept {
         if (raw_damage_override >= 0.0f) return raw_damage_override;
         if (!ability || !detail::g_Api || !detail::g_Api->Data_EvalAbilitySpecial) return 0.0f;
+        // SAM-84: спешлы сущностей — только из игрового потока.
+        ::dota::jobs::ll::assert_main_thread("entity special read off the game thread");
         float dmg = detail::g_Api->Data_EvalAbilitySpecial(
             ability.Id(), static_cast<Hash32>(SpecialKey::Damage), -1);
         if (dmg <= 0.0f) {

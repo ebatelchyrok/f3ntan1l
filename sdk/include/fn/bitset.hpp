@@ -6,7 +6,7 @@
 // fn:: instead of silently corrupting memory.
 
 #include "fn/bits.hpp"
-#include "fn/core_stl.hpp"
+#include "fn/crt.hpp"
 
 #include <cstddef>
 #include <cstdint>
