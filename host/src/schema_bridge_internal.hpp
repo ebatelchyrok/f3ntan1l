@@ -11,6 +11,7 @@
 #endif
 
 #include "cpu_topology.hpp"
+#include "dota/detail/bridge_def.hpp"
 #include "dota/jobs_abi.hpp"
 #include "host_core.hpp"
 #include "job_scheduler.hpp"
@@ -4905,6 +4906,13 @@ const dota::AbilityVData *
 float Data_EvalAbilitySpecial(dota::Handle ability, dota::Hash32 key_hash,
                               int32_t level_override);  // L6171
 dota::Hash32 Data_GetRuntimeNameHash(dota::Handle obj); // L6220
+// SAM-136: host-canonical data tables (globals, game_database). Defined in
+// dedicated host TUs (data_tables_globals.cpp, data_tables_db.cpp) that own
+// the generated tables; bound into CoreApiTable via DOTA_SDK_API_TABLE.
+const dota::db::HeroSpec *Data_FindHeroSpec(dota::HeroId hero);
+const dota::db::AbilitySpec *Data_FindAbilitySpec(dota::AbilityId ability);
+const dota::db::ItemSpec *Data_FindItemSpec(dota::ItemId item);
+const dota::globals::GlobalSpec *Data_FindGlobalSpec(uint32_t name_hash);
 dota::Handle Heroes_GetLocal();                         // L6239
 dota::Handle Heroes_GetTempestDouble();                 // L6240
 std::span<const dota::Handle> Heroes_GetAll();          // L6244

@@ -1,0 +1,42 @@
+// SAM-136: host-canonical game_database tables (data in host).
+//
+// The generated game_database.gen.hpp (~0.9 MB of constexpr tables) lives in
+// the host image through this dedicated TU, mirroring the
+// ability_specials_lookup.cpp pattern: including the data header in a huge
+// TU (schema_bridge_*.cpp) pushes MSVC into C1060, so the table gets its own
+// tiny TU. Plugins read rows through the Data_Find*Spec verbs
+// (DOTA_SDK_API_TABLE); the definitions are declared in
+// schema_bridge_internal.hpp and bound into CoreApiTable automatically.
+
+#include "dota/detail/bridge_def.hpp"
+#include "dota/generated/game_database.gen.hpp"
+
+#include <type_traits>
+
+namespace host_impl {
+
+// Drift guards: bridge_def.hpp only carries opaque ID declarations, so a
+// generator change of an underlying type must fail here, not silently ODR.
+static_assert(std::is_same_v<std::underlying_type_t<dota::HeroId>,
+                             std::uint32_t>,
+              "SAM-136: HeroId underlying type drifted");
+static_assert(std::is_same_v<std::underlying_type_t<dota::AbilityId>,
+                             std::uint32_t>,
+              "SAM-136: AbilityId underlying type drifted");
+static_assert(std::is_same_v<std::underlying_type_t<dota::ItemId>,
+                             std::uint32_t>,
+              "SAM-136: ItemId underlying type drifted");
+
+const dota::db::HeroSpec *Data_FindHeroSpec(dota::HeroId hero) {
+  return dota::db::FindHero(hero);
+}
+
+const dota::db::AbilitySpec *Data_FindAbilitySpec(dota::AbilityId ability) {
+  return dota::db::FindAbility(ability);
+}
+
+const dota::db::ItemSpec *Data_FindItemSpec(dota::ItemId item) {
+  return dota::db::FindItem(item);
+}
+
+} // namespace host_impl

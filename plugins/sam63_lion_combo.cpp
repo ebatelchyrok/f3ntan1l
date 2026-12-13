@@ -5,7 +5,9 @@
 // строк-имён игры (AbilityId/типы из кодогена), ноль ручных перечислений
 // сущностей (World::Heroes-цепочка), асинхронности нет — один тик = один план.
 
-#include <dota/omni.hpp>
+#include <dota/combo.hpp>
+#include <dota/heroes/lion.hpp>
+#include <dota/plugin.hpp>
 
 using namespace dota;
 

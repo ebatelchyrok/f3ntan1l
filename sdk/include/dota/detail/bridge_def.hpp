@@ -3,6 +3,28 @@
 #include "dota/jobs_abi.hpp"
 #include "dota/player_resource_abi.hpp"
 
+#include <cstdint>
+
+namespace dota {
+// SAM-136: opaque declarations for the host-canonical data-table row types.
+// The full definitions live in the generated headers (game_database and
+// globals); the table below only names them through pointers and ID enums,
+// so no generated header is pulled in here (fn/ tier headers include this
+// file). Drift guard: the host data-table TUs static_assert the ID
+// underlying types against the generated definitions.
+enum class HeroId : std::uint32_t;
+enum class AbilityId : std::uint32_t;
+enum class ItemId : std::uint32_t;
+namespace db {
+struct HeroSpec;
+struct AbilitySpec;
+struct ItemSpec;
+} // namespace db
+namespace globals {
+struct GlobalSpec;
+} // namespace globals
+} // namespace dota
+
 // Single-Source X-Macro IDL declaring the unified ABI between Host DLL and
 // plugins (.dll / .obj COFF).
 
@@ -849,4 +871,17 @@
   /* SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
    * unload; the new version restores fields whose name and type match. */    \
   X(void, Reload_StashState, (const void *data, size_t size))                  \
-  X(size_t, Reload_TakeState, (void *out, size_t cap))
+  X(size_t, Reload_TakeState, (void *out, size_t cap))                         \
+                                                                               \
+  /* SAM-136: host-canonical data tables. The generated globals,              \
+   * game_database and ability_specials tables live in the host image          \
+   * (dedicated host TUs); plugins read rows through verbs so thin TUs do     \
+   * not have to parse the tables. Ability specials already ride the          \
+   * existing Data_EvalAbilitySpecial and Data_FindAbilityVData verbs.        \
+   * Append-only: new verbs go at the end of the table. */                     \
+  X(const dota::db::HeroSpec *, Data_FindHeroSpec, (dota::HeroId hero))         \
+  X(const dota::db::AbilitySpec *, Data_FindAbilitySpec,                       \
+    (dota::AbilityId ability))                                                 \
+  X(const dota::db::ItemSpec *, Data_FindItemSpec, (dota::ItemId item))         \
+  X(const dota::globals::GlobalSpec *, Data_FindGlobalSpec,                    \
+    (uint32_t name_hash))

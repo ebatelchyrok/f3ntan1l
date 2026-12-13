@@ -28,6 +28,7 @@
 // Ноль строк-имён, ноль ручных перечислений сущностей (цель — тот же верб
 // HeroesInRadiusInto, что у World::Heroes).
 
+#include "dota/data_host.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include <dota/low.hpp>
