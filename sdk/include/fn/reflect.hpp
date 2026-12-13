@@ -1,33 +1,11 @@
 #pragma once
 
-// fn::reflect — aggregate field traversal without macros (SAM-113).
-//
-// Boost.PFR technique on pure C++20, MSVC-first: the field count comes from
-// probing aggregate initialization with a universally convertible argument,
-// field access from structured bindings, field names from parsing the
-// compiler signature of a template parameterized by a pointer to the field
-// of an external static instance (how boost::pfr::get_name works since
-// 1.84). Header-only and constexpr-only: no exceptions, RTTI, TLS,
-// allocations or CRT calls — safe for Direct and COFF (/Zl /GS- /EHs-c-).
-//
-// Supported: aggregate structs with public fields, no base classes, no
-// bitfields, default-constructible, at most 64 fields. A field type must be
-// list-constructible from one probe argument: scalars, enums, pointers,
-// aggregates (nested structs), std::array and C arrays, units with an
-// explicit float constructor (Distance/Duration), strings and vectors (the
-// initializer-list constructor wins), and single-constructor types such as
-// fn::StrBuf or fn::FixedBitset.
-// NOT supported: base classes (detected — see HasBaseElement below),
-// bitfields, reference members, const members without initializers,
-// multi-constructor types without an initializer-list constructor
-// (fn::Option, std::optional), members that are not constant-initializable
-// (fn::Vec), value types convertible from classes other than float.
-// Detectable violations fail with a static_assert that says what to fix.
-// The compiler cannot see bitfields generically: forming Tie for them stays
-// a hard error inside TieAsTuple::Get without the custom hint, so bitfields
-// must simply not be used.
-//
-// Tier T1: includes only standard headers, no fn/ or dota/ edges.
+// fn::reflect — macro-free aggregate traversal (SAM-113): Boost.PFR-style
+// probing on pure C++20, MSVC-first; constexpr-only, no exceptions/RTTI/TLS/
+// allocations/CRT calls (Direct- and COFF-safe). Supports public aggregates
+// (no bases/bitfields, <=64 fields) with probe-constructible field types;
+// violations fail a static_assert (bitfields stay a hard error in Get).
+// Tier T1: standard headers only, no fn/ or dota/ edges.
 
 #include <cstddef>
 #include <cstdint>

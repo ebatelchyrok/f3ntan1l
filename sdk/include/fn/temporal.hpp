@@ -1,6 +1,6 @@
 #pragma once
 
-// Temporal state primitives (SAM-75; notes: docs/fn_runtime.md §7).
+// Temporal state primitives (SAM-75).
 
 #include "dota/units.hpp"
 #include "fn/crt.hpp"
@@ -18,11 +18,8 @@ inline float Now() noexcept {
 
 } // namespace temporal_detail
 
-// Фронт bool-сигнала. Первый вызов фронта НЕ даёт: объект стартует снятым и
-// первый вызов только взводит состояние (Rising(true) в первом тике == false).
-// Опрос — один раз в тик одним и тем же значением (Rising/Falling/Charged
-// делят состояние; повторный вызов с другим значением в том же тике —
-// ошибка автора, а не два независимых фронта).
+// Фронт bool-сигнала: стартует снятым, первый вызов только взводит (не даёт).
+// Опрос — раз в тик одним значением; Rising/Falling/Changed делят состояние.
 class Edge {
   bool armed_ = false;
   bool prev_ = false;
@@ -66,12 +63,9 @@ public:
   }
 };
 
-// Гистерезис порога: вход/выход без флипа на границе. Направление определяется
-// самими порогами: enter <= exit — нижний триггер (ретрит по hp: активен пока
-// value <= enter, сброс при value >= exit); enter > exit — верхний триггер
-// (активен пока value >= enter, сброс при value <= exit).
-// Update возвращает состояние ПОСЛЕ обновления; чтение без обновления —
-// IsActive()/operator bool.
+// Гистерезис порога без флипа на границе. Направление — по порогам: enter <=
+// exit — нижний триггер (активен пока value <= enter, сброс при >= exit),
+// иначе верхний. Update возвращает состояние ПОСЛЕ обновления.
 template <typename T> struct Hysteresis {
   T enter_{};
   T exit_{};
@@ -82,12 +76,10 @@ template <typename T> struct Hysteresis {
 
   bool Update(T v) noexcept {
     if (!active_) {
-      // Вход: нижний триггер — value <= enter; верхний — value >= enter.
-      const bool low_band = !(exit_ < enter_);
+            const bool low_band = !(exit_ < enter_);
       active_ = low_band ? !(enter_ < v) : !(v < enter_);
     } else {
-      // Выход: нижний триггер — value >= exit; верхний — value <= exit.
-      const bool low_band = !(exit_ < enter_);
+            const bool low_band = !(exit_ < enter_);
       if (low_band ? !(v < exit_) : !(exit_ < v)) {
         active_ = false;
       }
@@ -133,8 +125,7 @@ template <typename T> struct HoldLatch {
   constexpr explicit operator bool() const noexcept { return has_; }
 };
 
-// StableFor: true только если условие непрерывно истинно заданную Duration.
-// Первое true стартует окно; первый false сбрасывает. Опрос — раз в тик.
+// StableFor: true, если условие непрерывно истинно всю Duration.
 struct StableFor {
   dota::Duration need_{};
   float since_ = 0.0f;
@@ -159,27 +150,9 @@ struct StableFor {
   bool Running() const noexcept { return running_; }
 };
 
-// Polling-подтверждение с дедлайном (SAM-76, high sugar): опросный близнец
-// async-сендера dota::WaitUntil (тот же смысл окна, те же часы
-// temporal_detail::Now). Arm — в момент отправки ордера/старта канала;
-// Poll(verify) — раз в тик: Ready при первом истинном verify (окно снимается),
-// Expired при выходе за дедлайн без подтверждения, иначе Waiting.
-// Покрывает ручные pending-структуры вида {active, due} + Check*Canceled +
-// ExpireStale (см. plugins/tinker_brain.cpp: pending rearm/keen,
-// plugins/sam68_tinker_farm.cpp: ConfirmLedger/ExpireStale) и реестр П8.
-//
-// Low-level эквивалент (ручной due-слот — член скрипта; now — GameTime):
-//
-//   // float due_ = 0.0f; bool armed_ = false;
-//   Arm:                       armed_ = true; due_ = Now() + window.seconds;
-//   Poll:                      if (!armed_) return Expired;
-//                              if (verify()) { armed_ = false; return Ready; }
-//                              if (Now() >= due_) { armed_ = false; return Expired; }
-//                              return Waiting;
-//
-// Poll без Arm — Expired (fail closed: забытое взведение никогда не даёт
-// ложного Ready). Состояние — только этот объект-член скрипта (8 байт POD,
-// HotState-совместим); static/скрытых аллокаций нет.
+// Polling-подтверждение с дедлайном (SAM-76; близнец dota::WaitUntil).
+// Arm при отправке; Poll раз в тик: Ready/Expired/Waiting. Без Arm — Expired.
+// Только член скрипта, 8 байт POD.
 enum class ConfirmState : uint8_t { Waiting = 0, Ready = 1, Expired = 2 };
 
 class Confirm {

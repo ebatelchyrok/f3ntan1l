@@ -502,31 +502,11 @@ constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
 
 // ---- score extrema (SAM-76, high sugar): argmax/argmin by projected score ----
 //
-// Low-level equivalent — ручной best-цикл, как в plugins/starter_script.cpp:59-66
-// или plugins/sam68_ward_tri.cpp:74-83:
-//
-//   const T *best = nullptr; float best_s = 0.0f; bool have = false;
-//   for (const T &e : s) {
-//     const float v = score(e);
-//     if (!have || best_s < v) { best = &e; best_s = v; have = true; }
-//   }
-//
-// Sugar чинит три класса ошибок ручного цикла: (1) пустой спан даёт nullptr,
-// а не индекс 0 (индексные MinElement/MaxElement ниже возвращают 0 на пустом
-// спане — взятие span[0] после них OOB); (2) NaN-скор никогда не побеждает —
-// такие элементы пропускаются (та же политика, что у dota::human::BestByOption
-// и fn::par::BestBy); (3) направление живёт в имени (MaxOf/MinOf), а не в знаке
-// сравнения, который легко перевернуть. Ничьи выигрывает первый элемент
-// (stable, как сортировки выше). Компонуется с dota::pred-проекциями
-// (MaxOf(creeps, pred::hp_pct)) и со стримами через AsSpan().
-//
-// Время жизни: возврат — указатель ВНУТРЬ переданного спана, он жив не дольше
-// спана. Стрим обязательно привязать к именованной переменной и только потом
-// брать AsSpan() (как в тестах: `auto foes = ...; MinOf(foes.AsSpan(), ...)`);
-// `MinOf(World::Heroes().EnemiesOf(me).Alive().AsSpan(), ...)` — висячий
-// указатель сразу по окончании выражения (временный стрим мёртв, спан и
-// указатель — вместе с ним). Скор уже считает UnitStream::BestBy/MinBy —
-// использовать их, а не этот дубль через AsSpan().
+// Заменяет ручной best-цикл: пустой спан даёт nullptr (не индекс 0),
+// NaN-скор никогда не побеждает (пропуск, как dota::human::BestByOption),
+// направление — в имени MaxOf/MinOf, ничьи выигрывает первый элемент.
+// Возврат — указатель ВНУТРЬ спана: стрим привязать к именованной переменной
+// до AsSpan(), временный стрим даёт висячий указатель в конце выражения.
 template <typename T, typename ScoreFn>
 constexpr const T *MaxOf(std::span<const T> s, ScoreFn &&score) noexcept(
     noexcept(score(s[0])) && noexcept(score(s[0]) < score(s[0]))) {
