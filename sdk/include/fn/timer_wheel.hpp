@@ -336,7 +336,6 @@ struct TimerHub {
   // Cost: O(1).
   // Thread: game thread.
   uint32_t Pending() const noexcept {
-    return ticks.Pending() + nanos.Pending();  uint32_t Pending() const noexcept {
     return ticks.Pending() + nanos.Pending();
   }
   // True when a fresh ns reading runs behind the forward-only ns wheel
@@ -356,7 +355,6 @@ struct TimerHub {
   // Cost: O(1).
   // Thread: game thread.
   void Cancel(TimerNode* n) noexcept {
-    ticks.Cancel(n);  void Cancel(TimerNode* n) noexcept {
     ticks.Cancel(n);
     nanos.Cancel(n);
   }
