@@ -19,6 +19,7 @@ codegenInputs: [
     {flag: "--canonical", note: "canonicalSpecialKeys export", source: "cue"},
     {flag: "--canonical-abilities", note: "canonicalAbilities export", source: "cue"},
     {flag: "--canonical-buffs", note: "canonicalBuffs export", source: "cue"},
+    {flag: "--canonical-buff-facts", note: "canonicalBuffFacts export", source: "cue"},
     {flag: "--canonical-heroes", note: "canonicalHeroes export", source: "cue"},
     {flag: "--canonical-items", note: "canonicalItems export", source: "cue"},
     {flag: "--canonical-kinds", note: "specialKindTables export", source: "cue"},

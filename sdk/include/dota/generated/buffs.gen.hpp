@@ -21,7 +21,7 @@ struct BottleRegen : CModifier {
 struct SheepstickHex : BuffOf<SheepstickHex> {
     static constexpr BuffId kId = BuffId::Modifier_SheepstickDebuff;
     static constexpr BuffKind kKind = BuffKind::Debuff;
-    static constexpr StateSet kStates = State::Hexed | State::Silenced | State::Disarmed;
+    static constexpr StateSet kStates = State::Disarmed | State::Hexed | State::Silenced;
     static constexpr Dispel kDispel = Dispel::Strong;
     static constexpr ItemId kSource = ItemId::Sheepstick;
 };
