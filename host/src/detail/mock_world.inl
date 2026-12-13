@@ -378,6 +378,17 @@ void MockSetSchemaField(uint64_t target_raw, uint32_t field_hash,
   SyncRuntimeFromMockLocked();
 }
 
+void MockDefineSchemaFieldMeta(uint64_t target_raw, uint32_t field_hash,
+                               const char *name, const char *type) {
+  if (!target_raw)
+    return;
+  std::lock_guard<std::mutex> mlock(g_Mock.mtx);
+  g_Mock.enabled = true;
+  auto &meta = g_Mock.schema_field_meta[target_raw][field_hash];
+  meta.name = name ? name : "";
+  meta.type = type ? type : "";
+}
+
 uint64_t MockAddBuff(uint64_t parent_raw, const char *buff_name, float duration,
                      float die_time, int32_t stacks, bool is_debuff,
                      uint64_t caster_raw, uint64_t ability_raw) {

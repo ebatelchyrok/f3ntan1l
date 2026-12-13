@@ -531,6 +531,10 @@ struct IndustrialState {
   std::atomic<uint64_t> tick_alloc_count{0};
   std::atomic<uint64_t> tick_alloc_last{0};
   std::atomic<bool> tick_alloc_armed{false};
+  // SAM-127 round 2: tick-thread identity + in-tick window for inspector
+  // writes (writes land only on the tick thread between ticks).
+  std::atomic<bool> tick_in_progress{false};
+  std::atomic<uint64_t> tick_thread_hash{0};
   struct QuotaAllocRecord {
     size_t size = 0;
     CoffEnvironment *env = nullptr; // owning module, null = host/test caller
@@ -5763,5 +5767,31 @@ bool Inspector_ReadPluginField(
 bool Inspector_WritePluginField(
     dota::Hash32 plugin_hash, dota::Hash32 field_hash, const void *src_bytes,
     size_t size); // host/src/schema_bridge_inspector.cpp:248
+// SAM-127 round 2: plugin enumeration + entity detail for the overlay.
+size_t Inspector_GetPluginCount();
+bool Inspector_GetPluginAt(size_t index,
+                           dota::InspectorPluginInfo *out);
+size_t Inspector_GetPluginFieldCount(dota::Hash32 plugin_hash);
+bool Inspector_GetPluginFieldAt(dota::Hash32 plugin_hash, size_t index,
+                                dota::InspectorFieldDesc *out);
+size_t Inspector_GetModifierCount(dota::Handle target);
+bool Inspector_GetModifierAt(dota::Handle target, size_t index, char *name_out,
+                             size_t name_cap, float *duration, int32_t *stacks,
+                             bool *is_debuff);
+size_t Inspector_GetAbilityCount(dota::Handle target);
+bool Inspector_GetAbilityAt(dota::Handle target, size_t index, char *name_out,
+                            size_t name_cap, int32_t *level);
+float Inspector_EvalAbilitySpecial(dota::Handle ability, dota::Hash32 key_hash,
+                                  int32_t level_override);
+size_t Inspector_GetAbilitySpecialKeyCount(dota::Handle ability);
+bool Inspector_GetAbilitySpecialKeyAt(dota::Handle ability, size_t index,
+                                      dota::Hash32 *key_hash_out);
+dota::Handle Inspector_PickUnitUnderCursor();
+bool Inspector_MatchFieldFilter(std::string_view name,
+                                std::string_view filter) noexcept;
+void Inspector_QueuePluginEdit(dota::Hash32 plugin_hash,
+                               dota::Hash32 field_hash, const void *src_bytes,
+                               size_t size);
+void Inspector_FlushPendingEdits();
 
 } // namespace host_impl

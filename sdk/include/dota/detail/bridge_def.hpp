@@ -873,6 +873,10 @@
     (dota::Hash32 plugin_hash, dota::Hash32 field_hash, const void *src_bytes, \
      size_t size))                                                             \
                                                                                \
+  X(size_t, Inspector_GetPluginCount, ())                                      \
+  X(bool, Inspector_GetPluginAt,                                               \
+    (size_t index, dota::InspectorPluginInfo *out))                            \
+                                                                              \
   /* SAM-124: fused SoA-фильтр снапшота (SIMD-ядра хоста, выбор AVX2/SSE2 по  \
    * cpuid при старте; SDK без верба идёт SSE2-путём с тем же результатом). \
    * Только append. */                                                         \

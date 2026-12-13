@@ -18,7 +18,7 @@ namespace dota::detail {
 // SAM-124: +Snapshot_FilterUnits (fused SoA-фильтр) → 0x0018.
 // SAM-127: +8 Inspector_* (инспекторы сущности и плагина) → 0x0018.
 // Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547) → 0x0019.
-inline constexpr uint32_t kCurrentApiVersion = 0x0019'0000u;
+inline constexpr uint32_t kCurrentApiVersion = 0x001A'0000u;
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -49,12 +49,14 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-127: +8 Inspector_* (инспекторы сущности и плагина) → 0x0018.
 // Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547, 0x484CF6BF)
 // → 0x0019.
-inline constexpr uint32_t kPinnedApiPin = 0x484CF6BFu;
-inline constexpr uint32_t kPinnedApiCount = 547u;
-static_assert(kApiPin == 0x484CF6BFu,
+// SAM-127 round 2: +Inspector_GetPluginCount/At (plugin list for overlay)
+// (547 + 2 = 549) → 0x001A.
+inline constexpr uint32_t kPinnedApiPin = 0x4955b07bu;
+inline constexpr uint32_t kPinnedApiCount = 549u;
+static_assert(kApiPin == 0x4955b07bu,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 547u,
+static_assert(kApiCount == 549u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

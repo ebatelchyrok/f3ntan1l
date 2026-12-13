@@ -2,16 +2,26 @@
 // Build lands in the COFF object plugins:first_script_obj.
 
 #include <dota/script.hpp>
+#include <dota/detail/abi_autogen.hpp>
+#include <dota/inspector_plugin.hpp>
 
 using namespace dota;
 using namespace dota::literals;
 
+struct FirstScriptConfig {
+  bool enabled = true;
+  int32_t report_period_s = 2;
+  float spot_radius = 1200.0f;
+};
+
 class FirstScript {
+  FirstScriptConfig config_{};
   script::Every report_{2.0_s};
 
 public:
   bool OnLoad() {
     Log::Info("first script loaded");
+    dota::RegisterInspectorPlugin(dota::detail::g_Api, "first_script", &config_);
     return true;
   }
 
