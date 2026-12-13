@@ -1,6 +1,6 @@
 #pragma once
 
-// Core sender/receiver machinery for fn::exec (SAM-103 split; docs: docs/fn_runtime.md §7).
+// Core sender/receiver machinery for fn::exec (SAM-103 split).
 #include "fn/exec_sched.hpp"
 
 #include "dota/detail/abi_autogen.hpp"
@@ -37,7 +37,7 @@ concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) 
     s.Enqueue(fn, ctx);
 };
 
-// Order-emission capability (task §5): kCanEmitOrders names emitters (full notes: docs/fn_runtime.md §7).
+// Order-emission capability (task §5): kCanEmitOrders names emitters.
 template <typename Sched>
 concept CanEmitOrders = IsScheduler<Sched> && Sched::kCanEmitOrders;
 
@@ -57,7 +57,7 @@ static_assert(!CanEmitOrders<LaneScheduler<Lane::Default>>,
 static_assert(!CanEmitOrders<SnapshotScheduler>,
               "snapshot readers must not emit orders");
 
-// Typed sender (task §1): every sender declares its wire error via `error_type` (notes: docs/fn_runtime.md §7).
+// Typed sender (task §1): every sender declares its wire error via `error_type`.
 template <typename T>
 concept IsTypedSender = IsSender<T> && requires { typename T::error_type; };
 
@@ -77,7 +77,7 @@ struct WireErrorOrExec<S, std::void_t<typename S::error_type>> {
 // with the pipe machinery below. Negative when the clock is unavailable.
 inline double ExecNowSec() noexcept;
 
-// Event backpressure policy (design M5); Draw-phase order rules (notes: docs/fn_runtime.md §7).
+// Event backpressure policy (design M5); Draw-phase order rules.
 enum class Overflow : uint8_t {
     DropOldest = 0,  // keep newest N, drop the head
     DropNewest = 1,  // keep first N, drop arrivals while full
@@ -93,7 +93,7 @@ concept IsWireError = std::is_enum_v<E> && requires {
     { E::Failed } -> std::convertible_to<E>;
 };
 
-// Control-code mapping ExecError -> wire E (notes: docs/fn_runtime.md §7).
+// Control-code mapping ExecError -> wire E.
 template <typename E>
 constexpr E ToWireError(ExecError e) noexcept {
     if constexpr (std::is_same_v<E, ExecError>) {
@@ -157,7 +157,7 @@ struct TickQuantum {
     }
 };
 
-// Default stop-source (SAM-58 §3); known gap: no per-task yield poll yet (notes: docs/fn_runtime.md §7).
+// Default stop-source (SAM-58 §3); known gap: no per-task yield poll yet.
 inline std::atomic<bool>& DefaultStopFlag() noexcept {
     static std::atomic<bool> flag{false};
     return flag;
@@ -175,7 +175,7 @@ inline ::fn::StopToken DefaultStopToken() noexcept {
     return ::fn::StopToken{&DefaultStopFlag()};
 }
 
-// Receiver environment: terminal -> sender at connect time (notes: docs/fn_runtime.md §7).
+// Receiver environment: terminal -> sender at connect time.
 struct Env {
     ::fn::StopToken stop{};
     double          deadline_sec = -1.0;  // <0: none; ExecNowSec() clock
@@ -222,7 +222,7 @@ inline bool TickOverBudget(const Env& e) noexcept {
     return e.quantum->OverBudget(ExecNowSec());
 }
 
-// Channel-entry guards: stop wins over error at adapter boundaries (notes: docs/fn_runtime.md §7).
+// Channel-entry guards: stop wins over error at adapter boundaries.
 template <typename StateT>
 inline bool RedirectValueEntry(StateT* state) noexcept {
     if (IsStopRequested(state->env)) {
@@ -251,7 +251,7 @@ concept HasEnqueueOwned = requires(void (*fn)(void*) noexcept, void* ctx, uint64
     Sched::EnqueueOwned(fn, ctx, owner);
 };
 
-// Scheduler dispatch with the owner token from Env (notes: docs/fn_runtime.md §7).
+// Scheduler dispatch with the owner token from Env.
 template <typename Sched>
 inline bool TickDeliveryAvailable() noexcept {
     if constexpr (!Sched::kIsMainTick) return true;
@@ -264,7 +264,7 @@ inline bool OnMainThread() noexcept {
     return !api || !api->Jobs_IsMainThread || api->Jobs_IsMainThread();
 }
 
-// Affinity guard (§5): WrongThread instead of silently running inline (notes: docs/fn_runtime.md §7).
+// Affinity guard (§5): WrongThread instead of silently running inline.
 template <typename Sched>
 inline bool TickAffinityViolated() noexcept {
     if constexpr (!Sched::kIsMainTick) return false;
@@ -309,7 +309,7 @@ struct SenderIsIdempotent {
     static constexpr bool value = HasIdempotentFlag<S> && S::kIsIdempotent;
 };
 
-// ==================== Value Storage Slot (supports void & non-default types) ====================
+// Value Storage Slot (supports void & non-default types)
 template <typename T>
 struct ValueSlot {
     alignas(T) uint8_t buf[sizeof(T)]{};
@@ -354,7 +354,7 @@ struct ValueSlot {
 template <>
 struct ValueSlot<void> {};
 
-// ==================== Tuple Unpack & Result Trait Helpers ====================
+// Tuple Unpack & Result Trait Helpers
 template <typename T>
 struct IsExecResult : std::false_type {};
 // Any ::fn::Result<U, E> unwraps: the author error maps into the wire E
@@ -455,7 +455,7 @@ struct UnwrapExecValue<::fn::Result<U, E>> {
     using type = U;
 };
 
-// ==================== 1. Just Sender ====================
+// 1. Just Sender
 template <typename T, typename Rcvr>
 struct JustOp {
     T    val;
@@ -546,7 +546,7 @@ struct JustSender<void> : SenderTag {
     }
 };
 
-// ==================== 2. Schedule Sender ====================
+// 2. Schedule Sender
 template <typename Sched, typename Rcvr>
 struct ScheduleOp {
     Sched sched;
@@ -610,7 +610,7 @@ struct ScheduleSender : SenderTag {
     }
 };
 
-// ==================== 3. ContinuesOn Sender ====================
+// 3. ContinuesOn Sender
 template <typename Sched, typename ValT, typename Rcvr, typename ErrT>
 struct ContinuesOnState {
     enum class Outcome : uint8_t { None = 0, Value = 1, Error = 2, Stopped = 3 };
@@ -782,7 +782,7 @@ struct ContinuesOnClosure : ClosureTag {
     }
 };
 
-// ==================== 4. Then Sender ====================
+// 4. Then Sender
 template <typename Fn, typename Rcvr, typename ErrT>
 struct ThenState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates
@@ -967,7 +967,7 @@ struct ThenClosure : ClosureTag {
 };
 
 
-// ==================== 7. SyncWait State & Receiver ====================
+// 7. SyncWait State & Receiver
 template <typename ValueT>
 struct SyncWaitState {
     std::atomic<bool>              done{false};
@@ -1004,7 +1004,7 @@ struct SyncWaitReceiver {
     }
 };
 
-// ==================== 8. AsyncSlot Allocation & Refcounted Control Block ====================
+// 8. AsyncSlot Allocation & Refcounted Control Block
 inline void* ExecAlloc(size_t bytes, size_t align, uint8_t& out_kind) noexcept {
     const size_t al = align < alignof(void*) ? alignof(void*) : align;
     if (::dota::detail::g_Api && ::dota::detail::g_Api->Crt_QuotaAlloc &&
@@ -1159,7 +1159,7 @@ constexpr auto operator|(Sender&& s, Closure&& c) noexcept {
     return std::forward<Closure>(c)(std::forward<Sender>(s));
 }
 
-// N-ary WhenAll: left fold of the 2-ary sender with flattening (notes: docs/fn_runtime.md §7).
+// N-ary WhenAll: left fold of the 2-ary sender with flattening.
 template <typename T>
 struct FlattenLeft1 {
     using type = T;
@@ -1228,7 +1228,7 @@ struct WhenAllFlattenLeft {
     }
 };
 
-// Seconds since host boot via the CRT clock; negative when unavailable (notes: docs/fn_runtime.md §7).
+// Seconds since host boot via the CRT clock; negative when unavailable.
 inline double ExecNowSec() noexcept {
     const ::fn::CrtApi* crt = ::fn::detail::LoadCrt();
     if (crt && crt->NanoTime) {
@@ -1242,7 +1242,7 @@ inline double ExecNowSec() noexcept {
 using detail::operator|;
 using detail::Overflow;  // public policy enum (EventBuffer, tests)
 
-// ==================== Public Sender Factories & Pipe Adaptors ====================
+// Public Sender Factories & Pipe Adaptors
 inline constexpr detail::JustSender<void> Just() noexcept {
     return {};
 }
@@ -1290,7 +1290,7 @@ constexpr auto Then(Sender&& s, Fn&& fn) noexcept {
 
 template <typename T = void, typename E = ExecError> class AsyncSlot;
 
-// ==================== Consumers: SyncWaitTimeout, SyncWait & AsyncSlot ====================
+// Consumers: SyncWaitTimeout, SyncWait & AsyncSlot
 // Terminals preserve the sender wire error (§1: sender<T, E>): the result is
 // Result<ValueT, ErrT>, ExecError control codes (timeout) map via ToWireError.
 template <typename Sender>
@@ -1348,7 +1348,7 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
         detail::ToWireError<ErrT>(ExecError::Failed));
 }
 
-// Legacy entry point, 30 s bound; unbounded without a host clock (notes: docs/fn_runtime.md §7).
+// Legacy entry point, 30 s bound; unbounded without a host clock.
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 inline auto SyncWait(Sender&& s) noexcept
@@ -1463,7 +1463,7 @@ public:
 
 namespace detail {
 
-// ==================== 9. JustError / JustStopped / ReadEnv ====================
+// 9. JustError / JustStopped / ReadEnv
 // Low-level equivalents: rcvr.SetError(e) / rcvr.SetStopped() /
 // rcvr.SetValue(query(GetEnvOf(rcvr))).
 template <typename E, typename Rcvr>
@@ -1599,7 +1599,7 @@ struct ReadEnvSender : SenderTag {
     }
 };
 
-// 10. UponError / UponStopped: error channel -> f(e) -> value (notes: docs/fn_runtime.md §7).
+// 10. UponError / UponStopped: error channel -> f(e) -> value.
 template <typename Fn, typename Rcvr, typename ErrT>
 struct UponErrorState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates
@@ -1687,7 +1687,7 @@ struct UponErrorSender : SenderTag {
     }
 };
 
-// upon_stopped(f): stopped channel -> f() -> value (contract: docs/fn_runtime.md §7).
+// upon_stopped(f): stopped channel -> f() -> value.
 template <typename Fn, typename Rcvr, typename ErrT>
 struct UponStoppedState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates
@@ -1877,7 +1877,7 @@ struct UponStoppedClosure : ClosureTag {
 
 } // namespace detail
 
-// ==================== Factories: just_error / just_stopped / read_env ====================
+// Factories: just_error / just_stopped / read_env
 // Domain errors travel natively (§1: sender<void, E>): JustError(BadCast) is
 // a sender<void, CastError>; JustError(Failed) keeps the ExecError channel.
 template <typename E>
@@ -1921,8 +1921,8 @@ constexpr auto UponStopped(Sender&& s, Fn&& fn) noexcept {
 
 namespace detail {
 
-// ==================== 11. LetValue / LetError / LetStopped ====================
-// let_value(f): value channel -> f(v) -> new sender (contract: docs/fn_runtime.md §7).
+// 11. LetValue / LetError / LetStopped
+// let_value(f): value channel -> f(v) -> new sender.
 template <typename Fn, typename ChildVal>
 struct LetNextSender {
     static_assert(std::is_invocable_v<Fn&, ChildVal&&> ||
@@ -2035,7 +2035,7 @@ struct LetValueSender : SenderTag {
     }
 };
 
-// let_error(f): error channel -> f(e) -> new sender (contract: docs/fn_runtime.md §7).
+// let_error(f): error channel -> f(e) -> new sender.
 template <typename StateT, typename ChildVal>
 struct LetErrorReceiver {
     StateT* state;
@@ -2416,8 +2416,8 @@ constexpr auto LetStopped(Sender&& s, Fn&& fn) noexcept {
 
 namespace detail {
 
-// ==================== 12. StartsOn / Env injection / StoppedAs* ====================
-// starts_on(sched): subscription happens on sched (contract: docs/fn_runtime.md §7).
+// 12. StartsOn / Env injection / StoppedAs*
+// starts_on(sched): subscription happens on sched.
 template <typename Sched, typename Rcvr, typename ErrT>
 struct StartsOnState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates
