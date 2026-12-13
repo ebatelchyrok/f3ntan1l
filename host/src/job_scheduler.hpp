@@ -133,6 +133,12 @@ public:
   // список), деградирует только точность DRR-справедливости; веса и дефицит
   // в коллизии — общие на слот. Admission точный и от шардов не зависит
   // (счётчики — в OwnerState вызывающего).
+  // Slot::owner is only an "in use" mark: host/test jobs carry owner_token
+  // 0, which would read as an empty slot and never be popped (hang).
+  static uint64_t UsedMark(uint64_t owner) noexcept {
+    return owner != 0 ? owner : ~uint64_t{0};
+  }
+
   static size_t SlotOf(uint64_t owner) noexcept {
     uint64_t x = owner + 0x9E3779B97F4A7C15ULL;
     x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
@@ -149,7 +155,7 @@ public:
     s.spin.lock();
     RefreshWeight(s, wt, n->owner_token);
     if (s.owner.load(std::memory_order_relaxed) == 0)
-      s.owner.store(n->owner_token, std::memory_order_relaxed);
+      s.owner.store(UsedMark(n->owner_token), std::memory_order_relaxed);
     n->sched_next = nullptr;
     n->sched_prev = nullptr;
     if (edf_ordered)
@@ -170,7 +176,7 @@ public:
     s.spin.lock();
     RefreshWeight(s, wt, n->owner_token);
     if (s.owner.load(std::memory_order_relaxed) == 0)
-      s.owner.store(n->owner_token, std::memory_order_relaxed);
+      s.owner.store(UsedMark(n->owner_token), std::memory_order_relaxed);
     n->sched_next = s.head;
     n->sched_prev = nullptr;
     if (s.head)
