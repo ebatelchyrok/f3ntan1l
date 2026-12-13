@@ -186,32 +186,34 @@ inline void CoffFreeImpl(void *p, std::size_t sz, std::size_t al) noexcept {
   }
 }
 
+// Default new must honour __STDCPP_DEFAULT_NEW_ALIGNMENT__ (16 on x64);
+// MSVC max_align_t is 8, which broke cmpxchg16b members (fn::AtomicCell).
 inline void *operator new(std::size_t sz) {
-  return CoffAllocImpl(sz, alignof(std::max_align_t));
+  return CoffAllocImpl(sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void *operator new(std::size_t sz, std::align_val_t al) {
   return CoffAllocImpl(sz, static_cast<std::size_t>(al));
 }
 inline void *operator new[](std::size_t sz) {
-  return CoffAllocImpl(sz, alignof(std::max_align_t));
+  return CoffAllocImpl(sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void *operator new[](std::size_t sz, std::align_val_t al) {
   return CoffAllocImpl(sz, static_cast<std::size_t>(al));
 }
 inline void operator delete(void *p) noexcept {
-  CoffFreeImpl(p, 0, alignof(std::max_align_t));
+  CoffFreeImpl(p, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete(void *p, std::size_t sz) noexcept {
-  CoffFreeImpl(p, sz, alignof(std::max_align_t));
+  CoffFreeImpl(p, sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete(void *p, std::align_val_t al) noexcept {
   CoffFreeImpl(p, 0, static_cast<std::size_t>(al));
 }
 inline void operator delete[](void *p) noexcept {
-  CoffFreeImpl(p, 0, alignof(std::max_align_t));
+  CoffFreeImpl(p, 0, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete[](void *p, std::size_t sz) noexcept {
-  CoffFreeImpl(p, sz, alignof(std::max_align_t));
+  CoffFreeImpl(p, sz, __STDCPP_DEFAULT_NEW_ALIGNMENT__);
 }
 inline void operator delete[](void *p, std::align_val_t al) noexcept {
   CoffFreeImpl(p, 0, static_cast<std::size_t>(al));

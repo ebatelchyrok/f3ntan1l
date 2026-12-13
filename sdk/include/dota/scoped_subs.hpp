@@ -42,7 +42,7 @@ class ScopedHook {
 public:
   ScopedHook() noexcept = default;
 
-  ScopedHook(TopicId topic, ::dota::detail::EventCallback cb,
+  ScopedHook(TopicId topic, EventCallback cb,
              void *ctx = nullptr, int32_t priority = 500) noexcept
       : id_(detail::SubscribeTrackedHook(topic, cb, ctx, priority)) {}
 

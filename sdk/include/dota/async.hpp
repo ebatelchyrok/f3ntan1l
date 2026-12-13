@@ -309,7 +309,7 @@ struct AwaitOpBlock;
 template <typename Sender, typename R>
 struct AwaitOpBlock<Sender, R, false> : AwaitBlock<R> {
     using Rcvr = PlainAwaitReceiver<typename Sender::value_type>;
-    using OpT = decltype(std::declval<Sender&>().Connect(std::declval<Rcvr>()));
+    using OpT = decltype(std::declval<Sender&&>().Connect(std::declval<Rcvr>()));
 
     Sender sender;
     fn::exec::detail::ValueSlot<OpT> op;
@@ -329,7 +329,7 @@ template <typename Sender, typename R>
 struct AwaitOpBlock<Sender, R, true> : AwaitBlock<R> {
     using Dom = UnwrapDomain<R>;
     using Rcvr = DomainAwaitReceiver<typename Dom::value, typename Dom::error>;
-    using OpT = decltype(std::declval<Sender&>().Connect(std::declval<Rcvr>()));
+    using OpT = decltype(std::declval<Sender&&>().Connect(std::declval<Rcvr>()));
 
     Sender sender;
     fn::exec::detail::ValueSlot<OpT> op;
@@ -387,7 +387,8 @@ struct SenderAwaiter {
         b->handle = h;
         b->stop = stop;
         b->destroy = &BlockT::Destroy;
-        b->op.Emplace(std::move(b->sender).Connect(Rcvr{b}));
+        b->op.EmplaceFrom(
+            [b]() noexcept { return std::move(b->sender).Connect(Rcvr{b}); });
         b->op.Ptr()->Start();
         if (b->ready.load(std::memory_order_acquire)) {
             inline_result = std::move(b->result);
@@ -536,13 +537,14 @@ inline bool StepChildHandle(void* p) noexcept {
 
 struct WaitTicks : fn::exec::detail::SenderTag {
     using value_type = void;
+    using error_type = fn::exec::ExecError;
     static constexpr bool kNeedsMainTick = true;
 
     uint32_t ticks = 1;
 
-    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
-    // the struct as an aggregate on MSVC, like WaitUntil below.
-    WaitTicks(uint32_t t = 1) noexcept : ticks(t) {}
+    // Not an aggregate (SenderTag base): keeps WaitTicks{n} working.
+    constexpr WaitTicks() noexcept = default;
+    constexpr WaitTicks(uint32_t n) noexcept : ticks(n) {}
 
     template <typename Rcvr>
     struct Op {
@@ -585,6 +587,7 @@ struct WaitTicks : fn::exec::detail::SenderTag {
 
 struct WaitSeconds : fn::exec::detail::SenderTag {
     using value_type = void;
+    using error_type = fn::exec::ExecError;
     static constexpr bool kNeedsMainTick = true;
 
     float seconds = 0.0f;
@@ -636,13 +639,14 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
 
 struct WaitDuration : fn::exec::detail::SenderTag {
     using value_type = void;
+    using error_type = fn::exec::ExecError;
     static constexpr bool kNeedsMainTick = true;
 
     Duration duration{};
 
-    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
-    // the struct as an aggregate on MSVC, like WaitUntil below.
-    WaitDuration(Duration d) noexcept : duration(d) {}
+    // Not an aggregate (SenderTag base): keeps WaitDuration{d} working.
+    constexpr WaitDuration() noexcept = default;
+    constexpr WaitDuration(Duration d) noexcept : duration(d) {}
 
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) && noexcept {
@@ -657,6 +661,7 @@ struct WaitDuration : fn::exec::detail::SenderTag {
 template <typename Pred>
 struct WaitUntil : fn::exec::detail::SenderTag {
     using value_type = bool;
+    using error_type = fn::exec::ExecError;
     static constexpr bool kNeedsMainTick = true;
 
     Pred predicate;
@@ -733,6 +738,7 @@ WaitUntil(Pred, Duration) -> WaitUntil<std::decay_t<Pred>>;
 // coroutine branches linearly instead of nesting callbacks.
 struct CastSender : fn::exec::detail::SenderTag {
     using value_type = fn::Result<bool, CastError>;
+    using error_type = fn::exec::ExecError;
     static constexpr bool kNeedsMainTick = true;
 
     CAbility ability{};
@@ -803,11 +809,11 @@ struct CastSender : fn::exec::detail::SenderTag {
 };
 
 inline CastSender CAbility::CastVerified(Vector pos) const noexcept {
-    return CastSender{*this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
+    return CastSender{{}, *this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
 }
 
 inline CastSender CAbility::CastVerified(const CNPC& target) const noexcept {
-    return CastSender{*this, {}, target, true, false};
+    return CastSender{{}, *this, {}, target, true, false};
 }
 
 template <typename T = void>
@@ -1091,7 +1097,7 @@ inline Task<bool> CastNoBackswingImpl(
     }
 
     if (wait_sec > 0.0f) {
-        co_await WaitSeconds{wait_sec};
+        co_await WaitSeconds{{}, wait_sec};
     }
 
     if (hero && hero.CanAct()) {

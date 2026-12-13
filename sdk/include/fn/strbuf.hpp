@@ -130,7 +130,7 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
       if (k < j && f[k] == '.')
         ++k;
       if (k == j) {
-        if (k != i + 1)
+        if (f[k - 1] == '.')
           return false; // "{.}" has a dot but no digits
       } else {
         for (; k < j; ++k) {

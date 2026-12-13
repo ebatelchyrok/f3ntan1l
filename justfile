@@ -647,8 +647,9 @@ vscript-coverage-check:
 # frame_arena.hpp (counted in T1/all); SAM-122 pool-aware sync (+34096 to
 # all vs the pre-merge pins: sync.hpp Mutex/AtomicCell/Once + untiered
 # sync_send.hpp Channel/Event/Latch; T0/T1 drift at HEAD also re-pinned;
-# SAM-128 F1 containers (slot_map/small_string/format/lru_cache, +26856 to
-# T1/all vs the pre-merge pins) re-pinned to fact;
+# SAM-128 F1 containers (slot_map/small_string/format/lru_cache, +27614 to
+# T1/all vs the pins) NOT re-pinned: pins stay per owner 2026-12-13, the
+# fact overruns T1 by ~26K/all by ~28K until a cut or a sanction lands;
 # review (+6388 to all: TryCallOnce/docs) re-pinned to fact);
 # exec split into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
@@ -668,8 +669,8 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
-    $t1max = 203874
-    $allmax = 686321
+    $t1max = 177018
+    $allmax = 659465
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
