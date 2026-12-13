@@ -30,16 +30,11 @@ namespace nx = ::fn;
 #endif
 
 #if defined(DOTA_BACKEND_DIRECT)
-#include "internal-sdk/client/structs/CDOTA_Buff.hpp"
-#include "internal-sdk/client/structs/CGameSceneNode.hpp"
-#include "internal-sdk/client/structs/C_BaseEntity.hpp"
-#include "internal-sdk/client/structs/C_DOTABaseAbility.hpp"
-#include "internal-sdk/client/structs/C_DOTA_BaseNPC.hpp"
-#include "internal-sdk/client/structs/C_DOTA_BaseNPC_Hero.hpp"
-#include "internal-sdk/client/structs/C_DOTA_Item.hpp"
-// Канонический дом сырого (§4.1): только host-only сборка; COFF-сборка
-// плагина этот include не видит, доменный тип сырого не держит.
-#include "dota/detail/raw.hpp"
+// Только указательный резолв (detail::raw::ResolveRaw) для inline
+// host-only fast-path'ов ниже. Весь raw-слой (dota/detail/raw.hpp: Get/Set,
+// ReadBlob, VCall) сюда НЕ входит транзитивно (§4.1): COFF-сборка плагина
+// этот include не видит.
+#include "dota/detail/direct_resolve.hpp"
 #endif
 
 namespace dota {
@@ -93,10 +88,10 @@ inline size_t FetchNpcHandlesInto(Handle h, FnT fn,
 }
 
 // SAM-63 §4.1: host-only engine-pointer resolve живёт только в
-// dota::detail::raw::ResolveRaw (detail/raw.hpp, канонический дом).
-// Дубликат отсюда удалён (раунд ревью-1): ниже используется
-// detail::raw::ResolveRaw напрямую, raw.hpp включается только под
-// DOTA_BACKEND_DIRECT — в COFF-сборке плагина его здесь нет.
+// dota::detail::raw::ResolveRaw (detail/direct_resolve.hpp, канонический дом;
+// полный raw-слой — detail/raw.hpp). Ниже используется ResolveRaw напрямую,
+// direct_resolve.hpp включается только под DOTA_BACKEND_DIRECT — в
+// COFF-сборке плагина его здесь нет, raw.hpp — тем более.
 
 template <typename WrapT, size_t Cap = 64, typename FnT>
 [[deprecated("Use detail::FetchNpcHandlesInto(h, fn, out) or "
@@ -179,58 +174,12 @@ public:
   // pointers and vtable calls are host-only `dota::detail::raw`
   // (dota/detail/raw.hpp, DOTA_BACKEND_DIRECT); untyped field access is
   // `dota::low::GetField` (dota/low.hpp, typeless Hash32 currency of the
-  // low layer) or `dota::detail::raw::Get`. Author code should use the typed
-  // schema::FieldId wrappers below (the hash cast happens once inside
-  // detail::); the Hash-chain Get()/SetClient() and the host-only
-  // Raw()/Schema() are retained dev API for compatibility. The string-chained
-  // operator[]/Prop()/Field() are gone with FieldProxy/SchemaFieldRef
-  // (removed from schema_proxy.hpp by §4.1).
-#if defined(DOTA_BACKEND_DIRECT)
-  template <typename RawSdkType = ::sdk::C_BaseEntity>
-  RawSdkType *Raw() const noexcept {
-    if (!detail::g_Api || !detail::g_Api->Schema_ResolveRawPtr || !h_.IsValid())
-      return nullptr;
-    return static_cast<RawSdkType *>(detail::g_Api->Schema_ResolveRawPtr(h_));
-  }
-
-  template <typename SchemaClass> const SchemaClass *Schema() const noexcept {
-    return Raw<const SchemaClass>();
-  }
-
-  template <typename RawSchemaClass>
-  RawSchemaClass *RawSchema() const noexcept {
-    return Raw<RawSchemaClass>();
-  }
-#endif
-
-  template <typename T, size_t N>
-  std::optional<T> Get(const Hash32 (&path)[N]) const noexcept {
-    // Wire-size conversion (4-byte CHandle -> 8-byte Handle, Vec3 ->
-    // WorldPos) is owned by detail::ReadSchemaFieldByChain; copying sizeof(T)
-    // bytes straight into the result truncated Handle fields before.
-    bool ok = false;
-    const T value = detail::ReadSchemaFieldByChain<T>(
-        h_, mod_, std::span<const Hash32>(path, N), T{}, &ok);
-    if (ok)
-      return value;
-    return std::nullopt;
-  }
-
-  template <typename T>
-  std::optional<T> Get(Hash32 single_field) const noexcept {
-    const Hash32 path[1] = {single_field};
-    return Get<T>(path);
-  }
-
-  template <typename T>
-  bool SetClient(Hash32 single_field, const T &val) const noexcept {
-    const Hash32 path[1] = {single_field};
-    // Handle fields are 4-byte CHandles on the wire; write through the same
-    // conversion the readers use.
-    return detail::WriteSchemaFieldByChain<T>(
-        h_, mod_, std::span<const Hash32>(path, 1), val);
-  }
-
+  // low layer) or `dota::detail::raw::Get`. Author code uses the typed
+  // schema::FieldId wrappers below. The Hash-chain Get()/SetClient() and the
+  // host-only Raw()/Schema()/RawSchema() are gone (раунд ревью-1): single
+  // point — detail::raw. The string-chained operator[]/Prop()/Field() are
+  // gone with FieldProxy/SchemaFieldRef (removed from schema_proxy.hpp
+  // by §4.1).
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
   std::optional<T> TryRead() const noexcept {

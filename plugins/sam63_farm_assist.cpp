@@ -103,19 +103,23 @@ public:
     // с наименьшим wait, иначе подставка под башню с наименьшим HP).
     bool have = false;
     farm::LastHitPlan best{};
+    int32_t best_hp = 0;
     bool tower_have = false;
     farm::LastHitPlan tower_best{};
+    int32_t tower_best_hp = 0;
     for (size_t i = 0; i < n; ++i) {
       const Scored &s = scored[i];
       if (s.killable) {
         if (!have || s.wait.seconds < best.wait.seconds ||
-            (s.wait.seconds == best.wait.seconds && s.hp < best.creep.Health().ValueOr(0))) {
+            (s.wait.seconds == best.wait.seconds && s.hp < best_hp)) {
           best = farm::LastHitPlan{s.creep, s.wait, s.expected, false};
+          best_hp = s.hp;
           have = true;
         }
       } else if (s.tower) {
-        if (!tower_have || s.hp < tower_best.creep.Health().ValueOr(0)) {
+        if (!tower_have || s.hp < tower_best_hp) {
           tower_best = farm::LastHitPlan{s.creep, Duration{0.0f}, s.expected, true};
+          tower_best_hp = s.hp;
           tower_have = true;
         }
       }

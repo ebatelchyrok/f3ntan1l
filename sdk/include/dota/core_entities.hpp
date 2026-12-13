@@ -151,7 +151,7 @@ public:
       return snap->is_toggled;
 #if defined(DOTA_BACKEND_DIRECT)
     // Host-only fast path — канонический detail::raw::ResolveRaw
-    // (dota/detail/raw.hpp; raw.hpp подтянут через entities.hpp только под
+    // (dota/detail/direct_resolve.hpp; подтянут через entities.hpp только под
     // DOTA_BACKEND_DIRECT, в COFF-сборке его здесь нет).
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(
             RawAbility().Id()))

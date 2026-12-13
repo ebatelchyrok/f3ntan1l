@@ -50,13 +50,34 @@ public:
 
     // Параллельный сбор кандидатов (.par) в caller-буфер; выбор ближайшей —
     // серийно по индексному порядку (детерминирован, бит-в-бит с ClosestTo).
+    // Буфер честный: collect_into режет по размеру, поэтому при полном буфере
+    // сверяем полный count и докатываем точным серийным проходом — молча не режем.
     auto enemies =
         World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
-    CHero buf[32]{};
-    const size_t n =
-        enemies.par().collect_into(std::span<CHero>(buf, 32));
+    constexpr size_t kCap = 32;
+    CHero buf[kCap]{};
+    const auto pq = enemies.par();
+    const size_t n = pq.collect_into(std::span<CHero>(buf, kCap));
     if (n == 0)
       return;
+    if (n == kCap && pq.count() > n) {
+      // Переполнение буфера: ближайший — полным серийным проходом.
+      bool found = false;
+      CHero nearest{};
+      Distance nearest_d{};
+      for (const CHero &h : enemies) {
+        const Distance d = h.DistanceTo(me);
+        if (!found || d.units < nearest_d.units) {
+          found = true;
+          nearest = h;
+          nearest_d = d;
+        }
+      }
+      if (!found)
+        return;
+      StepCombo(lion, nearest);
+      return;
+    }
     size_t best = 0;
     Distance best_d = buf[0].DistanceTo(me);
     for (size_t i = 1; i < n; ++i) {

@@ -124,10 +124,17 @@ def load_allowlist():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        parts = [p.strip() for p in line.split("|")]
-        if len(parts) != 4:
+        # Fields are GATE | path-substring | symbol-regex | reason, but the
+        # symbol-regex itself may contain '|' alternations: the gate and the
+        # path never do, so the first two and the last '|' are the separators.
+        segs = raw.split("|")
+        if len(segs) < 4:
             raise SystemExit("bad allowlist line (want 4 |-fields): " + raw)
-        entries.append((parts[0], parts[1], parts[2], parts[3]))
+        gate = segs[0].strip()
+        psub = segs[1].strip()
+        reason = segs[-1].strip()
+        symre = "|".join(segs[2:-1]).strip()
+        entries.append((gate, psub, symre, reason))
     return entries
 
 
@@ -279,6 +286,15 @@ G12_INC_RE = re.compile(r"#\s*include\b.*umbrella_parity")
 # lookbehind keeps detail::-qualified helpers (ReadSchemaFieldByHash and
 # friends have no '<'/'(' right after 'ReadSchemaField' anyway) silent.
 G15_RAW_RE = re.compile(r"(?<![A-Za-z0-9_:])ReadSchemaField\s*[<(]")
+# G15b (раунд ревью-1): the removed CObject members must not come back —
+# Hash32-keyed Get/SetClient and engine-pointer Raw/RawSchema. Bare Raw()
+# intentionally also matches event-view Abi accessors (events.hpp and
+# friends): those predate the gate and carry dated G15 allowlist entries;
+# new Raw() members anywhere else fail.
+G15_GET_RE = re.compile(r"(?<![A-Za-z0-9_:])Get\s*\(\s*(?:const\s+)?Hash32")
+G15_SET_RE = re.compile(r"(?<![A-Za-z0-9_:])SetClient\s*[<(]")
+G15_RAWPTR_RE = re.compile(
+    r"(?<![A-Za-z0-9_:])(?:Raw\s*\(\s*\)|RawSchema\s*[<(])")
 
 # G13: removed X()/GetX() coexistence (SAM-63 §4.2). Bare identifiers from
 # this list must not come back as definitions or call sites; verb-prefixed
@@ -525,6 +541,15 @@ def check_file(path, entries, gate_filter=""):
                                 "raw Hash32-keyed read on a domain type: use "
                                 "the typed ReadField(FieldId) wrapper, "
                                 "low::GetField, or detail::raw::Get")
+            for rx, sym in ((G15_GET_RE, "Get"),
+                            (G15_SET_RE, "SetClient"),
+                            (G15_RAWPTR_RE, "Raw")):
+                if rx.search(line):
+                    yield from emit("G15", idx, sym,
+                                    "removed raw member is back (§4.1): use "
+                                    "the typed ReadField(FieldId) wrapper, "
+                                    "low::GetField/SetField, or "
+                                    "detail::raw::Get/Set/ResolveRaw")
 
 
 def check_affinity_proof(entries):

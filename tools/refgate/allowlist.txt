@@ -68,3 +68,12 @@ G8a | sdk/include/dota/detail/bridge_def.hpp |  | ABI table declaration, not a c
 # legacy requires(Abi) branches removed from menu_and_callbacks.hpp, the
 # author-doc Abi line removed from script.hpp; authors bind domain types.
 # This gate has no entries: any new Abi-typed callback wiring FAILS it.
+
+# G15: pre-existing event-view Abi interop accessors (grandfathered 2026-12-13,
+# review round 1; removal is a separate API break, out of SAM-63 scope).
+# CObject::Raw/Get/SetClient/RawSchema are removed with no entry: any return FAILS.
+G15 | sdk/include/dota/events.hpp | ^Raw$ | event-view Abi interop accessor, predates G15b (review round 1, 2026-12-13)
+G15 | sdk/include/dota/event_semantics.hpp | ^Raw$ | event-view Abi interop accessor, predates G15b (review round 1, 2026-12-13)
+G15 | sdk/include/dota/match_objects.hpp | ^Raw$ | match-view interop accessor, predates G15b (review round 1, 2026-12-13)
+G15 | sdk/include/dota/prediction.hpp | ^Raw$ | projectile-view Abi interop accessor, predates G15b (review round 1, 2026-12-13)
+G15 | sdk/include/fn/enum_flags.hpp | ^Raw$ | bitmask underlying-value accessor, not an engine pointer; predates G15b (review round 1, 2026-12-13)

@@ -6,7 +6,8 @@
 // чтение/запись полей по Hash32-цепочкам (бывшие Get/SetClient),
 // opaque FIELD_BLOB оверлеи (бывшие ReadBlob/UtlVector) и host-only
 // engine-указатели (бывшие Raw/RawSchema/VCall/CallVFunc, только
-// DOTA_BACKEND_DIRECT).
+// DOTA_BACKEND_DIRECT; сам ResolveRaw — в dota/detail/direct_resolve.hpp,
+// этот файл его реэкспортирует include'ом).
 //
 // Правила слоя (поправка владельца 2026-12-06): никакого сокрытия —
 // low-level первоклассный и открытый, COFF-контракт и песочница хоста при
@@ -21,7 +22,10 @@
 //                                  wire-конверсия, как у detail::ReadSchemaFieldByChain)
 //   raw::Set<T>(h, mod, hash, v) == Schema_WriteClientField 1:1
 //   raw::ReadBlob<Name>(h, mod) == Schema_ReadField сырых байт оверлея
-//   raw::ResolveRaw<T>(h)       == Schema_ResolveRawPtr (host-only)
+//   raw::ResolveRaw<T>(h)       == Schema_ResolveRawPtr (host-only,
+//                                  живёт в dota/detail/direct_resolve.hpp —
+//                                  единственная точка и для inline fast-path'ов
+//                                  доменных заголовков)
 
 #include "dota/field_traits.hpp"
 #include "dota/schema_proxy.hpp"
@@ -34,7 +38,7 @@
 #include <utility>
 
 #if defined(DOTA_BACKEND_DIRECT)
-#include "internal-sdk/client/structs/C_BaseEntity.hpp"
+#include "dota/detail/direct_resolve.hpp"
 #endif
 
 namespace dota::detail::raw {
@@ -120,13 +124,6 @@ inline Handle HandleFromRawPtr(const void *raw_ptr) noexcept {
   if (!raw_ptr || !detail::g_Api || !detail::g_Api->Schema_HandleFromRawPtr)
     return Handle{};
   return detail::g_Api->Schema_HandleFromRawPtr(raw_ptr);
-}
-
-template <typename RawSchemaClass = ::sdk::C_BaseEntity>
-RawSchemaClass *ResolveRaw(Handle h) noexcept {
-  if (!detail::g_Api || !detail::g_Api->Schema_ResolveRawPtr || !h.IsValid())
-    return nullptr;
-  return static_cast<RawSchemaClass *>(detail::g_Api->Schema_ResolveRawPtr(h));
 }
 
 template <typename Ret, typename... Args>
