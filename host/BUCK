@@ -7,9 +7,31 @@ load(
     "DOTA_WINDOWS_PREPROCESSOR_FLAGS",
 )
 
+# SAM-124: AVX2-ядро fused-фильтра живёт только в этом TU. MSVC включает
+# AVX-интринсики и __AVX2__ лишь под /arch:AVX2, а атрибута целевой
+# архитектуры на функцию у него нет — поэтому TU собирается отдельным
+# правилом с /arch:AVX2 и линкуется в хост статикой. Остальному хосту
+# /arch:AVX2 не нужен (базовый x64/SSE2).
+cxx_library(
+    name = "snapshot_filter_avx2",
+    srcs = ["src/snapshot_filter.cpp"],
+    preferred_linkage = "static",
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
+        "-DDOTA_HOST_BUILD=1",
+        "-DDOTA_BUILD_DLL=1",
+        "-DDOTA_BACKEND_DIRECT=1",
+    ],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS + ["/arch:AVX2"],
+    deps = [
+        "//sdk:fentanyl_sdk",
+        "//third_party/internal-sdk:headers",
+    ],
+    visibility = ["PUBLIC"],
+)
+
 cxx_library(
     name = "fentanyl_host",
-    srcs = glob(["src/**/*.cpp"]),
+    srcs = glob(["src/**/*.cpp"], exclude = ["src/snapshot_filter.cpp"]),
     # *.inl implementation fragments are #included by the .cpp files. They must
     # be declared as inputs, otherwise editing them does not invalidate the
     # cached objects and the linker keeps seeing stale symbols.
@@ -31,6 +53,7 @@ cxx_library(
         "synchronization.lib",  # WaitOnAddress / WakeByAddress*
     ],
     deps = [
+        ":snapshot_filter_avx2",
         "//sdk:fentanyl_sdk",
         "//third_party/internal-sdk:headers",
         "//third_party/imgui:imgui",

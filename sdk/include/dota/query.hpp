@@ -5,8 +5,11 @@
 #include "dota/generated/schema_enums_server.gen.hpp"
 #include "dota/monitors.hpp"
 #include "dota/player_economy.hpp"
+#include "dota/simd_soa.hpp"
 #include "dota/world_objects.hpp"
+#include "fn/frame_arena.hpp"
 #include <cmath>
+#include <span>
 
 namespace dota {
 
@@ -34,6 +37,47 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   std::array<TUnit, MaxCap> items_{};
   size_t count_ = 0;
   bool overflowed_ = false;
+  // SAM-124 fused snapshot path: fusable filters (InRadius, Enemies/Allies,
+  // Alive, NotDormant, ExcludeIllusions) record into spec_; any other Where()
+  // clears fuse_ok_. FilterSnapshotRows()/FilterSnapshot() run one fused pass.
+  FilterSpec spec_{};
+  bool fuse_ok_ = true;
+
+  // Where() that keeps fusion: records the FilterSpec projection, but only if
+  // the chain was still fusable before this call (plain Where() clears it).
+  template <typename Pred, typename Apply>
+  UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
+    const bool was = fuse_ok_;
+    Where(std::forward<Pred>(pred));
+    fuse_ok_ = was;
+    if (was)
+      apply(spec_);
+    return *this;
+  }
+
+  // Fused snapshot path (SAM-124): one pass over SoA columns via
+  // dota::simd::SnapshotFilterRows (host verb AVX2/SSE2, else grid, else SSE2).
+  // Valid only for fully fused chains — check Fused() first; a broken chain
+  // (plain Where/Push-mix/empty-by-construction) returns 0, never partial.
+public:
+  bool Fused() const noexcept { return fuse_ok_; }
+  const FilterSpec &Spec() const noexcept { return spec_; }
+
+  size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows,
+                            size_t cap,
+                            const SpatialGrid *grid = nullptr) const noexcept {
+    if (!fuse_ok_ || out_rows == nullptr || cap == 0)
+      return 0;
+    return simd::SnapshotFilterRows(view, spec_, out_rows, cap, grid);
+  }
+
+  // Same fused pass, result as tick-bound indices into the caller's buffer.
+  fn::FrameSpan<uint32_t>
+  FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
+                 const SpatialGrid *grid = nullptr) const noexcept {
+    const size_t n = FilterSnapshotRows(snap.cols, out.data(), out.size(), grid);
+    return fn::FrameSpan<uint32_t>(out.data(), n, snap.tick);
+  }
 
   template <typename ScoreFn>
   nx::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
@@ -51,7 +95,6 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
     return items_[best_i];
   }
 
-public:
   constexpr UnitStream() noexcept = default;
 
   // Кап верба: сверх MaxCap дропает и ставит Overflowed() (не молча).
@@ -59,6 +102,9 @@ public:
   bool Push(TUnit u) noexcept {
     if (!static_cast<bool>(u))
       return false;
+    // Конкретные элементы: fused-перезапуск по снапшоту им не соответствует
+    // (только скалярный путь), fusion разомкнута любым Push.
+    fuse_ok_ = false;
     if (count_ >= MaxCap) {
       overflowed_ = true;
       return false;
@@ -75,36 +121,89 @@ public:
     auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
       count_ = 0;
+      fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
     }
-    return Where([my_team](const TUnit &u) {
-      auto t = u.Team();
-      return t != my_team && t != Enum::TeamNum::None;
-    });
+    if (fuse_ok_ && spec_.team_mode != FilterSpec::kTeamAny) {
+      // Повторный фильтр команды: скаляр даёт пересечение, один FilterSpec
+      // его не выражает. Только скалярно, spec_ не трогаем.
+      return Where([my_team](const TUnit &u) {
+        auto t = u.Team();
+        return t != my_team && t != Enum::TeamNum::None;
+      });
+    }
+    return WhereTracked(
+        [my_team](const TUnit &u) {
+          auto t = u.Team();
+          return t != my_team && t != Enum::TeamNum::None;
+        },
+        [my_team](FilterSpec &s) noexcept {
+          s.team_mode = FilterSpec::kTeamNotEqual;
+          s.team = static_cast<uint8_t>(my_team);
+          s.exclude_none_team = true; // scalar also drops TeamNum::None
+        });
   }
 
   UnitStream &AlliesOf(CEntity me) noexcept {
     auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
       count_ = 0;
+      fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
     }
-    return Where(
-        [my_team](const TUnit &u) { return u.Team() == my_team; });
+    if (fuse_ok_ && spec_.team_mode != FilterSpec::kTeamAny) {
+      // Повторный фильтр команды: скаляр даёт пересечение, один FilterSpec
+      // его не выражает. Только скалярно, spec_ не трогаем.
+      return Where(
+          [my_team](const TUnit &u) { return u.Team() == my_team; });
+    }
+    return WhereTracked(
+        [my_team](const TUnit &u) { return u.Team() == my_team; },
+        [my_team](FilterSpec &s) noexcept {
+          s.team_mode = FilterSpec::kTeamEqual;
+          s.team = static_cast<uint8_t>(my_team);
+        });
   }
 
   inline UnitStream &Enemies() noexcept;
   inline UnitStream &Allies() noexcept;
 
   UnitStream &InRadius(Vector center, float radius) noexcept {
+    if (fuse_ok_ && spec_.has_radius) {
+      // Повторный радиус: скаляр даёт пересечение кругов, один FilterSpec
+      // его не выражает. Только скалярно, spec_ не трогаем.
+      fuse_ok_ = false;
+      if (radius < 0.0f) {
+        count_ = 0;
+        return *this;
+      }
+      float r2 = radius * radius;
+      return Where([center, r2](const TUnit &u) {
+        return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
+      });
+    }
     if (radius < 0.0f) {
       count_ = 0;
+      // Negative radius fails ValidateSpec too, so the fused rerun is also 0.
+      if (fuse_ok_) {
+        spec_.has_radius = true;
+        spec_.center_x = center.x;
+        spec_.center_y = center.y;
+        spec_.radius = radius;
+      }
       return *this;
     }
     float r2 = radius * radius;
-    return Where([center, r2](const TUnit &u) {
-      return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
-    });
+    return WhereTracked(
+        [center, r2](const TUnit &u) {
+          return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
+        },
+        [center, radius](FilterSpec &s) noexcept {
+          s.has_radius = true;
+          s.center_x = center.x;
+          s.center_y = center.y;
+          s.radius = radius;
+        });
   }
 
   UnitStream &InRadius(Vector center, Distance radius) noexcept {
@@ -114,19 +213,24 @@ public:
   UnitStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
     if (!center_ent) {
       count_ = 0;
+      fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
     }
     return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
   UnitStream &ExcludeIllusions() noexcept {
-    return Where([](const TUnit &u) {
-      if constexpr (requires { u.IsIllusion(); }) {
-        return !u.IsIllusion();
-      } else {
-        return true;
-      }
-    });
+    return WhereTracked(
+        [](const TUnit &u) {
+          if constexpr (requires { u.IsIllusion(); }) {
+            return !u.IsIllusion();
+          } else {
+            return true;
+          }
+        },
+        [](FilterSpec &s) noexcept {
+          s.forbidden_flags |= SoAEntityView::kFlagIllusion;
+        });
   }
 
   UnitStream &Exclude(CEntity other) noexcept {
@@ -134,11 +238,19 @@ public:
   }
 
   UnitStream &Alive() noexcept {
-    return Where([](const TUnit &u) { return u.IsAlive(); });
+    return WhereTracked(
+        [](const TUnit &u) { return u.IsAlive(); },
+        [](FilterSpec &s) noexcept {
+          s.required_flags |= SoAEntityView::kFlagAlive;
+        });
   }
 
   UnitStream &NotDormant() noexcept {
-    return Where([](const TUnit &u) { return !u.IsDormant(); });
+    return WhereTracked(
+        [](const TUnit &u) { return !u.IsDormant(); },
+        [](FilterSpec &s) noexcept {
+          s.forbidden_flags |= SoAEntityView::kFlagDormant;
+        });
   }
 
   UnitStream &VisibleToEnemies() noexcept {
@@ -238,6 +350,7 @@ public:
   }
 
   template <typename Pred> UnitStream &Where(Pred &&pred) noexcept {
+    fuse_ok_ = false; // ad-hoc predicate has no FilterSpec projection
     size_t write_idx = 0;
     for (size_t i = 0; i < count_; ++i) {
       if (pred(items_[i]))
