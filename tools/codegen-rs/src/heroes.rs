@@ -609,7 +609,9 @@ pub fn render_talents(
                 Some(pairs) if !pairs.is_empty() => {
                     for (ab_iname, sp_raw) in pairs {
                         let key_ident = sp_map.get(sp_raw.as_str()).cloned().unwrap_or_else(|| {
-                            println!("  [talents] WARN: special {sp_raw} not in special map, guessing");
+                            println!(
+                                "  [talents] WARN: special {sp_raw} not in special map, guessing"
+                            );
                             ident::to_pascal(sp_raw)
                         });
                         let ab_ident = enum_ident(ab_iname);
