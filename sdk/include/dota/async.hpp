@@ -809,11 +809,11 @@ struct CastSender : fn::exec::detail::SenderTag {
 };
 
 inline CastSender CAbility::CastVerified(Vector pos) const noexcept {
-    return CastSender{{}, *this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
+    return CastSender{*this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
 }
 
 inline CastSender CAbility::CastVerified(const CNPC& target) const noexcept {
-    return CastSender{{}, *this, {}, target, true, false};
+    return CastSender{*this, {}, target, true, false};
 }
 
 template <typename T = void>
@@ -1097,7 +1097,7 @@ inline Task<bool> CastNoBackswingImpl(
     }
 
     if (wait_sec > 0.0f) {
-        co_await WaitSeconds{{}, wait_sec};
+        co_await WaitSeconds{wait_sec};
     }
 
     if (hero && hero.CanAct()) {

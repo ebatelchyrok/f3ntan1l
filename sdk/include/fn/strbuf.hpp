@@ -110,6 +110,7 @@ constexpr size_t CountHoles(std::string_view f) noexcept {
 
 // Every lone '{' is closed; the spec is "" or ".<digits>" or "<digits>",
 // with an optional ':' prefix ("{:.N}": precision form used by units).
+// A lone ':' prefix still needs digits: "{:}" is malformed.
 // Every lone '}' closes an escape. Anything else is malformed.
 constexpr bool ValidSpecs(std::string_view f) noexcept {
   size_t i = 0;
@@ -125,13 +126,16 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
       if (j >= f.size())
         return false;
       size_t k = i + 1;
-      if (k < j && f[k] == ':')
+      bool colon = false;
+      if (k < j && f[k] == ':') {
         ++k; // "{:.N}" precision form
+        colon = true;
+      }
       if (k < j && f[k] == '.')
         ++k;
       if (k == j) {
-        if (f[k - 1] == '.')
-          return false; // "{.}" has a dot but no digits
+        if (colon || f[k - 1] == '.')
+          return false; // "{:}" / "{.}" have a prefix but no spec
       } else {
         for (; k < j; ++k) {
           if (f[k] < '0' || f[k] > '9')

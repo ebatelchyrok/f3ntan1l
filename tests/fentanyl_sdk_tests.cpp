@@ -4509,7 +4509,7 @@ dota::Task<void> WaitThreeTicksTask(bool *out_done) noexcept {
 
 dota::Task<void> WaitDurationTask(bool *out_step1,
                                   bool *out_step2) noexcept {
-  auto r1 = co_await dota::WaitSeconds{{}, 1.0f};
+  auto r1 = co_await dota::WaitSeconds{1.0f};
   if (r1.IsOk() && out_step1)
     *out_step1 = true;
   auto r2 = co_await dota::WaitDuration{0.5_s};
@@ -19336,11 +19336,13 @@ bool RunSuite128Sam128() {
   static_assert(fn::Formattable<fn::StrBuf<32>, int>);
   static_assert(fn::Formattable<fn::SmallString<32>, dota::Health>);
   static_assert(!fn::Formattable<int, int>);
-  static_assert(!requires(fn::SlotMap<int, 4, Sam128TagA> &m,
-                          fn::Handle<Sam128TagB> h) {
-    m.Get(h);
-    m.Erase(h);
-  });
+  // Cross-tag handles must not convert: Get/Erase take Handle<Tag> by value,
+  // so non-convertibility is exactly the call rejection (a requires-form
+  // probe hard-errors C2665 on MSVC instead of evaluating to false).
+  static_assert(
+      !std::is_convertible_v<fn::Handle<Sam128TagB>, fn::Handle<Sam128TagA>>);
+  static_assert(
+      !std::is_convertible_v<fn::Handle<Sam128TagA>, fn::Handle<Sam128TagB>>);
 
   // ---- 1. SlotMap basics: insert/get/erase/stale/full/clear/tags ----
   {
@@ -19370,8 +19372,8 @@ bool RunSuite128Sam128() {
     // handle stays stale.
     auto h4 = m.Insert(50);
     CHECK(h4.HasValue());
-    CHECK(h4.Value()->index == h1.Value()->index);
-    CHECK(h4.Value()->gen != h1.Value()->gen);
+    CHECK(h4.Value().index == h1.Value().index);
+    CHECK(h4.Value().gen != h1.Value().gen);
     CHECK(!m.Get(dead).HasValue());
     CHECK(*m.Get(*h4).Value() == 50);
     // Iteration visits exactly the live values; Key() re-resolves.
@@ -19434,8 +19436,8 @@ bool RunSuite128Sam128() {
           CHECK(!h.HasValue());
         } else {
           CHECK(h.HasValue());
-          const uint32_t i = h.Value()->index;
-          CHECK(i < N && !model[i].live && model[i].gen == h.Value()->gen);
+          const uint32_t i = h.Value().index;
+          CHECK(i < N && !model[i].live && model[i].gen == h.Value().gen);
           model[i].live = true;
           model[i].val = v;
           ++model_live;
