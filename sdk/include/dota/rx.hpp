@@ -237,6 +237,7 @@ public:
 template <typename T>
 struct ChangedSender : fn::exec::detail::SenderTag {
     using value_type = void;
+    using error_type = fn::exec::ExecError;
     static constexpr bool kNeedsMainTick = true;
 
     const Signal<T>* sig = nullptr;
@@ -280,7 +281,7 @@ struct ChangedSender : fn::exec::detail::SenderTag {
 
 template <typename T>
 inline ChangedSender<T> WhenChanged(const Signal<T>& sig) noexcept {
-    return ChangedSender<T>{&sig, sig.Version()};
+    return ChangedSender<T>{{}, &sig, sig.Version()};
 }
 
 } // namespace dota::rx

@@ -307,8 +307,8 @@ public:
   // Typed special read: the C++ type comes from the IR kind table
   // (SpecialType<Key>), same conversion as ReadSpecial<T> below.
   template <SpecialKey Key>
-  typename SpecialType<Key>::Type Special(int32_t lvl = -1) const noexcept {
-    return ReadSpecial<typename SpecialType<Key>::Type>(Key, lvl);
+  SpecialType<Key> Special(int32_t lvl = -1) const noexcept {
+    return ReadSpecial<SpecialType<Key>>(Key, lvl);
   }
 
   template <typename T>
@@ -330,9 +330,9 @@ public:
 // compile time instead of silently returning float.
 namespace special {
 template <SpecialKey Key, typename ObjT>
-inline typename SpecialType<Key>::Type get(const ObjT &obj,
+inline SpecialType<Key> get(const ObjT &obj,
                                            int32_t lvl = -1) noexcept {
-  return obj.template ReadSpecial<typename SpecialType<Key>::Type>(Key, lvl);
+  return obj.template ReadSpecial<SpecialType<Key>>(Key, lvl);
 }
 } // namespace special
 
