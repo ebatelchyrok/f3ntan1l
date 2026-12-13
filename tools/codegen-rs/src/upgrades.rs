@@ -20,6 +20,52 @@ pub struct FacetDelta {
     pub op: char,
 }
 
+/// Shortest human spelling of a per-level value for doc comments
+/// (SAM-143/K6): integral floats print without decimals.
+pub fn fmt_value(v: f64) -> String {
+    if v.fract() == 0.0 && v.abs() < 1e15 {
+        format!("{}", v as i64)
+    } else {
+        format!("{v}")
+    }
+}
+
+/// One-line game-data summary of a special (SAM-143/K6): per-level values,
+/// linked talent, scepter/shard deltas — the `///` doc above the accessor
+/// and the `// kData` comment share this text.
+pub fn doc_line(raw: &str, up: &SpecialUpgrade) -> String {
+    let run = |vals: &[f64]| {
+        vals.iter()
+            .map(|v| fmt_value(*v))
+            .collect::<Vec<_>>()
+            .join("/")
+    };
+    let mut s = format!("{raw}: {}", run(&up.base));
+    if let Some(t) = &up.talent_name {
+        if up.talent.is_empty() {
+            s += &format!(" · талант {t}");
+        } else {
+            s += &format!(" · талант {t}: {}{}", up.talent_op, run(&up.talent));
+        }
+    }
+    if !up.scepter.is_empty() {
+        s += " · scepter";
+    }
+    if !up.shard.is_empty() {
+        s += " · shard";
+    }
+    if up.requires_scepter {
+        s += " · requires-scepter";
+    }
+    if up.requires_shard {
+        s += " · requires-shard";
+    }
+    if let Some(b) = &up.linked_bonus {
+        s += &format!(" · linked: {b}");
+    }
+    s
+}
+
 /// Upgrade facts for one `(ability, special)` pair. Runs are additive
 /// per-level deltas resolved at generation time, exactly like the
 /// `ability_specials.gen.hpp` rows; an empty run means "no such upgrade
