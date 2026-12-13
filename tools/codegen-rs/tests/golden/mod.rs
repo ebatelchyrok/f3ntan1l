@@ -173,7 +173,7 @@ fn golden_lion_impale() {
     ));
     assert!(text.contains("static constexpr fn::Span<const BuffId> kApplies{kAppliesData};"));
     assert!(text.contains(
-        "[[deprecated(\"use kTraits (K6 roles bitset)\")] static constexpr bool kIsNuke = true;"
+        "[[deprecated(\"use kTraits (K6 roles bitset)\")]] static constexpr bool kIsNuke = true;"
     ));
     assert!(text.contains("Special<dota::Duration> StunDuration() const noexcept"));
     assert!(text.contains("Special<dota::Damage> Damage() const noexcept"));
