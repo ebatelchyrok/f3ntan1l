@@ -19418,12 +19418,12 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{300.0f, 0.0f, 128.0f};
-    const auto allow = orders::ReviewOrder(b, false, false);
+    auto allow = orders::ReviewOrder(b, false, false);
     CHECK(allow.stage == orders::OrderStage::Allow);
     CHECK(orders::ResolveStage(allow).IsOk());
     sc.Poll();
     CHECK(sc.ExpectOrder(Enum::UnitOrder::MoveToPosition));
-    const auto veto = orders::ReviewOrder(b, true, false);
+    auto veto = orders::ReviewOrder(b, true, false);
     CHECK(veto.stage == orders::OrderStage::Veto);
     CHECK(orders::ResolveStage(veto).Error() == orders::OrderError::Vetoed);
     sc.Poll();
