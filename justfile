@@ -1476,3 +1476,18 @@ reflect-tie-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0
+# SAM-142/K13: patch-flow CHANGES. After a game update: export IR before/after,
+# then this writes docs/api/CHANGES-<build>.md (plugin-author language) plus
+# docs/api/renames-<build>.json (fix-api/K12 input). Build pin comes from
+# source2-dump/EXPECTED_REVISION; renames keep a one-patch deprecated alias.
+# just gameir-changes <old.json> <new.json>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gameir-changes old new:
+    $ErrorActionPreference = 'Stop'
+    foreach ($f in @('{{old}}', '{{new}}')) { if (-not (Test-Path $f)) { Write-Error "no $f (first just gameir-export)"; exit 1 } }
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gameir-changes FAIL: need python3 (or python) on PATH'; exit 1 }
+    $build = (Get-Content 'source2-dump/EXPECTED_REVISION' -Raw).Trim()
+    & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --changes-out "docs/api/CHANGES-$build.md" --renames-out "docs/api/renames-$build.json" --build $build
+    exit $LASTEXITCODE
