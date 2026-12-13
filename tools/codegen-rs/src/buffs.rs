@@ -716,19 +716,23 @@ mod tests {
 
     /// Mirrors `canonical_buff_facts.cue` (SAM-141/K7).
     fn k7_facts() -> Vec<BuffFact> {
-        let row = |modifier: &str,
-                   kind: &str,
-                   dispel: &str,
-                   source_kind: &str,
-                   source_ident: &str,
-                   loc: &str| BuffFact {
-            modifier: modifier.to_string(),
-            kind: kind.to_string(),
-            dispel: dispel.to_string(),
-            source_kind: source_kind.to_string(),
-            source_ident: source_ident.to_string(),
-            loc: loc.to_string(),
-        };
+        fn row(
+            modifier: &str,
+            kind: &str,
+            dispel: &str,
+            source_kind: &str,
+            source_ident: &str,
+            loc: &str,
+        ) -> BuffFact {
+            BuffFact {
+                modifier: modifier.to_string(),
+                kind: kind.to_string(),
+                dispel: dispel.to_string(),
+                source_kind: source_kind.to_string(),
+                source_ident: source_ident.to_string(),
+                loc: loc.to_string(),
+            }
+        }
         vec![
             row(
                 "modifier_sheepstick_debuff",
@@ -738,7 +742,14 @@ mod tests {
                 "Sheepstick",
                 "Hex (Scythe of Vyse)",
             ),
-            row("modifier_lion_voodoo", "Debuff", "Strong", "Ability", "LionVoodoo", "Hex (Voodoo)"),
+            row(
+                "modifier_lion_voodoo",
+                "Debuff",
+                "Strong",
+                "Ability",
+                "LionVoodoo",
+                "Hex (Voodoo)",
+            ),
         ]
     }
 
@@ -749,15 +760,25 @@ mod tests {
                 "modifier_sheepstick_debuff".to_string(),
                 vec!["Hexed".to_string(), "Silenced".to_string(), "Disarmed".to_string()],
             ),
-            ("modifier_lion_voodoo".to_string(), vec!["Hexed".to_string()]),
+            (
+                "modifier_lion_voodoo".to_string(),
+                vec!["Hexed".to_string()],
+            ),
         ])
     }
 
     #[test]
     fn facts_render_buffof_with_kind_states_dispel_source() {
         let tables = empty_tables();
-        let out = render_buffs_header("BANNER", &k7_canon(), &BuffClassDiscovery::default(), &tables, &k7_facts(), &k7_states())
-            .expect("k7 facts render");
+        let out = render_buffs_header(
+            "BANNER",
+            &k7_canon(),
+            &BuffClassDiscovery::default(),
+            &tables,
+            &k7_facts(),
+            &k7_states(),
+        )
+        .expect("k7 facts render");
         let text = out.join("\n");
         // SheepstickHex: states sort deterministically (matches the loader).
         for want in [
