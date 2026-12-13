@@ -1,8 +1,8 @@
-//! Hermetic K6 golden tests (SAM-143): the five QA abilities render the
-//! new class form without game files. Fixtures mirror the committed CUE
-//! pins (`semanticMethods`) and kind pins; `discover_abilities` feeds the
-//! same `AbilityMeta` shape in production (fail-closed pin matching,
-//! `Target` mapping, K4 roles/disables/applies).
+// Hermetic K6 golden tests (SAM-143): the five QA abilities render the
+// new class form without game files. Fixtures mirror the committed CUE
+// pins (`semanticMethods`) and kind pins; `discover_abilities` feeds the
+// same `AbilityMeta` shape in production (fail-closed pin matching,
+// `Target` mapping, K4 roles/disables/applies).
 
 use super::*;
 

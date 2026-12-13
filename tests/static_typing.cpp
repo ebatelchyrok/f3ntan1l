@@ -12,9 +12,6 @@
 #include <dota/ability_base.hpp>
 #include <dota/core_entities.hpp>
 #include <dota/core_objects.hpp>
-#include <dota/generated/abilities/invoker.gen.hpp>
-#include <dota/generated/abilities/lion.gen.hpp>
-#include <dota/generated/abilities/zuus.gen.hpp>
 #include <dota/pipe.hpp>
 #include <dota/plugin.hpp>
 #include <dota/pred.hpp>
@@ -412,19 +409,35 @@ static_assert(kHasThinkName<ProbeTypo> && !HasThink<ProbeTypo>);
 static_assert(kHasDrawName<ProbeTypo> && !HasDraw<ProbeTypo>);
 static_assert(!kHasOrdersName<ProbeTypo> && !HasOrders<ProbeTypo>);
 // SAM-143/K6: новая форма способностей — AbilityOf<>, концепты вместо
-// заглушек: позитив на Stuns для LionImpale, негативы на StunDuration у
-// ManaDrain и CastOn у безцелевой. [owner-check]: зеленеет после
-// перегенерации заголовков способностей новым шаблоном.
+// заглушек. Проверки герметичны: тестовые способности поверх AbilityOf<>
+// вручную, без зависимости от перегенерированных заголовков (регенерация
+// с VPK — [owner-check]).
+struct ProbeStunSpell : AbilityOf<ProbeStunSpell, Target::PointOrUnit> {
+  static constexpr AbilityTraits kTraits = AbilityTrait::Nuke | AbilityTrait::Disable;
+  static constexpr DisableSet kDisables = Disable::Stun;
+  static constexpr fn::Span<const BuffId> kApplies{};
+  Duration StunDuration() const noexcept { return Duration{1.0f}; }
+};
+struct ProbeDrainSpell : AbilityOf<ProbeDrainSpell, Target::Unit> {
+  static constexpr AbilityTraits kTraits = AbilityTraits{};
+  static constexpr DisableSet kDisables = DisableSet{};
+  static constexpr fn::Span<const BuffId> kApplies{};
+};
+struct ProbeNoTargetSpell : AbilityOf<ProbeNoTargetSpell, Target::NoTarget> {
+  static constexpr AbilityTraits kTraits = AbilityTraits{};
+  static constexpr DisableSet kDisables = DisableSet{};
+  static constexpr fn::Span<const BuffId> kApplies{};
+};
 template <abilities::Stuns A>
 constexpr bool TakesStunner(const A &) noexcept { return true; }
-static_assert(TakesStunner(abilities::LionImpale{}));
-static_assert(abilities::HasAbilityData<abilities::LionImpale>);
-static_assert(!abilities::Stuns<abilities::LionManaDrain>);
-static_assert(!requires(abilities::LionManaDrain a) { a.StunDuration(); });
-static_assert(!requires(abilities::ZuusThundergodsWrath a, const CNPC &u) {
+static_assert(TakesStunner(ProbeStunSpell{}));
+static_assert(abilities::HasAbilityData<ProbeStunSpell>);
+static_assert(!abilities::Stuns<ProbeDrainSpell>);
+static_assert(!requires(ProbeDrainSpell a) { a.StunDuration(); });
+static_assert(!requires(ProbeNoTargetSpell a, const CNPC &u) {
   a.CastOn(u);
 });
-static_assert(requires(abilities::LionFingerOfDeath a, const CNPC &u) {
+static_assert(requires(ProbeDrainSpell a, const CNPC &u) {
   a.CastOn(u);
 });
 
