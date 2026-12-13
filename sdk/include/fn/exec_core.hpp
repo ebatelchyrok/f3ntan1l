@@ -1658,7 +1658,6 @@ struct UponErrorReceiver {
     }
 };
 
-// Op types are defined below their senders; MSVC needs the declaration first.
 template <typename Child, typename Fn, typename Rcvr>
 struct UponErrorOp;
 template <typename Child, typename Fn, typename Rcvr>
