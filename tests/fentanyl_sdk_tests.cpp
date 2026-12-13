@@ -19676,7 +19676,6 @@ bool RunSuiteSam118(const HostBindings &host,
   return true;
 }
 
-int main(
 // SAM-127 round 2: Fentanyl_SDK_Test_Inspector_* — MockWorld schema-set
 // enumeration with names/types/values + plugin Config bridge read/write.
 struct InspectorTestConfig {
@@ -19766,8 +19765,12 @@ bool RunSuite127Sam127(const HostBindings &host,
       host.MockAddAction(hero_raw, &ai, "lina_laguna_blade", 0, 0);
   host.MockSetSpecialValue(ab_raw, dota::Hash("damage"), 450.0f);
   host.MockSetSpecialValue(ab_raw, dota::Hash("radius"), 300.0f);
-  if (api->Inspector_GetAbilitySpecialKeyCount(dota::Handle{ab_raw}) != 2)
-    fail("special-count", "");
+  if (api->Data_EvalAbilitySpecial(dota::Handle{ab_raw}, dota::Hash("damage"),
+                                   1) != 450.0f)
+    fail("special-damage", "");
+  if (api->Data_EvalAbilitySpecial(dota::Handle{ab_raw}, dota::Hash("radius"),
+                                   1) != 300.0f)
+    fail("special-radius", "");
   InspectorTestConfig cfg{};
   api->Inspector_RegisterPlugin("test_inspector_plugin", &cfg);
   const dota::Hash32 ph = dota::Hash("test_inspector_plugin");
