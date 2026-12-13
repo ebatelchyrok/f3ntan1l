@@ -1,9 +1,14 @@
 #pragma once
 
-// fn::TimerWheel — hierarchical timing wheel (SAM-112; §7.6). O(1)
-// Schedule/Cancel; per-tick cost O(fired + levels). Stamps are caller units
-// (ticks or ns); intrusive nodes, FIFO per stamp; beyond-horizon timers wait
-// for wrap. Game-thread only; Advance is not reentrant from fire_.
+// fn::TimerWheel — hierarchical timing wheel (SAM-112; §7.6). Schedule/Cancel
+// are O(1) expected (amortized slot-head operations); worst case O(k) when k
+// timers share one slot (ordered insert keeps the firing order). Per-tick
+// cost is O(fired + levels): only slots in (old now, now] are touched.
+// Stamps are caller units (ticks or ns); intrusive nodes; FIFO per stamp;
+// across stamps timers fire in at_ order. Beyond-horizon timers wait in the
+// overflow list and are re-placed on wrap. Game-thread only; Advance is not
+// reentrant from fire_ (fire_ may Cancel/Schedule other nodes, which is
+// safe: FireDue pops before calling fire_).
 
 #include <cstdint>
 
@@ -14,7 +19,7 @@ struct TimerNode {
   TimerNode* prev_ = nullptr;
   TimerNode** head_ = nullptr;  // owning slot; null = unlinked
   uint64_t at_ = 0;
-  uint64_t seq_ = 0;  // FIFO key for equal at_
+  uint64_t seq_ = 0;  // FIFO key for equal at_ (insertion order)
   void* ctx_ = nullptr;
   void (*fire_)(void* ctx) noexcept = nullptr;
 };
@@ -61,9 +66,10 @@ class TimerWheel {
 
   void Cancel(TimerNode* n) noexcept { Unlink(n); }
 
-  // Advance to `now` (ignores backward jumps); fire due timers in O(levels +
-  // moved + fired): only slots in (old now, now] are touched, heads re-read
-  // so fire_ may Cancel/Schedule other nodes.
+  // Advance to `now` (ignores backward jumps). All due timers — cascaded
+  // from upper levels AND swept from level 0 — merge into one list ordered
+  // by (at_, seq_) and fire in that order, so a level-0 timer with a
+  // smaller at_ always fires before a cascaded one with a larger at_.
   uint32_t Advance(uint64_t now) noexcept {
     if (now <= now_) return 0;
     const uint64_t from = now_;
@@ -74,16 +80,16 @@ class TimerWheel {
       CascadeRange(lvl, from, now, &due);
       if (lvl == 1) break;  // unsigned: stop before wrap (skips Levels==1 too)
     }
-    uint32_t fired = FireRing(&due, false, 0);
-    fired += SweepDue(from, now);
-    return fired;
+    DrainLvl0(from, now, &due);
+    return FireDue(&due);
   }
 
  private:
   static constexpr uint64_t kMask = kSlots - 1u;
 
-  // Insert by seq_: cascaded nodes predate slot occupants, so FIFO holds.
-  static void MergeBySeq(TimerNode** head, TimerNode* n) noexcept {
+  // Insert ordered by (at_, seq_): cascaded nodes land before later-inserted
+  // slot occupants with larger stamps, FIFO holds for equal stamps.
+  static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
     n->head_ = head;
     if (*head == nullptr) {
       n->next_ = n->prev_ = n;
@@ -91,7 +97,8 @@ class TimerWheel {
       return;
     }
     TimerNode* tail = (*head)->prev_;
-    if (tail->seq_ <= n->seq_) {
+    if (tail->at_ < n->at_ ||
+        (tail->at_ == n->at_ && tail->seq_ <= n->seq_)) {
       n->next_ = *head;
       n->prev_ = tail;
       tail->next_ = n;
@@ -100,7 +107,8 @@ class TimerWheel {
     }
     TimerNode* cur = *head;
     do {
-      if (n->seq_ < cur->seq_) {
+      if (n->at_ < cur->at_ ||
+          (n->at_ == cur->at_ && n->seq_ < cur->seq_)) {
         n->next_ = cur;
         n->prev_ = cur->prev_;
         cur->prev_->next_ = n;
@@ -141,12 +149,12 @@ class TimerWheel {
   void Place(TimerNode* n) noexcept {
     const uint64_t d = n->at_ - now_;
     if (d >= kHorizon) {
-      MergeBySeq(&overflow_, n);
+      MergeByAtSeq(&overflow_, n);
       return;
     }
     unsigned lvl = 0;
     while (lvl + 1 < Levels && d >= (uint64_t{1} << ((lvl + 1) * Bits))) ++lvl;
-    MergeBySeq(&slots_[lvl][(n->at_ >> (lvl * Bits)) & kMask], n);
+    MergeByAtSeq(&slots_[lvl][(n->at_ >> (lvl * Bits)) & kMask], n);
   }
 
   // Redistribute a detached chain (no fire_ runs here): due nodes to due, rest re-placed.
@@ -158,7 +166,7 @@ class TimerWheel {
       n->head_ = nullptr;
       ++visited_;
       if (n->at_ <= now_)
-        MergeBySeq(due, n);
+        MergeByAtSeq(due, n);
       else
         Place(n);
       n = nx;
@@ -179,33 +187,33 @@ class TimerWheel {
       DrainChain(Detach(slots_[lvl][static_cast<unsigned>(b & kMask)]), due);
   }
 
-  // Pop-then-fire from a live head, re-read each round (fire_ may re-arm
-  // others); level-0 slots fire only their own at_, re-armed heads stay parked.
-  uint32_t FireRing(TimerNode** slot, bool gated, uint64_t gate_at) noexcept {
-    if (*slot == nullptr) return 0;
-    if (gated) gate_at = (*slot)->at_;
+  // Drain level-0 slots covering stamps (from, now] into due; non-due slot
+  // occupants are re-placed (they park back, possibly in an already-drained
+  // slot — correct, they are not due). A full wrap drains every slot.
+  void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
+    const unsigned fb = static_cast<unsigned>(from & kMask);
+    const unsigned nb = static_cast<unsigned>(now & kMask);
+    const uint64_t count =
+        now - from >= kSlots ? kSlots : (nb - fb + kSlots) % kSlots;
+    for (uint64_t k = 0; k < count; ++k)
+      DrainChain(
+          Detach(slots_[0][static_cast<unsigned>((fb + 1 + k) & kMask)]),
+          due);
+  }
+
+  // Pop-then-fire from a live head, re-read each round (fire_ may Cancel/
+  // Schedule other nodes, including re-arming into this same list).
+  uint32_t FireDue(TimerNode** due) noexcept {
     uint32_t fired = 0;
     for (;;) {
-      TimerNode* n = *slot;
-      if (n == nullptr || (gated && n->at_ != gate_at)) break;
-      PopHead(slot, n);
+      TimerNode* n = *due;
+      if (n == nullptr) break;
+      PopHead(due, n);
       --pending_;
       ++visited_;
       ++fired;
       if (n->fire_ != nullptr) n->fire_(n->ctx_);
     }
-    return fired;
-  }
-
-  uint32_t SweepDue(uint64_t from, uint64_t now) noexcept {
-    const unsigned fb = static_cast<unsigned>(from & kMask);
-    const unsigned nb = static_cast<unsigned>(now & kMask);
-    const uint64_t count =
-        now - from >= kSlots ? kSlots : (nb - fb + kSlots) % kSlots;
-    uint32_t fired = 0;
-    for (uint64_t k = 0; k < count; ++k)
-      fired += FireRing(
-          &slots_[0][static_cast<unsigned>((fb + 1 + k) & kMask)], true, 0);
     return fired;
   }
 
@@ -221,5 +229,46 @@ class TimerWheel {
 using TickWheel = TimerWheel<4u, 6u>;
 // Nanosecond scale: clock time, for deadlines (second scale, Jobs_NowNs).
 using NanosWheel = TimerWheel<4u, 8u>;
+
+// Both wheel scales in one game-thread-owned hub. The hub is caller-clocked:
+// PumpTick advances the tick scale by one game tick, PumpGameNs advances the
+// ns scale to the current game-clock reading (ns, caller units). Real-time
+// users advance the ns scale from Jobs_NowNs instead. No heap, no TLS, no
+// imports: safe to hold as a plugin member or via DefaultTimerHub().
+struct TimerHub {
+  TickWheel ticks;
+  NanosWheel nanos;
+  uint64_t tick_now = 0;
+  uint64_t game_ns_now = 0;
+
+  void PumpTick() noexcept {
+    ++tick_now;
+    ticks.Advance(tick_now);
+  }
+  void PumpGameNs(uint64_t now_ns) noexcept {
+    game_ns_now = now_ns;
+    nanos.Advance(now_ns);
+  }
+  uint32_t Pending() const noexcept {
+    return ticks.Pending() + nanos.Pending();
+  }
+  void Cancel(TimerNode* n) noexcept {
+    ticks.Cancel(n);
+    nanos.Cancel(n);
+  }
+  bool pump_armed() const noexcept { return pump_armed_; }
+  void ArmPump() noexcept { pump_armed_ = true; }
+  void DisarmPump() noexcept { pump_armed_ = false; }
+
+ private:
+  bool pump_armed_ = false;
+};
+
+// Process hub (function-local static: header-only, COFF-safe — same pattern
+// as exec DefaultStopFlag). Game-thread only.
+inline TimerHub& DefaultTimerHub() noexcept {
+  static TimerHub hub;
+  return hub;
+}
 
 }  // namespace fn

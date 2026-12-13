@@ -1,6 +1,6 @@
 #pragma once
 
-// Algorithms over fn::exec core senders (SAM-103 split).
+// Algorithms over fn::exec core senders (SAM-103 split; docs: docs/fn_runtime.md §7).
 #include "fn/exec_core.hpp"
 
 #include "fn/parallel.hpp"
@@ -18,7 +18,7 @@
 
 namespace fn::exec {
 namespace detail {
-// 5. Bulk Sender
+// ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
     using error_type = ErrT;  // §1: the child wire E this adapter propagates
@@ -169,7 +169,7 @@ struct BulkClosure : ClosureTag {
     }
 };
 
-// 6. WhenAll Sender
+// ==================== 6. WhenAll Sender ====================
 template <typename R1, typename R2>
 consteval auto DeduceWhenAllValueType() noexcept {
     if constexpr (std::is_void_v<R1> && std::is_void_v<R2>) {
@@ -469,7 +469,7 @@ constexpr auto WithStop(Sender&& s, ::fn::StopToken tok) noexcept {
 
 namespace detail {
 
-// 13. Timeout / Retry / AsIdempotent
+// ==================== 13. Timeout / Retry / AsIdempotent ====================
 // Timeout / retry / idempotence verbs (contracts: docs/fn_runtime.md §7).
 template <typename StateT, typename ChildVal>
 struct TimeoutReceiver {
@@ -576,7 +576,7 @@ struct RetryPolicy {
     uint8_t max_attempts = 3;  // total tries, clamped to >= 1 at Start
 };
 
-// retry(policy): re-subscribes to a copy of the child.
+// retry(policy): re-subscribes to a copy of the child (contract: docs/fn_runtime.md §7).
 template <typename OpT>
 struct RetryReceiver {
     OpT* op;
@@ -815,8 +815,8 @@ constexpr auto AsIdempotent(Sender&& s) noexcept {
 
 namespace detail {
 
-// 14. WhenAny (variadic, flat Variant)
-// when_any: first completion on ANY channel wins.
+// ==================== 14. WhenAny (variadic, flat Variant) ====================
+// when_any: first completion on ANY channel wins (contract: docs/fn_runtime.md §7).
 template <typename StateT, size_t Idx>
 struct WhenAnyReceiver {
     StateT* state;
@@ -1042,8 +1042,8 @@ constexpr auto WhenAny(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
 
 namespace detail {
 
-// 15. Split (multicast)
-// split(sender): one upstream execution, many consumers.
+// ==================== 15. Split (multicast) ====================
+// split(sender): one upstream execution, many consumers (contract: docs/fn_runtime.md §7).
 template <typename T, typename E>
 struct SplitWaiterBase {
     std::atomic<uint32_t> refs{2};  // owner op + shared list (or deliver)
@@ -1489,7 +1489,7 @@ struct SplitSharedDestroy {
 
 namespace detail {
 
-// 16. AnySender / start_detached
+// ==================== 16. AnySender / start_detached ====================
 // AnySender<T, E>: explicit type-erasure at module boundaries (plugin API that
 // stores a sender without naming its type). Quota box per erase + one per
 // connect — the documented price, never hidden. T must be void or
@@ -2150,7 +2150,7 @@ inline void EventDestroyAt(T* buf, size_t i) noexcept {
 
 } // namespace detail
 
-// 17. Event backpressure: EventBuffer
+// ==================== 17. Event backpressure: EventBuffer ====================
 // Bounded event queue honoring the Overflow policy (§7, design M5). The
 // subscription chain maps onto it directly: producers Push here (backpressure
 // applies at Push); `.on(sched)` drains on a scheduler —
