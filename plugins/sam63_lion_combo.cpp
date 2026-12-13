@@ -12,6 +12,7 @@
 
 #include <dota/combo.hpp>
 #include <dota/heroes/lion.hpp>
+#include <dota/par_query.hpp>
 #include <dota/plugin.hpp>
 
 using namespace dota;
