@@ -51,6 +51,31 @@ cxx_binary(
     visibility = ["PUBLIC"],
 )
 
+# SAM-99: fuzz-харнесс CoffLoader (валидация .obj через FentanylCoffAuditBuffer
+# host DLL, путь передаётся --host-dll). Standalone main для коротких
+# прогонов; под libFuzzer/AFL++ собирается тем же файлом через
+# LLVMFuzzerTestOneInput. Запуск: just fuzz-short / just fuzz-long.
+cxx_binary(
+    name = "fuzz_coff_audit",
+    srcs = ["fuzz/fuzz_coff_audit.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    visibility = ["PUBLIC"],
+)
+
+# SAM-99: fuzz-харнесс протобуф-вью (dota::proto::ProtoView, только заголовки
+# SDK). Портативный: тот же файл едет на Linux CI под настоящим libFuzzer.
+cxx_binary(
+    name = "fuzz_proto_view",
+    srcs = ["fuzz/fuzz_proto_view.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # SAM-90: compile-only probes for the strict type system (ST-01..12).
 # No main, never run: every check is a static_assert, so a violation fails
 # the //tests/... build in CI. Uses the same !requires idiom for negative

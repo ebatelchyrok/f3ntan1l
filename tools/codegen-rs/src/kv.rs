@@ -226,4 +226,93 @@ mod tests {
         let m = parse("\"k\" \"v\"");
         assert_eq!(m.get_str("k"), Some("v"));
     }
+
+    // SAM-99: deterministic fuzz loop over the GameIR KeyValues parser.
+    // Short CI run: default 2000 iterations (milliseconds). Scheduled long
+    // run: FUZZ_KV_ITERS=200000. A crasher becomes a regression: paste its
+    // bytes into the seeds array below as a new fixed case.
+    fn xorshift64(s: &mut u64) -> u64 {
+        *s ^= *s << 13;
+        *s ^= *s >> 7;
+        *s ^= *s << 17;
+        *s
+    }
+
+    // shortcut: inputs past 256 KiB are truncated; schema dumps are text and
+    // far smaller per fuzz unit, larger inputs only slow the loop.
+    const FUZZ_MAX: usize = 262144;
+
+    fn fuzz_once(bytes: &[u8]) {
+        let end = bytes.len().min(FUZZ_MAX);
+        let text = String::from_utf8_lossy(&bytes[..end]);
+        let map = parse(&text);
+        // Exercise every accessor over the whole tree; parse must be total
+        // (no panic, terminates) on arbitrary bytes.
+        let mut stack = vec![&map];
+        let mut seen = 0usize;
+        while let Some(m) = stack.pop() {
+            for (_, v) in m.iter() {
+                match v {
+                    Kv::Str(_) => {}
+                    Kv::Table(t) => stack.push(t),
+                }
+                seen += 1;
+                assert!(seen < 1 << 24, "kv tree larger than its input");
+            }
+        }
+    }
+
+    #[test]
+    fn fuzz_kv_no_panic_no_hang() {
+        let iters: usize = std::env::var("FUZZ_KV_ITERS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2000);
+        let seeds: &[&[u8]] = &[
+            b"",
+            b"{",
+            b"}",
+            b"\"",
+            b"\"a\"",
+            b"\"a\" { \"k\" \"v\" }",
+            b"// only a comment\n",
+            b"\"q\\\"q\" \"v\\\\v\"",
+            b"{\"{{\"{{\"{",
+            b"\"a\" \"1\" \"a\" \"2\" \"a\" \"3\"",
+            b"\x00\x01\x02\xff\xfe\"{\"}\"\x7f",
+        ];
+        let mut rng: u64 = 0x9E3779B97F4A7C15;
+        let mut buf = Vec::<u8>::new();
+        for _ in 0..iters {
+            let s = seeds[(xorshift64(&mut rng) as usize) % seeds.len()];
+            buf.clear();
+            buf.extend_from_slice(s);
+            if !buf.is_empty() {
+                match xorshift64(&mut rng) % 4 {
+                    0 => buf[xorshift64(&mut rng) as usize % buf.len()] =
+                        xorshift64(&mut rng) as u8,
+                    1 => buf.truncate(xorshift64(&mut rng) as usize % (buf.len() + 1)),
+                    2 => buf.insert(
+                        xorshift64(&mut rng) as usize % (buf.len() + 1),
+                        xorshift64(&mut rng) as u8,
+                    ),
+                    _ => {
+                        let t = seeds[(xorshift64(&mut rng) as usize) % seeds.len()];
+                        if !t.is_empty() && buf.len() + 4 <= FUZZ_MAX {
+                            let at = xorshift64(&mut rng) as usize % (buf.len() + 1);
+                            for _ in 0..4 {
+                                buf.insert(
+                                    at,
+                                    t[xorshift64(&mut rng) as usize % t.len()],
+                                );
+                            }
+                        }
+                    }
+                }
+            } else {
+                buf.push(xorshift64(&mut rng) as u8);
+            }
+            fuzz_once(&buf);
+        }
+    }
 }
