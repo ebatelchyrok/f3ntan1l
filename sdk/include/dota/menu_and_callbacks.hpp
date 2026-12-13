@@ -1880,7 +1880,12 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         return true;
       }
     };
-    out_cb->OnUnload = [name](void *p) {
+    // OnUnload is a plain function pointer: no captures, so the name lives
+    // in a per-ScriptClass static (one registration per script class).
+    static const char *s_unload_name = nullptr;
+    s_unload_name = name;
+    out_cb->OnUnload = [](void *p) {
+      const char *name = s_unload_name;
       auto *obj = static_cast<ScriptClass *>(p);
       if constexpr (requires(ScriptClass *s) { s->OnUnload(); })
         obj->OnUnload();

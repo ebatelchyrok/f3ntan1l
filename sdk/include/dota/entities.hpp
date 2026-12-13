@@ -1176,17 +1176,17 @@ public:
     float raw = Special(Key, lvl);
     using T = SpecialType<Key>;
     if constexpr (std::is_same_v<T, Distance>)
-      return Distance{raw};
+      return ::dota::Distance{raw};
     else if constexpr (std::is_same_v<T, Duration>)
-      return Duration{raw};
+      return ::dota::Duration{raw};
     else if constexpr (std::is_same_v<T, Damage>)
-      return Damage{raw};
+      return ::dota::Damage{raw};
     else if constexpr (std::is_same_v<T, Mana>)
-      return Mana{raw};
+      return ::dota::Mana{raw};
     else if constexpr (std::is_same_v<T, ::dota::Health>)
       return ::dota::Health{static_cast<int32_t>(raw)};
     else if constexpr (std::is_same_v<T, Percent>)
-      return Percent{raw};
+      return ::dota::Percent{raw};
     else if constexpr (std::is_same_v<T, bool>)
       return raw != 0.0f;
     else

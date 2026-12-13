@@ -330,7 +330,8 @@ public:
 // compile time instead of silently returning float.
 namespace special {
 template <SpecialKey Key, typename ObjT>
-inline SpecialType<Key> get(const ObjT &obj, int32_t lvl = -1) noexcept {
+inline SpecialType<Key> get(const ObjT &obj,
+                                           int32_t lvl = -1) noexcept {
   return obj.template ReadSpecial<SpecialType<Key>>(Key, lvl);
 }
 } // namespace special

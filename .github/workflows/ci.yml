@@ -164,6 +164,14 @@ jobs:
       - name: Job pool stress (smoke)
         run: just stress-pool --rounds 5
 
+      # gen-check needs cue; the module proxy verifies the pinned version
+      # against the Go checksum database.
+      - name: Install cue (pinned)
+        shell: pwsh
+        run: |
+          go install cuelang.org/go/cmd/cue@v0.18.0
+          Add-Content $env:GITHUB_PATH (Join-Path (go env GOPATH) 'bin')
+
       - name: Generated headers match the generator
         run: just gen-check
 

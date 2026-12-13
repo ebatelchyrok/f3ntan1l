@@ -41,7 +41,7 @@ class ScopedHook {
 public:
   ScopedHook() noexcept = default;
 
-  ScopedHook(TopicId topic, detail::EventCallback cb, void *ctx = nullptr,
+  ScopedHook(TopicId topic, EventCallback cb, void *ctx = nullptr,
              int32_t priority = 500) noexcept
       : id_(detail::SubscribeTrackedHook(topic, cb, ctx, priority)) {}
 
