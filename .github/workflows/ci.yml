@@ -106,7 +106,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: coverage-${{ github.ref_name }}-${{ github.sha }}
+          name: coverage-${{ github.run_id }}-${{ github.sha }}
           path: build/coverage.json
           retention-days: 14
 
@@ -210,7 +210,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: fentanyl-${{ github.ref_name }}-${{ github.sha }}
+          name: fentanyl-${{ github.run_id }}-${{ github.sha }}
           path: dist
           retention-days: 14
 
@@ -235,7 +235,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: fentanyl-${{ github.ref_name }}-${{ github.sha }}
+          name: fentanyl-${{ github.run_id }}-${{ github.sha }}
           path: dist
       - name: Publish GitHub Release
         env:
