@@ -51,7 +51,7 @@ Always keep all layers synchronized so no feature is ever left as a header-only 
 - Always bind scheduled work to `dota::detail::g_PluginOwnerToken` (initialized per `.dll`/`.obj` module in `InitCompatHost`) so `OnUnload` cleanly drains/cancels pending callbacks via `Jobs_CancelByOwner(dota::detail::g_PluginOwnerToken)`.
 
 ### `dota::combat` — Typed Target & Cast Orchestration
-- Combines typed ability/item behavioral mixins (`CAbilityBase`, `CToggleAbility`, `CVectorTargetAbility`, `CAutoCastAbility`), `dota::traits` (`Traits_ClassifyAbility`, `Traits_CalcEffectiveDamage`, `Traits_CalcEffectiveDuration`), `dota::Spatial` AoE solvers, and `dota::async::TaskScope` / `ActionPlanner`.
+- Combines typed ability/item behavioral mixins (`CAbilityBase`, `CToggleAbility`, `CVectorTargetAbility`, `CAutoCastAbility`), `dota::traits` (`Traits_ClassifyAbility`, `Traits_CalcEffectiveDamage`, `Traits_CalcEffectiveDuration`), `dota::Spatial` AoE solvers, and linear `dota::Task` coroutines over `fn::exec` senders (`co_await` on wait/cast/order senders, one concurrency model).
 - Bracket temporary per-frame combat search buffers with `Arena_SaveWatermark()` / `Arena_RestoreWatermark(...)` (for instance via `fn::Defer`) to keep per-tick scratch usage O(1) without leaking arena memory.
 
 ### `dota::awareness` — FoW Tracking, Cooldown Estimation & Hero Verification

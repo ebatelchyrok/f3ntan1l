@@ -984,6 +984,10 @@ void FrameTickArm() noexcept {
           std::hash<std::thread::id>{}(std::this_thread::get_id())),
       std::memory_order_relaxed);
   g_Ind.tick_in_progress.store(true, std::memory_order_relaxed);
+  // SAM-127: queued overlay plugin edits land between ticks, while no tick
+  // owns entity memory (Inspector_QueuePluginEdit enqueues from the overlay;
+  // the write verb re-checks the thread gate). No-op in release builds.
+  host_impl::Inspector_FlushPendingEdits();
 }
 
 // SAM-118: freeze the tick counter; QA reads it via

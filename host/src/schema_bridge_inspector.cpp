@@ -1,5 +1,6 @@
 #include "schema_bridge_internal.hpp"
 
+#include "ability_specials_lookup.hpp"
 #include "dota/detail/bridge_def.hpp"
 
 #include <algorithm>
@@ -595,7 +596,10 @@ size_t Inspector_GetAbilitySpecialKeyCount(dota::Handle ability) {
                ? 0
                : it->second.special_values.size();
   }
-  return 0; // live: special keys live in game KV, enumerated on demand.
+  // Live: special keys are the VPK AbilityValues run for this ability
+  // (rows sorted by (ability_hash, key_hash); identity is Hash(name)).
+  const uint32_t ability_hash = dota::Hash(Ability_GetName(ability));
+  return ability_hash == 0 ? 0 : host::CountAbilitySpecialKeys(ability_hash);
 #else
   (void)ability;
   return 0;
@@ -621,7 +625,9 @@ bool Inspector_GetAbilitySpecialKeyAt(dota::Handle ability, size_t index,
     *key_hash_out = keys[index];
     return true;
   }
-  return false;
+  // Live: index into the VPK AbilityValues run for this ability.
+  const uint32_t ability_hash = dota::Hash(Ability_GetName(ability));
+  return host::AbilitySpecialKeyAt(ability_hash, index, key_hash_out);
 #else
   (void)ability;
   (void)index;

@@ -25,6 +25,12 @@ public:
     return true;
   }
 
+  void OnUnload() {
+    if (dota::detail::g_Api && dota::detail::g_Api->Inspector_UnregisterPlugin)
+      dota::detail::g_Api->Inspector_UnregisterPlugin(
+          dota::Hash("first_script"));
+  }
+
   void OnUpdate() {
     if (!script::Playing())
       return;
