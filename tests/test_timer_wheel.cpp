@@ -115,6 +115,32 @@ int main() {
     CHECK(w.Advance(10) == 1 && v == 9);
     CHECK(w.Advance(100) == 1);
   }
+  // Overflow is lazy (round-1 fix): beyond-horizon timers cost nothing per
+  // tick. NanosWheel horizon is 2^32 ns, so a default 5 s WaitUntil deadline
+  // always overflows — an idle tick must still visit no nodes.
+  {
+    fn::TimerWheel<2u, 2u> w;  // horizon 16
+    static fn::TimerNode nodes[20000];
+    static FireCtx ctxs[20000];
+    int v = 0;
+    for (int i = 0; i < 20000; ++i) {
+      ctxs[i] = FireCtx{&v, i};
+      // Ascending arm: tail fast path keeps Schedule O(1) each.
+      CHECK(w.Schedule(&nodes[i], 100000ULL + static_cast<uint64_t>(i),
+                       &ctxs[i], &FireRec));
+    }
+    CHECK(w.Pending() == 20000u);
+    w.ResetStats();
+    CHECK(w.Advance(10) == 0);  // nothing entered the horizon
+    CHECK(w.Visited() == 0);    // far tail never scanned
+    CHECK(w.Pending() == 20000u);
+    // Advance into the range: due fire, entered-horizon re-place, tail stays.
+    CHECK(w.Advance(100010) == 11);
+    CHECK(w.Visited() < 100u);
+    CHECK(w.Pending() == 20000u - 11u);
+    for (int i = 0; i < 11; ++i) w.Cancel(&nodes[i]);  // fired: no-op
+    CHECK(w.Pending() == 20000u - 11u);
+  }
   // 10^5 timers: fired count exact, visited_ proportional to fired.
   {
     fn::TimerWheel<4u, 6u> w;
@@ -183,6 +209,13 @@ int main() {
     CHECK(!hub.ClockRewound(300000000001ULL));
     CHECK(hub.ClockRewound(104220000000ULL));  // rewound to t=104.22s
     CHECK(hub.ClockRewound(0ULL));
+    // Round-1 fix: a pump run on the rewound clock must not move the
+    // detector back — new waits at t=104.22s still take the legacy poll.
+    hub.PumpGameNs(104220000000ULL);
+    CHECK(hub.ClockRewound(104220000001ULL));
+    CHECK(hub.ClockRewound(200000000000ULL));
+    hub.PumpGameNs(300000000001ULL);  // clock forward again: wheelable
+    CHECK(!hub.ClockRewound(300000000001ULL));
   }
   // SAM-112 fix: unload reset primitive — Jobs_CancelByOwner evicts the
   // queued pump dispatch while pump_armed_ stays true; OnUnload disarms so

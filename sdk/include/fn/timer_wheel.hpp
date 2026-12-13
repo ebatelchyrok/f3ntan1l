@@ -1,10 +1,9 @@
 #pragma once
 
 // fn::TimerWheel — hierarchical timing wheel (SAM-112; §7.6). Schedule/Cancel
-// are O(1); per-tick cost is O(fired + levels). Stamps are caller units
-// (ticks or ns); intrusive nodes; FIFO per stamp, at_ order across stamps.
-// Beyond-horizon timers wait in overflow and are re-placed on wrap.
-// Game-thread only; fire_ may Cancel/Schedule (FireDue pops before firing).
+// O(1); per-tick cost O(fired + levels). Caller-unit stamps, intrusive nodes,
+// FIFO per stamp. Beyond-horizon timers wait in overflow; the far tail is
+// never scanned (DrainOverflow). Game-thread only.
 
 #include <cstdint>
 
@@ -69,7 +68,7 @@ class TimerWheel {
     const uint64_t from = now_;
     now_ = now;
     TimerNode* due = nullptr;
-    DrainChain(Detach(overflow_), &due);
+    DrainOverflow(now, &due);
     for (unsigned lvl = Levels - 1; lvl >= 1; --lvl) {
       CascadeRange(lvl, from, now, &due);
       if (lvl == 1) break;  // unsigned: stop before wrap (skips Levels==1 too)
@@ -81,7 +80,7 @@ class TimerWheel {
  private:
   static constexpr uint64_t kMask = kSlots - 1u;
 
-  // Ordered insert by (at_, seq_): FIFO holds for equal stamps.
+  // Ordered insert by (at_, seq_); tail fast path keeps ascending arm O(1).
   static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
     n->head_ = head;
     if (*head == nullptr) {
@@ -150,6 +149,21 @@ class TimerWheel {
     MergeByAtSeq(&slots_[lvl][(n->at_ >> (lvl * Bits)) & kMask], n);
   }
 
+  // Overflow is (at_, seq_)-sorted: only the entered-horizon prefix moves.
+  void DrainOverflow(uint64_t now, TimerNode** due) noexcept {
+    for (;;) {
+      TimerNode* h = overflow_;
+      if (h == nullptr) return;
+      if (h->at_ > now && h->at_ - now >= kHorizon) return;
+      PopHead(&overflow_, h);
+      ++visited_;
+      if (h->at_ <= now)
+        MergeByAtSeq(due, h);
+      else
+        Place(h);
+    }
+  }
+
   // Redistribute a detached chain: due nodes to due, rest re-placed.
   void DrainChain(TimerNode* h, TimerNode** due) noexcept {
     for (TimerNode* n = h; n != nullptr;) {
@@ -166,7 +180,7 @@ class TimerWheel {
     }
   }
 
-  // Cascade level slots in (from, now]; a full wrap cascades every slot.
+  // Cascade level slots in (from, now]; a full wrap cascades them all.
   void CascadeRange(unsigned lvl, uint64_t from, uint64_t now,
                     TimerNode** due) noexcept {
     const uint64_t fb = from >> (lvl * Bits);
@@ -180,7 +194,7 @@ class TimerWheel {
       DrainChain(Detach(slots_[lvl][static_cast<unsigned>(b & kMask)]), due);
   }
 
-  // Drain level-0 slots covering (from, now] into due (a full wrap drains all).
+  // Drain level-0 slots covering (from, now] into due.
   void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
     const unsigned fb = static_cast<unsigned>(from & kMask);
     const unsigned nb = static_cast<unsigned>(now & kMask);
@@ -192,7 +206,7 @@ class TimerWheel {
           due);
   }
 
-  // Pop-then-fire, re-reading the head (fire_ may Cancel/Schedule).
+  // Pop-then-fire (fire_ may Cancel/Schedule).
   uint32_t FireDue(TimerNode** due) noexcept {
     uint32_t fired = 0;
     for (;;) {
@@ -215,16 +229,13 @@ class TimerWheel {
   uint64_t next_seq_ = 0;
 };
 
-// Tick scale: deterministic, for logic (SAM-112 §2.6, first scale).
+// Tick scale: deterministic, for logic. Ns scale: 4 levels cap the horizon
+// at 2^32 ns; longer waits sit in unscanned overflow, idle ticks stay O(fired).
 using TickWheel = TimerWheel<4u, 6u>;
-// Nanosecond scale: clock time, for deadlines (second scale, Jobs_NowNs).
 using NanosWheel = TimerWheel<4u, 8u>;
 
-// Both wheel scales in one game-thread-owned hub. The hub is caller-clocked:
-// PumpTick advances the tick scale by one game tick, PumpGameNs advances the
-// ns scale to the current game-clock reading (ns, caller units). Real-time
-// users advance the ns scale from Jobs_NowNs instead. No heap, no TLS, no
-// imports: safe to hold as a plugin member or via DefaultTimerHub().
+// Both scales in one game-thread-owned hub, caller-clocked (PumpTick per
+// game tick, PumpGameNs per game-clock ns reading). No heap/TLS/imports.
 struct TimerHub {
   TickWheel ticks;
   NanosWheel nanos;
@@ -236,18 +247,18 @@ struct TimerHub {
     ticks.Advance(tick_now);
   }
   void PumpGameNs(uint64_t now_ns) noexcept {
-    game_ns_now = now_ns;
+    if (now_ns > game_ns_now) game_ns_now = now_ns;
     nanos.Advance(now_ns);
   }
   uint32_t Pending() const noexcept {
     return ticks.Pending() + nanos.Pending();
   }
-  // True when a fresh ns reading runs behind the hub clock (game clock
-  // rewound: tests MockReset, new match). The ns wheel only moves forward,
-  // so a deadline stamped from the rewound clock would strand; the caller
-  // falls back to a per-tick poll for that wait instead of arming a node.
+  // True when a fresh ns reading runs behind the forward-only ns wheel
+  // (rewound clock: MockReset/new match). Such deadlines fall back to a
+  // per-tick poll. Compares against the wheel clock: a pump run on the
+  // rewound clock must not move the detector back.
   bool ClockRewound(uint64_t now_ns) const noexcept {
-    return now_ns < game_ns_now;
+    return now_ns < nanos.Now();
   }
   void Cancel(TimerNode* n) noexcept {
     ticks.Cancel(n);
@@ -261,8 +272,7 @@ struct TimerHub {
   bool pump_armed_ = false;
 };
 
-// Process hub (function-local static: header-only, COFF-safe — same pattern
-// as exec DefaultStopFlag). Game-thread only.
+// Process hub (function-local static, COFF-safe). Game-thread only.
 inline TimerHub& DefaultTimerHub() noexcept {
   static TimerHub hub;
   return hub;
