@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 extern "C" {
 
@@ -170,6 +171,67 @@ FENTANYL_HOST_API void FentanylPoolTraceCountersForTest(
   if (!out)
     return;
   *out = host::g_JobSystem.PoolCountersSnapshot();
+}
+
+// Trace state is per module (inline statics of pool_trace.hpp): the test exe
+// must enable and read the host's own rings, not its private copy.
+FENTANYL_HOST_API void FentanylPoolTraceSetEnabledForTest(bool on) {
+  host::SetPoolTraceEnabled(on);
+  if (on)
+    host::EnsurePoolTraceCalibrated();
+}
+
+// Sum of Start->End durations (ns) of `owner`'s tasks over all host rings,
+// paired by job_id within a ring.
+FENTANYL_HOST_API uint64_t FentanylPoolTraceOwnerNsForTest(uint64_t owner) {
+  uint64_t tsc = 0;
+  {
+    std::lock_guard<std::mutex> lock(host::PoolTraceRingsMutex());
+    for (const host::PoolTraceRing *r : host::PoolTraceRings()) {
+      if (!r)
+        continue;
+      const uint64_t head = r->Head();
+      const uint64_t cap = host::PoolTraceRing::kCapacity;
+      const uint64_t from = head > cap ? head - cap : 0;
+      std::vector<std::pair<uint64_t, uint64_t>> starts;
+      for (uint64_t s = from; s < head; ++s) {
+        const host::PoolTraceEvent &e = r->At(s);
+        if (e.owner_token != owner)
+          continue;
+        const uint32_t base = host::PoolTraceKindBase(e.kind);
+        if (base == static_cast<uint32_t>(host::PoolTraceKind::Start)) {
+          bool found = false;
+          for (auto &p : starts) {
+            if (p.first == e.job_id) {
+              p.second = e.tsc;
+              found = true;
+              break;
+            }
+          }
+          if (!found)
+            starts.emplace_back(e.job_id, e.tsc);
+        } else if (base == static_cast<uint32_t>(host::PoolTraceKind::End)) {
+          for (size_t i = 0; i < starts.size(); ++i) {
+            if (starts[i].first == e.job_id) {
+              if (e.tsc >= starts[i].second)
+                tsc += e.tsc - starts[i].second;
+              starts[i] = starts.back();
+              starts.pop_back();
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  return static_cast<uint64_t>(static_cast<double>(tsc) *
+                               host::PoolTraceNsPerTick());
+}
+
+FENTANYL_HOST_API long long
+FentanylPoolTraceExportChromeJsonForTest(const char *path, uint64_t tsc_min,
+                                         uint64_t tsc_max) {
+  return host::ExportPoolTraceChromeJson(path, nullptr, tsc_min, tsc_max);
 }
 
 FENTANYL_HOST_API uint64_t FentanylJobsOwnerRejectedForTest(uint64_t owner) {

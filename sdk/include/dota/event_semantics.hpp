@@ -296,12 +296,12 @@ static_assert(std::is_trivially_copyable_v<DotaItemPurchased>);
 // the deprecation lives on these aliases, not on the structs. Prefer the
 // thin typed events above; the aliases go away with the emitter port.
 namespace compat {
-// NOTE: [[deprecated]] cannot appertain to a using-alias on MSVC (C2059), so
-// the one-release deprecation from the comment above lives here as plain
-// aliases; prefer the thin typed events above.
-using EntityHurtView = payload::EntityHurt::View;
-using LastHitView = payload::LastHit::View;
-using DotaItemPurchasedView = payload::DotaItemPurchased::View;
+using EntityHurtView [[deprecated("Use dota::events::EntityHurt")]] =
+    payload::EntityHurt::View;
+using LastHitView [[deprecated("Use dota::events::LastHit")]] =
+    payload::LastHit::View;
+using DotaItemPurchasedView [[deprecated("Use dota::events::DotaItemPurchased")]] =
+    payload::DotaItemPurchased::View;
 }  // namespace compat
 
 }  // namespace dota::events
