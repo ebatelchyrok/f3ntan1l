@@ -13,6 +13,7 @@ struct TimerNode {
   TimerNode* next_ = nullptr;
   TimerNode* prev_ = nullptr;
   TimerNode** head_ = nullptr;  // owning slot; null = unlinked
+  const void* wheel_ = nullptr;  // owning wheel; null = unlinked
   uint64_t at_ = 0;
   uint64_t seq_ = 0;  // FIFO key for equal at_
   void* ctx_ = nullptr;
@@ -48,6 +49,7 @@ class TimerWheel {
   bool Schedule(TimerNode* n, uint64_t at, void* ctx,
                 void (*fire)(void*) noexcept) noexcept {
     if (n == nullptr || fire == nullptr) return false;
+    if (n->wheel_ != nullptr && n->wheel_ != this) return false;
     if (n->head_ == nullptr && pending_ >= MaxPending) return false;
     Unlink(n);
     n->at_ = at <= now_ ? now_ + 1 : at;
@@ -133,12 +135,14 @@ class TimerWheel {
   }
 
   void Unlink(TimerNode* n) noexcept {
-    if (n == nullptr || n->head_ == nullptr) return;
+    if (n == nullptr || n->head_ == nullptr || n->wheel_ != this) return;
     PopHead(n->head_, n);
+    n->wheel_ = nullptr;
     --pending_;
   }
 
   void Place(TimerNode* n) noexcept {
+    n->wheel_ = this;
     const uint64_t d = n->at_ - now_;
     if (d >= kHorizon) {
       MergeByAtSeq(&overflow_, n);
@@ -213,6 +217,7 @@ class TimerWheel {
       TimerNode* n = *due;
       if (n == nullptr) break;
       PopHead(due, n);
+      n->wheel_ = nullptr;
       --pending_;
       ++visited_;
       ++fired;
@@ -260,6 +265,7 @@ struct TimerHub {
   bool ClockRewound(uint64_t now_ns) const noexcept {
     return now_ns < nanos.Now();
   }
+  // Double-call is safe: each wheel unlinks only its own nodes (wheel_).
   void Cancel(TimerNode* n) noexcept {
     ticks.Cancel(n);
     nanos.Cancel(n);

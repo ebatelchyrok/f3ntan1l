@@ -199,6 +199,34 @@ int main() {
     hub.Cancel(&t);  // already fired: no-op
     CHECK(hub.Pending() == 0u);
   }
+  // Round-2 fix: Hub::Cancel routes by owning wheel — cancelling a
+  // nanos-armed node must not corrupt ticks pending_ (used to wrap to
+  // 2^32-1, sticking ticks Schedule at false, while nanos leaked).
+  {
+    fn::TimerHub hub;
+    fn::TimerNode t{}, n{};
+    int v = 0;
+    FireCtx ct{&v, 1}, cn{&v, 2};
+    CHECK(hub.ticks.Schedule(&t, 3, &ct, &FireRec));
+    CHECK(hub.nanos.Schedule(&n, 50, &cn, &FireRec));
+    hub.Cancel(&n);
+    CHECK(hub.ticks.Pending() == 1u && hub.nanos.Pending() == 0u);
+    hub.Cancel(&n);  // already cancelled: no-op
+    CHECK(hub.Pending() == 1u);
+    CHECK(hub.nanos.Schedule(&n, 50, &cn, &FireRec));
+    CHECK(!hub.ticks.Schedule(&n, 3, &ct, &FireRec));  // armed elsewhere
+    CHECK(hub.ticks.Pending() == 1u && hub.nanos.Pending() == 1u);
+    hub.PumpGameNs(50);  // nanos node fires
+    CHECK(v == 2 && hub.Pending() == 1u);
+    hub.PumpTick();
+    hub.PumpTick();
+    hub.PumpTick();  // tick node fires
+    CHECK(v == 1 && hub.Pending() == 0u);
+    hub.Cancel(&t);
+    hub.Cancel(&n);  // fired: no-op, no pending_ wrap
+    CHECK(hub.Pending() == 0u);
+    CHECK(hub.ticks.Schedule(&t, 10, &ct, &FireRec));  // quota alive
+  }
   // SAM-112 fix: rewound game clock (MockReset/new match) runs behind the
   // hub — the forward-only ns wheel cannot serve such deadlines, so the
   // waiter takes the legacy per-tick poll instead of stranding a node.
