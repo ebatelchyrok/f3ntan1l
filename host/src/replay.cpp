@@ -144,7 +144,8 @@ void Recorder::Stop() {
       n[i] = static_cast<uint8_t>(chunks >> (8 * i));
     f.write(reinterpret_cast<const char *>(n), 4);
   }
-  out_.clear();
+  out_.flush();
+  out_.close();
 }
 
 void Recorder::WriterLoop() {

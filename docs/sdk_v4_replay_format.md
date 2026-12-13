@@ -1,7 +1,13 @@
 # Формат записи входов плагина (replay, R11)
 
-Версия формата: 1. Статус: реализован хостом (`host/src/replay.cpp`), читается
-проигрывателем на MockWorld и golden-тестами (`tests/golden/`).
+Версия формата: 1. Статус: рекордер хоста (`host/src/replay.cpp`,
+`host/src/replay_host.cpp`, хуки `FentanylTick`/`Order_Submit`, секция меню)
+реализован и пишет профиль R11 (мета §1 + входы §2 + камера §3 + нулевые
+§4–§10 + выходы §11). Проигрыватель на MockWorld, CLI
+(`--replay`/`--replay-update`/`--break-at-tick`), `just replay`/`replay-update`
+и golden-тесты (`tests/golden/`) в этот diff не входят — следующий шаг;
+живой снапшот (§4–§10) рекордером не пишется, читатель ненулевые секции
+отклоняет (см. `host/include/replay.hpp`).
 
 ## Зачем
 
