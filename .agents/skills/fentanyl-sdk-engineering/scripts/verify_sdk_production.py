@@ -3,7 +3,9 @@
 Production verification gate for the Fentanyl C++20/23 Dual-Backend SDK.
 
 Stages:
-  1. Static regex hygiene scan across sdk/include/ (no exceptions, RTTI, CRT STL, or hardcoded offsets).
+  1. Static regex hygiene scan across sdk/include/ + plugins/ (AGENTS.md p.2/3/5:
+     no throw/try/catch, RTTI, CRT STL, hardcoded offsets, stringly domain
+     calls, or user syntactic macros).
   2. Full Buck2 build: `buck2 build //... --show-output`.
   3. COFF .obj audit on every `*_obj` target against host/src/coff_loader.cpp LookupSafeCoffExternal.
   4. Headless test execution via //tests:fentanyl_sdk_tests with host/test/farmer .dll and .obj paths.
@@ -23,6 +25,11 @@ IMAGE_FILE_MACHINE_AMD64 = 0x8664
 IMAGE_SYM_UNDEFINED = 0
 IMAGE_SYM_CLASS_EXTERNAL = 2
 IMAGE_SCN_LNK_NRELOC_OVFL = 0x01000000
+# Mirror of IsNotLoaded() in host/src/coff_loader.cpp: debug records
+# (.debug$S/T from /Zi) and linker directives (.drectve) are never mapped
+# or relocated, so their SECREL/SECTION fixups are not audited either.
+IMAGE_SCN_LNK_REMOVE = 0x0800
+IMAGE_SCN_MEM_DISCARDABLE = 0x02000000
 VALID_AMD64_RELOCS = {0, 1, 3, 4, 5, 6, 7, 8, 9}
 
 REQUIRED_TARGETS: tuple[tuple[str, str], ...] = (
@@ -102,7 +109,9 @@ def run_scratch_checks(
 
 HYGIENE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("throw", re.compile(r"\bthrow\b")),
+    ("try_catch", re.compile(r"\btry\b|\bcatch\b")),
     ("dynamic_cast", re.compile(r"\bdynamic_cast\b")),
+    ("typeid", re.compile(r"\btypeid\b")),
     (
         "crt_stl",
         re.compile(r"\b(?:std::vector|std::string|std::unordered_map|std::function)\b"),
@@ -114,6 +123,23 @@ HYGIENE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "raw_schema_hash",
         re.compile(r"ReadSchemaField\s*<[^>]*>\s*\(\s*0x[0-9A-Fa-f]"),
+    ),
+    # Raw pointer shifts (AGENTS.md p.2: no hardcoded field offsets).
+    (
+        "raw_ptr_shift",
+        re.compile(
+            r"reinterpret_cast\s*<[^>]*>\s*\([^)]*\+\s*0x[0-9A-Fa-f]"
+        ),
+    ),
+    # New stringly-typed domain calls (AGENTS.md p.2: FNV-1a enum ids only).
+    (
+        "domain_string_call",
+        re.compile(r"(?:Get(?:Item|Ability|Modifier)|Special)\s*\(\s*\""),
+    ),
+    # User syntactic macros (AGENTS.md p.5: only FN_ASSERT may be defined).
+    (
+        "syntactic_macro",
+        re.compile(r"#\s*define\s+FN_(?!ASSERT\b)[A-Z][A-Z0-9_]*"),
     ),
 )
 
@@ -322,6 +348,9 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
         )
         if nrel == 0 or ptr_rel == 0:
             continue
+        if sec_chars & (IMAGE_SCN_LNK_REMOVE | IMAGE_SCN_MEM_DISCARDABLE):
+            # Same as IsNotLoaded() in the loader: never mapped/relocated.
+            continue
         rel_count = nrel
         rel_start = 0
         if nrel == 0xFFFF and (sec_chars & IMAGE_SCN_LNK_NRELOC_OVFL) != 0:
@@ -344,25 +373,247 @@ def audit_coff_obj(obj_path: Path, safe_externals: set[str]) -> list[str]:
     return errors
 
 
-def run_hygiene_checks(sdk_include_dir: Path) -> list[str]:
-    violations: list[str] = []
-    if not sdk_include_dir.is_dir():
-        return [f"missing sdk include directory: {sdk_include_dir}"]
+HYGIENE_CODE_SUFFIXES = frozenset({".hpp", ".h", ".cpp", ".inl"})
 
-    for path in sorted(sdk_include_dir.rglob("*")):
-        if not path.is_file():
+
+def run_hygiene_checks(scan_dir: Path, repo_root: Path) -> list[str]:
+    violations: list[str] = []
+    if not scan_dir.is_dir():
+        return [f"missing scan directory: {scan_dir}"]
+
+    for path in sorted(scan_dir.rglob("*")):
+        if not path.is_file() or path.suffix not in HYGIENE_CODE_SUFFIXES:
             continue
-        rel = path.relative_to(sdk_include_dir.parent.parent).as_posix()
+        rel = path.relative_to(repo_root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         for lineno, line in enumerate(text.splitlines(), start=1):
             stripped = line.lstrip()
             if stripped.startswith(("//", "*", "/*")):
                 # Rule names/patterns are about code, not prose in comments.
                 continue
+            code = line.split("//", 1)[0]
             for rule_name, regex in HYGIENE_PATTERNS:
-                if regex.search(line):
+                if regex.search(code):
                     violations.append(f"{rel}:{lineno} [{rule_name}] {line.strip()}")
     return violations
+
+
+# SAM-87: ABI-отпечаток из DOTA_SDK_API_TABLE (зеркало constexpr-алгоритма
+# из sdk/include/dota/detail/abi_autogen.hpp: FNV-1a по "ret|name|args"
+# каждого X-записа в порядке таблицы; `\`-newline удаляется до схлопывания
+# пробелов — как фазы 2-4 препроцессора C++).
+ABI_FNV_OFFSET = 2166136261
+ABI_FNV_PRIME = 16777619
+
+_WS_RUN_RE: re.Pattern[str] = re.compile(r"\s+")
+
+
+def _abi_norm_ws(s: str) -> str:
+    return _WS_RUN_RE.sub(" ", s).strip()
+
+
+def _abi_fnv1a(data: bytes) -> int:
+    h = ABI_FNV_OFFSET
+    for b in data:
+        h ^= b
+        h = (h * ABI_FNV_PRIME) & 0xFFFFFFFF
+    return h
+
+
+def _abi_parse_entries(bridge_text: str) -> list[str]:
+    entries: list[str] = []
+    for m in re.finditer(r"(?m)^[ \t]*X\(", bridge_text):
+        i = m.end() - 1
+        depth = 0
+        j = i
+        while j < len(bridge_text):
+            ch = bridge_text[j]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        if depth != 0:
+            raise RuntimeError("unbalanced X(...) entry in bridge_def.hpp")
+        inner = bridge_text[i + 1 : j]
+        inner = inner.replace("\\\r\n", "").replace("\\\n", "")
+        parts: list[str] = []
+        paren = angle = 0
+        cur: list[str] = []
+        for ch in inner:
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren -= 1
+            elif ch == "<":
+                angle += 1
+            elif ch == ">":
+                angle -= 1
+            if ch == "," and paren == 0 and angle == 0:
+                parts.append("".join(cur))
+                cur = []
+            else:
+                cur.append(ch)
+        parts.append("".join(cur))
+        if len(parts) != 3:
+            raise RuntimeError(
+                "X(...) entry is not a (ret, name, args) triple: "
+                + inner.strip()[:80]
+            )
+        ret, name, args = (_abi_norm_ws(p) for p in parts)
+        entries.append(f"{ret}|{name}|{args}")
+    return entries
+
+
+def _abi_combine_pin(entries: list[str]) -> int:
+    h = ABI_FNV_OFFSET
+    for e in entries:
+        h ^= _abi_fnv1a(e.encode("utf-8"))
+        h = (h * ABI_FNV_PRIME) & 0xFFFFFFFF
+    return h
+
+
+_ABI_BASE_REFS: tuple[str, ...] = ("origin/master", "origin/dev", "master", "dev")
+
+
+def _abi_git_file(repo_root: Path, rev: str, rel: str) -> str | None:
+    try:
+        r = subprocess.run(
+            ["git", "show", f"{rev}:{rel}"],
+            cwd=repo_root,
+            capture_output=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout.decode("utf-8", errors="replace")
+
+
+def _abi_base_table(repo_root: Path) -> tuple[list[str] | None, str | None]:
+    """(X-записи, литерал kCurrentApiVersion) из merge-base с базовой веткой.
+
+    (None, None), если базу определить нельзя (нет git/refs) — тогда
+    проверку бампа пропускаем, pin/count-литералы всё равно сверяются.
+    """
+    for ref in _ABI_BASE_REFS:
+        try:
+            b = subprocess.run(
+                ["git", "merge-base", "HEAD", ref],
+                cwd=repo_root,
+                capture_output=True,
+                timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if b.returncode != 0:
+            continue
+        rev = b.stdout.decode("utf-8", errors="replace").strip()
+        if not rev:
+            continue
+        bridge = _abi_git_file(
+            repo_root, rev, "sdk/include/dota/detail/bridge_def.hpp"
+        )
+        auto = _abi_git_file(
+            repo_root, rev, "sdk/include/dota/detail/abi_autogen.hpp"
+        )
+        if bridge is None or auto is None:
+            continue
+        m = re.search(r"kCurrentApiVersion\s*=\s*(0[xX][0-9A-Fa-f']+)", auto)
+        if not m:
+            continue
+        try:
+            return _abi_parse_entries(bridge), m.group(1)
+        except RuntimeError:
+            continue
+    return None, None
+
+
+def run_abi_pin_gate(repo_root: Path) -> tuple[list[str], dict[str, int]]:
+    """SAM-87: таблица менялась — pin/count обязаны обновиться с версией."""
+    errors: list[str] = []
+    bridge = repo_root / "sdk" / "include" / "dota" / "detail" / "bridge_def.hpp"
+    auto = repo_root / "sdk" / "include" / "dota" / "detail" / "abi_autogen.hpp"
+    if not bridge.is_file():
+        return [f"missing ABI table: {bridge}"], {}
+    if not auto.is_file():
+        return [f"missing ABI autogen: {auto}"], {}
+    entries = _abi_parse_entries(
+        bridge.read_text(encoding="utf-8", errors="replace")
+    )
+    pin = _abi_combine_pin(entries)
+    info = {"entries": len(entries), "pin": pin}
+    auto_text = auto.read_text(encoding="utf-8", errors="replace")
+
+    m_count = re.search(r"kPinnedApiCount\s*=\s*(\d+)\s*u?", auto_text)
+    if not m_count:
+        errors.append("abi_autogen.hpp: missing kPinnedApiCount literal")
+    elif int(m_count.group(1)) != len(entries):
+        errors.append(
+            f"ABI table drift: {len(entries)} X entries, "
+            f"kPinnedApiCount={m_count.group(1)} — update kPinnedApiCount "
+            "and bump kCurrentApiVersion (AGENTS.md p.4)"
+        )
+
+    m_pin = re.search(
+        r"kPinnedApiPin\s*=\s*(0[xX][0-9A-Fa-f]+)\s*u?", auto_text
+    )
+    if not m_pin:
+        errors.append(
+            "abi_autogen.hpp: missing kPinnedApiPin hex literal — set "
+            f"kPinnedApiPin = 0x{pin:08X}u and bump kCurrentApiVersion "
+            "(AGENTS.md p.4)"
+        )
+    elif int(m_pin.group(1), 16) != pin:
+        errors.append(
+            f"stale kPinnedApiPin {m_pin.group(1)} (recomputed "
+            f"0x{pin:08X}) — refresh kPinnedApiPin and bump "
+            "kCurrentApiVersion (AGENTS.md p.4)"
+        )
+
+    m_ver = re.search(
+        r"kCurrentApiVersion\s*=\s*(0[xX][0-9A-Fa-f']+)", auto_text
+    )
+    if not m_ver:
+        errors.append("abi_autogen.hpp: missing kCurrentApiVersion literal")
+    else:
+        base_entries, base_ver = _abi_base_table(repo_root)
+        if base_entries is not None and base_ver is not None:
+            cur_ver = int(m_ver.group(1).replace("'", ""), 16)
+            if base_entries != entries and cur_ver == int(
+                base_ver.replace("'", ""), 16
+            ):
+                errors.append(
+                    "ABI table changed without kCurrentApiVersion bump "
+                    f"(table {len(base_entries)} -> {len(entries)} X entries, "
+                    "version still "
+                    f"{m_ver.group(1)}) — bump kCurrentApiVersion "
+                    "(AGENTS.md p.4)"
+                )
+
+    m_struct = re.search(r"struct CoreApiTable \{(.*?)\};", auto_text, re.DOTALL)
+    if not m_struct:
+        errors.append("abi_autogen.hpp: cannot find struct CoreApiTable")
+    else:
+        for line in m_struct.group(1).splitlines():
+            code = line.split("//", 1)[0].strip()
+            if not code or code.startswith("#"):
+                continue
+            if code.startswith("uint32_t version") or code.startswith(
+                "uint32_t pin"
+            ):
+                continue
+            if "DOTA_SDK_API_TABLE" in code:
+                continue
+            errors.append(
+                "CoreApiTable has a hand-written member "
+                f"({code.strip()}): extend ABI only via "
+                "DOTA_SDK_API_TABLE X-Macro (AGENTS.md p.4)"
+            )
+    return errors, info
 
 
 def main() -> int:
@@ -374,13 +625,16 @@ def main() -> int:
     repo_root = find_repo_root()
     print(f"[verify] Repository root: {repo_root}")
 
-    hygiene_errors = run_hygiene_checks(repo_root / "sdk" / "include")
+    hygiene_errors = run_hygiene_checks(
+        repo_root / "sdk" / "include", repo_root
+    )
+    hygiene_errors += run_hygiene_checks(repo_root / "plugins", repo_root)
     if hygiene_errors:
         print("[verify] SDK hygiene check FAILED:", file=sys.stderr)
         for v in hygiene_errors:
             print(f"  - {v}", file=sys.stderr)
         return 1
-    print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/)")
+    print("[verify] SDK hygiene check PASSED (0 violations in sdk/include/ + plugins/)")
 
     # NOTE: the generated-header structure gate (tools/check/) was removed
     # with the Python layer; layout is frozen with the committed headers.
@@ -394,6 +648,18 @@ def main() -> int:
         f"[verify] SDK scratch-buffer check PASSED "
         f"({scratch_allowed} legacy/intentional uses documented in "
         f"sdk/include/dota/**, 0 new shared buffers)"
+    )
+
+    pin_errors, pin_info = run_abi_pin_gate(repo_root)
+    if pin_errors:
+        print("[verify] ABI pin check FAILED:", file=sys.stderr)
+        for v in pin_errors:
+            print(f"  - {v}", file=sys.stderr)
+        return 1
+    print(
+        f"[verify] ABI pin check PASSED "
+        f"(entries={pin_info.get('entries')} "
+        f"pin=0x{pin_info.get('pin', 0):08X})"
     )
 
     build_proc = run_step(
