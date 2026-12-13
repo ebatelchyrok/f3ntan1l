@@ -67,9 +67,9 @@ class Sam75SugarReference {
     }
 
     // 4. Фронт опасности: запуск async-каста Phase (core: ручной prev-флаг).
-    const size_t near = World::EnemyHeroesNearCount(
+    const size_t nearby = World::EnemyHeroesNearCount(
         me.Pos().ValueOr(Vector{}), me, 600_u);
-    if (danger_.Rising(near > 0)) {
+    if (danger_.Rising(nearby > 0)) {
       if (auto phase = me.Item<items::PhaseBoots>();
           phase && phase->CanTrigger() && !phase_cast_.IsRunning()) {
         phase_cast_ = CastPhase(me, phase->RawAbility());

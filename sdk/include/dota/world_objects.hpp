@@ -259,12 +259,12 @@ public:
 };
 
 class CWard {
-  static constexpr float kDefaultObserverVision = 1600.0f;
-  static constexpr float kSentryTrueSight = 1000.0f;
-
   WardInfoAbi raw_{};
 
 public:
+  static constexpr float kDefaultObserverVision = 1600.0f;
+  static constexpr float kSentryTrueSight = 1000.0f;
+
   constexpr CWard() noexcept = default;
   constexpr explicit CWard(const WardInfoAbi &abi) noexcept : raw_(abi) {}
 
@@ -467,7 +467,7 @@ public:
     ev.order = OrderType::MoveToTarget;
     ev.issuer = unit.Id();
     ev.target_unit = h_;
-    ev.target_pos = Pos();
+    ev.target_pos = Pos().ValueOr(Vector{});
     ev.queue = queue;
     detail::g_Api->Order_Submit(
         ev, static_cast<int32_t>(Enum::OrderPriority::StandardCast),

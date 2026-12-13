@@ -310,19 +310,33 @@ pub fn roles_from_effects(
                 }
             }
         }
-        let take = |slot: &mut Option<&Fact<String>>, want: &str, link: &Fact<String>| {
-            if sem.roles.iter().any(|r| r == want)
-                && slot
-                    .map(|f: &Fact<String>| !f.source.is_trusted())
-                    .unwrap_or(true)
-                && link.source.is_trusted()
-            {
-                *slot = Some(link);
-            }
-        };
-        take(&mut shield_src, "Shield", link);
-        take(&mut heal_src, "HealthRestore", link);
-        take(&mut mana_src, "ManaRestore", link);
+        // One inline block per role slot (same shape as `disable_src` above):
+        // direct assignment keeps the borrow in the covariant `Option`
+        // position, which the pinned CI toolchain accepts.
+        if sem.roles.iter().any(|r| r == "Shield")
+            && shield_src
+                .map(|f: &Fact<String>| !f.source.is_trusted())
+                .unwrap_or(true)
+            && link.source.is_trusted()
+        {
+            shield_src = Some(link);
+        }
+        if sem.roles.iter().any(|r| r == "HealthRestore")
+            && heal_src
+                .map(|f: &Fact<String>| !f.source.is_trusted())
+                .unwrap_or(true)
+            && link.source.is_trusted()
+        {
+            heal_src = Some(link);
+        }
+        if sem.roles.iter().any(|r| r == "ManaRestore")
+            && mana_src
+                .map(|f: &Fact<String>| !f.source.is_trusted())
+                .unwrap_or(true)
+            && link.source.is_trusted()
+        {
+            mana_src = Some(link);
+        }
     }
     disables.sort();
     let role = |slot: Option<&Fact<String>>, name: &str, value: bool| -> Fact<bool> {
@@ -571,11 +585,14 @@ mod tests {
         let no_type = block("\"a\" {\"AbilityDamage\" \"100\"}");
         let t = no_type.get_table("a").unwrap();
         assert!(!nuke_from_kv("a", t).value);
-        let none = block("\"a\" {\"AbilityDamage\" \"100\" \"AbilityUnitDamageType\" \"DAMAGE_TYPE_NONE\"}");
+        let none = block(
+            "\"a\" {\"AbilityDamage\" \"100\" \"AbilityUnitDamageType\" \"DAMAGE_TYPE_NONE\"}",
+        );
         let t = none.get_table("a").unwrap();
         assert!(!nuke_from_kv("a", t).value);
-        let no_damage =
-            block("\"a\" {\"AbilityDamage\" \"0\" \"AbilityUnitDamageType\" \"DAMAGE_TYPE_MAGICAL\"}");
+        let no_damage = block(
+            "\"a\" {\"AbilityDamage\" \"0\" \"AbilityUnitDamageType\" \"DAMAGE_TYPE_MAGICAL\"}",
+        );
         let t = no_damage.get_table("a").unwrap();
         assert!(!nuke_from_kv("a", t).value);
     }

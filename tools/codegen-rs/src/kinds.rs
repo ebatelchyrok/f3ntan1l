@@ -765,7 +765,10 @@ mod tests {
         };
         let raws = vec![
             ("BlinkRange".to_string(), "blink_range".to_string()),
-            ("PiercesImmunity".to_string(), "pierces_immunity".to_string()),
+            (
+                "PiercesImmunity".to_string(),
+                "pierces_immunity".to_string(),
+            ),
             ("MaxStacks".to_string(), "max_stacks".to_string()),
             ("DamagePct".to_string(), "damage_pct".to_string()),
             ("Speed".to_string(), "speed".to_string()),
@@ -913,10 +916,16 @@ mod tests {
             speed_nouns: vec!["speed".to_string()],
         };
         let raws = vec![
-            ("MovespeedBonusWhenEmptyPct".to_string(), "movespeed_bonus_when_empty_pct".to_string()),
+            (
+                "MovespeedBonusWhenEmptyPct".to_string(),
+                "movespeed_bonus_when_empty_pct".to_string(),
+            ),
             ("BlinkRange".to_string(), "blink_range".to_string()),
             ("StunCooldown".to_string(), "stun_cooldown".to_string()),
-            ("PiercesImmunity".to_string(), "pierces_immunity".to_string()),
+            (
+                "PiercesImmunity".to_string(),
+                "pierces_immunity".to_string(),
+            ),
             ("Speed".to_string(), "speed".to_string()),
         ];
         let g = game_with(
@@ -932,7 +941,7 @@ mod tests {
         let (out2, n2) = emit_kinds(TEST_BANNER, &raws, &t, &g).unwrap();
         assert_eq!((out.clone(), n), (out2, n2));
         // Template wiring: enum member and trait come from HEADER/TRAILER.
-        let head = header(TEST_BANNER);
+        let head = header(TEST_BANNER) + HEADER_TAIL;
         assert!(out.starts_with(&head));
         assert!(out.ends_with(TRAILER));
         assert!(out.contains("    Percent,\n"));

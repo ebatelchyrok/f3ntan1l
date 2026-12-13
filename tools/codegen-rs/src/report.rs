@@ -352,10 +352,16 @@ the public API without a CUE pin.\n\n",
             ));
         }
     }
-    out.push_str(&format!("\nNouns without confirmation ({})\n\n", unconfirmed.len()));
+    out.push_str(&format!(
+        "\nNouns without confirmation ({})\n\n",
+        unconfirmed.len()
+    ));
     push_list(&mut out, &unconfirmed);
     out.push_str("\n## Untrusted facts in public API\n\n");
-    out.push_str(&format!("Heuristic special kinds ({}):\n\n", heuristic.len()));
+    out.push_str(&format!(
+        "Heuristic special kinds ({}):\n\n",
+        heuristic.len()
+    ));
     let hitems: Vec<String> = heuristic
         .iter()
         .map(|k| format!("{} -> {} ({})", k.raw, k.kind, k.detail))

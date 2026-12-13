@@ -21,15 +21,14 @@ use std::process::ExitCode;
 
 mod abilities;
 mod buffs;
-
 mod classes;
 mod concommands;
 mod convars;
 mod discover;
-mod engine;
 mod effects;
-mod gamedb;
+mod engine;
 mod fact;
+mod gamedb;
 mod gcmsgs;
 mod heroes;
 #[allow(dead_code)] // ident is wired up by the SpecialKey discovery pass
@@ -416,8 +415,10 @@ fn machine_dependent_lines(text: &str) -> Vec<String> {
     text.lines()
         .enumerate()
         .filter_map(|(i, line)| {
+            // "://" is a URL scheme (xmlns), not a drive path.
+            let probe = line.replace("://", "");
             let absolute = line.contains(":\\")
-                || line.contains(":/")
+                || probe.contains(":/")
                 || ["/home/", "/Users/", "/tmp/", "/var/"]
                     .iter()
                     .any(|marker| line.contains(marker));
@@ -3118,6 +3119,13 @@ mod tests {
     // Oracle: committed census row for C_DOTA_BaseNPC_Hero (dump-derived,
     // independent of this implementation).
     const HERO_HASH: u32 = 0x08E5954F;
+
+    #[test]
+    fn machine_dependent_lines_ignores_urls_flags_paths() {
+        assert!(machine_dependent_lines(r#"xmlns="http://schemas.example/x""#).is_empty());
+        assert_eq!(machine_dependent_lines(r"C:\Users\x").len(), 1);
+        assert_eq!(machine_dependent_lines("D:/a/b").len(), 1);
+    }
 
     #[test]
     fn fnv_matches_project_hash() {
