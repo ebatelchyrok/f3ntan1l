@@ -1148,6 +1148,9 @@ struct DynamicFieldMeta {
   std::string type_name;
   bool is_pointer = false;
   std::string pointee_class;
+  // SAM-127: field name for the in-game inspector (the hash key is not
+  // reversible, so the name is stored alongside the meta).
+  std::string name;
 };
 
 struct DynamicClassMeta {
@@ -1158,6 +1161,9 @@ struct DynamicClassMeta {
   int32_t size_of = 0;
   std::unordered_set<dota::Hash32> ancestor_hashes;
   std::unordered_map<dota::Hash32, DynamicFieldMeta> fields;
+  // SAM-127: direct + transitive base class names (insertion order) for the
+  // entity inspector; capped during construction.
+  std::vector<std::string> base_names;
 };
 
 // moved verbatim: schema_bridge.cpp:847
