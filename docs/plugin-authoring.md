@@ -786,3 +786,14 @@ DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable* api,
 Ограничение: отдельного топика фаз у хоста пока нет, поэтому `Orders`
 срабатывает на `OnUpdate` с гейтом по маяку; хост должен выставлять маяк и
 публиковать тик в фазе `Orders` (owner-check на живой игре).
+
+## 20. Скаффолд, DSL сценариев и гейт API (SAM-130)
+
+* Новый плагин из шаблона §3.1: `just new-plugin <имя>` (создаёт
+  `plugins/<имя>.cpp` и сценарий-тест, собирается через glob `plugins/BUCK`).
+* Сценарии MockWorld — декларативно: `tests/scenario_dsl.hpp`
+  (`Scenario{}.Hero(...).At(...).Mana(...).Enemy(...).Run(Ticks(N)).ExpectOrder(...)`).
+* Страницы API генерируются из doc-комментариев заголовков:
+  `python tools/api_docs.py --gen` (вывод — `docs/api/`), гейт полноты —
+  `just docs-check` (валит сборку, если у публичной функции нет всех четырёх
+  полей `What`/`Low-level`/`Cost`/`Thread`).

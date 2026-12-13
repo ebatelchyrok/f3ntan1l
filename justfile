@@ -1424,3 +1424,14 @@ reflect-tie-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0
+
+# SAM-130: scaffold a new plugin (plugins/<name>.cpp + scenario test).
+# just new-plugin demo
+new-plugin name:
+    python tools/new_plugin.py {{name}}
+
+# SAM-130: API docs completeness gate. A public function without all four
+# doc fields (What/Low-level/Cost/Thread) fails; the allowlist can only shrink.
+# just docs-check
+docs-check:
+    python tools/api_docs.py --check

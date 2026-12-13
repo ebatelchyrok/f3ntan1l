@@ -498,7 +498,7 @@ Damage RawSpellDamage() const noexcept {
 ## `dota::CAbilityBase::Special`
 
 ```cpp
-template <SpecialKey Key> typename SpecialType<Key>::Type Special(int32_t lvl = -1) const noexcept {
+template <SpecialKey Key> SpecialType<Key> Special(int32_t lvl = -1) const noexcept {
 ```
 
 - **What:** TODO
@@ -520,7 +520,7 @@ template <typename T> T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noex
 ## `dota::special::get`
 
 ```cpp
-template <SpecialKey Key, typename ObjT> inline typename SpecialType<Key>::Type get(const ObjT &obj, int32_t lvl = -1) noexcept {
+template <SpecialKey Key, typename ObjT> inline SpecialType<Key> get(const ObjT &obj, int32_t lvl = -1) noexcept {
 ```
 
 - **What:** TODO

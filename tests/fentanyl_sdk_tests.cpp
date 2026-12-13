@@ -11,6 +11,7 @@
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
 #include <fn/views.hpp>
+#include "scenario_dsl.hpp"
 
 #include <Windows.h>
 #include <algorithm>
@@ -19297,6 +19298,168 @@ bool RunSuiteSam118(const HostBindings &host,
   return true;
 }
 
+// SAM-130 new-plugin scenarios: generated includes append below.
+
+// ==================== SAM-130: scenario DSL ports ====================
+// Five-plus existing MockWorld behaviors re-expressed through
+// dota::scenario::Scenario (Hero/At/Mana/Enemy/Run/Ticks/ExpectOrder).
+// Same setup values and same order verdicts as the sources; only the
+// imperative Mock* setup is replaced by the declarative scenario.
+static void Sam130SetupDuel(const HostBindings &host,
+                            dota::scenario::Scenario<HostBindings> &sc) {
+  sc.Hero(dota::HeroId::Lion)
+      .At(0.0f, 0.0f)
+      .Mana(600.0f)
+      .Damage(55, 65, 5)
+      .Ability("lion_voodoo", 0, 100.0f, 600.0f)
+      .Ability("lion_impale", 1, 100.0f, 600.0f,
+               dota::Enum::AbilityBehavior::Point |
+                   dota::Enum::AbilityBehavior::AoE)
+      .Ability("lion_finger_of_death", 3, 200.0f, 900.0f)
+      .Enemy(dota::HeroId::Axe)
+      .EnemyAt(420.0f, 0.0f)
+      .Creep()
+      .At(150.0f, 0.0f)
+      .Run(dota::scenario::Ticks(1));
+}
+
+bool RunSuite130ScenarioPorts(const HostBindings &host) {
+  std::printf("[SAM-130 DSL] scenario ports (P1..P7)...\n");
+  host.UnloadAll();
+  (void)PopAllOrders(host);
+
+  // P1: low combo first step (mirrors Suite 40 §(e) low_combo block).
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    Sam130SetupDuel(host, sc);
+    CHECK(sc.ExpectNoOrder());
+    Sam63LionComboLow etalon;
+    etalon.OnUpdate();
+    sc.Poll();
+    CHECK(sc.ExpectOrder(dota::Enum::UnitOrder::CastTarget,
+                         Handle{sc.EnemyRaw()}));
+  }
+
+  // P2: low farm last-hit (mirrors Suite 40 §(e) low_farm block).
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    Sam130SetupDuel(host, sc);
+    CHECK(sc.ExpectNoOrder());
+    Sam63FarmAssistLow etalon;
+    etalon.OnUpdate();
+    sc.Poll();
+    CHECK(sc.ExpectOrder(dota::Enum::UnitOrder::AttackTarget,
+                         Handle{sc.CreepRaw()}));
+  }
+
+  // P3: low map-aware retreat (mirrors Suite 40 §(e) low_map block).
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    Sam130SetupDuel(host, sc);
+    CHECK(sc.ExpectNoOrder());
+    Sam63MapAwareLow etalon;
+    etalon.OnUpdate();
+    sc.Poll();
+    CHECK(sc.ExpectOrder(dota::Enum::UnitOrder::MoveToPosition));
+  }
+
+  // P4: low threat retreat (mirrors Suite 40 §(e) low_threat block).
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    Sam130SetupDuel(host, sc);
+    CHECK(sc.ExpectNoOrder());
+    Sam63ThreatParLow etalon;
+    etalon.OnUpdate();
+    sc.Poll();
+    CHECK(sc.ExpectOrder(dota::Enum::UnitOrder::MoveToPosition));
+  }
+
+  // P5: orders Submit + fail-closed validation (mirrors Suite 40 SAM-62 §1-2).
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    sc.Hero(dota::HeroId::Lion)
+        .At(0.0f, 0.0f)
+        .Mana(600.0f)
+        .Enemy(dota::HeroId::Axe)
+        .EnemyAt(420.0f, 0.0f)
+        .Run(dota::scenario::Ticks(1));
+    CHECK(sc.ExpectNoOrder());
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me));
+    CHECK(me.Id() == Handle{sc.HeroRaw()});
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{500.0f, -200.0f, 128.0f};
+    CHECK(orders::Submit(b).IsOk());
+    sc.Poll();
+    CHECK(sc.ExpectOrder(Enum::UnitOrder::MoveToPosition));
+    orders::OrderBuilder no_pos{};
+    no_pos.order = Enum::UnitOrder::MoveToPosition;
+    no_pos.issuer = me;
+    CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
+          orders::OrderError::BadPosition);
+    sc.Poll();
+    CHECK(sc.ExpectNoOrder());
+  }
+
+  // P6: ReviewOrder Allow emits, Veto stays silent (mirrors SAM-62 §3).
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    sc.Hero(dota::HeroId::Lion)
+        .At(0.0f, 0.0f)
+        .Mana(600.0f)
+        .Enemy(dota::HeroId::Axe)
+        .EnemyAt(420.0f, 0.0f)
+        .Run(dota::scenario::Ticks(1));
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me));
+    orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = me;
+    b.pos = WorldPos{300.0f, 0.0f, 128.0f};
+    const auto allow = orders::ReviewOrder(b, false, false);
+    CHECK(allow.stage == orders::OrderStage::Allow);
+    CHECK(orders::ResolveStage(allow).IsOk());
+    sc.Poll();
+    CHECK(sc.ExpectOrder(Enum::UnitOrder::MoveToPosition));
+    const auto veto = orders::ReviewOrder(b, true, false);
+    CHECK(veto.stage == orders::OrderStage::Veto);
+    CHECK(orders::ResolveStage(veto).Error() == orders::OrderError::Vetoed);
+    sc.Poll();
+    CHECK(sc.ExpectNoOrder());
+  }
+
+  // P7: facade queries on the DSL world (mirrors Suite 2 queries +
+  // zero-state quiescence: no plugin loaded, no orders).
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    sc.Hero(dota::HeroId::Lion)
+        .At(0.0f, 0.0f)
+        .Mana(600.0f)
+        .Enemy(dota::HeroId::Axe)
+        .EnemyAt(420.0f, 0.0f)
+        .Run(dota::scenario::Ticks(1));
+    CHECK(sc.HeroRaw() != 0 && sc.EnemyRaw() != 0);
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me));
+    CHECK(me.Id() == Handle{sc.HeroRaw()});
+    int foes = 0;
+    Vector last{};
+    for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+      ++foes;
+      last = e.Pos().ValueOr(Vector{});
+    }
+    CHECK(foes == 1);
+    CHECK_NEAR(last.x, 420.0f, 1.0f);
+    CHECK_NEAR(last.y, 0.0f, 1.0f);
+    CHECK(sc.ExpectNoOrder());
+  }
+
+  std::printf("[SAM-130 DSL] PASSED (7 ports)\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -19438,6 +19601,8 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam118(host, api);
   ok = ok && RunSuite134Sam134(host, api);
   ok = ok && RunSuite120Sam120();
+  ok = ok && RunSuite130ScenarioPorts(host);
+// SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();
   FreeLibrary(host.module);

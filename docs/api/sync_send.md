@@ -253,46 +253,46 @@ bool IsSet() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::Latch::WaitSenderT::Connect`
+## `fn::CountdownLatch::WaitSenderT::Connect`
 
 ```cpp
 template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: binds a receiver to this latch, producing the wait operation.
+- **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
+- **Cost:** Cost: no allocation; Links the waiter node under the guard on Start.
+- **Thread:** Thread: any thread; completion fires on the receiver scheduler.
 
-## `fn::Latch::WaitSenderT::Connect`
+## `fn::CountdownLatch::WaitSenderT::Connect`
 
 ```cpp
 template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: binds a receiver to this latch, producing the wait operation.
+- **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
+- **Cost:** Cost: no allocation; Links the waiter node under the guard on Start.
+- **Thread:** Thread: any thread; completion fires on the receiver scheduler.
 
-## `fn::Latch::CountDown`
+## `fn::CountdownLatch::CountDown`
 
 ```cpp
 void CountDown() noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: decrements the barrier; the last arrival wakes all waiters.
+- **Low-level:** Low-level: guard-protected counter decrement, StealAll + enqueue.
+- **Cost:** Cost: no allocation; one guard spin, dispatches run on waiters' schedulers.
+- **Thread:** Thread: any thread; extra calls past zero are no-op.
 
-## `fn::Latch::Count`
+## `fn::CountdownLatch::Count`
 
 ```cpp
 uint32_t Count() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: returns the current barrier counter (arrivals still missing).
+- **Low-level:** Low-level: guard-protected load of count_.
+- **Cost:** Cost: no allocation; one guard acquire/release pair.
+- **Thread:** Thread: any thread; racy by design (snapshot for orchestration only).

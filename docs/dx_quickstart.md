@@ -104,3 +104,10 @@ for (auto e : dx::Enemies(me, radius_.Get())) ...
 3. `special_key_diff.txt`, `schema-check`, `patterns-check` подскажут, что переименовали.
 
 Живой чек-лист: `just test` (headless) + 2 минуты в демо-режиме Dota с `easy_script`.
+
+## 8. Дальше: скаффолд, сценарии, страницы API (SAM-130)
+
+* Новый плагин из шаблона: `just new-plugin <имя>` (тест прилагается).
+* Сценарии MockWorld одной строкой: `tests/scenario_dsl.hpp`.
+* Что делает каждый метод API, во что разворачивается и сколько стоит, —
+  в `docs/api/` (генератор `tools/api_docs.py`, гейт `just docs-check`).

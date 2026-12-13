@@ -110,28 +110,6 @@ template <typename X, typename U> constexpr auto EvalSide(const X &x, const U &u
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::pred::IsOrderedKind`
-
-```cpp
-template <typename L, typename R> concept CmpPair = (AnyExpr<L> && AnyExpr<R> && L::kKind == R::kKind && IsOrderedKind(L::kKind)) || (AnyExpr<L> && StrongValue<R> && ValueKindOf<R>::k == L::kKind && IsOrderedKind(L::kKind)) || (AnyExpr<R> &
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::pred::IsOrderedKind`
-
-```cpp
-template <typename L, typename R> concept DivPair = (AnyExpr<L> && AnyExpr<R> && L::kKind == R::kKind && IsOrderedKind(L::kKind)) || (AnyExpr<L> && StrongValue<R> && ValueKindOf<R>::k == L::kKind && IsOrderedKind(L::kKind));
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
 ## `dota::pred::NumSide`
 
 ```cpp

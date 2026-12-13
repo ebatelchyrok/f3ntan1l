@@ -6,15 +6,16 @@ Headers under `detail/` and `generated/` are out of scope
 
 | header | functions | documented |
 |---|---|---|
+| `sdk/include/dota/ability_base.hpp` | 5 | 5 |
 | `sdk/include/dota/arena_soa.hpp` | 13 | 0 |
-| `sdk/include/dota/async.hpp` | 37 | 0 |
+| `sdk/include/dota/async.hpp` | 36 | 0 |
 | `sdk/include/dota/automation.hpp` | 19 | 0 |
 | `sdk/include/dota/awareness.hpp` | 7 | 0 |
 | `sdk/include/dota/build.hpp` | 2 | 0 |
 | `sdk/include/dota/cast_types.hpp` | 3 | 0 |
 | `sdk/include/dota/clash.hpp` | 1 | 0 |
 | `sdk/include/dota/combo.hpp` | 7 | 0 |
-| `sdk/include/dota/config.hpp` | 55 | 0 |
+| `sdk/include/dota/config.hpp` | 57 | 2 |
 | `sdk/include/dota/context.hpp` | 31 | 0 |
 | `sdk/include/dota/core_entities.hpp` | 101 | 0 |
 | `sdk/include/dota/core_objects.hpp` | 113 | 0 |
@@ -47,7 +48,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/player_economy.hpp` | 50 | 0 |
 | `sdk/include/dota/player_resource_abi.hpp` | 2 | 0 |
 | `sdk/include/dota/plugin.hpp` | 6 | 0 |
-| `sdk/include/dota/pred.hpp` | 13 | 0 |
+| `sdk/include/dota/pred.hpp` | 11 | 0 |
 | `sdk/include/dota/prediction.hpp` | 49 | 0 |
 | `sdk/include/dota/profiler.hpp` | 5 | 0 |
 | `sdk/include/dota/proto_wire.hpp` | 26 | 0 |
@@ -60,7 +61,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/script.hpp` | 9 | 0 |
 | `sdk/include/dota/services.hpp` | 77 | 0 |
 | `sdk/include/dota/shapes.hpp` | 4 | 0 |
-| `sdk/include/dota/snapshot.hpp` | 28 | 0 |
+| `sdk/include/dota/snapshot.hpp` | 30 | 0 |
 | `sdk/include/dota/spaces.hpp` | 6 | 0 |
 | `sdk/include/dota/tactical_intelligence.hpp` | 28 | 0 |
 | `sdk/include/dota/threat.hpp` | 1 | 0 |
@@ -77,7 +78,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/crt.hpp` | 2 | 0 |
 | `sdk/include/fn/defer.hpp` | 3 | 0 |
 | `sdk/include/fn/enum_flags.hpp` | 7 | 0 |
-| `sdk/include/fn/exec_algo.hpp` | 44 | 0 |
+| `sdk/include/fn/exec_algo.hpp` | 15 | 0 |
 | `sdk/include/fn/exec_core.hpp` | 15 | 0 |
 | `sdk/include/fn/exec_sched.hpp` | 12 | 0 |
 | `sdk/include/fn/fixed.hpp` | 50 | 0 |
@@ -104,7 +105,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/str.hpp` | 6 | 0 |
 | `sdk/include/fn/strbuf.hpp` | 27 | 0 |
 | `sdk/include/fn/sync.hpp` | 13 | 0 |
-| `sdk/include/fn/sync_send.hpp` | 27 | 0 |
+| `sdk/include/fn/sync_send.hpp` | 27 | 4 |
 | `sdk/include/fn/task.hpp` | 32 | 0 |
 | `sdk/include/fn/temporal.hpp` | 15 | 0 |
 | `sdk/include/fn/time.hpp` | 8 | 0 |
@@ -112,4 +113,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 44 | 0 |
 | `sdk/include/fn/views.hpp` | 17 | 0 |
 
-Total: 3167 functions, 0 documented.
+Total: 3144 functions, 11 documented.

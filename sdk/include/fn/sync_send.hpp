@@ -578,11 +578,19 @@ public:
         static constexpr bool kNeedsMainTick = Sched::kIsMainTick;
         CountdownLatch* latch_ = nullptr;
 
+        // What: binds a receiver to this latch, producing the wait operation.
+        // Low-level: constructs WaitOp over the latch and the receiver env.
+        // Cost: no allocation; Links the waiter node under the guard on Start.
+        // Thread: any thread; completion fires on the receiver scheduler.
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
             return WaitOp<Sched, Rcvr>{latch_, std::move(rcvr)};
         }
 
+        // What: binds a receiver to this latch, producing the wait operation.
+        // Low-level: constructs WaitOp over the latch and the receiver env.
+        // Cost: no allocation; Links the waiter node under the guard on Start.
+        // Thread: any thread; completion fires on the receiver scheduler.
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
             return WaitOp<Sched, Rcvr>{latch_, std::move(rcvr)};
@@ -595,6 +603,10 @@ public:
 
     // Последний пришедший будит всех ждущих (ровно по одному терминалу).
     // Лишние вызовы после нуля — no-op.
+    // What: decrements the barrier; the last arrival wakes all waiters.
+    // Low-level: guard-protected counter decrement, StealAll + enqueue.
+    // Cost: no allocation; one guard spin, dispatches run on waiters' schedulers.
+    // Thread: any thread; extra calls past zero are no-op.
     void CountDown() noexcept {
         sync_detail::WaiterLink* stolen = nullptr;
         guard_.Enter();
@@ -614,6 +626,10 @@ public:
         return WaitSenderT<Sched>{{}, this};
     }
 
+    // What: returns the current barrier counter (arrivals still missing).
+    // Low-level: guard-protected load of count_.
+    // Cost: no allocation; one guard acquire/release pair.
+    // Thread: any thread; racy by design (snapshot for orchestration only).
     uint32_t Count() const noexcept {
         guard_.Enter();
         const uint32_t c = count_;

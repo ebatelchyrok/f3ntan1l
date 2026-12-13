@@ -330,6 +330,17 @@ void Put32(uint32_t v) noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::config::Writer::PutHeader`
+
+```cpp
+void PutHeader(uint32_t count) noexcept;
+```
+
+- **What:** What: writes the blob header ParseBlob expects (magic, version, count).
+- **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
+- **Cost:** Cost: 12 bytes, no allocations, no locks.
+- **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill).
+
 ## `dota::config::Writer::PutRecord`
 
 ```cpp
@@ -340,6 +351,17 @@ void PutRecord(std::string_view name, uint32_t tag, const void *data, size_t siz
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::config::PutHeader`
+
+```cpp
+inline void Writer::PutHeader(uint32_t count) noexcept {
+```
+
+- **What:** What: writes the blob header ParseBlob expects (magic, version, count).
+- **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
+- **Cost:** Cost: 12 bytes, no allocations, no locks.
+- **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill).
 
 ## `dota::config::Read32`
 

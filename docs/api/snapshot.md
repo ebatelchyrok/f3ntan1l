@@ -1,5 +1,27 @@
 # API: `sdk/include/dota/snapshot.hpp`
 
+## `dota::World::Snapshot`
+
+```cpp
+inline SnapshotView Snapshot() noexcept;
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::World::SnapshotAcquire`
+
+```cpp
+} inline SnapshotView SnapshotAcquire() noexcept;
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
 ## `dota::World_SnapshotAcquire`
 
 ```cpp

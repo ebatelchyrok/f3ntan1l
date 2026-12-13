@@ -358,6 +358,10 @@ struct Writer {
     Put(b, 4);
   }
   // Заголовок, который ждёт ParseBlob; count берётся из сухого прогона.
+  // What: writes the blob header ParseBlob expects (magic, version, count).
+  // Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
+  // Cost: 12 bytes, no allocations, no locks.
+  // Thread: any thread; single-threaded blob assembly (dry run, then fill).
   void PutHeader(uint32_t count) noexcept;
   void PutRecord(std::string_view name, uint32_t tag, const void *data,
                  size_t size) noexcept {
@@ -370,6 +374,10 @@ struct Writer {
   }
 };
 
+// What: writes the blob header ParseBlob expects (magic, version, count).
+// Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
+// Cost: 12 bytes, no allocations, no locks.
+// Thread: any thread; single-threaded blob assembly (dry run, then fill).
 inline void Writer::PutHeader(uint32_t count) noexcept {
   Put32(kBlobMagic);
   Put32(kBlobVersion);

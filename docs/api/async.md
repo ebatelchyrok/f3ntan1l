@@ -47,17 +47,6 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
 ## `dota::WaitDuration::Connect`
 
 ```cpp
-template <typename Rcvr> auto Connect(Rcvr rcvr) && noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::WaitDuration::Connect`
-
-```cpp
 template <typename Rcvr> auto Connect(Rcvr rcvr) const& noexcept {
 ```
 

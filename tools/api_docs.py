@@ -116,6 +116,10 @@ def parse_file(path):
         return False
 
     def record(decl, doc):
+        if re.search(r"\bconcept\b", decl):
+            return  # concept definition, not a function: `A::kTraits.Has(..)`
+            # inside is a call expression, not a declaration (else it
+            # misreports as `dota::abilities::Has` and can never be documented)
         fm = FN_RE.search(decl)
         if fm and is_public_fn(fm, decl, cls_stack) and not in_hidden():
             qual = "::".join(

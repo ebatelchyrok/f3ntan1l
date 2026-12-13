@@ -98,6 +98,9 @@ jobs:
       - name: frozen game-event headers agree
         if: ${{ !cancelled() }}
         run: just frozen-headers-check
+      - name: API docs completeness gate
+        if: ${{ !cancelled() }}
+        run: just docs-check
 
   build-test:
     name: build + tests (windows, msvc)
