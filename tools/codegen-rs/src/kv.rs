@@ -289,8 +289,9 @@ mod tests {
             buf.extend_from_slice(s);
             if !buf.is_empty() {
                 match xorshift64(&mut rng) % 4 {
-                    0 => buf[xorshift64(&mut rng) as usize % buf.len()] =
-                        xorshift64(&mut rng) as u8,
+                    0 => {
+                        buf[xorshift64(&mut rng) as usize % buf.len()] = xorshift64(&mut rng) as u8
+                    }
                     1 => buf.truncate(xorshift64(&mut rng) as usize % (buf.len() + 1)),
                     2 => buf.insert(
                         xorshift64(&mut rng) as usize % (buf.len() + 1),
@@ -301,10 +302,7 @@ mod tests {
                         if !t.is_empty() && buf.len() + 4 <= FUZZ_MAX {
                             let at = xorshift64(&mut rng) as usize % (buf.len() + 1);
                             for _ in 0..4 {
-                                buf.insert(
-                                    at,
-                                    t[xorshift64(&mut rng) as usize % t.len()],
-                                );
+                                buf.insert(at, t[xorshift64(&mut rng) as usize % t.len()]);
                             }
                         }
                     }
