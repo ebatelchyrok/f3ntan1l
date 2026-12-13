@@ -433,13 +433,17 @@ constexpr bool TakesStunner(const A &) noexcept { return true; }
 static_assert(TakesStunner(ProbeStunSpell{}));
 static_assert(abilities::HasAbilityData<ProbeStunSpell>);
 static_assert(!abilities::Stuns<ProbeDrainSpell>);
-static_assert(!requires(ProbeDrainSpell a) { a.StunDuration(); });
-static_assert(!requires(ProbeNoTargetSpell a, const CNPC &u) {
-  a.CastOn(u);
-});
-static_assert(requires(ProbeDrainSpell a, const CNPC &u) {
-  a.CastOn(u);
-});
+// DepT-обёртка: голый requires с несуществующим членом — hard error C2039
+// на MSVC вместо false (та же причина, что у LocksWithoutTag ниже).
+static_assert(![]<class Z>() {
+  return requires(DepT<ProbeDrainSpell, Z> a) { a.StunDuration(); };
+}.template operator()<void>());
+static_assert(![]<class Z>() {
+  return requires(DepT<ProbeNoTargetSpell, Z> a, DepT<CNPC, Z> u) { a.CastOn(u); };
+}.template operator()<void>());
+static_assert([]<class Z>() {
+  return requires(DepT<ProbeDrainSpell, Z> a, DepT<CNPC, Z> u) { a.CastOn(u); };
+}.template operator()<void>());
 
 // OnEvent с типом вне каталога — та же диагностика (список поддержанных E
 // в сообщении static_assert RegisterPlugin).
