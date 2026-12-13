@@ -3669,6 +3669,195 @@ bool RunSuite6(const HostBindings &host,
     }
   }
 
+  // 5. SAM-124 UnitStream fused chains: fused == scalar; повторный
+  //    InRadius / фильтр команды и любой Push размыкают fusion (!Fused,
+  //    FilterSnapshotRows == 0), spec_ при этом не перезаписывается.
+  {
+    struct FakeUnit {
+      Vector pos{};
+      bool alive = true;
+      bool dormant = false;
+      bool illusion = false;
+      explicit operator bool() const noexcept { return true; }
+      fn::Option<Vector> Pos() const noexcept { return pos; }
+      bool IsAlive() const noexcept { return alive; }
+      bool IsDormant() const noexcept { return dormant; }
+      bool IsIllusion() const noexcept { return illusion; }
+    };
+    constexpr size_t kN = 12;
+    std::array<FakeUnit, kN> fu{};
+    for (size_t i = 0; i < kN; ++i) {
+      fu[i].pos = Vector{static_cast<float>(i) * 100.0f - 500.0f,
+                         static_cast<float>((i * 53) % 7) * 100.0f - 300.0f,
+                         0.0f};
+      fu[i].alive = (i % 4 != 3);
+      fu[i].dormant = (i % 5 == 4);
+      fu[i].illusion = (i % 6 == 5);
+    }
+    const Vector qc{100.0f, 0.0f, 0.0f};
+    constexpr float qr = 450.0f;
+    auto inside = [&](const Vector &p) noexcept {
+      const float dx = p.x - qc.x, dy = p.y - qc.y;
+      return (dx * dx + dy * dy) <= qr * qr;
+    };
+    std::array<Vec3, kN> spos{};
+    std::array<uint32_t, kN> sflags{};
+    for (size_t i = 0; i < kN; ++i) {
+      spos[i] = fu[i].pos;
+      uint32_t fl = 0;
+      if (fu[i].alive)
+        fl |= SoAEntityView::kFlagAlive;
+      if (fu[i].dormant)
+        fl |= SoAEntityView::kFlagDormant;
+      if (fu[i].illusion)
+        fl |= SoAEntityView::kFlagIllusion;
+      sflags[i] = fl;
+    }
+    SoAEntityView v{};
+    v.positions = spos.data();
+    v.flags = sflags.data();
+    v.count = kN;
+    size_t expect = 0;
+    for (auto &u : fu)
+      if (u.alive && !u.dormant && !u.illusion && inside(u.pos))
+        ++expect;
+
+    // (a) Push-микс: только скалярный путь, fused-перезапуск — 0.
+    UnitStream<FakeUnit, 32> s;
+    for (auto &u : fu)
+      CHECK(s.Push(u));
+    CHECK(!s.Fused());
+    s.Alive().NotDormant().ExcludeIllusions().InRadius(qc, qr);
+    CHECK(!s.Fused());
+    CHECK(s.Size() == expect);
+    std::array<uint32_t, kN> o_push{};
+    CHECK(s.FilterSnapshotRows(v, o_push.data(), o_push.size()) == 0u);
+
+    // (b) Чистая цепочка без Push: fused == скаляр, порядок возрастающий.
+    UnitStream<FakeUnit, 32> q;
+    q.Alive().NotDormant().ExcludeIllusions().InRadius(qc, qr);
+    CHECK(q.Fused());
+    const FilterSpec &spec = q.Spec();
+    CHECK(spec.has_radius && spec.center_x == qc.x && spec.center_y == qc.y &&
+          spec.radius == qr);
+    CHECK(spec.required_flags == SoAEntityView::kFlagAlive);
+    CHECK(spec.forbidden_flags ==
+          (SoAEntityView::kFlagDormant | SoAEntityView::kFlagIllusion));
+    std::array<uint32_t, kN> o_fused{}, o_scalar{};
+    const size_t n_f =
+        q.FilterSnapshotRows(v, o_fused.data(), o_fused.size());
+    const size_t n_s =
+        simd::FilterRowsScalar(v, spec, o_scalar.data(), o_scalar.size());
+    CHECK(n_f == n_s && n_f == expect);
+    for (size_t i = 0; i < n_s; ++i) {
+      CHECK(o_fused[i] == o_scalar[i]);
+      if (i > 0)
+        CHECK(o_fused[i] > o_fused[i - 1]);
+    }
+    // Та же цепочка скалярно (п. a) даёт те же элементы в том же порядке.
+    CHECK(s.Size() == n_f);
+    const auto col = s.Collect();
+    for (size_t i = 0; i < n_f; ++i)
+      CHECK(col[i].pos.x == spos[o_fused[i]].x &&
+            col[i].pos.y == spos[o_fused[i]].y);
+
+    // (c) Повторный InRadius: пересечение скалярно, fusion разомкнута,
+    // spec_ хранит первый круг.
+    const Vector qc2{-200.0f, 100.0f, 0.0f};
+    q.InRadius(qc2, 300.0f);
+    CHECK(!q.Fused());
+    CHECK(q.FilterSnapshotRows(v, o_fused.data(), o_fused.size()) == 0u);
+    CHECK(q.Spec().center_x == qc.x && q.Spec().center_y == qc.y &&
+          q.Spec().radius == qr);
+    // Скаляр даёт пересечение двух кругов.
+    UnitStream<FakeUnit, 32> x;
+    for (auto &u : fu)
+      CHECK(x.Push(u));
+    x.InRadius(qc, qr);
+    x.InRadius(qc2, 300.0f);
+    CHECK(!x.Fused());
+    size_t expect2 = 0;
+    for (auto &u : fu) {
+      if (!inside(u.pos))
+        continue;
+      const float dx = u.pos.x - qc2.x, dy = u.pos.y - qc2.y;
+      if ((dx * dx + dy * dy) <= 300.0f * 300.0f)
+        ++expect2;
+    }
+    CHECK(x.Size() == expect2);
+
+    // (d) Повторный фильтр команды: смена и повтор режима размыкают fusion.
+    const SoAEntityView wv = World::SoA();
+    Handle team_h{};
+    for (size_t i = 0; i < wv.count; ++i) {
+      CEntity e(wv.handles[i]);
+      if (e.Team() != Enum::TeamNum::None) {
+        team_h = wv.handles[i];
+        break;
+      }
+    }
+    CHECK(team_h.IsValid());
+    const CEntity me(team_h);
+    UnitStream<CNPC, 64> t;
+    t.EnemiesOf(me);
+    CHECK(t.Fused());
+    CHECK(t.Spec().team_mode == FilterSpec::kTeamNotEqual);
+    CHECK(t.Spec().team == static_cast<uint8_t>(me.Team()));
+    t.AlliesOf(me);
+    CHECK(!t.Fused());
+    std::array<uint32_t, 64> o_t{};
+    CHECK(t.FilterSnapshotRows(wv, o_t.data(), o_t.size()) == 0u);
+    CHECK(t.Spec().team_mode == FilterSpec::kTeamNotEqual);
+    UnitStream<CNPC, 64> t2;
+    t2.AlliesOf(me);
+    CHECK(t2.Fused());
+    t2.AlliesOf(me);
+    CHECK(!t2.Fused());
+    CHECK(t2.FilterSnapshotRows(wv, o_t.data(), o_t.size()) == 0u);
+
+    // (e) Push после fused-цепочки размыкает fusion.
+    UnitStream<CNPC, 64> p;
+    p.Alive().InRadius(qc, qr);
+    CHECK(p.Fused());
+    CHECK(p.Push(CNPC(team_h)));
+    CHECK(!p.Fused());
+    CHECK(p.FilterSnapshotRows(wv, o_t.data(), o_t.size()) == 0u);
+
+    // (f) Контракт отсутствующей flags-колонки: запрошенный фильтр без
+    // данных — 0 строк; без флаговых условий колонка не нужна.
+    SoAEntityView nv = v;
+    nv.flags = nullptr;
+    FilterSpec freq{};
+    freq.has_radius = true;
+    freq.center_x = qc.x;
+    freq.center_y = qc.y;
+    freq.radius = qr;
+    freq.required_flags = SoAEntityView::kFlagAlive;
+    CHECK(simd::FilterRows(nv, freq, o_scalar.data(), o_scalar.size()) == 0u);
+    FilterSpec fforb = freq;
+    fforb.required_flags = 0u;
+    fforb.forbidden_flags = SoAEntityView::kFlagDormant;
+    CHECK(simd::FilterRows(nv, fforb, o_scalar.data(), o_scalar.size()) == 0u);
+    FilterSpec fnone = freq;
+    fnone.required_flags = 0u;
+    size_t expect_r = 0;
+    for (auto &u : fu)
+      if (inside(u.pos))
+        ++expect_r;
+    CHECK(simd::FilterRows(nv, fnone, o_scalar.data(), o_scalar.size()) ==
+          expect_r);
+
+    // (g) Скалярный f32x8: bits()/from_bits() — бит-в-бит round-trip.
+    const fn::f32x8 a8 = fn::f32x8::pack(1.0f, -2.0f, 0.5f, 0.0f, -0.0f, 1.5f,
+                                        2.5f, -3.25f);
+    const fn::f32x8 c8 = fn::f32x8::from_bits(a8.bits());
+    float sa8[8]{}, sc8[8]{};
+    a8.store(sa8);
+    c8.store(sc8);
+    for (int i = 0; i < 8; ++i)
+      CHECK(sc8[i] == sa8[i]);
+  }
+
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 6] PASSED\n");
   return true;

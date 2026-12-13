@@ -28,10 +28,6 @@ DOTA_BASE_COMPILER_FLAGS = [
 ]
 
 DOTA_DLL_COMPILER_FLAGS = DOTA_BASE_COMPILER_FLAGS + [
-    # C1041 под -j: все cl.exe делят vc140.pdb по умолчанию; /FS
-    # сериализует запись в PDB (совет из текста самой ошибки).
-    # Только DLL/хост: COFF-правило пишет свой PDB через /Fd (см. ниже).
-    "/FS",
     "/O2",
     "/Z7",
     "/EHsc",

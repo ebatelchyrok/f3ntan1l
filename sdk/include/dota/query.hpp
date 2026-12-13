@@ -59,6 +59,7 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   // dota::simd::SnapshotFilterRows (host verb AVX2/SSE2, else grid, else SSE2).
   // Valid only for fully fused chains — check Fused() first; a broken chain
   // (plain Where/Push-mix/empty-by-construction) returns 0, never partial.
+public:
   bool Fused() const noexcept { return fuse_ok_; }
   const FilterSpec &Spec() const noexcept { return spec_; }
 
@@ -94,7 +95,6 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
     return items_[best_i];
   }
 
-public:
   constexpr UnitStream() noexcept = default;
 
   // Кап верба: сверх MaxCap дропает и ставит Overflowed() (не молча).
@@ -102,6 +102,9 @@ public:
   bool Push(TUnit u) noexcept {
     if (!static_cast<bool>(u))
       return false;
+    // Конкретные элементы: fused-перезапуск по снапшоту им не соответствует
+    // (только скалярный путь), fusion разомкнута любым Push.
+    fuse_ok_ = false;
     if (count_ >= MaxCap) {
       overflowed_ = true;
       return false;
@@ -120,6 +123,14 @@ public:
       count_ = 0;
       fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
+    }
+    if (fuse_ok_ && spec_.team_mode != FilterSpec::kTeamAny) {
+      // Повторный фильтр команды: скаляр даёт пересечение, один FilterSpec
+      // его не выражает. Только скалярно, spec_ не трогаем.
+      return Where([my_team](const TUnit &u) {
+        auto t = u.Team();
+        return t != my_team && t != Enum::TeamNum::None;
+      });
     }
     return WhereTracked(
         [my_team](const TUnit &u) {
@@ -140,6 +151,12 @@ public:
       fuse_ok_ = false; // empty by construction; fused rerun would not be
       return *this;
     }
+    if (fuse_ok_ && spec_.team_mode != FilterSpec::kTeamAny) {
+      // Повторный фильтр команды: скаляр даёт пересечение, один FilterSpec
+      // его не выражает. Только скалярно, spec_ не трогаем.
+      return Where(
+          [my_team](const TUnit &u) { return u.Team() == my_team; });
+    }
     return WhereTracked(
         [my_team](const TUnit &u) { return u.Team() == my_team; },
         [my_team](FilterSpec &s) noexcept {
@@ -152,6 +169,19 @@ public:
   inline UnitStream &Allies() noexcept;
 
   UnitStream &InRadius(Vector center, float radius) noexcept {
+    if (fuse_ok_ && spec_.has_radius) {
+      // Повторный радиус: скаляр даёт пересечение кругов, один FilterSpec
+      // его не выражает. Только скалярно, spec_ не трогаем.
+      fuse_ok_ = false;
+      if (radius < 0.0f) {
+        count_ = 0;
+        return *this;
+      }
+      float r2 = radius * radius;
+      return Where([center, r2](const TUnit &u) {
+        return u.Pos().ValueOr(Vector{}).DistanceSqr2D(center) <= r2;
+      });
+    }
     if (radius < 0.0f) {
       count_ = 0;
       // Negative radius fails ValidateSpec too, so the fused rerun is also 0.

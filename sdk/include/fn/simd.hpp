@@ -264,6 +264,24 @@ struct f32x8 {
   }
   bool any() const noexcept { return movemask() != 0; }
   bool all() const noexcept { return movemask() == 0xFF; }
+
+  // Скалярный эквивалент битового образа: AVX2-ветвь отдаёт __m256i,
+  // недоступный без <immintrin.h>; здесь те же 8 слов u32 по порядку лейнов.
+  struct bits_t {
+    uint32_t w[8]{};
+  };
+  bits_t bits() const noexcept {
+    bits_t b;
+    for (size_t i = 0; i < 8; ++i)
+      b.w[i] = std::bit_cast<uint32_t>(v[i]);
+    return b;
+  }
+  static f32x8 from_bits(bits_t b) noexcept {
+    f32x8 r;
+    for (size_t i = 0; i < 8; ++i)
+      r.v[i] = std::bit_cast<float>(b.w[i]);
+    return r;
+  }
 };
 
 #endif // __AVX2__

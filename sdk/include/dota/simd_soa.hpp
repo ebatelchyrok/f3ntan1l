@@ -54,7 +54,7 @@ constexpr bool FlagsMatchRow(const uint32_t *flags, size_t i,
     if (spec.required_flags == 0u && spec.forbidden_flags == 0u)
         return true;
     if (flags == nullptr)
-        return true; // колонки нет: как legacy use_flags=false (не фильтруем)
+        return false; // колонки нет: фильтр запрошен, проверить нечем
     return FlagsMatch(flags[i], spec.required_flags, spec.forbidden_flags);
 }
 
@@ -71,7 +71,7 @@ inline bool SpecNeedsColumns(const SoAEntityView &view,
                              const FilterSpec &spec) noexcept {
     if (view.count == 0 || !view.positions || !ValidateSpec(spec))
         return false;
-    if (spec.required_flags != 0u && !view.flags)
+    if ((spec.required_flags | spec.forbidden_flags) != 0u && !view.flags)
         return false;
     if (spec.team_mode != FilterSpec::kTeamAny && !view.teams)
         return false;
@@ -247,7 +247,7 @@ inline size_t CountInRadius2D(
     if (view.count == 0 || !view.positions || !detail_simd::ValidateRadiusAndCenter(center, radius)) {
         return 0;
     }
-    if (required_flags != 0u && !view.flags) {
+    if ((required_flags | forbidden_flags) != 0u && !view.flags) {
         return 0;
     }
 
@@ -298,7 +298,7 @@ inline size_t CollectInRadius2D(
         !detail_simd::ValidateRadiusAndCenter(center, radius)) {
         return 0;
     }
-    if (required_flags != 0u && !view.flags) {
+    if ((required_flags | forbidden_flags) != 0u && !view.flags) {
         return 0;
     }
 
@@ -359,7 +359,7 @@ inline Handle ClosestInRadius2D(
         !detail_simd::ValidateRadiusAndCenter(center, radius)) {
         return {};
     }
-    if (required_flags != 0u && !view.flags) {
+    if ((required_flags | forbidden_flags) != 0u && !view.flags) {
         return {};
     }
 
