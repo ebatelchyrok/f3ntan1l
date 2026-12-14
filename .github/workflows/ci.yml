@@ -69,7 +69,9 @@ jobs:
           files=$(git diff --name-only "$base"...HEAD)
           echo "$files"
           # Код — всё, кроме документации.
-          if echo "$files" | grep -qvE '^(docs/|references/)|\.md$'; then
+          # here-string, не pipe: при pipefail grep -q закрывает pipe раньше, чем
+          # echo дописал большой diff, и пайплайн ложно падает в ветку «только документация».
+          if grep -qvE '^(docs/|references/)|\.md$' <<< "$files"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"

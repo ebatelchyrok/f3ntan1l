@@ -28,6 +28,7 @@
 // Opaque declarations live in dota/detail/bridge_def.hpp (out of the
 // api-docs scan); the complete row types come from
 // dota/generated/globals.gen.hpp (pulled by dota/omni.hpp for full builds).
+namespace dota::globals { struct GlobalSpec; enum class GlobalKind : std::uint8_t; }
 
 namespace dota::registries {
 

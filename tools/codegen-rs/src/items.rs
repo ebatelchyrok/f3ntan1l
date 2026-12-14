@@ -457,7 +457,7 @@ pub fn render_canonical_item(
         used.insert(mname.clone());
     }
     // K8: items derive ItemOf (Target from the C*Item base); the static
-    // facts (kCost/kComponents/kNeutralTier) and Charges() live in the base.
+    // facts (Cost()/Components()/NeutralTierOf()) and Charges() live in the base.
     let (base_decl, base_use) = match item_of_target(base_cls) {
         Some(t) => (
             format!("ItemOf<{cls}, ItemId::{enum_ident}, {t}>"),
