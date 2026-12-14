@@ -39,6 +39,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <new>
 #include <string_view>
 #include <tuple>
@@ -176,7 +177,7 @@ detail::Res<T> Peek(R reason, Addr from) noexcept {
   if (r.IsErr())
     return detail::Res<T>::Err(r.Error());
   T value;
-  __builtin_memcpy(&value, buf, sizeof(T));
+  std::memcpy(&value, buf, sizeof(T));
   return detail::Res<T>::Ok(value);
 }
 
