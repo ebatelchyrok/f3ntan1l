@@ -57,6 +57,15 @@ struct MetaIR {
   std::uint32_t schema_enum_count = 0;
   std::uint32_t schema_enumerator_count = 0;
   std::uint32_t rtti_class_count = 0;
+  // Reproducibility header (additive, written by Canonicalize; never an input).
+  // `build_id`: identity of the scanned build, derived only from PE facts of
+  // the game modules (client/schemasystem/server: timestamp + SizeOfImage), so
+  // a static probe and a live dump of one build agree; empty when none of
+  // those modules is present. `schema_hash`: 16 hex digits of FNV-1a 64 over
+  // the canonical schema content (classes, fields, statics, enums, RTTI,
+  // netprops) - no paths, counters or timestamps - empty without schema rows.
+  std::string build_id;
+  std::string schema_hash;
 };
 
 // ---------------------------------------------------------------------------
