@@ -71,6 +71,8 @@ struct CoffEnvironment {
     generation = o.generation;
     path = std::move(o.path);
     capabilities = o.capabilities;
+    declared_caps = o.declared_caps;
+    declared_caps_found = o.declared_caps_found;
     quota_used.store(o.quota_used.load(std::memory_order_relaxed),
                      std::memory_order_relaxed);
     quota_limit.store(o.quota_limit.load(std::memory_order_relaxed),
@@ -79,6 +81,7 @@ struct CoffEnvironment {
     owner_token.store(o.owner_token.load(std::memory_order_relaxed),
                       std::memory_order_relaxed);
     hook_subs = std::move(o.hook_subs);
+    unsafe_hooks = std::move(o.unsafe_hooks);
     menu_widgets = std::move(o.menu_widgets);
     net_intercepts = std::move(o.net_intercepts);
     file_mtime = o.file_mtime;
@@ -93,6 +96,12 @@ struct CoffEnvironment {
   uint32_t generation = 1;
   std::wstring path; // canonical source path (.obj/.coff/.dll)
   uint64_t capabilities = dota::coff::kCapAll;
+  // SAM-U: манифест плагина (экспорт DotaPluginCaps); kCapRaw действует,
+  // только если выдан хостом (capabilities) И объявлен здесь.
+  uint64_t declared_caps = 0;
+  bool declared_caps_found = false;
+  // SAM-U: детуры и VMT-хуки модуля; снимаются в ClearCoffOwnership.
+  std::vector<uint64_t> unsafe_hooks;
 
   std::atomic<size_t> quota_used{0};
   std::atomic<size_t> quota_limit{
@@ -150,6 +159,7 @@ CoffEnvironment *ResolveCallerCoffEnv() noexcept;
 void TrackHookSub(CoffEnvironment *env, uint64_t sub_id) noexcept;
 void TrackMenuWidget(CoffEnvironment *env, uint64_t widget_id) noexcept;
 void TrackNetIntercept(CoffEnvironment *env, uint64_t intercept_id) noexcept;
+void TrackUnsafeHook(CoffEnvironment *env, uint64_t hook_id) noexcept;
 
 // Release every host-side resource owned by env. Safe to call twice.
 void ClearCoffOwnership(CoffEnvironment *env) noexcept;

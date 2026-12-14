@@ -40,6 +40,11 @@
   - алгебраические типы и сопоставление с образцом через `fn::Variant` + `fn::Match`.
 - Единственные допустимые макросы в SDK — служебный ABI X-Macro реестр `DOTA_SDK_API_TABLE(X)`, экспортные/TLS атрибуты и диагностические ассерты (`FN_ASSERT`).
 
+## 6. Слой dota::unsafe (SAM-U)
+- Сырой доступ (память по адресу, сигнатуры, вызов виртуальных методов, детуры/VMT-хуки) живёт только в `<dota/unsafe.hpp>` и подключается из `plugins/experimental/` или `plugins/unsafe/`; в `core`/`high` его нет.
+- Каждая операция несёт `unsafe::why<"причина">` и возвращает `fn::Result<T, Fault>`/`fn::Option`; причина попадает в реестр хоста и в `just unsafe-report`.
+- Вербы доступны модулю только при выданном хостом И объявленном в манифесте (`DotaPluginCaps`) `kCapRaw`; плагин не может повысить права вербом. Подробности: `docs/unsafe.md`.
+
 ## Code Map
 - `src` - application source
 - `tests` - automated tests

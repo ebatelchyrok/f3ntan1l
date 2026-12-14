@@ -1,3 +1,4 @@
+#include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
 #include <dota/shapes.hpp>
@@ -536,5 +537,9 @@ public:
         Draw::Text(TestPluginTuning::kHudPos, hud.View(), Color::White(), TestPluginTuning::kHudFontSize);
     }
 };
+
+// SAM-U: манифест kCapRaw (Suite UNSAFE проверяет, что вербы доходят до
+// модуля только при выданном хостом И объявленном здесь бите).
+DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = dota::coff::kCapRaw;
 
 DOTA_SCRIPT(TestOmniPlugin)

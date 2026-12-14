@@ -4,11 +4,20 @@
 # Keep compiler/preprocessor flags in one place; plugin targets are discovered
 # from real sources instead of being enumerated by hand.
 
+# SAM-U: релизная конфигурация (`buck2 build -c fentanyl.release=true`, шаг
+# «Package dist» в CI) выключает kCapRaw по умолчанию для плагинов:
+# dota::coff::kCapDefault не содержит бит при FENTANYL_RELEASE_BUILD.
+DOTA_RELEASE_PREPROCESSOR_FLAGS = (
+    ["-DFENTANYL_RELEASE_BUILD=1"]
+    if read_config("fentanyl", "release", "false") == "true"
+    else []
+)
+
 DOTA_WINDOWS_PREPROCESSOR_FLAGS = [
     "-D_ITERATOR_DEBUG_LEVEL=0",
     "-DWIN32_LEAN_AND_MEAN",
     "-DNOMINMAX",
-]
+] + DOTA_RELEASE_PREPROCESSOR_FLAGS
 
 DOTA_DLL_PREPROCESSOR_FLAGS = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
     "-DDOTA_BUILD_DLL=1",

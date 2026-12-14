@@ -250,7 +250,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $targets = '//host:fentanyl_host', '//plugins:all_plugins_dll', '//plugins:all_plugins_coff'
-          $lines = buck2 build -j 4 @targets --show-full-output
+          # fentanyl.release=true: kCapRaw не выдаётся плагинам по умолчанию (SAM-U).
+          $lines = buck2 build -c fentanyl.release=true -j 4 @targets --show-full-output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist/host, dist/plugins, dist/sdk | Out-Null
           foreach ($l in $lines) {
