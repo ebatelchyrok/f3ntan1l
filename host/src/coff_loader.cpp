@@ -1619,7 +1619,7 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
       cb.api_pin != dota::detail::kApiPin) {
     if (cb.OnUnload)
       CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
-    err = "plugin ABI version/pin mismatch";
+    err = host::AbiRejectMessage(cb.api_version, cb.api_pin);
     SetLastErrorStr(err);
     FreeMappedImage(out);
     SweepQuotaForModule(&env);
@@ -1819,6 +1819,10 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
         cb.api_pin != dota::detail::kApiPin) {
       if (cb.OnUnload)
         CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
+      OutputDebugStringA(
+          ("[Fentanyl] " + host::AbiRejectMessage(cb.api_version, cb.api_pin) +
+           "\n")
+              .c_str());
       FreeLibrary(hmod);
       return false;
     }

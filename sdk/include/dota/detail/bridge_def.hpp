@@ -980,3 +980,113 @@ enum class GlobalKind : std::uint8_t;
   X(bool, VmtHook_Remove, (uint64_t id))                                       \
   X(size_t, Unsafe_LedgerCount, ())                                            \
   X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
+
+// SAM-160 (plan_v3 V-02, Q-05): per-group ABI versions. One row per banner
+// section of DOTA_SDK_API_TABLE above, in table order; a verb belongs to the
+// group of the banner it is declared under. Patch = fix without signature or
+// meaning change. Minor = only additions (new verbs, new optional fields);
+// an old plugin keeps loading. Major = change or removal; every group shares
+// the single release major (host loads exactly one ABI major). Adding a verb
+// therefore means: append under its banner + bump that group's minor here +
+// refresh the pin in abi_autogen.hpp (its static_assert forces the bump).
+#define DOTA_ABI_GROUPS(G)                                                     \
+  G(Memory, 29, 0, 0)                                                          \
+  G(Engine, 29, 0, 0)                                                          \
+  G(Schema, 29, 0, 0)                                                          \
+  G(VData, 29, 0, 0)                                                           \
+  G(Units, 29, 0, 0)                                                           \
+  G(Actions, 29, 0, 0)                                                         \
+  G(Spatial, 29, 0, 0)                                                         \
+  G(Stage, 29, 0, 0)                                                           \
+  G(Traits, 29, 0, 0)                                                          \
+  G(Monitors, 29, 0, 0)                                                        \
+  G(Net, 29, 0, 0)                                                             \
+  G(Scene, 29, 0, 0)                                                           \
+  G(NavAnim, 29, 0, 0)                                                         \
+  G(DevTools, 29, 0, 0)                                                        \
+  G(Arch, 29, 0, 0)                                                            \
+  G(MicroCrt, 29, 0, 0)                                                        \
+  G(HashLookup, 29, 0, 0)                                                      \
+  G(RulesExt, 29, 0, 0)                                                        \
+  G(World, 29, 0, 0)                                                           \
+  G(Economy, 29, 0, 0)                                                         \
+  G(Projectiles, 29, 0, 0)                                                     \
+  G(Input, 29, 0, 0)                                                           \
+  G(Runtime, 29, 0, 0)                                                         \
+  G(Umbrella, 29, 0, 0)                                                        \
+  G(Gates, 29, 0, 0)                                                           \
+  G(Jobs, 29, 0, 0)                                                            \
+  G(Reload, 29, 0, 0)                                                          \
+  G(Inspector, 29, 0, 0)                                                       \
+  G(Snapshot, 29, 0, 0)                                                        \
+  G(Data, 29, 0, 0)                                                            \
+  G(Unsafe, 29, 0, 0)
+
+namespace dota::abi {
+
+// Release major every group shares: must equal kCurrentApiVersion >> 16
+// (checked in abi_autogen.hpp). kCurrentApiVersion itself stays the release
+// major marker; evolution rides group minors.
+inline constexpr std::uint16_t kAbiReleaseMajor = 29;
+
+struct GroupVersion {
+  std::uint16_t major = kAbiReleaseMajor;
+  std::uint16_t minor = 0;
+  std::uint16_t patch = 0;
+};
+
+inline constexpr bool operator==(const GroupVersion &a,
+                                 const GroupVersion &b) noexcept {
+  return a.major == b.major && a.minor == b.minor && a.patch == b.patch;
+}
+
+// Major encoded in a CoreApiTable version word (0xMMMM'mmmm layout).
+inline constexpr std::uint16_t AbiMajor(std::uint32_t table_version) noexcept {
+  return static_cast<std::uint16_t>(table_version >> 16);
+}
+
+enum class LoadDecision : std::uint8_t { kLoad, kRejectMajor, kRejectTooNew };
+
+// Group-level load policy: same major and plugin not newer than host loads;
+// a foreign major is rejected (message points at `f3n migrate`, see
+// docs/migrate.md); a plugin wanting newer minor/patch needs a newer host.
+inline constexpr LoadDecision Decide(GroupVersion host,
+                                     GroupVersion want) noexcept {
+  if (want.major != host.major)
+    return LoadDecision::kRejectMajor;
+  if (want.minor > host.minor)
+    return LoadDecision::kRejectTooNew;
+  if (want.minor == host.minor && want.patch > host.patch)
+    return LoadDecision::kRejectTooNew;
+  return LoadDecision::kLoad;
+}
+
+// Adding verbs to a group: minor grows, patch resets.
+inline constexpr GroupVersion WithAddedVerbs(GroupVersion g) noexcept {
+  return GroupVersion{g.major, static_cast<std::uint16_t>(g.minor + 1), 0};
+}
+
+struct GroupInfo {
+  const char *name;
+  GroupVersion version;
+};
+
+#define DOTA_ABI_GROUP_ROW(name, major, minor, patch)                          \
+  {#name, {major, minor, patch}},
+inline constexpr GroupInfo kAbiGroups[] = {DOTA_ABI_GROUPS(DOTA_ABI_GROUP_ROW)};
+#undef DOTA_ABI_GROUP_ROW
+
+#define DOTA_ABI_GROUP_MAJOR_CHECK(name, major, minor, patch)                  \
+  static_assert(major == kAbiReleaseMajor,                                     \
+                "SAM-160 V-02: host supports exactly one ABI major");
+DOTA_ABI_GROUPS(DOTA_ABI_GROUP_MAJOR_CHECK)
+#undef DOTA_ABI_GROUP_MAJOR_CHECK
+
+// Manifest format: a plugin states per-group needs in an optional exported
+// symbol `DotaPluginAbiRequires`, e.g. "Units>=29.0,Net>=29.1" (patch is
+// ignored: patch releases never break loading). The loader enforces the
+// single major via CoreApiTable version/pin; group gating is resolve-time
+// policy documented in docs/layers.md.
+inline constexpr char kAbiRequiresSymbol[] = "DotaPluginAbiRequires";
+
+} // namespace dota::abi

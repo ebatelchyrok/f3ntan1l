@@ -915,6 +915,10 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
       cb.api_pin != dota::detail::kApiPin) {
     if (cb.OnUnload)
       CallOnUnloadSEH(cb.OnUnload, cb.instance);
+    OutputDebugStringA(
+        ("[Fentanyl] " + host::AbiRejectMessage(cb.api_version, cb.api_pin) +
+         "\n")
+            .c_str());
     ManualMapUnload(mod);
     return false;
   }

@@ -447,6 +447,26 @@ struct PluginStatusInfo {
   std::string report_path; // UTF-8, пусто — отчёта нет
 };
 
+// SAM-160 (plan_v3 V-02): single-major rejection text shared by the COFF,
+// DLL and manual-map load paths. A foreign major names both majors and the
+// `f3n migrate` path (docs/migrate.md); same-major drift keeps the legacy
+// version/pin wording plus the migrate hint.
+inline std::string AbiRejectMessage(uint32_t plugin_version,
+                                    uint32_t plugin_pin) {
+  const uint16_t host_major =
+      dota::abi::AbiMajor(dota::detail::kCurrentApiVersion);
+  const uint16_t plugin_major = dota::abi::AbiMajor(plugin_version);
+  if (plugin_major != host_major)
+    return "plugin ABI major " + std::to_string(plugin_major) +
+           " does not match host major " + std::to_string(host_major) +
+           " (host supports exactly one ABI major; run `f3n migrate`, see "
+           "docs/migrate.md)";
+  return "plugin ABI version/pin mismatch (version " +
+         std::to_string(plugin_version) + " pin " +
+         std::to_string(plugin_pin) + "; run `f3n migrate`, see "
+         "docs/migrate.md)";
+}
+
 class ModuleManager {
   struct LoadedDll {
     HMODULE hmod = nullptr;

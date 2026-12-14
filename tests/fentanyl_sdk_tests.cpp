@@ -20760,6 +20760,52 @@ bool RunSuiteUnsafe(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-160: слои и одна мажорная ABI ============
+// plan_v3 V-01/V-02: единый мажор таблицы и групп, матрица решений загрузки,
+// «верб добавлен в группу → минор растёт, старый плагин грузится».
+bool RunSuiteSam160() {
+  std::printf("[Suite SAM-160] One ABI major, per-group versions...\n");
+  using namespace dota::abi;
+
+  // Единый мажор: слово таблицы и каждая группа реестра.
+  static_assert(AbiMajor(dota::detail::kCurrentApiVersion) ==
+                kAbiReleaseMajor);
+  CHECK(AbiMajor(dota::detail::kCurrentApiVersion) == kAbiReleaseMajor);
+  CHECK(sizeof(kAbiGroups) / sizeof(kAbiGroups[0]) == 31u);
+  for (const GroupInfo &g : kAbiGroups) {
+    CHECK(g.name != nullptr && g.name[0] != '\0');
+    CHECK(g.version.major == kAbiReleaseMajor);
+  }
+
+  // Матрица решений: плагин × хост.
+  constexpr GroupVersion kHost{29, 3, 1};
+  static_assert(Decide(kHost, GroupVersion{29, 3, 1}) ==
+                LoadDecision::kLoad);
+  static_assert(Decide(kHost, GroupVersion{28, 9, 9}) ==
+                LoadDecision::kRejectMajor);
+  static_assert(Decide(kHost, GroupVersion{29, 4, 0}) ==
+                LoadDecision::kRejectTooNew);
+  CHECK(Decide(kHost, GroupVersion{29, 3, 1}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{29, 2, 5}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{29, 3, 0}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{28, 9, 9}) == LoadDecision::kRejectMajor);
+  CHECK(Decide(kHost, GroupVersion{30, 0, 0}) == LoadDecision::kRejectMajor);
+  CHECK(Decide(kHost, GroupVersion{29, 4, 0}) == LoadDecision::kRejectTooNew);
+  CHECK(Decide(kHost, GroupVersion{29, 3, 2}) == LoadDecision::kRejectTooNew);
+
+  // Верб добавлен в группу → минор растёт (patch сбрасывается), старый
+  // плагин на новом хосте грузится, новый на старом — нет.
+  constexpr GroupVersion kBefore{29, 2, 0};
+  constexpr GroupVersion kAfter = WithAddedVerbs(kBefore);
+  static_assert(kAfter.major == 29 && kAfter.minor == 3 &&
+                kAfter.patch == 0);
+  CHECK(Decide(kAfter, kBefore) == LoadDecision::kLoad);
+  CHECK(Decide(kBefore, kAfter) == LoadDecision::kRejectTooNew);
+
+  std::printf("[Suite SAM-160] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -20906,6 +20952,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite130ScenarioPorts(host);
   ok = ok && RunSuite128Sam128();
   ok = ok && RunSuite127Sam127(host, api);
+  ok = ok && RunSuiteSam160();
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();
