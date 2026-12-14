@@ -85,14 +85,15 @@ template <typename T> struct Hysteresis {
   constexpr explicit operator bool() const noexcept { return active_; }
 };
 
-template <typename T> struct HoldLatch {
+// Latch<T>: держит значение Duration, пока предикат истинен, иначе перезахват.
+template <typename T> struct Latch {
   T value_{};
   dota::Duration window_{};
   float hold_until_ = 0.0f;
   bool has_ = false;
 
-  constexpr HoldLatch() noexcept = default;
-  constexpr explicit HoldLatch(dota::Duration window) noexcept : window_(window) {}
+  constexpr Latch() noexcept = default;
+  constexpr explicit Latch(dota::Duration window) noexcept : window_(window) {}
 
   template <typename Pred> T Hold(const T &candidate, Pred &&pred) noexcept {
     const float now = temporal_detail::Now();

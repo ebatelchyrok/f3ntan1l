@@ -81,6 +81,7 @@ static_assert(::fn::detail_fmt_smoke::Run(), "fn::FormatFloat smoke");
 
 namespace detail_fmt {
 
+// Counts {} holes; {{ and }} are literal-brace escapes.
 constexpr size_t CountHoles(std::string_view f) noexcept {
   size_t n = 0;
   for (size_t i = 0; i < f.size();) {
@@ -104,6 +105,7 @@ constexpr size_t CountHoles(std::string_view f) noexcept {
   return n;
 }
 
+// Every lone '}' closes an escape. Anything else is malformed.
 constexpr bool ValidSpecs(std::string_view f) noexcept {
   size_t i = 0;
   while (i < f.size()) {

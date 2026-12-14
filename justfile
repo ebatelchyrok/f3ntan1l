@@ -737,9 +737,10 @@ vscript-coverage-check:
 # frame_arena.hpp (counted in T1/all); SAM-122 pool-aware sync (+34096 to
 # all vs the pre-merge pins: sync.hpp Mutex/AtomicCell/Once + untiered
 # sync_send.hpp Channel/Event/Latch; T0/T1 drift at HEAD also re-pinned;
-# SAM-128 F1 containers (slot_map/small_string/format/lru_cache, +27614 to
-# T1/all vs the pins) NOT re-pinned: pins stay per owner 2026-12-13, the
-# fact overruns T1 by ~26K/all by ~28K until a cut or a sanction lands;
+# SAM-128 F1 containers (slot_map/small_string/format/lru_cache, +16773 to
+# T1/all) NOT re-pinned: pins stay per owner 2026-12-13, the growth is
+# compensated by comment slimming across fn/ headers (net T1 +4120, all
+# +166 vs pre-merge; margins ~180/~170 B, gate green);
 # review (+6388 to all: TryCallOnce/docs) re-pinned to fact; SAM-124
 # simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact; SAM-101 MSVC compat (+961 to all) re-pinned to fact);
 # exec split into exec_core/exec_sched/exec_algo with a thin

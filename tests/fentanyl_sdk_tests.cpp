@@ -15871,7 +15871,7 @@ static_assert(![]<class Z>() { return requires(DepT<CEntity, Z> e, DepT<CAbility
 static_assert(std::is_trivially_copyable_v<fn::Hysteresis<Percent>>);
 static_assert(std::is_trivially_copyable_v<fn::Edge>);
 static_assert(std::is_trivially_copyable_v<fn::StableFor>);
-static_assert(std::is_trivially_copyable_v<fn::HoldLatch<CHero>>);
+static_assert(std::is_trivially_copyable_v<fn::Latch<CHero>>);
 static_assert(std::is_trivially_copyable_v<
               decltype(pred::dist(std::declval<CEntity>()))>);
 static_assert(sizeof(decltype(alive && visible)) <= 8);
@@ -16097,12 +16097,12 @@ bool RunSuite75Sam75(const HostBindings &host,
     CHECK(!upper.IsActive());
   }
 
-  // 8. Temporal: HoldLatch держит окно, перезахват по истечении и по нарушению.
+  // 8. Temporal: Latch держит окно, перезахват по истечении и по нарушению.
   {
     host.MockSetTime(400.0f, 370.0f,
                      static_cast<int32_t>(Enum::GameState::GameInProgress),
                      true);
-    fn::HoldLatch<CHero> lock{2.0_s};
+    fn::Latch<CHero> lock{2.0_s};
     const CHero ea(Handle{e2_raw});
     const CHero eb(Handle{s.enemy_hero});
     CHECK(lock.Hold(ea, alive && visible).Id() == ea.Id());

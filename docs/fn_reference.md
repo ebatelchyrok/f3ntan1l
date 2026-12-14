@@ -48,7 +48,7 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 | `fn/variant.hpp` | сумма типов + матч (untiered) | `Variant`, `Match/MatchExact`, `Overload`, `Otherwise` |
 | `fn/persist.hpp` | KV-ключи и Store (constexpr) | `PersistKey`, `Store<K,V>`, `Put/Get/Remove` |
 | `fn/reflect.hpp` | поля агрегата без макросов (≤64) | `Reflectable`, `FieldCount/FieldName`, `Tie`, `ForEachField` |
-| `fn/temporal.hpp` | состояние-таймеры опросом (untiered) | `Edge`, `HoldLatch`, `Hysteresis`, `StableFor`, `Confirm` |
+| `fn/temporal.hpp` | состояние-таймеры опросом (untiered) | `Edge`, `Latch`, `Hysteresis`, `StableFor`, `Confirm` |
 
 ## T2 exec и математика — асинхронность без блокировок
 

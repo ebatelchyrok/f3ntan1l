@@ -1,5 +1,8 @@
 #pragma once
 
+// fn:: allocation-free algorithms over std::span for COFF/.obj plugins.
+// Header-only, no heap, no CRT/STL algorithms, noexcept where the element
+// operations permit. Sorting is stable: equal elements keep their order.
 
 #include "fn/option.hpp"
 
@@ -332,6 +335,8 @@ constexpr void StableSort(std::span<T> s, Cmp cmp = Cmp{}) noexcept(
   MergeSort(s, cmp);
 }
 
+// Default sort: stable, allocation-free. Same engine as StableSort,
+// short name for the common case.
 template <typename T, typename Cmp = Less>
 constexpr void Sort(std::span<T> s, Cmp cmp = Cmp{}) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
@@ -487,7 +492,7 @@ constexpr const T *MaxOf(std::span<const T> s, ScoreFn &&score) noexcept(
     S v = score(e);
     if constexpr (std::is_floating_point_v<S>) {
       if (!(v == v))
-        continue;
+        continue; // NaN never wins, even as the only score
     }
     if (best == nullptr || best_s < v) {
       best = &e;
@@ -507,7 +512,7 @@ constexpr const T *MinOf(std::span<const T> s, ScoreFn &&score) noexcept(
     S v = score(e);
     if constexpr (std::is_floating_point_v<S>) {
       if (!(v == v))
-        continue;
+        continue; // NaN never wins, even as the only score
     }
     if (best == nullptr || v < best_s) {
       best = &e;

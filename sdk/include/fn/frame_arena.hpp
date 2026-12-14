@@ -63,6 +63,11 @@ concept FrameBound = is_frame_bound_v<T>;
 
 class FrameArena {
 public:
+  // Bump-allocate count default-constructed T on the current tick half.
+  // Empty Option when the host arena is missing or the half is full.
+  // T must be nothrow default-constructible and never need destruction:
+  // the arena runs no destructors, and Alloc itself is noexcept, so a
+  // throwing constructor would terminate instead of reporting.
   template <typename T>
   static Option<FrameSpan<T>> Alloc(size_t count) noexcept {
     static_assert(!std::is_void_v<T>,
