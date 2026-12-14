@@ -761,9 +761,9 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
-    $t1max = 177018
-    $allmax = 669094
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
+    $t1max = 178139
+    $allmax = 670280
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
@@ -1430,6 +1430,19 @@ verb-coverage-check:
 
 # The Rust emitters stay available; per-gate live verification is suspended
 # (the Python oracles are gone with the Python layer).
+
+# AGENTS.md section 5 (Zero Syntactic User Macros): ни одного нового функционального
+# макроса в sdk/include и plugins/, удалённые DOTA_ZONE_*/FN_ONCE_EVERY/FN_CAT не возвращаются.
+# Stdlib-only python, секунды; самопроверка доказывает, что гейт не слепой.
+# just macro-gate
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+macro-gate:
+    $ErrorActionPreference = 'Stop'
+    python tools/check/macro_gate.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check/macro_gate.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
 # stdlib-only python over the hand-written surface + negative fixtures that

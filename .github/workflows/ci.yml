@@ -98,6 +98,10 @@ jobs:
       - name: frozen game-event headers agree
         if: ${{ !cancelled() }}
         run: just frozen-headers-check
+      # AGENTS.md section 5: новые функциональные макросы в sdk/include и plugins/ запрещены.
+      - name: no syntactic user macros
+        if: ${{ !cancelled() }}
+        run: just macro-gate
       # SAM-95 coverage ratchet: typed-API share only grows, a drop fails.
       - name: coverage ratchet
         if: ${{ !cancelled() }}
