@@ -1542,7 +1542,8 @@ pub fn render_schema_fields(
                 "#pragma once".to_string(),
                 String::new(),
                 banner.to_string(),
-                "// FieldTrait primary lives in dota/field_traits.hpp; Raw/kIsEnum bind".to_string(),
+                "// FieldTrait primary lives in dota/field_traits.hpp; Raw/kIsEnum bind"
+                    .to_string(),
                 "// enum-typed fields to dota::schema_enum::* (see field_traits.hpp).".to_string(),
                 String::new(),
                 "#include \"dota/generated/schema_field_ids.gen.hpp\"".to_string(),
@@ -1657,7 +1658,10 @@ pub fn render_schema_fields(
             }
         }
         files.push(("schema_field_ids.gen.hpp".to_string(), ids_lines.join("\n")));
-        files.push(("schema_field_traits.gen.hpp".to_string(), traits_lines.join("\n")));
+        files.push((
+            "schema_field_traits.gen.hpp".to_string(),
+            traits_lines.join("\n"),
+        ));
         files.push(("schema_blob_hashes.gen.hpp".to_string(), lines.join("\n")));
         files.push((
             "schema_fields.gen.hpp".to_string(),
