@@ -828,13 +828,15 @@ vscript-coverage-check:
 # acceptance (owner reviews 2026-12-06/10, PR #13): exact ratchet pins forbid
 # further growth; design-target pins now would fail against measured facts.
 # The check prints actuals: re-pin exact numbers from CI output if red.
+# SAM-146 re-pin (CI fix 3): all 716139 -> 716461 (+322: requires-constrained
+# fn::Match in variant.hpp from CI fix 1, disambiguates hero-dispatch overload).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 716139
+    $allmax = 716461
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
