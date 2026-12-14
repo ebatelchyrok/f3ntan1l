@@ -1,3 +1,6 @@
 #pragma once
-// SAM-136: thin per-hero entry point (alias, includes only this hero).
+
+// Auto-generated: frozen output of the retired Python generator (tools/gen_domain_sdk.py is gone). DO NOT EDIT; regenerate via `just gen` (tools/codegen-rs).
+// Face include: forwards to generated/heroes/dark_seer.gen.hpp
+
 #include "dota/generated/heroes/dark_seer.gen.hpp"
