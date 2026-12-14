@@ -8,6 +8,30 @@
 //! dota::Enum::ConVarId, kConVarSpecs and the Find helpers (included by
 //! dota/types.hpp); the previous handwritten block is deleted.
 
+use askama::Template;
+
+/// One rendered registry row; all formatting happens here, the template
+/// (templates/convars.hpp) only places values.
+struct Row {
+    ident: String,
+    hash: String,
+    name: String,
+    kind: &'static str,
+    flags: String,
+    cheat: &'static str,
+    help: String,
+    parent: String,
+    doc: &'static str,
+}
+
+#[derive(Template)]
+#[template(path = "convars.hpp", escape = "none")]
+struct ConVars<'a> {
+    banner: &'a str,
+    rows: &'a [Row],
+    count: usize,
+}
+
 #[derive(serde::Deserialize)]
 struct ConvarEntry {
     ident: String,
@@ -121,41 +145,39 @@ pub fn render_convars(banner: &str, json_text: &str) -> Result<(String, usize), 
         }
     }
 
-    let mut enum_rows: Vec<String> = Vec::new();
-    let mut spec_rows: Vec<String> = Vec::new();
     // Enum values are FNV-1a hashes of the convar name, identical to what
     // dota::Hash("name") folds to (see dota/types.hpp). Literals keep this
     // header dependency-free, like domain_ids.gen.hpp.
+    let mut rows: Vec<Row> = Vec::with_capacity(entries.len());
     for e in &entries {
-        enum_rows.push(format!("  {} = 0x{:08X}u,", e.ident, fnv1a_32(&e.name)));
-        let parent = if e.parent.is_empty() {
-            "0".to_string()
-        } else {
-            format!("static_cast<std::uint32_t>(Enum::ConVarId::{})", e.parent)
-        };
-        let cheat = if e.cheat { "true" } else { "false" };
-        let mut doc = String::new();
-        if !e.verified {
-            doc = " // engine-side: absent from client.dll".to_string();
-        }
-        spec_rows.push(format!(
-            "  {{Enum::ConVarId::{}, \"{}\", ConVarKind::{}, {:#x}, {}, \"{}\", {}}},{doc}",
-            e.ident,
-            e.name,
-            kind_variant(&e.kind)?,
-            e.flags,
-            cheat,
-            cpp_escape(&e.help),
-            parent,
-        ));
+        rows.push(Row {
+            ident: e.ident.clone(),
+            hash: format!("{:08X}", fnv1a_32(&e.name)),
+            name: e.name.clone(),
+            kind: kind_variant(&e.kind)?,
+            flags: format!("{:#x}", e.flags),
+            cheat: if e.cheat { "true" } else { "false" },
+            help: cpp_escape(&e.help),
+            parent: if e.parent.is_empty() {
+                "0".to_string()
+            } else {
+                format!("static_cast<std::uint32_t>(Enum::ConVarId::{})", e.parent)
+            },
+            doc: if e.verified {
+                ""
+            } else {
+                " // engine-side: absent from client.dll"
+            },
+        });
     }
 
-    let text = format!(
-        "#pragma once\n\n{banner}\n\n#include <cstdint>\n#include <string_view>\n\nnamespace dota::Enum {{\n\nenum class ConVarId : uint32_t {{\n{}\n}};\n\n}} // namespace dota::Enum\n\nnamespace dota {{\n\n// Engine value type of a registered ConVar (client.dll type table:\n// 0=int8 1=uint8 2=int16 3=uint16 4=int32 5=uint32 6=int64 7=uint64\n// 8=float32 9=float64 10=string 11=color 12=vector2 13=vector3\n// 14=vector4 15=qangle 16=vectorws 17=undefined).\nenum class ConVarKind : uint8_t {{\n  Int8,\n  UInt8,\n  Int16,\n  UInt16,\n  Int32,\n  UInt32,\n  Int64,\n  UInt64,\n  Float32,\n  Float64,\n  String,\n  Color,\n  Vector2,\n  Vector3,\n  Vector4,\n  QAngle,\n  VectorWs,\n  Undefined,\n  Unknown,\n}};\n\nstruct ConVarSpec {{\n  Enum::ConVarId id;\n  std::string_view name;\n  ConVarKind kind;\n  std::uint64_t flags;\n  bool cheat_protected = false;\n  std::string_view help;\n  std::uint32_t parent = 0; // 0 == root ConVar (uint32_t keeps this header dependency-free)\n}};\n\ninline constexpr ConVarSpec kConVarSpecs[{}] = {{\n{}\n}};\n\nconstexpr const ConVarSpec *FindConVarSpec(std::uint32_t name_hash) noexcept {{\n  for (const auto &spec : kConVarSpecs) {{\n    if (static_cast<std::uint32_t>(spec.id) == name_hash) {{\n      return &spec;\n    }}\n  }}\n  return nullptr;\n}}\n\nconstexpr std::string_view ConVarName(Enum::ConVarId id) noexcept {{\n  const ConVarSpec *spec = FindConVarSpec(static_cast<std::uint32_t>(id));\n  return spec ? spec->name : std::string_view{{}};\n}}\n\nconstexpr bool IsConVarChildOf(Enum::ConVarId parent,\n                               Enum::ConVarId child) noexcept {{\n  const ConVarSpec *spec = FindConVarSpec(static_cast<std::uint32_t>(child));\n  return spec != nullptr && spec->parent != 0 &&\n         spec->parent == static_cast<std::uint32_t>(parent);\n}}\n\nconstexpr ConVarKind ConVarKindOf(Enum::ConVarId id) noexcept {{\n  const ConVarSpec *spec = FindConVarSpec(static_cast<std::uint32_t>(id));\n  return spec ? spec->kind : ConVarKind::Unknown;\n}}\n\n}} // namespace dota\n",
-        enum_rows.join("\n"),
-        entries.len(),
-        spec_rows.join("\n")
-    );
+    let text = ConVars {
+        banner,
+        rows: &rows,
+        count: entries.len(),
+    }
+    .render()
+    .map_err(|e| format!("convars template: {e}"))?;
     Ok((text, entries.len()))
 }
 
