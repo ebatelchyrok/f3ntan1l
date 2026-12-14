@@ -34,8 +34,7 @@ class Sam97LionReference {
                           .InRadiusOf(me, range)) {
       if (foe.IsMagicImmune() || foe.IsLinkensProtected()) continue;
       // Под нашим Voodoo с запасом длительности — не перекрывать свой хекс.
-      if (foe.HasBuff<buffs::Modifier_LionVoodoo>() &&
-          foe.BuffRemaining(BuffId::Modifier_LionVoodoo) > 1_s)
+      if (foe.Remaining<buffs::LionVoodoo>() > 1_s)
         continue;
       // Честная what-if оценка: хватит ли урона без симуляции.
       if (finger_dmg < foe.EffectiveHP(Enum::DamageType::Magical)) continue;

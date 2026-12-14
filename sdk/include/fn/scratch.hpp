@@ -1,12 +1,5 @@
 #pragma once
 
-// Per-tick scratch containers over the host frame arena for COFF/.obj plugins.
-// Header-only, no quota heap, no new ABI: uses only the existing
-// Arena_Alloc / Arena_SaveWatermark / Arena_RestoreWatermark entries of
-// dota::detail::g_Api (same table dota::FrameArena and dota::ScratchScope
-// build on). All failures are graceful (Result / bool / nullptr); nothing
-// panics. LIFO discipline: every ScratchVec must be reset or destroyed
-// before older scratch allocations made after its watermark are used.
 
 #include "dota/detail/abi_autogen.hpp"
 #include "fn/result.hpp"
@@ -25,7 +18,11 @@ enum class ScratchError : uint8_t {
   TooLarge = 2
 };
 
-// Default-constructs count objects on the frame arena.
+template <> struct ErrorTraits<ScratchError> {
+  static constexpr ScratchError EmptyOption() noexcept { return ScratchError::Unavailable; }
+  static constexpr ScratchError OutOfMemory() noexcept { return ScratchError::OutOfMemory; }
+};
+
 template <typename T>
 Result<std::span<T>, ScratchError> ScratchAllocSpan(size_t count) noexcept {
   static_assert(!std::is_void_v<T>,
@@ -54,9 +51,6 @@ Result<std::span<T>, ScratchError> ScratchAllocSpan(size_t count) noexcept {
   return Result<std::span<T>, ScratchError>::MakeOk(std::span<T>{ptr, count});
 }
 
-// Growable vector on the frame arena. Watermark is captured before the first
-// allocation and restored on Reset/destruction; abandoned growth blocks are
-// reclaimed at the same point, so peak waste is bounded by the growth chain.
 template <typename T> class ScratchVec {
   T *data_ = nullptr;
   size_t size_ = 0;
@@ -128,14 +122,19 @@ public:
       return false;
     size_t grown = cap_ != 0 ? cap_ * 2 : 16;
     size_t next = want > grown ? want : grown;
+    // P0-16: watermark BEFORE the first Arena_Alloc, else Reset() leaks the buffer.
+    size_t mark = mark_;
+    bool take_mark = false;
+    if (!active_ && api->Arena_SaveWatermark != nullptr) {
+      mark = api->Arena_SaveWatermark();
+      take_mark = true;
+    }
     void *raw = api->Arena_Alloc(next * sizeof(T), alignof(T));
     if (raw == nullptr)
       return false;
-    if (!active_) {
-      if (api->Arena_SaveWatermark != nullptr) {
-        mark_ = api->Arena_SaveWatermark();
-        active_ = true;
-      }
+    if (take_mark) {
+      mark_ = mark;
+      active_ = true;
     }
     T *dst = static_cast<T *>(raw);
     for (size_t i = 0; i < size_; ++i) {
@@ -198,8 +197,6 @@ public:
 
 } // namespace fn
 
-// Compile-time smoke: error codes are stable single bytes, empty vectors are
-// default-constructible without touching the arena.
 static_assert(sizeof(::fn::ScratchError) == 1, "fn::ScratchError is 1 byte");
 static_assert(static_cast<uint8_t>(::fn::ScratchError::Unavailable) == 0,
               "fn::ScratchError::Unavailable == 0");

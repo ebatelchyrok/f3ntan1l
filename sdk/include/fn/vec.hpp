@@ -15,7 +15,6 @@
 
 namespace fn {
 
-// ==================== 5. SBO VECTOR WITH FLUENT SCRATCH PIPELINES ====================
 template <typename T, size_t InlineN = 16, typename MemPolicy = QuotaPolicy>
 class Vec {
     static_assert(InlineN > 0, "fn::Vec requires InlineN > 0 (zero inline storage cannot hold elements)");
@@ -28,8 +27,6 @@ class Vec {
 
     bool IsInline() const noexcept { return data_ == reinterpret_cast<const T*>(inline_buf_); }
 
-    // Index of v when it borrows our own storage, else UINT32_MAX. Pure integer
-    // arithmetic, so foreign pointers are safe to test. Lets Push survive Realloc.
     uint32_t OwnIndexOf(const T& v) const noexcept {
         const uintptr_t base = reinterpret_cast<uintptr_t>(data_);
         const uintptr_t addr = reinterpret_cast<uintptr_t>(std::addressof(v));
@@ -38,10 +35,24 @@ class Vec {
         return static_cast<uint32_t>((addr - base) / sizeof(T));
     }
 
-    void GrowForInsert() {
+    // P0-14: build the new element in the fresh buffer BEFORE moving the old one (args may alias *this).
+    template <typename... Args>
+    T& GrowAndEmplace(Args&&... args) {
         FN_ASSERT(cap_ > 0, "fn::Vec has zero capacity");
         FN_ASSERT(cap_ <= UINT32_MAX / 2u, "fn::Vec capacity overflow");
-        Realloc(cap_ * 2u);
+        const uint32_t new_cap = cap_ * 2u;
+        FN_ASSERT(new_cap <= SIZE_MAX / sizeof(T), "fn::Vec size overflow");
+        T* next = static_cast<T*>(MemPolicy::Alloc(new_cap * sizeof(T), alignof(T)));
+        T* slot = ::new (&next[size_]) T(std::forward<Args>(args)...);
+        for (uint32_t i = 0; i < size_; ++i) {
+            ::new (&next[i]) T(std::move(data_[i]));
+            data_[i].~T();
+        }
+        if (!IsInline()) MemPolicy::Free(data_, cap_ * sizeof(T), alignof(T));
+        data_ = next;
+        cap_  = new_cap;
+        ++size_;
+        return *slot;
     }
 
     static void MoveSlot(T& dst, T& src) noexcept(
@@ -155,25 +166,27 @@ public:
 
     template <typename... Args>
     T& Emplace(Args&&... args) {
-        // NOTE: args must not borrow our storage across growth; Push guards T for that.
-        if (size_ >= cap_) GrowForInsert();
+        if (size_ >= cap_) return GrowAndEmplace(std::forward<Args>(args)...);
         T* slot = ::new (&data_[size_++]) T(std::forward<Args>(args)...);
         return *slot;
     }
 
     void Push(const T& v) {
-        const uint32_t idx = OwnIndexOf(v);
-        if (size_ >= cap_) GrowForInsert();
-        // data_[idx] is the relocated element; v itself may dangle past growth.
-        ::new (&data_[size_]) T(idx != UINT32_MAX ? data_[idx] : v);
+        if (size_ >= cap_) { GrowAndEmplace(v); return; }
+        ::new (&data_[size_]) T(v);
         ++size_;
     }
 
     void Push(T&& v) {
-        const uint32_t idx = OwnIndexOf(v);
-        if (size_ >= cap_) GrowForInsert();
-        // Self-move keeps the element alive: copy, never move from ourselves.
-        ::new (&data_[size_]) T(idx != UINT32_MAX ? data_[idx] : std::move(v));
+        // Self-push (v is our own element) copies: moving would empty the source slot.
+        const bool own = OwnIndexOf(v) != UINT32_MAX;
+        if (size_ >= cap_) {
+            if (own) GrowAndEmplace(static_cast<const T&>(v));
+            else GrowAndEmplace(std::move(v));
+            return;
+        }
+        if (own) ::new (&data_[size_]) T(static_cast<const T&>(v));
+        else ::new (&data_[size_]) T(std::move(v));
         ++size_;
     }
 
@@ -279,9 +292,6 @@ public:
         std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
         std::is_nothrow_move_constructible_v<T> &&
         noexcept(MoveSlot(a[0], a[0]))) {
-        // Stable in-place merge of [lo, mid) and [mid, hi) by single-element
-        // rotation. Ties resolve left-first, so equal elements keep order.
-        // Allocation-free by design; intended for script-sized ranges.
         uint32_t i = lo;
         uint32_t j = mid;
         while (i < j && j < hi) {
@@ -302,7 +312,6 @@ public:
         std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
         std::is_nothrow_move_constructible_v<T> &&
         noexcept(MoveSlot(data_[0], data_[0]))) {
-        // Insertion runs of 32, then bottom-up in-place stable merges.
         constexpr uint32_t kRun = 32;
         for (uint32_t base = 0; base < size_; base += kRun) {
             uint32_t run_end = base + kRun < size_ ? base + kRun : size_;
@@ -436,15 +445,11 @@ public:
 template <typename T, size_t InlineN = 32>
 using TempVec = Vec<T, InlineN, ScratchPolicy>;
 
-// AGENTS.md section 3: canonical small-buffer vector alias. Semantically
-// identical to Vec<T, N> (which already defaults to QuotaPolicy); the name
-// documents the inline-first intent for COFF/.obj scripts.
 template <typename T, size_t N>
 using SmallVec = Vec<T, N, QuotaPolicy>;
 
 } // namespace fn
 
-namespace std::ranges {
-template <typename T, size_t N, typename P>
-inline constexpr bool enable_borrowed_range<::fn::Vec<T, N, P>> = true;
-} // namespace std::ranges
+// P0-15: Vec owns its storage, NOT a borrowed_range.
+static_assert(!std::ranges::borrowed_range<::fn::Vec<int>>,
+              "fn::Vec must not be a borrowed_range: iterators die with the container");

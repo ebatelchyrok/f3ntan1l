@@ -6,8 +6,14 @@
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
+#include <dota/units.hpp>
+#include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
+#include <fn/lru_cache.hpp>
 #include <fn/math.hpp>
+#include <fn/rand.hpp>
+#include <fn/slot_map.hpp>
+#include <fn/small_string.hpp>
 #include <fn/reflect.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
@@ -27,6 +33,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <list>
 #include <optional>
 #include <span>
 #include <string>
@@ -65,6 +72,12 @@
 // when a requirement is invalid ([expr.prim.req]); negative checks below
 // wrap theirs in a lambda template whose parameter types depend on Z.
 template <class T, class> using DepT = T;
+
+// P0-12: "empty Option awaited in Result<_, int32_t>" must say which int it means.
+template <> struct fn::ErrorTraits<int32_t> {
+  static constexpr int32_t EmptyOption() noexcept { return -3; }
+  static constexpr int32_t OutOfMemory() noexcept { return -4; }
+};
 
 namespace {
 
@@ -120,6 +133,9 @@ struct HostBindings {
                               float value) = nullptr;
   void (*MockSetSchemaField)(uint64_t target_raw, uint32_t field_hash,
                              const void *bytes, size_t size) = nullptr;
+  void (*MockDefineSchemaFieldMeta)(uint64_t target_raw, uint32_t field_hash,
+                                       const char *name,
+                                       const char *type) = nullptr;
   uint64_t (*MockAddBuff)(uint64_t parent_raw, const char *buff_name,
                           float duration, float die_time, int32_t stacks,
                           bool is_debuff, uint64_t caster_raw,
@@ -341,6 +357,8 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.MockSetSpecialValue) &&
          BindProc(h.module, "FentanylMockSetSchemaField",
                   h.MockSetSchemaField) &&
+                  BindProc(h.module, "FentanylMockDefineSchemaFieldMeta",
+                                    h.MockDefineSchemaFieldMeta) &&
          BindProc(h.module, "FentanylMockAddBuff", h.MockAddBuff) &&
          BindProc(h.module, "FentanylMockAddTree", h.MockAddTree) &&
          BindProc(h.module, "FentanylMockAddRune", h.MockAddRune) &&
@@ -2976,6 +2994,14 @@ bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
 
 // ==================== SUITE 5: Rust & Zig Ergonomics ====================
 
+// P0-15: Vec owns its inline buffer, a temporary's iterators must not escape.
+static_assert(!std::ranges::borrowed_range<fn::Vec<int32_t>>,
+              "fn::Vec must not be a borrowed_range");
+// P0-12: no silent E{} for domain errors: empty Option maps to dedicated enumerators.
+static_assert(fn::ErrorTraits<dota::CastError>::EmptyOption() != dota::CastError::Ready);
+static_assert(fn::ErrorTraits<dota::orders::OrderError>::EmptyOption() !=
+              dota::orders::OrderError::NoBridge);
+
 fn::Option<int32_t> Suite5ZipOptionCoro(fn::Option<int32_t> o1,
                                         fn::Option<int32_t> o2,
                                         fn::Option<int32_t> o3) noexcept {
@@ -3161,7 +3187,22 @@ bool RunSuite5(const HostBindings &host,
     CHECK(r_coro_err.IsErr() && r_coro_err.Error() == 404);
 
     auto r_coro_opt_none = Suite5ResultCoro(fn::Ok(100), 1, std::nullopt, 3);
-    CHECK(r_coro_opt_none.IsErr() && r_coro_opt_none.Error() == 0);
+    CHECK(r_coro_opt_none.IsErr() &&
+          r_coro_opt_none.Error() == fn::ErrorTraits<int32_t>::EmptyOption());
+
+    // P0-14: pushing/emplacing an element of the vector itself across a grow.
+    {
+      fn::Vec<int32_t, 2> self_ref;
+      self_ref.Push(7);
+      self_ref.Push(self_ref[0]);
+      self_ref.Push(self_ref[1]);          // grows 2 -> 4
+      self_ref.Emplace(self_ref[2]);
+      self_ref.Push(self_ref[3]);          // grows 4 -> 8
+      CHECK(self_ref.Size() == 5);
+      bool all_seven = true;
+      for (uint32_t i = 0; i < self_ref.Size(); ++i) all_seven = all_seven && self_ref[i] == 7;
+      CHECK(all_seven);
+    }
 
     auto rv_coro_ok = Suite5ResultVoidCoro(fn::Ok(5));
     CHECK(rv_coro_ok.IsOk());
@@ -4820,7 +4861,7 @@ dota::Task<void> WaitThreeTicksTask(bool *out_done) noexcept {
 
 dota::Task<void> WaitDurationTask(bool *out_step1,
                                   bool *out_step2) noexcept {
-  auto r1 = co_await dota::WaitSeconds{{}, 1.0f};
+  auto r1 = co_await dota::WaitSeconds{1.0f};
   if (r1.IsOk() && out_step1)
     *out_step1 = true;
   auto r2 = co_await dota::WaitDuration{0.5_s};
@@ -11954,6 +11995,116 @@ bool RunSuiteSam140(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
+// Suite SAM-141: BuffOf<> facts + typed queries (MockWorld).
+//
+// QA acceptance for K7: a unit carrying SheepstickHex answers Has,
+// Remaining and States().Has(State::Hexed); kStates/kSource are pinned at
+// compile time; misuse Remaining<int> fails to compile via the Buff concept.
+// Has<A> over kApplies (K6) has no generated facts yet, so the overload is
+// pinned with a hand-written fixture ability below.
+// ---------------------------------------------------------------------------
+
+namespace sam141_detail {
+
+// Fixture for CNPC::Has<A> (AbilityWithApplies): the Sheepstick effect set.
+// Deliberately not a Buff (no kId), so only the kApplies overload matches.
+struct FakeSheepstickAbility {
+  static constexpr BuffId kApplies[] = {BuffId::Modifier_SheepstickDebuff};
+};
+
+} // namespace sam141_detail
+
+static_assert(dota::Buff<dota::buffs::SheepstickHex>);
+static_assert(!dota::Buff<int>);
+static_assert(dota::AbilityWithApplies<sam141_detail::FakeSheepstickAbility>);
+static_assert(
+    !dota::AbilityWithApplies<dota::buffs::SheepstickHex>);
+static_assert(dota::buffs::SheepstickHex::kStates ==
+              (dota::State::Hexed | dota::State::Silenced |
+               dota::State::Disarmed));
+static_assert(dota::buffs::SheepstickHex::kSource == dota::ItemId::Sheepstick);
+static_assert(dota::buffs::SheepstickHex::kKind == dota::BuffKind::Debuff);
+static_assert(dota::buffs::SheepstickHex::kDispel == dota::Dispel::Strong);
+static_assert(dota::buffs::LionVoodoo::kSource ==
+              dota::AbilityId::LionVoodoo);
+static_assert(dota::buffs::LionVoodoo::kStates.Has(dota::State::Hexed));
+static_assert(sizeof(dota::buffs::SheepstickHex) == 8);
+static_assert(std::is_trivially_copyable_v<dota::buffs::SheepstickHex>);
+// Stacks<B>() keeps the strong type (same as GetStacks()/BuffStacks),
+// comparable to int32_t without narrowing at the call site.
+static_assert(std::is_same_v<
+              decltype(std::declval<CNPC>()
+                           .Stacks<dota::buffs::SheepstickHex>()),
+              dota::Stacks>);
+// Negative compile-test: Remaining<int> is not a Buff, so the constrained
+// overload drops out and the expression is ill-formed.
+static_assert(![]<class Z>() {
+  return requires(DepT<CNPC, Z> u) { u.template Remaining<int>(); };
+}.template operator()<void>());
+
+bool RunSuiteSam141(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-141] BuffOf/states/dispel/source + "
+              "Has/Remaining/Stacks...\n");
+  host.MockReset();
+  constexpr float kGameTime = 200.0f;
+  host.MockSetTime(kGameTime, kGameTime - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo victim_info{};
+  victim_info.kind = EntityKind::Hero;
+  victim_info.team = Enum::TeamNum::Dire;
+  victim_info.is_alive = true;
+  victim_info.is_dormant = false;
+  victim_info.pos = {420.0f, 0.0f, 128.0f};
+  victim_info.hp = 700.0f;
+  victim_info.max_hp = 1000.0f;
+  victim_info.states = UnitState::Hexed;
+  const uint64_t victim_raw =
+      host.MockSpawnUnit(&victim_info, "npc_dota_hero_antimage",
+                         "C_DOTA_BaseNPC_Hero", false);
+
+  host.MockAddBuff(victim_raw, "modifier_sheepstick_debuff", 3.5f,
+                   kGameTime + 3.5f, 2, true, 0, 0);
+  host.Tick(1, 0.033f);
+
+  const CNPC victim(Handle{victim_raw});
+  CHECK(victim.Has<buffs::SheepstickHex>());
+  CHECK(victim.HasBuff<buffs::SheepstickHex>());
+  CHECK(victim.Has<sam141_detail::FakeSheepstickAbility>());
+  CHECK(victim.Get<buffs::SheepstickHex>().HasValue());
+  CHECK(victim.GetBuff<buffs::SheepstickHex>().HasValue());
+  CHECK_NEAR(victim.Remaining<buffs::SheepstickHex>().seconds, 3.5f, 1e-3f);
+  CHECK(victim.Stacks<buffs::SheepstickHex>() == 2);
+  CHECK(victim.BuffStacks(BuffId::Modifier_SheepstickDebuff) == 2);
+  CHECK(victim.States().Has(State::Hexed));
+  CHECK(!victim.States().Has(State::Stunned));
+
+  HeroInfo clean_info{};
+  clean_info.kind = EntityKind::Hero;
+  clean_info.team = Enum::TeamNum::Radiant;
+  clean_info.is_alive = true;
+  clean_info.is_dormant = false;
+  clean_info.pos = {0.0f, 0.0f, 128.0f};
+  clean_info.hp = 1000.0f;
+  clean_info.max_hp = 1000.0f;
+  const uint64_t clean_raw =
+      host.MockSpawnUnit(&clean_info, "npc_dota_hero_lina",
+                         "C_DOTA_BaseNPC_Hero", true);
+  host.Tick(1, 0.033f);
+
+  const CNPC clean(Handle{clean_raw});
+  CHECK(!clean.Has<buffs::SheepstickHex>());
+  CHECK(!clean.Get<buffs::SheepstickHex>().HasValue());
+  CHECK(!clean.Has<sam141_detail::FakeSheepstickAbility>());
+  CHECK(!clean.States().Has(State::Hexed));
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-141] PASSED\n");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Suite 34: engine interface resolver.
 //
 // Headless: no engine module is loaded in the test process, so the suite
@@ -13866,14 +14017,11 @@ bool RunSuite41(const HostBindings &host,
       CHECK(host.MockPopOrders(got, 4) == 0);
       CHECK(pend3.Size() == 0);
       dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
-      // Скоринг идёт на пуле: ждём готовности с дедлайном, а не
-      // фиксированные 12 тиков (на загруженной машине пул отстаёт).
-      const auto slot3_deadline =
-          std::chrono::steady_clock::now() + std::chrono::seconds(10);
-      for (int t = 500;
-           slot3.IsPending() && std::chrono::steady_clock::now() < slot3_deadline;
-           ++t)
-        host.Tick(t, 0.033f);
+      // collect_sender едет через фоновых воркеров пула: их пробуждение —
+      // нагрузка раннера, фаза держит только emit. Ждём щедро, выход ранний
+      // по IsPending — зелёный путь не дорожает, ассёрт прежний.
+      for (int t = 0; t < 120 && slot3.IsPending(); ++t)
+        host.Tick(500 + t, 0.033f);
       CHECK(slot3.IsReady());
       auto r3 = slot3.TakeResult();
       CHECK(r3.HasValue() && r3->IsOk() && r3->Value() == 240);
@@ -19680,8 +19828,7 @@ bool RunSuiteSam118(const HostBindings &host,
 
 // SAM-130 new-plugin scenarios: generated includes append below.
 
-// ==================== SAM-130: scenario DSL ports ====================
-// Five-plus existing MockWorld behaviors re-expressed through
+// ==================== SAM-130: scenario DSL ports =============// Five-plus existing MockWorld behaviors re-expressed through
 // dota::scenario::Scenario (Hero/At/Mana/Enemy/Run/Ticks/ExpectOrder).
 // Same setup values and same order verdicts as the sources; only the
 // imperative Mock* setup is replaced by the declarative scenario.
@@ -19840,6 +19987,542 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
   return true;
 }
 
+namespace {
+
+struct Sam128TagA {};
+struct Sam128TagB {};
+struct Sam128NotFormattable {
+  int x = 0;
+};
+enum class Sam128Color : int { Red = 2 };
+
+struct Sam128Counted {
+  static inline int alive = 0;
+  int v = 0;
+  Sam128Counted(int x = 0) noexcept : v(x) { ++alive; }
+  Sam128Counted(const Sam128Counted &o) noexcept : v(o.v) { ++alive; }
+  Sam128Counted(Sam128Counted &&o) noexcept : v(o.v) { ++alive; }
+  ~Sam128Counted() noexcept { --alive; }
+  Sam128Counted &operator=(const Sam128Counted &) noexcept = default;
+  Sam128Counted &operator=(Sam128Counted &&) noexcept = default;
+};
+
+// SAM-128 header smoke table (lives here, not in fn/*.hpp, to keep the
+// T1/all source budgets green): Handle literal semantics, SmallString
+// literal defaults, and the consteval checker truth table.
+static_assert(!std::is_same_v<fn::Handle<Sam128TagA>, fn::Handle<Sam128TagB>>);
+static_assert(!fn::Handle<Sam128TagA>{}.Valid());
+static_assert(fn::Handle<Sam128TagA>{3, 7}.Valid());
+static_assert(fn::Handle<Sam128TagA>{3, 7} == fn::Handle<Sam128TagA>{3, 7});
+static_assert(!(fn::Handle<Sam128TagA>{3, 7} == fn::Handle<Sam128TagA>{3, 8}));
+static_assert(std::is_trivially_copyable_v<fn::Handle<Sam128TagA>>);
+static_assert(fn::SmallString<5>{}.Empty());
+static_assert(fn::SmallString<5>{}.Size() == 0);
+static_assert(!fn::SmallString<5>{}.Truncated());
+static_assert(fn::SmallString<5>{}.MaxSize() == 4);
+static_assert(fn::SmallString<5>{} == fn::SmallString<5>{});
+static_assert(fn::detail_fmt::CountHoles("{} {}") == 2);
+static_assert(fn::detail_fmt::CountHoles("{{}} {}") == 1);
+static_assert(fn::detail_fmt::ValidSpecs("{:.2}"));
+static_assert(!fn::detail_fmt::ValidSpecs("{"));
+static_assert(!fn::detail_fmt::ValidSpecs("{.}"));
+static_assert(!fn::detail_fmt::ValidSpecs("{:}"));
+static_assert(fn::Formattable<fn::StrBuf<32>, float>);
+static_assert(fn::Formattable<fn::StrBuf<32>, bool>);
+static_assert(fn::Formattable<fn::StrBuf<32>, std::string_view>);
+
+} // namespace
+
+bool RunSuite128Sam128() {
+  std::printf("[Suite 128] SAM-128 F1 containers: SlotMap/Handle, "
+              "SmallString, Format, LruCache...\n");
+
+  // ---- in-TU negatives: unprintable types and cross-tag handles ----
+  static_assert(!fn::Formattable<fn::StrBuf<32>, Sam128NotFormattable>);
+  static_assert(fn::Formattable<fn::StrBuf<32>, dota::Distance>);
+  static_assert(fn::Formattable<fn::StrBuf<32>, int>);
+  static_assert(fn::Formattable<fn::SmallString<32>, dota::Health>);
+  static_assert(!fn::Formattable<int, int>);
+  // Cross-tag handles must not convert: Get/Erase take Handle<Tag> by value,
+  // so non-convertibility is exactly the call rejection (a requires-form
+  // probe hard-errors C2665 on MSVC instead of evaluating to false).
+  static_assert(
+      !std::is_convertible_v<fn::Handle<Sam128TagB>, fn::Handle<Sam128TagA>>);
+  static_assert(
+      !std::is_convertible_v<fn::Handle<Sam128TagA>, fn::Handle<Sam128TagB>>);
+
+  // ---- 1. SlotMap basics: insert/get/erase/stale/full/clear/tags ----
+  {
+    fn::SlotMap<int, 4, Sam128TagA> m;
+    CHECK(m.Empty() && m.Size() == 0 && m.Capacity() == 4 && !m.Full());
+    CHECK(!m.Contains(fn::Handle<Sam128TagA>{}));
+    CHECK(!m.Get(fn::Handle<Sam128TagA>{}).HasValue());
+    CHECK(!m.Erase(fn::Handle<Sam128TagA>{}));
+    auto h0 = m.Insert(10);
+    auto h1 = m.Insert(20);
+    auto h2 = m.Insert(30);
+    auto h3 = m.Insert(40);
+    CHECK(h0.HasValue() && h1.HasValue() && h2.HasValue() &&
+          h3.HasValue());
+    CHECK(m.Full() && m.Size() == 4);
+    CHECK(!m.Insert(50).HasValue()); // full: empty Option, no growth
+    CHECK(m.Get(*h0).HasValue() && *m.Get(*h0).Value() == 10);
+    CHECK(*m.Get(*h3).Value() == 40);
+    CHECK(m.Contains(*h2) && !m.Contains(fn::Handle<Sam128TagA>{}));
+    // Erase: handle goes stale, second erase is a no-op.
+    const auto dead = *h1;
+    CHECK(m.Erase(*h1));
+    CHECK(!m.Erase(*h1));
+    CHECK(!m.Get(*h1).HasValue() && !m.Contains(*h1));
+    CHECK(m.Size() == 3 && !m.Full());
+    // Reuse: the slot is recycled with a bumped generation; the erased
+    // handle stays stale.
+    auto h4 = m.Insert(50);
+    CHECK(h4.HasValue());
+    CHECK(h4.Value().index == h1.Value().index);
+    CHECK(h4.Value().gen != h1.Value().gen);
+    CHECK(!m.Get(dead).HasValue());
+    CHECK(*m.Get(*h4).Value() == 50);
+    // Iteration visits exactly the live values; Key() re-resolves.
+    {
+      int sum = 0;
+      size_t n = 0;
+      for (auto it = m.begin(); it != m.end(); ++it) {
+        sum += *it;
+        auto g = m.Get(it.Key());
+        CHECK(g.HasValue() && *g.Value() == *it);
+        ++n;
+      }
+      CHECK(n == m.Size() && sum == 10 + 30 + 40 + 50);
+    }
+    // Non-trivial values: destructors run on Erase/Clear.
+    {
+      fn::SlotMap<Sam128Counted, 4, Sam128TagA> cm;
+      const int base = Sam128Counted::alive;
+      auto c0 = cm.Insert(Sam128Counted{1});
+      auto c1 = cm.Insert(Sam128Counted{2});
+      CHECK(c0.HasValue() && c1.HasValue());
+      CHECK(Sam128Counted::alive == base + 2);
+      CHECK(cm.Erase(*c0));
+      CHECK(Sam128Counted::alive == base + 1);
+      cm.Clear();
+      CHECK(Sam128Counted::alive == base && cm.Empty());
+      CHECK(!cm.Get(*c1).HasValue()); // Clear invalidates every handle
+    }
+    m.Clear();
+    CHECK(m.Empty() && m.Size() == 0);
+    CHECK(!m.Get(*h0).HasValue() && !m.Get(*h4).HasValue());
+    // A reused-after-Clear slot still invalidates pre-Clear handles.
+    auto h5 = m.Insert(60);
+    CHECK(h5.HasValue() && *m.Get(*h5).Value() == 60);
+    CHECK(!m.Contains(*h0));
+  }
+
+  // ---- 2. SlotMap property test: random ops against a reference model ----
+  {
+    constexpr uint32_t N = 8;
+    fn::SlotMap<int, N, Sam128TagA> m;
+    struct Cell {
+      uint32_t gen = 0;
+      int val = 0;
+      bool live = false;
+    };
+    Cell model[N]{};
+    size_t model_live = 0;
+    std::vector<fn::Handle<Sam128TagA>> dead;
+    fn::Pcg32 rng(128u, 1u);
+    auto bump = [](uint32_t g) {
+      return ++g == 0 ? 1u : g;
+    };
+    for (int step = 0; step < 3000; ++step) {
+      const uint32_t op = rng.NextU32() % 3;
+      if (op == 0) { // insert
+        const int v = static_cast<int>(rng.NextU32() % 1000);
+        auto h = m.Insert(v);
+        if (model_live == N) {
+          CHECK(!h.HasValue());
+        } else {
+          CHECK(h.HasValue());
+          const uint32_t i = h.Value().index;
+          CHECK(i < N && !model[i].live && model[i].gen == h.Value().gen);
+          model[i].live = true;
+          model[i].val = v;
+          ++model_live;
+        }
+      } else if (op == 1) { // erase a random slot by its modeled handle
+        const uint32_t i = rng.NextU32() % N;
+        const fn::Handle<Sam128TagA> h{i, model[i].gen};
+        CHECK(m.Erase(h) == model[i].live);
+        if (model[i].live) {
+          model[i].live = false;
+          model[i].gen = bump(model[i].gen);
+          --model_live;
+          dead.push_back(h);
+        }
+      } else { // get a random slot by its modeled handle
+        const uint32_t i = rng.NextU32() % N;
+        const fn::Handle<Sam128TagA> h{i, model[i].gen};
+        auto g = m.Get(h);
+        CHECK(g.HasValue() == model[i].live);
+        if (model[i].live)
+          CHECK(*g.Value() == model[i].val);
+      }
+      CHECK(m.Size() == model_live);
+      for (auto d : dead)
+        CHECK(!m.Get(d).HasValue()); // erased handles never come back
+    }
+    // Final full comparison through iteration.
+    {
+      size_t n = 0;
+      for (auto it = m.begin(); it != m.end(); ++it) {
+        const uint32_t i = it.Key().index;
+        CHECK(i < N && model[i].live && model[i].val == *it);
+        CHECK(model[i].gen == it.Key().gen);
+        ++n;
+      }
+      CHECK(n == model_live);
+    }
+  }
+
+  // ---- 3. Format: checked placeholders into StrBuf and SmallString ----
+  {
+    auto s = fn::Format<64>("{}+{}={}", 1, 2, 3);
+    CHECK(s.View() == "1+2=3");
+    auto f = fn::Format<64>("pi={:.1} b={}", 3.14159f, true);
+    CHECK(f.View() == "pi=3.1 b=true");
+    auto e = fn::Format<32>("{{}} {}", "x");
+    CHECK(e.View() == "{} x");
+    auto c = fn::Format<32>("c={}", Sam128Color::Red);
+    CHECK(c.View() == "c=2");
+    // Units print with suffixes (same spellings as the _u/_s/_hp literals).
+    auto u = fn::Format<64>("d={} t={} hp={}", dota::Distance{900.0f},
+                            dota::Duration{1.5f}, dota::Health{850});
+    CHECK(u.View() == "d=900.0u t=1.50s hp=850hp");
+    auto w = fn::Format<96>("m={} dmg={} pct={} g={} sp={} a={} st={}",
+                            dota::Mana{250.0f}, dota::Damage{100.0f},
+                            dota::Percent{75.0f}, dota::Gold{500},
+                            dota::Speed{300.0f}, dota::AngleDeg{90.0f},
+                            dota::Stacks{3});
+    CHECK(w.View() ==
+          "m=250mp dmg=100dmg pct=75.0% g=500gold sp=300u/s a=90.0deg st=3x");
+    auto p = fn::Format<32>("d={:.2}", dota::Distance{12.345f});
+    CHECK(p.View() == "d=12.35u"); // '{:.N}' overrides the default precision
+    // SmallString sink: FormatTo appends with checking, overflow truncates.
+    fn::SmallString<32> ss;
+    fn::FormatTo(ss, "{} {}", 7, 8);
+    CHECK(ss.View() == "7 8");
+    ss.Format(" hp={}", dota::Health{100});
+    CHECK(ss.View() == "7 8 hp=100hp");
+    fn::SmallString<6> tiny;
+    tiny.Format("hello {}", "world");
+    CHECK(tiny.Truncated() && tiny.View() == "hello");
+    fn::StrBuf<8> so;
+    fn::FormatTo(so, "{}", "123456789");
+    CHECK(so.Truncated());
+  }
+
+  // ---- 4. SmallString: stack storage, truncation flag, no allocations ----
+  {
+    fn::SmallString<8> s;
+    CHECK(s.Empty() && s.Size() == 0 && s.MaxSize() == 7 && !s.Truncated());
+    s.Append("abcd");
+    CHECK(s.View() == "abcd" && !s.Truncated());
+    s.Append("efg"); // exact fit: 7 usable bytes, still no truncation
+    CHECK(s.View() == "abcdefg" && !s.Truncated());
+    s.Append("h");
+    CHECK(s.View() == "abcdefg" && s.Truncated());
+    CHECK(std::string_view(s.CStr()) == "abcdefg"); // stays NUL-terminated
+    s.Clear();
+    CHECK(s.Empty() && !s.Truncated() && s.View().empty());
+    fn::SmallString<32> big;
+    big << "hp=" << 850 << " " << true << " " << 1.5f;
+    CHECK(big.View() == "hp=850 true 1.50");
+    fn::SmallString<8> t("hi");
+    CHECK(t == "hi" && t == std::string_view("hi"));
+    t.Append(t.View()); // self-append overlaps: memmove path
+    CHECK(t.View() == "hihi");
+    fn::SmallString<32> u;
+    u.AppendUInt(4294967295u);
+    u.Append(" ");
+    u.AppendInt(-1234567890123ll);
+    CHECK(u.View() == "4294967295 -1234567890123");
+  }
+
+  // ---- 5. LruCache basics: order, eviction, update, const Get ----
+  {
+    fn::LruCache<int, int, 3> c;
+    CHECK(c.Empty() && c.Size() == 0 && c.Capacity() == 3 && !c.Full());
+    CHECK(!c.Get(1).HasValue() && !c.Contains(1) && !c.Remove(1));
+    CHECK(!c.Newest().HasValue() && !c.Oldest().HasValue());
+    CHECK(!c.Put(1, 10) && !c.Put(2, 20) && !c.Put(3, 30));
+    CHECK(c.Full() && c.Size() == 3);
+    {
+      auto g = c.Get(1); // promotes 1 to most-recent
+      CHECK(g.HasValue() && *g.Value() == 10);
+    }
+    {
+      std::vector<int> keys;
+      for (auto it = c.begin(); it != c.end(); ++it)
+        keys.push_back(it.Key());
+      CHECK(keys == std::vector<int>({1, 3, 2})); // MRU -> LRU
+    }
+    CHECK(*c.Newest().Value() == 1 && *c.Oldest().Value() == 2);
+    CHECK(c.Put(4, 40)); // evicts LRU key 2
+    CHECK(!c.Contains(2) && c.Size() == 3);
+    CHECK(!c.Put(1, 11)); // update: no eviction
+    CHECK(*c.Get(1).Value() == 11);
+    {
+      std::vector<int> keys;
+      for (auto it = c.begin(); it != c.end(); ++it)
+        keys.push_back(it.Key());
+      CHECK(keys == std::vector<int>({1, 4, 3}));
+    }
+    CHECK(c.Remove(4) && !c.Remove(4));
+    CHECK(c.Size() == 2 && !c.Contains(4));
+    // Const access promotes too (mutable recency links).
+    const auto &cc = c;
+    CHECK(*cc.Get(3).Value() == 30);
+    {
+      std::vector<int> keys;
+      for (auto it = cc.begin(); it != cc.end(); ++it)
+        keys.push_back(it.Key());
+      CHECK(keys == std::vector<int>({3, 1}));
+    }
+    c.Clear();
+    CHECK(c.Empty() && !c.Newest().HasValue());
+    CHECK(!c.Put(9, 90) && *c.Get(9).Value() == 90);
+  }
+
+  // ---- 6. LruCache property test: random ops against a naive model ----
+  {
+    constexpr size_t N = 8;
+    fn::LruCache<int, int, N> c;
+    std::list<std::pair<int, int>> order; // front = most-recent
+    std::unordered_map<int, std::list<std::pair<int, int>>::iterator> pos;
+    fn::Pcg32 rng(129u, 2u);
+    auto promote = [&](int key) {
+      auto it = pos.find(key);
+      if (it != pos.end())
+        order.splice(order.begin(), order, it->second);
+    };
+    for (int step = 0; step < 3000; ++step) {
+      const uint32_t op = rng.NextU32() % 3;
+      const int key = static_cast<int>(rng.NextU32() % 16);
+      if (op == 0) { // put
+        const int val = static_cast<int>(rng.NextU32() % 1000);
+        const bool known = pos.find(key) != pos.end();
+        const bool full = order.size() == N;
+        CHECK(c.Put(key, val) == (!known && full));
+        if (known) {
+          pos[key]->second = val;
+          promote(key);
+        } else {
+          if (full) {
+            pos.erase(order.back().first);
+            order.pop_back();
+          }
+          order.emplace_front(key, val);
+          pos[key] = order.begin();
+        }
+      } else if (op == 1) { // get
+        const bool known = pos.find(key) != pos.end();
+        auto g = c.Get(key);
+        CHECK(g.HasValue() == known);
+        if (known) {
+          CHECK(*g.Value() == pos[key]->second);
+          promote(key);
+        }
+      } else { // remove
+        const bool known = pos.find(key) != pos.end();
+        CHECK(c.Remove(key) == known);
+        if (known) {
+          order.erase(pos[key]);
+          pos.erase(key);
+        }
+      }
+      CHECK(c.Size() == order.size());
+      CHECK(c.Size() == pos.size());
+      // Full order comparison, MRU -> LRU.
+      auto it = c.begin();
+      for (const auto &kv : order) {
+        CHECK(!(it == c.end()));
+        CHECK(it.Key() == kv.first && *it == kv.second);
+        CHECK(c.Contains(kv.first));
+        ++it;
+      }
+      CHECK(it == c.end());
+    }
+  }
+
+  // ---- 7. LruCache destroys evicted non-trivial values ----
+  {
+    Sam128Counted::alive = 0;
+    {
+      fn::LruCache<int, Sam128Counted, 2> c;
+      CHECK(!c.Put(1, Sam128Counted{1}));
+      CHECK(!c.Put(2, Sam128Counted{2}));
+      CHECK(Sam128Counted::alive == 2);
+      CHECK(c.Put(3, Sam128Counted{3})); // evicts key 1
+      CHECK(Sam128Counted::alive == 2);
+      CHECK(!c.Contains(1) && c.Contains(3));
+      CHECK(!c.Put(2, Sam128Counted{22})); // update of a known key: no eviction
+      CHECK(Sam128Counted::alive == 2);
+      CHECK(c.Get(2).Value()->v == 22);
+    }
+    CHECK(Sam128Counted::alive == 0); // Clear-on-destroy runs every dtor
+  }
+
+  std::printf("[Suite 128] PASSED\n");
+  return true;
+}
+
+// SAM-127 round 2: Fentanyl_SDK_Test_Inspector_* — MockWorld schema-set
+// enumeration with names/types/values + plugin Config bridge read/write.
+struct InspectorTestConfig {
+  bool enabled = true;
+  int32_t period = 2;
+  float radius = 1200.0f;
+};
+
+bool RunSuite127Sam127(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api) {
+  bool ok = true;
+  auto fail = [&](const char *what, const char *detail) {
+    std::printf("[Fentanyl_SDK_Test_Inspector] FAIL %s %s\n", what, detail);
+    ok = false;
+  };
+  host.MockReset();
+  dota::HeroInfo hi{};
+  hi.kind = dota::EntityKind::Hero;
+  hi.team = dota::Enum::TeamNum::Radiant;
+  hi.is_alive = true;
+  const uint64_t hero_raw = host.MockSpawnUnit(
+      &hi, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", true);
+  if (hero_raw == 0) {
+    fail("spawn", "null hero");
+    return false;
+  }
+  const dota::Handle hero{hero_raw};
+  const int32_t hp = 850, level = 6;
+  const float mana = 600.0f;
+  host.MockSetSchemaField(hero_raw, dota::Hash("m_iHealth"), &hp, sizeof(hp));
+  host.MockSetSchemaField(hero_raw, dota::Hash("m_flMana"), &mana, sizeof(mana));
+  host.MockSetSchemaField(hero_raw, dota::Hash("m_iLevel"), &level,
+                          sizeof(level));
+  host.MockDefineSchemaFieldMeta(hero_raw, dota::Hash("m_iHealth"), "m_iHealth",
+                                 "int32");
+  host.MockDefineSchemaFieldMeta(hero_raw, dota::Hash("m_flMana"), "m_flMana",
+                                 "float");
+  host.MockDefineSchemaFieldMeta(hero_raw, dota::Hash("m_iLevel"), "m_iLevel",
+                                 "int32");
+  struct Expect {
+    const char *name;
+    const char *type;
+    const void *bytes;
+    size_t size;
+  };
+  const Expect exp[] = {{"m_iHealth", "int32", &hp, sizeof(hp)},
+                        {"m_flMana", "float", &mana, sizeof(mana)},
+                        {"m_iLevel", "int32", &level, sizeof(level)}};
+  if (api->Inspector_GetEntityFieldCount(hero) != 3)
+    fail("schema-set-count", "");
+  bool seen[3] = {};
+  for (size_t i = 0; i < 3; ++i) {
+    dota::InspectorFieldInfo fi{};
+    if (!api->Inspector_GetEntityFieldAt(hero, i, &fi)) {
+      fail("field-at", "");
+      continue;
+    }
+    bool matched = false;
+    for (int e = 0; e < 3; ++e) {
+      if (std::strcmp(fi.name, exp[e].name) == 0) {
+        matched = true;
+        seen[e] = true;
+        if (std::strcmp(fi.type, exp[e].type) != 0)
+          fail("field-type", fi.name);
+        if (!fi.has_value || fi.value_size != exp[e].size ||
+            std::memcmp(fi.value, exp[e].bytes, exp[e].size) != 0)
+          fail("field-value", fi.name);
+      }
+    }
+    if (!matched)
+      fail("field-name", fi.name);
+  }
+  for (int e = 0; e < 3; ++e)
+    if (!seen[e])
+      fail("field-missing", exp[e].name);
+  dota::InspectorClassInfo eci{};
+  if (!api->Inspector_GetEntityClass(hero, &eci))
+    fail("entity-class", "");
+  else {
+    if (std::strcmp(eci.class_name, "C_DOTA_BaseNPC_Hero") != 0)
+      fail("class-name", eci.class_name);
+    if (eci.field_count != 3)
+      fail("class-field-count", "");
+  }
+  dota::ActionInfo ai{};
+  const uint64_t ab_raw =
+      host.MockAddAction(hero_raw, &ai, "lina_laguna_blade", 0, 0);
+  host.MockSetSpecialValue(ab_raw, dota::Hash("damage"), 450.0f);
+  host.MockSetSpecialValue(ab_raw, dota::Hash("radius"), 300.0f);
+  if (api->Data_EvalAbilitySpecial(dota::Handle{ab_raw}, dota::Hash("damage"),
+                                   1) != 450.0f)
+    fail("special-damage", "");
+  if (api->Data_EvalAbilitySpecial(dota::Handle{ab_raw}, dota::Hash("radius"),
+                                   1) != 300.0f)
+    fail("special-radius", "");
+  InspectorTestConfig cfg{};
+  api->Inspector_RegisterPlugin("test_inspector_plugin", &cfg);
+  const dota::Hash32 ph = dota::Hash("test_inspector_plugin");
+  dota::InspectorFieldDesc fd{};
+  auto reg1 = [&](const char *n, dota::InspectorFieldKind k, uint8_t sz,
+                  uint32_t off) {
+    std::memset(&fd, 0, sizeof(fd));
+    std::strncpy(fd.name, n, sizeof(fd.name) - 1);
+    fd.kind = k;
+    fd.size = sz;
+    fd.offset = off;
+    api->Inspector_RegisterPluginField(ph, &fd);
+  };
+  reg1("enabled", dota::InspectorFieldKind::Bool, 1,
+       (uint32_t)offsetof(InspectorTestConfig, enabled));
+  reg1("period", dota::InspectorFieldKind::Int, 4,
+       (uint32_t)offsetof(InspectorTestConfig, period));
+  reg1("radius", dota::InspectorFieldKind::Float, 4,
+       (uint32_t)offsetof(InspectorTestConfig, radius));
+  if (api->Inspector_GetPluginCount() == 0)
+    fail("plugin-count", "");
+  bool found = false;
+  for (size_t i = 0; i < api->Inspector_GetPluginCount(); ++i) {
+    dota::InspectorPluginInfo pi{};
+    if (api->Inspector_GetPluginAt(i, &pi) &&
+        std::strcmp(pi.name, "test_inspector_plugin") == 0) {
+      found = true;
+      if (pi.field_count != 3)
+        fail("plugin-field-count", "");
+      if (pi.hash != ph)
+        fail("plugin-hash", "");
+    }
+  }
+  if (!found)
+    fail("plugin-found", "");
+  int32_t pv = 0;
+  if (!api->Inspector_ReadPluginField(ph, dota::Hash("period"), &pv, 4) ||
+      pv != 2)
+    fail("bridge-read", "");
+  const int32_t w = 7;
+  if (!api->Inspector_WritePluginField(ph, dota::Hash("period"), &w, 4) ||
+      cfg.period != 7)
+    fail("bridge-write", "");
+  host.Tick(2, 1.0f / 30.0f);
+  if (cfg.period != 7)
+    fail("bridge-tick", "");
+  api->Inspector_UnregisterPlugin(ph);
+  if (ok)
+    std::printf("[Fentanyl_SDK_Test_Inspector] PASS\n");
+  return ok;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -19942,6 +20625,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite32(host, api);
   ok = ok && RunSuite33(host, api);
   ok = ok && RunSuiteSam140(host, api);
+  ok = ok && RunSuiteSam141(host, api);
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);
@@ -19982,6 +20666,8 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite134Sam134(host, api);
   ok = ok && RunSuite120Sam120();
   ok = ok && RunSuite130ScenarioPorts(host);
+  ok = ok && RunSuite128Sam128();
+  ok = ok && RunSuite127Sam127(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

@@ -146,7 +146,23 @@ enum class OrderError : uint8_t {
                   // host/src/detail/umbrella_phase3.inl)
   WrongPhase,     // SubmitGated outside TickPhase::Orders (emitted never)
   BudgetExhausted, // Humanizer tick budget spent (OrdersCanBeCastedThisTick)
+  EmptyOption,    // an empty fn::Option was awaited inside a Result<_, OrderError> coroutine
+  Internal,       // coroutine frame allocation failure and other SDK-internal failures
 };
+}  // namespace dota::orders
+
+namespace fn {
+template <> struct ErrorTraits<::dota::orders::OrderError> {
+  static constexpr ::dota::orders::OrderError EmptyOption() noexcept {
+    return ::dota::orders::OrderError::EmptyOption;
+  }
+  static constexpr ::dota::orders::OrderError OutOfMemory() noexcept {
+    return ::dota::orders::OrderError::Internal;
+  }
+};
+}  // namespace fn
+
+namespace dota::orders {
 
 struct OrderReceipt {
   OrderTag tag{};
@@ -486,7 +502,8 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 
   // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
   // consume the first braced element (MSVC C2440).
-  constexpr SubmitSender(const OrderBuilder &b, uint32_t ttl) noexcept
+  constexpr SubmitSender(const OrderBuilder &b,
+                         uint32_t ttl = detail::kDefaultOrderTtlMs) noexcept
       : builder(b), ttl_ms(ttl) {}
 
   template <typename Rcvr> struct Op {

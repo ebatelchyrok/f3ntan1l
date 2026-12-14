@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/cast_types.hpp"
+#include "dota/buff_types.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/schema_arrays.gen.hpp"
@@ -15,6 +16,8 @@
 #include "fn/option.hpp"
 #include "fn/result.hpp"
 #include "fn/vec.hpp"
+
+#include <type_traits>
 
 // Backward-compat alias (AGENTS.md): nx:: is fn:: under another name.
 // Defined here — the common root of all dota/ headers using nx:: — so the
@@ -739,6 +742,19 @@ public:
   inline CNPC GetParent() const noexcept;
 };
 
+// SAM-141: shared base for every generated buff (codegen_v4.md §3.2).
+// Replaces the repeated `using CModifier::CModifier` in buffs.gen.hpp.
+// Adds no members: buffs stay 8-byte trivially copyable value types.
+template <typename Derived> struct BuffOf : CModifier {
+  using CModifier::CModifier;
+};
+
+namespace buff_of_detail {
+struct Probe : BuffOf<Probe> {};
+} // namespace buff_of_detail
+static_assert(sizeof(buff_of_detail::Probe) == 8);
+static_assert(std::is_trivially_copyable_v<buff_of_detail::Probe>);
+
 namespace detail {
 // Runtime fallback for tooltip descriptions when the generated loc token
 // table has no entry (e.g. newer VPK than codegen): resolves
@@ -1455,7 +1471,7 @@ public:
 // Field order mirrors server/CUnitOrders.hpp: opaque unit list, move
 // destination, issuer/sequence, order type, target/ability indices, flags.
 // Layout is verified by static_assert below and by the regen-time blob
-// surface check (tools/gen_domain_sdk.py BLOB_SURFACE_FIELDS).
+// surface check (the frozen blob_surface generator, BLOB_SURFACE_FIELDS).
 struct QueuedOrder {
   uint8_t units_blob[24]{};          // m_nUnits (opaque engine unit list)
   Vec3 target_pos{};                 // m_vPosition
@@ -1755,22 +1771,63 @@ public:
   Duration BuffRemaining(BuffId id) const noexcept {
     return GetBuff(id).Remaining();
   }
-  Stacks BuffStacks(BuffId id) const noexcept {
+  ::dota::Stacks BuffStacks(BuffId id) const noexcept {
     return GetBuff(id).GetStacks();
   }
 
-  template <typename BuffT> bool HasBuff() const noexcept {
-    return HasModifierById(static_cast<Hash32>(BuffT::kId));
+  // SAM-141 typed buff queries (codegen_v4.md §3.2). The Buff concept keeps
+  // misuse a compile error naming dota::Buff (e.g. Remaining<int>).
+  template <Buff B> bool HasBuff() const noexcept {
+    return HasModifierById(static_cast<Hash32>(B::kId));
   }
-  template <typename BuffT> bool Has() const noexcept {
-    return HasBuff<BuffT>();
+  template <Buff B> bool Has() const noexcept { return HasBuff<B>(); }
+  // Has<A> for an ability/item A with kApplies (task K6): any of its effects
+  // present on this unit. No new ABI: one HasModifierById per applied buff.
+  template <AbilityWithApplies A> bool Has() const noexcept {
+    for (BuffId id : A::kApplies) {
+      if (HasModifierById(static_cast<Hash32>(id)))
+        return true;
+    }
+    return false;
   }
 
-  template <typename BuffT> nx::Option<BuffT> GetBuff() const noexcept {
-    CModifier m = GetModifierById(static_cast<Hash32>(BuffT::kId));
+  template <Buff B> nx::Option<B> GetBuff() const noexcept {
+    CModifier m = GetModifierById(static_cast<Hash32>(B::kId));
     if (!m)
       return {};
-    return BuffT(m.Id());
+    return B(m.Id());
+  }
+  template <Buff B> nx::Option<B> Get() const noexcept { return GetBuff<B>(); }
+  template <Buff B> Duration Remaining() const noexcept {
+    return GetBuff(B::kId).Remaining();
+  }
+  template <Buff B> ::dota::Stacks Stacks() const noexcept {
+    return GetBuff(B::kId).GetStacks();
+  }
+  // Unit states from the existing NPC_HasState verbs, not by enumerating
+  // modifiers. Sleep/Fear/Taunt/Break have no ModifierState counterpart and
+  // are never set here; AttackImmune/DebuffImmune are not K4 states.
+  StateSet States() const noexcept {
+    StateSet out{};
+    if (HasState(Enum::ModifierState::Stunned))
+      out |= State::Stunned;
+    if (HasState(Enum::ModifierState::Hexed))
+      out |= State::Hexed;
+    if (HasState(Enum::ModifierState::Rooted))
+      out |= State::Rooted;
+    if (HasState(Enum::ModifierState::Silenced))
+      out |= State::Silenced;
+    if (HasState(Enum::ModifierState::Muted))
+      out |= State::Muted;
+    if (HasState(Enum::ModifierState::Disarmed))
+      out |= State::Disarmed;
+    if (HasState(Enum::ModifierState::Invisible))
+      out |= State::Invisible;
+    if (HasState(Enum::ModifierState::Invulnerable))
+      out |= State::Invulnerable;
+    if (HasState(Enum::ModifierState::MagicImmune))
+      out |= State::MagicImmune;
+    return out;
   }
 
   template <typename ItemT>

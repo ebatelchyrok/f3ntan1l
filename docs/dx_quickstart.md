@@ -100,7 +100,7 @@ for (auto e : dx::Enemies(me, radius_.Get())) ...
 ## 7. Если патч сломал скрипт
 
 1. `just dump` (с живой Dota) → `just regen` → `just verify`.
-2. Не правишь `generated/*.gen.hpp` руками — правишь `tools/gen_domain_sdk.py` или сообщаешь мейнтейнеру.
+2. Не правишь `generated/*.gen.hpp` руками — правишь вход генератора (`tools/codegen-cue`, `tools/codegen-rs`) и запускаешь `just gen`, либо сообщаешь мейнтейнеру; старые «замороженные» заголовки перегенерации не имеют.
 3. `special_key_diff.txt`, `schema-check`, `patterns-check` подскажут, что переименовали.
 
 Живой чек-лист: `just test` (headless) + 2 минуты в демо-режиме Dota с `easy_script`.

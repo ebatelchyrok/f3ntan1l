@@ -1,0 +1,122 @@
+# SAM-99: длинный fuzz-прогон по расписанию (libFuzzer/AFL++ харнессы).
+#
+# windows-fuzz-long : just fuzz-long (оба standalone-драйвера, корпус из
+#                     реальных .obj, ~50 мин).
+# ubuntu-fuzz-long  : настоящий libFuzzer под clang для протобуф-вью (30 мин,
+#                     ASan) + kv-фаззер GameIR с FUZZ_KV_ITERS=200000.
+# Падения: libFuzzer складывает crash-артефакты в рабочую папку, шаг
+# upload-crashers забирает их только при failure. Найденный крашер — в
+# регрессии (см. tests/fuzz/README.md).
+
+name: fuzz-nightly
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: fuzz-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BUCK2_VERSION: 2026-09-15
+  BUCK2_SHA256: 1f0619b85de33eb27a60382a38f70e73e8233b2efb6bc93e9d2fc39840a34
+  SCCACHE_VERSION: 0.21.0
+  SCCACHE_SHA256: 1a2b981e6870ce500784a2e69c8eca32e642a34
+  JUST_VERSION: 1.58.0
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  windows-fuzz-long:
+    name: fuzz long (windows, msvc)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+
+      - uses: actions/setup-python@a26af69be951a5cd44a4e62926ccb9dc5d6764 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: ./.github/actions/setup-buck2
+        with:
+          version: ${{ env.BUCK2_VERSION }}
+          expected-sha256: ${{ env.BUCK2_SHA256 }}
+
+      - uses: ./.github/actions/setup-sccache
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+          expected-sha256: ${{ env.SCCACHE_SHA256 }}
+
+      - name: Restore sccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: sccache-${{ env.BUCK2_VERSION }}-${{ github.sha }}
+          restore-keys: sccache-${{ env.BUCK2_VERSION }}-
+
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+
+      - name: Toolchain
+        shell: pwsh
+        run: |
+          . ./tools/dev.ps1
+          Start-SccacheServer
+          buck2 --version
+
+      - name: Fuzz long run
+        run: just fuzz-long
+
+      - name: sccache stats
+        if: ${{ !cancelled() }}
+        run: sccache --show-stats
+
+  ubuntu-fuzz-long:
+    name: fuzz long (ubuntu, libFuzzer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: tools/codegen-rs
+
+      - name: Fuzz protobuf views (libFuzzer, long)
+        run: |
+          clang++ -std=c++17 -fsanitize=fuzzer,address -fno-omit-frame-pointer \
+            -I sdk/include tests/fuzz/fuzz_proto_view.cpp -o /tmp/fuzz_proto_view
+          /tmp/fuzz_proto_view -max_total_time=1800 -seed=1 -print_final_stats=1
+
+      - name: Fuzz GameIR kv parser (long)
+        env:
+          FUZZ_KV_ITERS: '200000'
+        run: just codegen-rs-test
+
+      - name: Upload crashers
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzz-nightly-crashers-${{ github.sha }}
+          path: |
+            crash-*
+            leak-*
+            timeout-*
+            oom-*
+          if-no-files-found: warn
+          retention-days: 14

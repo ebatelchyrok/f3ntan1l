@@ -81,6 +81,11 @@ struct ProjectileTrackState {
   uint64_t generation_seq = 1;
 };
 
+struct MockFieldMeta {
+  std::string name;
+  std::string type;
+};
+
 struct MockWorldState {
   std::mutex mtx;
   bool enabled = false;
@@ -108,6 +113,12 @@ struct MockWorldState {
   std::unordered_map<uint64_t,
                      std::unordered_map<dota::Hash32, std::vector<uint8_t>>>
       schema_fields;
+  // SAM-127 round 2: field name/type metadata for the inspector (hashes
+  // from MockSetSchemaField are not reversible); filled by
+  // MockDefineSchemaFieldMeta, merged on enumeration.
+  std::unordered_map<uint64_t,
+                     std::unordered_map<dota::Hash32, MockFieldMeta>>
+      schema_field_meta;
 
   std::vector<dota::TreeInfoAbi> trees;
   std::vector<dota::RuneInfoAbi> runes;
@@ -153,6 +164,8 @@ uint64_t MockAddAction(uint64_t owner_raw, const dota::ActionInfo *info,
 void MockSetSpecialValue(uint64_t action_raw, uint32_t key_hash, float value);
 void MockSetSchemaField(uint64_t target_raw, uint32_t field_hash,
                         const void *bytes, size_t size);
+void MockDefineSchemaFieldMeta(uint64_t target_raw, uint32_t field_hash,
+                                    const char *name, const char *type);
 uint64_t MockAddBuff(uint64_t parent_raw, const char *buff_name, float duration,
                      float die_time, int32_t stacks, bool is_debuff,
                      uint64_t caster_raw, uint64_t ability_raw);
@@ -173,6 +186,20 @@ void MockSetConVarFloat(uint32_t cvar_hash, float val);
 size_t MockPopOrders(dota::OrderEvent *out_orders, size_t max_count);
 void MockUpdateUnit(uint64_t handle_raw, const dota::HeroInfo *info);
 void MockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
+
+// --- SAM-123 [R11]: replay-рекордер (реализация — host/src/replay_host.cpp).
+// Игровой поток дёшево сериализует чанк и кладёт в очередь; пишет на диск
+// фоновый поток Recorder. max_bytes=0 — лимит по умолчанию (256 МБ).
+bool ReplayStartRecording(const std::string &path, const std::string &plugin,
+                          uint64_t max_bytes);
+void ReplayStopRecording();
+bool ReplayIsRecording();
+uint32_t ReplayTicksWritten();
+std::string ReplayLastError();
+std::string ReplayActivePlugin();
+std::string ReplayActivePath();
+void ReplayOnTickEnd(uint32_t tick_no); // хук конца FentanylTick
+void ReplayNoteOrder(const dota::OrderEvent &order); // хук Order_Submit
 bool CancelJobsByOwner(uint64_t owner_token) noexcept;
 // Quota/ownership primitives shared with the COFF controlled loader.
 // CoffEnvironment is fully defined via coff_env.hpp (included above).
@@ -755,6 +782,9 @@ FENTANYL_HOST_API void FentanylMockSetSchemaField(uint64_t target_raw,
                                                   uint32_t field_hash,
                                                   const void *bytes,
                                                   size_t size);
+FENTANYL_HOST_API void FentanylMockDefineSchemaFieldMeta(
+    uint64_t target_raw, uint32_t field_hash, const char *name,
+    const char *type);
 FENTANYL_HOST_API uint64_t FentanylMockAddBuff(
     uint64_t parent_raw, const char *buff_name, float duration, float die_time,
     int32_t stacks, bool is_debuff, uint64_t caster_raw, uint64_t ability_raw);
@@ -785,5 +815,14 @@ FENTANYL_HOST_API void FentanylMockUpdateUnit(uint64_t handle_raw,
                                               const dota::HeroInfo *info);
 FENTANYL_HOST_API void
 FentanylMockSetActionCooldown(uint64_t action_raw, float cd_rem, float cd_max);
+
+// --- SAM-123 [R11]: хостовые экспорты управления записью replay ---
+FENTANYL_HOST_API bool FentanylReplayStart(const char *path_utf8,
+                                          const char *plugin_name,
+                                          uint64_t max_bytes);
+FENTANYL_HOST_API void FentanylReplayStop();
+FENTANYL_HOST_API bool FentanylReplayIsRecording();
+FENTANYL_HOST_API uint32_t FentanylReplayTicksWritten();
+FENTANYL_HOST_API size_t FentanylReplayLastError(char *out, size_t cap);
 
 } // extern "C"

@@ -4,6 +4,8 @@
 #include "dota/types.hpp"
 #include "dota/units.hpp"
 
+#include "fn/error_traits.hpp"
+
 #include <cstdint>
 
 namespace dota {
@@ -55,7 +57,20 @@ enum class CastError : uint8_t {
   InvalidTarget,
   Immune,
   Blocked,
+  EmptyOption, // an empty fn::Option was awaited inside a Result<_, CastError> coroutine
+  Internal,    // coroutine frame allocation failure and other SDK-internal failures
 };
+
+} // namespace dota
+
+namespace fn {
+template <> struct ErrorTraits<::dota::CastError> {
+  static constexpr ::dota::CastError EmptyOption() noexcept { return ::dota::CastError::EmptyOption; }
+  static constexpr ::dota::CastError OutOfMemory() noexcept { return ::dota::CastError::Internal; }
+};
+} // namespace fn
+
+namespace dota {
 
 constexpr CastError ToCastError(CastFail fail) noexcept {
   switch (fail) {

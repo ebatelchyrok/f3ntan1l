@@ -119,7 +119,7 @@ struct BestByCtx {
         BestCandidate local{};
         for (size_t i = beg; i < end; ++i) {
             const float s = static_cast<float>(self->score_fn(self->items[i]));
-            if (!(s == s)) continue; // Skip NaNs deterministically
+            if (!(s == s)) continue;
             if (!local.valid || s > local.score || (s == local.score && i < local.index)) {
                 local.valid = true;
                 local.index = i;
@@ -389,12 +389,7 @@ inline auto join(FnA&& a, FnB&& b) noexcept {
 
     CtxT ctx{a, b};
     auto* api = ::dota::detail::g_Api;
-    // SAM-57: Jobs_Join2 — две ветви уходят двумя Spawn, ожидание — Join2
-    // с helping (ожидающий воркер ворует чужую работу). Low-level эквивалент:
-    // Jobs_Spawn(descA) + Jobs_Spawn(descB) + Jobs_Join2(ha, hb).
     if (api && api->Jobs_Spawn && api->Jobs_Join2) {
-        // Join-ветви — обычный Default: join не тик-критичен и не должен
-        // конкурировать с Critical-полосой (полоса задаётся явно, не дефолтом).
         dota::JobsTaskDesc da{};
         da.fn = +[](void* p) { CtxT::Run(p, 0u); };
         da.ctx = &ctx;
@@ -407,7 +402,6 @@ inline auto join(FnA&& a, FnB&& b) noexcept {
         if (ha != 0 && hb != 0) {
             api->Jobs_Join2(ha, hb);
         } else {
-            // Пул недоступен: честный инлайн вместо потерянных ветвей.
             if (ha == 0)
                 CtxT::Run(&ctx, 0u);
             if (hb == 0)
@@ -434,18 +428,12 @@ inline auto join(FnA&& a, FnB&& b) noexcept {
     }
 }
 
-// Алиас исторического имени: Join(a, b) == join(a, b).
 template <typename FnA, typename FnB>
 requires (std::invocable<FnA&> && std::invocable<FnB&>)
 inline auto Join(FnA&& a, FnB&& b) noexcept {
     return join(std::forward<FnA>(a), std::forward<FnB>(b));
 }
 
-// ==================== Rayon-lite: par_for / par_map / par_reduce /
-// par_find / par_any ====================
-// Thin deterministic aliases over ForIndex/MapReduce. Ordered, min-index
-// stable, sequential fallback when the host pool is unavailable. No heap,
-// no new ABI: output buffers are caller-provided spans.
 
 template <typename BodyFn>
 requires std::invocable<BodyFn&, size_t>
@@ -536,10 +524,6 @@ struct ParFindCtx {
 
 } // namespace detail
 
-// Deterministic first-match search: returns the minimum index whose element
-// satisfies pred, or {} when nothing matches. Each batch scans ascending
-// and keeps its local minimum; the combine pass takes the global minimum,
-// so the result is independent of thread scheduling and batch count.
 template <typename T, typename PredFn>
 requires std::invocable<PredFn&, const T&>
 inline Option<size_t> par_find(std::span<const T> items, PredFn&& pred_fn,
@@ -574,8 +558,6 @@ inline Option<size_t> par_find(std::span<const T> items, PredFn&& pred_fn,
     return {};
 }
 
-// Deterministic existence check over par_find: the same result regardless
-// of scheduling (no early exit across batches, so worst case is a full scan).
 template <typename T, typename PredFn>
 requires std::invocable<PredFn&, const T&>
 inline bool par_any(std::span<const T> items, PredFn&& pred_fn,
@@ -583,15 +565,7 @@ inline bool par_any(std::span<const T> items, PredFn&& pred_fn,
     return par_find(items, std::forward<PredFn>(pred_fn), min_batch).HasValue();
 }
 
-// ==================== par_sort / par_partition / par_minmax / par_count_if ===
-// Deterministic parallel algorithms over spans. Same comparison/visit order
-// as the sequential counterparts for any batching: equal elements keep input
-// order (stable), ties resolve to the smaller index. Fall back to sequential
-// when the host pool is unavailable. No heap; scratch buffers are caller-side.
 
-// Parallel stable sort: run-sorting and every merge pass fan out over
-// disjoint ranges; the comparison sequence is fixed, so any worker schedule
-// (or the sequential fallback) yields the identical permutation.
 template <typename T, typename Cmp = ::fn::Less>
 requires std::invocable<Cmp&, const T&, const T&>
 inline void par_sort(std::span<T> items, Cmp cmp = Cmp{},
@@ -627,9 +601,6 @@ inline void par_sort(std::span<T> items, Cmp cmp = Cmp{},
     }
 }
 
-// Stable partition into a caller buffer: matching elements first (input
-// order kept on both sides). Returns the boundary. Two passes with per-batch
-// counts + prefix sums, so the output is schedule-independent.
 template <typename T, typename PredFn>
 requires std::invocable<PredFn&, const T&>
 inline size_t par_partition(std::span<const T> in, std::span<T> out,
@@ -683,7 +654,6 @@ inline size_t par_partition(std::span<const T> in, std::span<T> out,
     CountCtx cctx{in.data(), m, chunk, counts, pred_fn};
     ::dota::detail::g_Api->Jobs_ParallelFor(
         static_cast<uint32_t>(batches), &CountCtx::Run, &cctx);
-    // Prefix sums over batch true-counts; batch sizes for the false side.
     size_t true_off[kMaxBatches]{};
     size_t acc = 0;
     for (size_t b = 0; b < batches; ++b) {
@@ -691,8 +661,6 @@ inline size_t par_partition(std::span<const T> in, std::span<T> out,
         acc += counts[b];
     }
     const size_t n_true = acc;
-    // Reuse counts[] as false-run write offsets: false items before batch b
-    // are (items before b) - (true items before b) = beg - true_off[b].
     for (size_t b = 0; b < batches; ++b) {
         const size_t beg = b * chunk;
         counts[b] = n_true + beg - true_off[b];
@@ -735,8 +703,6 @@ struct MinMaxIndex {
     size_t max_index = 0;
 };
 
-// Deterministic min+max in one pass: ties resolve to the smaller index,
-// so any schedule (or sequential fallback) returns the same pair.
 template <typename T, typename Cmp = ::fn::Less>
 requires std::invocable<Cmp&, const T&, const T&>
 inline Option<MinMaxIndex> par_minmax(std::span<const T> items, Cmp cmp = Cmp{},
@@ -818,9 +784,6 @@ inline size_t par_count_if(std::span<const T> items, PredFn&& pred_fn,
         [](size_t a, size_t b) noexcept { return a + b; }, min_batch);
 }
 
-// Honest name for float summation: same tree mechanics as par_reduce, but the
-// contract disclaims bit-stability across batchings/pool versions. Bit-exact
-// float sums must use par_reduce with an ordered (e.g. Kahan) reducer.
 inline float reduce_unordered_f32(std::span<const float> items, float init = 0.0f,
                                   size_t min_batch = kDefaultMinBatch) noexcept {
     return MapReduce(
