@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "kind": "snapshot-match",
+  "note": "SAM-157: каноническая сцена «полный матч» (план v3 R-05 шаг 1). Значения по умолчанию в tests/snapshot_match_scene.hpp обязаны совпадать с этим файлом один в один. Бенч читает файл через --config (по умолчанию этот путь); тест использует те же константы напрямую.",
+  "seed": 157,
+  "scene": {
+    "heroes": 10,
+    "illusions_per_hero": 3,
+    "lane_creeps": 240,
+    "neutrals": 20,
+    "towers": 8,
+    "couriers": 2,
+    "tracking_projectiles": 60,
+    "late_game": true
+  },
+  "mutate_per_tick": {
+    "drifting_hero_rows": 40,
+    "damaged_creep_rows": 24,
+    "hp_damage": 50.0,
+    "drift_xy": [16.0, -16.0]
+  },
+  "chunk_sizes": [4096, 8192, 16384],
+  "chunk_table_ref_bytes": 8,
+  "expected": {
+    "rows": 310,
+    "bytes_per_row": 37,
+    "bytes_columns": 11470,
+    "grid_cells": 900,
+    "bytes_grid": 4840,
+    "bytes_total": 16310,
+    "changed_cells_tick_b": 64,
+    "total_cells": 2170
+  },
+  "format_for_gateway": "bench/snapshot_current.json (schema 1, kind snapshot-measure) — вход шлюза производительности В0-8"
+}

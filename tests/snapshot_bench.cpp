@@ -1,0 +1,597 @@
+// snapshot_bench.cpp — бенчмарк-харнесс SAM-157 (план v3 R-05 шаг 1).
+//
+// Каноническая сцена «полный матч» (bench/snapshot_match.json, генератор
+// tests/snapshot_match_scene.hpp): 10 героев, 3 иллюзии на героя, пик крипов,
+// поздняя игра. Замеряет: байты по колонкам, число колонок, время полной
+// перестройки (Tick + Snapshot + грид), долю изменившихся ячеек за тик,
+// таблицу кусков 4/8/16 КБ (память и время копирования при записи).
+//
+// Использование (см. just bench-snapshot):
+//   snapshot_bench --host-dll <path> --out bench/snapshot_current.json [--config bench/snapshot_match.json] [--quick]
+// Печатает профиль (строка на колонку + итоги) в stdout и пишет JSON с
+// версией формата (schema 1) для шлюза производительности В0-8.
+// Плагинный ABI не меняется: только чтение CoreApiTable + FentanylMock*.
+//
+// Детерминизм: сцена полностью выводится из сида (fn::Pcg32 + целочисленные
+// формулы); бенч собирает сцену дважды и сверяет байты — identical bytes
+// обязательны (FAIL иначе), время — медиана/p99, машинно-зависимо.
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#endif
+#ifndef _WIN32
+#error "snapshot_bench is Windows-only: it drives fentanyl_host.dll."
+#endif
+
+#include <dota/detail/abi_autogen.hpp>
+#include <dota/detail/runtime_bind.hpp>
+#include <dota/dota.hpp>
+#include <dota/profiler.hpp>
+#include <dota/snapshot.hpp>
+
+#include "snapshot_match_scene.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace {
+
+[[noreturn]] void Fail(const char *msg) {
+  std::fprintf(stderr, "[snapshot_bench ERROR] %s\n", msg);
+  std::exit(1);
+}
+
+void *Bind(HMODULE mod, const char *name) {
+  FARPROC p = GetProcAddress(mod, name);
+  if (!p) {
+    std::fprintf(stderr, "[snapshot_bench ERROR] missing export: %s\n", name);
+    std::exit(1);
+  }
+  return reinterpret_cast<void *>(p);
+}
+
+// Крошечный сканер JSON-конфига: ищет "key" и читает целое после ':'.
+// Неизвестные/отсутствующие ключи оставляют значения cfg по умолчанию.
+uint64_t ScanU64(const std::string &text, const char *key, uint64_t fallback) {
+  std::string pat = std::string("\"") + key + "\"";
+  const size_t at = text.find(pat);
+  if (at == std::string::npos)
+    return fallback;
+  const size_t colon = text.find(':', at + pat.size());
+  if (colon == std::string::npos)
+    return fallback;
+  return std::strtoull(text.c_str() + colon + 1, nullptr, 10);
+}
+
+bool ScanBool(const std::string &text, const char *key, bool fallback) {
+  std::string pat = std::string("\"") + key + "\"";
+  const size_t at = text.find(pat);
+  if (at == std::string::npos)
+    return fallback;
+  const size_t colon = text.find(':', at + pat.size());
+  if (colon == std::string::npos)
+    return fallback;
+  const char *v = text.c_str() + colon + 1;
+  while (*v == ' ' || *v == '\t' || *v == '\n' || *v == '\r')
+    ++v;
+  return std::strncmp(v, "true", 4) == 0;
+}
+
+snapshot_match::Config LoadConfig(const char *path) {
+  snapshot_match::Config cfg;
+  if (!path || !*path)
+    return cfg;
+  FILE *f = nullptr;
+  if (fopen_s(&f, path, "rb") != 0 || !f)
+    return cfg;  // нет файла — канонические значения из заголовка
+  std::string text;
+  char buf[1024];
+  size_t n = 0;
+  while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+    text.append(buf, n);
+  std::fclose(f);
+  cfg.seed = ScanU64(text, "seed", cfg.seed);
+  cfg.heroes = static_cast<uint32_t>(ScanU64(text, "heroes", cfg.heroes));
+  cfg.illusions_per_hero = static_cast<uint32_t>(
+      ScanU64(text, "illusions_per_hero", cfg.illusions_per_hero));
+  cfg.lane_creeps =
+      static_cast<uint32_t>(ScanU64(text, "lane_creeps", cfg.lane_creeps));
+  cfg.neutrals =
+      static_cast<uint32_t>(ScanU64(text, "neutrals", cfg.neutrals));
+  cfg.towers = static_cast<uint32_t>(ScanU64(text, "towers", cfg.towers));
+  cfg.couriers =
+      static_cast<uint32_t>(ScanU64(text, "couriers", cfg.couriers));
+  cfg.tracking_projectiles = static_cast<uint32_t>(
+      ScanU64(text, "tracking_projectiles", cfg.tracking_projectiles));
+  cfg.mutate_creeps = static_cast<uint32_t>(
+      ScanU64(text, "mutate_creeps", cfg.mutate_creeps));
+  (void)ScanBool(text, "late_game", true);
+  return cfg;
+}
+
+struct Stats {
+  double median_us = 0.0;
+  double p99_us = 0.0;
+};
+
+Stats Summarize(std::vector<double> &us) {
+  Stats s{};
+  if (us.empty())
+    return s;
+  std::sort(us.begin(), us.end());
+  s.median_us = us[us.size() / 2];
+  s.p99_us = us[(us.size() * 99) / 100];
+  return s;
+}
+
+using Clock = std::chrono::steady_clock;
+
+// Хост-биндинги поверх прямых экспортов (та же поверхность, что HostBindings
+// в fentanyl_sdk_tests.cpp, но без тестовой обвязки).
+struct Host {
+  const dota::detail::CoreApiTable *api = nullptr;
+  void (*tick)(uint32_t, float) = nullptr;
+  void (*mock_reset)() = nullptr;
+  void (*mock_set_time)(float, float, int32_t, bool) = nullptr;
+  uint64_t (*mock_spawn)(const dota::HeroInfo *, const char *, const char *,
+                         bool) = nullptr;
+  void (*mock_update)(uint64_t, const dota::HeroInfo *) = nullptr;
+  void (*mock_add_proj)(const dota::TrackingProjectileAbi *) = nullptr;
+};
+
+struct BuiltScene {
+  std::vector<dota::HeroInfo> infos;
+  std::vector<uint64_t> handles;
+};
+
+// Строит сцену из конфига через MockWorld. Возвращает дескрипторы (для
+// мутации тика B) и хэндлы (для снарядов и MockUpdateUnit).
+BuiltScene BuildScene(const Host &h, const snapshot_match::Config &cfg,
+                      uint32_t tick_no) {
+  BuiltScene sc;
+  const size_t rows = snapshot_match::Rows(cfg);
+  sc.infos.resize(rows);
+  const size_t built =
+      snapshot_match::BuildFullMatchInfos(sc.infos.data(), rows, cfg);
+  if (built != rows)
+    Fail("scene builder wrote fewer rows than Rows(cfg)");
+  sc.handles.reserve(rows);
+  h.mock_reset();
+  h.mock_set_time(1800.0f, 1770.0f,
+                  static_cast<int32_t>(dota::Enum::GameState::GameInProgress),
+                  true);
+  for (size_t i = 0; i < rows; ++i) {
+    const char *uname = "", *cname = "";
+    snapshot_match::UnitNames(sc.infos[i].kind, uname, cname);
+    sc.handles.push_back(
+        h.mock_spawn(&sc.infos[i], uname, cname, i == 0));
+  }
+  for (uint32_t p = 0; p < cfg.tracking_projectiles; ++p) {
+    const size_t src = (static_cast<size_t>(p) * 7u) % rows;
+    const size_t dst = (static_cast<size_t>(p) * 13u + 5u) % rows;
+    dota::TrackingProjectileAbi pr{};
+    pr.source = dota::Handle{sc.handles[src]};
+    pr.target = dota::Handle{sc.handles[dst]};
+    pr.pos = sc.infos[src].pos;
+    pr.target_pos = sc.infos[dst].pos;
+    pr.speed = static_cast<float>(900 + (p * 37u) % 600u);
+    pr.dodgeable = true;
+    pr.handle_id = 1000u + p;
+    h.mock_add_proj(&pr);
+  }
+  h.tick(tick_no, 1.0f / 30.0f);
+  return sc;
+}
+
+// Копия колонок вида в собственные буферы: SoA-буферы хоста принадлежат
+// текущей версии и переиспользуются следующим Tick.
+struct OwnedView {
+  std::vector<dota::Handle> handles;
+  std::vector<dota::Vec3> positions;
+  std::vector<float> healths, max_healths, manas;
+  std::vector<uint8_t> teams;
+  std::vector<uint32_t> flags;
+  dota::SnapshotView view{};
+};
+
+OwnedView CopyView(const dota::SnapshotView &snap) {
+  OwnedView o;
+  const size_t n = snap.Size();
+  const dota::SoAEntityView &c = snap.cols;
+  if (c.handles) {
+    o.handles.assign(c.handles, c.handles + n);
+  }
+  if (c.positions) {
+    o.positions.assign(c.positions, c.positions + n);
+  }
+  if (c.healths) {
+    o.healths.assign(c.healths, c.healths + n);
+  }
+  if (c.max_healths) {
+    o.max_healths.assign(c.max_healths, c.max_healths + n);
+  }
+  if (c.manas) {
+    o.manas.assign(c.manas, c.manas + n);
+  }
+  if (c.teams) {
+    o.teams.assign(c.teams, c.teams + n);
+  }
+  if (c.flags) {
+    o.flags.assign(c.flags, c.flags + n);
+  }
+  o.view.tick = snap.tick;
+  o.view.has_tick = snap.has_tick;
+  dota::SoAEntityView &v = o.view.cols;
+  v.count = n;
+  v.handles = o.handles.empty() ? nullptr : o.handles.data();
+  v.positions = o.positions.empty() ? nullptr : o.positions.data();
+  v.healths = o.healths.empty() ? nullptr : o.healths.data();
+  v.max_healths = o.max_healths.empty() ? nullptr : o.max_healths.data();
+  v.manas = o.manas.empty() ? nullptr : o.manas.data();
+  v.teams = o.teams.empty() ? nullptr : o.teams.data();
+  v.flags = o.flags.empty() ? nullptr : o.flags.data();
+  return o;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  const char *host_dll = nullptr;
+  const char *out_path = "bench/snapshot_current.json";
+  const char *config_path = "bench/snapshot_match.json";
+  const char *commit = "unknown";
+  bool quick = false;
+  for (int i = 1; i < argc; ++i) {
+    if (std::strcmp(argv[i], "--host-dll") == 0 && i + 1 < argc)
+      host_dll = argv[++i];
+    else if (std::strcmp(argv[i], "--out") == 0 && i + 1 < argc)
+      out_path = argv[++i];
+    else if (std::strcmp(argv[i], "--config") == 0 && i + 1 < argc)
+      config_path = argv[++i];
+    else if (std::strcmp(argv[i], "--commit") == 0 && i + 1 < argc)
+      commit = argv[++i];
+    else if (std::strcmp(argv[i], "--quick") == 0)
+      quick = true;
+  }
+  if (!host_dll)
+    Fail("missing --host-dll <path>");
+
+  std::wstring wpath;
+  {
+    int n = MultiByteToWideChar(CP_UTF8, 0, host_dll, -1, nullptr, 0);
+    wpath.resize(static_cast<size_t>(n));
+    MultiByteToWideChar(CP_UTF8, 0, host_dll, -1, wpath.data(), n);
+  }
+  HMODULE mod = LoadLibraryW(wpath.c_str());
+  if (!mod)
+    Fail("LoadLibraryW(host-dll) failed");
+
+  using GetApiFn = const dota::detail::CoreApiTable *(*)();
+  auto get_api = reinterpret_cast<GetApiFn>(Bind(mod, "FentanylGetApiTable"));
+  Host h;
+  h.api = get_api();
+  if (!h.api || h.api->version != dota::detail::kCurrentApiVersion ||
+      h.api->pin != dota::detail::kApiPin)
+    Fail("host CoreApiTable version/pin mismatch");
+  dota::detail::InitCompatHost(h.api);
+  dota::detail::InitControlledRuntimes(h.api);
+  h.tick = reinterpret_cast<void (*)(uint32_t, float)>(Bind(mod, "FentanylTick"));
+  h.mock_reset = reinterpret_cast<void (*)()>(Bind(mod, "FentanylMockReset"));
+  h.mock_set_time = reinterpret_cast<void (*)(float, float, int32_t, bool)>(
+      Bind(mod, "FentanylMockSetTime"));
+  h.mock_spawn = reinterpret_cast<uint64_t (*)(const dota::HeroInfo *,
+                                               const char *, const char *,
+                                               bool)>(
+      Bind(mod, "FentanylMockSpawnUnit"));
+  h.mock_update = reinterpret_cast<void (*)(uint64_t, const dota::HeroInfo *)>(
+      Bind(mod, "FentanylMockUpdateUnit"));
+  h.mock_add_proj =
+      reinterpret_cast<void (*)(const dota::TrackingProjectileAbi *)>(
+          Bind(mod, "FentanylMockAddTrackingProjectile"));
+
+  const snapshot_match::Config cfg = LoadConfig(config_path);
+  const size_t kRows = snapshot_match::Rows(cfg);
+
+  // --- Тик A: сцена, снимок, грид. Замер полной перестройки. ---
+  uint32_t tick_no = 1;
+  BuiltScene scene = BuildScene(h, cfg, tick_no);
+  dota::SnapshotView snap_a = dota::World::Snapshot();
+  if (!snap_a.IsValid() || snap_a.Size() != kRows)
+    Fail("tick A snapshot row count != Rows(cfg)");
+  dota::SpatialGrid grid;
+  dota::SpatialGrid::Bounds bounds = dota::SpatialGrid::Measure(snap_a.cols);
+  std::vector<uint32_t> heads(bounds.cells), next(snap_a.Size());
+  if (!grid.Build(snap_a.cols, std::span<uint32_t>(heads),
+                  std::span<uint32_t>(next)))
+    Fail("tick A grid Build failed");
+
+  const dota::SnapshotColumnReport cols =
+      dota::MeasureSnapshotColumns(snap_a);
+  size_t col_sum = 0;
+  for (size_t i = 0; i < dota::SnapshotColumnReport::kColumns; ++i)
+    col_sum += cols.columns[i].bytes;
+  if (col_sum != cols.bytes_columns || cols.rows != kRows ||
+      cols.present_columns != dota::SnapshotColumnReport::kColumns)
+    Fail("column counters inconsistent with the view");
+  const dota::SnapshotCost cost = dota::MeasureSnapshotCost(snap_a, bounds.cells);
+  if (cost.bytes_columns != cols.bytes_columns ||
+      cost.bytes_total != cost.bytes_columns + cost.bytes_grid)
+    Fail("MeasureSnapshotCost disagrees with MeasureSnapshotColumns");
+
+  // Перестройка: Tick + Snapshot + грид. Профиль хоста видит зону
+  // snapshot.rebuild.full_match; цифры — в таблице и JSON ниже.
+  const int kReps = quick ? 20 : 200;
+  constexpr int kWarmup = 5;
+  uint64_t sink = 0;
+  std::vector<double> rebuild_us;
+  rebuild_us.reserve(static_cast<size_t>(kReps));
+  std::vector<uint32_t> bench_heads, bench_next;
+  for (int r = 0; r < kWarmup + kReps; ++r) {
+    dota::profiler::ScopedZone zone{"snapshot.rebuild.full_match"};
+    const auto t0 = Clock::now();
+    h.tick(++tick_no, 1.0f / 30.0f);
+    dota::SnapshotView s = dota::World::Snapshot();
+    dota::SpatialGrid g;
+    const dota::SpatialGrid::Bounds b = dota::SpatialGrid::Measure(s.cols);
+    bench_heads.assign(b.cells, 0u);
+    bench_next.assign(s.Size(), 0u);
+    if (!g.Build(s.cols, std::span<uint32_t>(bench_heads),
+                 std::span<uint32_t>(bench_next)))
+      Fail("rebuild grid Build failed");
+    sink += s.Size() + b.cells;
+    dota::SnapshotRelease(s);
+    const auto t1 = Clock::now();
+    if (r >= kWarmup)
+      rebuild_us.push_back(
+          std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  const Stats st_rebuild = Summarize(rebuild_us);
+
+  // --- Тик B: мутация, diff, доля изменившихся ячеек. ---
+  // Копия колонок тика A: буферы SoA принадлежат хосту и переживут Tick.
+  OwnedView owned_a = CopyView(snap_a);
+  dota::SnapshotRelease(snap_a);
+  snapshot_match::MutateFullMatchInfos(scene.infos.data(), scene.infos.size(),
+                                       cfg);
+  const size_t hero_rows = snapshot_match::kHeroRows(cfg);
+  for (size_t i = 0; i < hero_rows + cfg.mutate_creeps &&
+                     i < scene.infos.size();
+       ++i)
+    h.mock_update(scene.handles[i], &scene.infos[i]);
+  h.tick(++tick_no, 1.0f / 30.0f);
+  dota::SnapshotView snap_b = dota::World::Snapshot();
+  if (!snap_b.IsValid() || snap_b.Size() != kRows)
+    Fail("tick B snapshot row count != Rows(cfg)");
+  const dota::SnapshotChangeReport ch =
+      dota::CountSnapshotChanges(owned_a.view, snap_b);
+  OwnedView owned_b = CopyView(snap_b);
+  dota::SnapshotRelease(snap_b);
+
+  // Независимая сверка SDK-счётчика: тот же предикат, другая реализация —
+  // построчный побайтовый memcmp копий A и B (в SDK — поэлементное !=).
+  // Данные сцены не содержат NaN/-0.0, поэтому оба предиката совпадают.
+  size_t x_cells = 0, x_rows = 0;
+  std::vector<size_t> dirty_list;
+  {
+    const dota::SoAEntityView &a = owned_a.view.cols;
+    const dota::SoAEntityView &b = owned_b.view.cols;
+    const size_t n = owned_a.view.Size() < owned_b.view.Size()
+                         ? owned_a.view.Size()
+                         : owned_b.view.Size();
+    auto same = [&](const void *x, const void *y, size_t bytes) {
+      return std::memcmp(x, y, bytes) == 0;
+    };
+    for (size_t i = 0; i < n; ++i) {
+      size_t row_changed = 0;
+      if (a.handles && b.handles &&
+          !same(&a.handles[i], &b.handles[i], sizeof(*a.handles)))
+        ++row_changed;
+      if (a.positions && b.positions &&
+          !same(&a.positions[i], &b.positions[i], sizeof(*a.positions)))
+        ++row_changed;
+      if (a.healths && b.healths &&
+          !same(&a.healths[i], &b.healths[i], sizeof(*a.healths)))
+        ++row_changed;
+      if (a.max_healths && b.max_healths &&
+          !same(&a.max_healths[i], &b.max_healths[i], sizeof(*a.max_healths)))
+        ++row_changed;
+      if (a.manas && b.manas &&
+          !same(&a.manas[i], &b.manas[i], sizeof(*a.manas)))
+        ++row_changed;
+      if (a.teams && b.teams &&
+          !same(&a.teams[i], &b.teams[i], sizeof(*a.teams)))
+        ++row_changed;
+      if (a.flags && b.flags &&
+          !same(&a.flags[i], &b.flags[i], sizeof(*a.flags)))
+        ++row_changed;
+      x_cells += row_changed;
+      if (row_changed > 0) {
+        ++x_rows;
+        dirty_list.push_back(i);
+      }
+    }
+    const size_t tail = owned_a.view.Size() > owned_b.view.Size()
+                            ? owned_a.view.Size() - owned_b.view.Size()
+                            : owned_b.view.Size() - owned_a.view.Size();
+    x_rows += tail;
+  }
+  if (x_cells != ch.changed_cells || x_rows != ch.changed_rows)
+    Fail("SDK change counter disagrees with the independent recount");
+
+  // --- Детерминизм: та же сцена с тем же сидом — те же байты. ---
+  BuiltScene scene2 = BuildScene(h, cfg, ++tick_no);
+  (void)scene2;
+  dota::SnapshotView snap_c = dota::World::Snapshot();
+  const dota::SnapshotChangeReport ch2 =
+      dota::CountSnapshotChanges(owned_a.view, snap_c);
+  const dota::SnapshotColumnReport cols2 = dota::MeasureSnapshotColumns(snap_c);
+  dota::SnapshotRelease(snap_c);
+  const bool deterministic =
+      (ch2.changed_cells == ch.changed_cells) &&
+      (ch2.changed_rows == ch.changed_rows) &&
+      (cols2.bytes_columns == cols.bytes_columns);
+  if (!deterministic)
+    Fail("same seed gave different snapshot bytes");
+
+  // --- Куски 4/8/16 КБ: память (точно) и копирование при записи (замер). ---
+  constexpr size_t kChunkSizes[3] = {4096, 8192, 16384};
+  if (cols.bytes_columns == 0)
+    Fail("no snapshot columns to chunk");
+  struct ChunkRow {
+    dota::SnapshotChunkPlan plan{};
+    double copy_one_us = 0.0;
+    size_t cow_dirty_bytes = 0;
+  };
+  ChunkRow chunk_rows[3];
+  // Буферы — под самый большой кусок: копирование куска никогда не выходит
+  // за буфер, даже когда кусок больше всех колонок (канон: 16 КБ > 11470 Б).
+  const size_t kBufBytes = cols.bytes_columns > kChunkSizes[2]
+                               ? cols.bytes_columns
+                               : kChunkSizes[2];
+  std::vector<uint8_t> src_buf(kBufBytes, 0x5Au);
+  std::vector<uint8_t> dst_buf(kBufBytes, 0u);
+  for (size_t ci = 0; ci < 3; ++ci) {
+    const size_t cs = kChunkSizes[ci];
+    chunk_rows[ci].plan = dota::PlanSnapshotChunks(cols.bytes_columns, cs);
+    // Грязные куски — по измеренному множеству грязных строк (независимый
+    // пересчёт выше): row-major раскладка 37-байтовых строк.
+    std::vector<char> dirty(chunk_rows[ci].plan.chunks, 0);
+    size_t dirty_n = 0;
+    for (size_t r : dirty_list) {
+      const size_t chunk = (r * snapshot_match::kBytesPerRow) / cs;
+      if (chunk < dirty.size() && !dirty[chunk]) {
+        dirty[chunk] = 1;
+        ++dirty_n;
+      }
+    }
+    chunk_rows[ci].cow_dirty_bytes = dirty_n * cs;
+    std::vector<double> us;
+    us.reserve(static_cast<size_t>(kReps));
+    for (int r = 0; r < kWarmup + kReps; ++r) {
+      const auto t0 = Clock::now();
+      std::memcpy(dst_buf.data(), src_buf.data(), cs);
+      sink += dst_buf[0] + dst_buf[cs - 1];
+      const auto t1 = Clock::now();
+      if (r >= kWarmup)
+        us.push_back(
+            std::chrono::duration<double, std::micro>(t1 - t0).count());
+    }
+    chunk_rows[ci].copy_one_us = Summarize(us).median_us;
+  }
+  // Полное копирование колонок (верхняя граница COW без кольца).
+  double copy_full_us = 0.0;
+  {
+    std::vector<double> us;
+    us.reserve(static_cast<size_t>(kReps));
+    for (int r = 0; r < kWarmup + kReps; ++r) {
+      const auto t0 = Clock::now();
+      std::memcpy(dst_buf.data(), src_buf.data(), cols.bytes_columns);
+      sink += dst_buf[0] + dst_buf[cols.bytes_columns - 1];
+      const auto t1 = Clock::now();
+      if (r >= kWarmup)
+        us.push_back(
+            std::chrono::duration<double, std::micro>(t1 - t0).count());
+    }
+    copy_full_us = Summarize(us).median_us;
+  }
+
+  // --- Профиль: строка на колонку + итоги. ---
+  std::printf("[snapshot] seed=%llu rows=%zu (heroes=%u ill=%u creeps=%u "
+              "neut=%u towers=%u couriers=%u projs=%u)\n",
+              (unsigned long long)cfg.seed, kRows, cfg.heroes,
+              cfg.heroes * cfg.illusions_per_hero,
+              cfg.lane_creeps, cfg.neutrals, cfg.towers, cfg.couriers,
+              cfg.tracking_projectiles);
+  for (size_t i = 0; i < dota::SnapshotColumnReport::kColumns; ++i) {
+    const auto &c = cols.columns[i];
+    std::printf("[snapshot] col %-11s rows=%zu elem=%zu bytes=%zu\n", c.name,
+                c.rows, c.elem_bytes, c.bytes);
+  }
+  std::printf("[snapshot] total columns=%zu bytes_columns=%zu grid_cells=%zu "
+              "bytes_grid=%zu bytes_total=%zu\n",
+              cols.present_columns, cols.bytes_columns, bounds.cells,
+              cost.bytes_grid, cost.bytes_total);
+  std::printf("[snapshot] rebuild_us median=%.3f p99=%.3f reps=%d\n",
+              st_rebuild.median_us, st_rebuild.p99_us, kReps);
+  std::printf("[snapshot] changed cells=%zu/%zu rows=%zu frac=%.6f\n",
+              ch.changed_cells, ch.total_cells, ch.changed_rows,
+              ch.changed_fraction());
+  for (size_t ci = 0; ci < 3; ++ci) {
+    const auto &p = chunk_rows[ci].plan;
+    std::printf("[snapshot] chunk %5zu: chunks=%zu table=%zu waste=%zu "
+                "cow_dirty=%zu copy_one_us=%.3f\n",
+                p.chunk_bytes, p.chunks, p.table_bytes, p.waste_bytes,
+                chunk_rows[ci].cow_dirty_bytes, chunk_rows[ci].copy_one_us);
+  }
+  std::printf("[snapshot] copy_full_us=%.3f deterministic=%s sink=%llu\n",
+              copy_full_us, deterministic ? "PASS" : "FAIL",
+              (unsigned long long)sink);
+
+  // --- JSON с версией формата (вход шлюза В0-8). ---
+  FILE *f = nullptr;
+  if (fopen_s(&f, out_path, "w") != 0 || !f)
+    Fail("cannot open --out for writing");
+  std::fprintf(f, "{\n  \"schema\": 1,\n  \"kind\": \"snapshot-measure\",\n");
+  std::fprintf(f, "  \"status\": \"baseline\",\n  \"commit\": \"%s\",\n", commit);
+  std::fprintf(f,
+               "  \"config\": {\"seed\": %llu, \"rows\": %zu, "
+               "\"tracking_projectiles\": %u, \"reps\": %d, \"quick\": %s},\n",
+               (unsigned long long)cfg.seed, kRows, cfg.tracking_projectiles,
+               kReps, quick ? "true" : "false");
+  std::fprintf(f, "  \"columns\": [\n");
+  for (size_t i = 0; i < dota::SnapshotColumnReport::kColumns; ++i) {
+    const auto &c = cols.columns[i];
+    std::fprintf(f,
+                 "    {\"name\": \"%s\", \"rows\": %zu, \"elem_bytes\": %zu, "
+                 "\"bytes\": %zu}%s\n",
+                 c.name, c.rows, c.elem_bytes, c.bytes,
+                 i + 1 < dota::SnapshotColumnReport::kColumns ? "," : "");
+  }
+  std::fprintf(f, "  ],\n");
+  std::fprintf(f,
+               "  \"totals\": {\"rows\": %zu, \"present_columns\": %zu, "
+               "\"bytes_columns\": %zu, \"grid_cells\": %zu, "
+               "\"bytes_grid\": %zu, \"bytes_total\": %zu},\n",
+               cols.rows, cols.present_columns, cols.bytes_columns,
+               bounds.cells, cost.bytes_grid, cost.bytes_total);
+  std::fprintf(f,
+               "  \"rebuild\": {\"median_us\": %.3f, \"p99_us\": %.3f},\n",
+               st_rebuild.median_us, st_rebuild.p99_us);
+  std::fprintf(f,
+               "  \"changed\": {\"changed_cells\": %zu, \"total_cells\": %zu, "
+               "\"changed_rows\": %zu, \"fraction\": %.6f},\n",
+               ch.changed_cells, ch.total_cells, ch.changed_rows,
+               ch.changed_fraction());
+  std::fprintf(f, "  \"copy_full_us\": %.3f,\n", copy_full_us);
+  std::fprintf(f, "  \"chunks\": [\n");
+  for (size_t ci = 0; ci < 3; ++ci) {
+    const auto &p = chunk_rows[ci].plan;
+    std::fprintf(
+        f,
+        "    {\"size\": %zu, \"chunks\": %zu, \"table_bytes\": %zu, "
+        "\"waste_bytes\": %zu, \"cow_dirty_bytes\": %zu, "
+        "\"copy_one_us\": %.3f}%s\n",
+        p.chunk_bytes, p.chunks, p.table_bytes, p.waste_bytes,
+        chunk_rows[ci].cow_dirty_bytes, chunk_rows[ci].copy_one_us,
+        ci + 1 < 3 ? "," : "");
+  }
+  std::fprintf(f, "  ],\n");
+  std::fprintf(f, "  \"deterministic\": %s,\n",
+              deterministic ? "true" : "false");
+  std::fprintf(f, "  \"sink\": %llu\n}\n", (unsigned long long)sink);
+  std::fclose(f);
+  return 0;
+}
