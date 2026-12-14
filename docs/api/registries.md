@@ -3,7 +3,7 @@
 ## `dota::registries::FindGlobal`
 
 ```cpp
-inline constexpr const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
+inline const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
 ```
 
 - **What:** TODO
@@ -14,7 +14,7 @@ inline constexpr const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
 ## `dota::registries::GlobalCount`
 
 ```cpp
-inline constexpr std::size_t GlobalCount() noexcept {
+inline std::size_t GlobalCount() noexcept {
 ```
 
 - **What:** TODO

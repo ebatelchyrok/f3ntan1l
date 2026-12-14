@@ -11,6 +11,17 @@ template <typename... Fs> Overload(Fs...) -> Overload<Fs...>;
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `fn::Overloaded`
+
+```cpp
+template <typename... Fs> Overloaded(Fs...) -> Overloaded<Fs...>;
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
 ## `fn::Match`
 
 ```cpp

@@ -1,0 +1,106 @@
+#pragma once
+
+// fn::EnumMap<E, T, N> and fn::EnumSet<E, N>: arrays/bitsets indexed by an
+// enum, no static_cast at the call site. N is the number of enumerators
+// (values must be 0..N-1); defaults to E::kCount when the enum declares it.
+
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
+
+#include "fn/crt.hpp"
+
+namespace fn {
+
+namespace detail {
+template <typename E> constexpr size_t EnumCountOf() noexcept {
+    if constexpr (requires { E::kCount; }) return static_cast<size_t>(E::kCount);
+    else return 0;
+}
+} // namespace detail
+
+template <typename E, typename T, size_t N = detail::EnumCountOf<E>()>
+class EnumMap {
+    static_assert(std::is_enum_v<E>, "fn::EnumMap requires an enum key");
+    static_assert(N > 0, "fn::EnumMap: give N explicitly or add E::kCount");
+    T v_[N]{};
+
+    static constexpr size_t Ix(E e) noexcept {
+        const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
+        FN_ASSERT(i < N, "fn::EnumMap index out of range");
+        return i;
+    }
+
+public:
+    constexpr EnumMap() noexcept = default;
+    constexpr T& operator[](E e) noexcept { return v_[Ix(e)]; }
+    constexpr const T& operator[](E e) const noexcept { return v_[Ix(e)]; }
+    static constexpr size_t size() noexcept { return N; }
+    constexpr T* begin() noexcept { return v_; }
+    constexpr T* end() noexcept { return v_ + N; }
+    constexpr const T* begin() const noexcept { return v_; }
+    constexpr const T* end() const noexcept { return v_ + N; }
+    constexpr void Fill(const T& x) noexcept { for (auto& e : v_) e = x; }
+};
+
+template <typename E, size_t N = detail::EnumCountOf<E>()>
+class EnumSet {
+    static_assert(std::is_enum_v<E>, "fn::EnumSet requires an enum key");
+    static_assert(N > 0 && N <= 64, "fn::EnumSet: N must be 1..64");
+    uint64_t bits_ = 0;
+
+    // What: bit mask of one enumerator.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
+    static constexpr uint64_t Bit(E e) noexcept {
+        const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
+        FN_ASSERT(i < N, "fn::EnumSet index out of range");
+        return uint64_t{1} << i;
+    }
+
+public:
+    constexpr EnumSet() noexcept = default;
+    // What: add an element.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
+    constexpr void Insert(E e) noexcept { bits_ |= Bit(e); }
+    // What: remove an element.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
+    constexpr void Erase(E e) noexcept { bits_ &= ~Bit(e); }
+    // What: membership test.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
+    constexpr bool Contains(E e) const noexcept { return (bits_ & Bit(e)) != 0; }
+    // What: number of set elements.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations, no locks.
+    // Thread: any thread, any tick phase.
+    constexpr size_t Count() const noexcept {
+        size_t c = 0;
+        for (uint64_t b = bits_; b; b &= b - 1) ++c;
+        return c;
+    }
+    // What: true when nothing is stored.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
+    constexpr bool Empty() const noexcept { return bits_ == 0; }
+    // What: remove all elements.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
+    constexpr void Clear() noexcept { bits_ = 0; }
+    // What: underlying bit mask.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations, no locks.
+    // Thread: any thread, any tick phase.
+    constexpr uint64_t Raw() const noexcept { return bits_; }
+    constexpr bool operator==(const EnumSet&) const noexcept = default;
+};
+
+} // namespace fn

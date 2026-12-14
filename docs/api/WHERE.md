@@ -6,8 +6,30 @@ pages with signatures: `docs/api/<header>.md`.
 
 | symbol | header | what |
 |---|---|---|
+| `dota::CInventory::Active` | `sdk/include/dota/core_objects.hpp` | Returns the items sitting in the six active inventory slots. |
 | `dota::CObject::ModuleScope` | `sdk/include/dota/entities.hpp` | returns the module scope of this object (client/server split for schema field access). |
 | `dota::Describe` | `sdk/include/dota/cast_types.hpp` | human-readable text for the error value (static string, never null). |
+| `dota::HeroOf::BaseAttackRange` | `sdk/include/dota/hero_base.hpp` | Static base attack range from the hero table (default 150 when no row). |
+| `dota::HeroOf::BaseMoveSpeed` | `sdk/include/dota/hero_base.hpp` | Static base move speed from the hero table (default 300 when no row). |
+| `dota::HeroOf::BaseVisionDay` | `sdk/include/dota/hero_base.hpp` | Static daytime vision radius from the hero table (default 1800 when no row). |
+| `dota::HeroOf::BaseVisionNight` | `sdk/include/dota/hero_base.hpp` | Static night vision radius from the hero table (default 800 when no row). |
+| `dota::HeroOf::Complexity` | `sdk/include/dota/hero_base.hpp` | Returns the hero complexity (0..3) from the static tables, 0 when unknown. |
+| `dota::HeroOf::Facet` | `sdk/include/dota/hero_base.hpp` | Returns the facet currently selected on the hero, empty when none. |
+| `dota::HeroOf::Facets` | `sdk/include/dota/hero_base.hpp` | Lists the facet ids of this hero from the static tables. |
+| `dota::HeroOf::FindHero` | `sdk/include/dota/hero_base.hpp` | Compile-time lookup of this hero's static HeroSpec row (null for units outside the roster). |
+| `dota::HeroOf::RoleLevel` | `sdk/include/dota/hero_base.hpp` | Returns the npc_heroes Rolelevels value for one role (0 when unknown). |
+| `dota::HeroOf::Roles` | `sdk/include/dota/hero_base.hpp` | Returns the hero roles as a typed flag set (HeroRole bits). |
+| `dota::HeroOf::Talent` | `sdk/include/dota/hero_base.hpp` | Typed check: is the talent type T (talents::X) learned on this hero. |
+| `dota::HeroOf::TalentAt` | `sdk/include/dota/hero_base.hpp` | Returns the talent learned at one level tier (10/15/20/25), empty when none or level is invalid. |
+| `dota::HeroOf::Talents` | `sdk/include/dota/hero_base.hpp` | Lists the eight talent ability ids of this hero from the static tables. |
+| `dota::ItemOf::AsItem` | `sdk/include/dota/item_base.hpp` | Views this typed item as the untyped CItem facade. |
+| `dota::ItemOf::Charges` | `sdk/include/dota/item_base.hpp` | Returns the current charges of this item instance. |
+| `dota::ItemOf::Components` | `sdk/include/dota/item_base.hpp` | Recipe components of the first recipe alternative of this item type. |
+| `dota::ItemOf::Cost` | `sdk/include/dota/item_base.hpp` | Gold shop cost of this item type (0 when the item is unknown). |
+| `dota::ItemOf::GetCost` | `sdk/include/dota/item_base.hpp` | Returns the gold cost of this item. |
+| `dota::ItemOf::InActiveSlot` | `sdk/include/dota/item_base.hpp` | True when the item sits in one of the six active slots. |
+| `dota::ItemOf::NeutralTierOf` | `sdk/include/dota/item_base.hpp` | Neutral-item tier of this item type (0 when not a neutral item). |
+| `dota::ItemOf::Slot` | `sdk/include/dota/item_base.hpp` | Returns the inventory slot index holding this item. |
 | `dota::RequireAbilityId` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless T is a typed AbilityId. |
 | `dota::RequireBuffId` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless T is a typed BuffId. |
 | `dota::RequireConfigField` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless T is a plugin config field. |
@@ -41,6 +63,29 @@ pages with signatures: `docs/api/<header>.md`.
 | `dota::abilities::RequireStuns` | `sdk/include/dota/ability_base.hpp` | fails compilation with a sentence when A has no stun. |
 | `dota::config::PutHeader` | `sdk/include/dota/config.hpp` | writes the blob header ParseBlob expects (magic, version, count). |
 | `dota::config::Writer::PutHeader` | `sdk/include/dota/config.hpp` | writes the blob header ParseBlob expects (magic, version, count). |
+| `dota::host_data::ComponentsOf` | `sdk/include/dota/data_host.hpp` | Returns the components of the first recipe alternative of an item. |
+| `dota::host_data::FacetsFor` | `sdk/include/dota/data_host.hpp` | Returns the selectable facets declared for a hero (name and hash only). |
+| `dota::host_data::FindAbility` | `sdk/include/dota/data_host.hpp` | Looks up the static ability spec row for an ability id (behavior, damage, costs). |
+| `dota::host_data::FindFacet` | `sdk/include/dota/data_host.hpp` | Finds one facet of a hero by FNV-1a name hash; null when absent. |
+| `dota::host_data::FindGlobal` | `sdk/include/dota/data_host.hpp` | Looks up an engine-global spec row by FNV-1a name hash (module, finder, size). |
+| `dota::host_data::FindHero` | `sdk/include/dota/data_host.hpp` | Looks up the static hero spec row for a hero id (base stats, attack shape, costs). |
+| `dota::host_data::FindItem` | `sdk/include/dota/data_host.hpp` | Looks up the static item spec row for an item id (cost, behavior, ranges). |
+| `dota::host_data::FindThreat` | `sdk/include/dota/data_host.hpp` | Looks up the static threat spec row for a buff id (counter mask, timing, delivery). |
+| `dota::host_data::GlobalCount` | `sdk/include/dota/data_host.hpp` | Returns the number of known engine-global spec rows. |
+| `dota::host_data::HasTalent` | `sdk/include/dota/data_host.hpp` | Tests whether a hero has the given talent ability (whether the talent id is in the hero's list). |
+| `dota::host_data::IsDisable` | `sdk/include/dota/data_host.hpp` | Tests whether an ability stuns or otherwise disables (a stun or other hard disable). |
+| `dota::host_data::IsNuke` | `sdk/include/dota/data_host.hpp` | Tests whether an ability deals damage and is classified as a nuke (flagged nuke or damage > 0). |
+| `dota::host_data::IsSave` | `sdk/include/dota/data_host.hpp` | Tests whether an ability heals, shields or restores mana (a save). |
+| `dota::host_data::ItemCastRange` | `sdk/include/dota/data_host.hpp` | Returns the static cast range of an item, 0 when the item is unknown. |
+| `dota::host_data::ItemCost` | `sdk/include/dota/data_host.hpp` | Returns the shop cost of an item in gold, 0 when unknown or the row is missing. |
+| `dota::host_data::ItemPushDistance` | `sdk/include/dota/data_host.hpp` | Returns how far an item pushes its target as a typed Distance, 0 when the row is missing. |
+| `dota::host_data::ItemSaveKinds` | `sdk/include/dota/data_host.hpp` | Returns the save kinds an item provides (None for ordinary items, None when unknown). |
+| `dota::host_data::LinkensPoppers` | `sdk/include/dota/data_host.hpp` | Returns the set of items that pop Linken's Sphere. |
+| `dota::host_data::NeutralTier` | `sdk/include/dota/data_host.hpp` | Returns the neutral-drop tier of an item, 0 for non-neutral drops. |
+| `dota::host_data::RecipesFor` | `sdk/include/dota/data_host.hpp` | Returns every recipe alternative that combines into an item. |
+| `dota::host_data::TalentsFor` | `sdk/include/dota/data_host.hpp` | Returns the level 10..25 talent abilities of a hero (may be empty). |
+| `dota::host_data::TetherBreakRange` | `sdk/include/dota/data_host.hpp` | Returns the range at which a tether buff breaks as a typed Distance, 0 when unknown. |
+| `dota::host_data::ThreatCounterMask` | `sdk/include/dota/data_host.hpp` | Returns which save kinds counter a threat (None when unknown). |
 | `dota::orders::Describe` | `sdk/include/dota/orders.hpp` | human-readable text for the error value (static string, never null). |
 | `fn::CountdownLatch::Count` | `sdk/include/fn/sync_send.hpp` | returns the current barrier counter (arrivals still missing). |
 | `fn::CountdownLatch::CountDown` | `sdk/include/fn/sync_send.hpp` | decrements the barrier; the last arrival wakes all waiters. |
@@ -49,6 +94,42 @@ pages with signatures: `docs/api/<header>.md`.
 | `fn::DefaultTimerHub` | `sdk/include/fn/timer_wheel.hpp` | process-wide timer hub shared by the wait senders. |
 | `fn::Describe` | `sdk/include/fn/scratch.hpp` | human-readable text for the error value (static string, never null). |
 | `fn::Describe` | `sdk/include/fn/str.hpp` | human-readable text for the error value (static string, never null). |
+| `fn::EnumSet::Bit` | `sdk/include/fn/enum_map.hpp` | bit mask of one enumerator. |
+| `fn::EnumSet::Clear` | `sdk/include/fn/enum_map.hpp` | remove all elements. |
+| `fn::EnumSet::Contains` | `sdk/include/fn/enum_map.hpp` | membership test. |
+| `fn::EnumSet::Count` | `sdk/include/fn/enum_map.hpp` | number of set elements. |
+| `fn::EnumSet::Empty` | `sdk/include/fn/enum_map.hpp` | true when nothing is stored. |
+| `fn::EnumSet::Erase` | `sdk/include/fn/enum_map.hpp` | remove an element. |
+| `fn::EnumSet::Insert` | `sdk/include/fn/enum_map.hpp` | add an element. |
+| `fn::EnumSet::Raw` | `sdk/include/fn/enum_map.hpp` | underlying bit mask. |
+| `fn::FixedString` | `sdk/include/fn/fixed_string.hpp` | deduction guide: N is the literal length without the terminator. |
+| `fn::FixedString::Fnv32` | `sdk/include/fn/fixed_string.hpp` | 32-bit FNV-1a of the string. |
+| `fn::FixedString::Fnv64` | `sdk/include/fn/fixed_string.hpp` | 64-bit FNV-1a of the string. |
+| `fn::FixedString::View` | `sdk/include/fn/fixed_string.hpp` | string_view over the characters. |
+| `fn::FixedString::c_str` | `sdk/include/fn/fixed_string.hpp` | NUL-terminated character pointer. |
+| `fn::FixedString::data` | `sdk/include/fn/fixed_string.hpp` | character pointer. |
+| `fn::FixedString::empty` | `sdk/include/fn/fixed_string.hpp` | true for zero length. |
+| `fn::FixedString::size` | `sdk/include/fn/fixed_string.hpp` | length without the terminator. |
+| `fn::FnRef` | `sdk/include/fn/fn_ref.hpp` | deduction guide for plain function pointers. |
+| `fn::Interner::Eq` | `sdk/include/fn/interner.hpp` | compare an interned span with a view. |
+| `fn::Interner::Find` | `sdk/include/fn/interner.hpp` | id of a string without inserting (0 when absent). |
+| `fn::Interner::Intern` | `sdk/include/fn/interner.hpp` | id for a string, inserting it on first sight. |
+| `fn::Interner::Name` | `sdk/include/fn/interner.hpp` | string for an id (empty when unknown). |
+| `fn::Interner::Rehash` | `sdk/include/fn/interner.hpp` | grow and rebuild the id table. |
+| `fn::Interner::Size` | `sdk/include/fn/interner.hpp` | number of stored elements. |
+| `fn::PriorityQueue::Clear` | `sdk/include/fn/priority_queue.hpp` | remove all elements. |
+| `fn::PriorityQueue::Pop` | `sdk/include/fn/priority_queue.hpp` | remove and return the greatest element. |
+| `fn::PriorityQueue::Push` | `sdk/include/fn/priority_queue.hpp` | insert an element. |
+| `fn::PriorityQueue::SiftDown` | `sdk/include/fn/priority_queue.hpp` | restore heap order downwards. |
+| `fn::PriorityQueue::SiftUp` | `sdk/include/fn/priority_queue.hpp` | restore heap order upwards. |
+| `fn::PriorityQueue::Size` | `sdk/include/fn/priority_queue.hpp` | number of stored elements. |
+| `fn::PriorityQueue::Top` | `sdk/include/fn/priority_queue.hpp` | greatest element (queue must be non-empty). |
+| `fn::Span2D::At` | `sdk/include/fn/span2d.hpp` | bounds-checked element pointer or null. |
+| `fn::Span2D::Contains` | `sdk/include/fn/span2d.hpp` | membership test. |
+| `fn::Span2D::Height` | `sdk/include/fn/span2d.hpp` | number of rows. |
+| `fn::Span2D::Row` | `sdk/include/fn/span2d.hpp` | pointer to the start of a row. |
+| `fn::Span2D::Sub` | `sdk/include/fn/span2d.hpp` | clamped sub-rectangle view sharing storage. |
+| `fn::Span2D::Width` | `sdk/include/fn/span2d.hpp` | number of columns. |
 | `fn::TimerHub::ArmPump` | `sdk/include/fn/timer_wheel.hpp` | marks the GameTick pump dispatch armed. |
 | `fn::TimerHub::Cancel` | `sdk/include/fn/timer_wheel.hpp` | unlinks a node from either scale. |
 | `fn::TimerHub::ClockRewound` | `sdk/include/fn/timer_wheel.hpp` | true when a fresh ns reading runs behind the forward-only ns wheel clock. |

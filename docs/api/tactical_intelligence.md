@@ -146,7 +146,7 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 ## `dota::prediction::ItemSaveKinds`
 
 ```cpp
-} namespace defense { constexpr Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
+} namespace defense { inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 ```
 
 - **What:** TODO
@@ -157,7 +157,7 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 ## `dota::prediction::ItemPushDistance`
 
 ```cpp
-constexpr Distance ItemPushDistance(ItemId id) noexcept {
+inline Distance ItemPushDistance(ItemId id) noexcept {
 ```
 
 - **What:** TODO
@@ -168,7 +168,7 @@ constexpr Distance ItemPushDistance(ItemId id) noexcept {
 ## `dota::prediction::TetherBreakRange`
 
 ```cpp
-constexpr Distance TetherBreakRange(BuffId tether_buff) noexcept {
+inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 ```
 
 - **What:** TODO
@@ -179,7 +179,7 @@ constexpr Distance TetherBreakRange(BuffId tether_buff) noexcept {
 ## `dota::prediction::WillTetherBreak`
 
 ```cpp
-constexpr bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
+inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
 ```
 
 - **What:** TODO
@@ -190,7 +190,7 @@ constexpr bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance cu
 ## `dota::prediction::ThreatCounterMask`
 
 ```cpp
-constexpr Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
+inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 ```
 
 - **What:** TODO
@@ -201,7 +201,7 @@ constexpr Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 ## `dota::prediction::SaveCounters`
 
 ```cpp
-constexpr bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
+inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 ```
 
 - **What:** TODO

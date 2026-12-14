@@ -121,6 +121,28 @@ template <typename ItemT> [[nodiscard]] fn::Option<ItemT> Get(bool include_backp
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::CInventory::Has`
+
+```cpp
+template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::CInventory::Active`
+
+```cpp
+[[nodiscard]] fn::SmallVec<CItem, 6> Active() const noexcept {
+```
+
+- **What:** What: Returns the items sitting in the six active inventory slots.
+- **Low-level:** Low-level: iterates slots 0..5 via the inventory schema reads.
+- **Cost:** Cost: no allocation (inline SmallVec of 6); up to six slot reads.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
 ## `dota::CInventory::TotalCharges`
 
 ```cpp

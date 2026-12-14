@@ -219,3 +219,69 @@ uint32_t Pending() const noexcept {
 - **Low-level:** Low-level: ticks.Pending() + nanos.Pending().
 - **Cost:** Cost: O(1).
 - **Thread:** Thread: game thread.
+
+## `fn::TimerHub::ClockRewound`
+
+```cpp
+bool ClockRewound(uint64_t now_ns) const noexcept {
+```
+
+- **What:** What: true when a fresh ns reading runs behind the forward-only ns wheel clock.
+- **Low-level:** Low-level: compares against nanos.Now().
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread.
+
+## `fn::TimerHub::Cancel`
+
+```cpp
+void Cancel(TimerNode* n) noexcept {
+```
+
+- **What:** What: unlinks a node from either scale.
+- **Low-level:** Low-level: ticks.Cancel plus nanos.Cancel (wheel_ disambiguates).
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread.
+
+## `fn::TimerHub::pump_armed`
+
+```cpp
+bool pump_armed() const noexcept { return pump_armed_; }
+```
+
+- **What:** What: reports whether the GameTick pump dispatch is armed.
+- **Low-level:** Low-level: reads pump_armed_.
+- **Cost:** Cost: O(1) field read.
+- **Thread:** Thread: game thread.
+
+## `fn::TimerHub::ArmPump`
+
+```cpp
+void ArmPump() noexcept { pump_armed_ = true; }
+```
+
+- **What:** What: marks the GameTick pump dispatch armed.
+- **Low-level:** Low-level: pump_armed_ = true.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread.
+
+## `fn::TimerHub::DisarmPump`
+
+```cpp
+void DisarmPump() noexcept { pump_armed_ = false; }
+```
+
+- **What:** What: marks the GameTick pump dispatch disarmed.
+- **Low-level:** Low-level: pump_armed_ = false.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread.
+
+## `fn::DefaultTimerHub`
+
+```cpp
+inline TimerHub& DefaultTimerHub() noexcept {
+```
+
+- **What:** What: process-wide timer hub shared by the wait senders.
+- **Low-level:** Low-level: function-local static; COFF-safe.
+- **Cost:** Cost: none per call after the first.
+- **Thread:** Process hub (function-local static, COFF-safe). Game-thread only. Thread: game thread only.

@@ -1,38 +1,5 @@
 # API: `sdk/include/dota/async.hpp`
 
-## `dota::WaitSeconds::Op::Start`
-
-```cpp
-void Start() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::WaitSeconds::Op::OnFire`
-
-```cpp
-static void OnFire(void* ctx) noexcept {
-```
-
-- **What:** What: timer-wheel callback: completes the parked op with success.
-- **Low-level:** Low-level: TimerWheel::FireDue invokes fire_(ctx); completes the receiver.
-- **Cost:** Cost: no allocation; one receiver completion, no locks.
-- **Thread:** Thread: game thread; fired from the GameTick pump dispatch.
-
-## `dota::WaitSeconds::Op::DispatchLegacy`
-
-```cpp
-static void DispatchLegacy(void* ctx) noexcept {
-```
-
-- **What:** What: legacy per-tick poll fallback when the wheel rejects the node.
-- **Low-level:** Low-level: GameTick().Enqueue re-arms until the deadline passes.
-- **Cost:** Cost: no allocation; one scheduler enqueue per tick, no locks.
-- **Thread:** Thread: game thread; runs on the GameTick scheduler.
-
 ## `dota::WaitSeconds::Connect`
 
 ```cpp
@@ -103,28 +70,6 @@ template <typename Pred> WaitUntil(Pred, float = 5.0f) -> WaitUntil<std::decay_t
 
 ```cpp
 template <typename Pred> WaitUntil(Pred, Duration) -> WaitUntil<std::decay_t<Pred>>;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CastSender::Op::Start`
-
-```cpp
-void Start() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::CastSender::Op::Dispatch`
-
-```cpp
-static void Dispatch(void* ctx) noexcept {
 ```
 
 - **What:** TODO

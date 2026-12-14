@@ -55,6 +55,17 @@ TaggedOrderAbi ToAbi(OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs)
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::orders::Describe`
+
+```cpp
+constexpr const char *Describe(OrderError e) noexcept {
+```
+
+- **What:** What: human-readable text for the error value (static string, never null).
+- **Low-level:** Low-level: pure switch, no host verbs.
+- **Cost:** Cost: no allocations, no locks, constexpr.
+- **Thread:** Thread: any thread, any tick phase.
+
 ## `dota::orders::RequiredArgs`
 
 ```cpp
