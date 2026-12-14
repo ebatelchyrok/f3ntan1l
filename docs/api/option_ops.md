@@ -1,0 +1,463 @@
+# API: `sdk/include/fn/option_ops.hpp`
+
+## `fn::Option::get_return_object_on_allocation_failure`
+
+```cpp
+static Option get_return_object_on_allocation_failure() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::get_return_object`
+
+```cpp
+CoroCarrier get_return_object() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::initial_suspend`
+
+```cpp
+std::suspend_always initial_suspend() noexcept { return {}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::final_suspend`
+
+```cpp
+std::suspend_always final_suspend() noexcept { return {}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::return_value`
+
+```cpp
+void return_value(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::return_value`
+
+```cpp
+void return_value(Option o) noexcept(std::is_nothrow_move_constructible_v<T>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::return_value`
+
+```cpp
+void return_value(std::nullopt_t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::unhandled_exception`
+
+```cpp
+void unhandled_exception() noexcept {} };
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::__declspec`
+
+```cpp
+template <typename T> __declspec(noinline) Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_ready`
+
+```cpp
+bool await_ready() const noexcept { return opt.has_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_suspend`
+
+```cpp
+void await_suspend(std::coroutine_handle<>) const noexcept {} const T& await_resume() const noexcept { return *opt.Ptr(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_ready`
+
+```cpp
+bool await_ready() const noexcept { return opt.has_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_suspend`
+
+```cpp
+void await_suspend(std::coroutine_handle<>) const noexcept {} T& await_resume() noexcept { return *opt.Ptr(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_ready`
+
+```cpp
+bool await_ready() const noexcept { return opt.has_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_suspend`
+
+```cpp
+void await_suspend(std::coroutine_handle<>) const noexcept {} T await_resume() noexcept(std::is_nothrow_move_constructible_v<T>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Filter`
+
+```cpp
+template <typename T> template <typename Pred> Option<T> Option<T>::Filter(Pred&& pred) const& {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Filter`
+
+```cpp
+template <typename T> template <typename Pred> Option<T> Option<T>::Filter(Pred&& pred) && {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Map`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T>::Map(FnT&& fn) const& -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, const T&>>> {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Map`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T>::Map(FnT&& fn) && -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, T&&>>> {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::AndThen`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T>::AndThen(FnT&& fn) const& noexcept( std::is_nothrow_invocable_v<FnT, const T&> && detail::AndThenTraits<std::remove_cvref_t<std::invoke_result_t<FnT, const T&>>>::kNothrow) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::AndThen`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T>::AndThen(FnT&& fn) && noexcept( std::is_nothrow_invocable_v<FnT, T&&> && detail::AndThenTraits<std::remove_cvref_t<std::invoke_result_t<FnT, T&&>>>::kNothrow) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::OrElse`
+
+```cpp
+template <typename T> template <typename FnT> Option<T> Option<T>::OrElse(FnT&& fn) const& noexcept( std::is_nothrow_copy_constructible_v<T> && std::is_nothrow_invocable_v<FnT> && (std::is_void_v<std::invoke_result_t<FnT>> || std::is_nothro
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::OrElse`
+
+```cpp
+template <typename T> template <typename FnT> Option<T> Option<T>::OrElse(FnT&& fn) && noexcept( std::is_nothrow_move_constructible_v<T> && std::is_nothrow_invocable_v<FnT> && (std::is_void_v<std::invoke_result_t<FnT>> || std::is_nothrow_co
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tap`
+
+```cpp
+template <typename T> template <typename FnT> const Option<T>& Option<T>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tap`
+
+```cpp
+template <typename T> template <typename FnT> Option<T>&& Option<T>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple`
+
+```cpp
+template <typename... Ts> Tuple(Ts...) -> Tuple<Ts...>;
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0> ToStdTuple() const& requires std::is_copy_constructible_v<T0> { return {_0}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0> ToStdTuple() && { return {std::move(_0)}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1> ToStdTuple() const& requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1>) { return {_0, _1}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1> ToStdTuple() && { return {std::move(_0), std::move(_1)}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2> ToStdTuple() const& requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> && std::is_copy_constructible_v<T2>) { return {_0, _1, _2}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2> ToStdTuple() && { return {std::move(_0), std::move(_1), std::move(_2)}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3> ToStdTuple() const& requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> && std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3> ToStdTuple() && {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4> ToStdTuple() const& requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> && std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> && std::is_copy_constructibl
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4> ToStdTuple() && {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4, T5> ToStdTuple() const& requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> && std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> && std::is_copy_construc
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4, T5> ToStdTuple() && {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6> ToStdTuple() const& requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> && std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> && std::is_copy_cons
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6> ToStdTuple() && {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6, T7> ToStdTuple() const& requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> && std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> && std::is_copy_
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tuple::ToStdTuple`
+
+```cpp
+constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6, T7> ToStdTuple() && {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO

@@ -832,7 +832,7 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 179056
-    $allmax = 672504
+    $allmax = 689490
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
@@ -1689,6 +1689,17 @@ reflect-tie-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0
+
+# SAM-130: scaffold a new plugin (plugins/<name>.cpp + scenario test).
+# just new-plugin demo
+new-plugin name:
+    python tools/new_plugin.py {{name}}
+
+# SAM-130: API docs completeness gate. A public function without all four
+# doc fields (What/Low-level/Cost/Thread) fails; the allowlist can only shrink.
+# just docs-check
+docs-check:
+    python tools/api_docs.py --check
 # SAM-142/K13: patch-flow CHANGES. After a game update: export IR before/after,
 # then this writes docs/api/CHANGES-<build>.md (plugin-author language) plus
 # docs/api/renames-<build>.json (fix-api/K12 input). Build pin comes from

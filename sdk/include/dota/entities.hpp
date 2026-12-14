@@ -19,9 +19,7 @@
 // the one blob hash below is mirrored as a literal so bridge TUs skip the
 // blob registry too.
 #include "dota/generated/schema_field_ids.gen.hpp"
-#include "dota/generated/schema_fields_client.gen.hpp"
-#include "dota/generated/schema_fields_server.gen.hpp"
-#include "dota/generated/schema_fields_shared.gen.hpp"
+#include "dota/generated/schema_field_traits.gen.hpp"
 #include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
 #include "dota/generated/special_kinds.gen.hpp"
@@ -164,7 +162,11 @@ public:
   constexpr Handle Id() const noexcept { return h_; }
   // Hash32 — валюта low-слоя (первоклассный по поправке владельца
   // 2026-12-06); scope нужен low::GetField/SetField 1:1, доменной логики тут нет.
-  constexpr Hash32 ModuleScope() const noexcept { return mod_; }
+    // What: returns the module scope of this object (client/server split for schema field access).
+  // Low-level: returns mod_ set at construction; scope for low::GetField/SetField.
+  // Cost: O(1), no allocation.
+  // Thread: any; reads immutable handle state.
+constexpr Hash32 ModuleScope() const noexcept { return mod_; }
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }

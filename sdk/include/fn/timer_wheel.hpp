@@ -40,12 +40,32 @@ class TimerWheel {
   TimerWheel(const TimerWheel&) = delete;
   TimerWheel& operator=(const TimerWheel&) = delete;
 
+  // What: returns the wheel clock (last Advance stamp).
+  // Low-level: reads now_.
+  // Cost: O(1) field read.
+  // Thread: game thread.
   uint64_t Now() const noexcept { return now_; }
+  // What: number of armed timers.
+  // Low-level: reads pending_.
+  // Cost: O(1) field read.
+  // Thread: game thread.
   uint32_t Pending() const noexcept { return pending_; }
+  // What: timers scanned since the last ResetStats.
+  // Low-level: reads visited_.
+  // Cost: O(1) field read.
+  // Thread: game thread.
   uint64_t Visited() const noexcept { return visited_; }
+  // What: zeroes the visited scan counter.
+  // Low-level: visited_ = 0.
+  // Cost: O(1).
+  // Thread: game thread.
   void ResetStats() noexcept { visited_ = 0; }
 
   // Arm (re-arms linked nodes); false = null/quota.
+  // What: arms (or re-arms) a node at stamp at.
+  // Low-level: Unlink then Place; quota rejects past MaxPending.
+  // Cost: O(1) amortized; no heap.
+  // Thread: game thread.
   bool Schedule(TimerNode* n, uint64_t at, void* ctx,
                 void (*fire)(void*) noexcept) noexcept {
     if (n == nullptr || fire == nullptr) return false;
@@ -61,10 +81,18 @@ class TimerWheel {
     return true;
   }
 
+  // What: unlinks a node if armed.
+  // Low-level: Unlink (no-op when unlinked).
+  // Cost: O(1).
+  // Thread: game thread.
   void Cancel(TimerNode* n) noexcept { Unlink(n); }
 
   // Advance to `now` (ignores backward jumps). Due timers from all levels
   // merge into one (at_, seq_)-ordered list and fire in that order.
+  // What: advances the clock, firing due timers in (at_, seq_) order.
+  // Low-level: DrainOverflow/CascadeRange/DrainLvl0 then FireDue.
+  // Cost: O(fired + levels).
+  // Thread: game thread.
   uint32_t Advance(uint64_t now) noexcept {
     if (now <= now_) return 0;
     const uint64_t from = now_;
@@ -83,6 +111,10 @@ class TimerWheel {
   static constexpr uint64_t kMask = kSlots - 1u;
 
   // Ordered insert by (at_, seq_); tail fast path keeps ascending arm O(1).
+  // What: ordered insert by (at_, seq_) with tail fast path.
+  // Low-level: ring splice.
+  // Cost: O(1) ascending, O(n) worst case.
+  // Thread: game thread; wheel-internal.
   static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
     n->head_ = head;
     if (*head == nullptr) {
@@ -114,6 +146,10 @@ class TimerWheel {
     } while (cur != *head);
   }
 
+  // What: removes a node from its ring.
+  // Low-level: ring pointer splice.
+  // Cost: O(1).
+  // Thread: game thread; wheel-internal.
   static void PopHead(TimerNode** head, TimerNode* n) noexcept {
     if (n->next_ == n)
       *head = nullptr;
@@ -127,6 +163,10 @@ class TimerWheel {
     n->head_ = nullptr;
   }
 
+  // What: takes a slot ring, returns it as a linear chain.
+  // Low-level: clears the slot, breaks the ring.
+  // Cost: O(1).
+  // Thread: game thread; wheel-internal.
   static TimerNode* Detach(TimerNode*& slot) noexcept {
     TimerNode* h = slot;
     slot = nullptr;
@@ -134,6 +174,10 @@ class TimerWheel {
     return h;
   }
 
+  // What: removes a node from its wheel if owned by this wheel.
+  // Low-level: PopHead plus pending_ decrement.
+  // Cost: O(1).
+  // Thread: game thread; wheel-internal.
   void Unlink(TimerNode* n) noexcept {
     if (n == nullptr || n->head_ == nullptr || n->wheel_ != this) return;
     PopHead(n->head_, n);
@@ -141,6 +185,10 @@ class TimerWheel {
     --pending_;
   }
 
+  // What: files a node into its level slot or overflow by distance.
+  // Low-level: horizon compare, slot index by stamp bits.
+  // Cost: O(1).
+  // Thread: game thread; wheel-internal.
   void Place(TimerNode* n) noexcept {
     n->wheel_ = this;
     const uint64_t d = n->at_ - now_;
@@ -154,6 +202,10 @@ class TimerWheel {
   }
 
   // Overflow is (at_, seq_)-sorted: only the entered-horizon prefix moves.
+  // What: moves horizon-entered overflow timers to due or back to levels.
+  // Low-level: sorted-prefix walk with Place/MergeByAtSeq.
+  // Cost: O(moved).
+  // Thread: game thread; wheel-internal.
   void DrainOverflow(uint64_t now, TimerNode** due) noexcept {
     for (;;) {
       TimerNode* h = overflow_;
@@ -169,6 +221,10 @@ class TimerWheel {
   }
 
   // Redistribute a detached chain: due nodes to due, rest re-placed.
+  // What: redistributes a detached chain into due or levels.
+  // Low-level: per-node MergeByAtSeq/Place against now_.
+  // Cost: O(chain length).
+  // Thread: game thread; wheel-internal.
   void DrainChain(TimerNode* h, TimerNode** due) noexcept {
     for (TimerNode* n = h; n != nullptr;) {
       TimerNode* nx = n->next_;
@@ -185,6 +241,10 @@ class TimerWheel {
   }
 
   // Cascade level slots in (from, now]; a full wrap cascades them all.
+  // What: cascades level slots covering (from, now] down.
+  // Low-level: Detach plus DrainChain per slot.
+  // Cost: O(cascaded nodes).
+  // Thread: game thread; wheel-internal.
   void CascadeRange(unsigned lvl, uint64_t from, uint64_t now,
                     TimerNode** due) noexcept {
     const uint64_t fb = from >> (lvl * Bits);
@@ -199,6 +259,10 @@ class TimerWheel {
   }
 
   // Drain level-0 slots covering (from, now] into due.
+  // What: drains level-0 slots covering (from, now] into due.
+  // Low-level: Detach plus DrainChain per slot.
+  // Cost: O(fired slots).
+  // Thread: game thread; wheel-internal.
   void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
     const unsigned fb = static_cast<unsigned>(from & kMask);
     const unsigned nb = static_cast<unsigned>(now & kMask);
@@ -211,6 +275,10 @@ class TimerWheel {
   }
 
   // Pop-then-fire (fire_ may Cancel/Schedule).
+  // What: pops the due list and invokes each callback.
+  // Low-level: PopHead loop; fire_ may Cancel/Schedule.
+  // Cost: O(fired).
+  // Thread: game thread.
   uint32_t FireDue(TimerNode** due) noexcept {
     uint32_t fired = 0;
     for (;;) {
@@ -247,14 +315,26 @@ struct TimerHub {
   uint64_t tick_now = 0;
   uint64_t game_ns_now = 0;
 
+  // What: advances the tick scale by one game tick.
+  // Low-level: Advance(++tick_now).
+  // Cost: O(fired).
+  // Thread: game thread; call once per tick.
   void PumpTick() noexcept {
     ++tick_now;
     ticks.Advance(tick_now);
   }
+  // What: advances the ns scale to a game-clock reading.
+  // Low-level: monotonic Advance(game_ns_now).
+  // Cost: O(fired).
+  // Thread: game thread; call per clock reading.
   void PumpGameNs(uint64_t now_ns) noexcept {
     if (now_ns > game_ns_now) game_ns_now = now_ns;
     nanos.Advance(now_ns);
   }
+  // What: armed timers on both scales.
+  // Low-level: ticks.Pending() + nanos.Pending().
+  // Cost: O(1).
+  // Thread: game thread.
   uint32_t Pending() const noexcept {
     return ticks.Pending() + nanos.Pending();
   }
@@ -262,16 +342,36 @@ struct TimerHub {
   // (rewound clock: MockReset/new match). Such deadlines fall back to a
   // per-tick poll. Compares against the wheel clock: a pump run on the
   // rewound clock must not move the detector back.
+  // What: true when a fresh ns reading runs behind the forward-only ns wheel clock.
+  // Low-level: compares against nanos.Now().
+  // Cost: O(1).
+  // Thread: game thread.
   bool ClockRewound(uint64_t now_ns) const noexcept {
     return now_ns < nanos.Now();
   }
   // Double-call is safe: each wheel unlinks only its own nodes (wheel_).
+  // What: unlinks a node from either scale.
+  // Low-level: ticks.Cancel plus nanos.Cancel (wheel_ disambiguates).
+  // Cost: O(1).
+  // Thread: game thread.
   void Cancel(TimerNode* n) noexcept {
     ticks.Cancel(n);
     nanos.Cancel(n);
   }
+  // What: reports whether the GameTick pump dispatch is armed.
+  // Low-level: reads pump_armed_.
+  // Cost: O(1) field read.
+  // Thread: game thread.
   bool pump_armed() const noexcept { return pump_armed_; }
+  // What: marks the GameTick pump dispatch armed.
+  // Low-level: pump_armed_ = true.
+  // Cost: O(1).
+  // Thread: game thread.
   void ArmPump() noexcept { pump_armed_ = true; }
+  // What: marks the GameTick pump dispatch disarmed.
+  // Low-level: pump_armed_ = false.
+  // Cost: O(1).
+  // Thread: game thread.
   void DisarmPump() noexcept { pump_armed_ = false; }
 
  private:
@@ -279,6 +379,10 @@ struct TimerHub {
 };
 
 // Process hub (function-local static, COFF-safe). Game-thread only.
+  // What: process-wide timer hub shared by the wait senders.
+  // Low-level: function-local static; COFF-safe.
+  // Cost: none per call after the first.
+  // Thread: game thread only.
 inline TimerHub& DefaultTimerHub() noexcept {
   static TimerHub hub;
   return hub;

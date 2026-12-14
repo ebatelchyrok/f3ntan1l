@@ -9,8 +9,7 @@
 // reading 0 at runtime.
 
 #include "dota/generated/schema_field_ids.gen.hpp"
-#include "dota/generated/schema_fields_client.gen.hpp"
-#include "dota/generated/schema_fields_shared.gen.hpp"
+#include "dota/generated/schema_fields.gen.hpp"
 #include "dota/field_traits.hpp"
 #include "dota/low.hpp"
 #include <optional>

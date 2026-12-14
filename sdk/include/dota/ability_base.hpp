@@ -278,26 +278,46 @@ concept Disables =
 
 // Readable failure phrasing (SAM-114 stand-in): instantiate in generic code
 // to fail with a sentence instead of a constraint dump.
+// What: fails compilation with a sentence when A has no stun.
+// Low-level: static_assert over the Stuns<A> concept.
+// Cost: compile time only, no runtime code.
+// Thread: any; constant-evaluated.
 template <typename A>
 constexpr void RequireStuns() noexcept {
     static_assert(Stuns<A>, "ability does not stun: no StunDuration() and no Stun in kDisables");
 }
 
+// What: fails compilation with a sentence when A has no heal.
+// Low-level: static_assert over the Heals<A> concept.
+// Cost: compile time only, no runtime code.
+// Thread: any; constant-evaluated.
 template <typename A>
 constexpr void RequireHeals() noexcept {
     static_assert(Heals<A>, "ability does not heal: no HealAmount() and no HealthRestore in kTraits");
 }
 
+// What: fails compilation with a sentence when A has no area shape.
+// Low-level: static_assert over the HasAoE<A> concept.
+// Cost: compile time only, no runtime code.
+// Thread: any; constant-evaluated.
 template <typename A>
 constexpr void RequireAoE() noexcept {
     static_assert(HasAoE<A>, "ability has no area: no AoERadius()/Radius()/Width()");
 }
 
+// What: fails compilation with a sentence when A has no disable.
+// Low-level: static_assert over the Disables<A> concept.
+// Cost: compile time only, no runtime code.
+// Thread: any; constant-evaluated.
 template <typename A>
 constexpr void RequireDisables() noexcept {
     static_assert(Disables<A>, "ability does not disable: kDisables is empty and no stun/hex method");
 }
 
+// What: fails compilation with a sentence when A is not a nuke.
+// Low-level: static_assert over the IsNuke<A> concept.
+// Cost: compile time only, no runtime code.
+// Thread: any; constant-evaluated.
 template <typename A>
 constexpr void RequireNuke() noexcept {
     static_assert(IsNuke<A>, "ability is not a nuke: no Nuke in kTraits and no Damage()");

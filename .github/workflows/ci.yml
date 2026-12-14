@@ -112,6 +112,9 @@ jobs:
       - name: frozen game-event headers agree
         if: ${{ !cancelled() }}
         run: just frozen-headers-check
+      - name: API docs completeness gate
+        if: ${{ !cancelled() }}
+        run: just docs-check
       # AGENTS.md section 5: новые функциональные макросы в sdk/include и plugins/ запрещены.
       - name: no syntactic user macros
         if: ${{ !cancelled() }}

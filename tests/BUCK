@@ -8001,326 +8001,6 @@ cxx_library(
 )
 
 cxx_library(
-    name = "gen_self_schema_fields_animationsystem_direct",
-    srcs = ["gen_self/schema_fields_animationsystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_animationsystem_coff",
-    srcs = ["gen_self/schema_fields_animationsystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_client_direct",
-    srcs = ["gen_self/schema_fields_client.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_client_coff",
-    srcs = ["gen_self/schema_fields_client.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_engine2_direct",
-    srcs = ["gen_self/schema_fields_engine2.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_engine2_coff",
-    srcs = ["gen_self/schema_fields_engine2.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_materialsystem2_direct",
-    srcs = ["gen_self/schema_fields_materialsystem2.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_materialsystem2_coff",
-    srcs = ["gen_self/schema_fields_materialsystem2.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_particles_direct",
-    srcs = ["gen_self/schema_fields_particles.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_particles_coff",
-    srcs = ["gen_self/schema_fields_particles.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_pulse_system_direct",
-    srcs = ["gen_self/schema_fields_pulse_system.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_pulse_system_coff",
-    srcs = ["gen_self/schema_fields_pulse_system.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_rendersystemdx11_direct",
-    srcs = ["gen_self/schema_fields_rendersystemdx11.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_rendersystemdx11_coff",
-    srcs = ["gen_self/schema_fields_rendersystemdx11.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_resourcesystem_direct",
-    srcs = ["gen_self/schema_fields_resourcesystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_resourcesystem_coff",
-    srcs = ["gen_self/schema_fields_resourcesystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_scenesystem_direct",
-    srcs = ["gen_self/schema_fields_scenesystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_scenesystem_coff",
-    srcs = ["gen_self/schema_fields_scenesystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_schemasystem_direct",
-    srcs = ["gen_self/schema_fields_schemasystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_schemasystem_coff",
-    srcs = ["gen_self/schema_fields_schemasystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_server_direct",
-    srcs = ["gen_self/schema_fields_server.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_server_coff",
-    srcs = ["gen_self/schema_fields_server.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_shared_direct",
-    srcs = ["gen_self/schema_fields_shared.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_shared_coff",
-    srcs = ["gen_self/schema_fields_shared.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_soundsystem_direct",
-    srcs = ["gen_self/schema_fields_soundsystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_soundsystem_coff",
-    srcs = ["gen_self/schema_fields_soundsystem.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_steamaudio_direct",
-    srcs = ["gen_self/schema_fields_steamaudio.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_steamaudio_coff",
-    srcs = ["gen_self/schema_fields_steamaudio.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_vphysics2_direct",
-    srcs = ["gen_self/schema_fields_vphysics2.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_vphysics2_coff",
-    srcs = ["gen_self/schema_fields_vphysics2.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_worldrenderer_direct",
-    srcs = ["gen_self/schema_fields_worldrenderer.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
-    name = "gen_self_schema_fields_worldrenderer_coff",
-    srcs = ["gen_self/schema_fields_worldrenderer.cpp"],
-    preferred_linkage = "static",
-    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
-    visibility = ["PUBLIC"],
-)
-
-cxx_library(
     name = "gen_self_schema_strings_direct",
     srcs = ["gen_self/schema_strings.cpp"],
     preferred_linkage = "static",
@@ -8448,6 +8128,46 @@ cxx_binary(
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_schema_field_traits_direct",
+    srcs = ["gen_self/schema_field_traits.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_schema_field_traits_coff",
+    srcs = ["gen_self/schema_field_traits.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_schema_blob_hashes_direct",
+    srcs = ["gen_self/schema_blob_hashes.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_schema_blob_hashes_coff",
+    srcs = ["gen_self/schema_blob_hashes.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],
     visibility = ["PUBLIC"],
 )

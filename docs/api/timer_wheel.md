@@ -1,0 +1,221 @@
+# API: `sdk/include/fn/timer_wheel.hpp`
+
+## `fn::TimerWheel::Now`
+
+```cpp
+uint64_t Now() const noexcept { return now_; }
+```
+
+- **What:** What: returns the wheel clock (last Advance stamp).
+- **Low-level:** Low-level: reads now_.
+- **Cost:** Cost: O(1) field read.
+- **Thread:** Thread: game thread.
+
+## `fn::TimerWheel::Pending`
+
+```cpp
+uint32_t Pending() const noexcept { return pending_; }
+```
+
+- **What:** What: number of armed timers.
+- **Low-level:** Low-level: reads pending_.
+- **Cost:** Cost: O(1) field read.
+- **Thread:** Thread: game thread.
+
+## `fn::TimerWheel::Visited`
+
+```cpp
+uint64_t Visited() const noexcept { return visited_; }
+```
+
+- **What:** What: timers scanned since the last ResetStats.
+- **Low-level:** Low-level: reads visited_.
+- **Cost:** Cost: O(1) field read.
+- **Thread:** Thread: game thread.
+
+## `fn::TimerWheel::ResetStats`
+
+```cpp
+void ResetStats() noexcept { visited_ = 0; }
+```
+
+- **What:** What: zeroes the visited scan counter.
+- **Low-level:** Low-level: visited_ = 0.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread.
+
+## `fn::TimerWheel::Schedule`
+
+```cpp
+bool Schedule(TimerNode* n, uint64_t at, void* ctx, void (*fire)(void*) noexcept) noexcept {
+```
+
+- **What:** What: arms (or re-arms) a node at stamp at.
+- **Low-level:** Low-level: Unlink then Place; quota rejects past MaxPending.
+- **Cost:** Cost: O(1) amortized; no heap.
+- **Thread:** Thread: game thread.
+
+## `fn::TimerWheel::Cancel`
+
+```cpp
+void Cancel(TimerNode* n) noexcept { Unlink(n); }
+```
+
+- **What:** What: unlinks a node if armed.
+- **Low-level:** Low-level: Unlink (no-op when unlinked).
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread.
+
+## `fn::TimerWheel::Advance`
+
+```cpp
+uint32_t Advance(uint64_t now) noexcept {
+```
+
+- **What:** What: advances the clock, firing due timers in (at_, seq_) order.
+- **Low-level:** Low-level: DrainOverflow/CascadeRange/DrainLvl0 then FireDue.
+- **Cost:** Cost: O(fired + levels).
+- **Thread:** Thread: game thread.
+
+## `fn::TimerWheel::MergeByAtSeq`
+
+```cpp
+static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
+```
+
+- **What:** What: ordered insert by (at_, seq_) with tail fast path.
+- **Low-level:** Low-level: ring splice.
+- **Cost:** Cost: O(1) ascending, O(n) worst case.
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::PopHead`
+
+```cpp
+static void PopHead(TimerNode** head, TimerNode* n) noexcept {
+```
+
+- **What:** What: removes a node from its ring.
+- **Low-level:** Low-level: ring pointer splice.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::Detach`
+
+```cpp
+static TimerNode* Detach(TimerNode*& slot) noexcept {
+```
+
+- **What:** What: takes a slot ring, returns it as a linear chain.
+- **Low-level:** Low-level: clears the slot, breaks the ring.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::Unlink`
+
+```cpp
+void Unlink(TimerNode* n) noexcept {
+```
+
+- **What:** What: removes a node from its wheel if owned by this wheel.
+- **Low-level:** Low-level: PopHead plus pending_ decrement.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::Place`
+
+```cpp
+void Place(TimerNode* n) noexcept {
+```
+
+- **What:** What: files a node into its level slot or overflow by distance.
+- **Low-level:** What: files a node into its level slot or overflow by distance. Low-level: horizon compare, slot index by stamp bits.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::DrainOverflow`
+
+```cpp
+void DrainOverflow(uint64_t now, TimerNode** due) noexcept {
+```
+
+- **What:** What: moves horizon-entered overflow timers to due or back to levels.
+- **Low-level:** Overflow is (at_, seq_)-sorted: only the entered-horizon prefix moves. What: moves horizon-entered overflow timers to due or back to levels. Low-level: sorted-prefix walk with Place/MergeByAtSeq.
+- **Cost:** Cost: O(moved).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::DrainChain`
+
+```cpp
+void DrainChain(TimerNode* h, TimerNode** due) noexcept {
+```
+
+- **What:** What: redistributes a detached chain into due or levels.
+- **Low-level:** Low-level: per-node MergeByAtSeq/Place against now_.
+- **Cost:** Cost: O(chain length).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::CascadeRange`
+
+```cpp
+void CascadeRange(unsigned lvl, uint64_t from, uint64_t now, TimerNode** due) noexcept {
+```
+
+- **What:** What: cascades level slots covering (from, now] down.
+- **Low-level:** Low-level: Detach plus DrainChain per slot.
+- **Cost:** Cost: O(cascaded nodes).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::DrainLvl0`
+
+```cpp
+void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
+```
+
+- **What:** What: drains level-0 slots covering (from, now] into due.
+- **Low-level:** Low-level: Detach plus DrainChain per slot.
+- **Cost:** Cost: O(fired slots).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::FireDue`
+
+```cpp
+uint32_t FireDue(TimerNode** due) noexcept {
+```
+
+- **What:** What: pops the due list and invokes each callback.
+- **Low-level:** Low-level: PopHead loop; fire_ may Cancel/Schedule.
+- **Cost:** Cost: O(fired).
+- **Thread:** Thread: game thread.
+
+## `fn::TimerHub::PumpTick`
+
+```cpp
+void PumpTick() noexcept {
+```
+
+- **What:** What: advances the tick scale by one game tick.
+- **Low-level:** Low-level: Advance(++tick_now).
+- **Cost:** Cost: O(fired).
+- **Thread:** Thread: game thread; call once per tick.
+
+## `fn::TimerHub::PumpGameNs`
+
+```cpp
+void PumpGameNs(uint64_t now_ns) noexcept {
+```
+
+- **What:** What: advances the ns scale to a game-clock reading.
+- **Low-level:** Low-level: monotonic Advance(game_ns_now).
+- **Cost:** Cost: O(fired).
+- **Thread:** Thread: game thread; call per clock reading.
+
+## `fn::TimerHub::Pending`
+
+```cpp
+uint32_t Pending() const noexcept {
+```
+
+- **What:** What: armed timers on both scales.
+- **Low-level:** Low-level: ticks.Pending() + nanos.Pending().
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread.
