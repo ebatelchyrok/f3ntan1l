@@ -2,6 +2,7 @@
 
 // Schedulers for fn::exec (SAM-103 split of fn/exec.hpp).
 #include "dota/detail/abi_autogen.hpp"
+#include "fn/error_traits.hpp"
 
 #include <cstdint>
 
@@ -32,6 +33,25 @@ enum class OrderError : uint32_t {
     Failed    = 2,
     BadOrder  = 3,  // order rejected (stale, wrong phase, illegal args)
 };
+
+} // namespace fn::exec
+
+namespace fn {
+template <> struct ErrorTraits<exec::ExecError> {
+    static constexpr exec::ExecError EmptyOption() noexcept { return exec::ExecError::Failed; }
+    static constexpr exec::ExecError OutOfMemory() noexcept { return exec::ExecError::Overflow; }
+};
+template <> struct ErrorTraits<exec::CastError> {
+    static constexpr exec::CastError EmptyOption() noexcept { return exec::CastError::Failed; }
+    static constexpr exec::CastError OutOfMemory() noexcept { return exec::CastError::Failed; }
+};
+template <> struct ErrorTraits<exec::OrderError> {
+    static constexpr exec::OrderError EmptyOption() noexcept { return exec::OrderError::Failed; }
+    static constexpr exec::OrderError OutOfMemory() noexcept { return exec::OrderError::Failed; }
+};
+} // namespace fn
+
+namespace fn::exec {
 
 // Scheduler affinity: part of the scheduler type.
 enum class Affinity : uint8_t { Any = 0, MainTick = 1, Pool = 2 };

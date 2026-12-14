@@ -1467,7 +1467,7 @@ public:
 // Field order mirrors server/CUnitOrders.hpp: opaque unit list, move
 // destination, issuer/sequence, order type, target/ability indices, flags.
 // Layout is verified by static_assert below and by the regen-time blob
-// surface check (tools/gen_domain_sdk.py BLOB_SURFACE_FIELDS).
+// surface check (the frozen blob_surface generator, BLOB_SURFACE_FIELDS).
 struct QueuedOrder {
   uint8_t units_blob[24]{};          // m_nUnits (opaque engine unit list)
   Vec3 target_pos{};                 // m_vPosition

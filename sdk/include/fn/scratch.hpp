@@ -18,6 +18,11 @@ enum class ScratchError : uint8_t {
   TooLarge = 2
 };
 
+template <> struct ErrorTraits<ScratchError> {
+  static constexpr ScratchError EmptyOption() noexcept { return ScratchError::Unavailable; }
+  static constexpr ScratchError OutOfMemory() noexcept { return ScratchError::OutOfMemory; }
+};
+
 template <typename T>
 Result<std::span<T>, ScratchError> ScratchAllocSpan(size_t count) noexcept {
   static_assert(!std::is_void_v<T>,
@@ -117,14 +122,19 @@ public:
       return false;
     size_t grown = cap_ != 0 ? cap_ * 2 : 16;
     size_t next = want > grown ? want : grown;
+    // P0-16: watermark BEFORE the first Arena_Alloc, else Reset() leaks the buffer.
+    size_t mark = mark_;
+    bool take_mark = false;
+    if (!active_ && api->Arena_SaveWatermark != nullptr) {
+      mark = api->Arena_SaveWatermark();
+      take_mark = true;
+    }
     void *raw = api->Arena_Alloc(next * sizeof(T), alignof(T));
     if (raw == nullptr)
       return false;
-    if (!active_) {
-      if (api->Arena_SaveWatermark != nullptr) {
-        mark_ = api->Arena_SaveWatermark();
-        active_ = true;
-      }
+    if (take_mark) {
+      mark_ = mark;
+      active_ = true;
     }
     T *dst = static_cast<T *>(raw);
     for (size_t i = 0; i < size_; ++i) {

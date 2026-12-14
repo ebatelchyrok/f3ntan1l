@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Data-driven dota::fields aliases for tools/gen_domain_sdk.py.",
+    "Data-driven dota::fields aliases for the frozen script_surface generator (see the generated header banner).",
     "Default aliases are derived from the dump field name with the same",
     "prefix-stripping rules generated entity accessors use",
     "(m_flAttackPoint -> AttackPoint). Only ergonomic or disambiguating",

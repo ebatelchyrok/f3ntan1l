@@ -13,6 +13,11 @@ namespace fn {
 
 enum class ParseError : uint8_t { Empty = 0, InvalidChar = 1, Overflow = 2 };
 
+template <> struct ErrorTraits<ParseError> {
+  static constexpr ParseError EmptyOption() noexcept { return ParseError::Empty; }
+  static constexpr ParseError OutOfMemory() noexcept { return ParseError::Overflow; }
+};
+
 
 constexpr std::string_view
 TrimLeft(std::string_view s, std::string_view chars = " \t\r\n") noexcept {
