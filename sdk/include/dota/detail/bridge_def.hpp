@@ -979,4 +979,10 @@ enum class GlobalKind : std::uint8_t;
      std::string_view reason, dota::UnsafeFault *fault))                       \
   X(bool, VmtHook_Remove, (uint64_t id))                                       \
   X(size_t, Unsafe_LedgerCount, ())                                            \
-  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))       \
+                                                                              \
+  /* SAM-158 (R-01): счётчики исполнителя в профиль (кражи, простой воркеров, \
+   * глубина дек). Логически — группа Jobs; физически — append в конец       \
+   * таблицы, чтобы индексы всех существующих вербов не сдвинулись.          \
+   * Только append. */                                                        \
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))

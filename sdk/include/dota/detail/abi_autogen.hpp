@@ -29,7 +29,9 @@ namespace dota::detail {
 // Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547) → 0x0019.
 // SAM-136 + SAM-U + dev: union (549 + 12 Data_* + 11 unsafe = 572) -> 0x001D.
 // Порядок: Data_* (SAM-136), затем unsafe (SAM-U), оба append-only.
-inline constexpr uint32_t kCurrentApiVersion = 0x001D'0000u;
+// SAM-158: +Jobs_PoolStats (счётчики исполнителя в профиль) в конец таблицы
+// (572 + 1 = 573) -> 0x001E. Индексы существующих вербов не сдвинуты.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0000u;
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -63,12 +65,13 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // (SAM-124 + SAM-127) → 0x4955B07B при 549 (SAM-127 round 2,
 // +Inspector_GetPluginCount/At); merge обеих веток → 0x7A1C53E9 при 555;
 // SAM-136 round-2 (+6 вербов Data_* в конце таблицы) → 0x85EAC6E4 при 561.
-inline constexpr uint32_t kPinnedApiPin = 0xEE02C372u;
-inline constexpr uint32_t kPinnedApiCount = 572u;
-static_assert(kApiPin == 0xEE02C372u,
+// SAM-158 (+Jobs_PoolStats в конец таблицы) → 0x81D59FAB при 573.
+inline constexpr uint32_t kPinnedApiPin = 0x81D59FAB;
+inline constexpr uint32_t kPinnedApiCount = 573u;
+static_assert(kApiPin == 0x81D59FAB,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 572u,
+static_assert(kApiCount == 573u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

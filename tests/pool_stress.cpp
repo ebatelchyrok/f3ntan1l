@@ -435,6 +435,54 @@ void ScenarioInjectorOverflow() {
   std::printf("[pool_stress]   ok\n");
 }
 
+// 9. SAM-158: гонка push/pop/steal под точным учётом — 8 потоков одновременно
+// гоняют Spawn/Join и ParallelForEx; итог — точные суммы (ни потерянных, ни
+// двойных задач и индексов). Покрывает рост дека и кражи при переполнении.
+// TSAN на MSVC нет — по построению только атомики + Join (owner-check в CI).
+void ParRaceAddThunk(void *ctx, uint32_t idx) {
+  static_cast<std::atomic<uint64_t> *>(ctx)->fetch_add(
+      static_cast<uint64_t>(idx), std::memory_order_relaxed);
+}
+
+void ScenarioStealRace() {
+  std::printf("[pool_stress] steal_race: threads=8 iters=20 par_n=20000\n");
+  constexpr int kThreads = 8;
+  constexpr int kIters = 20;
+  constexpr uint32_t kParN = 20000;
+  constexpr uint64_t kParSum =
+      static_cast<uint64_t>(kParN) * static_cast<uint64_t>(kParN - 1) / 2;
+  std::atomic<uint64_t> spawn_sum{0};
+  std::atomic<uint64_t> par_sum{0};
+  std::vector<std::thread> th;
+  th.reserve(kThreads);
+  for (int t = 0; t < kThreads; ++t) {
+    th.emplace_back([t, &spawn_sum, &par_sum]() {
+      CountCtx sctx{&spawn_sum};
+      for (int i = 0; i < kIters; ++i) {
+        dota::JobsTaskDesc d = Task(&CountThunk, &sctx, 0x515709ULL);
+        const uint64_t h = g_api->Jobs_Spawn(&d);
+        Check(h != 0, "steal_race: spawn failed");
+        g_api->Jobs_Join2(h, 0);
+        g_api->Jobs_ParallelForEx(kParN, &ParRaceAddThunk, &par_sum, 0);
+      }
+      (void)t;
+    });
+  }
+  for (auto &t : th)
+    t.join();
+  Check(spawn_sum.load(std::memory_order_relaxed) ==
+            static_cast<uint64_t>(kThreads * kIters),
+        "steal_race: lost/duplicated spawn tasks");
+  Check(par_sum.load(std::memory_order_relaxed) ==
+            static_cast<uint64_t>(kThreads * kIters) * kParSum,
+        "steal_race: lost/duplicated par indices");
+  std::printf("[pool_stress]   ok spawn=%llu par_sum=%llu\n",
+              static_cast<unsigned long long>(
+                  spawn_sum.load(std::memory_order_relaxed)),
+              static_cast<unsigned long long>(
+                  par_sum.load(std::memory_order_relaxed)));
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -477,6 +525,7 @@ int main(int argc, char **argv) {
     Fail("SetWorkerCountForTest(8) rejected (pool already started?)");
 
   ScenarioSpawnJoin8();
+  ScenarioStealRace();
   ScenarioCancelUnderLoad();
   ScenarioScopeExitFullQueue();
   ScenarioStaleHandle();

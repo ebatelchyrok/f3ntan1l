@@ -470,6 +470,12 @@ void Jobs_PoolInfo(dota::JobsPoolInfo *out) {
   host::g_JobSystem.PoolInfo(out);
 }
 
+// SAM-158 (R-01): счётчики исполнителя в профиль — кражи, простой воркеров,
+// глубина дек. Тонкая обёртка над HostJobSystem::PoolStats.
+void Jobs_PoolStats(dota::JobsPoolStats *out) {
+  host::g_JobSystem.PoolStats(out);
+}
+
 uint64_t Jobs_Spawn(const dota::JobsTaskDesc *desc) {
   if (desc && desc->owner_token != 0) {
     if (auto *env = host::ResolveCallerCoffEnv())

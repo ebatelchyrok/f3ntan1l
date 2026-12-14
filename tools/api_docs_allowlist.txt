@@ -1042,7 +1042,6 @@ sdk/include/dota/jobs.hpp:dota::jobs::ll::lane_submit
 sdk/include/dota/jobs.hpp:dota::jobs::ll::last_reject_reason
 sdk/include/dota/jobs.hpp:dota::jobs::ll::now_ns
 sdk/include/dota/jobs.hpp:dota::jobs::ll::parallel_for_ex
-sdk/include/dota/jobs.hpp:dota::jobs::ll::pool_info
 sdk/include/dota/jobs.hpp:dota::jobs::ll::scope_enter
 sdk/include/dota/jobs.hpp:dota::jobs::ll::scope_exit
 sdk/include/dota/jobs.hpp:dota::jobs::ll::snapshot_acquire

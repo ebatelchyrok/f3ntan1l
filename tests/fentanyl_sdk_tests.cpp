@@ -15296,7 +15296,8 @@ bool RunSuite42(const HostBindings &host,
 
 // ==================== SUITE 57: SAM-57 Jobs ABI v2 ====================
 // Хост-пул: work stealing, 4–10 воркеров, полосы, 14 логических вербов
-// (17 указателей), capability-фильтр kCapJobs.
+// (17 указателей) + Jobs_PoolStats (SAM-158, счётчики в профиль),
+// capability-фильтр kCapJobs.
 
 namespace suite57 {
 
@@ -15368,6 +15369,43 @@ std::atomic<int> g_bg_done{0};
 void BgSleepThunk(void *ctx) noexcept {
   Sleep(static_cast<DWORD>(*static_cast<const int *>(ctx)));
   g_bg_done.fetch_add(1, std::memory_order_acq_rel);
+}
+
+struct NestedParCtx {
+  const dota::detail::CoreApiTable *api = nullptr;
+  std::atomic<int> *done = nullptr;
+};
+
+void NestedParInnerThunk(void *ctx, uint32_t idx) noexcept {
+  (void)idx;
+  static_cast<std::atomic<int> *>(ctx)->fetch_add(1, std::memory_order_relaxed);
+}
+
+void NestedParOuterThunk(void *ctx, uint32_t idx) noexcept {
+  (void)idx;
+  auto *c = static_cast<NestedParCtx *>(ctx);
+  c->api->Jobs_ParallelForEx(64, &NestedParInnerThunk, c->done, 0);
+}
+
+// Внешний Spawn на воркере: веер из 3000 детей в собственный дек (> старого
+// капа 2048 — путь роста ChaseLevDeque), затем Join2 каждого (help-first).
+struct BurstCtx {
+  const dota::detail::CoreApiTable *api = nullptr;
+  std::atomic<int> *done = nullptr;
+};
+
+void BurstOuterThunk(void *ctx) noexcept {
+  auto *c = static_cast<BurstCtx *>(ctx);
+  CountCtx cc{c->done};
+  dota::JobsTaskDesc d{};
+  d.fn = &CountThunk;
+  d.ctx = &cc;
+  d.owner_token = 0x571EULL;
+  uint64_t hs[3000];
+  for (int i = 0; i < 3000; ++i)
+    hs[i] = c->api->Jobs_Spawn(&d);
+  for (int i = 0; i < 3000; ++i)
+    c->api->Jobs_Join2(hs[i], 0);
 }
 
 struct SumCtx {
@@ -15443,6 +15481,7 @@ bool RunSuite57_JobsV2(const HostBindings &host,
   CHECK(api->Jobs_SnapshotAcquire != nullptr);
   CHECK(api->Jobs_SnapshotRelease != nullptr);
   CHECK(api->Jobs_LaneSubmit != nullptr);
+  CHECK(api->Jobs_PoolStats != nullptr); // SAM-158: счётчики в профиль
 
   // 2. PoolInfo: 4–10 воркеров, игровой поток вне пула.
   {
@@ -15655,6 +15694,73 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     sum.store(0, std::memory_order_release);
     api->Jobs_ParallelForEx(100000, &SumItemThunk, &ctx, 0); // 0 = эвристика
     CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
+  }
+
+  // 10c. Вложенный ParallelForEx в ParallelForEx на пуле из 1 воркера:
+  // внутренний идёт инлайн (help-first вызывающего, не deadlock), все 64x64
+  // итераций исполнены ровно по разу (ни потерянных, ни двойных).
+  // 10d. min_batch = count: хвост считается целиком одним узлом — та же сумма.
+  // 10e. Worker-originated веер 3000 > старого капа дека 2048 (путь роста
+  // ChaseLevDeque, SAM-158): итог точный, потерь и дублей нет.
+  {
+    dota::JobsPoolInfo pi0{};
+    api->Jobs_PoolInfo(&pi0);
+    const uint32_t saved_workers = pi0.worker_count;
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(1));
+    CHECK(host.JobsSetScheduling(8, 1, 4096)); // веер 10e: лимит admission
+    dota::JobsPoolInfo pi1{};
+    api->Jobs_PoolInfo(&pi1);
+    CHECK(pi1.worker_count == 1);
+    std::atomic<int> nested{0};
+    NestedParCtx nctx{api, &nested};
+    api->Jobs_ParallelForEx(64, &NestedParOuterThunk, &nctx, 0);
+    CHECK(nested.load(std::memory_order_acquire) == 64 * 64);
+    {
+      std::atomic<int64_t> sum{0};
+      SumCtx ctx{&sum};
+      api->Jobs_ParallelForEx(100000, &SumItemThunk, &ctx, 100000);
+      CHECK(sum.load(std::memory_order_acquire) == 4999950000LL);
+    }
+    {
+      std::atomic<int> burst{0};
+      BurstCtx bctx{api, &burst};
+      dota::JobsTaskDesc d{};
+      d.fn = &BurstOuterThunk;
+      d.ctx = &bctx;
+      d.owner_token = 0x571EULL;
+      const uint64_t h = api->Jobs_Spawn(&d);
+      CHECK(h != 0);
+      api->Jobs_Join2(h, 0);
+      CHECK(burst.load(std::memory_order_acquire) == 3000);
+    }
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(saved_workers));
+    dota::JobsPoolInfo pi2{};
+    api->Jobs_PoolInfo(&pi2);
+    CHECK(pi2.worker_count == saved_workers);
+  }
+
+  // 10f. Jobs_PoolStats (SAM-158, R-01): верб на месте, worker_count совпадает
+  // с PoolInfo, в покое глубина дек 0, счётчики монотонны вокруг нагрузки.
+  {
+    CHECK(api->Jobs_PoolStats != nullptr);
+    dota::JobsPoolStats s0{};
+    api->Jobs_PoolStats(&s0);
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(s0.worker_count == pi.worker_count && s0.worker_count >= 1);
+    CHECK(s0.deque_depth_max == 0);
+    std::atomic<int64_t> sum{0};
+    SumCtx ctx{&sum};
+    api->Jobs_ParallelForEx(200000, &SumItemThunk, &ctx, 0);
+    CHECK(sum.load(std::memory_order_acquire) == 19999900000LL);
+    dota::JobsPoolStats s1{};
+    api->Jobs_PoolStats(&s1);
+    CHECK(s1.worker_count == pi.worker_count);
+    CHECK(s1.deque_depth_max == 0);
+    CHECK(s1.steals >= s0.steals && s1.parks >= s0.parks &&
+          s1.wakes >= s0.wakes);
   }
 
   // 11. Reload под нагрузкой: выгрузка/перезагрузка БЕЗ предварительного
@@ -15976,6 +16082,7 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotAcquire") == nullptr);
     CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_SnapshotRelease") == nullptr);
     CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_LaneSubmit") == nullptr);
+    CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_PoolStats") == nullptr);
     CHECK(host.CoffGetApiProc(test_obj.c_str(), "Jobs_IsMainThread") == nullptr);
     host.UnloadAll();
   }

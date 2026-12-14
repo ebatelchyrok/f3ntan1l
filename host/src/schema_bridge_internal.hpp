@@ -893,35 +893,110 @@ struct RangeBatch {
   }
 };
 
-// Bounded Chase-Lev deque (single owner, multi thieves), без роста:
-// PushBottom/PopBottom — владелец (LIFO), Steal — воры (FIFO, CAS по top).
-// Переполнение PushBottom возвращает false — вызывающий маршрутизирует узел
-// в injector. Пустой PopBottom/Steal — nullptr (гонка CAS тоже nullptr).
-// Слоты buf_ — atomic (relaxed): владелец пишет слот конкурентно с чтением
-// воров; упорядоченность даёт пара top_/bottom_ (классика Chase-Lev).
+// Chase-Lev deque (single owner, multi thieves), ограниченный буфер с ростом:
+// PushBottom/PopBottom — владелец (LIFO), Steal — воры с холодного конца
+// (FIFO, CAS по top: вор забирает самую старую задачу — «кража с хвоста»,
+// владелец продолжает самую свежую). Переполнение PushBottom на предельной
+// ёмкости возвращает false — вызывающий маршрутизирует узел в laneq_
+// (RouteNode: потерь задач нет и без роста).
+// Рост — только владелец внутри PushBottom (удвоение до kMaxCap): воры видят
+// кольцо через acquire-загрузку указателя, публикация нового кольца —
+// store(release) после копирования занятого отрезка; старые кольца живут в
+// retired_ до разрушения дека (воркеры уже остановлены — висячих читателей
+// нет). Копируются только значения указателей [top, bottom): гонка с вором,
+// выигравшим CAS по top на копируемый слот, безопасна — исключение дубликата
+// держится на самом top_/bottom_-протоколе, как в фиксированной версии.
+// Порядки: слоты — relaxed (упорядочены парой top_/bottom_), публикация
+// кольца/индексов — release/acquire, гонка последнего элемента — seq_cst
+// (классика Chase-Lev: Dekker-пара PopBottom/Steal).
 class ChaseLevDeque {
-  static constexpr int64_t kCap = 2048;
-  static constexpr int64_t kMask = kCap - 1;
-  std::array<std::atomic<JobNode *>, 2048> buf_{};
+  struct Ring {
+    std::atomic<JobNode *> *slots = nullptr;
+    int64_t cap = 0;
+    int64_t mask = 0;
+    ~Ring() { delete[] slots; }
+  };
+  static constexpr int64_t kInitCap = 2048;
+  static constexpr int64_t kMaxCap = 65536;
+  // Текущее кольцо (только владелец) + опубликованный вид для воров.
+  std::unique_ptr<Ring> owner_;
+  std::vector<std::unique_ptr<Ring>> retired_;
+  std::atomic<Ring *> published_{nullptr};
   alignas(64) std::atomic<int64_t> top_{0};
   alignas(64) std::atomic<int64_t> bottom_{0};
 
-public:
-  bool PushBottom(JobNode *n) {
-    const int64_t b = bottom_.load(std::memory_order_relaxed);
-    const int64_t t = top_.load(std::memory_order_acquire);
-    if (b - t >= kCap)
+  // Удвоение кольца под владельца. Копирование — только занятый отрезок
+  // [t, b): индексы монотонны, маска нового кольца уже применена.
+  // Возвращает false на предельной ёмкости или отказе аллокации (nothrow —
+  // без исключений на горячем пути): вызывающий идёт в laneq_.
+  bool Grow(int64_t t, int64_t b) {
+    Ring *old = owner_.get();
+    if (!old || old->cap >= kMaxCap)
       return false;
-    buf_[static_cast<size_t>(b & kMask)].store(n, std::memory_order_relaxed);
+    int64_t fresh_cap = old->cap * 2;
+    if (fresh_cap > kMaxCap)
+      fresh_cap = kMaxCap;
+    auto *fresh_slots =
+        new (std::nothrow) std::atomic<JobNode *>[static_cast<size_t>(fresh_cap)]();
+    if (!fresh_slots)
+      return false;
+    const int64_t fresh_mask = fresh_cap - 1;
+    for (int64_t i = t; i < b; ++i)
+      fresh_slots[static_cast<size_t>(i & fresh_mask)].store(
+          old->slots[static_cast<size_t>(i & old->mask)].load(
+              std::memory_order_relaxed),
+          std::memory_order_relaxed);
+    auto fresh = std::make_unique<Ring>();
+    fresh->slots = fresh_slots;
+    fresh->cap = fresh_cap;
+    fresh->mask = fresh_mask;
+    // release: воры, подхватившие новое кольцо через acquire, видят и слоты,
+    // и (cap, mask) — всё записано до этой точки (sequenced-before).
+    published_.store(fresh.get(), std::memory_order_release);
+    retired_.push_back(std::move(owner_));
+    owner_ = std::move(fresh);
+    return true;
+  }
+
+public:
+  ChaseLevDeque() {
+    owner_ = std::make_unique<Ring>();
+    owner_->slots =
+        new (std::nothrow) std::atomic<JobNode *>[static_cast<size_t>(kInitCap)]();
+    if (owner_->slots) {
+      owner_->cap = kInitCap;
+      owner_->mask = kInitCap - 1;
+    }
+    // Публикация до старта воркеров (конкуренции ещё нет): relaxed достаточно.
+    published_.store(owner_.get(), std::memory_order_relaxed);
+  }
+
+  bool PushBottom(JobNode *n) {
+    Ring *r = owner_.get();
+    if (!r || !r->slots)
+      return false;
+    const int64_t b = bottom_.load(std::memory_order_relaxed);
+    // acquire: full-проверка видит последний успешный steal (top bump).
+    const int64_t t = top_.load(std::memory_order_acquire);
+    if (b - t >= r->cap) {
+      if (!Grow(t, b))
+        return false;
+      r = owner_.get();
+    }
+    r->slots[static_cast<size_t>(b & r->mask)].store(n, std::memory_order_relaxed);
+    // release: слот виден ворам раньше, чем индекс (пара к acquire в Steal).
     bottom_.store(b + 1, std::memory_order_release);
     return true;
   }
   JobNode *PopBottom() {
+    Ring *r = published_.load(std::memory_order_acquire);
+    if (!r || !r->slots)
+      return nullptr;
     int64_t b = bottom_.load(std::memory_order_relaxed) - 1;
     bottom_.store(b, std::memory_order_seq_cst);
     const int64_t t = top_.load(std::memory_order_seq_cst);
     if (t <= b) {
-      JobNode *n = buf_[static_cast<size_t>(b & kMask)].load(std::memory_order_relaxed);
+      JobNode *n = r->slots[static_cast<size_t>(b & r->mask)].load(std::memory_order_relaxed);
       if (t == b) {
         int64_t expect = t;
         if (!top_.compare_exchange_strong(expect, t + 1,
@@ -937,11 +1012,16 @@ public:
     return nullptr;
   }
   JobNode *Steal() {
+    // acquire кольца: слоты, записанные владельцем до bottom-store(release)
+    // и до publish-store(release) при росте, видны через эту загрузку.
+    Ring *r = published_.load(std::memory_order_acquire);
+    if (!r || !r->slots)
+      return nullptr;
     int64_t t = top_.load(std::memory_order_acquire);
     const int64_t b = bottom_.load(std::memory_order_acquire);
     if (t >= b)
       return nullptr;
-    JobNode *n = buf_[static_cast<size_t>(t & kMask)].load(std::memory_order_relaxed);
+    JobNode *n = r->slots[static_cast<size_t>(t & r->mask)].load(std::memory_order_relaxed);
     if (!top_.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst,
                                       std::memory_order_relaxed)) {
       return nullptr;
@@ -3180,6 +3260,9 @@ private:
     tl_WorkerOffset = 0;
     tl_InWorkerThread = true;
     tl_WorkerIndex = static_cast<int>(self);
+    // Детерминированный сид жертвы кражи (SAM-158, §R-01): фиксированная
+    // функция индекса воркера — тот же прогон даёт ту же последовательность
+    // жертв (см. HelpVictimRng для helping-путей).
     std::mt19937 rng(self * 2654435761u + 0x9E3779B9u);
     // SAM-120: имя потока, CPU sets класса (P/E), ideal вне ядра игры
     // (ядро игры на старте обычно неизвестно — доберётся отложенно ниже).
@@ -3972,6 +4055,35 @@ public:
     *out = info;
   }
 
+  // SAM-158 (R-01): счётчики исполнителя в профиль (верб Jobs_PoolStats).
+  // steals/parks/wakes — монотонные relaxed-счётчики горячего пути (чтение —
+  // холодный путь); deque_depth_max — max SizeApprox по декам (приблизителен
+  // под гонкой, точен в покое: в idle все деки пусты → 0). Список деков читаем
+  // под mtx_ (стабильность вектора), воркеры при этом не останавливаются.
+  void PoolStats(dota::JobsPoolStats *out) {
+    if (!out)
+      return;
+    dota::JobsPoolStats s{};
+    const PoolTraceCountersSnapshot snap = pool_counters_.Snapshot();
+    s.steals = snap.steals;
+    s.parks = snap.parks;
+    s.wakes = snap.wakes;
+    {
+      std::lock_guard<std::mutex> lock(mtx_);
+      EnsureStartedLocked();
+      s.worker_count = worker_count_.load(std::memory_order_relaxed);
+      int64_t depth_max = 0;
+      for (const auto &dq : deques_) {
+        const int64_t d = dq->SizeApprox();
+        if (d > depth_max)
+          depth_max = d;
+      }
+      s.deque_depth_max =
+          static_cast<uint32_t>((depth_max > 0) ? depth_max : 0);
+    }
+    *out = s;
+  }
+
   void BeginTick(uint32_t tick, float frame_dt) {
     pool_tick_.store(tick, std::memory_order_release);
     NoteGameThreadCpu(); // SAM-120: статистика ядра игрового потока
@@ -4143,6 +4255,25 @@ public:
   // Critical глобально (§6.7-М4), затем свой дек/steal, затем остальные полосы.
   // Возвращённый узел — уже без admission-резерва (снят как в PopLane);
   // переложенный по boost узел НЕ возвращается (снова подберётся опросом).
+  // Выбор жертвы кражи — детерминированный ГПСЧ потока (SAM-158, §R-01): сид —
+  // фиксированная функция индекса воркера (та же формула, что в WorkerLoop)
+  // либо хэша thread_id для внешних потоков. Без SteadyNs: один и тот же
+  // поток при том же порядке вызовов даёт ту же последовательность жертв.
+  // Сид фиксируется при первом обращении на потоке (thread_local): воркер к
+  // этому моменту уже выставил tl_WorkerIndex.
+  static std::mt19937 &HelpVictimRng() {
+    thread_local std::mt19937 rng = [] {
+      if (tl_WorkerIndex >= 0) {
+        return std::mt19937(static_cast<uint32_t>(tl_WorkerIndex) *
+                                2654435761u +
+                            0x9E3779B9u);
+      }
+      return std::mt19937(static_cast<uint32_t>(
+          std::hash<std::thread::id>{}(std::this_thread::get_id())));
+    }();
+    return rng;
+  }
+
   JobNode *HelpOnce() {
     if (tl_WorkerIndex >= 0 &&
         static_cast<size_t>(tl_WorkerIndex) < deques_.size()) {
@@ -4156,8 +4287,7 @@ public:
         ReleaseQueueSlot(n);
         return n;
       }
-      std::mt19937 rng(static_cast<uint32_t>(
-          SteadyNs() + static_cast<uint64_t>(tl_WorkerIndex) * 0x9E3779B9ULL));
+      std::mt19937 &rng = HelpVictimRng();
       if (JobNode *n =
               TrySteal(static_cast<uint32_t>(tl_WorkerIndex), rng)) {
         if (RequeueBoosted(n))
@@ -4168,10 +4298,7 @@ public:
       return PopLowerFor(fast);
     }
     if (!deques_.empty()) {
-      std::mt19937 rng(static_cast<uint32_t>(
-          SteadyNs() ^ (static_cast<uint64_t>(
-                            std::hash<std::thread::id>{}(std::this_thread::get_id())) &
-                        0xFFFFFFFFULL)));
+      std::mt19937 &rng = HelpVictimRng();
       std::uniform_int_distribution<size_t> pick(0, deques_.size() - 1);
       for (int k = 0; k < kStealTries; ++k) {
         if (JobNode *n = deques_[pick(rng)]->Steal()) {
