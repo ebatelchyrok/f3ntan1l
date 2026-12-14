@@ -5,7 +5,7 @@ using namespace dota;
 class UniversalGuardian {
 public:
     void OnFocusFire(const monitors::FocusFireAlert& alert) {
-        DOTA_ZONE_SCOPED();
+        ::dota::profiler::ScopedZone profile_zone;
         CHero me = World::LocalHero();
         if (!me || !me.IsAlive() || !alert.victim || !alert.victim.IsSameTeam(me)) return;
 

@@ -709,6 +709,64 @@ void RenderStatusPage(const MenuFrameSnapshot &snap) {
       }
     }
   }
+  // SAM-123 [R11]: запись replay для выбранного плагина.
+  ImGui::Separator();
+  ImGui::Text("Replay (R11):");
+  if (ReplayIsRecording()) {
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s -> %s (%u ticks)", ReplayActivePlugin().c_str(),
+                        ReplayActivePath().c_str(), ReplayTicksWritten());
+    if (ImGui::Button("Stop recording")) {
+      ReplayStopRecording();
+      ImGui_Notify(1, "replay: recording stopped");
+    }
+    const std::string err = ReplayLastError();
+    if (!err.empty())
+      ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "replay: %s",
+                         err.c_str());
+  } else {
+    std::vector<PluginStatusInfo> plugins;
+    GetModuleManager().PluginStatuses(plugins);
+    std::vector<const char *> names;
+    std::string storage;
+    for (const PluginStatusInfo &p : plugins) {
+      if (!p.loaded || p.faulted)
+        continue;
+      const size_t slash = p.path.find_last_of(L"/\\");
+      std::string stem;
+      for (size_t i = (slash == std::wstring::npos) ? slash + 1 : slash + 1;
+           i < p.path.size(); ++i) {
+        const wchar_t c = p.path[i];
+        stem.push_back(c < 128 ? static_cast<char>(c) : '?');
+      }
+      const size_t dot = stem.find_last_of('.');
+      if (dot != std::string::npos)
+        stem.resize(dot);
+      if (stem.size() > 16)
+        stem.resize(16);
+      storage.append(stem);
+      storage.push_back('\0');
+    }
+    for (const char *s = storage.c_str(); s < storage.c_str() + storage.size();
+         s += std::strlen(s) + 1)
+      names.push_back(s);
+    static int sel = 0;
+    static char path_buf[260] = "fentanyl_replay.fdrp";
+    if (!names.empty()) {
+      if (sel >= static_cast<int>(names.size()))
+        sel = 0;
+      ImGui::Combo("Plugin", &sel, names.data(),
+                   static_cast<int>(names.size()));
+    } else {
+      ImGui::TextDisabled("no loaded plugins (record needs a plugin name)");
+    }
+    ImGui::InputText("File", path_buf, sizeof(path_buf));
+    if (ImGui::Button("Start recording") && !names.empty()) {
+      const bool ok = ReplayStartRecording(path_buf, names[sel], 0);
+      ImGui_Notify(ok ? 1 : 3, ok ? "replay: recording started"
+                                   : "replay: failed to start (see log)");
+    }
+  }
 }
 
 void RenderPluginsPage(const MenuTree &tree,
