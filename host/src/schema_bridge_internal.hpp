@@ -532,6 +532,10 @@ struct IndustrialState {
   std::atomic<uint64_t> tick_alloc_count{0};
   std::atomic<uint64_t> tick_alloc_last{0};
   std::atomic<bool> tick_alloc_armed{false};
+  // SAM-127 round 2: tick-thread identity + in-tick window for inspector
+  // writes (writes land only on the tick thread between ticks).
+  std::atomic<bool> tick_in_progress{false};
+  std::atomic<uint64_t> tick_thread_hash{0};
   struct QuotaAllocRecord {
     size_t size = 0;
     CoffEnvironment *env = nullptr; // owning module, null = host/test caller
@@ -1149,6 +1153,9 @@ struct DynamicFieldMeta {
   std::string type_name;
   bool is_pointer = false;
   std::string pointee_class;
+  // SAM-127: field name for the in-game inspector (the hash key is not
+  // reversible, so the name is stored alongside the meta).
+  std::string name;
 };
 
 struct DynamicClassMeta {
@@ -1159,6 +1166,9 @@ struct DynamicClassMeta {
   int32_t size_of = 0;
   std::unordered_set<dota::Hash32> ancestor_hashes;
   std::unordered_map<dota::Hash32, DynamicFieldMeta> fields;
+  // SAM-127: direct + transitive base class names (insertion order) for the
+  // entity inspector; capped during construction.
+  std::vector<std::string> base_names;
 };
 
 // moved verbatim: schema_bridge.cpp:847
@@ -5741,5 +5751,58 @@ void Chat_Say(
 void Chat_Roll(int32_t min_val,
                int32_t max_val); // host/src/detail/umbrella_phase3.inl:1240
 void Chat_Flip();                // host/src/detail/umbrella_phase3.inl:1246
+// SAM-127 in-game inspectors (defined in schema_bridge_inspector.cpp; the
+// kHostTable in schema_bridge_events.cpp binds &host_impl::name per verb,
+// so each new DOTA_SDK_API_TABLE verb needs a visible declaration here).
+size_t Inspector_GetEntityFieldCount(
+    dota::Handle target); // host/src/schema_bridge_inspector.cpp:75
+bool Inspector_GetEntityFieldAt(
+    dota::Handle target, size_t index,
+    dota::InspectorFieldInfo
+        *out); // host/src/schema_bridge_inspector.cpp:94
+bool Inspector_GetEntityClass(
+    dota::Handle target,
+    dota::InspectorClassInfo *out); // host/src/schema_bridge_inspector.cpp:144
+void Inspector_RegisterPlugin(
+    std::string_view name,
+    const void *instance); // host/src/schema_bridge_inspector.cpp:183
+void Inspector_UnregisterPlugin(
+    dota::Hash32 plugin_hash); // host/src/schema_bridge_inspector.cpp:205
+void Inspector_RegisterPluginField(
+    dota::Hash32 plugin_hash,
+    const dota::InspectorFieldDesc
+        *field); // host/src/schema_bridge_inspector.cpp:210
+bool Inspector_ReadPluginField(
+    dota::Hash32 plugin_hash, dota::Hash32 field_hash, void *out_bytes,
+    size_t size); // host/src/schema_bridge_inspector.cpp:229
+bool Inspector_WritePluginField(
+    dota::Hash32 plugin_hash, dota::Hash32 field_hash, const void *src_bytes,
+    size_t size); // host/src/schema_bridge_inspector.cpp:248
+// SAM-127 round 2: plugin enumeration + entity detail for the overlay.
+size_t Inspector_GetPluginCount();
+bool Inspector_GetPluginAt(size_t index,
+                           dota::InspectorPluginInfo *out);
+size_t Inspector_GetPluginFieldCount(dota::Hash32 plugin_hash);
+bool Inspector_GetPluginFieldAt(dota::Hash32 plugin_hash, size_t index,
+                                dota::InspectorFieldDesc *out);
+size_t Inspector_GetModifierCount(dota::Handle target);
+bool Inspector_GetModifierAt(dota::Handle target, size_t index, char *name_out,
+                             size_t name_cap, float *duration, int32_t *stacks,
+                             bool *is_debuff);
+size_t Inspector_GetAbilityCount(dota::Handle target);
+bool Inspector_GetAbilityAt(dota::Handle target, size_t index, char *name_out,
+                            size_t name_cap, int32_t *level);
+float Inspector_EvalAbilitySpecial(dota::Handle ability, dota::Hash32 key_hash,
+                                  int32_t level_override);
+size_t Inspector_GetAbilitySpecialKeyCount(dota::Handle ability);
+bool Inspector_GetAbilitySpecialKeyAt(dota::Handle ability, size_t index,
+                                      dota::Hash32 *key_hash_out);
+dota::Handle Inspector_PickUnitUnderCursor();
+bool Inspector_MatchFieldFilter(std::string_view name,
+                                std::string_view filter) noexcept;
+void Inspector_QueuePluginEdit(dota::Hash32 plugin_hash,
+                               dota::Hash32 field_hash, const void *src_bytes,
+                               size_t size);
+void Inspector_FlushPendingEdits();
 
 } // namespace host_impl
