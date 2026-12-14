@@ -43,10 +43,10 @@ constexpr HeroRoles operator&(HeroRole a, HeroRole b) noexcept {
 // write Attribute::Intelligence without strings.
 using Attribute = db::HeroAttr;
 
-template <typename Derived, HeroId Id>
+template <typename Derived, HeroId HeroIdV>
 struct HeroOf : CHero {
-    static constexpr HeroId kHeroId = Id;
-    static constexpr const db::HeroSpec* kSpec = db::FindHero(Id);
+    static constexpr HeroId kHeroId = HeroIdV;
+    static constexpr const db::HeroSpec* kSpec = db::FindHero(HeroIdV);
     using CHero::CHero;
 
     fn::SmallVec<AbilityId, 8> Talents() const noexcept {

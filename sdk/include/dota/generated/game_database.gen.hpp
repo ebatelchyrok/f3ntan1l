@@ -1494,7 +1494,7 @@ inline constexpr std::array<HeroRoleSpec, 128> kHeroRoles = {{
     {HeroId::Enigma, 0x52u, 2u, {0, 0, 0, 0, 0, 0, 0, 0}},
     {HeroId::Venomancer, 0xF2u, 1u, {0, 0, 0, 0, 0, 0, 0, 0}},
     {HeroId::Morphling, 0x2Fu, 3u, {0, 0, 0, 0, 0, 0, 0, 0}},
-};
+}};
 
 inline constexpr std::array<AbilitySpec, 1949> kAbilities = {{
     {AbilityId::DarkWillowBedlam, 6340u, Enum::AbilityBehavior::NoTarget, Enum::DamageType::Magical, 3u, true, true, false, false, false, false, false, false, false, false, false, false, 900.000f, 900.000f, 0.000f, 30.000f, 30.000f, 200.000f, 0.000f, 0.000f, 0.000f, 0.000f, 0.000f},
