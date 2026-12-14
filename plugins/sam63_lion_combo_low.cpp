@@ -30,7 +30,6 @@
 
 #include "dota/data_host.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
-#include "dota/generated/game_database.gen.hpp"
 #include <dota/low.hpp>
 #include <dota/menu_and_callbacks.hpp>
 
@@ -64,7 +63,7 @@ class Sam63LionComboLow {
                            float dist2) noexcept {
     // Unknown hull fails closed to 0: no fabricated range padding.
     const float hull = low::HullRadius(target).ValueOr(0.0f);
-    for (ItemId id : db::LinkensPoppers()) {
+    for (ItemId id : host_data::LinkensPoppers()) {
       const Handle it =
           low::ItemById(me, static_cast<Hash32>(id), true);
       if (!it.IsValid() || !low::AbilityReady(it))
@@ -73,12 +72,8 @@ class Sam63LionComboLow {
         continue;
       float cr = low::AbilityRange(it);
       if (cr <= 0.0f) {
-        if (const auto *spec = db::FindItem(id);
-            spec && spec->cast_range > 0.0f) {
-          cr = spec->cast_range;
-        } else {
-          cr = 600.0f;
-        }
+        const float db_range = host_data::ItemCastRange(id);
+        cr = db_range > 0.0f ? db_range : 600.0f;
       }
       const float eff = cr + hull;
       if (eff * eff >= dist2)

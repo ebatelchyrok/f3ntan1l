@@ -19,7 +19,9 @@ namespace dota::detail {
 // SAM-136: +Data_FindHeroSpec/Data_FindAbilitySpec/Data_FindItemSpec/
 // Data_FindGlobalSpec (host-canonical таблицы globals/game_database) → 0x0018.
 // Merge SAM-124 + SAM-136: обе группы append-only (538 + 1 + 4 = 543) → 0x0019.
-inline constexpr uint32_t kCurrentApiVersion = 0x0019'0000u;
+// SAM-136 round-1: +Data_LinkensPoppers/Data_ItemCastRange (тонкий reference
+// plugin читает таблицы хоста без парсинга game_database) → 0x001A.
+inline constexpr uint32_t kCurrentApiVersion = 0x001A'0000u;
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -39,17 +41,17 @@ inline constexpr uint32_t kApiPin =
     ApiPinCombine(kApiPinSeeds, sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
 inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
     sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
-// SAM-87: hex-пин закреплён литералом (== recomputed 0xFD7EA021 при 543
-// записях: было 0x18D941EA при 538, +1 верб SAM-124 и +4 верба SAM-136 в конце
+// SAM-87: hex-пин закреплён литералом (== recomputed 0xCF48B178 при 545
+// записях: было 0xFD7EA021 при 543, +2 верба SAM-136 round-1 в конце
 // таблицы); static_assert сравнивает с литералом и ловит дрейф таблицы. При
 // изменении таблицы обновить ОБА литерала, kPinnedApiPin и версию
 // (AGENTS.md п.4); `just verify` печатает пересчитанный pin.
-inline constexpr uint32_t kPinnedApiPin = 0xFD7EA021u;
-inline constexpr uint32_t kPinnedApiCount = 543u;
-static_assert(kApiPin == 0xFD7EA021u,
+inline constexpr uint32_t kPinnedApiPin = 0xCF48B178u;
+inline constexpr uint32_t kPinnedApiCount = 545u;
+static_assert(kApiPin == 0xCF48B178u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 543u,
+static_assert(kApiCount == 545u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

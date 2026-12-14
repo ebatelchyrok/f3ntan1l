@@ -891,4 +891,11 @@ struct GlobalSpec;
     (dota::AbilityId ability))                                                 \
   X(const dota::db::ItemSpec *, Data_FindItemSpec, (dota::ItemId item))         \
   X(const dota::globals::GlobalSpec *, Data_FindGlobalSpec,                    \
-    (uint32_t name_hash))
+    (uint32_t name_hash))                                                      \
+                                                                               \
+  /* SAM-136 round-1: thin reference plugin reads (no tables in the TU).      \
+   * Linken-popper list rides host .rdata as a span (ItemId is ID vocabulary, \
+   * complete via domain_ids); the static cast range is a scalar verb so the  \
+   * plugin never dereferences ItemSpec. Append-only. */                       \
+  X(std::span<const dota::ItemId>, Data_LinkensPoppers, ())                     \
+  X(float, Data_ItemCastRange, (dota::ItemId item))

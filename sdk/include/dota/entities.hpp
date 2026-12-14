@@ -1,11 +1,19 @@
 #pragma once
 
 #include "dota/cast_types.hpp"
+#include "dota/field_traits.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/schema_arrays.gen.hpp"
-#include "dota/generated/schema_blobs.gen.hpp"
-#include "dota/generated/schema_fields.gen.hpp"
+// SAM-136: only the schema modules this header instantiates (shared: most
+// Field<fields::> readers; client: ProjectileSpeed/AttackPoint/LastCast).
+// The full umbrella lives in dota/omni.hpp; thin TUs pay only for these two
+// shards plus the FieldId domain. BlobTrait overlays stay Direct-only
+// (detail/raw.hpp brings schema_blobs itself); the one blob hash below is
+// mirrored as a literal so bridge TUs skip the blob registry too.
+#include "dota/generated/schema_field_ids.gen.hpp"
+#include "dota/generated/schema_fields_client.gen.hpp"
+#include "dota/generated/schema_fields_shared.gen.hpp"
 #include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
 #include "dota/generated/special_kinds.gen.hpp"
@@ -2377,8 +2385,11 @@ public:
   // BLOB-константа именованная (schema::blob), untyped Hash32/строк в API
   // нет; чтение — прямым detail::-вызовом, не методом доменного типа.
   QueuedOrder CurrentOrder() const noexcept {
+    // SAM-136: hash of schema::blob::m_CurrentQueuedOrder (see
+    // dota/generated/schema_fields.gen.hpp) as a literal so bridge TUs skip
+    // the blob registry; server-only graceful zeroed overlay when absent.
     return detail::ReadSchemaFieldByHash<QueuedOrder>(
-        h_, mod_, schema::blob::m_CurrentQueuedOrder, QueuedOrder{});
+        h_, mod_, 0xD6EBD48Du, QueuedOrder{});
   }
 
   void HoldPosition(bool queue = false) const noexcept {

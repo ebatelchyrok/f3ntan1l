@@ -4913,6 +4913,9 @@ const dota::db::HeroSpec *Data_FindHeroSpec(dota::HeroId hero);
 const dota::db::AbilitySpec *Data_FindAbilitySpec(dota::AbilityId ability);
 const dota::db::ItemSpec *Data_FindItemSpec(dota::ItemId item);
 const dota::globals::GlobalSpec *Data_FindGlobalSpec(uint32_t name_hash);
+// SAM-136 round-1: thin reference plugin reads (no game_database in its TU).
+std::span<const dota::ItemId> Data_LinkensPoppers();
+float Data_ItemCastRange(dota::ItemId item);
 dota::Handle Heroes_GetLocal();                         // L6239
 dota::Handle Heroes_GetTempestDouble();                 // L6240
 std::span<const dota::Handle> Heroes_GetAll();          // L6244

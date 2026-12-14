@@ -11,6 +11,7 @@
 #include "dota/detail/bridge_def.hpp"
 #include "dota/generated/game_database.gen.hpp"
 
+#include <span>
 #include <type_traits>
 
 namespace host_impl {
@@ -37,6 +38,17 @@ const dota::db::AbilitySpec *Data_FindAbilitySpec(dota::AbilityId ability) {
 
 const dota::db::ItemSpec *Data_FindItemSpec(dota::ItemId item) {
   return dota::db::FindItem(item);
+}
+
+// SAM-136 round-1: the Linken-popper set is host .rdata; the plugin wraps it
+// in a span without parsing game_database.gen.hpp in its own TU.
+std::span<const dota::ItemId> Data_LinkensPoppers() {
+  return {dota::db::kLinkensPoppers.data(), dota::db::kLinkensPoppers.size()};
+}
+
+float Data_ItemCastRange(dota::ItemId item) {
+  const dota::db::ItemSpec *spec = dota::db::FindItem(item);
+  return spec != nullptr ? spec->cast_range : 0.0f;
 }
 
 } // namespace host_impl

@@ -11,7 +11,6 @@
 // броня через low::NpcArmor, множитель — low::PhysicalDamageMultiplier
 // (каноническая формула, гейт G10math).
 
-#include "dota/generated/schema_fields.gen.hpp"
 #include <dota/low.hpp>
 #include <dota/menu_and_callbacks.hpp>
 

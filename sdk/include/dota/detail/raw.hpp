@@ -28,6 +28,7 @@
 //                                  доменных заголовков)
 
 #include "dota/field_traits.hpp"
+#include "dota/generated/schema_blobs.gen.hpp"
 #include "dota/schema_proxy.hpp"
 #include "fn/option.hpp"
 
