@@ -1,6 +1,7 @@
 #include "coff_env.hpp"
 #include "host_core.hpp"
 #include "pool_trace.hpp"
+#include "unsafe_ops.hpp"
 
 #include <algorithm>
 #include <climits>
@@ -770,6 +771,7 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   using dota::coff::kCapJobs;
   using dota::coff::kCapNet;
   using dota::coff::kCapPanorama;
+  using dota::coff::kCapRaw;
   using dota::coff::kCapUI;
   env.api = std::make_unique<dota::detail::CoreApiTable>(
       *host_impl::GetHostApiTable());
@@ -965,6 +967,21 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Storage_Get = nullptr;
     api->Storage_Set = nullptr;
   }
+  // SAM-U: сырые вербы — только при выданном хостом И объявленном плагином
+  // kCapRaw (LoadInto обнуляет бит, если манифест его не просит).
+  if ((caps & kCapRaw) == 0 || (env.declared_caps & kCapRaw) == 0) {
+    api->Mem_ReadGuarded = nullptr;
+    api->Mem_WriteGuarded = nullptr;
+    api->Unsafe_Guard = nullptr;
+    api->Pattern_Resolve = nullptr;
+    api->Module_Info = nullptr;
+    api->Detour_Install = nullptr;
+    api->Detour_Remove = nullptr;
+    api->VmtHook_Install = nullptr;
+    api->VmtHook_Remove = nullptr;
+    api->Unsafe_LedgerCount = nullptr;
+    api->Unsafe_LedgerAt = nullptr;
+  }
   if ((caps & kCapDebug) == 0) {
     api->Profiler_BeginZone = nullptr;
     api->Profiler_EndZone = nullptr;
@@ -1002,6 +1019,14 @@ void TrackHookSub(CoffEnvironment *env, uint64_t sub_id) noexcept {
     v.push_back(sub_id);
 }
 
+void TrackUnsafeHook(CoffEnvironment *env, uint64_t hook_id) noexcept {
+  if (!env || hook_id == 0)
+    return;
+  auto &v = env->unsafe_hooks;
+  if (std::find(v.begin(), v.end(), hook_id) == v.end())
+    v.push_back(hook_id);
+}
+
 void TrackMenuWidget(CoffEnvironment *env, uint64_t widget_id) noexcept {
   if (!env || widget_id == 0)
     return;
@@ -1021,6 +1046,10 @@ void TrackNetIntercept(CoffEnvironment *env, uint64_t intercept_id) noexcept {
 void ClearCoffOwnership(CoffEnvironment *env) noexcept {
   if (!env)
     return;
+  // SAM-U: детуры/VMT-хуки снимаются ДО подписок и до освобождения образа:
+  // трамплин не должен вести в выгруженный код плагина.
+  UnsafeRemoveHooks(env->unsafe_hooks);
+  env->unsafe_hooks.clear();
   for (uint64_t sub : env->hook_subs)
     GetEventBus().Unsubscribe(sub);
   env->hook_subs.clear();
@@ -1403,6 +1432,20 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   }
   if (out_entry)
     *out_entry = reinterpret_cast<EntryFn>(it_entry->second);
+  // SAM-U: манифест возможностей (`const uint64_t DotaPluginCaps`). Секции
+  // уже скопированы и перемещены: значение читается из образа.
+  env.declared_caps = 0;
+  env.declared_caps_found = false;
+  {
+    auto it_caps = global_defined_syms.find(dota::coff::kManifestSymbol);
+    if (it_caps != global_defined_syms.end()) {
+      uint64_t v = 0;
+      std::memcpy(&v, reinterpret_cast<const void *>(it_caps->second),
+                  sizeof(v));
+      env.declared_caps = v;
+      env.declared_caps_found = true;
+    }
+  }
 
   // W^X: drop write from executable code and execute from data. The layout
   // guarantees page-aligned group bases, so no page is both writable and
@@ -1521,6 +1564,26 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
     SetLastErrorStr(err);
     SweepQuotaForModule(&env);
     return false;
+  }
+  // SAM-U: kCapRaw действует, только если хост выдал бит И плагин объявил
+  // его в манифесте (BuildModuleApiCopy проверяет оба). Объявленный, но не
+  // выданный — пишем в журнал, вербы остаются null.
+  {
+    const bool granted = (env.capabilities & dota::coff::kCapRaw) != 0;
+    const bool declared = (env.declared_caps & dota::coff::kCapRaw) != 0;
+    if (declared && !granted) {
+      char note[512]{};
+      std::snprintf(note, sizeof(note),
+                    "[Fentanyl] COFF module '%ls' declares kCapRaw but the "
+                    "host policy does not grant it (release build or "
+                    "LoadPluginEx without kCapRaw): unsafe verbs disabled\n",
+                    env.path.c_str());
+      OutputDebugStringA(note);
+    }
+    // До отображения образа манифест неизвестен (Raw был обнулён):
+    // пересобираем копию таблицы с учётом объявленных возможностей.
+    if (granted)
+      BuildModuleApiCopy(env);
   }
   if (!entry) {
     std::string e2 = "DotaPluginEntry not defined in this object";
@@ -1654,7 +1717,7 @@ void CoffLoader::Unload(LoadedCoff &mod) {
 
 bool ModuleManager::LoadPlugin(const std::wstring &path) {
   return LoadPluginEx(
-      path, dota::coff::kCapAll,
+      path, dota::coff::kCapDefault,
       static_cast<size_t>(dota::coff::kDefaultModuleQuotaBytes));
 }
 

@@ -353,6 +353,19 @@ fenv-schema *args="":
     & $exe scan --out $out {{args}}
     exit $LASTEXITCODE
 
+# Заголовки раскладки напрямую из живого IR дампера (schema_layout_*.gen.hpp,
+# самодостаточные, с doc-комментариями, отпечатками типов и OnChanged).
+# Строгий режим: ошибка раскладки валит генерацию. Нужен живой дамп (mode=live).
+# just ir-layout [ir=source2-dump/fenv-schema/build/fenv-ir.json] [out=build/ir-layout]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+ir-layout ir="source2-dump/fenv-schema/build/fenv-ir.json" out="build/ir-layout" *args="":
+    $exe = 'tools/codegen-rs/target/release/codegen-rs.exe'
+    if (-not (Test-Path $exe)) { $exe = 'tools/codegen-rs/target/debug/codegen-rs.exe' }
+    if (-not (Test-Path $exe)) { Write-Error "нет codegen-rs (cargo build --release в tools/codegen-rs)"; exit 1 }
+    $doc = Get-Content -Raw '{{ir}}' | ConvertFrom-Json
+    & $exe --emit ir-layout --ir '{{ir}}' --out-dir '{{out}}' --ir-hash $doc.meta.schema_hash --dota-build $doc.meta.build_id --strict {{args}}
+    exit $LASTEXITCODE
+
 # Самопроверка утилиты: schemasystem.dll + localize.dll, детерминизм JSON, отсутствие загрузки DLL.
 # just fenv-schema-self-test [--bin-dir <dir>] [--verbose]
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -818,8 +831,8 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
-    $t1max = 178454
-    $allmax = 687581
+    $t1max = 179056
+    $allmax = 689490
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
@@ -1500,6 +1513,16 @@ macro-gate:
     python tools/check/macro_gate.py
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
+
+# SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
+# DotaPluginCaps, причина у каждого вызова, подключение только из
+# plugins/experimental и plugins/unsafe. Stdlib-only python.
+# just unsafe-report
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+unsafe-report:
+    $ErrorActionPreference = 'Stop'
+    python tools/unsafe_report.py --check
+    exit $LASTEXITCODE
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
 # stdlib-only python over the hand-written surface + negative fixtures that

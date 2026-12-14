@@ -91,6 +91,128 @@ const char *ToString(SlotKind kind) {
   return "unknown";
 }
 
+namespace {
+
+// FNV-1a 64. Fields are separated by 0x1F and records by 0x1E so that
+// ("ab","c") and ("a","bc") hash differently.
+class Fnv64 {
+public:
+  void Str(const std::string &s) {
+    for (const char c : s)
+      Byte(static_cast<unsigned char>(c));
+    Byte(0x1F);
+  }
+  void U64(std::uint64_t v) {
+    for (int i = 0; i < 8; ++i)
+      Byte(static_cast<unsigned char>((v >> (i * 8)) & 0xFF));
+    Byte(0x1F);
+  }
+  void Record() { Byte(0x1E); }
+  std::string Hex() const {
+    static const char kDigits[] = "0123456789abcdef";
+    std::string out(16, '0');
+    for (int i = 0; i < 16; ++i)
+      out[static_cast<std::size_t>(15 - i)] = kDigits[(h_ >> (i * 4)) & 0xF];
+    return out;
+  }
+
+private:
+  void Byte(unsigned char b) {
+    h_ ^= b;
+    h_ *= 1099511628211ull;
+  }
+  std::uint64_t h_ = 14695981039346656037ull;
+};
+
+std::string ComputeBuildId(const DumpIR &ir) {
+  static const char *const kIdentity[] = {"client.dll", "schemasystem.dll",
+                                          "server.dll"};
+  Fnv64 h;
+  bool any = false;
+  for (const char *name : kIdentity) {
+    for (const ModuleIR &m : ir.modules) {
+      if (m.name != name)
+        continue;
+      h.Str(m.name);
+      h.U64(m.pe_timestamp);
+      h.U64(m.size_of_image);
+      any = true;
+    }
+  }
+  return any ? h.Hex() : std::string();
+}
+
+// Hashes the already-sorted collections, so it must run after sorting.
+std::string ComputeSchemaHash(const DumpIR &ir) {
+  if (ir.classes.empty() && ir.fields.empty() && ir.enums.empty() &&
+      ir.rtti_classes.empty() && ir.netprops.empty() && ir.statics.empty())
+    return std::string();
+  Fnv64 h;
+  for (const ClassIR &c : ir.classes) {
+    h.Str(c.module);
+    h.Str(c.name);
+    h.Str(c.parent);
+    h.U64(c.size);
+    for (const BaseClassIR &b : c.bases) {
+      h.Str(b.name);
+      h.U64(b.offset);
+    }
+    for (const std::string &m : c.metadata)
+      h.Str(m);
+    h.Record();
+  }
+  for (const FieldIR &f : ir.fields) {
+    h.Str(f.module);
+    h.Str(f.class_name);
+    h.Str(f.name);
+    h.Str(f.type);
+    h.U64(f.offset);
+    h.U64(f.size);
+    for (const std::string &m : f.metadata)
+      h.Str(m);
+    h.Record();
+  }
+  for (const StaticFieldIR &f : ir.statics) {
+    h.Str(f.module);
+    h.Str(f.class_name);
+    h.Str(f.name);
+    h.Str(f.type);
+    h.Record();
+  }
+  for (const EnumIR &e : ir.enums) {
+    h.Str(e.module);
+    h.Str(e.name);
+    h.U64(e.size);
+    for (const EnumValueIR &v : e.values) {
+      h.Str(v.name);
+      h.U64(static_cast<std::uint64_t>(v.value));
+    }
+    h.Record();
+  }
+  for (const RttiClassIR &r : ir.rtti_classes) {
+    h.Str(r.module);
+    h.Str(r.name);
+    h.Str(r.parent);
+    h.U64(r.vtable_rva);
+    h.U64(r.function_count);
+    h.Record();
+  }
+  for (const NetpropIR &n : ir.netprops) {
+    h.Str(n.module);
+    h.Str(n.table);
+    h.Str(n.name);
+    h.Str(n.type);
+    h.U64(n.offset);
+    h.U64(n.flags);
+    h.U64(n.bit_count);
+    h.Str(n.change_callback);
+    h.Record();
+  }
+  return h.Hex();
+}
+
+} // namespace
+
 void Canonicalize(DumpIR &ir) {
   std::sort(
       ir.modules.begin(), ir.modules.end(),
@@ -283,6 +405,8 @@ void Canonicalize(DumpIR &ir) {
     enumerators += static_cast<std::uint32_t>(entry.values.size());
   ir.meta.schema_enumerator_count = enumerators;
   ir.meta.rtti_class_count = static_cast<std::uint32_t>(ir.rtti_classes.size());
+  ir.meta.build_id = ComputeBuildId(ir);
+  ir.meta.schema_hash = ComputeSchemaHash(ir);
 }
 
 namespace {
@@ -456,6 +580,10 @@ void WriteMeta(JsonWriter &w, const MetaIR &meta) {
   w.UInt(meta.schema_enumerator_count);
   w.Key("rtti_class_count");
   w.UInt(meta.rtti_class_count);
+  w.Key("build_id");
+  w.Str(meta.build_id);
+  w.Key("schema_hash");
+  w.Str(meta.schema_hash);
   w.EndObject();
 }
 

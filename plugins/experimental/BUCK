@@ -1,0 +1,9 @@
+# plugins/experimental/BUCK
+#
+# Исследовательские плагины экспертов (dota::unsafe, kCapRaw). Те же цели,
+# что у plugins/: <name>_dll и <name>_obj; COFF-аудит загрузчика НЕ
+# отключается — плагин проходит ту же проверку внешних символов/релокаций.
+
+load("//bzl:dota_rules.bzl", "dota_plugins")
+
+dota_plugins(glob(["*.cpp"]))
