@@ -78,3 +78,16 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
   `fn::ErrorTraits<E>`.
 - Ресурс до конца скоупа — `fn::Defer` (CTAD), отмена — `StopSource/Token`,
   ожидание условия — `co_await WaitUntil(pred, timeout)` в `dota::Task`.
+
+## T1-типы (план SDK, волна 4)
+
+| Тип | Заголовок | Назначение |
+| --- | --- | --- |
+| `fn::FixedString<N>` | `fn/fixed_string.hpp` | Строка как NTTP (`template <fn::FixedString S>`), `Fnv32()`, конкатенация |
+| `fn::FnRef<R(Args...)>` | `fn/fn_ref.hpp` | Невладеющая ссылка на вызываемое, 2 указателя, без аллокаций. Не хранить дольше вызываемого |
+| `fn::EnumMap<E,T>` / `fn::EnumSet<E>` | `fn/enum_map.hpp` | Массив/множество по enum; размер из `E::kCount` или явный `N` |
+| `fn::Span2D<T>` | `fn/span2d.hpp` | 2D-вид row-major над буфером, `At()` с проверкой границ, `Sub()` |
+| `fn::PriorityQueue<T,Less,D>` | `fn/priority_queue.hpp` | d-арная куча (по умолчанию D=4) поверх `fn::Vec` |
+| `fn::Interner` | `fn/interner.hpp` | Строка в `uint32_t` один раз; id 0 = «нет» |
+
+Проверки: `tests/fn_t1_probe.cpp` (static_assert + `Run()`). Не сделано из пункта: `WeakRef<T>` (нужен генерационный handle хоста), `StaticMap`, сильные типы `DomainHash`/`SchemaHash`.
