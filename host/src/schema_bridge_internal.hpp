@@ -5814,4 +5814,27 @@ void Inspector_QueuePluginEdit(dota::Hash32 plugin_hash,
                                size_t size);
 void Inspector_FlushPendingEdits();
 
+// SAM-U: dota::unsafe (kCapRaw), реализация — schema_bridge_unsafe.cpp.
+bool Mem_ReadGuarded(uint64_t addr, void *out, size_t n,
+                     std::string_view reason, dota::UnsafeFault *fault);
+bool Mem_WriteGuarded(uint64_t addr, const void *in, size_t n,
+                      std::string_view reason, dota::UnsafeFault *fault);
+bool Unsafe_Guard(void (*thunk)(void *ctx), void *ctx, uint64_t addr_hint,
+                  std::string_view reason, dota::UnsafeFault *fault);
+bool Pattern_Resolve(dota::Hash32 module_hash, std::string_view signature,
+                     uint32_t flags, std::string_view reason,
+                     dota::UnsafePatternResult *out, dota::UnsafeFault *fault);
+bool Module_Info(dota::Hash32 module_hash, std::string_view reason,
+                 dota::UnsafeModuleInfo *out);
+uint64_t Detour_Install(uint64_t target, void *destination,
+                        void **out_original, std::string_view reason,
+                        dota::UnsafeFault *fault);
+bool Detour_Remove(uint64_t id);
+uint64_t VmtHook_Install(uint64_t object, uint32_t slot, void *destination,
+                         void **out_original, std::string_view reason,
+                         dota::UnsafeFault *fault);
+bool VmtHook_Remove(uint64_t id);
+size_t Unsafe_LedgerCount();
+bool Unsafe_LedgerAt(size_t index, dota::UnsafeLedgerEntry *out);
+
 } // namespace host_impl

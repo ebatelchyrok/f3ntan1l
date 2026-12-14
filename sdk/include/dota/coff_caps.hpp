@@ -4,7 +4,8 @@
 //
 // Pure compile-time constants shared by the host DLL and the headless tests.
 // Adding values here does NOT change CoreApiTable layout, so no ABI bump
-// (kCurrentApiVersion) is required.
+// (kCurrentApiVersion) is required. (SAM-U: kCapRaw добавлен вместе с bump
+// ABI из-за новых вербов, сам бит таблицу не меняет.)
 
 #include <cstdint>
 
@@ -25,8 +26,33 @@ inline constexpr uint64_t kCapConfig = 1ULL << 5;   // Config_*, Storage_*
 inline constexpr uint64_t kCapDebug =
     1ULL << 6; // Profiler_*, DevTools_*, Watchdog_*, Recorder_*, Log_Write
 
+// SAM-U: сырой доступ эксперта (dota::unsafe, <dota/unsafe.hpp>): Mem_*Guarded,
+// Unsafe_Guard, Pattern_Resolve, Module_Info, Detour_*, VmtHook_*,
+// Unsafe_Ledger*. Модуль получает вербы, только если (1) хост выдал бит
+// (политика: kCapDefault) И (2) плагин объявил потребность в манифесте —
+// экспортируемой константой DotaPluginCaps (см. dota::unsafe::kManifestCaps).
+// Самоповышение невозможно: бит нельзя запросить вербом, только объявить.
+inline constexpr uint64_t kCapRaw = 1ULL << 7;
+
+// Легаси-набор «всё безопасное». kCapRaw в него НЕ входит: старые вызовы
+// LoadPluginEx(path, kCapAll, ..) не получают сырых вербов молча.
 inline constexpr uint64_t kCapAll = kCapCore | kCapUI | kCapPanorama | kCapNet |
                                     kCapJobs | kCapConfig | kCapDebug;
+
+// Все биты, включая kCapRaw (локальная разработка, подписанные владельцем).
+inline constexpr uint64_t kCapAllRaw = kCapAll | kCapRaw;
+
+// Политика по умолчанию для ModuleManager::LoadPlugin: kCapRaw включён в
+// локальных и dev-сборках, выключен в релизных (FENTANYL_RELEASE_BUILD).
+#if defined(FENTANYL_RELEASE_BUILD)
+inline constexpr uint64_t kCapDefault = kCapAll;
+#else
+inline constexpr uint64_t kCapDefault = kCapAllRaw;
+#endif
+
+// Имя экспортируемого символа манифеста: `const uint64_t DotaPluginCaps`.
+// Ноль/отсутствие = плагин сырых вербов не просит.
+inline constexpr char kManifestSymbol[] = "DotaPluginCaps";
 
 // Default quota for a freshly loaded COFF module (16 MiB, matches the
 // historical global quota heap default in the host).
