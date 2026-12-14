@@ -28,6 +28,7 @@ mod discover;
 mod effects;
 mod engine;
 mod fact;
+mod fenv_ir;
 mod gamedb;
 mod gcmsgs;
 mod heroes;
@@ -612,6 +613,7 @@ fn parse_args() -> Result<Args, String> {
             || emit_name == "items"
             || emit_name == "heroes"
             || emit_name == "schema"
+            || emit_name == "ir-layout"
             || emit_name == "orders" =>
         {
             String::new()
@@ -688,6 +690,46 @@ impl Args {
         )?;
         Ok(banner(&hash, &build))
     }
+}
+
+/// `--emit ir-layout --ir fenv-ir.json --out-dir DIR`: self-contained
+/// `schema_layout_*.gen.hpp` straight from the dumper IR. `--strict` fails on
+/// any layout error; `--check` compares with the files on disk instead of
+/// writing.
+fn run_ir_layout(args: &Args, banner: &str) -> Result<(), String> {
+    let ir_path = args.ir.clone().ok_or("--emit ir-layout needs --ir fenv-ir.json")?;
+    let dir = args.out_dir.clone().ok_or("--emit ir-layout needs --out-dir DIR")?;
+    let text = std::fs::read_to_string(&ir_path).map_err(|e| format!("cannot read IR {ir_path}: {e}"))?;
+    let ir = fenv_ir::load(&text)?;
+    let rendered = fenv_ir::render(banner, &ir);
+    let mut errors = 0usize;
+    for d in &rendered.diags {
+        let tag = if d.severity == fenv_ir::Severity::Error { errors += 1; "error" } else { "warn" };
+        eprintln!("ir-layout {tag}: {}", d.text);
+    }
+    if errors > 0 && args.strict {
+        return Err(format!("ir-layout: {errors} layout error(s) (--strict)"));
+    }
+    let mut drift: Vec<String> = Vec::new();
+    for (name, body) in &rendered.files {
+        let path = std::path::Path::new(&dir).join(name);
+        if args.check {
+            if std::fs::read_to_string(&path).ok().as_deref() != Some(body.as_str()) {
+                drift.push(name.clone());
+            }
+        } else {
+            std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {dir}: {e}"))?;
+            std::fs::write(&path, body).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+        }
+    }
+    if !drift.is_empty() {
+        return Err(format!("ir-layout --check: out of date: {}", drift.join(", ")));
+    }
+    eprintln!(
+        "ir-layout: {} classes, {} fields, {} files",
+        rendered.classes, rendered.fields, rendered.files.len()
+    );
+    Ok(())
 }
 
 fn json_escape_into(out: &mut String, text: &str) {
@@ -2857,6 +2899,9 @@ fn run() -> Result<(), String> {
     }
     // Unified banner for every header emitter below (SAM-132/K0).
     let banner = args.banner()?;
+    if args.emit == "ir-layout" {
+        return run_ir_layout(&args, &banner);
+    }
     if args.emit == "special-keys" {
         let (text, count) = emit_special_keys(
             args.vpk_dir.clone(),

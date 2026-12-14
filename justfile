@@ -304,6 +304,19 @@ fenv-schema *args="":
     & $exe scan --out $out {{args}}
     exit $LASTEXITCODE
 
+# Заголовки раскладки напрямую из живого IR дампера (schema_layout_*.gen.hpp,
+# самодостаточные, с doc-комментариями, отпечатками типов и OnChanged).
+# Строгий режим: ошибка раскладки валит генерацию. Нужен живой дамп (mode=live).
+# just ir-layout [ir=source2-dump/fenv-schema/build/fenv-ir.json] [out=build/ir-layout]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+ir-layout ir="source2-dump/fenv-schema/build/fenv-ir.json" out="build/ir-layout" *args="":
+    $exe = 'tools/codegen-rs/target/release/codegen-rs.exe'
+    if (-not (Test-Path $exe)) { $exe = 'tools/codegen-rs/target/debug/codegen-rs.exe' }
+    if (-not (Test-Path $exe)) { Write-Error "нет codegen-rs (cargo build --release в tools/codegen-rs)"; exit 1 }
+    $doc = Get-Content -Raw '{{ir}}' | ConvertFrom-Json
+    & $exe --emit ir-layout --ir '{{ir}}' --out-dir '{{out}}' --ir-hash $doc.meta.schema_hash --dota-build $doc.meta.build_id --strict {{args}}
+    exit $LASTEXITCODE
+
 # Самопроверка утилиты: schemasystem.dll + localize.dll, детерминизм JSON, отсутствие загрузки DLL.
 # just fenv-schema-self-test [--bin-dir <dir>] [--verbose]
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
