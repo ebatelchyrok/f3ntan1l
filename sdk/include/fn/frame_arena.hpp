@@ -1,17 +1,5 @@
 #pragma once
 
-// Per-tick double-buffered frame memory for COFF/.obj plugins (T1).
-// Thin facade over the host frame arena (same verbs as fn::ScratchVec:
-// Arena_Alloc / GameRules_GetTick / Arena_GetUsedBytes): bump allocation,
-// no free, no heap, no exceptions/RTTI/TLS. Tick-N data allocated on the
-// main thread stays readable through tick N+1 (host keeps two halves;
-// rollback happens on tick entry). Worker-task allocations instead use a
-// per-task scratch with no halves, so a span from a job dies with the job.
-// Overflow returns an empty Option, never a crash.
-// Lifetime guard: FrameSpan<T> is marked fn::is_frame_bound so the
-// Plugin<T> task can reject it inside persistent plugin state. Raw
-// pointers from data() and user wrappers holding a span are NOT detected
-// by the trait; that check belongs to the Plugin<T> task.
 
 #include "dota/detail/abi_autogen.hpp"
 #include "fn/crt.hpp"
@@ -65,9 +53,6 @@ public:
 static_assert(std::is_trivially_copyable_v<FrameSpan<int>>,
               "fn::FrameSpan must stay trivially copyable");
 
-// Types that must never live in persistent plugin state (frame-grace
-// lifetime only). The Plugin<T> check is a separate task; this trait is
-// the opt-in mark it tests.
 template <typename T> struct is_frame_bound : std::false_type {};
 template <typename T>
 struct is_frame_bound<FrameSpan<T>> : std::true_type {};
@@ -100,8 +85,6 @@ public:
                               ? api->GameRules_GetTick()
                               : 0;
     if (count == 0 || sizeof(T) == 0)
-      // No storage needed: no host call, no quota charge. Valued empty
-      // span, same convention as the zero-count case.
       return Option<FrameSpan<T>>{FrameSpan<T>{nullptr, 0, tick}};
     if (sizeof(T) != 0 && count > SIZE_MAX / sizeof(T))
       return Option<FrameSpan<T>>{};

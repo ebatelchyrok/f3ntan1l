@@ -1,8 +1,5 @@
 #pragma once
 
-// fn:: string utilities for COFF/.obj plugins.
-// Header-only, no allocations, no CRT/STL strings, independent of
-// CrtApi::FormatStr. All views borrow the caller buffer.
 
 #include "fn/result.hpp"
 
@@ -16,7 +13,6 @@ namespace fn {
 
 enum class ParseError : uint8_t { Empty = 0, InvalidChar = 1, Overflow = 2 };
 
-// ---- trimming / matching (constexpr, view-only) ----
 
 constexpr std::string_view
 TrimLeft(std::string_view s, std::string_view chars = " \t\r\n") noexcept {
@@ -61,10 +57,7 @@ constexpr bool EndsWith(std::string_view s, std::string_view suffix) noexcept {
   return true;
 }
 
-// ---- split ----
 
-// Calls visit once per segment. Empty segments are skipped unless
-// keep_empty is set. Never allocates.
 template <typename Visit>
 inline void Split(std::string_view s, char delim, Visit &&visit,
                   bool keep_empty = false) {
@@ -79,7 +72,6 @@ inline void Split(std::string_view s, char delim, Visit &&visit,
   }
 }
 
-// ---- parsing ----
 
 namespace detail_str {
 
@@ -92,7 +84,6 @@ struct RawInt {
   ParseError err = ParseError::Empty;
 };
 
-// Strict unsigned-magnitude scan: optional sign, ASCII digits only.
 constexpr RawInt ScanMagnitude(std::string_view s) noexcept {
   RawInt r{};
   if (s.empty()) {
@@ -133,8 +124,6 @@ struct RawFloat {
   ParseError err = ParseError::Empty;
 };
 
-// Strict float scan: [sign] digits [. digits] [(e|E) [sign] digits].
-// At least one digit overall. No inf/nan spellings, no hex.
 constexpr RawFloat ScanFloat(std::string_view s) noexcept {
   RawFloat r{};
   if (s.empty()) {
@@ -218,7 +207,6 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
 
 } // namespace detail_str
 
-// constexpr-friendly raw results for compile-time smoke.
 constexpr bool ParseIntRawOk(std::string_view s, int32_t &out) noexcept {
   detail_str::RawInt r = detail_str::ScanMagnitude(s);
   if (!r.ok)
@@ -352,7 +340,6 @@ inline Result<double, ParseError> ParseDouble(std::string_view s) noexcept {
   return Result<double, ParseError>::MakeOk(r.value);
 }
 
-// ---- case conversion ----
 
 constexpr char ToLowerChar(char c) noexcept {
   return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
@@ -362,7 +349,6 @@ constexpr char ToUpperChar(char c) noexcept {
   return (c >= 'a' && c <= 'z') ? static_cast<char>(c - ('a' - 'A')) : c;
 }
 
-// In-place ASCII case conversion over a caller-owned buffer.
 inline void ToLower(std::span<char> s) noexcept {
   for (char &c : s)
     c = ToLowerChar(c);
@@ -373,7 +359,6 @@ inline void ToUpper(std::span<char> s) noexcept {
     c = ToUpperChar(c);
 }
 
-// Copying conversion into a caller-provided buffer. Returns bytes written.
 inline size_t ToLowerCopy(std::string_view src, std::span<char> dst) noexcept {
   const size_t n = src.size() < dst.size() ? src.size() : dst.size();
   for (size_t i = 0; i < n; ++i)
@@ -388,11 +373,7 @@ inline size_t ToUpperCopy(std::string_view src, std::span<char> dst) noexcept {
   return n;
 }
 
-// ---- owned split / join over caller buffers (no heap) ----
 
-// Splits s on delim into out[], returns segment count (may exceed
-// out.size(); only the first out.size() are stored — compare with the
-// return to detect truncation). Empty segments skipped unless keep_empty.
 inline size_t SplitTo(std::string_view s, char delim,
                       std::span<std::string_view> out,
                       bool keep_empty = false) noexcept {
@@ -412,10 +393,6 @@ inline size_t SplitTo(std::string_view s, char delim,
   return total;
 }
 
-// Joins parts with delim into out[], returns bytes that WOULD be written
-// (compare with out.size() to detect truncation; always NUL-safe: never
-// writes past out.size(), never NUL-terminates — views only).
-// ---- fixed-point float formatting (no CRT, rounded, deterministic) ----
 
 inline size_t Join(std::span<const std::string_view> parts, char delim,
                    std::span<char> out) noexcept {
@@ -435,7 +412,6 @@ inline size_t Join(std::span<const std::string_view> parts, char delim,
   return need;
 }
 
-// ---- minimal JSON writer over any StrBuf (HUD, configs, snapshots) ----
 template <typename Buf>
 struct JsonWriter {
   Buf* b_ = nullptr;
@@ -500,7 +476,6 @@ struct JsonWriter {
 
 } // namespace fn
 
-// Compile-time smoke: trimming, matching, and raw integer parsing.
 static_assert(::fn::Trim("  ab  ") == "ab", "fn::Trim smoke");
 static_assert(::fn::TrimLeft("--ab--", "-") == "ab--", "fn::TrimLeft smoke");
 static_assert(::fn::TrimRight("--ab--", "-") == "--ab", "fn::TrimRight smoke");

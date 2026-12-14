@@ -13,8 +13,6 @@
 
 namespace fn {
 
-// ---- fixed-point float core: rounded, deterministic, no CRT ----
-// Domain clamped to +-999999999999 (game values never exceed it).
 struct FloatSink {
   std::span<char> out{};
   size_t need = 0;
@@ -24,7 +22,6 @@ struct FloatSink {
   }
 };
 
-// Returns bytes that WOULD be written; compare with out.size().
 constexpr size_t FormatFloat(float v, int precision,
                              std::span<char> out) noexcept {
   if (precision < 0) precision = 0;
@@ -123,13 +120,16 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
       if (j >= f.size())
         return false;
       size_t k = i + 1;
-      if (k < j && f[k] == ':') // std::format style "{:.N}"
+      bool colon = false;
+      if (k < j && f[k] == ':') {
         ++k;
+        colon = true;
+      }
       if (k < j && f[k] == '.')
         ++k;
       if (k == j) {
-        if (f[k - 1] == '.')
-          return false; // "{.}" has a dot but no digits
+        if (colon || f[k - 1] == '.')
+          return false;
       } else {
         for (; k < j; ++k) {
           if (f[k] < '0' || f[k] > '9')
@@ -150,9 +150,6 @@ constexpr bool ValidSpecs(std::string_view f) noexcept {
 
 } // namespace detail_fmt
 
-// Compile-time format string: the consteval constructor reports a
-// placeholder/argument mismatch or a malformed placeholder as a compile
-// error (via a non-constexpr call, so no exceptions are needed).
 template <typename... A> struct FmtString {
   std::string_view s;
   consteval FmtString(const char *c) : s(c) {
@@ -165,7 +162,6 @@ template <typename... A> struct FmtString {
   }
 };
 
-// ==================== 7. STRING BUILDER & COMPACT SSO STRING ====================
 template <size_t InlineCap = 128>
 class StrBuf {
     static_assert(InlineCap > 0, "fn::StrBuf requires InlineCap > 0 (empty buffer cannot hold the NUL)");
@@ -183,7 +179,7 @@ public:
         if (copy_n < sv.size())
             trunc_ = true;
         if (copy_n > 0) {
-            std::memmove(buf_ + len_, sv.data(), copy_n); // memmove: self-append overlaps
+            std::memmove(buf_ + len_, sv.data(), copy_n);
             len_ += copy_n;
             buf_[len_] = '\0';
         }
@@ -270,71 +266,79 @@ public:
     StrBuf& operator<<(double v) noexcept { return AppendFloat(static_cast<float>(v)); }
 };
 
-// ---- checked formatting: Fmt<N>("{}") ----
-//
-// Placeholder count and shape are verified at compile time by FmtString;
-// a mismatch is a compile error, not a truncated log line. '{}' prints
-// integers, bools ("true"/"false"), strings, floats (default prec=2) and
-// enums (as their underlying value); '{:.N}' sets float precision.
-// Custom types opt in via ADL: void FnFormat(StrBuf<N>&, const T&).
-// Overflowing output sets Truncated() instead of growing.
+template <typename S>
+concept FmtSink = requires(S &s, std::string_view sv) {
+  s.Append(sv);
+  s.AppendInt(int64_t{});
+  s.AppendUInt(uint64_t{});
+  s.AppendFloatFmt(float{}, 2);
+};
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, bool v) {
+template <typename Sink> void FormatValue(Sink &sb, int, bool v) {
   sb.Append(v ? "true" : "false");
 }
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, char v) {
+template <typename Sink> void FormatValue(Sink &sb, int, char v) {
   char tmp[2] = {v, '\0'};
   sb.Append(std::string_view(tmp, 1));
 }
 
-template <size_t C, typename T>
+template <typename Sink, typename T>
 requires(std::is_integral_v<T> &&
          !std::is_same_v<std::remove_cv_t<T>, bool> &&
          !std::is_same_v<std::remove_cv_t<T>, char>)
-void FormatValue(StrBuf<C> &sb, int, const T &v) {
+void FormatValue(Sink &sb, int, const T &v) {
   if constexpr (std::is_signed_v<T>)
     sb.AppendInt(static_cast<int64_t>(v));
   else
     sb.AppendUInt(static_cast<uint64_t>(v));
 }
 
-template <size_t C, typename T>
+template <typename Sink, typename T>
 requires(std::is_floating_point_v<T>)
-void FormatValue(StrBuf<C> &sb, int prec, const T &v) {
+void FormatValue(Sink &sb, int prec, const T &v) {
   sb.AppendFloatFmt(static_cast<float>(v), prec < 0 ? 2 : prec);
 }
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, std::string_view v) {
+template <typename Sink> void FormatValue(Sink &sb, int, std::string_view v) {
   sb.Append(v);
 }
 
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, const char *v) {
+template <typename Sink> void FormatValue(Sink &sb, int, const char *v) {
   sb.Append(v != nullptr ? std::string_view(v) : std::string_view{});
 }
 
-template <size_t C, typename T>
+template <typename Sink, typename T>
 requires(std::is_enum_v<T>)
-void FormatValue(StrBuf<C> &sb, int prec, const T &v) {
+void FormatValue(Sink &sb, int prec, const T &v) {
   FormatValue(sb, prec, static_cast<std::underlying_type_t<T>>(v));
 }
 
-template <size_t C, typename T>
+template <typename Sink, typename T>
+concept HasFnFormatPrec =
+    requires(Sink &b, int prec, const T &v) { FnFormat(b, prec, v); };
+template <typename Sink, typename T>
+concept HasFnFormatPlain =
+    requires(Sink &b, const T &v) { FnFormat(b, v); };
+
+template <typename Sink, typename T>
 requires(!std::is_arithmetic_v<T> && !std::is_enum_v<T> &&
          !std::is_convertible_v<T, std::string_view> &&
-         requires(StrBuf<C> &b, const T &v) { FnFormat(b, v); })
-void FormatValue(StrBuf<C> &sb, int, const T &v) {
-  FnFormat(sb, v);
+         (HasFnFormatPrec<Sink, T> || HasFnFormatPlain<Sink, T>))
+void FormatValue(Sink &sb, int prec, const T &v) {
+  if constexpr (HasFnFormatPrec<Sink, T>)
+    FnFormat(sb, prec, v);
+  else
+    FnFormat(sb, v);
 }
 
-template <size_t C>
-void EmitFmtAt(StrBuf<C> &, int, size_t) noexcept {
-  // Unreachable: FmtString verified the placeholder count at compile time.
+template <typename Sink>
+void EmitFmtAt(Sink &, int, size_t) noexcept {
   FN_ASSERT(false, "fn::Fmt: argument index out of range");
 }
 
-template <size_t C, typename First, typename... Rest>
-void EmitFmtAt(StrBuf<C> &sb, int prec, size_t i, const First &f,
+template <typename Sink, typename First, typename... Rest>
+void EmitFmtAt(Sink &sb, int prec, size_t i, const First &f,
                const Rest &...r) {
   if (i == 0)
     FormatValue(sb, prec, f);
@@ -342,8 +346,8 @@ void EmitFmtAt(StrBuf<C> &sb, int prec, size_t i, const First &f,
     EmitFmtAt(sb, prec, i - 1, r...);
 }
 
-template <size_t C, typename... A>
-void AppendFmt(StrBuf<C> &sb, FmtString<std::type_identity_t<A>...> fmt,
+template <typename Sink, typename... A>
+void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt,
                const A &...args) {
   const std::string_view f = fmt.s;
   size_t arg = 0;
@@ -374,7 +378,7 @@ void AppendFmt(StrBuf<C> &sb, FmtString<std::type_identity_t<A>...> fmt,
       i = j + 1;
     } else if (f[i] == '}') {
       sb.Append("}");
-      i += 2; // ValidSpecs guarantees the }} escape here
+      i += 2;
     } else {
       size_t j = i + 1;
       while (j < f.size() && f[j] != '{' && f[j] != '}')
@@ -402,7 +406,6 @@ public:
     void Append(std::string_view sv) {
         const size_t keep = chars_.Size() > 0 ? static_cast<size_t>(chars_.Size()) - 1u : 0u;
         FN_ASSERT(keep + sv.size() + 1u <= static_cast<size_t>(UINT32_MAX), "fn::Str::Append size overflow");
-        // Self-append borrows our storage: stash offset/len, indices survive realloc.
         size_t off = 0;
         bool self = false;
         if (!sv.empty() && chars_.Size() > 0) {

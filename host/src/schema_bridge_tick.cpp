@@ -979,6 +979,15 @@ void FrameTickArm() noexcept {
   g_Ind.arena_active = incoming;
   g_Ind.tick_alloc_count.store(0, std::memory_order_relaxed);
   g_Ind.tick_alloc_armed.store(true, std::memory_order_relaxed);
+  g_Ind.tick_thread_hash.store(
+      static_cast<uint64_t>(
+          std::hash<std::thread::id>{}(std::this_thread::get_id())),
+      std::memory_order_relaxed);
+  g_Ind.tick_in_progress.store(true, std::memory_order_relaxed);
+  // SAM-127: queued overlay plugin edits land between ticks, while no tick
+  // owns entity memory (Inspector_QueuePluginEdit enqueues from the overlay;
+  // the write verb re-checks the thread gate). No-op in release builds.
+  host_impl::Inspector_FlushPendingEdits();
 }
 
 // SAM-118: freeze the tick counter; QA reads it via
@@ -986,6 +995,7 @@ void FrameTickArm() noexcept {
 // FrameTickArm resets the count before re-arming.
 void FrameTickDisarm() noexcept {
   g_Ind.tick_alloc_armed.store(false, std::memory_order_relaxed);
+  g_Ind.tick_in_progress.store(false, std::memory_order_relaxed);
   g_Ind.tick_alloc_last.store(
       g_Ind.tick_alloc_count.load(std::memory_order_relaxed),
       std::memory_order_relaxed);
