@@ -5,7 +5,7 @@
 // The primary FieldTrait template lives here so hand-written facades can
 // rely on a stable contract; per-field specializations (ValueType, kHash,
 // kKnown, Raw, kIsEnum) are generated into
-// dota/generated/schema_fields.gen.hpp by tools/gen_domain_sdk.py, which
+// dota/generated/schema_fields.gen.hpp by the frozen schema generator (see its banner), which
 // includes this header and must NOT redeclare the primary.
 //
 //   FieldTrait<Id>::ValueType  wire/storage C++ type (always present)

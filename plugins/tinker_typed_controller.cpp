@@ -33,7 +33,7 @@ class TinkerTypedController {
 
 public:
     void OnUpdate(heroes::Tinker me) {
-        DOTA_ZONE_SCOPED();
+        ::dota::profiler::ScopedZone profile_zone;
         if (!me.IsAlive() || me.IsChanneling()) return;
 
         // 1. Strongly-typed buffs and bottle trigger (0 string literals)

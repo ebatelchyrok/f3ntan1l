@@ -20,7 +20,7 @@ class SmartEvadePathing {
 
 public:
     void OnLinearProjectileCreate(const LinearProjectileEvent& proj) {
-        DOTA_ZONE_SCOPED();
+        ::dota::profiler::ScopedZone profile_zone;
         CHero me = World::LocalHero();
         if (proj.source && me && proj.source.IsSameTeam(me)) return;
 

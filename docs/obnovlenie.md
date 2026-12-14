@@ -21,7 +21,7 @@
 | Новый пункт меню или колбэк скрипта | `menu_and_callbacks.hpp` |
 | Новая функция, которой нет в текущей таблице ABI | `detail/bridge_def.hpp`, реализация в `host/src/schema_bridge.cpp`, номер в `detail/abi_autogen.hpp` |
 
-Генератор домена — `tools/gen_domain_sdk.py`. В начале файла список `write_*` и какой заголовок каждая функция пишет. Форму базы меняют там, затем `just regen`.
+Генератор домена — `tools/codegen-rs` (данные в `tools/codegen-cue`), запуск `just gen`. Заголовки со строкой «frozen output of the retired Python generator» остались от `gen_domain_sdk.py` (его в репозитории нет): их правят вместе с переносом семейства в codegen-rs.
 
 ## Что сознательно не копируется из чужих API
 

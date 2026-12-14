@@ -4,6 +4,7 @@
 // Include this header (or dota/omni.hpp) for Result coroutines and
 // Map/MapErr/AndThen/OrElse/Tap/TapErr; the base header stays lean.
 
+#include "fn/error_traits.hpp"
 #include "fn/result_core.hpp"
 
 namespace fn {
@@ -107,24 +108,37 @@ namespace detail {
         void await_resume() const noexcept {}
     };
 
-    template <typename ResT, typename E, bool HasDefaultErr, bool HasCstrErr>
+    // Frame-OOM error: ErrorTraits wins, legacy E{} / E("coroutine oom") otherwise.
+    template <typename E>
+    inline constexpr bool kResOomFallback =
+        HasErrorTraits<E> || std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>;
+
+    template <typename E>
+    E ResOomError() noexcept {
+        if constexpr (HasErrorTraits<E>) {
+            return ErrorTraits<E>::OutOfMemory();
+        } else if constexpr (std::is_default_constructible_v<E>) {
+            return E{};
+        } else {
+            return E("coroutine oom");
+        }
+    }
+
+    template <typename E>
+    E ResEmptyOptionError() noexcept {
+        static_assert(HasErrorTraits<E>,
+                      "co_await on fn::Option inside a Result<T, E> coroutine needs a "
+                      "fn::ErrorTraits<E> specialization (EmptyOption/OutOfMemory); see fn/error_traits.hpp");
+        return ErrorTraits<E>::EmptyOption();
+    }
+
+    template <typename ResT, typename E, bool HasOomFallback>
     struct ResAllocFailureBase {};
 
-    template <typename ResT, typename E, bool HasCstrErr>
-    struct ResAllocFailureBase<ResT, E, true, HasCstrErr> {
-        static ResT get_return_object_on_allocation_failure() noexcept {
-            if constexpr ((std::is_same_v<E, std::string_view> || std::is_same_v<E, const char*>) && HasCstrErr) {
-                return ResT::MakeErr(E("coroutine oom"));
-            } else {
-                return ResT::MakeErr(E{});
-            }
-        }
-    };
-
     template <typename ResT, typename E>
-    struct ResAllocFailureBase<ResT, E, false, true> {
+    struct ResAllocFailureBase<ResT, E, true> {
         static ResT get_return_object_on_allocation_failure() noexcept {
-            return ResT::MakeErr(E("coroutine oom"));
+            return ResT::MakeErr(ResOomError<E>());
         }
     };
 } // namespace detail
@@ -137,13 +151,8 @@ struct Result<T, E>::CoroCarrier {
 };
 
 template <typename T, typename E>
-struct Result<T, E>::promise_type : detail::ResAllocFailureBase<
-                                        Result<T, E>,
-                                        E,
-                                        std::is_default_constructible_v<E>,
-                                        std::is_constructible_v<E, const char*>> {
-    static constexpr bool kHasOomFallback =
-        std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>;
+struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E, detail::kResOomFallback<E>> {
+    static constexpr bool kHasOomFallback = detail::kResOomFallback<E>;
     enum class State : uint8_t { Unsettled = 0, Ok = 1, Err = 2 };
     static constexpr size_t kPAlign = alignof(T) > alignof(E) ? alignof(T) : alignof(E);
     static constexpr size_t kPSize  = sizeof(T) > sizeof(E) ? sizeof(T) : sizeof(E);
@@ -170,13 +179,7 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<
     void SetDefaultErr() noexcept {
         if (state_ == State::Ok) PVal()->~T();
         else if (state_ == State::Err) PErr()->~E();
-        if constexpr (std::is_same_v<E, std::string_view> || std::is_same_v<E, const char*>) {
-            ::new (pbuf_) E("empty option");
-        } else if constexpr (std::is_default_constructible_v<E>) {
-            ::new (pbuf_) E{};
-        } else {
-            ::new (pbuf_) E("empty option");
-        }
+        ::new (pbuf_) E(detail::ResEmptyOptionError<E>());
         state_ = State::Err;
     }
 
@@ -279,26 +282,15 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<
     detail::ErrValueAwaiter<G&&, promise_type> await_transform(ErrValue<G>&& e) noexcept {
         return {std::move(e.error), *this};
     }
-    template <typename A>
-    requires (!detail::IsFnOption<std::remove_cvref_t<A>>::value &&
-              !detail::IsFnResult<std::remove_cvref_t<A>>::value &&
-              !detail::IsFnErrValue<std::remove_cvref_t<A>>::value)
-    decltype(auto) await_transform(A&& a) noexcept {
-        return std::forward<A>(a);
-    }
+    // P0-11: no generic await_transform, foreign awaitables are a compile error here.
 };
 
 template <typename T, typename E>
 __declspec(noinline) Result<T, E> Result<T, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
     if (!h) {
-        if constexpr ((std::is_same_v<E, std::string_view> || std::is_same_v<E, const char*>) &&
-                      std::is_constructible_v<E, const char*>) {
-            return Result::MakeErr(E("coroutine oom"));
-        } else if constexpr (std::is_default_constructible_v<E>) {
-            return Result::MakeErr(E{});
-        } else if constexpr (std::is_constructible_v<E, const char*>) {
-            return Result::MakeErr(E("coroutine oom"));
+        if constexpr (detail::kResOomFallback<E>) {
+            return Result::MakeErr(detail::ResOomError<E>());
         } else {
             detail::PanicAbort("Null Result coroutine handle", __FILE__, __LINE__);
         }
@@ -315,14 +307,9 @@ __declspec(noinline) Result<T, E> Result<T, E>::FromCoro(
         h.destroy();
         return out;
     }
+    // P0-11: Unsettled is a programming error, not E{}.
     h.destroy();
-    if constexpr (std::is_default_constructible_v<E>) {
-        return Result::MakeErr(E{});
-    } else if constexpr (std::is_constructible_v<E, const char*>) {
-        return Result::MakeErr(E("unsettled coroutine"));
-    } else {
-        detail::PanicAbort("Unsettled Result coroutine", __FILE__, __LINE__);
-    }
+    detail::PanicAbort("Unsettled Result coroutine", __FILE__, __LINE__);
 }
 
 template <typename T, typename E>
@@ -488,13 +475,8 @@ struct Result<void, E>::CoroCarrier {
 };
 
 template <typename E>
-struct Result<void, E>::promise_type : detail::ResAllocFailureBase<
-                                           Result<void, E>,
-                                           E,
-                                           std::is_default_constructible_v<E>,
-                                           std::is_constructible_v<E, const char*>> {
-    static constexpr bool kHasOomFallback =
-        std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>;
+struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, E>, E, detail::kResOomFallback<E>> {
+    static constexpr bool kHasOomFallback = detail::kResOomFallback<E>;
     enum class State : uint8_t { Unsettled = 0, Ok = 1, Err = 2 };
     alignas(E) uint8_t pbuf_[sizeof(E)]{};
     State state_ = State::Unsettled;
@@ -515,13 +497,7 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<
 
     void SetDefaultErr() noexcept {
         if (state_ == State::Err) PErr()->~E();
-        if constexpr (std::is_same_v<E, std::string_view> || std::is_same_v<E, const char*>) {
-            ::new (pbuf_) E("empty option");
-        } else if constexpr (std::is_default_constructible_v<E>) {
-            ::new (pbuf_) E{};
-        } else {
-            ::new (pbuf_) E("empty option");
-        }
+        ::new (pbuf_) E(detail::ResEmptyOptionError<E>());
         state_ = State::Err;
     }
 
@@ -586,35 +562,28 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<
     detail::ErrValueAwaiter<G&&, promise_type> await_transform(ErrValue<G>&& e) noexcept {
         return {std::move(e.error), *this};
     }
-    template <typename A>
-    requires (!detail::IsFnOption<std::remove_cvref_t<A>>::value &&
-              !detail::IsFnResult<std::remove_cvref_t<A>>::value &&
-              !detail::IsFnErrValue<std::remove_cvref_t<A>>::value)
-    decltype(auto) await_transform(A&& a) noexcept {
-        return std::forward<A>(a);
-    }
+    // P0-11: no generic await_transform, foreign awaitables are a compile error here.
 };
 
 template <typename E>
 __declspec(noinline) Result<void, E> Result<void, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
     if (!h) {
-        if constexpr ((std::is_same_v<E, std::string_view> || std::is_same_v<E, const char*>) &&
-                      std::is_constructible_v<E, const char*>) {
-            return Result::MakeErr(E("coroutine oom"));
-        } else if constexpr (std::is_default_constructible_v<E>) {
-            return Result::MakeErr(E{});
-        } else if constexpr (std::is_constructible_v<E, const char*>) {
-            return Result::MakeErr(E("coroutine oom"));
+        if constexpr (detail::kResOomFallback<E>) {
+            return Result::MakeErr(detail::ResOomError<E>());
         } else {
             detail::PanicAbort("Null Result coroutine handle", __FILE__, __LINE__);
         }
     }
     h.resume();
     auto& p = h.promise();
-    if (p.state_ == promise_type::State::Ok || p.state_ == promise_type::State::Unsettled) {
+    if (p.state_ == promise_type::State::Ok) {
         h.destroy();
         return Result::MakeOk();
+    }
+    if (p.state_ == promise_type::State::Unsettled) {
+        h.destroy();
+        detail::PanicAbort("Unsettled Result<void> coroutine", __FILE__, __LINE__);
     }
     Result out = Result::MakeErr(std::move(*p.PErr()));
     h.destroy();
