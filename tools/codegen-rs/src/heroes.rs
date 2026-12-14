@@ -9,6 +9,34 @@
 use crate::{ident, items};
 use std::collections::{HashMap, HashSet};
 
+/// Hero roles in bit order (SAM-144/K8): alphabetical, frozen. The SDK
+/// `HeroRole` enum and `db::HeroRoleSpec::roles` mask share this order, so
+/// generator, table and header can never drift apart.
+pub const HERO_ROLES: &[&str] = &[
+    "Carry",
+    "Disabler",
+    "Durable",
+    "Escape",
+    "Initiator",
+    "Nuker",
+    "Pusher",
+    "Support",
+];
+
+/// Role names from an npc_heroes block to the `roles` bitmask. Unknown
+/// names are skipped with a WARN (new Valve role: extend HERO_ROLES and
+/// the SDK HeroRole enum together).
+pub fn hero_role_mask(hname: &str, roles: &[String]) -> u8 {
+    let mut mask = 0u8;
+    for role in roles {
+        match HERO_ROLES.iter().position(|r| r == role) {
+            Some(bit) => mask |= 1u8 << bit,
+            None => println!("  [heroes] WARN: {hname} has unknown role {role:?}, skipping"),
+        }
+    }
+    mask
+}
+
 #[derive(Debug, serde::Deserialize)]
 pub struct CanonicalHero {
     pub cls: String,
@@ -386,14 +414,17 @@ fn rich_hero_ultimate_iname(
     None
 }
 
-/// (roles, complexity) from the VPK block, Lua spec fallback.
-fn rich_hero_role_data(
+/// (roles, complexity, role levels) from the VPK block, Lua spec fallback.
+/// Levels come from the npc_heroes `Rolelevels` key (comma list parallel to
+/// `Role`); 0 = unknown at this snapshot. Indexed by HERO_ROLES bit.
+pub fn rich_hero_role_data(
     hname: &str,
     block: Option<&crate::kv::OrderedMap>,
     lua_heroes: &HashMap<String, HashMap<String, serde_json::Value>>,
-) -> (Vec<String>, i64) {
+) -> (Vec<String>, i64, [u8; 8]) {
     let mut roles: Vec<String> = Vec::new();
     let mut complexity: i64 = 0;
+    let mut levels: [u8; 8] = [0; 8];
     if let Some(b) = block {
         if let Some(raw) = b.get_str("Role") {
             if !raw.trim().is_empty() {
@@ -450,103 +481,213 @@ fn rich_hero_role_data(
             }
         }
     }
-    (roles, complexity)
-}
-
-fn cpp_str_literal(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-/// Rich per-hero method bodies (byte-exact, incl. the trailing space in
-/// the empty Roles() fallback).
-pub fn emit_rich_hero_api(roles: &[String], complexity: i64, ult_cls: Option<&str>) -> Vec<String> {
-    let mut lines = vec![
-        "    // ---- Rich hero API (code-generated from the VPK hero block +".to_string(),
-        "    // game DB; same shape on every hero, empty fallbacks when the".to_string(),
-        "    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/".to_string(),
-        "    // Facets with per-hero data-driven versions.".to_string(),
-        "    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);".to_string(),
-    ];
-    if let Some(cls) = ult_cls {
-        lines.push(format!(
-            "    CAbility Ultimate() const noexcept {{ return CAbility(GetAbility<abilities::{cls}>().Id()); }}"
-        ));
-    } else {
-        lines.push(
-            "    CAbility Ultimate() const noexcept { return CHero::Ultimate(); }".to_string(),
-        );
-    }
-    lines.extend(
-        [
-            "    fn::SmallVec<AbilityId, 8> Talents() const noexcept {",
-            "        fn::SmallVec<AbilityId, 8> out;",
-            "        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);",
-            "        return out;",
-            "    }",
-            "    fn::Option<AbilityId> TalentAt(int level) const noexcept {",
-            "        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};",
-            "        const size_t tier = static_cast<size_t>(level - 10) / 5;",
-            "        std::span<const AbilityId> list = db::TalentsFor(kHeroId);",
-            "        if (list.size() < tier * 2 + 2) return {};",
-            "        const AbilityId a = list[tier * 2];",
-            "        const AbilityId b = list[tier * 2 + 1];",
-            "        if (TalentIsLearned(a)) return a;",
-            "        if (TalentIsLearned(b)) return b;",
-            "        return {};",
-            "    }",
-            "    fn::SmallVec<FacetId, 8> Facets() const noexcept {",
-            "        fn::SmallVec<FacetId, 8> out;",
-            "        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))",
-            "            out.Push(static_cast<FacetId>(f.name_hash));",
-            "        return out;",
-            "    }",
-            "    fn::Option<FacetId> Facet() const noexcept {",
-            "        const int32_t id = GetFacetID();",
-            "        if (id == 0) return {};",
-            "        const uint32_t as_hash = static_cast<uint32_t>(id);",
-            "        if (db::FindFacet(kHeroId, as_hash))",
-            "            return static_cast<FacetId>(as_hash);",
-            "        // Live games report a 1-based facet slot; map it positionally.",
-            "        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);",
-            "        if (id > 0 && static_cast<size_t>(id) <= list.size())",
-            "            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);",
-            "        return {};",
-            "    }",
-        ]
-        .iter()
-        .map(|s| s.to_string()),
-    );
-    if roles.is_empty() {
-        lines.extend(
-            [
-                "    fn::Option<std::string_view> Role() const noexcept { return {}; }",
-                "    fn::SmallVec<std::string_view, 8> Roles() const noexcept {",
-                "        return {}; ",
-                "    }",
-            ]
-            .iter()
-            .map(|s| s.to_string()),
-        );
-    } else {
-        lines.push(format!(
-            "    fn::Option<std::string_view> Role() const noexcept {{ return std::string_view{{{}}}; }}",
-            cpp_str_literal(&roles[0])
-        ));
-        lines.push("    fn::SmallVec<std::string_view, 8> Roles() const noexcept {".to_string());
-        lines.push("        fn::SmallVec<std::string_view, 8> out;".to_string());
-        for role in roles {
-            lines.push(format!(
-                "        out.Push(std::string_view{{{}}});",
-                cpp_str_literal(role)
-            ));
+    if let Some(b) = block {
+        if let Some(raw) = b.get_str("Rolelevels") {
+            let vals: Vec<&str> = raw.split(',').map(|s| s.trim()).collect();
+            if vals.len() != roles.len() {
+                println!(
+                    "  [heroes] WARN: {hname} Rolelevels has {} entries for {} roles, using position-wise",
+                    vals.len(),
+                    roles.len()
+                );
+            }
+            for (i, role) in roles.iter().enumerate() {
+                if let Some(bit) = HERO_ROLES.iter().position(|r| r == role) {
+                    if let Some(v) = vals.get(i).and_then(|s| s.parse::<u8>().ok()) {
+                        levels[bit] = v;
+                    }
+                }
+            }
         }
-        lines.push("        return out;".to_string());
-        lines.push("    }".to_string());
     }
-    lines.push(format!(
-        "    int Complexity() const noexcept {{ return {complexity}; }}"
-    ));
-    lines
+    (roles, complexity, levels)
+}
+
+/// Typed hero talents (SAM-144/K8): one struct per (hero, talent) pair for
+/// `hero.Talent<T>()`. Talent inames come from the VPK hero blocks
+/// (Ability10..17, Lua fallback mirrors gamedb); the K5 link
+/// talent -> (ability, special) comes from upgrade facts. Returns None when
+/// there is no VPK oracle (hermetic runs skip the file).
+/// Names: linked talents are Hero + SpecialKey ident (e.g. LionDamage,
+/// collision: + ability ident, then + N); talents with no linked special
+/// (generic stat talents) are Hero + Talent + tier + side.
+/// Byte-parity note: structs are sorted by name, so discovery order cannot
+/// drift the output.
+pub fn render_talents(
+    banner: &str,
+    inp: &HeroClassInputs,
+    disc: &HeroClassDiscovery,
+) -> Option<(String, String)> {
+    let upgrades = match crate::upgrades::load_upgrades(inp.vpk_dir) {
+        Ok(u) => u,
+        Err(e) => {
+            println!("  [talents] WARN: {e}, emitting unlinked talents only");
+            Vec::new()
+        }
+    };
+    // talent iname -> [(ability iname, special raw)], sorted.
+    let mut linked: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for (ab, key, up) in &upgrades {
+        if let Some(t) = &up.talent_name {
+            linked
+                .entry(t.clone())
+                .or_default()
+                .push((ab.clone(), key.clone()));
+        }
+    }
+    for v in linked.values_mut() {
+        v.sort();
+        v.dedup();
+    }
+    // ability/talent iname -> AbilityId enum ident.
+    let mut enum_of: HashMap<String, String> = HashMap::new();
+    for (_, m) in inp
+        .abilities
+        .metas
+        .iter()
+        .chain(inp.abilities.canon_metas.iter())
+    {
+        enum_of
+            .entry(m.raw_name.clone())
+            .or_insert_with(|| m.enum_ident.clone());
+    }
+    let enum_ident = |iname: &str| -> String {
+        if let Some(e) = enum_of.get(iname) {
+            return e.clone();
+        }
+        let guess = ident::to_pascal(iname);
+        println!("  [talents] WARN: {iname} not in ability discovery, guessing {guess}");
+        guess
+    };
+    // hero iname -> class ident.
+    let mut cls_of: HashMap<String, String> = HashMap::new();
+    for e in inp.canonical_heroes {
+        cls_of
+            .entry(e.name.clone())
+            .or_insert_with(|| e.cls.clone());
+    }
+    for (cls, hname) in &inp.extra_heroes {
+        cls_of
+            .entry(hname.clone())
+            .or_insert_with(|| ident::sanitize_ident(cls));
+    }
+    let mut hnames = hero_class_engine_names(inp.canonical_heroes, &inp.extra_heroes);
+    hnames.sort();
+    hnames.dedup();
+    let sp_map = &inp.abilities.special_str_to_enum;
+    let mut structs: Vec<(String, Vec<String>)> = Vec::new();
+    let mut used: HashSet<String> = HashSet::new();
+    for hname in hnames {
+        let cls = match cls_of.get(&hname) {
+            Some(c) if !c.is_empty() => c.clone(),
+            _ => continue,
+        };
+        let (block, _) = resolve_hero_data_block(&hname, &disc.hero_raw, &disc.unit_raw);
+        let mut talents: Vec<String> = Vec::new();
+        if let Some(b) = block {
+            for slot in 10..=17u32 {
+                match b.get_str(&format!("Ability{slot}")) {
+                    Some(ab) if !ab.is_empty() && ab != "generic_hidden" => {
+                        talents.push(ab.to_string())
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if talents.is_empty() {
+            if let Some(spec) = inp.lua_heroes.get(&hname) {
+                if let Some(serde_json::Value::Array(list)) = spec.get("talents") {
+                    for v in list {
+                        if let Some(ab) = v.as_str() {
+                            talents.push(ab.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        for (i, tname) in talents.iter().enumerate() {
+            let kid = enum_ident(tname);
+            match linked.get(tname) {
+                Some(pairs) if !pairs.is_empty() => {
+                    for (ab_iname, sp_raw) in pairs {
+                        let key_ident = sp_map.get(sp_raw.as_str()).cloned().unwrap_or_else(|| {
+                            println!(
+                                "  [talents] WARN: special {sp_raw} not in special map, guessing"
+                            );
+                            ident::to_pascal(sp_raw)
+                        });
+                        let ab_ident = enum_ident(ab_iname);
+                        let base = format!("{cls}{key_ident}");
+                        let mut name = base.clone();
+                        if used.contains(&name) {
+                            let cand = format!("{base}{ab_ident}");
+                            if !used.contains(&cand) {
+                                name = cand;
+                            }
+                        }
+                        let mut n = 2u32;
+                        while used.contains(&name) {
+                            name = format!("{base}_{n}");
+                            n += 1;
+                        }
+                        used.insert(name.clone());
+                        structs.push((
+                            name,
+                            vec![
+                                format!("    static constexpr AbilityId kId = AbilityId::{kid};"),
+                                format!("    static constexpr AbilityId kAbility = AbilityId::{ab_ident};"),
+                                format!("    static constexpr SpecialKey kSpecial = SpecialKey::{key_ident};"),
+                            ],
+                        ));
+                    }
+                }
+                _ => {
+                    let tier = 10 + 5 * (i / 2);
+                    let side = if i % 2 == 0 { "Left" } else { "Right" };
+                    let base = format!("{cls}Talent{tier}{side}");
+                    let mut name = base.clone();
+                    let mut n = 2u32;
+                    while used.contains(&name) {
+                        name = format!("{base}_{n}");
+                        n += 1;
+                    }
+                    used.insert(name.clone());
+                    structs.push((
+                        name,
+                        vec![format!(
+                            "    static constexpr AbilityId kId = AbilityId::{kid};"
+                        )],
+                    ));
+                }
+            }
+        }
+    }
+    if structs.is_empty() {
+        return None;
+    }
+    structs.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut lines = vec![
+        "#pragma once".to_string(),
+        String::new(),
+        banner.to_string(),
+        "// Typed hero talents (SAM-144/K8): one struct per (hero, talent).".to_string(),
+        "// kId selects the talent ability for hero.Talent<T>(); kAbility/kSpecial".to_string(),
+        "// name the K5-linked special (generic stat talents carry kId only).".to_string(),
+        String::new(),
+        "#include \"dota/generated/domain_ids.gen.hpp\"".to_string(),
+        String::new(),
+        "namespace dota::talents {".to_string(),
+        String::new(),
+    ];
+    for (name, body) in &structs {
+        lines.push(format!("struct {name} {{"));
+        lines.extend(body.clone());
+        lines.push("};".to_string());
+        lines.push(String::new());
+    }
+    lines.push("} // namespace dota::talents".to_string());
+    lines.push(String::new());
+    Some(("heroes/talents.gen.hpp".to_string(), lines.join("\n")))
 }
 
 /// Shard stems whose includes a hero header needs.
@@ -731,7 +872,9 @@ pub fn render_heroes(
         }
         fallback.to_string()
     };
-    // (rich_api_lines, source, ult_cls) for one hero.
+    // (no per-hero logic lines anymore: HeroOf<> owns them; this only finds
+    // the ultimate ability for the extra include, reserves the HeroOf
+    // surface against same-named ability getters, and reports the source).
     let rich_api_for = |hname: &str,
                         used: &mut HashSet<String>|
      -> (Vec<String>, &'static str, Option<String>) {
@@ -740,22 +883,24 @@ pub fn render_heroes(
         let ult_cls = ult_iname
             .as_deref()
             .and_then(|u| ab_idx.get(&norm_ability_key(u)).cloned());
-        let (roles, complexity) = rich_hero_role_data(hname, block, &inp.lua_heroes);
-        let mut api = emit_rich_hero_api(&roles, complexity, ult_cls.as_deref());
         for n in [
             "Ultimate",
             "Talents",
             "TalentAt",
+            "Talent",
             "Facets",
             "Facet",
-            "Role",
             "Roles",
+            "RoleLevel",
             "Complexity",
+            "BaseMoveSpeed",
+            "BaseAttackRange",
+            "BaseVisionDay",
+            "BaseVisionNight",
         ] {
             used.insert(n.to_string());
         }
-        let _ = &mut api;
-        (api, source, ult_cls)
+        (Vec::new(), source, ult_cls)
     };
 
     let mut files: Vec<(String, String)> = Vec::new();
@@ -961,6 +1106,7 @@ pub fn render_heroes(
         banner.to_string(),
         String::new(),
         "#include \"dota/core_entities.hpp\"".to_string(),
+        "#include \"dota/hero_base.hpp\"".to_string(),
     ];
     {
         let mut extra: Vec<String> = vec!["TinkerRearm".to_string()];
@@ -1053,10 +1199,10 @@ pub fn render_heroes(
             "",
             "namespace dota::heroes {",
             "",
-            "class Tinker : public CHero {",
+            "class Tinker : public HeroOf<Tinker, HeroId::Tinker> {",
             "public:",
-            "    static constexpr HeroId kHeroId = HeroId::Tinker;",
-            "    using CHero::CHero;",
+            "    using Base = HeroOf<Tinker, HeroId::Tinker>;",
+            "    using Base::Base;",
             "",
             "    abilities::TinkerLaser        Laser()              const noexcept { return GetAbility<abilities::TinkerLaser>(); }",
             "    abilities::TinkerMarch        March()              const noexcept { return GetAbility<abilities::TinkerMarch>(); }",
@@ -1280,6 +1426,7 @@ pub fn render_heroes(
         banner.to_string(),
         String::new(),
         "#include \"dota/core_entities.hpp\"".to_string(),
+        "#include \"dota/hero_base.hpp\"".to_string(),
     ];
     {
         let mut extra: Vec<String> = vec!["ArcWardenTempestDouble".to_string()];
@@ -1372,10 +1519,10 @@ pub fn render_heroes(
             "",
             "namespace dota::heroes {",
             "",
-            "class ArcWarden : public CHero {",
+            "class ArcWarden : public HeroOf<ArcWarden, HeroId::ArcWarden> {",
             "public:",
-            "    static constexpr HeroId kHeroId = HeroId::ArcWarden;",
-            "    using CHero::CHero;",
+            "    using Base = HeroOf<ArcWarden, HeroId::ArcWarden>;",
+            "    using Base::Base;",
             "",
             "    abilities::ArcWardenFlux          Flux()          const noexcept { return GetAbility<abilities::ArcWardenFlux>(); }",
             "    abilities::ArcWardenMagneticField MagneticField() const noexcept { return GetAbility<abilities::ArcWardenMagneticField>(); }",
@@ -1450,6 +1597,7 @@ pub fn render_heroes(
             format!("// hero {ident} (per-hero split; umbrella: all_heroes.gen.hpp)"),
             String::new(),
             "#include \"dota/core_entities.hpp\"".to_string(),
+            "#include \"dota/hero_base.hpp\"".to_string(),
         ];
         {
             let mut extra: Vec<String> = Vec::new();
@@ -1464,10 +1612,10 @@ pub fn render_heroes(
                 "",
                 "namespace dota::heroes {",
                 "",
-                &format!("class {ident} : public CHero {{"),
+                &format!("class {ident} : public HeroOf<{ident}, HeroId::{ident}> {{"),
                 "public:",
-                &format!("    static constexpr HeroId kHeroId = HeroId::{ident};"),
-                "    using CHero::CHero;",
+                &format!("    using Base = HeroOf<{ident}, HeroId::{ident}>;"),
+                "    using Base::Base;",
             ]
             .iter()
             .map(|s| s.to_string()),
@@ -1535,6 +1683,7 @@ pub fn render_heroes(
     for stem in &sorted_stems {
         umbrella.push(format!("#include \"dota/generated/heroes/{stem}.gen.hpp\""));
     }
+    umbrella.push("#include \"dota/generated/heroes/talents.gen.hpp\"".to_string());
     umbrella.push(String::new());
     umbrella.push("namespace dota::heroes {".to_string());
     umbrella.push(String::new());
@@ -1551,6 +1700,11 @@ pub fn render_heroes(
     umbrella.push("} // namespace dota::heroes".to_string());
     umbrella.push(String::new());
     files.push(("heroes/all_heroes.gen.hpp".to_string(), umbrella.join("\n")));
+
+    // Typed talents (SAM-144/K8): skipped without a VPK oracle.
+    if let Some((rel, content)) = render_talents(banner, inp, disc) {
+        files.push((rel, content));
+    }
 
     if !thin_names.is_empty() {
         let mut names = thin_names.clone();
