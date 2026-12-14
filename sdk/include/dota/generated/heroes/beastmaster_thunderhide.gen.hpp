@@ -56,5 +56,6 @@ public:
     }
     int Complexity() const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterThunderhide) == sizeof(CHero) && __is_trivially_copyable(BeastmasterThunderhide), "BeastmasterThunderhide must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

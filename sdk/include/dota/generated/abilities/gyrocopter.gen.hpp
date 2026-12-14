@@ -41,6 +41,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GyrocopterCallDown) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(GyrocopterCallDown), "GyrocopterCallDown must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class GyrocopterChopShop : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::GyrocopterChopShop;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GyrocopterChopShop) == sizeof(CAbilityBase) && __is_trivially_copyable(GyrocopterChopShop), "GyrocopterChopShop must stay a CAbilityBase-sized trivially copyable wrapper");
 class GyrocopterFlakCannon : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GyrocopterFlakCannon;
@@ -90,6 +92,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::AdditionalTargets, lvl); }
 };
+static_assert(sizeof(GyrocopterFlakCannon) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GyrocopterFlakCannon), "GyrocopterFlakCannon must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GyrocopterHomingMissile : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GyrocopterHomingMissile;
@@ -122,6 +125,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GyrocopterHomingMissile) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GyrocopterHomingMissile), "GyrocopterHomingMissile must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GyrocopterLockOn : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GyrocopterLockOn;
@@ -142,6 +146,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GyrocopterLockOn) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(GyrocopterLockOn), "GyrocopterLockOn must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class GyrocopterRocketBarrage : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GyrocopterRocketBarrage;
@@ -167,5 +172,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GyrocopterRocketBarrage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GyrocopterRocketBarrage), "GyrocopterRocketBarrage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

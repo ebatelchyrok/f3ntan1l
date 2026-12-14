@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimageBlink) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AntimageBlink), "AntimageBlink must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class AntimageCounterspell : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AntimageCounterspell;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimageCounterspell) == sizeof(CNoTargetAbility) && __is_trivially_copyable(AntimageCounterspell), "AntimageCounterspell must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class AntimageCounterspellAlly : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AntimageCounterspellAlly;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimageCounterspellAlly) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(AntimageCounterspellAlly), "AntimageCounterspellAlly must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class AntimageManaBreak : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AntimageManaBreak;
@@ -118,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimageManaBreak) == sizeof(CAbilityBase) && __is_trivially_copyable(AntimageManaBreak), "AntimageManaBreak must stay a CAbilityBase-sized trivially copyable wrapper");
 class AntimageManaOverload : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AntimageManaOverload;
@@ -142,6 +146,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimageManaOverload) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(AntimageManaOverload), "AntimageManaOverload must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class AntimageManaVoid : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AntimageManaVoid;
@@ -173,6 +178,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimageManaVoid) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(AntimageManaVoid), "AntimageManaVoid must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class AntimagePersectur : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AntimagePersectur;
@@ -198,6 +204,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimagePersectur) == sizeof(CAbilityBase) && __is_trivially_copyable(AntimagePersectur), "AntimagePersectur must stay a CAbilityBase-sized trivially copyable wrapper");
 class AntimageSpellShield : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AntimageSpellShield;
@@ -220,5 +227,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AntimageSpellShield) == sizeof(CAbilityBase) && __is_trivially_copyable(AntimageSpellShield), "AntimageSpellShield must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

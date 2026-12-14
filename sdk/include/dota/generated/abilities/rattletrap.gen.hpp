@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RattletrapArmorPower) == sizeof(CAbilityBase) && __is_trivially_copyable(RattletrapArmorPower), "RattletrapArmorPower must stay a CAbilityBase-sized trivially copyable wrapper");
 class RattletrapBatteryAssault : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RattletrapBatteryAssault;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RattletrapBatteryAssault) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RattletrapBatteryAssault), "RattletrapBatteryAssault must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RattletrapHookshot : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RattletrapHookshot;
@@ -97,6 +99,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RattletrapHookshot) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RattletrapHookshot), "RattletrapHookshot must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RattletrapJetpack : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RattletrapJetpack;
@@ -122,6 +125,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RattletrapJetpack) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RattletrapJetpack), "RattletrapJetpack must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RattletrapOverclocking : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RattletrapOverclocking;
@@ -159,6 +163,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RattletrapOverclocking) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RattletrapOverclocking), "RattletrapOverclocking must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RattletrapPowerCogs : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RattletrapPowerCogs;
@@ -200,6 +205,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RattletrapPowerCogs) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RattletrapPowerCogs), "RattletrapPowerCogs must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RattletrapRocketFlare : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RattletrapRocketFlare;
@@ -234,5 +240,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RattletrapRocketFlare) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RattletrapRocketFlare), "RattletrapRocketFlare must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

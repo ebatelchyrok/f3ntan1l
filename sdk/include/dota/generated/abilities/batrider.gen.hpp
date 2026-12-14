@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BatriderFirefly) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BatriderFirefly), "BatriderFirefly must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BatriderFlamebreak : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BatriderFlamebreak;
@@ -67,6 +68,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BatriderFlamebreak) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BatriderFlamebreak), "BatriderFlamebreak must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BatriderFlamingLasso : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BatriderFlamingLasso;
@@ -96,6 +98,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BatriderFlamingLasso) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BatriderFlamingLasso), "BatriderFlamingLasso must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BatriderSmolderingResin : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BatriderSmolderingResin;
@@ -119,6 +122,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BatriderSmolderingResin) == sizeof(CAbilityBase) && __is_trivially_copyable(BatriderSmolderingResin), "BatriderSmolderingResin must stay a CAbilityBase-sized trivially copyable wrapper");
 class BatriderStickyNapalm : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BatriderStickyNapalm;
@@ -158,6 +162,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BatriderStickyNapalm) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BatriderStickyNapalm), "BatriderStickyNapalm must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BatriderStickyNapalmApplicationDamage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BatriderStickyNapalmApplicationDamage;
@@ -178,6 +183,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BatriderStickyNapalmApplicationDamage) == sizeof(CAbilityBase) && __is_trivially_copyable(BatriderStickyNapalmApplicationDamage), "BatriderStickyNapalmApplicationDamage must stay a CAbilityBase-sized trivially copyable wrapper");
 class BatriderStoked : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BatriderStoked;
@@ -202,5 +208,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BatriderStoked) == sizeof(CAbilityBase) && __is_trivially_copyable(BatriderStoked), "BatriderStoked must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

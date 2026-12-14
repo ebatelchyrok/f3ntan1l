@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreDarkLord) == sizeof(CAbilityBase) && __is_trivially_copyable(NevermoreDarkLord), "NevermoreDarkLord must stay a CAbilityBase-sized trivially copyable wrapper");
 class NevermoreFrenzy : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NevermoreFrenzy;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreFrenzy) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NevermoreFrenzy), "NevermoreFrenzy must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NevermoreNecromastery : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NevermoreNecromastery;
@@ -96,6 +98,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreNecromastery) == sizeof(CAbilityBase) && __is_trivially_copyable(NevermoreNecromastery), "NevermoreNecromastery must stay a CAbilityBase-sized trivially copyable wrapper");
 class NevermoreRequiem : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NevermoreRequiem;
@@ -133,6 +136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreRequiem) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NevermoreRequiem), "NevermoreRequiem must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NevermoreShadowraze1 : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NevermoreShadowraze1;
@@ -166,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreShadowraze1) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NevermoreShadowraze1), "NevermoreShadowraze1 must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NevermoreShadowraze2 : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NevermoreShadowraze2;
@@ -199,6 +204,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreShadowraze2) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NevermoreShadowraze2), "NevermoreShadowraze2 must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NevermoreShadowraze3 : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NevermoreShadowraze3;
@@ -232,5 +238,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreShadowraze3) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NevermoreShadowraze3), "NevermoreShadowraze3 must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -73,5 +73,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(Techies) == sizeof(CHero) && __is_trivially_copyable(Techies), "Techies must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

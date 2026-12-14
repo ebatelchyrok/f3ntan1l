@@ -38,6 +38,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TerrorbladeConjureImage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TerrorbladeConjureImage), "TerrorbladeConjureImage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TerrorbladeDarkUnity : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TerrorbladeDarkUnity;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TerrorbladeDarkUnity) == sizeof(CAbilityBase) && __is_trivially_copyable(TerrorbladeDarkUnity), "TerrorbladeDarkUnity must stay a CAbilityBase-sized trivially copyable wrapper");
 class TerrorbladeDemonZeal : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TerrorbladeDemonZeal;
@@ -89,6 +91,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TerrorbladeDemonZeal) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TerrorbladeDemonZeal), "TerrorbladeDemonZeal must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TerrorbladeMetamorphosis : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TerrorbladeMetamorphosis;
@@ -120,6 +123,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TerrorbladeMetamorphosis) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TerrorbladeMetamorphosis), "TerrorbladeMetamorphosis must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TerrorbladeReflection : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TerrorbladeReflection;
@@ -152,6 +156,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TerrorbladeReflection) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TerrorbladeReflection), "TerrorbladeReflection must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TerrorbladeSunder : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TerrorbladeSunder;
@@ -176,6 +181,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TerrorbladeSunder) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TerrorbladeSunder), "TerrorbladeSunder must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TerrorbladeTerrorWave : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TerrorbladeTerrorWave;
@@ -204,5 +210,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TerrorbladeTerrorWave) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TerrorbladeTerrorWave), "TerrorbladeTerrorWave must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

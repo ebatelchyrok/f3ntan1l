@@ -44,6 +44,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(StormSpiritBallLightning) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(StormSpiritBallLightning), "StormSpiritBallLightning must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class StormSpiritElectricRave : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::StormSpiritElectricRave;
@@ -68,6 +69,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(StormSpiritElectricRave) == sizeof(CNoTargetAbility) && __is_trivially_copyable(StormSpiritElectricRave), "StormSpiritElectricRave must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class StormSpiritElectricVortex : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::StormSpiritElectricVortex;
@@ -95,6 +97,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(StormSpiritElectricVortex) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(StormSpiritElectricVortex), "StormSpiritElectricVortex must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class StormSpiritGalvanized : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::StormSpiritGalvanized;
@@ -120,6 +123,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(StormSpiritGalvanized) == sizeof(CAbilityBase) && __is_trivially_copyable(StormSpiritGalvanized), "StormSpiritGalvanized must stay a CAbilityBase-sized trivially copyable wrapper");
 class StormSpiritOverload : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::StormSpiritOverload;
@@ -154,6 +158,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(StormSpiritOverload) == sizeof(CAbilityBase) && __is_trivially_copyable(StormSpiritOverload), "StormSpiritOverload must stay a CAbilityBase-sized trivially copyable wrapper");
 class StormSpiritStaticRemnant : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::StormSpiritStaticRemnant;
@@ -184,5 +189,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(StormSpiritStaticRemnant) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(StormSpiritStaticRemnant), "StormSpiritStaticRemnant must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

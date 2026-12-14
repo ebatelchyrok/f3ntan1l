@@ -37,6 +37,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LegionCommanderDuel) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LegionCommanderDuel), "LegionCommanderDuel must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LegionCommanderMomentOfCourage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LegionCommanderMomentOfCourage;
@@ -62,6 +63,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LegionCommanderMomentOfCourage) == sizeof(CAbilityBase) && __is_trivially_copyable(LegionCommanderMomentOfCourage), "LegionCommanderMomentOfCourage must stay a CAbilityBase-sized trivially copyable wrapper");
 class LegionCommanderOutfightThem : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LegionCommanderOutfightThem;
@@ -87,6 +89,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LegionCommanderOutfightThem) == sizeof(CAbilityBase) && __is_trivially_copyable(LegionCommanderOutfightThem), "LegionCommanderOutfightThem must stay a CAbilityBase-sized trivially copyable wrapper");
 class LegionCommanderOverwhelmingOdds : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LegionCommanderOverwhelmingOdds;
@@ -125,6 +128,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LegionCommanderOverwhelmingOdds) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LegionCommanderOverwhelmingOdds), "LegionCommanderOverwhelmingOdds must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LegionCommanderPressTheAttack : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LegionCommanderPressTheAttack;
@@ -152,5 +156,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LegionCommanderPressTheAttack) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LegionCommanderPressTheAttack), "LegionCommanderPressTheAttack must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

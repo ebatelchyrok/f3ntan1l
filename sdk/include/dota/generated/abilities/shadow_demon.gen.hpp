@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonDemonicCleanse) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ShadowDemonDemonicCleanse), "ShadowDemonDemonicCleanse must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ShadowDemonDemonicPurge : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonDemonicPurge;
@@ -56,6 +57,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonDemonicPurge) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ShadowDemonDemonicPurge), "ShadowDemonDemonicPurge must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ShadowDemonDisruption : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonDisruption;
@@ -89,6 +91,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonDisruption) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ShadowDemonDisruption), "ShadowDemonDisruption must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ShadowDemonDisseminate : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonDisseminate;
@@ -114,6 +117,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonDisseminate) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ShadowDemonDisseminate), "ShadowDemonDisseminate must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ShadowDemonMenace : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonMenace;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonMenace) == sizeof(CAbilityBase) && __is_trivially_copyable(ShadowDemonMenace), "ShadowDemonMenace must stay a CAbilityBase-sized trivially copyable wrapper");
 class ShadowDemonShadowPoison : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonShadowPoison;
@@ -166,6 +171,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonShadowPoison) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShadowDemonShadowPoison), "ShadowDemonShadowPoison must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ShadowDemonShadowPoisonRelease : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonShadowPoisonRelease;
@@ -186,6 +192,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonShadowPoisonRelease) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ShadowDemonShadowPoisonRelease), "ShadowDemonShadowPoisonRelease must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ShadowDemonShadowServant : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonShadowServant;
@@ -214,6 +221,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonShadowServant) == sizeof(CAbilityBase) && __is_trivially_copyable(ShadowDemonShadowServant), "ShadowDemonShadowServant must stay a CAbilityBase-sized trivially copyable wrapper");
 class ShadowDemonSoulCatcher : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowDemonSoulCatcher;
@@ -243,5 +251,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowDemonSoulCatcher) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShadowDemonSoulCatcher), "ShadowDemonSoulCatcher must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

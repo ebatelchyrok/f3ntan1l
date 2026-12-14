@@ -71,5 +71,6 @@ public:
     }
     int Complexity() const noexcept { return 1; }
 };
+static_assert(sizeof(Tidehunter) == sizeof(CHero) && __is_trivially_copyable(Tidehunter), "Tidehunter must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

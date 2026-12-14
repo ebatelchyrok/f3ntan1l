@@ -76,5 +76,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(Ringmaster) == sizeof(CHero) && __is_trivially_copyable(Ringmaster), "Ringmaster must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

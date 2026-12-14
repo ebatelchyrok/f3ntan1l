@@ -42,6 +42,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoAmphibianRhapsody) == sizeof(CToggleAbility) && __is_trivially_copyable(LargoAmphibianRhapsody), "LargoAmphibianRhapsody must stay a CToggleAbility-sized trivially copyable wrapper");
 class LargoCatchyLick : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LargoCatchyLick;
@@ -72,6 +73,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoCatchyLick) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LargoCatchyLick), "LargoCatchyLick must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LargoCroakOfGenius : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LargoCroakOfGenius;
@@ -106,6 +108,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoCroakOfGenius) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LargoCroakOfGenius), "LargoCroakOfGenius must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LargoEncore : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LargoEncore;
@@ -128,6 +131,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoEncore) == sizeof(CAbilityBase) && __is_trivially_copyable(LargoEncore), "LargoEncore must stay a CAbilityBase-sized trivially copyable wrapper");
 class LargoFrogstomp : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LargoFrogstomp;
@@ -156,6 +160,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoFrogstomp) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(LargoFrogstomp), "LargoFrogstomp must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class LargoSongDoubleTime : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LargoSongDoubleTime;
@@ -184,6 +189,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoSongDoubleTime) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LargoSongDoubleTime), "LargoSongDoubleTime must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LargoSongFightSong : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LargoSongFightSong;
@@ -213,6 +219,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoSongFightSong) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LargoSongFightSong), "LargoSongFightSong must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LargoSongGoodVibrations : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LargoSongGoodVibrations;
@@ -238,5 +245,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LargoSongGoodVibrations) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LargoSongGoodVibrations), "LargoSongGoodVibrations must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

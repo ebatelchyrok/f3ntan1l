@@ -35,6 +35,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnragedWildkinHurricane) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(EnragedWildkinHurricane), "EnragedWildkinHurricane must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class EnragedWildkinTornado : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnragedWildkinTornado;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnragedWildkinTornado) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(EnragedWildkinTornado), "EnragedWildkinTornado must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class EnragedWildkinToughnessAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::EnragedWildkinToughnessAura;
@@ -85,5 +87,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnragedWildkinToughnessAura) == sizeof(CAbilityBase) && __is_trivially_copyable(EnragedWildkinToughnessAura), "EnragedWildkinToughnessAura must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

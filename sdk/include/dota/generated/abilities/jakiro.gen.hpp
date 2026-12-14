@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JakiroDoubleTrouble) == sizeof(CAbilityBase) && __is_trivially_copyable(JakiroDoubleTrouble), "JakiroDoubleTrouble must stay a CAbilityBase-sized trivially copyable wrapper");
 class JakiroDualBreath : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JakiroDualBreath;
@@ -59,6 +60,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JakiroDualBreath) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(JakiroDualBreath), "JakiroDualBreath must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class JakiroIcePath : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JakiroIcePath;
@@ -89,6 +91,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JakiroIcePath) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(JakiroIcePath), "JakiroIcePath must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class JakiroLiquidFire : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JakiroLiquidFire;
@@ -118,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JakiroLiquidFire) == sizeof(CAutoCastAbility) && __is_trivially_copyable(JakiroLiquidFire), "JakiroLiquidFire must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class JakiroLiquidIce : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JakiroLiquidIce;
@@ -149,6 +153,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JakiroLiquidIce) == sizeof(CAutoCastAbility) && __is_trivially_copyable(JakiroLiquidIce), "JakiroLiquidIce must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class JakiroMacropyre : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JakiroMacropyre;
@@ -183,5 +188,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JakiroMacropyre) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(JakiroMacropyre), "JakiroMacropyre must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

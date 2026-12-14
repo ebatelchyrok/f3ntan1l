@@ -40,6 +40,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeDismember) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(PudgeDismember), "PudgeDismember must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class PudgeEject : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeEject;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeEject) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PudgeEject), "PudgeEject must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PudgeFleshHeap : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeFleshHeap;
@@ -83,6 +85,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeFleshHeap) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PudgeFleshHeap), "PudgeFleshHeap must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PudgeInnateGraftFlesh : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeInnateGraftFlesh;
@@ -105,6 +108,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeInnateGraftFlesh) == sizeof(CAbilityBase) && __is_trivially_copyable(PudgeInnateGraftFlesh), "PudgeInnateGraftFlesh must stay a CAbilityBase-sized trivially copyable wrapper");
 class PudgeMeatHook : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeMeatHook;
@@ -163,6 +167,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeMeatHook) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PudgeMeatHook), "PudgeMeatHook must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PudgeRot : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeRot;
@@ -189,5 +194,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeRot) == sizeof(CToggleAbility) && __is_trivially_copyable(PudgeRot), "PudgeRot must stay a CToggleAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurKhanEnduranceAura) == sizeof(CAbilityBase) && __is_trivially_copyable(CentaurKhanEnduranceAura), "CentaurKhanEnduranceAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class CentaurKhanWarStomp : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurKhanWarStomp;
@@ -53,5 +54,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurKhanWarStomp) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CentaurKhanWarStomp), "CentaurKhanWarStomp must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

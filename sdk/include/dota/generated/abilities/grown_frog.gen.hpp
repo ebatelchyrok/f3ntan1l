@@ -36,6 +36,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FrogmenArmOfTheDeep) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(FrogmenArmOfTheDeep), "FrogmenArmOfTheDeep must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class FrogmenCongregationOfTheDeep : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FrogmenCongregationOfTheDeep;
@@ -67,6 +68,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FrogmenCongregationOfTheDeep) == sizeof(CNoTargetAbility) && __is_trivially_copyable(FrogmenCongregationOfTheDeep), "FrogmenCongregationOfTheDeep must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class FrogmenTendrilsOfTheDeep : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FrogmenTendrilsOfTheDeep;
@@ -98,6 +100,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FrogmenTendrilsOfTheDeep) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(FrogmenTendrilsOfTheDeep), "FrogmenTendrilsOfTheDeep must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class FrogmenWaterBubbleLarge : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FrogmenWaterBubbleLarge;
@@ -125,6 +128,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FrogmenWaterBubbleLarge) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(FrogmenWaterBubbleLarge), "FrogmenWaterBubbleLarge must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class FrogmenWaterBubbleMedium : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FrogmenWaterBubbleMedium;
@@ -151,6 +155,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FrogmenWaterBubbleMedium) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(FrogmenWaterBubbleMedium), "FrogmenWaterBubbleMedium must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class FrogmenWaterBubbleSmall : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FrogmenWaterBubbleSmall;
@@ -176,5 +181,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FrogmenWaterBubbleSmall) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(FrogmenWaterBubbleSmall), "FrogmenWaterBubbleSmall must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

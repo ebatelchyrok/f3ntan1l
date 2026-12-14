@@ -58,5 +58,6 @@ public:
     }
     int Complexity() const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterBoar) == sizeof(CHero) && __is_trivially_copyable(BeastmasterBoar), "BeastmasterBoar must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

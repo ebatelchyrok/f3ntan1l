@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RikiBackstab) == sizeof(CAbilityBase) && __is_trivially_copyable(RikiBackstab), "RikiBackstab must stay a CAbilityBase-sized trivially copyable wrapper");
 class RikiBlinkStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RikiBlinkStrike;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RikiBlinkStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RikiBlinkStrike), "RikiBlinkStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RikiInnateBackstab : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RikiInnateBackstab;
@@ -82,6 +84,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RikiInnateBackstab) == sizeof(CAbilityBase) && __is_trivially_copyable(RikiInnateBackstab), "RikiInnateBackstab must stay a CAbilityBase-sized trivially copyable wrapper");
 class RikiPermanentInvisibility : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RikiPermanentInvisibility;
@@ -104,6 +107,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RikiPermanentInvisibility) == sizeof(CAbilityBase) && __is_trivially_copyable(RikiPermanentInvisibility), "RikiPermanentInvisibility must stay a CAbilityBase-sized trivially copyable wrapper");
 class RikiPoisonDart : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RikiPoisonDart;
@@ -132,6 +136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RikiPoisonDart) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RikiPoisonDart), "RikiPoisonDart must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RikiSmokeScreen : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RikiSmokeScreen;
@@ -158,6 +163,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RikiSmokeScreen) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RikiSmokeScreen), "RikiSmokeScreen must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RikiTricksOfTheTrade : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RikiTricksOfTheTrade;
@@ -195,5 +201,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::IntervalTargets, lvl); }
 };
+static_assert(sizeof(RikiTricksOfTheTrade) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RikiTricksOfTheTrade), "RikiTricksOfTheTrade must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

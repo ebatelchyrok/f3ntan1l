@@ -75,5 +75,6 @@ public:
     }
     int Complexity() const noexcept { return 3; }
 };
+static_assert(sizeof(Morphling) == sizeof(CHero) && __is_trivially_copyable(Morphling), "Morphling must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

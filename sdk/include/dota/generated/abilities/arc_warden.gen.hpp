@@ -32,6 +32,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ArcWardenRunicInfusion) == sizeof(CAbilityBase) && __is_trivially_copyable(ArcWardenRunicInfusion), "ArcWardenRunicInfusion must stay a CAbilityBase-sized trivially copyable wrapper");
 class ArcWardenScepter : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ArcWardenScepter;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ArcWardenScepter) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ArcWardenScepter), "ArcWardenScepter must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ArcWardenTempestRecall : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ArcWardenTempestRecall;
@@ -75,5 +77,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ArcWardenTempestRecall) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ArcWardenTempestRecall), "ArcWardenTempestRecall must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

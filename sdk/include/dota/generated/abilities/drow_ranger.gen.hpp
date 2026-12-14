@@ -26,6 +26,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerCreepRally) == sizeof(CAbilityBase) && __is_trivially_copyable(DrowRangerCreepRally), "DrowRangerCreepRally must stay a CAbilityBase-sized trivially copyable wrapper");
 class DrowRangerFrostArrows : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerFrostArrows;
@@ -58,6 +59,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerFrostArrows) == sizeof(CAutoCastAbility) && __is_trivially_copyable(DrowRangerFrostArrows), "DrowRangerFrostArrows must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class DrowRangerGlacier : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerGlacier;
@@ -98,6 +100,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerGlacier) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DrowRangerGlacier), "DrowRangerGlacier must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DrowRangerMarksmanship : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerMarksmanship;
@@ -121,6 +124,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerMarksmanship) == sizeof(CAbilityBase) && __is_trivially_copyable(DrowRangerMarksmanship), "DrowRangerMarksmanship must stay a CAbilityBase-sized trivially copyable wrapper");
 class DrowRangerMultishot : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerMultishot;
@@ -155,6 +159,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerMultishot) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DrowRangerMultishot), "DrowRangerMultishot must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DrowRangerSilence : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerSilence;
@@ -176,6 +181,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerSilence) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DrowRangerSilence), "DrowRangerSilence must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DrowRangerTrueshot : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerTrueshot;
@@ -199,6 +205,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerTrueshot) == sizeof(CAbilityBase) && __is_trivially_copyable(DrowRangerTrueshot), "DrowRangerTrueshot must stay a CAbilityBase-sized trivially copyable wrapper");
 class DrowRangerVantagePoint : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerVantagePoint;
@@ -219,6 +226,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerVantagePoint) == sizeof(CAbilityBase) && __is_trivially_copyable(DrowRangerVantagePoint), "DrowRangerVantagePoint must stay a CAbilityBase-sized trivially copyable wrapper");
 class DrowRangerWaveOfSilence : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DrowRangerWaveOfSilence;
@@ -255,5 +263,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DrowRangerWaveOfSilence) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DrowRangerWaveOfSilence), "DrowRangerWaveOfSilence must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskBitterChill) == sizeof(CAbilityBase) && __is_trivially_copyable(TuskBitterChill), "TuskBitterChill must stay a CAbilityBase-sized trivially copyable wrapper");
 class TuskDrinkingBuddies : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskDrinkingBuddies;
@@ -57,6 +58,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskDrinkingBuddies) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TuskDrinkingBuddies), "TuskDrinkingBuddies must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TuskFrozenSigil : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskFrozenSigil;
@@ -81,6 +83,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskFrozenSigil) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TuskFrozenSigil), "TuskFrozenSigil must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TuskIceShards : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskIceShards;
@@ -117,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskIceShards) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TuskIceShards), "TuskIceShards must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TuskIceShardsStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskIceShardsStop;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskIceShardsStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TuskIceShardsStop), "TuskIceShardsStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TuskLaunchSnowball : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskLaunchSnowball;
@@ -157,6 +162,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskLaunchSnowball) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TuskLaunchSnowball), "TuskLaunchSnowball must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TuskSnowball : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskSnowball;
@@ -198,6 +204,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskSnowball) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TuskSnowball), "TuskSnowball must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TuskTagTeam : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskTagTeam;
@@ -223,6 +230,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskTagTeam) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TuskTagTeam), "TuskTagTeam must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TuskWalrusKick : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskWalrusKick;
@@ -253,6 +261,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskWalrusKick) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(TuskWalrusKick), "TuskWalrusKick must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class TuskWalrusPunch : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TuskWalrusPunch;
@@ -278,5 +287,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TuskWalrusPunch) == sizeof(CAutoCastAbility) && __is_trivially_copyable(TuskWalrusPunch), "TuskWalrusPunch must stay a CAutoCastAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

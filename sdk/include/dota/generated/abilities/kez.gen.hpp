@@ -47,6 +47,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezEchoSlash) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KezEchoSlash), "KezEchoSlash must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KezFalconRush : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezFalconRush;
@@ -75,6 +76,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezFalconRush) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KezFalconRush), "KezFalconRush must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KezGrapplingClaw : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezGrapplingClaw;
@@ -103,6 +105,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezGrapplingClaw) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(KezGrapplingClaw), "KezGrapplingClaw must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class KezKazuraiKatana : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezKazuraiKatana;
@@ -130,6 +133,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezKazuraiKatana) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(KezKazuraiKatana), "KezKazuraiKatana must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class KezRaptorDance : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezRaptorDance;
@@ -167,6 +171,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezRaptorDance) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KezRaptorDance), "KezRaptorDance must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KezRavensVeil : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezRavensVeil;
@@ -198,6 +203,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezRavensVeil) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KezRavensVeil), "KezRavensVeil must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KezShadowhawkPassive : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KezShadowhawkPassive;
@@ -220,6 +226,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezShadowhawkPassive) == sizeof(CAbilityBase) && __is_trivially_copyable(KezShadowhawkPassive), "KezShadowhawkPassive must stay a CAbilityBase-sized trivially copyable wrapper");
 class KezShodoSai : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezShodoSai;
@@ -250,6 +257,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezShodoSai) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KezShodoSai), "KezShodoSai must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class KezShodoSaiParryCancel : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezShodoSaiParryCancel;
@@ -270,6 +278,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezShodoSaiParryCancel) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KezShodoSaiParryCancel), "KezShodoSaiParryCancel must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KezSwitchWeapons : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezSwitchWeapons;
@@ -303,6 +312,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezSwitchWeapons) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KezSwitchWeapons), "KezSwitchWeapons must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KezTalonToss : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KezTalonToss;
@@ -329,5 +339,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KezTalonToss) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(KezTalonToss), "KezTalonToss must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

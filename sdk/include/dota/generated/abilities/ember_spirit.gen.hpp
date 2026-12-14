@@ -40,6 +40,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EmberSpiritActivateFireRemnant) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EmberSpiritActivateFireRemnant), "EmberSpiritActivateFireRemnant must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class EmberSpiritFireRemnant : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EmberSpiritFireRemnant;
@@ -72,6 +73,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EmberSpiritFireRemnant) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EmberSpiritFireRemnant), "EmberSpiritFireRemnant must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class EmberSpiritFlameGuard : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EmberSpiritFlameGuard;
@@ -102,6 +104,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EmberSpiritFlameGuard) == sizeof(CNoTargetAbility) && __is_trivially_copyable(EmberSpiritFlameGuard), "EmberSpiritFlameGuard must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class EmberSpiritSearingChains : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EmberSpiritSearingChains;
@@ -129,6 +132,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EmberSpiritSearingChains) == sizeof(CNoTargetAbility) && __is_trivially_copyable(EmberSpiritSearingChains), "EmberSpiritSearingChains must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class EmberSpiritSleightOfFist : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EmberSpiritSleightOfFist;
@@ -163,5 +167,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EmberSpiritSleightOfFist) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EmberSpiritSleightOfFist), "EmberSpiritSleightOfFist must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

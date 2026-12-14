@@ -73,5 +73,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(NagaSiren) == sizeof(CHero) && __is_trivially_copyable(NagaSiren), "NagaSiren must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

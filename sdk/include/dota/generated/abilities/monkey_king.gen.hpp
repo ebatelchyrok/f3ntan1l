@@ -42,6 +42,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingBoundlessStrike) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MonkeyKingBoundlessStrike), "MonkeyKingBoundlessStrike must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MonkeyKingJinguMastery : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingJinguMastery;
@@ -69,6 +70,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Lifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingJinguMastery) == sizeof(CAbilityBase) && __is_trivially_copyable(MonkeyKingJinguMastery), "MonkeyKingJinguMastery must stay a CAbilityBase-sized trivially copyable wrapper");
 class MonkeyKingMischief : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingMischief;
@@ -93,6 +95,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingMischief) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MonkeyKingMischief), "MonkeyKingMischief must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MonkeyKingPrimalSpring : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingPrimalSpring;
@@ -118,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingPrimalSpring) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MonkeyKingPrimalSpring), "MonkeyKingPrimalSpring must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MonkeyKingPrimalSpringEarly : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingPrimalSpringEarly;
@@ -138,6 +142,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingPrimalSpringEarly) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MonkeyKingPrimalSpringEarly), "MonkeyKingPrimalSpringEarly must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MonkeyKingTreeDance : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingTreeDance;
@@ -174,6 +179,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingTreeDance) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MonkeyKingTreeDance), "MonkeyKingTreeDance must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MonkeyKingUntransform : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingUntransform;
@@ -194,6 +200,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingUntransform) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MonkeyKingUntransform), "MonkeyKingUntransform must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MonkeyKingWukongsCommand : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingWukongsCommand;
@@ -234,5 +241,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingWukongsCommand) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MonkeyKingWukongsCommand), "MonkeyKingWukongsCommand must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

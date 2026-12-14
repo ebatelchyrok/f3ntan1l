@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TemplarAssassinMeld) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TemplarAssassinMeld), "TemplarAssassinMeld must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TemplarAssassinPsiBlades : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TemplarAssassinPsiBlades;
@@ -57,6 +58,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TemplarAssassinPsiBlades) == sizeof(CAbilityBase) && __is_trivially_copyable(TemplarAssassinPsiBlades), "TemplarAssassinPsiBlades must stay a CAbilityBase-sized trivially copyable wrapper");
 class TemplarAssassinPsionicTrap : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TemplarAssassinPsionicTrap;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TemplarAssassinPsionicTrap) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TemplarAssassinPsionicTrap), "TemplarAssassinPsionicTrap must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TemplarAssassinRefraction : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TemplarAssassinRefraction;
@@ -120,6 +123,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TemplarAssassinRefraction) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TemplarAssassinRefraction), "TemplarAssassinRefraction must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TemplarAssassinSelfTrap : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TemplarAssassinSelfTrap;
@@ -140,6 +144,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TemplarAssassinSelfTrap) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TemplarAssassinSelfTrap), "TemplarAssassinSelfTrap must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TemplarAssassinTrap : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TemplarAssassinTrap;
@@ -160,6 +165,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TemplarAssassinTrap) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TemplarAssassinTrap), "TemplarAssassinTrap must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TemplarAssassinTrapTeleport : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TemplarAssassinTrapTeleport;
@@ -182,5 +188,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TemplarAssassinTrapTeleport) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TemplarAssassinTrapTeleport), "TemplarAssassinTrapTeleport must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

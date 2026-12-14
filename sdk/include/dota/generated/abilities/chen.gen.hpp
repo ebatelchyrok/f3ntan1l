@@ -34,6 +34,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenDivineFavor) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChenDivineFavor), "ChenDivineFavor must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ChenHandOfGod : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChenHandOfGod;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenHandOfGod) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ChenHandOfGod), "ChenHandOfGod must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ChenHolyPersuasion : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChenHolyPersuasion;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenHolyPersuasion) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChenHolyPersuasion), "ChenHolyPersuasion must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ChenInnateCheckForTeamChange : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ChenInnateCheckForTeamChange;
@@ -112,6 +115,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenInnateCheckForTeamChange) == sizeof(CAbilityBase) && __is_trivially_copyable(ChenInnateCheckForTeamChange), "ChenInnateCheckForTeamChange must stay a CAbilityBase-sized trivially copyable wrapper");
 class ChenMartyrdom : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChenMartyrdom;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenMartyrdom) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChenMartyrdom), "ChenMartyrdom must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ChenPenitence : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChenPenitence;
@@ -165,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenPenitence) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChenPenitence), "ChenPenitence must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ChenSummonConvert : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ChenSummonConvert;
@@ -191,6 +197,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenSummonConvert) == sizeof(CAbilityBase) && __is_trivially_copyable(ChenSummonConvert), "ChenSummonConvert must stay a CAbilityBase-sized trivially copyable wrapper");
 class ChenTestOfFaith : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChenTestOfFaith;
@@ -215,6 +222,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenTestOfFaith) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChenTestOfFaith), "ChenTestOfFaith must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ChenTestOfFaithTeleport : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChenTestOfFaithTeleport;
@@ -236,5 +244,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChenTestOfFaithTeleport) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChenTestOfFaithTeleport), "ChenTestOfFaithTeleport must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

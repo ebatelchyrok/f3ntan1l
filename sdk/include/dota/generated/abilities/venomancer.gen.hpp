@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerAreaPoison) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(VenomancerAreaPoison), "VenomancerAreaPoison must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class VenomancerLatentPoison : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VenomancerLatentPoison;
@@ -57,6 +58,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerLatentPoison) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(VenomancerLatentPoison), "VenomancerLatentPoison must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class VenomancerNoxiousPlague : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VenomancerNoxiousPlague;
@@ -89,6 +91,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerNoxiousPlague) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(VenomancerNoxiousPlague), "VenomancerNoxiousPlague must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class VenomancerPlagueWard : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VenomancerPlagueWard;
@@ -123,6 +126,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerPlagueWard) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(VenomancerPlagueWard), "VenomancerPlagueWard must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class VenomancerPoisonNova : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VenomancerPoisonNova;
@@ -154,6 +158,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerPoisonNova) == sizeof(CNoTargetAbility) && __is_trivially_copyable(VenomancerPoisonNova), "VenomancerPoisonNova must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class VenomancerPoisonSting : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VenomancerPoisonSting;
@@ -181,6 +186,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerPoisonSting) == sizeof(CAbilityBase) && __is_trivially_copyable(VenomancerPoisonSting), "VenomancerPoisonSting must stay a CAbilityBase-sized trivially copyable wrapper");
 class VenomancerSepsis : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VenomancerSepsis;
@@ -203,6 +209,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerSepsis) == sizeof(CAbilityBase) && __is_trivially_copyable(VenomancerSepsis), "VenomancerSepsis must stay a CAbilityBase-sized trivially copyable wrapper");
 class VenomancerVenomousGale : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VenomancerVenomousGale;
@@ -240,5 +247,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VenomancerVenomousGale) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(VenomancerVenomousGale), "VenomancerVenomousGale must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

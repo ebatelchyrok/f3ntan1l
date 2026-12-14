@@ -34,6 +34,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AlchemistAcidSpray) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AlchemistAcidSpray), "AlchemistAcidSpray must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class AlchemistBerserkPotion : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AlchemistBerserkPotion;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AlchemistBerserkPotion) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(AlchemistBerserkPotion), "AlchemistBerserkPotion must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class AlchemistChemicalRage : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AlchemistChemicalRage;
@@ -89,6 +91,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AlchemistChemicalRage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(AlchemistChemicalRage), "AlchemistChemicalRage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class AlchemistCorrosiveWeaponry : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AlchemistCorrosiveWeaponry;
@@ -115,6 +118,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AlchemistCorrosiveWeaponry) == sizeof(CAbilityBase) && __is_trivially_copyable(AlchemistCorrosiveWeaponry), "AlchemistCorrosiveWeaponry must stay a CAbilityBase-sized trivially copyable wrapper");
 class AlchemistGoblinsGreed : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AlchemistGoblinsGreed;
@@ -149,6 +153,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AlchemistGoblinsGreed) == sizeof(CAbilityBase) && __is_trivially_copyable(AlchemistGoblinsGreed), "AlchemistGoblinsGreed must stay a CAbilityBase-sized trivially copyable wrapper");
 class AlchemistUnstableConcoction : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AlchemistUnstableConcoction;
@@ -178,6 +183,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AlchemistUnstableConcoction) == sizeof(CNoTargetAbility) && __is_trivially_copyable(AlchemistUnstableConcoction), "AlchemistUnstableConcoction must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class AlchemistUnstableConcoctionThrow : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AlchemistUnstableConcoctionThrow;
@@ -208,5 +214,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AlchemistUnstableConcoctionThrow) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(AlchemistUnstableConcoctionThrow), "AlchemistUnstableConcoctionThrow must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

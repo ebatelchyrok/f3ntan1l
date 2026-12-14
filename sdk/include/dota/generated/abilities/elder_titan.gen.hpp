@@ -48,6 +48,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanAncestralSpirit) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ElderTitanAncestralSpirit), "ElderTitanAncestralSpirit must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ElderTitanEarthSplitter : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanEarthSplitter;
@@ -81,6 +82,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanEarthSplitter) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ElderTitanEarthSplitter), "ElderTitanEarthSplitter must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ElderTitanEchoStomp : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanEchoStomp;
@@ -115,6 +117,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanEchoStomp) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ElderTitanEchoStomp), "ElderTitanEchoStomp must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ElderTitanEchoStompSpirit : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanEchoStompSpirit;
@@ -143,6 +146,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanEchoStompSpirit) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ElderTitanEchoStompSpirit), "ElderTitanEchoStompSpirit must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ElderTitanMomentum : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanMomentum;
@@ -165,6 +169,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanMomentum) == sizeof(CAbilityBase) && __is_trivially_copyable(ElderTitanMomentum), "ElderTitanMomentum must stay a CAbilityBase-sized trivially copyable wrapper");
 class ElderTitanMoveSpirit : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanMoveSpirit;
@@ -185,6 +190,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanMoveSpirit) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ElderTitanMoveSpirit), "ElderTitanMoveSpirit must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ElderTitanNaturalOrder : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanNaturalOrder;
@@ -208,6 +214,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanNaturalOrder) == sizeof(CAbilityBase) && __is_trivially_copyable(ElderTitanNaturalOrder), "ElderTitanNaturalOrder must stay a CAbilityBase-sized trivially copyable wrapper");
 class ElderTitanNaturalOrderSpirit : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanNaturalOrderSpirit;
@@ -231,6 +238,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanNaturalOrderSpirit) == sizeof(CAbilityBase) && __is_trivially_copyable(ElderTitanNaturalOrderSpirit), "ElderTitanNaturalOrderSpirit must stay a CAbilityBase-sized trivially copyable wrapper");
 class ElderTitanReturnSpirit : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ElderTitanReturnSpirit;
@@ -251,5 +259,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElderTitanReturnSpirit) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ElderTitanReturnSpirit), "ElderTitanReturnSpirit must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

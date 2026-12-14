@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LinaDragonSlave) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(LinaDragonSlave), "LinaDragonSlave must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class LinaFierySoul : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LinaFierySoul;
@@ -58,6 +59,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LinaFierySoul) == sizeof(CAbilityBase) && __is_trivially_copyable(LinaFierySoul), "LinaFierySoul must stay a CAbilityBase-sized trivially copyable wrapper");
 class LinaFlameCloak : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LinaFlameCloak;
@@ -83,6 +85,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LinaFlameCloak) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LinaFlameCloak), "LinaFlameCloak must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LinaLagunaBlade : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LinaLagunaBlade;
@@ -113,6 +116,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LinaLagunaBlade) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LinaLagunaBlade), "LinaLagunaBlade must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LinaLightStrikeArray : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LinaLightStrikeArray;
@@ -138,6 +142,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LinaLightStrikeArray) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(LinaLightStrikeArray), "LinaLightStrikeArray must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class LinaSlowBurn : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LinaSlowBurn;
@@ -163,5 +168,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LinaSlowBurn) == sizeof(CAbilityBase) && __is_trivially_copyable(LinaSlowBurn), "LinaSlowBurn must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

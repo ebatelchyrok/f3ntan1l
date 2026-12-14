@@ -1074,7 +1074,10 @@ pub fn render_heroes(
             .iter()
             .map(|s| s.to_string()),
     );
-    files.push(("heroes/tinker.gen.hpp".to_string(), tinker_hpp.join("\n")));
+    files.push((
+        "heroes/tinker.gen.hpp".to_string(),
+        crate::classes::with_layout_asserts(&tinker_hpp.join("\n")),
+    ));
 
     // ---- Arc Warden ----
     let mut arc_flux_extra: Vec<String> = Vec::new();
@@ -1399,7 +1402,10 @@ pub fn render_heroes(
             .iter()
             .map(|s| s.to_string()),
     );
-    files.push(("heroes/arc_warden.gen.hpp".to_string(), arc_hpp.join("\n")));
+    files.push((
+        "heroes/arc_warden.gen.hpp".to_string(),
+        crate::classes::with_layout_asserts(&arc_hpp.join("\n")),
+    ));
 
     // ---- Remaining heroes ----
     let mut seen_hero_cls: HashSet<String> = ["tinker".to_string(), "arcwarden".to_string()]
@@ -1512,7 +1518,10 @@ pub fn render_heroes(
         }
         used_stems.insert(stem.clone());
         hero_stems.push(stem.clone());
-        files.push((format!("heroes/{stem}.gen.hpp"), body.join("\n")));
+        files.push((
+            format!("heroes/{stem}.gen.hpp"),
+            crate::classes::with_layout_asserts(&body.join("\n")),
+        ));
         // Face include `dota/heroes/<stem>.hpp` (path relative to generated/).
         files.push((
             format!("../heroes/{stem}.hpp"),

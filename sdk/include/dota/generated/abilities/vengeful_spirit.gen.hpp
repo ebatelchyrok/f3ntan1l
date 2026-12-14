@@ -37,6 +37,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VengefulspiritCommandAura) == sizeof(CAbilityBase) && __is_trivially_copyable(VengefulspiritCommandAura), "VengefulspiritCommandAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class VengefulspiritMagicMissile : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VengefulspiritMagicMissile;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VengefulspiritMagicMissile) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(VengefulspiritMagicMissile), "VengefulspiritMagicMissile must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class VengefulspiritNetherSwap : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VengefulspiritNetherSwap;
@@ -90,6 +92,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VengefulspiritNetherSwap) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(VengefulspiritNetherSwap), "VengefulspiritNetherSwap must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class VengefulspiritRetribution : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VengefulspiritRetribution;
@@ -111,6 +114,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VengefulspiritRetribution) == sizeof(CAbilityBase) && __is_trivially_copyable(VengefulspiritRetribution), "VengefulspiritRetribution must stay a CAbilityBase-sized trivially copyable wrapper");
 class VengefulspiritSoulStrike : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VengefulspiritSoulStrike;
@@ -131,6 +135,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VengefulspiritSoulStrike) == sizeof(CAbilityBase) && __is_trivially_copyable(VengefulspiritSoulStrike), "VengefulspiritSoulStrike must stay a CAbilityBase-sized trivially copyable wrapper");
 class VengefulspiritWaveOfTerror : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VengefulspiritWaveOfTerror;
@@ -162,5 +167,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VengefulspiritWaveOfTerror) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(VengefulspiritWaveOfTerror), "VengefulspiritWaveOfTerror must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

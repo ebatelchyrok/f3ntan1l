@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(QueenofpainBlink) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(QueenofpainBlink), "QueenofpainBlink must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class QueenofpainBondage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::QueenofpainBondage;
@@ -53,6 +54,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(QueenofpainBondage) == sizeof(CAbilityBase) && __is_trivially_copyable(QueenofpainBondage), "QueenofpainBondage must stay a CAbilityBase-sized trivially copyable wrapper");
 class QueenofpainMasochist : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::QueenofpainMasochist;
@@ -75,6 +77,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(QueenofpainMasochist) == sizeof(CAbilityBase) && __is_trivially_copyable(QueenofpainMasochist), "QueenofpainMasochist must stay a CAbilityBase-sized trivially copyable wrapper");
 class QueenofpainScreamOfPain : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::QueenofpainScreamOfPain;
@@ -101,6 +104,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(QueenofpainScreamOfPain) == sizeof(CNoTargetAbility) && __is_trivially_copyable(QueenofpainScreamOfPain), "QueenofpainScreamOfPain must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class QueenofpainShadowStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::QueenofpainShadowStrike;
@@ -132,6 +136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(QueenofpainShadowStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(QueenofpainShadowStrike), "QueenofpainShadowStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class QueenofpainSonicWave : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::QueenofpainSonicWave;
@@ -166,6 +171,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(QueenofpainSonicWave) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(QueenofpainSonicWave), "QueenofpainSonicWave must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class QueenofpainSuccubus : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::QueenofpainSuccubus;
@@ -191,5 +197,6 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellLifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(QueenofpainSuccubus) == sizeof(CAbilityBase) && __is_trivially_copyable(QueenofpainSuccubus), "QueenofpainSuccubus must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -76,5 +76,6 @@ public:
     }
     int Complexity() const noexcept { return 3; }
 };
+static_assert(sizeof(LoneDruid) == sizeof(CHero) && __is_trivially_copyable(LoneDruid), "LoneDruid must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -39,6 +39,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkeletonKingBoneGuard) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SkeletonKingBoneGuard), "SkeletonKingBoneGuard must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SkeletonKingHellfireBlast : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SkeletonKingHellfireBlast;
@@ -66,6 +67,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkeletonKingHellfireBlast) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SkeletonKingHellfireBlast), "SkeletonKingHellfireBlast must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SkeletonKingMortalStrike : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SkeletonKingMortalStrike;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkeletonKingMortalStrike) == sizeof(CAbilityBase) && __is_trivially_copyable(SkeletonKingMortalStrike), "SkeletonKingMortalStrike must stay a CAbilityBase-sized trivially copyable wrapper");
 class SkeletonKingReincarnation : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SkeletonKingReincarnation;
@@ -123,6 +126,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkeletonKingReincarnation) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SkeletonKingReincarnation), "SkeletonKingReincarnation must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SkeletonKingSpectralBlade : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SkeletonKingSpectralBlade;
@@ -148,6 +152,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkeletonKingSpectralBlade) == sizeof(CAbilityBase) && __is_trivially_copyable(SkeletonKingSpectralBlade), "SkeletonKingSpectralBlade must stay a CAbilityBase-sized trivially copyable wrapper");
 class SkeletonKingVampiricAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SkeletonKingVampiricAura;
@@ -168,6 +173,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkeletonKingVampiricAura) == sizeof(CAbilityBase) && __is_trivially_copyable(SkeletonKingVampiricAura), "SkeletonKingVampiricAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class SkeletonKingVampiricSpirit : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SkeletonKingVampiricSpirit;
@@ -194,5 +200,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkeletonKingVampiricSpirit) == sizeof(CAbilityBase) && __is_trivially_copyable(SkeletonKingVampiricSpirit), "SkeletonKingVampiricSpirit must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

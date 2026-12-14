@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpectreDesolate) == sizeof(CAbilityBase) && __is_trivially_copyable(SpectreDesolate), "SpectreDesolate must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpectreDispersion : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SpectreDispersion;
@@ -56,6 +57,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpectreDispersion) == sizeof(CAbilityBase) && __is_trivially_copyable(SpectreDispersion), "SpectreDispersion must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpectreHaunt : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpectreHaunt;
@@ -91,6 +93,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpectreHaunt) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SpectreHaunt), "SpectreHaunt must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SpectreHauntSingle : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SpectreHauntSingle;
@@ -111,6 +114,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpectreHauntSingle) == sizeof(CAbilityBase) && __is_trivially_copyable(SpectreHauntSingle), "SpectreHauntSingle must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpectreReality : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpectreReality;
@@ -140,6 +144,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::MayTargetShadowStep, lvl); }
 };
+static_assert(sizeof(SpectreReality) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SpectreReality), "SpectreReality must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SpectreSpectral : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SpectreSpectral;
@@ -163,6 +168,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpectreSpectral) == sizeof(CAbilityBase) && __is_trivially_copyable(SpectreSpectral), "SpectreSpectral must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpectreSpectralDagger : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpectreSpectralDagger;
@@ -202,5 +208,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpectreSpectralDagger) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(SpectreSpectralDagger), "SpectreSpectralDagger must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

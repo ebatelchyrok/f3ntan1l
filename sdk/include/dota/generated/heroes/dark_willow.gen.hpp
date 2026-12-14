@@ -68,5 +68,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(DarkWillow) == sizeof(CHero) && __is_trivially_copyable(DarkWillow), "DarkWillow must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

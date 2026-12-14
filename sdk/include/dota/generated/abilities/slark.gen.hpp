@@ -26,6 +26,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkBarracuda) == sizeof(CAbilityBase) && __is_trivially_copyable(SlarkBarracuda), "SlarkBarracuda must stay a CAbilityBase-sized trivially copyable wrapper");
 class SlarkDarkPact : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SlarkDarkPact;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkDarkPact) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SlarkDarkPact), "SlarkDarkPact must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SlarkDepthShroud : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SlarkDepthShroud;
@@ -78,6 +80,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkDepthShroud) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SlarkDepthShroud), "SlarkDepthShroud must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SlarkEssenceShift : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SlarkEssenceShift;
@@ -104,6 +107,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkEssenceShift) == sizeof(CAbilityBase) && __is_trivially_copyable(SlarkEssenceShift), "SlarkEssenceShift must stay a CAbilityBase-sized trivially copyable wrapper");
 class SlarkFishBait : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SlarkFishBait;
@@ -127,6 +131,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkFishBait) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SlarkFishBait), "SlarkFishBait must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SlarkPounce : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SlarkPounce;
@@ -159,6 +164,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkPounce) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SlarkPounce), "SlarkPounce must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SlarkSaltwaterShiv : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SlarkSaltwaterShiv;
@@ -187,6 +193,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkSaltwaterShiv) == sizeof(CAutoCastAbility) && __is_trivially_copyable(SlarkSaltwaterShiv), "SlarkSaltwaterShiv must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class SlarkShadowDance : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SlarkShadowDance;
@@ -215,5 +222,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SlarkShadowDance) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SlarkShadowDance), "SlarkShadowDance must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

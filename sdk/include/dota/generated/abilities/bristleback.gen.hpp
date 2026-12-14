@@ -45,6 +45,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BristlebackBristleback) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BristlebackBristleback), "BristlebackBristleback must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BristlebackHairball : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BristlebackHairball;
@@ -69,6 +70,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BristlebackHairball) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BristlebackHairball), "BristlebackHairball must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BristlebackQuillSpray : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BristlebackQuillSpray;
@@ -95,6 +97,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BristlebackQuillSpray) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BristlebackQuillSpray), "BristlebackQuillSpray must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BristlebackViscousNasalGoo : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BristlebackViscousNasalGoo;
@@ -123,6 +126,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BristlebackViscousNasalGoo) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BristlebackViscousNasalGoo), "BristlebackViscousNasalGoo must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BristlebackWarpath : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BristlebackWarpath;
@@ -148,5 +152,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BristlebackWarpath) == sizeof(CAbilityBase) && __is_trivially_copyable(BristlebackWarpath), "BristlebackWarpath must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

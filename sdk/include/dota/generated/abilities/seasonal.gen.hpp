@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Frostivus2018DecorateTree) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(Frostivus2018DecorateTree), "Frostivus2018DecorateTree must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class Frostivus2018FestiveFirework : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::Frostivus2018FestiveFirework;
@@ -56,6 +57,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Frostivus2018FestiveFirework) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(Frostivus2018FestiveFirework), "Frostivus2018FestiveFirework must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class Frostivus2018SummonSnowman : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::Frostivus2018SummonSnowman;
@@ -81,6 +83,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Frostivus2018SummonSnowman) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(Frostivus2018SummonSnowman), "Frostivus2018SummonSnowman must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class Frostivus2018ThrowSnowball : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::Frostivus2018ThrowSnowball;
@@ -104,6 +107,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Frostivus2018ThrowSnowball) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(Frostivus2018ThrowSnowball), "Frostivus2018ThrowSnowball must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class HeroCandyBucket : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::HeroCandyBucket;
@@ -125,6 +129,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HeroCandyBucket) == sizeof(CAbilityBase) && __is_trivially_copyable(HeroCandyBucket), "HeroCandyBucket must stay a CAbilityBase-sized trivially copyable wrapper");
 class HighFive : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HighFive;
@@ -150,6 +155,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HighFive) == sizeof(CNoTargetAbility) && __is_trivially_copyable(HighFive), "HighFive must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SeasonalDecorateTree : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalDecorateTree;
@@ -172,6 +178,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalDecorateTree) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalDecorateTree), "SeasonalDecorateTree must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalDiretide2020HighFive : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalDiretide2020HighFive;
@@ -197,6 +204,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalDiretide2020HighFive) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SeasonalDiretide2020HighFive), "SeasonalDiretide2020HighFive must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SeasonalFestiveFirework : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalFestiveFirework;
@@ -220,6 +228,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalFestiveFirework) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalFestiveFirework), "SeasonalFestiveFirework must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalFirecrackers : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalFirecrackers;
@@ -243,6 +252,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalFirecrackers) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SeasonalFirecrackers), "SeasonalFirecrackers must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SeasonalPartyHat : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalPartyHat;
@@ -267,6 +277,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalPartyHat) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalPartyHat), "SeasonalPartyHat must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalSummonCnyBalloon : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalSummonCnyBalloon;
@@ -297,6 +308,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalSummonCnyBalloon) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(SeasonalSummonCnyBalloon), "SeasonalSummonCnyBalloon must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class SeasonalSummonCnyTree : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalSummonCnyTree;
@@ -319,6 +331,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalSummonCnyTree) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalSummonCnyTree), "SeasonalSummonCnyTree must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalSummonDragon : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalSummonDragon;
@@ -344,6 +357,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalSummonDragon) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalSummonDragon), "SeasonalSummonDragon must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalSummonPenguin : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalSummonPenguin;
@@ -381,6 +395,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalSummonPenguin) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalSummonPenguin), "SeasonalSummonPenguin must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalSummonSnowman : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalSummonSnowman;
@@ -406,6 +421,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalSummonSnowman) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalSummonSnowman), "SeasonalSummonSnowman must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalSummonTi11Balloon : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalSummonTi11Balloon;
@@ -427,6 +443,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalSummonTi11Balloon) == sizeof(CAbilityBase) && __is_trivially_copyable(SeasonalSummonTi11Balloon), "SeasonalSummonTi11Balloon must stay a CAbilityBase-sized trivially copyable wrapper");
 class SeasonalSummonTi9Balloon : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalSummonTi9Balloon;
@@ -457,6 +474,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalSummonTi9Balloon) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(SeasonalSummonTi9Balloon), "SeasonalSummonTi9Balloon must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class SeasonalThrowSnowball : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalThrowSnowball;
@@ -478,6 +496,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalThrowSnowball) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalThrowSnowball), "SeasonalThrowSnowball must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalTi10DiscoBall : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10DiscoBall;
@@ -501,6 +520,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10DiscoBall) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi10DiscoBall), "SeasonalTi10DiscoBall must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalTi10DiscoBallChannel : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10DiscoBallChannel;
@@ -523,6 +543,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10DiscoBallChannel) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalTi10DiscoBallChannel), "SeasonalTi10DiscoBallChannel must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalTi10GuildBanner : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10GuildBanner;
@@ -546,6 +567,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10GuildBanner) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi10GuildBanner), "SeasonalTi10GuildBanner must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalTi10HighFive : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10HighFive;
@@ -571,6 +593,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10HighFive) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SeasonalTi10HighFive), "SeasonalTi10HighFive must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SeasonalTi10HotPotato : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10HotPotato;
@@ -595,6 +618,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10HotPotato) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalTi10HotPotato), "SeasonalTi10HotPotato must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalTi10HotPotatoThrowExistingPotato : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10HotPotatoThrowExistingPotato;
@@ -617,6 +641,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10HotPotatoThrowExistingPotato) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalTi10HotPotatoThrowExistingPotato), "SeasonalTi10HotPotatoThrowExistingPotato must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalTi10Portal : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10Portal;
@@ -639,6 +664,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10Portal) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi10Portal), "SeasonalTi10Portal must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalTi10SoccerBall : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi10SoccerBall;
@@ -667,6 +693,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi10SoccerBall) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi10SoccerBall), "SeasonalTi10SoccerBall must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalTi11BubbleGun : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi11BubbleGun;
@@ -689,6 +716,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi11BubbleGun) == sizeof(CToggleAbility) && __is_trivially_copyable(SeasonalTi11BubbleGun), "SeasonalTi11BubbleGun must stay a CToggleAbility-sized trivially copyable wrapper");
 class SeasonalTi11CongaLine : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi11CongaLine;
@@ -715,6 +743,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi11CongaLine) == sizeof(CToggleAbility) && __is_trivially_copyable(SeasonalTi11CongaLine), "SeasonalTi11CongaLine must stay a CToggleAbility-sized trivially copyable wrapper");
 class SeasonalTi11Duel : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi11Duel;
@@ -737,6 +766,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi11Duel) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SeasonalTi11Duel), "SeasonalTi11Duel must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SeasonalTi9Banner : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi9Banner;
@@ -760,6 +790,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi9Banner) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi9Banner), "SeasonalTi9Banner must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalTi9Instruments : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi9Instruments;
@@ -783,6 +814,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi9Instruments) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi9Instruments), "SeasonalTi9Instruments must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalTi9Monkey : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi9Monkey;
@@ -813,6 +845,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi9Monkey) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi9Monkey), "SeasonalTi9Monkey must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SeasonalTi9Shovel : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SeasonalTi9Shovel;
@@ -836,6 +869,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SeasonalTi9Shovel) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SeasonalTi9Shovel), "SeasonalTi9Shovel must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ShootFirework : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShootFirework;
@@ -856,6 +890,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShootFirework) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShootFirework), "ShootFirework must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ThrowCoal : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ThrowCoal;
@@ -877,6 +912,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ThrowCoal) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ThrowCoal), "ThrowCoal must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ThrowSnowball : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ThrowSnowball;
@@ -898,5 +934,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ThrowSnowball) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ThrowSnowball), "ThrowSnowball must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

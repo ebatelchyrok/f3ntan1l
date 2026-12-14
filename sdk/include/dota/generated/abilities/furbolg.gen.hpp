@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurbolgEnrageAttackSpeed) == sizeof(CAbilityBase) && __is_trivially_copyable(FurbolgEnrageAttackSpeed), "FurbolgEnrageAttackSpeed must stay a CAbilityBase-sized trivially copyable wrapper");
 class FurbolgEnrageDamage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::FurbolgEnrageDamage;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurbolgEnrageDamage) == sizeof(CAbilityBase) && __is_trivially_copyable(FurbolgEnrageDamage), "FurbolgEnrageDamage must stay a CAbilityBase-sized trivially copyable wrapper");
 class UrbolgEnrageDamage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::UrbolgEnrageDamage;
@@ -75,5 +77,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UrbolgEnrageDamage) == sizeof(CAbilityBase) && __is_trivially_copyable(UrbolgEnrageDamage), "UrbolgEnrageDamage must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -26,6 +26,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierAutodeliver) == sizeof(CToggleAbility) && __is_trivially_copyable(CourierAutodeliver), "CourierAutodeliver must stay a CToggleAbility-sized trivially copyable wrapper");
 class CourierBurst : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierBurst;
@@ -49,6 +50,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierBurst) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierBurst), "CourierBurst must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierDequeuePickupFromStash : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierDequeuePickupFromStash;
@@ -69,6 +71,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierDequeuePickupFromStash) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierDequeuePickupFromStash), "CourierDequeuePickupFromStash must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierGoToEnemySecretshop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierGoToEnemySecretshop;
@@ -89,6 +92,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierGoToEnemySecretshop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierGoToEnemySecretshop), "CourierGoToEnemySecretshop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierGoToSecretshop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierGoToSecretshop;
@@ -109,6 +113,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierGoToSecretshop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierGoToSecretshop), "CourierGoToSecretshop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierGoToSideshop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierGoToSideshop;
@@ -129,6 +134,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierGoToSideshop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierGoToSideshop), "CourierGoToSideshop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierGoToSideshop2 : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierGoToSideshop2;
@@ -149,6 +155,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierGoToSideshop2) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierGoToSideshop2), "CourierGoToSideshop2 must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierMorph : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierMorph;
@@ -169,6 +176,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierMorph) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierMorph), "CourierMorph must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierQueuePickupFromStash : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierQueuePickupFromStash;
@@ -189,6 +197,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierQueuePickupFromStash) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierQueuePickupFromStash), "CourierQueuePickupFromStash must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierReturnStashItems : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierReturnStashItems;
@@ -209,6 +218,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierReturnStashItems) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierReturnStashItems), "CourierReturnStashItems must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierReturnToBase : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierReturnToBase;
@@ -229,6 +239,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierReturnToBase) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierReturnToBase), "CourierReturnToBase must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierShield : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierShield;
@@ -251,6 +262,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierShield) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierShield), "CourierShield must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierTakeStashAndTransferItems : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierTakeStashAndTransferItems;
@@ -271,6 +283,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierTakeStashAndTransferItems) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(CourierTakeStashAndTransferItems), "CourierTakeStashAndTransferItems must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class CourierTakeStashItems : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierTakeStashItems;
@@ -291,6 +304,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierTakeStashItems) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierTakeStashItems), "CourierTakeStashItems must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierTransferItems : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierTransferItems;
@@ -311,6 +325,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierTransferItems) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CourierTransferItems), "CourierTransferItems must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CourierTransferItemsToOtherPlayer : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CourierTransferItemsToOtherPlayer;
@@ -331,5 +346,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CourierTransferItemsToOtherPlayer) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(CourierTransferItemsToOtherPlayer), "CourierTransferItemsToOtherPlayer must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

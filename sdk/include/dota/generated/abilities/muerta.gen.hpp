@@ -47,6 +47,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaDeadShot) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(MuertaDeadShot), "MuertaDeadShot must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class MuertaGraveTracker : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaGraveTracker;
@@ -67,6 +68,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaGraveTracker) == sizeof(CAbilityBase) && __is_trivially_copyable(MuertaGraveTracker), "MuertaGraveTracker must stay a CAbilityBase-sized trivially copyable wrapper");
 class MuertaGraveVisitation : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaGraveVisitation;
@@ -88,6 +90,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaGraveVisitation) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MuertaGraveVisitation), "MuertaGraveVisitation must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MuertaGunslinger : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaGunslinger;
@@ -112,6 +115,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::TargetSearchBonusRange, lvl); }
 };
+static_assert(sizeof(MuertaGunslinger) == sizeof(CToggleAbility) && __is_trivially_copyable(MuertaGunslinger), "MuertaGunslinger must stay a CToggleAbility-sized trivially copyable wrapper");
 class MuertaOfrenda : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaOfrenda;
@@ -136,6 +140,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaOfrenda) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MuertaOfrenda), "MuertaOfrenda must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MuertaOfrendaDestroy : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaOfrendaDestroy;
@@ -156,6 +161,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaOfrendaDestroy) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MuertaOfrendaDestroy), "MuertaOfrendaDestroy must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MuertaPartingShot : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaPartingShot;
@@ -187,6 +193,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaPartingShot) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MuertaPartingShot), "MuertaPartingShot must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MuertaPierceTheVeil : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaPierceTheVeil;
@@ -212,6 +219,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaPierceTheVeil) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MuertaPierceTheVeil), "MuertaPierceTheVeil must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MuertaSpectralSlug : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaSpectralSlug;
@@ -244,6 +252,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaSpectralSlug) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MuertaSpectralSlug), "MuertaSpectralSlug must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MuertaSupernatural : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaSupernatural;
@@ -267,6 +276,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaSupernatural) == sizeof(CAbilityBase) && __is_trivially_copyable(MuertaSupernatural), "MuertaSupernatural must stay a CAbilityBase-sized trivially copyable wrapper");
 class MuertaTheCalling : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MuertaTheCalling;
@@ -306,5 +316,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertaTheCalling) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MuertaTheCalling), "MuertaTheCalling must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

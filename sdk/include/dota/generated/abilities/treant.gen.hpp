@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantEyesInTheForest) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TreantEyesInTheForest), "TreantEyesInTheForest must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TreantInnateAttackDamage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TreantInnateAttackDamage;
@@ -52,6 +53,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantInnateAttackDamage) == sizeof(CAbilityBase) && __is_trivially_copyable(TreantInnateAttackDamage), "TreantInnateAttackDamage must stay a CAbilityBase-sized trivially copyable wrapper");
 class TreantLeechSeed : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TreantLeechSeed;
@@ -83,6 +85,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantLeechSeed) == sizeof(CAutoCastAbility) && __is_trivially_copyable(TreantLeechSeed), "TreantLeechSeed must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class TreantLifebombExplode : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TreantLifebombExplode;
@@ -103,6 +106,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantLifebombExplode) == sizeof(CAbilityBase) && __is_trivially_copyable(TreantLifebombExplode), "TreantLifebombExplode must stay a CAbilityBase-sized trivially copyable wrapper");
 class TreantLivingArmor : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TreantLivingArmor;
@@ -131,6 +135,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantLivingArmor) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(TreantLivingArmor), "TreantLivingArmor must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class TreantNaturesGrasp : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TreantNaturesGrasp;
@@ -160,6 +165,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantNaturesGrasp) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TreantNaturesGrasp), "TreantNaturesGrasp must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TreantNaturesGuise : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TreantNaturesGuise;
@@ -190,6 +196,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantNaturesGuise) == sizeof(CAbilityBase) && __is_trivially_copyable(TreantNaturesGuise), "TreantNaturesGuise must stay a CAbilityBase-sized trivially copyable wrapper");
 class TreantOvergrowth : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TreantOvergrowth;
@@ -222,5 +229,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TreantOvergrowth) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TreantOvergrowth), "TreantOvergrowth must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

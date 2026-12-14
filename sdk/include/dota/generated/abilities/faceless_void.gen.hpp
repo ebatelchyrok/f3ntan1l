@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidBacktrack) == sizeof(CAbilityBase) && __is_trivially_copyable(FacelessVoidBacktrack), "FacelessVoidBacktrack must stay a CAbilityBase-sized trivially copyable wrapper");
 class FacelessVoidChronosphere : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FacelessVoidChronosphere;
@@ -52,6 +53,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidChronosphere) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(FacelessVoidChronosphere), "FacelessVoidChronosphere must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class FacelessVoidDistortionField : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::FacelessVoidDistortionField;
@@ -75,6 +77,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidDistortionField) == sizeof(CAbilityBase) && __is_trivially_copyable(FacelessVoidDistortionField), "FacelessVoidDistortionField must stay a CAbilityBase-sized trivially copyable wrapper");
 class FacelessVoidTimeDilation : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FacelessVoidTimeDilation;
@@ -107,6 +110,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidTimeDilation) == sizeof(CNoTargetAbility) && __is_trivially_copyable(FacelessVoidTimeDilation), "FacelessVoidTimeDilation must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class FacelessVoidTimeLock : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::FacelessVoidTimeLock;
@@ -133,6 +137,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidTimeLock) == sizeof(CAbilityBase) && __is_trivially_copyable(FacelessVoidTimeLock), "FacelessVoidTimeLock must stay a CAbilityBase-sized trivially copyable wrapper");
 class FacelessVoidTimeWalk : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FacelessVoidTimeWalk;
@@ -164,6 +169,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidTimeWalk) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(FacelessVoidTimeWalk), "FacelessVoidTimeWalk must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class FacelessVoidTimeWalkReverse : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FacelessVoidTimeWalkReverse;
@@ -189,6 +195,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidTimeWalkReverse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(FacelessVoidTimeWalkReverse), "FacelessVoidTimeWalkReverse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class FacelessVoidTimeZone : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::FacelessVoidTimeZone;
@@ -219,5 +226,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FacelessVoidTimeZone) == sizeof(CAbilityBase) && __is_trivially_copyable(FacelessVoidTimeZone), "FacelessVoidTimeZone must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

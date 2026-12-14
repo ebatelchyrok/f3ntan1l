@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WeaverGeminateAttack) == sizeof(CAutoCastAbility) && __is_trivially_copyable(WeaverGeminateAttack), "WeaverGeminateAttack must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class WeaverRewoven : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WeaverRewoven;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WeaverRewoven) == sizeof(CAbilityBase) && __is_trivially_copyable(WeaverRewoven), "WeaverRewoven must stay a CAbilityBase-sized trivially copyable wrapper");
 class WeaverShukuchi : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WeaverShukuchi;
@@ -86,6 +88,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WeaverShukuchi) == sizeof(CNoTargetAbility) && __is_trivially_copyable(WeaverShukuchi), "WeaverShukuchi must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class WeaverTheSwarm : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WeaverTheSwarm;
@@ -118,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WeaverTheSwarm) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(WeaverTheSwarm), "WeaverTheSwarm must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class WeaverTimeLapse : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WeaverTimeLapse;
@@ -140,5 +144,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WeaverTimeLapse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(WeaverTimeLapse), "WeaverTimeLapse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

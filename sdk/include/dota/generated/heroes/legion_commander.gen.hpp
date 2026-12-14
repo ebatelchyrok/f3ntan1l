@@ -69,5 +69,6 @@ public:
     }
     int Complexity() const noexcept { return 1; }
 };
+static_assert(sizeof(LegionCommander) == sizeof(CHero) && __is_trivially_copyable(LegionCommander), "LegionCommander must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

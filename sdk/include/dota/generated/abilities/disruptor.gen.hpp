@@ -34,6 +34,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DisruptorElectromagneticRepulsion) == sizeof(CAbilityBase) && __is_trivially_copyable(DisruptorElectromagneticRepulsion), "DisruptorElectromagneticRepulsion must stay a CAbilityBase-sized trivially copyable wrapper");
 class DisruptorGlimpse : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DisruptorGlimpse;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DisruptorGlimpse) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DisruptorGlimpse), "DisruptorGlimpse must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DisruptorInnateKineticCircle : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DisruptorInnateKineticCircle;
@@ -84,6 +86,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DisruptorInnateKineticCircle) == sizeof(CAbilityBase) && __is_trivially_copyable(DisruptorInnateKineticCircle), "DisruptorInnateKineticCircle must stay a CAbilityBase-sized trivially copyable wrapper");
 class DisruptorKineticFence : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DisruptorKineticFence;
@@ -118,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DisruptorKineticFence) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(DisruptorKineticFence), "DisruptorKineticFence must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class DisruptorKineticField : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DisruptorKineticField;
@@ -150,6 +154,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DisruptorKineticField) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DisruptorKineticField), "DisruptorKineticField must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DisruptorStaticStorm : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DisruptorStaticStorm;
@@ -175,6 +180,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DisruptorStaticStorm) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DisruptorStaticStorm), "DisruptorStaticStorm must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DisruptorThunderStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DisruptorThunderStrike;
@@ -205,5 +211,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DisruptorThunderStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DisruptorThunderStrike), "DisruptorThunderStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -69,5 +69,6 @@ public:
     }
     int Complexity() const noexcept { return 1; }
 };
+static_assert(sizeof(SkywrathMage) == sizeof(CHero) && __is_trivially_copyable(SkywrathMage), "SkywrathMage must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

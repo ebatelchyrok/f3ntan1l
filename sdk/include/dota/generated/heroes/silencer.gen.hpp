@@ -69,5 +69,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(Silencer) == sizeof(CHero) && __is_trivially_copyable(Silencer), "Silencer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

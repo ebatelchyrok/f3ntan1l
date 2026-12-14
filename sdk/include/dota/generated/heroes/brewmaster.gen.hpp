@@ -81,5 +81,6 @@ public:
     }
     int Complexity() const noexcept { return 3; }
 };
+static_assert(sizeof(Brewmaster) == sizeof(CHero) && __is_trivially_copyable(Brewmaster), "Brewmaster must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

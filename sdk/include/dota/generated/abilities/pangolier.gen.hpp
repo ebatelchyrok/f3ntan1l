@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierFortuneFavorsTheBold) == sizeof(CAbilityBase) && __is_trivially_copyable(PangolierFortuneFavorsTheBold), "PangolierFortuneFavorsTheBold must stay a CAbilityBase-sized trivially copyable wrapper");
 class PangolierGyroshell : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierGyroshell;
@@ -65,6 +66,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierGyroshell) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PangolierGyroshell), "PangolierGyroshell must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PangolierGyroshellStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierGyroshellStop;
@@ -85,6 +87,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierGyroshellStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PangolierGyroshellStop), "PangolierGyroshellStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PangolierHeartpiercer : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierHeartpiercer;
@@ -105,6 +108,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierHeartpiercer) == sizeof(CAbilityBase) && __is_trivially_copyable(PangolierHeartpiercer), "PangolierHeartpiercer must stay a CAbilityBase-sized trivially copyable wrapper");
 class PangolierLuckyShot : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierLuckyShot;
@@ -130,6 +134,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierLuckyShot) == sizeof(CAbilityBase) && __is_trivially_copyable(PangolierLuckyShot), "PangolierLuckyShot must stay a CAbilityBase-sized trivially copyable wrapper");
 class PangolierRollup : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierRollup;
@@ -165,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierRollup) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PangolierRollup), "PangolierRollup must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PangolierRollupStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierRollupStop;
@@ -185,6 +191,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierRollupStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PangolierRollupStop), "PangolierRollupStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PangolierShieldCrash : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierShieldCrash;
@@ -224,6 +231,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierShieldCrash) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PangolierShieldCrash), "PangolierShieldCrash must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PangolierSwashbuckle : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PangolierSwashbuckle;
@@ -266,5 +274,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PangolierSwashbuckle) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(PangolierSwashbuckle), "PangolierSwashbuckle must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -38,6 +38,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChaosKnightChaosBolt) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChaosKnightChaosBolt), "ChaosKnightChaosBolt must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ChaosKnightChaosStrike : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ChaosKnightChaosStrike;
@@ -63,6 +64,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Lifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChaosKnightChaosStrike) == sizeof(CAbilityBase) && __is_trivially_copyable(ChaosKnightChaosStrike), "ChaosKnightChaosStrike must stay a CAbilityBase-sized trivially copyable wrapper");
 class ChaosKnightInnateSpellRefund : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ChaosKnightInnateSpellRefund;
@@ -83,6 +85,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChaosKnightInnateSpellRefund) == sizeof(CAbilityBase) && __is_trivially_copyable(ChaosKnightInnateSpellRefund), "ChaosKnightInnateSpellRefund must stay a CAbilityBase-sized trivially copyable wrapper");
 class ChaosKnightPhantasm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChaosKnightPhantasm;
@@ -115,6 +118,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChaosKnightPhantasm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ChaosKnightPhantasm), "ChaosKnightPhantasm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ChaosKnightPhantasmagoria : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ChaosKnightPhantasmagoria;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChaosKnightPhantasmagoria) == sizeof(CAbilityBase) && __is_trivially_copyable(ChaosKnightPhantasmagoria), "ChaosKnightPhantasmagoria must stay a CAbilityBase-sized trivially copyable wrapper");
 class ChaosKnightRealityRift : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ChaosKnightRealityRift;
@@ -167,6 +172,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChaosKnightRealityRift) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ChaosKnightRealityRift), "ChaosKnightRealityRift must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ChaosKnightReinsOfChaos : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ChaosKnightReinsOfChaos;
@@ -189,5 +195,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChaosKnightReinsOfChaos) == sizeof(CAbilityBase) && __is_trivially_copyable(ChaosKnightReinsOfChaos), "ChaosKnightReinsOfChaos must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -51,6 +51,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VoidSpiritAetherRemnant) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(VoidSpiritAetherRemnant), "VoidSpiritAetherRemnant must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class VoidSpiritAstralStep : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VoidSpiritAstralStep;
@@ -86,6 +87,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VoidSpiritAstralStep) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(VoidSpiritAstralStep), "VoidSpiritAstralStep must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class VoidSpiritDissimilate : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VoidSpiritDissimilate;
@@ -118,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VoidSpiritDissimilate) == sizeof(CNoTargetAbility) && __is_trivially_copyable(VoidSpiritDissimilate), "VoidSpiritDissimilate must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class VoidSpiritIntrinsicEdge : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VoidSpiritIntrinsicEdge;
@@ -146,6 +149,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VoidSpiritIntrinsicEdge) == sizeof(CAbilityBase) && __is_trivially_copyable(VoidSpiritIntrinsicEdge), "VoidSpiritIntrinsicEdge must stay a CAbilityBase-sized trivially copyable wrapper");
 class VoidSpiritResonantPulse : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VoidSpiritResonantPulse;
@@ -179,6 +183,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VoidSpiritResonantPulse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(VoidSpiritResonantPulse), "VoidSpiritResonantPulse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class VoidSpiritSymmetry : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VoidSpiritSymmetry;
@@ -203,5 +208,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VoidSpiritSymmetry) == sizeof(CAbilityBase) && __is_trivially_copyable(VoidSpiritSymmetry), "VoidSpiritSymmetry must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

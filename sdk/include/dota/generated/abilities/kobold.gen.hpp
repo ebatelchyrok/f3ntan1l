@@ -32,5 +32,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KoboldDisarm) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KoboldDisarm), "KoboldDisarm must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

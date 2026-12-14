@@ -76,5 +76,6 @@ public:
     }
     int Complexity() const noexcept { return 3; }
 };
+static_assert(sizeof(Meepo) == sizeof(CHero) && __is_trivially_copyable(Meepo), "Meepo must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

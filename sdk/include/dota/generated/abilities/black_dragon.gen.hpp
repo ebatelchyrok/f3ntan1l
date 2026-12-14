@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BlackDragonDragonhideAura) == sizeof(CAbilityBase) && __is_trivially_copyable(BlackDragonDragonhideAura), "BlackDragonDragonhideAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class BlackDragonFireball : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BlackDragonFireball;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BlackDragonFireball) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BlackDragonFireball), "BlackDragonFireball must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BlackDragonSplashAttack : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BlackDragonSplashAttack;
@@ -83,6 +85,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BlackDragonSplashAttack) == sizeof(CAbilityBase) && __is_trivially_copyable(BlackDragonSplashAttack), "BlackDragonSplashAttack must stay a CAbilityBase-sized trivially copyable wrapper");
 class BlackDrakeMagicAmplificationAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BlackDrakeMagicAmplificationAura;
@@ -105,6 +108,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BlackDrakeMagicAmplificationAura) == sizeof(CAbilityBase) && __is_trivially_copyable(BlackDrakeMagicAmplificationAura), "BlackDrakeMagicAmplificationAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class BlueDragonspawnOverseerDevotionAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BlueDragonspawnOverseerDevotionAura;
@@ -126,6 +130,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BlueDragonspawnOverseerDevotionAura) == sizeof(CAbilityBase) && __is_trivially_copyable(BlueDragonspawnOverseerDevotionAura), "BlueDragonspawnOverseerDevotionAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class BlueDragonspawnOverseerEvasion : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BlueDragonspawnOverseerEvasion;
@@ -147,6 +152,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BlueDragonspawnOverseerEvasion) == sizeof(CAbilityBase) && __is_trivially_copyable(BlueDragonspawnOverseerEvasion), "BlueDragonspawnOverseerEvasion must stay a CAbilityBase-sized trivially copyable wrapper");
 class BlueDragonspawnSorcererEvasion : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BlueDragonspawnSorcererEvasion;
@@ -168,5 +174,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BlueDragonspawnSorcererEvasion) == sizeof(CAbilityBase) && __is_trivially_copyable(BlueDragonspawnSorcererEvasion), "BlueDragonspawnSorcererEvasion must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

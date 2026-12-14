@@ -69,5 +69,6 @@ public:
     }
     int Complexity() const noexcept { return 1; }
 };
+static_assert(sizeof(Slardar) == sizeof(CHero) && __is_trivially_copyable(Slardar), "Slardar must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

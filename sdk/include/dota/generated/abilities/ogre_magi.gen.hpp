@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiBloodlust) == sizeof(CAutoCastAbility) && __is_trivially_copyable(OgreMagiBloodlust), "OgreMagiBloodlust must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class OgreMagiDumbLuck : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiDumbLuck;
@@ -58,6 +59,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiDumbLuck) == sizeof(CAbilityBase) && __is_trivially_copyable(OgreMagiDumbLuck), "OgreMagiDumbLuck must stay a CAbilityBase-sized trivially copyable wrapper");
 class OgreMagiFireblast : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiFireblast;
@@ -84,6 +86,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiFireblast) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OgreMagiFireblast), "OgreMagiFireblast must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OgreMagiFrostArmor : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiFrostArmor;
@@ -110,6 +113,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiFrostArmor) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OgreMagiFrostArmor), "OgreMagiFrostArmor must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OgreMagiIgnite : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiIgnite;
@@ -139,6 +143,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiIgnite) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OgreMagiIgnite), "OgreMagiIgnite must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OgreMagiMulticast : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiMulticast;
@@ -164,6 +169,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiMulticast) == sizeof(CAbilityBase) && __is_trivially_copyable(OgreMagiMulticast), "OgreMagiMulticast must stay a CAbilityBase-sized trivially copyable wrapper");
 class OgreMagiSmash : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiSmash;
@@ -192,6 +198,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiSmash) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OgreMagiSmash), "OgreMagiSmash must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OgreMagiUnrefinedFireblast : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiUnrefinedFireblast;
@@ -217,5 +224,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiUnrefinedFireblast) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OgreMagiUnrefinedFireblast), "OgreMagiUnrefinedFireblast must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

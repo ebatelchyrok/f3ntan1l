@@ -47,6 +47,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarsArenaOfBlood) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MarsArenaOfBlood), "MarsArenaOfBlood must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MarsBulwark : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarsBulwark;
@@ -87,6 +88,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarsBulwark) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MarsBulwark), "MarsBulwark must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MarsDauntless : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MarsDauntless;
@@ -109,6 +111,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarsDauntless) == sizeof(CAbilityBase) && __is_trivially_copyable(MarsDauntless), "MarsDauntless must stay a CAbilityBase-sized trivially copyable wrapper");
 class MarsGodsRebuke : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarsGodsRebuke;
@@ -140,6 +143,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarsGodsRebuke) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MarsGodsRebuke), "MarsGodsRebuke must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MarsSpear : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarsSpear;
@@ -181,5 +185,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::MaxImpaleTargets, lvl); }
 };
+static_assert(sizeof(MarsSpear) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MarsSpear), "MarsSpear must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

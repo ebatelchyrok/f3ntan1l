@@ -72,5 +72,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(Lycan) == sizeof(CHero) && __is_trivially_copyable(Lycan), "Lycan must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

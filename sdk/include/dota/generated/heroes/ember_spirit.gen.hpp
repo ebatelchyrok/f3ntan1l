@@ -68,5 +68,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(EmberSpirit) == sizeof(CHero) && __is_trivially_copyable(EmberSpirit), "EmberSpirit must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UrsaBearDown) == sizeof(CAbilityBase) && __is_trivially_copyable(UrsaBearDown), "UrsaBearDown must stay a CAbilityBase-sized trivially copyable wrapper");
 class UrsaEarthshock : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UrsaEarthshock;
@@ -57,6 +58,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UrsaEarthshock) == sizeof(CNoTargetAbility) && __is_trivially_copyable(UrsaEarthshock), "UrsaEarthshock must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class UrsaEnrage : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UrsaEnrage;
@@ -85,6 +87,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UrsaEnrage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(UrsaEnrage), "UrsaEnrage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class UrsaFurySwipes : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::UrsaFurySwipes;
@@ -109,6 +112,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UrsaFurySwipes) == sizeof(CAbilityBase) && __is_trivially_copyable(UrsaFurySwipes), "UrsaFurySwipes must stay a CAbilityBase-sized trivially copyable wrapper");
 class UrsaMaul : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::UrsaMaul;
@@ -130,6 +134,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UrsaMaul) == sizeof(CAbilityBase) && __is_trivially_copyable(UrsaMaul), "UrsaMaul must stay a CAbilityBase-sized trivially copyable wrapper");
 class UrsaOverpower : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UrsaOverpower;
@@ -153,5 +158,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UrsaOverpower) == sizeof(CNoTargetAbility) && __is_trivially_copyable(UrsaOverpower), "UrsaOverpower must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

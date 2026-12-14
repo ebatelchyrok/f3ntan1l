@@ -76,5 +76,6 @@ public:
     }
     int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(Kunkka) == sizeof(CHero) && __is_trivially_copyable(Kunkka), "Kunkka must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

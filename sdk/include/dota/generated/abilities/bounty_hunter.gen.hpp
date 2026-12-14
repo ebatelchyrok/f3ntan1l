@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterBigGameHunter) == sizeof(CAbilityBase) && __is_trivially_copyable(BountyHunterBigGameHunter), "BountyHunterBigGameHunter must stay a CAbilityBase-sized trivially copyable wrapper");
 class BountyHunterCutpurse : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BountyHunterCutpurse;
@@ -51,6 +52,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterCutpurse) == sizeof(CAbilityBase) && __is_trivially_copyable(BountyHunterCutpurse), "BountyHunterCutpurse must stay a CAbilityBase-sized trivially copyable wrapper");
 class BountyHunterJinada : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BountyHunterJinada;
@@ -74,6 +76,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterJinada) == sizeof(CAutoCastAbility) && __is_trivially_copyable(BountyHunterJinada), "BountyHunterJinada must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class BountyHunterLookout : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BountyHunterLookout;
@@ -97,6 +100,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterLookout) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BountyHunterLookout), "BountyHunterLookout must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BountyHunterShurikenToss : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BountyHunterShurikenToss;
@@ -130,6 +134,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterShurikenToss) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BountyHunterShurikenToss), "BountyHunterShurikenToss must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BountyHunterTrack : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BountyHunterTrack;
@@ -158,6 +163,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterTrack) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BountyHunterTrack), "BountyHunterTrack must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BountyHunterWindWalk : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BountyHunterWindWalk;
@@ -186,6 +192,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterWindWalk) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BountyHunterWindWalk), "BountyHunterWindWalk must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BountyHunterWindWalkAlly : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BountyHunterWindWalkAlly;
@@ -207,5 +214,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BountyHunterWindWalkAlly) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BountyHunterWindWalkAlly), "BountyHunterWindWalkAlly must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SnapfireBoomstick) == sizeof(CAbilityBase) && __is_trivially_copyable(SnapfireBoomstick), "SnapfireBoomstick must stay a CAbilityBase-sized trivially copyable wrapper");
 class SnapfireBuckshot : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SnapfireBuckshot;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SnapfireBuckshot) == sizeof(CAbilityBase) && __is_trivially_copyable(SnapfireBuckshot), "SnapfireBuckshot must stay a CAbilityBase-sized trivially copyable wrapper");
 class SnapfireFiresnapCookie : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SnapfireFiresnapCookie;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SnapfireFiresnapCookie) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SnapfireFiresnapCookie), "SnapfireFiresnapCookie must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SnapfireGobbleUp : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SnapfireGobbleUp;
@@ -114,6 +117,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SnapfireGobbleUp) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SnapfireGobbleUp), "SnapfireGobbleUp must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SnapfireLilShredder : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SnapfireLilShredder;
@@ -145,6 +149,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::ExtraTargets, lvl); }
 };
+static_assert(sizeof(SnapfireLilShredder) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SnapfireLilShredder), "SnapfireLilShredder must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SnapfireMortimerKisses : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SnapfireMortimerKisses;
@@ -185,6 +190,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SnapfireMortimerKisses) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SnapfireMortimerKisses), "SnapfireMortimerKisses must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SnapfireScatterblast : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SnapfireScatterblast;
@@ -223,6 +229,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SnapfireScatterblast) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SnapfireScatterblast), "SnapfireScatterblast must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SnapfireSpitCreep : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SnapfireSpitCreep;
@@ -262,5 +269,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SnapfireSpitCreep) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SnapfireSpitCreep), "SnapfireSpitCreep must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

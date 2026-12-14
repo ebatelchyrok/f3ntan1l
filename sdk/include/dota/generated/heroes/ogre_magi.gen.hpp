@@ -71,5 +71,6 @@ public:
     }
     int Complexity() const noexcept { return 1; }
 };
+static_assert(sizeof(OgreMagi) == sizeof(CHero) && __is_trivially_copyable(OgreMagi), "OgreMagi must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

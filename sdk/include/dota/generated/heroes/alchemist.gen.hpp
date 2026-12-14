@@ -71,5 +71,6 @@ public:
     }
     int Complexity() const noexcept { return 1; }
 };
+static_assert(sizeof(Alchemist) == sizeof(CHero) && __is_trivially_copyable(Alchemist), "Alchemist must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

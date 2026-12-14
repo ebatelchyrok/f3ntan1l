@@ -70,5 +70,6 @@ public:
     }
     int Complexity() const noexcept { return 1; }
 };
+static_assert(sizeof(Omniknight) == sizeof(CHero) && __is_trivially_copyable(Omniknight), "Omniknight must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SvenGodsStrength) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SvenGodsStrength), "SvenGodsStrength must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SvenGreatCleave : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SvenGreatCleave;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SvenGreatCleave) == sizeof(CAbilityBase) && __is_trivially_copyable(SvenGreatCleave), "SvenGreatCleave must stay a CAbilityBase-sized trivially copyable wrapper");
 class SvenStormBolt : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SvenStormBolt;
@@ -85,6 +87,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SvenStormBolt) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SvenStormBolt), "SvenStormBolt must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SvenVanquisher : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SvenVanquisher;
@@ -106,6 +109,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SvenVanquisher) == sizeof(CAbilityBase) && __is_trivially_copyable(SvenVanquisher), "SvenVanquisher must stay a CAbilityBase-sized trivially copyable wrapper");
 class SvenWarcry : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SvenWarcry;
@@ -136,6 +140,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SvenWarcry) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SvenWarcry), "SvenWarcry must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SvenWrathOfGod : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SvenWrathOfGod;
@@ -158,5 +163,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SvenWrathOfGod) == sizeof(CAbilityBase) && __is_trivially_copyable(SvenWrathOfGod), "SvenWrathOfGod must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -39,6 +39,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HuskarBerserkersBlood) == sizeof(CAbilityBase) && __is_trivially_copyable(HuskarBerserkersBlood), "HuskarBerserkersBlood must stay a CAbilityBase-sized trivially copyable wrapper");
 class HuskarBloodMagic : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::HuskarBloodMagic;
@@ -59,6 +60,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HuskarBloodMagic) == sizeof(CAbilityBase) && __is_trivially_copyable(HuskarBloodMagic), "HuskarBloodMagic must stay a CAbilityBase-sized trivially copyable wrapper");
 class HuskarBurningSpear : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HuskarBurningSpear;
@@ -84,6 +86,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HuskarBurningSpear) == sizeof(CAutoCastAbility) && __is_trivially_copyable(HuskarBurningSpear), "HuskarBurningSpear must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class HuskarInnerFire : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HuskarInnerFire;
@@ -117,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HuskarInnerFire) == sizeof(CNoTargetAbility) && __is_trivially_copyable(HuskarInnerFire), "HuskarInnerFire must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class HuskarInnerVitality : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HuskarInnerVitality;
@@ -143,6 +147,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HuskarInnerVitality) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(HuskarInnerVitality), "HuskarInnerVitality must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class HuskarLifeBreak : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HuskarLifeBreak;
@@ -183,5 +188,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HuskarLifeBreak) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(HuskarLifeBreak), "HuskarLifeBreak must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

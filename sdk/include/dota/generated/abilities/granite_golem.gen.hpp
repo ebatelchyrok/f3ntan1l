@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GraniteGolemBash) == sizeof(CAbilityBase) && __is_trivially_copyable(GraniteGolemBash), "GraniteGolemBash must stay a CAbilityBase-sized trivially copyable wrapper");
 class GraniteGolemHpAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::GraniteGolemHpAura;
@@ -50,5 +51,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GraniteGolemHpAura) == sizeof(CAbilityBase) && __is_trivially_copyable(GraniteGolemHpAura), "GraniteGolemHpAura must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

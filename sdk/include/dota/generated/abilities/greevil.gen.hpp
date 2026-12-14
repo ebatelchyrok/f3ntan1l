@@ -36,6 +36,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilBlackHole) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(GreevilBlackHole), "GreevilBlackHole must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class GreevilBladeFury : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilBladeFury;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilBladeFury) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GreevilBladeFury), "GreevilBladeFury must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GreevilBloodlust : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilBloodlust;
@@ -86,6 +88,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilBloodlust) == sizeof(CAutoCastAbility) && __is_trivially_copyable(GreevilBloodlust), "GreevilBloodlust must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class GreevilColdSnap : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilColdSnap;
@@ -113,6 +116,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilColdSnap) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilColdSnap), "GreevilColdSnap must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilDecrepify : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilDecrepify;
@@ -136,6 +140,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilDecrepify) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilDecrepify), "GreevilDecrepify must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilDiabolicEdict : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilDiabolicEdict;
@@ -161,6 +166,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilDiabolicEdict) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GreevilDiabolicEdict), "GreevilDiabolicEdict must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GreevilEchoSlam : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilEchoSlam;
@@ -186,6 +192,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilEchoSlam) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GreevilEchoSlam), "GreevilEchoSlam must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GreevilFatalBonds : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilFatalBonds;
@@ -211,6 +218,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilFatalBonds) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilFatalBonds), "GreevilFatalBonds must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilFleshGolem : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilFleshGolem;
@@ -237,6 +245,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilFleshGolem) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GreevilFleshGolem), "GreevilFleshGolem must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GreevilHook : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilHook;
@@ -263,6 +272,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilHook) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(GreevilHook), "GreevilHook must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class GreevilIceWall : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilIceWall;
@@ -291,6 +301,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilIceWall) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GreevilIceWall), "GreevilIceWall must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GreevilLagunaBlade : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilLagunaBlade;
@@ -313,6 +324,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilLagunaBlade) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilLagunaBlade), "GreevilLagunaBlade must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilLeechSeed : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilLeechSeed;
@@ -340,6 +352,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilLeechSeed) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilLeechSeed), "GreevilLeechSeed must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilMagicMissile : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilMagicMissile;
@@ -363,6 +376,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilMagicMissile) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilMagicMissile), "GreevilMagicMissile must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilMaledict : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilMaledict;
@@ -389,6 +403,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilMaledict) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(GreevilMaledict), "GreevilMaledict must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class GreevilMinibossSight : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilMinibossSight;
@@ -410,6 +425,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilMinibossSight) == sizeof(CAbilityBase) && __is_trivially_copyable(GreevilMinibossSight), "GreevilMinibossSight must stay a CAbilityBase-sized trivially copyable wrapper");
 class GreevilNaturesAttendants : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilNaturesAttendants;
@@ -436,6 +452,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilNaturesAttendants) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GreevilNaturesAttendants), "GreevilNaturesAttendants must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GreevilPhantomStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilPhantomStrike;
@@ -458,6 +475,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilPhantomStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilPhantomStrike), "GreevilPhantomStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilPoisonNova : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilPoisonNova;
@@ -484,6 +502,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilPoisonNova) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GreevilPoisonNova), "GreevilPoisonNova must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GreevilPurification : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilPurification;
@@ -506,6 +525,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilPurification) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilPurification), "GreevilPurification must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilRot : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilRot;
@@ -530,6 +550,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilRot) == sizeof(CToggleAbility) && __is_trivially_copyable(GreevilRot), "GreevilRot must stay a CToggleAbility-sized trivially copyable wrapper");
 class GreevilShadowStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilShadowStrike;
@@ -556,6 +577,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilShadowStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilShadowStrike), "GreevilShadowStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilShadowWave : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilShadowWave;
@@ -580,6 +602,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::MaxTargets, lvl); }
 };
+static_assert(sizeof(GreevilShadowWave) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilShadowWave), "GreevilShadowWave must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GreevilTimeLock : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilTimeLock;
@@ -604,5 +627,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilTimeLock) == sizeof(CAbilityBase) && __is_trivially_copyable(GreevilTimeLock), "GreevilTimeLock must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

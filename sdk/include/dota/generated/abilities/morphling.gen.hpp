@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingAccumulation) == sizeof(CAbilityBase) && __is_trivially_copyable(MorphlingAccumulation), "MorphlingAccumulation must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingAdaptiveStrikeAgi : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingAdaptiveStrikeAgi;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::ExtraTargets, lvl); }
 };
+static_assert(sizeof(MorphlingAdaptiveStrikeAgi) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MorphlingAdaptiveStrikeAgi), "MorphlingAdaptiveStrikeAgi must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MorphlingAdaptiveStrikeStr : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingAdaptiveStrikeStr;
@@ -81,6 +83,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingAdaptiveStrikeStr) == sizeof(CAbilityBase) && __is_trivially_copyable(MorphlingAdaptiveStrikeStr), "MorphlingAdaptiveStrikeStr must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingEbb : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingEbb;
@@ -101,6 +104,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingEbb) == sizeof(CAbilityBase) && __is_trivially_copyable(MorphlingEbb), "MorphlingEbb must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingFlow : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingFlow;
@@ -124,6 +128,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingFlow) == sizeof(CAbilityBase) && __is_trivially_copyable(MorphlingFlow), "MorphlingFlow must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingHybrid : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingHybrid;
@@ -151,6 +156,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingHybrid) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MorphlingHybrid), "MorphlingHybrid must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MorphlingMorph : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingMorph;
@@ -171,6 +177,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingMorph) == sizeof(CAbilityBase) && __is_trivially_copyable(MorphlingMorph), "MorphlingMorph must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingMorphAgi : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingMorphAgi;
@@ -196,6 +203,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingMorphAgi) == sizeof(CToggleAbility) && __is_trivially_copyable(MorphlingMorphAgi), "MorphlingMorphAgi must stay a CToggleAbility-sized trivially copyable wrapper");
 class MorphlingMorphReplicate : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingMorphReplicate;
@@ -218,6 +226,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingMorphReplicate) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MorphlingMorphReplicate), "MorphlingMorphReplicate must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MorphlingMorphStr : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingMorphStr;
@@ -243,6 +252,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingMorphStr) == sizeof(CToggleAbility) && __is_trivially_copyable(MorphlingMorphStr), "MorphlingMorphStr must stay a CToggleAbility-sized trivially copyable wrapper");
 class MorphlingReplicate : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingReplicate;
@@ -275,6 +285,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingReplicate) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MorphlingReplicate), "MorphlingReplicate must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MorphlingWaveform : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingWaveform;
@@ -305,5 +316,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingWaveform) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MorphlingWaveform), "MorphlingWaveform must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities
