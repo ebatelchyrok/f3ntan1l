@@ -9,6 +9,29 @@
 //! (ConCommand::Run over Engine_ExecuteCommand, see dota/query.hpp) because
 //! commands take free-form string args.
 
+use askama::Template;
+
+/// One rendered registry row. All numeric/escaped formatting happens here in
+/// typed Rust; the template only places values (see templates/concommands.hpp).
+struct Row {
+    ident: String,
+    hash: String,
+    name: String,
+    flags: String,
+    cheat: &'static str,
+    help: String,
+    parent: String,
+    doc: &'static str,
+}
+
+#[derive(Template)]
+#[template(path = "concommands.hpp", escape = "none")]
+struct ConCommands<'a> {
+    banner: &'a str,
+    rows: &'a [Row],
+    count: usize,
+}
+
 #[derive(serde::Deserialize)]
 struct CommandEntry {
     ident: String,
@@ -98,40 +121,38 @@ pub fn render_concommands(banner: &str, json_text: &str) -> Result<(String, usiz
         }
     }
 
-    let mut enum_rows: Vec<String> = Vec::new();
-    let mut spec_rows: Vec<String> = Vec::new();
-    for e in &entries {
-        enum_rows.push(format!("  {} = 0x{:08X}u,", e.ident, fnv1a_32(&e.name)));
-        let parent = if e.parent.is_empty() {
-            "0".to_string()
-        } else {
-            format!(
-                "static_cast<std::uint32_t>(Enum::ConCommandId::{})",
-                e.parent
-            )
-        };
-        let cheat = if e.cheat { "true" } else { "false" };
-        let mut doc = String::new();
-        if !e.verified {
-            doc = " // engine-side: absent from client.dll".to_string();
-        }
-        spec_rows.push(format!(
-            "  {{Enum::ConCommandId::{}, \"{}\", {:#x}, {}, \"{}\", {}}}, {doc}",
-            e.ident,
-            e.name,
-            e.flags,
-            cheat,
-            cpp_escape(&e.help),
-            parent,
-        ));
-    }
+    let rows: Vec<Row> = entries
+        .iter()
+        .map(|e| Row {
+            ident: e.ident.clone(),
+            hash: format!("{:08X}", fnv1a_32(&e.name)),
+            name: e.name.clone(),
+            flags: format!("{:#x}", e.flags),
+            cheat: if e.cheat { "true" } else { "false" },
+            help: cpp_escape(&e.help),
+            parent: if e.parent.is_empty() {
+                "0".to_string()
+            } else {
+                format!(
+                    "static_cast<std::uint32_t>(Enum::ConCommandId::{})",
+                    e.parent
+                )
+            },
+            doc: if e.verified {
+                ""
+            } else {
+                " // engine-side: absent from client.dll"
+            },
+        })
+        .collect();
 
-    let text = format!(
-        "#pragma once\n\n{banner}\n\n#include <cstdint>\n#include <string_view>\n\nnamespace dota::Enum {{\n\nenum class ConCommandId : uint32_t {{\n{}\n}};\n\n}} // namespace dota::Enum\n\nnamespace dota {{\n\n// Compile-time console-command registry. Commands take free-form string\n// args at call time (see ConCommand::Run in dota/query.hpp); typed arg\n// descriptors are a follow-up needing callback-signature analysis.\nstruct ConCommandSpec {{\n  Enum::ConCommandId id;\n  std::string_view name;\n  std::uint64_t flags;\n  bool cheat_protected = false;\n  std::string_view help;\n  std::uint32_t parent = 0; // 0 == root command\n}};\n\ninline constexpr ConCommandSpec kConCommandSpecs[{}] = {{\n{}\n}};\n\nconstexpr const ConCommandSpec *FindConCommandSpec(std::uint32_t name_hash) noexcept {{\n  for (const auto &spec : kConCommandSpecs) {{\n    if (static_cast<std::uint32_t>(spec.id) == name_hash) {{\n      return &spec;\n    }}\n  }}\n  return nullptr;\n}}\n\nconstexpr std::string_view ConCommandName(Enum::ConCommandId id) noexcept {{\n  const ConCommandSpec *spec = FindConCommandSpec(static_cast<std::uint32_t>(id));\n  return spec ? spec->name : std::string_view{{}};\n}}\n\nconstexpr bool IsConCommandChildOf(Enum::ConCommandId parent,\n                                   Enum::ConCommandId child) noexcept {{\n  const ConCommandSpec *spec = FindConCommandSpec(static_cast<std::uint32_t>(child));\n  return spec != nullptr && spec->parent != 0 &&\n         spec->parent == static_cast<std::uint32_t>(parent);\n}}\n\n}} // namespace dota\n",
-        enum_rows.join("\n"),
-        entries.len(),
-        spec_rows.join("\n")
-    );
+    let text = ConCommands {
+        banner,
+        rows: &rows,
+        count: entries.len(),
+    }
+    .render()
+    .map_err(|e| format!("concommands template: {e}"))?;
     Ok((text, entries.len()))
 }
 
