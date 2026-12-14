@@ -1,0 +1,17 @@
+// SAM-136: self-sufficiency probe - these generated headers must
+// compile as standalone translation units (Direct and COFF).
+#include "dota/generated/names/animationsystem.gen.hpp"
+#include "dota/generated/names/client.gen.hpp"
+#include "dota/generated/names/engine2.gen.hpp"
+#include "dota/generated/names/materialsystem2.gen.hpp"
+#include "dota/generated/names/panorama.gen.hpp"
+#include "dota/generated/names/particles.gen.hpp"
+#include "dota/generated/names/pulse_system.gen.hpp"
+#include "dota/generated/names/rendersystemdx11.gen.hpp"
+#include "dota/generated/names/resourcesystem.gen.hpp"
+#include "dota/generated/names/scenesystem.gen.hpp"
+#include "dota/generated/names/schemasystem.gen.hpp"
+#include "dota/generated/names/server.gen.hpp"
+#include "dota/generated/names/shared.gen.hpp"
+#include "dota/generated/names/soundsystem.gen.hpp"
+#include "dota/generated/names/vphysics2.gen.hpp"

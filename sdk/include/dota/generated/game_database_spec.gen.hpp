@@ -89,6 +89,11 @@ struct HeroFacetSpec {
 // holds the npc_heroes Rolelevels value per bit, 0 when unknown.
 struct HeroRoleSpec {
     HeroId hero{};
+    uint8_t roles = 0;
+    uint8_t complexity = 0;
+    uint8_t role_levels[8] = {};
+};
+
 struct AbilitySpec {
     AbilityId id{};
     uint16_t numeric_id = 0;

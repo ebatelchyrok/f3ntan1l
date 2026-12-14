@@ -6801,6 +6801,26 @@ cxx_library(
 )
 
 cxx_library(
+    name = "gen_self_heroes_talents_direct",
+    srcs = ["gen_self/heroes/talents.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_heroes_talents_coff",
+    srcs = ["gen_self/heroes/talents.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
     name = "gen_self_heroes_templar_assassin_direct",
     srcs = ["gen_self/heroes/templar_assassin.cpp"],
     preferred_linkage = "static",
@@ -7473,6 +7493,26 @@ cxx_library(
 cxx_library(
     name = "gen_self_map_data_coff",
     srcs = ["gen_self/map_data.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_names_direct",
+    srcs = ["gen_self/names.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_names_coff",
+    srcs = ["gen_self/names.cpp"],
     preferred_linkage = "static",
     compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,

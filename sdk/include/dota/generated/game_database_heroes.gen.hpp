@@ -802,6 +802,7 @@ constexpr const HeroSpec* FindHero(HeroId id) noexcept {
 }
 
 constexpr const HeroRoleSpec* FindHeroRoles(HeroId id) noexcept {
-    return detail::BinaryFind(kHeroRoles, static_cast<uint32_t>(id), [](const HeroRoleSpec& s) noexcept { return s.hero; }
+    return detail::BinaryFind(kHeroRoles, static_cast<uint32_t>(id), [](const HeroRoleSpec& s) noexcept { return s.hero; });
+}
 
 } // namespace dota::db
