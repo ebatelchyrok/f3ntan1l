@@ -138,7 +138,7 @@ def compute(root: Path = REPO) -> dict:
     ab_text = read_many(ab_files + hero_files)
     item_text = read_many(item_files)
 
-    heroes = set(re.findall(r"^class (\w+) : public CHero", hero_text, re.M)) & hero_ids
+    heroes = set(re.findall(r"^class (\w+) : public (?:CHero|HeroOf<)", hero_text, re.M)) & hero_ids
     abilities = set(re.findall(r"static constexpr AbilityId kId = AbilityId::(\w+)", ab_text)) & ab_ids
     items = set(re.findall(r"static constexpr ItemId kId = ItemId::(\w+)", item_text)) & item_ids
 
