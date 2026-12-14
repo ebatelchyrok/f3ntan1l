@@ -61,6 +61,10 @@ enum class CastError : uint8_t {
   Internal,    // coroutine frame allocation failure and other SDK-internal failures
 };
 
+// What: human-readable text for the error value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
 constexpr const char *Describe(CastError e) noexcept {
   switch (e) {
   case CastError::Ready: return "ready";

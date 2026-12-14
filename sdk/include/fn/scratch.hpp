@@ -18,6 +18,10 @@ enum class ScratchError : uint8_t {
   TooLarge = 2
 };
 
+// What: human-readable text for the error value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
 constexpr const char* Describe(ScratchError e) noexcept {
   switch (e) {
   case ScratchError::Unavailable: return "scratch arena unavailable";

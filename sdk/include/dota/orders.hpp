@@ -149,6 +149,10 @@ enum class OrderError : uint8_t {
   EmptyOption,    // an empty fn::Option was awaited inside a Result<_, OrderError> coroutine
   Internal,       // coroutine frame allocation failure and other SDK-internal failures
 };
+// What: human-readable text for the error value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
 constexpr const char *Describe(OrderError e) noexcept {
   switch (e) {
   case OrderError::NoBridge: return "host order verb missing";

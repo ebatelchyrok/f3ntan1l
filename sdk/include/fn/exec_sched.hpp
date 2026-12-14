@@ -34,6 +34,10 @@ enum class OrderError : uint32_t {
     BadOrder  = 3,  // order rejected (stale, wrong phase, illegal args)
 };
 
+// What: human-readable text for the error value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
 constexpr const char* Describe(ExecError e) noexcept {
     switch (e) {
     case ExecError::None: return "no error";
@@ -47,6 +51,10 @@ constexpr const char* Describe(ExecError e) noexcept {
     }
     return "unknown ExecError";
 }
+// What: human-readable text for the error value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
 constexpr const char* Describe(CastError e) noexcept {
     switch (e) {
     case CastError::None: return "no error";
@@ -56,6 +64,10 @@ constexpr const char* Describe(CastError e) noexcept {
     }
     return "unknown CastError";
 }
+// What: human-readable text for the error value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
 constexpr const char* Describe(OrderError e) noexcept {
     switch (e) {
     case OrderError::None: return "no error";
