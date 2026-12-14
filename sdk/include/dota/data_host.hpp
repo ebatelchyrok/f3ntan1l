@@ -171,7 +171,7 @@ inline std::size_t GlobalCount() noexcept {
     return detail::g_Api->Data_GlobalCount();
   }
 #if defined(DOTA_BACKEND_DIRECT)
-  return db::kGlobalCount;
+  return globals::kGlobalCount;
 #else
   return 0u;
 #endif

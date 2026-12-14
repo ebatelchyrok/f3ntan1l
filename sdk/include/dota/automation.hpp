@@ -3,6 +3,7 @@
 // Queries a script composes itself. Nothing in this header submits an order.
 // A hero script owns the key, the order of AbilityId / ItemId, and the cast.
 
+#include "dota/data_host.hpp"
 #include "dota/play.hpp"
 #include "dota/prediction.hpp"
 
@@ -178,7 +179,7 @@ inline bool Listed(const SpellList &list, const CAbility &spell) noexcept {
   if (!list.Empty())
     return false;
   AbilityId id = static_cast<AbilityId>(spell.NameHash());
-  return db::IsNuke(id) || db::IsDisable(id);
+  return host_data::IsNuke(id) || host_data::IsDisable(id);
 }
 
 inline CAbility Owned(const CNPC &actor, Hash32 id) noexcept {
@@ -288,9 +289,9 @@ inline bool ShotAt(const CNPC &actor) noexcept {
 inline bool Saves(const CItem &item) noexcept {
   if (!item)
     return false;
-  if (db::ItemSaveKinds(static_cast<ItemId>(item.NameHash())) != Enum::SaveKind::None)
+  if (host_data::ItemSaveKinds(static_cast<ItemId>(item.NameHash())) != Enum::SaveKind::None)
     return true;
-  return db::IsSave(static_cast<AbilityId>(item.NameHash()));
+  return host_data::IsSave(static_cast<AbilityId>(item.NameHash()));
 }
 
 } // namespace dota::kit

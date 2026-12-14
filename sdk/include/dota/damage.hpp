@@ -8,6 +8,7 @@
 // HasLinkensProtected, Health. No new ABI, no invented damage formulas:
 // amplification / resist / barrier math lives in CNPC::ApplyDamage.
 
+#include "dota/data_host.hpp"
 #include "dota/entities.hpp"
 
 #include <span>
@@ -82,7 +83,7 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
 
   bool pierces = false;
   if (const auto *spec =
-          db::FindAbility(static_cast<AbilityId>(spell.NameHash()))) {
+          host_data::FindAbility(static_cast<AbilityId>(spell.NameHash()))) {
     pierces = spec->pierces_immunity;
   }
 

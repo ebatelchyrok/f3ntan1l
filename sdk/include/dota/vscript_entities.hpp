@@ -7,6 +7,7 @@
 
 #include "dota/damage.hpp"
 #include "dota/entities.hpp"
+#include "dota/generated/game_database_spec.gen.hpp"
 #include "dota/vscript_global.hpp"
 
 #include <cmath>

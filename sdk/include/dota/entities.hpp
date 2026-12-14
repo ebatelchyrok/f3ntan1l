@@ -1,9 +1,13 @@
 #pragma once
 
 #include "dota/cast_types.hpp"
+#include "dota/data_host.hpp"
 #include "dota/field_traits.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
-#include "dota/generated/game_database.gen.hpp"
+// SAM-136: hero-domain tables only (FindHero/TalentsFor/FacetsFor/FindFacet
+// for the per-hero constexpr API); item/ability/threat tables live in the
+// host image and are read through dota/host_data.hpp verbs.
+#include "dota/generated/game_database_heroes.gen.hpp"
 #include "dota/generated/schema_arrays.gen.hpp"
 // SAM-136: only the schema modules this header instantiates (shared: most
 // Field<fields::> readers; client: ProjectileSpeed/AttackPoint/LastCast;
@@ -738,7 +742,7 @@ public:
            Field<fields::AuraApplyToParent>();
   }
   const db::ThreatSpec *Threat() const noexcept {
-    return db::FindThreat(static_cast<BuffId>(NameHash()));
+    return host_data::FindThreat(static_cast<BuffId>(NameHash()));
   }
   bool IsThreat() const noexcept { return Threat() != nullptr; }
   inline CAbility GetAbility() const noexcept;
@@ -1033,14 +1037,14 @@ public:
       radius = Special(SpecialKey::AoeRadius);
     if (radius <= 0.0f) {
       if (const auto *spec =
-              db::FindAbility(static_cast<AbilityId>(NameHash())))
+              host_data::FindAbility(static_cast<AbilityId>(NameHash())))
         radius = spec->radius;
     }
     return radius > 0.0f ? radius : 0.0f;
   }
   Enum::DamageType DamageTypeOf() const noexcept {
     if (const auto *spec =
-            db::FindAbility(static_cast<AbilityId>(NameHash()))) {
+            host_data::FindAbility(static_cast<AbilityId>(NameHash()))) {
       if (spec->damage_type != static_cast<Enum::DamageType>(0))
         return spec->damage_type;
     }
@@ -1053,7 +1057,7 @@ public:
   }
   Enum::TargetTeam TargetTeamOf() const noexcept {
     if (const auto *spec =
-            db::FindAbility(static_cast<AbilityId>(NameHash()))) {
+            host_data::FindAbility(static_cast<AbilityId>(NameHash()))) {
       if (spec->is_heal || spec->is_shield || spec->is_mana_restore)
         return Enum::TargetTeam::Friendly;
     }
@@ -1065,7 +1069,7 @@ public:
     float amount = Special(SpecialKey::Damage);
     if (amount <= 0.0f) {
       if (const auto *spec =
-              db::FindAbility(static_cast<AbilityId>(NameHash())))
+              host_data::FindAbility(static_cast<AbilityId>(NameHash())))
         amount = spec->damage;
     }
     return Damage{amount > 0.0f ? amount : 0.0f};
@@ -1333,12 +1337,12 @@ public:
   bool IsRecipe() const noexcept { return Field<fields::Recipe>(); }
   // Alternative ingredient sets that combine into this item.
   std::span<const db::RecipeSpec> Recipes() const noexcept {
-    return db::RecipesFor(static_cast<ItemId>(NameHash()));
+    return host_data::RecipesFor(static_cast<ItemId>(NameHash()));
   }
   bool HasRecipe() const noexcept { return !Recipes().empty(); }
   bool IsComponentOf(ItemId result) const noexcept {
     const ItemId self = static_cast<ItemId>(NameHash());
-    for (const db::RecipeSpec &r : db::RecipesFor(result)) {
+    for (const db::RecipeSpec &r : host_data::RecipesFor(result)) {
       for (uint8_t i = 0; i < r.component_count; ++i) {
         if (r.components[i] == self)
           return true;
@@ -2533,7 +2537,7 @@ public:
     float tr = ReadField<float>(schema::FieldId::m_flTurnRate, 0.0f);
     if (tr > 0.0f)
       return tr;
-    if (const auto *hspec = db::FindHero(static_cast<HeroId>(NameHash()))) {
+    if (const auto *hspec = host_data::FindHero(static_cast<HeroId>(NameHash()))) {
       if (hspec->turn_rate > 0.0f)
         return hspec->turn_rate;
     }
@@ -2592,7 +2596,7 @@ public:
     float point = Field<fields::AttackPoint>();
     if (point > 0.01f && point < 2.0f)
       return Duration{point};
-    if (const auto *spec = db::FindHero(static_cast<HeroId>(NameHash()))) {
+    if (const auto *spec = host_data::FindHero(static_cast<HeroId>(NameHash()))) {
       if (spec->attack_point > 0.01f)
         return Duration{spec->attack_point};
     }
@@ -2607,7 +2611,7 @@ public:
     int32_t as_int = Field<fields::ProjectileSpeedInt>();
     if (as_int > 1)
       return static_cast<float>(as_int);
-    if (const auto *spec = db::FindHero(static_cast<HeroId>(NameHash()))) {
+    if (const auto *spec = host_data::FindHero(static_cast<HeroId>(NameHash()))) {
       if (spec->projectile_speed > 1)
         return static_cast<float>(spec->projectile_speed);
     }
@@ -2864,14 +2868,14 @@ public:
   }
   // Static level 10..25 talent choices for this hero (by HeroId).
   std::span<const AbilityId> Talents() const noexcept {
-    return db::TalentsFor(static_cast<HeroId>(NameHash()));
+    return host_data::TalentsFor(static_cast<HeroId>(NameHash()));
   }
   bool HasTalent(AbilityId talent) const noexcept {
-    return db::HasTalent(static_cast<HeroId>(NameHash()), talent);
+    return host_data::HasTalent(static_cast<HeroId>(NameHash()), talent);
   }
   // Selectable facets declared for this hero (name only).
   std::span<const db::HeroFacetSpec> Facets() const noexcept {
-    return db::FacetsFor(static_cast<HeroId>(NameHash()));
+    return host_data::FacetsFor(static_cast<HeroId>(NameHash()));
   }
   // Localized display name via the generated loc token table
   // ("npc_dota_hero_<name>:n"), falling back to Localizer_FindNpcName and
@@ -2918,7 +2922,7 @@ public:
     if (raw >= static_cast<int32_t>(db::HeroAttr::Strength) &&
         raw <= static_cast<int32_t>(db::HeroAttr::Universal))
       return static_cast<db::HeroAttr>(raw);
-    if (const auto *spec = db::FindHero(static_cast<HeroId>(NameHash())))
+    if (const auto *spec = host_data::FindHero(static_cast<HeroId>(NameHash())))
       return spec->primary_attr;
     return db::HeroAttr::Unknown;
   }
@@ -2952,7 +2956,7 @@ public:
         target.IsInvulnerable())
       return {};
     const float mana = Mana().ValueOr(0.0f);
-    for (ItemId id : db::LinkensPoppers()) {
+    for (ItemId id : host_data::LinkensPoppers()) {
       CItem it = GetItemById(static_cast<Hash32>(id), true);
       if (!it || !it.InActiveSlot() || !it.IsReady())
         continue;
@@ -2960,7 +2964,7 @@ public:
         continue;
       float cr = it.CastRange();
       if (cr <= 0.0f) {
-        if (const auto *ispec = db::FindItem(id);
+        if (const auto *ispec = host_data::FindItem(id);
             ispec && ispec->cast_range > 0.0f) {
           cr = ispec->cast_range;
         } else {
@@ -3042,7 +3046,7 @@ public:
       if (!buf[i])
         continue;
       const auto *spec =
-          db::FindAbility(static_cast<AbilityId>(buf[i].NameHash()));
+          host_data::FindAbility(static_cast<AbilityId>(buf[i].NameHash()));
       if (spec == nullptr || !spec->is_ultimate)
         continue;
       const bool learned = buf[i].IsLearned();
@@ -3335,7 +3339,7 @@ inline CastReport CAbility::JudgeOn(const CNPC &caster, const CNPC &target,
     return CastReport{CastFail::Invulnerable};
   Enum::DamageType dtype = DamageTypeOf();
   bool pierces = false;
-  if (const auto *spec = db::FindAbility(static_cast<AbilityId>(NameHash())))
+  if (const auto *spec = host_data::FindAbility(static_cast<AbilityId>(NameHash())))
     pierces = spec->pierces_immunity;
   if (dtype == Enum::DamageType::Magical && target.IsMagicImmune() && !pierces)
     return CastReport{CastFail::MagicImmune};

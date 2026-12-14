@@ -2,10 +2,11 @@
 
 // Save / dispel / neutral-item selection over existing ABI data.
 //
-// Uses only already-exposed surfaces: db::ThreatCounterMask
-// (ThreatSpec::counter_mask), db::ItemSaveKinds (ItemSpec::save_kinds),
-// CNPC::QueryCapabilities<traits::IShieldOrSave> (host-side
-// Traits_ClassifyAbility), db::NeutralTier / db::ItemCost,
+// Uses only already-exposed surfaces: host_data::ThreatCounterMask
+// (ThreatSpec::counter_mask), host_data::ItemSaveKinds
+// (ItemSpec::save_kinds), CNPC::QueryCapabilities<traits::IShieldOrSave>
+// (host-side Traits_ClassifyAbility), host_data::NeutralTier /
+// host_data::ItemCost,
 // CPlayer::NeutralInfo (Player_GetNeutralInfo). No new ABI, no allocations.
 //
 // Ranking: DispelStrong > Invuln > DispelBasic > absorb barrier.
@@ -14,8 +15,8 @@
 // documented heuristic (UNVERIFIED): out-of-range tags fall back to the
 // highest unlocked tier, with a second pass over any unlocked tier.
 
+#include "dota/data_host.hpp"
 #include "dota/entities.hpp"
-#include "dota/generated/game_database.gen.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/traits.hpp"
@@ -53,7 +54,7 @@ inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
   if (ally && !ally.IsAlive()) {
     return {};
   }
-  Enum::SaveKind mask = db::ThreatCounterMask(threat);
+  Enum::SaveKind mask = host_data::ThreatCounterMask(threat);
   if (mask == Enum::SaveKind::None) {
     mask = defense::ThreatCounterMask(threat);
   }
@@ -71,7 +72,7 @@ inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
       continue;
     }
     const Enum::SaveKind kinds =
-        db::ItemSaveKinds(static_cast<ItemId>(it.NameHash()));
+        host_data::ItemSaveKinds(static_cast<ItemId>(it.NameHash()));
     if ((kinds & mask) == Enum::SaveKind::None) {
       continue;
     }
@@ -154,14 +155,14 @@ inline fn::Option<ItemId> BestNeutralFor(CHero me, uint8_t role_tag) noexcept {
         continue;
       }
       const ItemId id = static_cast<ItemId>(h);
-      const uint8_t tier = db::NeutralTier(id);
+      const uint8_t tier = host_data::NeutralTier(id);
       if (tier == 0 || tier > info.highest_unlocked_tier) {
         continue;
       }
       if (pass == 0 && tier != want) {
         continue;
       }
-      const int32_t cost = static_cast<int32_t>(db::ItemCost(id));
+      const int32_t cost = host_data::ItemCost(id);
       if (best == ItemId{} || cost > best_cost) {
         best = id;
         best_cost = cost;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dota/data_host.hpp"
 #include "dota/entities.hpp"
 #include "dota/generated/domain_ids.gen.hpp"
 #include "dota/generated/special_kinds.gen.hpp"
@@ -233,7 +234,7 @@ public:
       t = ReadSpecial<float>(SpecialKey::Duration);
     if (t <= 0.0f) {
       if (const auto *spec =
-              db::FindAbility(static_cast<AbilityId>(RawAbility().NameHash())))
+              host_data::FindAbility(static_cast<AbilityId>(RawAbility().NameHash())))
         t = spec->channel_time;
     }
     return Duration{t > 0.0f ? t : 0.0f};

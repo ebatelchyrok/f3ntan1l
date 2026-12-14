@@ -4,6 +4,7 @@
 // where a projectile should be aimed, and whether this tick breaks a shield.
 
 #include "dota/combat.hpp"
+#include "dota/data_host.hpp"
 #include "dota/query.hpp"
 
 #include <cmath>
@@ -119,7 +120,7 @@ inline Arrival When(const CAbility &spell, const CNPC &caster,
   arrival.turn = caster.TimeToFace(target.Pos().ValueOr(Vector{}));
   float speed = 0.0f;
   if (const auto *spec =
-          db::FindAbility(static_cast<AbilityId>(spell.NameHash())))
+          host_data::FindAbility(static_cast<AbilityId>(spell.NameHash())))
     speed = spec->projectile_speed;
   if (speed > 1.0f) {
     arrival.travel = Duration{caster.DistanceTo(target).units / speed};
@@ -175,7 +176,7 @@ inline bool MatchesRole(const CAbility &spell, SpellRole role) noexcept {
     return false;
   if (role == SpellRole::AnyReady)
     return true;
-  const auto *spec = db::FindAbility(static_cast<AbilityId>(spell.NameHash()));
+  const auto *spec = host_data::FindAbility(static_cast<AbilityId>(spell.NameHash()));
   if (!spec) {
     return role == SpellRole::Damage && spell.RawSpellDamage().value > 0.0f;
   }

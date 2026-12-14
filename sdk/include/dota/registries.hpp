@@ -10,14 +10,25 @@
 //   script_ids     VScript binding-surface identity (no callables)
 //
 // Zero strings in COFF: every lookup is FNV-1a 32 over the engine spelling.
-// No new ABI: these are pure constexpr table queries, no bridge calls.
-// Dual-backend safe: constexpr/noexcept only, no STL allocs, no exceptions.
+// No new ABI: globals go through the existing Data_*Spec bridge verbs
+// (Direct builds fall back to the local constexpr tables); the remaining
+// facades are pure constexpr table queries. Dual-backend safe:
+// noexcept only, no STL allocs, no exceptions.
 
+#include "dota/data_host.hpp"
 #include "dota/generated/entities_roles.gen.hpp"
-#include "dota/generated/globals.gen.hpp"
 #include "dota/generated/players_teams.gen.hpp"
 #include "dota/generated/script_ids.gen.hpp"
 #include "dota/types.hpp"
+
+// SAM-136: the globals table lives in the host image (host/src/
+// data_tables_globals.cpp) and is read through dota/host_data.hpp verbs.
+// Only opaque declarations stay here; the complete row types come from
+// dota/generated/globals.gen.hpp (pulled by dota/omni.hpp for full builds).
+namespace dota::globals {
+struct GlobalSpec;
+enum class GlobalKind : std::uint8_t;
+} // namespace dota::globals
 
 namespace dota::registries {
 
@@ -30,12 +41,12 @@ namespace dota::registries {
 using GlobalKind = globals::GlobalKind;
 using GlobalSpec = globals::GlobalSpec;
 
-inline constexpr const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
-  return globals::FindGlobal(static_cast<std::uint32_t>(name_hash));
+inline const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
+  return host_data::FindGlobal(static_cast<std::uint32_t>(name_hash));
 }
 
-inline constexpr std::size_t GlobalCount() noexcept {
-  return globals::kGlobalCount;
+inline std::size_t GlobalCount() noexcept {
+  return host_data::GlobalCount();
 }
 
 // ---- entity classes -----------------------------------------------------

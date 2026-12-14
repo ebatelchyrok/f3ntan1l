@@ -2,6 +2,7 @@
 
 #include "dota/async.hpp"
 #include "dota/awareness.hpp"
+#include "dota/data_host.hpp"
 #include "dota/entities.hpp"
 #include "dota/monitors.hpp"
 #include "dota/query.hpp"
@@ -595,16 +596,18 @@ inline std::span<const CampPairGroup> PairAdjacent(
 
 namespace defense {
 
-constexpr Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
-    return dota::db::ItemSaveKinds(id);
+// SAM-136: tables live in the host image; these read through the Data_*
+// verbs, so they are runtime (not constexpr) lookups.
+inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
+    return dota::host_data::ItemSaveKinds(id);
 }
 
-constexpr Distance ItemPushDistance(ItemId id) noexcept {
-    return dota::db::ItemPushDistance(id);
+inline Distance ItemPushDistance(ItemId id) noexcept {
+    return dota::host_data::ItemPushDistance(id);
 }
 
-constexpr Distance TetherBreakRange(BuffId tether_buff) noexcept {
-    return dota::db::TetherBreakRange(tether_buff);
+inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
+    return dota::host_data::TetherBreakRange(tether_buff);
 }
 
 constexpr bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
@@ -614,8 +617,8 @@ constexpr bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance cu
     return (current_dist.units + push.units) > break_r.units;
 }
 
-constexpr Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
-    if (const auto* spec = dota::db::FindThreat(threat_buff)) {
+inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
+    if (const auto* spec = dota::host_data::FindThreat(threat_buff)) {
         if (spec->counter_mask != Enum::SaveKind::None) {
             return spec->counter_mask;
         }
@@ -1112,7 +1115,7 @@ inline fn::Option<ChannelThreatInfo> FindChannelBreaker(
                                   : false;
             bool is_breaker = classified &&
                               (desc.is_disable || desc.breaks_channel || desc.is_instant_hex_or_silence);
-            const auto* ab_spec = db::FindAbility(static_cast<AbilityId>(ab.NameHash()));
+            const auto* ab_spec = host_data::FindAbility(static_cast<AbilityId>(ab.NameHash()));
             if (!is_breaker && ab_spec && (ab_spec->is_stun_or_disable || ab_spec->stun_duration > 0.0f)) {
                 is_breaker = true;
             }
