@@ -53,8 +53,6 @@ constexpr void InsertionSortSpan(std::span<T> s, Cmp &&cmp) noexcept(
   }
 }
 
-// Stable in-place merge of [lo, mid) and [mid, hi) by single-element
-// rotation. Equal elements are taken from the left run first.
 template <typename T, typename Cmp>
 constexpr void
 InplaceMerge(std::span<T> s, size_t lo, size_t mid, size_t hi,
@@ -114,7 +112,6 @@ constexpr void MergeSortImpl(std::span<T> s, Cmp &&cmp) noexcept(
 
 } // namespace detail_algo
 
-// ---- scalar helpers ----
 
 template <typename T>
 constexpr const T &Min(const T &a, const T &b) noexcept(noexcept(b < a)) {
@@ -152,7 +149,6 @@ Clamp(const T &v, const T &lo, const T &hi, Cmp &&cmp) noexcept(
   return cmp(v, lo) ? lo : (cmp(hi, v) ? hi : v);
 }
 
-// Clamp into [lo, hi] in the source domain, then convert to Dst.
 template <typename Dst, typename T>
 constexpr Dst ClampTo(T v, T lo, T hi) noexcept {
   if (v < lo)
@@ -181,7 +177,6 @@ constexpr void Swap(T &a,
   b = std::move(tmp);
 }
 
-// ---- span helpers ----
 
 template <typename T>
 constexpr void
@@ -252,7 +247,6 @@ Accumulate(std::span<const T> s, U init,
   return init;
 }
 
-// Element-wise map into a caller-provided destination. Returns items written.
 template <typename T, typename U, typename F>
 constexpr size_t
 Transform(std::span<const T> src, std::span<U> dst,
@@ -263,7 +257,6 @@ Transform(std::span<const T> src, std::span<U> dst,
   return n;
 }
 
-// In-place map of f(v) -> v.
 template <typename T, typename F>
 constexpr void Transform(std::span<T> s,
                          F &&f) noexcept(std::is_nothrow_invocable_v<F, T &>) {
@@ -324,7 +317,6 @@ constexpr T *MaxElement(std::span<T> s) noexcept(noexcept(s[0] < s[1])) {
   return best;
 }
 
-// Stable sorts: equal elements keep their relative order, no allocations.
 template <typename T, typename Cmp = Less>
 constexpr void MergeSort(std::span<T> s, Cmp cmp = Cmp{}) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
@@ -355,8 +347,6 @@ constexpr void Sort(std::span<T> s, Cmp cmp = Cmp{}) noexcept(
 
 namespace detail_algo {
 
-// Lomuto partition of [lo, hi) around the median of lo/mid/hi-1.
-// Returns the pivot's final index. Move-only, no allocation.
 template <typename T, typename Cmp>
 constexpr size_t Lomuto(std::span<T> s, size_t lo, size_t hi,
                         Cmp &&cmp) noexcept(
@@ -386,10 +376,6 @@ constexpr size_t Lomuto(std::span<T> s, size_t lo, size_t hi,
 
 } // namespace detail_algo
 
-// Quickselect: after the call s[n] holds the element that a full sort would
-// place there, [0, n) <= s[n] <= (n, size). Average O(n), worst O(n^2) on
-// adversarial input (median-of-three keeps sorted input linear). No-op when
-// the span is empty or n is out of range.
 template <typename T, typename Cmp = Less>
 constexpr void NthElement(std::span<T> s, size_t n, Cmp cmp = Cmp{}) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
@@ -410,8 +396,6 @@ constexpr void NthElement(std::span<T> s, size_t n, Cmp cmp = Cmp{}) noexcept(
   }
 }
 
-// Compacts consecutive duplicates in place, returns the surviving length.
-// The caller shrinks its own view: s = s.subspan(0, Unique(s)).
 template <typename T, typename Eq>
 constexpr size_t Unique(std::span<T> s, Eq &&eq) noexcept(
     std::is_nothrow_invocable_v<Eq, const T &, const T &> &&
@@ -446,7 +430,6 @@ Unique(std::span<T> s) noexcept(noexcept(s[0] == s[1]) &&
   return w;
 }
 
-// ---- search: lower/upper bound + binary search (sorted spans) ----
 
 template <typename T, typename V, typename Cmp = Less>
 constexpr size_t LowerBound(std::span<const T> s, const V &v,
@@ -483,7 +466,6 @@ constexpr bool BinarySearch(std::span<const T> s, const V &v,
   return i < s.size() && !cmp(s[i], v) && !cmp(v, s[i]);
 }
 
-// ---- partition: [first, mid) satisfies pred, returns mid ----
 
 template <typename T, typename Pred>
 constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
@@ -500,13 +482,6 @@ constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
   return w;
 }
 
-// ---- score extrema (SAM-76, high sugar): argmax/argmin by projected score ----
-//
-// Заменяет ручной best-цикл: пустой спан даёт nullptr (не индекс 0),
-// NaN-скор никогда не побеждает (пропуск, как dota::human::BestByOption),
-// направление — в имени MaxOf/MinOf, ничьи выигрывает первый элемент.
-// Возврат — указатель ВНУТРЬ спана: стрим привязать к именованной переменной
-// до AsSpan(), временный стрим даёт висячий указатель в конце выражения.
 template <typename T, typename ScoreFn>
 constexpr const T *MaxOf(std::span<const T> s, ScoreFn &&score) noexcept(
     noexcept(score(s[0])) && noexcept(score(s[0]) < score(s[0]))) {
@@ -547,7 +522,6 @@ constexpr const T *MinOf(std::span<const T> s, ScoreFn &&score) noexcept(
   return best;
 }
 
-// ---- extrema: index of min/max, s.size() when empty ----
 
 template <typename T, typename Cmp = Less>
 constexpr size_t MinElement(std::span<const T> s,
@@ -575,9 +549,6 @@ constexpr size_t MaxElement(std::span<const T> s,
   return best;
 }
 
-// ---- binary heap over a span (priority queue without allocation): ----
-// MakeHeap once, then PopHeap (moves max to back, shrinks logical size)
-// and PushHeap (extends logical size by one) keep the invariant.
 
 template <typename T, typename Cmp = Less>
 constexpr void PushHeap(std::span<T> s, size_t n,
@@ -636,7 +607,6 @@ constexpr void MakeHeap(std::span<T> s,
 
 } // namespace fn
 
-// Compile-time smoke: scalar helpers plus a stable sort over a tiny array.
 static_assert(::fn::Min(3, 7) == 3, "fn::Min smoke");
 static_assert(::fn::Max(3, 7) == 7, "fn::Max smoke");
 static_assert(::fn::Clamp(9, 0, 5) == 5, "fn::Clamp smoke");

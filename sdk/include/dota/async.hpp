@@ -668,6 +668,10 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
 
     float seconds = 0.0f;
 
+    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
+    // the struct as an aggregate on MSVC, like WaitUntil below.
+    WaitSeconds(float s = 0.0f) noexcept : seconds(s) {}
+
     template <typename Rcvr>
     struct Op {
         float seconds = 0.0f;
@@ -937,6 +941,13 @@ struct CastSender : fn::exec::detail::SenderTag {
     bool has_target = false;
     bool has_pos = false;
 
+    // Explicit ctor (not aggregate init): the SenderTag base disqualifies
+    // the struct as an aggregate on MSVC, like WaitUntil below.
+    CastSender(CAbility ability, Vector pos, CNPC target, bool has_target,
+               bool has_pos) noexcept
+        : ability(ability), pos(pos), target(target), has_target(has_target),
+          has_pos(has_pos) {}
+
     template <typename Rcvr>
     struct Op {
         CAbility ability{};
@@ -992,11 +1003,11 @@ struct CastSender : fn::exec::detail::SenderTag {
 };
 
 inline CastSender CAbility::CastVerified(Vector pos) const noexcept {
-    return CastSender{{}, *this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
+    return CastSender{*this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
 }
 
 inline CastSender CAbility::CastVerified(const CNPC& target) const noexcept {
-    return CastSender{{}, *this, {}, target, true, false};
+    return CastSender{*this, {}, target, true, false};
 }
 
 template <typename T = void>
@@ -1280,7 +1291,7 @@ inline Task<bool> CastNoBackswingImpl(
     }
 
     if (wait_sec > 0.0f) {
-        co_await WaitSeconds{{}, wait_sec};
+        co_await WaitSeconds{wait_sec};
     }
 
     if (hero && hero.CanAct()) {
