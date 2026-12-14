@@ -1477,15 +1477,17 @@ pub fn render_schema_fields(
 
     let mut files: Vec<(String, String)> = Vec::new();
 
-    // ---- schema_fields.gen.hpp ----
+    // ---- schema_fields.gen.hpp: umbrella over three shards ----
+    //   schema_field_ids.gen.hpp    FieldId enum + enum forward declarations
+    //   schema_field_traits.gen.hpp FieldTrait / FieldAliasTrait specializations
+    //   schema_blob_hashes.gen.hpp  opaque BLOB hashes (dota::schema::blob)
+    // Consumers that only need ids or blob hashes include a shard, not the 4.8 MB whole.
     {
         let mut lines = vec![
             "#pragma once".to_string(),
             String::new(),
             banner.to_string(),
-            "// Typed Source 2 schema field registry.".to_string(),
-            "// FieldTrait primary lives in dota/field_traits.hpp; Raw/kIsEnum bind".to_string(),
-            "// enum-typed fields to dota::schema_enum::* (see field_traits.hpp).".to_string(),
+            "// Typed Source 2 schema field ids (shard of schema_fields.gen.hpp).".to_string(),
             String::new(),
             "#include \"dota/field_traits.hpp\"".to_string(),
             "#include \"dota/types.hpp\"".to_string(),
@@ -1499,6 +1501,8 @@ pub fn render_schema_fields(
             lines.push(format!("    {ident} = 0x{hval:08X}u,"));
         }
         lines.extend(["};".to_string(), String::new()]);
+        lines.push("} // namespace dota::schema".to_string());
+        lines.push(String::new());
         let mut fwd_by_mod: HashMap<String, Vec<(String, String)>> = HashMap::new();
         for (_, _, _, _, fqn) in &resolved {
             if let Some(f) = fqn {
@@ -1518,8 +1522,6 @@ pub fn render_schema_fields(
             }
         }
         if !fwd_by_mod.is_empty() {
-            lines.push("} // namespace dota::schema".to_string());
-            lines.push(String::new());
             lines.push("// Enum-bound Raw types (forward-declared; see above).".to_string());
             let mut mods: Vec<String> = fwd_by_mod.keys().cloned().collect();
             mods.sort();
@@ -1533,9 +1535,23 @@ pub fn render_schema_fields(
                 lines.push(format!("}} // namespace dota::schema_enum::{m}"));
             }
             lines.push(String::new());
-            lines.push("namespace dota::schema {".to_string());
-            lines.push(String::new());
         }
+        let ids_lines = std::mem::replace(
+            &mut lines,
+            vec![
+                "#pragma once".to_string(),
+                String::new(),
+                banner.to_string(),
+                "// FieldTrait primary lives in dota/field_traits.hpp; Raw/kIsEnum bind"
+                    .to_string(),
+                "// enum-typed fields to dota::schema_enum::* (see field_traits.hpp).".to_string(),
+                String::new(),
+                "#include \"dota/generated/schema_field_ids.gen.hpp\"".to_string(),
+                String::new(),
+                "namespace dota::schema {".to_string(),
+                String::new(),
+            ],
+        );
         for (ident, hval, cpp_ty, _, fqn) in &resolved {
             let (raw_ty, is_enum) = match fqn {
                 Some(f) => (f.clone(), "true"),
@@ -1583,10 +1599,21 @@ pub fn render_schema_fields(
             "} // namespace dota::schema".to_string(),
             "".to_string(),
         ]);
+        let traits_lines = std::mem::replace(
+            &mut lines,
+            vec![
+                "#pragma once".to_string(),
+                String::new(),
+                banner.to_string(),
+                "// Opaque BLOB field hashes (shard of schema_fields.gen.hpp).".to_string(),
+                String::new(),
+                "#include \"dota/types.hpp\"".to_string(),
+                String::new(),
+            ],
+        );
         // Opaque fixed-size fields without a scalar FieldTrait: typed hash
         // constants for explicit overlay-struct reads. Names already covered
-        // by FieldId are skipped. This block comes AFTER the schema close,
-        // like the oracle.
+        // by FieldId are skipped.
         {
             let mut blob_entries: Vec<(String, u32, i64)> = Vec::new();
             let mut fnames: Vec<&String> = blob_sizes_by_name.keys().collect();
@@ -1630,7 +1657,27 @@ pub fn render_schema_fields(
                 ]);
             }
         }
-        files.push(("schema_fields.gen.hpp".to_string(), lines.join("\n")));
+        files.push(("schema_field_ids.gen.hpp".to_string(), ids_lines.join("\n")));
+        files.push((
+            "schema_field_traits.gen.hpp".to_string(),
+            traits_lines.join("\n"),
+        ));
+        files.push(("schema_blob_hashes.gen.hpp".to_string(), lines.join("\n")));
+        files.push((
+            "schema_fields.gen.hpp".to_string(),
+            [
+                "#pragma once".to_string(),
+                String::new(),
+                banner.to_string(),
+                "// Umbrella over the schema field shards; include a shard when only part is needed.".to_string(),
+                String::new(),
+                "#include \"dota/generated/schema_field_ids.gen.hpp\"".to_string(),
+                "#include \"dota/generated/schema_field_traits.gen.hpp\"".to_string(),
+                "#include \"dota/generated/schema_blob_hashes.gen.hpp\"".to_string(),
+                String::new(),
+            ]
+            .join("\n"),
+        ));
     }
 
     // ---- script / blob surfaces + arrays / blobs / strings ----
@@ -2157,7 +2204,7 @@ fn render_blob_surface(
         banner.to_string(),
         "// Opaque BLOB fields the static surface reads.".to_string(),
         String::new(),
-        "#include \"dota/generated/schema_fields.gen.hpp\"".to_string(),
+        "#include \"dota/generated/schema_blob_hashes.gen.hpp\"".to_string(),
         String::new(),
         "namespace dota::blobs {".to_string(),
         String::new(),
@@ -2299,7 +2346,7 @@ fn render_schema_blobs(
         "// schema::UtlVectorHeader (data pointer + counts).".to_string(),
         String::new(),
         "#include \"dota/field_traits.hpp\"".to_string(),
-        "#include \"dota/generated/schema_fields.gen.hpp\"".to_string(),
+        "#include \"dota/generated/schema_blob_hashes.gen.hpp\"".to_string(),
         "#include <cstdint>".to_string(),
         String::new(),
         "namespace dota::schema {".to_string(),
