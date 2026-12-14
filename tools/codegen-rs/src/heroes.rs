@@ -1513,6 +1513,11 @@ pub fn render_heroes(
         used_stems.insert(stem.clone());
         hero_stems.push(stem.clone());
         files.push((format!("heroes/{stem}.gen.hpp"), body.join("\n")));
+        // Face include `dota/heroes/<stem>.hpp` (path relative to generated/).
+        files.push((
+            format!("../heroes/{stem}.hpp"),
+            crate::face_include(banner, "heroes", &stem),
+        ));
     }
 
     // ---- Umbrella ----
