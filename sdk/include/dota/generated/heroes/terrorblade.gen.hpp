@@ -24,5 +24,6 @@ public:
     abilities::TerrorbladeSunder Sunder() const noexcept { return GetAbility<abilities::TerrorbladeSunder>(); }
     abilities::TerrorbladeTerrorWave TerrorWave() const noexcept { return GetAbility<abilities::TerrorbladeTerrorWave>(); }
 };
+static_assert(sizeof(Terrorblade) == sizeof(CHero) && __is_trivially_copyable(Terrorblade), "Terrorblade must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

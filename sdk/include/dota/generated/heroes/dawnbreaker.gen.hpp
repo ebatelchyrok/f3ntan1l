@@ -24,5 +24,6 @@ public:
     abilities::DawnbreakerSolarGuardian SolarGuardian() const noexcept { return GetAbility<abilities::DawnbreakerSolarGuardian>(); }
     abilities::DawnbreakerUnbreakable Unbreakable() const noexcept { return GetAbility<abilities::DawnbreakerUnbreakable>(); }
 };
+static_assert(sizeof(Dawnbreaker) == sizeof(CHero) && __is_trivially_copyable(Dawnbreaker), "Dawnbreaker must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

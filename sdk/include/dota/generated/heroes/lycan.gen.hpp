@@ -24,5 +24,6 @@ public:
     abilities::LycanSummonWolvesInvisibility SummonWolvesInvisibility() const noexcept { return GetAbility<abilities::LycanSummonWolvesInvisibility>(); }
     abilities::LycanWolfBite WolfBite() const noexcept { return GetAbility<abilities::LycanWolfBite>(); }
 };
+static_assert(sizeof(Lycan) == sizeof(CHero) && __is_trivially_copyable(Lycan), "Lycan must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

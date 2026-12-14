@@ -20,5 +20,6 @@ public:
     abilities::MiranaSolarFlare SolarFlare() const noexcept { return GetAbility<abilities::MiranaSolarFlare>(); }
     abilities::MiranaStarfall Starfall() const noexcept { return GetAbility<abilities::MiranaStarfall>(); }
 };
+static_assert(sizeof(Mirana) == sizeof(CHero) && __is_trivially_copyable(Mirana), "Mirana must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

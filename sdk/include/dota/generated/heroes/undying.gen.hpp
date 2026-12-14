@@ -24,5 +24,6 @@ public:
     abilities::UndyingTombstoneZombieDeathstrike TombstoneZombieDeathstrike() const noexcept { return GetAbility<abilities::UndyingTombstoneZombieDeathstrike>(); }
     abilities::UndyingZombieMaster ZombieMaster() const noexcept { return GetAbility<abilities::UndyingZombieMaster>(); }
 };
+static_assert(sizeof(Undying) == sizeof(CHero) && __is_trivially_copyable(Undying), "Undying must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

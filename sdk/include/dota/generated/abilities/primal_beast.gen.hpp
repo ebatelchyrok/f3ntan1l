@@ -35,6 +35,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastColossal) == sizeof(CAbilityBase) && __is_trivially_copyable(PrimalBeastColossal), "PrimalBeastColossal must stay a CAbilityBase-sized trivially copyable wrapper");
 class PrimalBeastInnateSlowResistancePerTime : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastInnateSlowResistancePerTime;
@@ -57,6 +58,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastInnateSlowResistancePerTime) == sizeof(CAbilityBase) && __is_trivially_copyable(PrimalBeastInnateSlowResistancePerTime), "PrimalBeastInnateSlowResistancePerTime must stay a CAbilityBase-sized trivially copyable wrapper");
 class PrimalBeastInnateStatusResistancePerTime : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastInnateStatusResistancePerTime;
@@ -79,6 +81,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastInnateStatusResistancePerTime) == sizeof(CAbilityBase) && __is_trivially_copyable(PrimalBeastInnateStatusResistancePerTime), "PrimalBeastInnateStatusResistancePerTime must stay a CAbilityBase-sized trivially copyable wrapper");
 class PrimalBeastOnslaught : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastOnslaught;
@@ -113,6 +116,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastOnslaught) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PrimalBeastOnslaught), "PrimalBeastOnslaught must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PrimalBeastOnslaughtRelease : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastOnslaughtRelease;
@@ -133,6 +137,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastOnslaughtRelease) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PrimalBeastOnslaughtRelease), "PrimalBeastOnslaughtRelease must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PrimalBeastPulverize : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastPulverize;
@@ -165,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastPulverize) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(PrimalBeastPulverize), "PrimalBeastPulverize must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class PrimalBeastRockThrow : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastRockThrow;
@@ -195,6 +201,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastRockThrow) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PrimalBeastRockThrow), "PrimalBeastRockThrow must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PrimalBeastTrample : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastTrample;
@@ -225,6 +232,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastTrample) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PrimalBeastTrample), "PrimalBeastTrample must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PrimalBeastUproar : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalBeastUproar;
@@ -270,5 +278,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalBeastUproar) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PrimalBeastUproar), "PrimalBeastUproar must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

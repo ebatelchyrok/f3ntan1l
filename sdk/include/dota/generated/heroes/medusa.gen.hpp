@@ -21,5 +21,6 @@ public:
     abilities::MedusaStoneGaze StoneGaze() const noexcept { return GetAbility<abilities::MedusaStoneGaze>(); }
     abilities::MedusaVenomedVolley VenomedVolley() const noexcept { return GetAbility<abilities::MedusaVenomedVolley>(); }
 };
+static_assert(sizeof(Medusa) == sizeof(CHero) && __is_trivially_copyable(Medusa), "Medusa must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -20,5 +20,6 @@ public:
     abilities::StormSpiritOverload Overload() const noexcept { return GetAbility<abilities::StormSpiritOverload>(); }
     abilities::StormSpiritStaticRemnant StaticRemnant() const noexcept { return GetAbility<abilities::StormSpiritStaticRemnant>(); }
 };
+static_assert(sizeof(StormSpirit) == sizeof(CHero) && __is_trivially_copyable(StormSpirit), "StormSpirit must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

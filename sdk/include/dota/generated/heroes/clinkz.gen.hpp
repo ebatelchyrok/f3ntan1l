@@ -25,5 +25,6 @@ public:
     abilities::ClinkzTarBomb TarBomb() const noexcept { return GetAbility<abilities::ClinkzTarBomb>(); }
     abilities::ClinkzWindWalk WindWalk() const noexcept { return GetAbility<abilities::ClinkzWindWalk>(); }
 };
+static_assert(sizeof(Clinkz) == sizeof(CHero) && __is_trivially_copyable(Clinkz), "Clinkz must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

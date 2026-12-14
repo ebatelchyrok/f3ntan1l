@@ -28,5 +28,6 @@ public:
     abilities::RingmasterWheel Wheel() const noexcept { return GetAbility<abilities::RingmasterWheel>(); }
     abilities::RingmasterWhoopeeCushion WhoopeeCushion() const noexcept { return GetAbility<abilities::RingmasterWhoopeeCushion>(); }
 };
+static_assert(sizeof(Ringmaster) == sizeof(CHero) && __is_trivially_copyable(Ringmaster), "Ringmaster must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

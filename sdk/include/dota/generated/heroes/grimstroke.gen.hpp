@@ -23,5 +23,6 @@ public:
     abilities::GrimstrokeSoulChain SoulChain() const noexcept { return GetAbility<abilities::GrimstrokeSoulChain>(); }
     abilities::GrimstrokeSpiritWalk SpiritWalk() const noexcept { return GetAbility<abilities::GrimstrokeSpiritWalk>(); }
 };
+static_assert(sizeof(Grimstroke) == sizeof(CHero) && __is_trivially_copyable(Grimstroke), "Grimstroke must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

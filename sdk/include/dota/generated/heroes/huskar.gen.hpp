@@ -20,5 +20,6 @@ public:
     abilities::HuskarInnerVitality InnerVitality() const noexcept { return GetAbility<abilities::HuskarInnerVitality>(); }
     abilities::HuskarLifeBreak LifeBreak() const noexcept { return GetAbility<abilities::HuskarLifeBreak>(); }
 };
+static_assert(sizeof(Huskar) == sizeof(CHero) && __is_trivially_copyable(Huskar), "Huskar must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -20,5 +20,6 @@ public:
     abilities::AxeCullingBlade CullingBlade() const noexcept { return GetAbility<abilities::AxeCullingBlade>(); }
     abilities::AxeOneManArmy OneManArmy() const noexcept { return GetAbility<abilities::AxeOneManArmy>(); }
 };
+static_assert(sizeof(Axe) == sizeof(CHero) && __is_trivially_copyable(Axe), "Axe must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

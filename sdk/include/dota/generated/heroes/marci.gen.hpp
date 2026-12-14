@@ -20,5 +20,6 @@ public:
     abilities::MarciSpecialDelivery SpecialDelivery() const noexcept { return GetAbility<abilities::MarciSpecialDelivery>(); }
     abilities::MarciUnleash Unleash() const noexcept { return GetAbility<abilities::MarciUnleash>(); }
 };
+static_assert(sizeof(Marci) == sizeof(CHero) && __is_trivially_copyable(Marci), "Marci must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -23,5 +23,6 @@ public:
     abilities::MagnusMagneticHorn MagnusMagneticHorn() const noexcept { return GetAbility<abilities::MagnusMagneticHorn>(); }
     abilities::MagnusStrengthOfJoelrak MagnusStrengthOfJoelrak() const noexcept { return GetAbility<abilities::MagnusStrengthOfJoelrak>(); }
 };
+static_assert(sizeof(Magnataur) == sizeof(CHero) && __is_trivially_copyable(Magnataur), "Magnataur must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -20,5 +20,6 @@ public:
     abilities::LinaLightStrikeArray LightStrikeArray() const noexcept { return GetAbility<abilities::LinaLightStrikeArray>(); }
     abilities::LinaSlowBurn SlowBurn() const noexcept { return GetAbility<abilities::LinaSlowBurn>(); }
 };
+static_assert(sizeof(Lina) == sizeof(CHero) && __is_trivially_copyable(Lina), "Lina must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -20,5 +20,6 @@ public:
     abilities::SniperShrapnel Shrapnel() const noexcept { return GetAbility<abilities::SniperShrapnel>(); }
     abilities::SniperTakeAim TakeAim() const noexcept { return GetAbility<abilities::SniperTakeAim>(); }
 };
+static_assert(sizeof(Sniper) == sizeof(CHero) && __is_trivially_copyable(Sniper), "Sniper must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

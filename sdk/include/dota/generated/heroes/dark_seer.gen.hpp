@@ -24,5 +24,6 @@ public:
     abilities::DarkSeerVacuum Vacuum() const noexcept { return GetAbility<abilities::DarkSeerVacuum>(); }
     abilities::DarkSeerWallOfReplica WallOfReplica() const noexcept { return GetAbility<abilities::DarkSeerWallOfReplica>(); }
 };
+static_assert(sizeof(DarkSeer) == sizeof(CHero) && __is_trivially_copyable(DarkSeer), "DarkSeer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

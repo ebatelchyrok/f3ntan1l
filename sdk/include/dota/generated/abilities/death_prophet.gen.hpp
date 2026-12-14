@@ -42,6 +42,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DeathProphetCarrionSwarm) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(DeathProphetCarrionSwarm), "DeathProphetCarrionSwarm must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class DeathProphetExorcism : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DeathProphetExorcism;
@@ -74,6 +75,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DeathProphetExorcism) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DeathProphetExorcism), "DeathProphetExorcism must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DeathProphetInnateHealingMastery : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DeathProphetInnateHealingMastery;
@@ -95,6 +97,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DeathProphetInnateHealingMastery) == sizeof(CAbilityBase) && __is_trivially_copyable(DeathProphetInnateHealingMastery), "DeathProphetInnateHealingMastery must stay a CAbilityBase-sized trivially copyable wrapper");
 class DeathProphetSilence : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DeathProphetSilence;
@@ -121,6 +124,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DeathProphetSilence) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DeathProphetSilence), "DeathProphetSilence must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DeathProphetSpiritCollector : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DeathProphetSpiritCollector;
@@ -141,6 +145,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DeathProphetSpiritCollector) == sizeof(CAbilityBase) && __is_trivially_copyable(DeathProphetSpiritCollector), "DeathProphetSpiritCollector must stay a CAbilityBase-sized trivially copyable wrapper");
 class DeathProphetSpiritSiphon : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DeathProphetSpiritSiphon;
@@ -173,6 +178,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DeathProphetSpiritSiphon) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DeathProphetSpiritSiphon), "DeathProphetSpiritSiphon must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DeathProphetWitchcraft : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DeathProphetWitchcraft;
@@ -204,5 +210,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DeathProphetWitchcraft) == sizeof(CAbilityBase) && __is_trivially_copyable(DeathProphetWitchcraft), "DeathProphetWitchcraft must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -22,5 +22,6 @@ public:
     abilities::TreantNaturesGuise NaturesGuise() const noexcept { return GetAbility<abilities::TreantNaturesGuise>(); }
     abilities::TreantOvergrowth Overgrowth() const noexcept { return GetAbility<abilities::TreantOvergrowth>(); }
 };
+static_assert(sizeof(Treant) == sizeof(CHero) && __is_trivially_copyable(Treant), "Treant must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

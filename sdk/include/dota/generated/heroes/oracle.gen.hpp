@@ -23,5 +23,6 @@ public:
     abilities::OraclePurifyingFlames PurifyingFlames() const noexcept { return GetAbility<abilities::OraclePurifyingFlames>(); }
     abilities::OracleRainOfDestiny RainOfDestiny() const noexcept { return GetAbility<abilities::OracleRainOfDestiny>(); }
 };
+static_assert(sizeof(Oracle) == sizeof(CHero) && __is_trivially_copyable(Oracle), "Oracle must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

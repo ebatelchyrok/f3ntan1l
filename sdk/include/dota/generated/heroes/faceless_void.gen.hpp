@@ -23,5 +23,6 @@ public:
     abilities::FacelessVoidTimeWalkReverse TimeWalkReverse() const noexcept { return GetAbility<abilities::FacelessVoidTimeWalkReverse>(); }
     abilities::FacelessVoidTimeZone TimeZone() const noexcept { return GetAbility<abilities::FacelessVoidTimeZone>(); }
 };
+static_assert(sizeof(FacelessVoid) == sizeof(CHero) && __is_trivially_copyable(FacelessVoid), "FacelessVoid must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

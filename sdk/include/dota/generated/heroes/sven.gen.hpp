@@ -20,5 +20,6 @@ public:
     abilities::SvenWarcry Warcry() const noexcept { return GetAbility<abilities::SvenWarcry>(); }
     abilities::SvenWrathOfGod WrathOfGod() const noexcept { return GetAbility<abilities::SvenWrathOfGod>(); }
 };
+static_assert(sizeof(Sven) == sizeof(CHero) && __is_trivially_copyable(Sven), "Sven must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

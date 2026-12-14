@@ -23,5 +23,6 @@ public:
     abilities::CentaurStampede Stampede() const noexcept { return GetAbility<abilities::CentaurStampede>(); }
     abilities::CentaurWorkHorse WorkHorse() const noexcept { return GetAbility<abilities::CentaurWorkHorse>(); }
 };
+static_assert(sizeof(Centaur) == sizeof(CHero) && __is_trivially_copyable(Centaur), "Centaur must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -19,5 +19,6 @@ public:
     abilities::EarthSpiritPetrify Petrify() const noexcept { return GetAbility<abilities::EarthSpiritPetrify>(); }
     abilities::EarthSpiritRollingBoulder RollingBoulder() const noexcept { return GetAbility<abilities::EarthSpiritRollingBoulder>(); }
 };
+static_assert(sizeof(EarthSpirit) == sizeof(CHero) && __is_trivially_copyable(EarthSpirit), "EarthSpirit must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

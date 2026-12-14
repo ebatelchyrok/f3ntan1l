@@ -35,6 +35,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurDoubleEdge) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(CentaurDoubleEdge), "CentaurDoubleEdge must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class CentaurHoofStomp : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurHoofStomp;
@@ -58,6 +59,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurHoofStomp) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CentaurHoofStomp), "CentaurHoofStomp must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CentaurHorsepower : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurHorsepower;
@@ -80,6 +82,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurHorsepower) == sizeof(CAbilityBase) && __is_trivially_copyable(CentaurHorsepower), "CentaurHorsepower must stay a CAbilityBase-sized trivially copyable wrapper");
 class CentaurMount : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurMount;
@@ -106,6 +109,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurMount) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(CentaurMount), "CentaurMount must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class CentaurOverrun : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurOverrun;
@@ -128,6 +132,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurOverrun) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CentaurOverrun), "CentaurOverrun must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CentaurRawhide : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurRawhide;
@@ -151,6 +156,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurRawhide) == sizeof(CAbilityBase) && __is_trivially_copyable(CentaurRawhide), "CentaurRawhide must stay a CAbilityBase-sized trivially copyable wrapper");
 class CentaurReturn : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurReturn;
@@ -175,6 +181,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurReturn) == sizeof(CAbilityBase) && __is_trivially_copyable(CentaurReturn), "CentaurReturn must stay a CAbilityBase-sized trivially copyable wrapper");
 class CentaurStampede : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurStampede;
@@ -208,6 +215,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurStampede) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CentaurStampede), "CentaurStampede must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CentaurWorkHorse : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CentaurWorkHorse;
@@ -235,5 +243,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CentaurWorkHorse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CentaurWorkHorse), "CentaurWorkHorse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

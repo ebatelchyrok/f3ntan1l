@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RazorDynamo) == sizeof(CAbilityBase) && __is_trivially_copyable(RazorDynamo), "RazorDynamo must stay a CAbilityBase-sized trivially copyable wrapper");
 class RazorEyeOfTheStorm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RazorEyeOfTheStorm;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RazorEyeOfTheStorm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RazorEyeOfTheStorm), "RazorEyeOfTheStorm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RazorPlasmaField : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RazorPlasmaField;
@@ -84,6 +86,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RazorPlasmaField) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RazorPlasmaField), "RazorPlasmaField must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RazorStaticLink : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RazorStaticLink;
@@ -118,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RazorStaticLink) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RazorStaticLink), "RazorStaticLink must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RazorStormSurge : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RazorStormSurge;
@@ -148,6 +152,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::HitTargetsInsideEyeOfTheStorm, lvl); }
 };
+static_assert(sizeof(RazorStormSurge) == sizeof(CAbilityBase) && __is_trivially_copyable(RazorStormSurge), "RazorStormSurge must stay a CAbilityBase-sized trivially copyable wrapper");
 class RazorUnstableCurrent : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RazorUnstableCurrent;
@@ -169,5 +174,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RazorUnstableCurrent) == sizeof(CAbilityBase) && __is_trivially_copyable(RazorUnstableCurrent), "RazorUnstableCurrent must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -24,5 +24,6 @@ public:
     abilities::CrystalMaidenFrostbite Frostbite() const noexcept { return GetAbility<abilities::CrystalMaidenFrostbite>(); }
     abilities::CrystalMaidenLetItGo LetItGo() const noexcept { return GetAbility<abilities::CrystalMaidenLetItGo>(); }
 };
+static_assert(sizeof(CrystalMaiden) == sizeof(CHero) && __is_trivially_copyable(CrystalMaiden), "CrystalMaiden must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

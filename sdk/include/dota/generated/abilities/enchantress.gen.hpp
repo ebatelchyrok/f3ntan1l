@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::AttackTargets, lvl); }
 };
+static_assert(sizeof(EnchantressBunnyHop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(EnchantressBunnyHop), "EnchantressBunnyHop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class EnchantressEnchant : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnchantressEnchant;
@@ -66,6 +67,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantressEnchant) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(EnchantressEnchant), "EnchantressEnchant must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class EnchantressForestFreebie : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::EnchantressForestFreebie;
@@ -86,6 +88,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantressForestFreebie) == sizeof(CAbilityBase) && __is_trivially_copyable(EnchantressForestFreebie), "EnchantressForestFreebie must stay a CAbilityBase-sized trivially copyable wrapper");
 class EnchantressImpetus : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnchantressImpetus;
@@ -110,6 +113,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantressImpetus) == sizeof(CAutoCastAbility) && __is_trivially_copyable(EnchantressImpetus), "EnchantressImpetus must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class EnchantressLittleFriends : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnchantressLittleFriends;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantressLittleFriends) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(EnchantressLittleFriends), "EnchantressLittleFriends must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class EnchantressNaturesAttendants : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnchantressNaturesAttendants;
@@ -169,6 +174,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantressNaturesAttendants) == sizeof(CNoTargetAbility) && __is_trivially_copyable(EnchantressNaturesAttendants), "EnchantressNaturesAttendants must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class EnchantressUntouchable : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::EnchantressUntouchable;
@@ -191,5 +197,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantressUntouchable) == sizeof(CAbilityBase) && __is_trivially_copyable(EnchantressUntouchable), "EnchantressUntouchable must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

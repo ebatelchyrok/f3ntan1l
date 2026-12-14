@@ -26,5 +26,6 @@ public:
     abilities::MorphlingReplicate Replicate() const noexcept { return GetAbility<abilities::MorphlingReplicate>(); }
     abilities::MorphlingWaveform Waveform() const noexcept { return GetAbility<abilities::MorphlingWaveform>(); }
 };
+static_assert(sizeof(Morphling) == sizeof(CHero) && __is_trivially_copyable(Morphling), "Morphling must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

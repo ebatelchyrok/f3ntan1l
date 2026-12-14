@@ -22,5 +22,6 @@ public:
     abilities::OgreMagiSmash Smash() const noexcept { return GetAbility<abilities::OgreMagiSmash>(); }
     abilities::OgreMagiUnrefinedFireblast UnrefinedFireblast() const noexcept { return GetAbility<abilities::OgreMagiUnrefinedFireblast>(); }
 };
+static_assert(sizeof(OgreMagi) == sizeof(CHero) && __is_trivially_copyable(OgreMagi), "OgreMagi must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

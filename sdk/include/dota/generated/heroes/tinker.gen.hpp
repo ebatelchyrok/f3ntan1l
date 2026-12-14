@@ -37,6 +37,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerLaser) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TinkerLaser), "TinkerLaser must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 class TinkerMarch : public CTargetedPointAbility {
 public:
@@ -69,6 +70,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerMarch) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TinkerMarch), "TinkerMarch must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 using TinkerMarchOfTheMachines = TinkerMarch;
 
 class TinkerRearm : public CNoTargetAbility {
@@ -93,6 +95,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerRearm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TinkerRearm), "TinkerRearm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 class TinkerKeenTeleport : public CTargetedPointOrUnitAbility {
 public:
@@ -128,6 +131,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerKeenTeleport) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(TinkerKeenTeleport), "TinkerKeenTeleport must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities
 
@@ -151,5 +155,6 @@ public:
     abilities::TinkerShrinkRay ShrinkRay() const noexcept { return GetAbility<abilities::TinkerShrinkRay>(); }
     abilities::TinkerWarpGrenade WarpGrenade() const noexcept { return GetAbility<abilities::TinkerWarpGrenade>(); }
 };
+static_assert(sizeof(Tinker) == sizeof(CHero) && __is_trivially_copyable(Tinker), "Tinker must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

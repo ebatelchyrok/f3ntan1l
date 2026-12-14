@@ -22,5 +22,6 @@ public:
     abilities::LargoSongFightSong SongFightSong() const noexcept { return GetAbility<abilities::LargoSongFightSong>(); }
     abilities::LargoSongGoodVibrations SongGoodVibrations() const noexcept { return GetAbility<abilities::LargoSongGoodVibrations>(); }
 };
+static_assert(sizeof(Largo) == sizeof(CHero) && __is_trivially_copyable(Largo), "Largo must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

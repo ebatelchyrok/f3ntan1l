@@ -21,5 +21,6 @@ public:
     abilities::AncientApparitionIceBlastRelease IceBlastRelease() const noexcept { return GetAbility<abilities::AncientApparitionIceBlastRelease>(); }
     abilities::AncientApparitionIceVortex IceVortex() const noexcept { return GetAbility<abilities::AncientApparitionIceVortex>(); }
 };
+static_assert(sizeof(AncientApparition) == sizeof(CHero) && __is_trivially_copyable(AncientApparition), "AncientApparition must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

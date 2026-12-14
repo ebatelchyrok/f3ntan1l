@@ -38,5 +38,6 @@ public:
     abilities::RubickTelekinesisLand TelekinesisLand() const noexcept { return GetAbility<abilities::RubickTelekinesisLand>(); }
     abilities::RubickTelekinesisLandSelf TelekinesisLandSelf() const noexcept { return GetAbility<abilities::RubickTelekinesisLandSelf>(); }
 };
+static_assert(sizeof(Rubick) == sizeof(CHero) && __is_trivially_copyable(Rubick), "Rubick must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

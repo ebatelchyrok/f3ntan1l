@@ -39,6 +39,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomAssassinBlur) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PhantomAssassinBlur), "PhantomAssassinBlur must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PhantomAssassinCoupDeGrace : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomAssassinCoupDeGrace;
@@ -67,6 +68,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomAssassinCoupDeGrace) == sizeof(CAbilityBase) && __is_trivially_copyable(PhantomAssassinCoupDeGrace), "PhantomAssassinCoupDeGrace must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhantomAssassinFanOfKnives : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomAssassinFanOfKnives;
@@ -95,6 +97,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomAssassinFanOfKnives) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PhantomAssassinFanOfKnives), "PhantomAssassinFanOfKnives must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PhantomAssassinImmaterial : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomAssassinImmaterial;
@@ -116,6 +119,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomAssassinImmaterial) == sizeof(CAbilityBase) && __is_trivially_copyable(PhantomAssassinImmaterial), "PhantomAssassinImmaterial must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhantomAssassinPhantomStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomAssassinPhantomStrike;
@@ -141,6 +145,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CreepLifestealPenalty, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomAssassinPhantomStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(PhantomAssassinPhantomStrike), "PhantomAssassinPhantomStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class PhantomAssassinStiflingDagger : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomAssassinStiflingDagger;
@@ -172,5 +177,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomAssassinStiflingDagger) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(PhantomAssassinStiflingDagger), "PhantomAssassinStiflingDagger must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

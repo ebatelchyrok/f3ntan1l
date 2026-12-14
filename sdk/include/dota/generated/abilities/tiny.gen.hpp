@@ -35,6 +35,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyAvalanche) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TinyAvalanche), "TinyAvalanche must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TinyCraggyExterior : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TinyCraggyExterior;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyCraggyExterior) == sizeof(CAbilityBase) && __is_trivially_copyable(TinyCraggyExterior), "TinyCraggyExterior must stay a CAbilityBase-sized trivially copyable wrapper");
 class TinyGrow : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TinyGrow;
@@ -91,6 +93,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyGrow) == sizeof(CAbilityBase) && __is_trivially_copyable(TinyGrow), "TinyGrow must stay a CAbilityBase-sized trivially copyable wrapper");
 class TinyInsurmountable : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TinyInsurmountable;
@@ -113,6 +116,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyInsurmountable) == sizeof(CAbilityBase) && __is_trivially_copyable(TinyInsurmountable), "TinyInsurmountable must stay a CAbilityBase-sized trivially copyable wrapper");
 class TinyRocksteady : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TinyRocksteady;
@@ -135,6 +139,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyRocksteady) == sizeof(CAbilityBase) && __is_trivially_copyable(TinyRocksteady), "TinyRocksteady must stay a CAbilityBase-sized trivially copyable wrapper");
 class TinyToss : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TinyToss;
@@ -162,6 +167,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyToss) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TinyToss), "TinyToss must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TinyTossTree : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TinyTossTree;
@@ -188,6 +194,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyTossTree) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(TinyTossTree), "TinyTossTree must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class TinyTreeChannel : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TinyTreeChannel;
@@ -213,6 +220,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyTreeChannel) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TinyTreeChannel), "TinyTreeChannel must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TinyTreeGrab : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TinyTreeGrab;
@@ -243,5 +251,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinyTreeGrab) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TinyTreeGrab), "TinyTreeGrab must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

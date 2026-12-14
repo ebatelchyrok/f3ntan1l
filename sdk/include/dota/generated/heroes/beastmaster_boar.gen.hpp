@@ -15,5 +15,6 @@ public:
     using Base::Base;
     abilities::BeastmasterBoarPoison Poison() const noexcept { return GetAbility<abilities::BeastmasterBoarPoison>(); }
 };
+static_assert(sizeof(BeastmasterBoar) == sizeof(CHero) && __is_trivially_copyable(BeastmasterBoar), "BeastmasterBoar must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

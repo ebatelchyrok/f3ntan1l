@@ -27,5 +27,6 @@ public:
     abilities::TinyTreeChannel TreeChannel() const noexcept { return GetAbility<abilities::TinyTreeChannel>(); }
     abilities::TinyTreeGrab TreeGrab() const noexcept { return GetAbility<abilities::TinyTreeGrab>(); }
 };
+static_assert(sizeof(Tiny) == sizeof(CHero) && __is_trivially_copyable(Tiny), "Tiny must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

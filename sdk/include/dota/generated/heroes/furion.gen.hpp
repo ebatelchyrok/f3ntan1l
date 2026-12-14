@@ -24,5 +24,6 @@ public:
     abilities::FurionTeleportation Teleportation() const noexcept { return GetAbility<abilities::FurionTeleportation>(); }
     abilities::FurionWrathOfNature WrathOfNature() const noexcept { return GetAbility<abilities::FurionWrathOfNature>(); }
 };
+static_assert(sizeof(Furion) == sizeof(CHero) && __is_trivially_copyable(Furion), "Furion must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

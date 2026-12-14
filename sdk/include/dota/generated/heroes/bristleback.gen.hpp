@@ -19,5 +19,6 @@ public:
     abilities::BristlebackViscousNasalGoo ViscousNasalGoo() const noexcept { return GetAbility<abilities::BristlebackViscousNasalGoo>(); }
     abilities::BristlebackWarpath Warpath() const noexcept { return GetAbility<abilities::BristlebackWarpath>(); }
 };
+static_assert(sizeof(Bristleback) == sizeof(CHero) && __is_trivially_copyable(Bristleback), "Bristleback must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

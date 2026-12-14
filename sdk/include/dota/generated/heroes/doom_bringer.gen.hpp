@@ -22,5 +22,6 @@ public:
     abilities::DoomBringerLvlPain LvlPain() const noexcept { return GetAbility<abilities::DoomBringerLvlPain>(); }
     abilities::DoomBringerScorchedEarth ScorchedEarth() const noexcept { return GetAbility<abilities::DoomBringerScorchedEarth>(); }
 };
+static_assert(sizeof(DoomBringer) == sizeof(CHero) && __is_trivially_copyable(DoomBringer), "DoomBringer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -26,5 +26,6 @@ public:
     abilities::PhoenixSunRayToggleMove SunRayToggleMove() const noexcept { return GetAbility<abilities::PhoenixSunRayToggleMove>(); }
     abilities::PhoenixSupernova Supernova() const noexcept { return GetAbility<abilities::PhoenixSupernova>(); }
 };
+static_assert(sizeof(Phoenix) == sizeof(CHero) && __is_trivially_copyable(Phoenix), "Phoenix must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerAggrandize) == sizeof(CAbilityBase) && __is_trivially_copyable(DarkSeerAggrandize), "DarkSeerAggrandize must stay a CAbilityBase-sized trivially copyable wrapper");
 class DarkSeerHeartOfBattle : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerHeartOfBattle;
@@ -51,6 +52,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerHeartOfBattle) == sizeof(CAbilityBase) && __is_trivially_copyable(DarkSeerHeartOfBattle), "DarkSeerHeartOfBattle must stay a CAbilityBase-sized trivially copyable wrapper");
 class DarkSeerIonShell : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerIonShell;
@@ -78,6 +80,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerIonShell) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DarkSeerIonShell), "DarkSeerIonShell must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DarkSeerMentalFortitude : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerMentalFortitude;
@@ -99,6 +102,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerMentalFortitude) == sizeof(CAbilityBase) && __is_trivially_copyable(DarkSeerMentalFortitude), "DarkSeerMentalFortitude must stay a CAbilityBase-sized trivially copyable wrapper");
 class DarkSeerNormalPunch : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerNormalPunch;
@@ -127,6 +131,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerNormalPunch) == sizeof(CAbilityBase) && __is_trivially_copyable(DarkSeerNormalPunch), "DarkSeerNormalPunch must stay a CAbilityBase-sized trivially copyable wrapper");
 class DarkSeerQuickWit : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerQuickWit;
@@ -149,6 +154,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerQuickWit) == sizeof(CAbilityBase) && __is_trivially_copyable(DarkSeerQuickWit), "DarkSeerQuickWit must stay a CAbilityBase-sized trivially copyable wrapper");
 class DarkSeerSurge : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerSurge;
@@ -181,6 +187,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerSurge) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DarkSeerSurge), "DarkSeerSurge must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DarkSeerVacuum : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerVacuum;
@@ -209,6 +216,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerVacuum) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DarkSeerVacuum), "DarkSeerVacuum must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DarkSeerWallOfReplica : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkSeerWallOfReplica;
@@ -244,5 +252,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkSeerWallOfReplica) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(DarkSeerWallOfReplica), "DarkSeerWallOfReplica must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

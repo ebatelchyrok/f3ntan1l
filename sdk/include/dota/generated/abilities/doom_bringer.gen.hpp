@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerDevilsBargain) == sizeof(CAbilityBase) && __is_trivially_copyable(DoomBringerDevilsBargain), "DoomBringerDevilsBargain must stay a CAbilityBase-sized trivially copyable wrapper");
 class DoomBringerDevour : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DoomBringerDevour;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerDevour) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DoomBringerDevour), "DoomBringerDevour must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DoomBringerDoom : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DoomBringerDoom;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerDoom) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DoomBringerDoom), "DoomBringerDoom must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DoomBringerEmpty1 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DoomBringerEmpty1;
@@ -112,6 +115,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerEmpty1) == sizeof(CAbilityBase) && __is_trivially_copyable(DoomBringerEmpty1), "DoomBringerEmpty1 must stay a CAbilityBase-sized trivially copyable wrapper");
 class DoomBringerEmpty2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DoomBringerEmpty2;
@@ -132,6 +136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerEmpty2) == sizeof(CAbilityBase) && __is_trivially_copyable(DoomBringerEmpty2), "DoomBringerEmpty2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class DoomBringerInfernalBlade : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DoomBringerInfernalBlade;
@@ -156,6 +161,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerInfernalBlade) == sizeof(CAutoCastAbility) && __is_trivially_copyable(DoomBringerInfernalBlade), "DoomBringerInfernalBlade must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class DoomBringerLvlPain : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DoomBringerLvlPain;
@@ -181,6 +187,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerLvlPain) == sizeof(CAbilityBase) && __is_trivially_copyable(DoomBringerLvlPain), "DoomBringerLvlPain must stay a CAbilityBase-sized trivially copyable wrapper");
 class DoomBringerScorchedEarth : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DoomBringerScorchedEarth;
@@ -211,5 +218,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DoomBringerScorchedEarth) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DoomBringerScorchedEarth), "DoomBringerScorchedEarth must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

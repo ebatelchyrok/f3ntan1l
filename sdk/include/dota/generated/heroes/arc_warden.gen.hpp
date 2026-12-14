@@ -36,6 +36,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ArcWardenFlux) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ArcWardenFlux), "ArcWardenFlux must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 class ArcWardenMagneticField : public CTargetedPointAbility {
 public:
@@ -68,6 +69,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ArcWardenMagneticField) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ArcWardenMagneticField), "ArcWardenMagneticField must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 class ArcWardenSparkWraith : public CTargetedPointAbility {
 public:
@@ -103,6 +105,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::MaximumTargets, lvl); }
 };
+static_assert(sizeof(ArcWardenSparkWraith) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ArcWardenSparkWraith), "ArcWardenSparkWraith must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 class ArcWardenTempestDouble : public CTargetedPointAbility {
 public:
@@ -135,6 +138,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ArcWardenTempestDouble) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ArcWardenTempestDouble), "ArcWardenTempestDouble must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities
 
@@ -163,5 +167,6 @@ public:
     abilities::ArcWardenScepter Scepter() const noexcept { return GetAbility<abilities::ArcWardenScepter>(); }
     abilities::ArcWardenTempestRecall TempestRecall() const noexcept { return GetAbility<abilities::ArcWardenTempestRecall>(); }
 };
+static_assert(sizeof(ArcWarden) == sizeof(CHero) && __is_trivially_copyable(ArcWarden), "ArcWarden must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

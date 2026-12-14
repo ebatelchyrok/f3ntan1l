@@ -34,6 +34,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinBurrow) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NyxAssassinBurrow), "NyxAssassinBurrow must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NyxAssassinImpale : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinImpale;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinImpale) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(NyxAssassinImpale), "NyxAssassinImpale must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class NyxAssassinInnateManaBurn : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinInnateManaBurn;
@@ -81,6 +83,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinInnateManaBurn) == sizeof(CAbilityBase) && __is_trivially_copyable(NyxAssassinInnateManaBurn), "NyxAssassinInnateManaBurn must stay a CAbilityBase-sized trivially copyable wrapper");
 class NyxAssassinJolt : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinJolt;
@@ -108,6 +111,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinJolt) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NyxAssassinJolt), "NyxAssassinJolt must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class NyxAssassinManaBurn : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinManaBurn;
@@ -132,6 +136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinManaBurn) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NyxAssassinManaBurn), "NyxAssassinManaBurn must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class NyxAssassinNyxthSense : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinNyxthSense;
@@ -153,6 +158,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinNyxthSense) == sizeof(CAbilityBase) && __is_trivially_copyable(NyxAssassinNyxthSense), "NyxAssassinNyxthSense must stay a CAbilityBase-sized trivially copyable wrapper");
 class NyxAssassinSpikedCarapace : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinSpikedCarapace;
@@ -175,6 +181,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinSpikedCarapace) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NyxAssassinSpikedCarapace), "NyxAssassinSpikedCarapace must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NyxAssassinUnburrow : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinUnburrow;
@@ -195,6 +202,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinUnburrow) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NyxAssassinUnburrow), "NyxAssassinUnburrow must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NyxAssassinVendetta : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinVendetta;
@@ -229,5 +237,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinVendetta) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NyxAssassinVendetta), "NyxAssassinVendetta must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WindrunnerEasyBreezy) == sizeof(CAbilityBase) && __is_trivially_copyable(WindrunnerEasyBreezy), "WindrunnerEasyBreezy must stay a CAbilityBase-sized trivially copyable wrapper");
 class WindrunnerFocusfire : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WindrunnerFocusfire;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WindrunnerFocusfire) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WindrunnerFocusfire), "WindrunnerFocusfire must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class WindrunnerFocusfireCancel : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WindrunnerFocusfireCancel;
@@ -81,6 +83,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WindrunnerFocusfireCancel) == sizeof(CToggleAbility) && __is_trivially_copyable(WindrunnerFocusfireCancel), "WindrunnerFocusfireCancel must stay a CToggleAbility-sized trivially copyable wrapper");
 class WindrunnerGaleForce : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WindrunnerGaleForce;
@@ -108,6 +111,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WindrunnerGaleForce) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(WindrunnerGaleForce), "WindrunnerGaleForce must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class WindrunnerPowershot : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WindrunnerPowershot;
@@ -146,6 +150,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WindrunnerPowershot) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(WindrunnerPowershot), "WindrunnerPowershot must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class WindrunnerShackleshot : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WindrunnerShackleshot;
@@ -180,6 +185,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WindrunnerShackleshot) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WindrunnerShackleshot), "WindrunnerShackleshot must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class WindrunnerWindrun : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WindrunnerWindrun;
@@ -206,5 +212,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WindrunnerWindrun) == sizeof(CNoTargetAbility) && __is_trivially_copyable(WindrunnerWindrun), "WindrunnerWindrun must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

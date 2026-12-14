@@ -20,5 +20,6 @@ public:
     abilities::JakiroLiquidIce LiquidIce() const noexcept { return GetAbility<abilities::JakiroLiquidIce>(); }
     abilities::JakiroMacropyre Macropyre() const noexcept { return GetAbility<abilities::JakiroMacropyre>(); }
 };
+static_assert(sizeof(Jakiro) == sizeof(CHero) && __is_trivially_copyable(Jakiro), "Jakiro must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

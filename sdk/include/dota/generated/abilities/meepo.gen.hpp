@@ -45,6 +45,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoDividedWeStand) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoDividedWeStand), "MeepoDividedWeStand must stay a CAbilityBase-sized trivially copyable wrapper");
 class MeepoEarthbind : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoEarthbind;
@@ -72,6 +73,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoEarthbind) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MeepoEarthbind), "MeepoEarthbind must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MeepoGeostrike : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoGeostrike;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoGeostrike) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoGeostrike), "MeepoGeostrike must stay a CAbilityBase-sized trivially copyable wrapper");
 class MeepoMegameepo : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoMegameepo;
@@ -123,6 +126,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoMegameepo) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MeepoMegameepo), "MeepoMegameepo must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MeepoMegameepoFling : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoMegameepoFling;
@@ -148,6 +152,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoMegameepoFling) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MeepoMegameepoFling), "MeepoMegameepoFling must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MeepoPackRat : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoPackRat;
@@ -170,6 +175,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoPackRat) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoPackRat), "MeepoPackRat must stay a CAbilityBase-sized trivially copyable wrapper");
 class MeepoPetrify : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoPetrify;
@@ -193,6 +199,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoPetrify) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MeepoPetrify), "MeepoPetrify must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MeepoPoof : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoPoof;
@@ -217,6 +224,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoPoof) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(MeepoPoof), "MeepoPoof must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class MeepoRansack : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoRansack;
@@ -238,6 +246,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoRansack) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoRansack), "MeepoRansack must stay a CAbilityBase-sized trivially copyable wrapper");
 class MeepoStickyFingers : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoStickyFingers;
@@ -259,5 +268,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoStickyFingers) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoStickyFingers), "MeepoStickyFingers must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

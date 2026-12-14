@@ -20,5 +20,6 @@ public:
     abilities::LegionCommanderOverwhelmingOdds OverwhelmingOdds() const noexcept { return GetAbility<abilities::LegionCommanderOverwhelmingOdds>(); }
     abilities::LegionCommanderPressTheAttack PressTheAttack() const noexcept { return GetAbility<abilities::LegionCommanderPressTheAttack>(); }
 };
+static_assert(sizeof(LegionCommander) == sizeof(CHero) && __is_trivially_copyable(LegionCommander), "LegionCommander must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

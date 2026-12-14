@@ -22,5 +22,6 @@ public:
     abilities::NevermoreShadowraze2 Shadowraze2() const noexcept { return GetAbility<abilities::NevermoreShadowraze2>(); }
     abilities::NevermoreShadowraze3 Shadowraze3() const noexcept { return GetAbility<abilities::NevermoreShadowraze3>(); }
 };
+static_assert(sizeof(Nevermore) == sizeof(CHero) && __is_trivially_copyable(Nevermore), "Nevermore must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

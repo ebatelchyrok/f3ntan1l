@@ -20,5 +20,6 @@ public:
     abilities::DarkWillowShadowRealm ShadowRealm() const noexcept { return GetAbility<abilities::DarkWillowShadowRealm>(); }
     abilities::DarkWillowTerrorize Terrorize() const noexcept { return GetAbility<abilities::DarkWillowTerrorize>(); }
 };
+static_assert(sizeof(DarkWillow) == sizeof(CHero) && __is_trivially_copyable(DarkWillow), "DarkWillow must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

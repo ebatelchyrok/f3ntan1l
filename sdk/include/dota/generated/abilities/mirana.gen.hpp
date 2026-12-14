@@ -44,6 +44,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaArrow) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MiranaArrow), "MiranaArrow must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MiranaInvis : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaInvis;
@@ -71,6 +72,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaInvis) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MiranaInvis), "MiranaInvis must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MiranaLeap : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaLeap;
@@ -98,6 +100,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaLeap) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MiranaLeap), "MiranaLeap must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MiranaSelemenesFaithful : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaSelemenesFaithful;
@@ -119,6 +122,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaSelemenesFaithful) == sizeof(CAbilityBase) && __is_trivially_copyable(MiranaSelemenesFaithful), "MiranaSelemenesFaithful must stay a CAbilityBase-sized trivially copyable wrapper");
 class MiranaSolarFlare : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaSolarFlare;
@@ -150,6 +154,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaSolarFlare) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MiranaSolarFlare), "MiranaSolarFlare must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MiranaStarfall : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaStarfall;
@@ -179,5 +184,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::SecondaryTargets, lvl); }
 };
+static_assert(sizeof(MiranaStarfall) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MiranaStarfall), "MiranaStarfall must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

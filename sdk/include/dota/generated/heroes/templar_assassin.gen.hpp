@@ -21,5 +21,6 @@ public:
     abilities::TemplarAssassinTrap Trap() const noexcept { return GetAbility<abilities::TemplarAssassinTrap>(); }
     abilities::TemplarAssassinTrapTeleport TrapTeleport() const noexcept { return GetAbility<abilities::TemplarAssassinTrapTeleport>(); }
 };
+static_assert(sizeof(TemplarAssassin) == sizeof(CHero) && __is_trivially_copyable(TemplarAssassin), "TemplarAssassin must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

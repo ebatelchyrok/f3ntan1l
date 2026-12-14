@@ -19,5 +19,6 @@ public:
     abilities::WeaverTheSwarm TheSwarm() const noexcept { return GetAbility<abilities::WeaverTheSwarm>(); }
     abilities::WeaverTimeLapse TimeLapse() const noexcept { return GetAbility<abilities::WeaverTimeLapse>(); }
 };
+static_assert(sizeof(Weaver) == sizeof(CHero) && __is_trivially_copyable(Weaver), "Weaver must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

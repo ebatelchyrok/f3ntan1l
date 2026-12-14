@@ -23,5 +23,6 @@ public:
     abilities::OmniknightPurification Purification() const noexcept { return GetAbility<abilities::OmniknightPurification>(); }
     abilities::OmniknightRepel Repel() const noexcept { return GetAbility<abilities::OmniknightRepel>(); }
 };
+static_assert(sizeof(Omniknight) == sizeof(CHero) && __is_trivially_copyable(Omniknight), "Omniknight must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

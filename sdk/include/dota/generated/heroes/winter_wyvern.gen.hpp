@@ -22,5 +22,6 @@ public:
     abilities::WinterWyvernSplinterBlast SplinterBlast() const noexcept { return GetAbility<abilities::WinterWyvernSplinterBlast>(); }
     abilities::WinterWyvernWintersCurse WintersCurse() const noexcept { return GetAbility<abilities::WinterWyvernWintersCurse>(); }
 };
+static_assert(sizeof(WinterWyvern) == sizeof(CHero) && __is_trivially_copyable(WinterWyvern), "WinterWyvern must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

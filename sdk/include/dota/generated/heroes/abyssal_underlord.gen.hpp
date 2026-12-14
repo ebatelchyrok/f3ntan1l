@@ -23,5 +23,6 @@ public:
     abilities::AbyssalUnderlordPitOfMalice PitOfMalice() const noexcept { return GetAbility<abilities::AbyssalUnderlordPitOfMalice>(); }
     abilities::AbyssalUnderlordRaidBoss RaidBoss() const noexcept { return GetAbility<abilities::AbyssalUnderlordRaidBoss>(); }
 };
+static_assert(sizeof(AbyssalUnderlord) == sizeof(CHero) && __is_trivially_copyable(AbyssalUnderlord), "AbyssalUnderlord must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

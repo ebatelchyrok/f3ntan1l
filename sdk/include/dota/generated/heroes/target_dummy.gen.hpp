@@ -13,5 +13,6 @@ public:
     using Base = HeroOf<TargetDummy, HeroId::TargetDummy>;
     using Base::Base;
 };
+static_assert(sizeof(TargetDummy) == sizeof(CHero) && __is_trivially_copyable(TargetDummy), "TargetDummy must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

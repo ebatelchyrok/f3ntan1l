@@ -22,5 +22,6 @@ public:
     abilities::SkeletonKingVampiricAura VampiricAura() const noexcept { return GetAbility<abilities::SkeletonKingVampiricAura>(); }
     abilities::SkeletonKingVampiricSpirit VampiricSpirit() const noexcept { return GetAbility<abilities::SkeletonKingVampiricSpirit>(); }
 };
+static_assert(sizeof(SkeletonKing) == sizeof(CHero) && __is_trivially_copyable(SkeletonKing), "SkeletonKing must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

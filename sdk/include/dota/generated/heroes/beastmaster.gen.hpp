@@ -24,5 +24,6 @@ public:
     abilities::BeastmasterRugged Rugged() const noexcept { return GetAbility<abilities::BeastmasterRugged>(); }
     abilities::BeastmasterWildAxes WildAxes() const noexcept { return GetAbility<abilities::BeastmasterWildAxes>(); }
 };
+static_assert(sizeof(Beastmaster) == sizeof(CHero) && __is_trivially_copyable(Beastmaster), "Beastmaster must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

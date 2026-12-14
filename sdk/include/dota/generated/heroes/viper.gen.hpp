@@ -22,5 +22,6 @@ public:
     abilities::ViperPredator Predator() const noexcept { return GetAbility<abilities::ViperPredator>(); }
     abilities::ViperViperStrike ViperStrike() const noexcept { return GetAbility<abilities::ViperViperStrike>(); }
 };
+static_assert(sizeof(Viper) == sizeof(CHero) && __is_trivially_copyable(Viper), "Viper must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

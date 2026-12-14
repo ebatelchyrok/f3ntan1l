@@ -21,5 +21,6 @@ public:
     abilities::VengefulspiritSoulStrike SoulStrike() const noexcept { return GetAbility<abilities::VengefulspiritSoulStrike>(); }
     abilities::VengefulspiritWaveOfTerror WaveOfTerror() const noexcept { return GetAbility<abilities::VengefulspiritWaveOfTerror>(); }
 };
+static_assert(sizeof(Vengefulspirit) == sizeof(CHero) && __is_trivially_copyable(Vengefulspirit), "Vengefulspirit must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PugnaDecrepify) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(PugnaDecrepify), "PugnaDecrepify must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class PugnaLifeDrain : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PugnaLifeDrain;
@@ -65,6 +66,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PugnaLifeDrain) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(PugnaLifeDrain), "PugnaLifeDrain must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class PugnaNetherBlast : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PugnaNetherBlast;
@@ -90,6 +92,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PugnaNetherBlast) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PugnaNetherBlast), "PugnaNetherBlast must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PugnaNetherWard : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PugnaNetherWard;
@@ -122,6 +125,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PugnaNetherWard) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PugnaNetherWard), "PugnaNetherWard must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PugnaOblivionSavant : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PugnaOblivionSavant;
@@ -148,5 +152,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PugnaOblivionSavant) == sizeof(CAbilityBase) && __is_trivially_copyable(PugnaOblivionSavant), "PugnaOblivionSavant must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

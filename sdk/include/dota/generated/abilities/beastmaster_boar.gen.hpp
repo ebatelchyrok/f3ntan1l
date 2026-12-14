@@ -30,5 +30,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterBoarPoison) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterBoarPoison), "BeastmasterBoarPoison must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

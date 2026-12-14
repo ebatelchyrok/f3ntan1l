@@ -22,5 +22,6 @@ public:
     abilities::BountyHunterWindWalk WindWalk() const noexcept { return GetAbility<abilities::BountyHunterWindWalk>(); }
     abilities::BountyHunterWindWalkAlly WindWalkAlly() const noexcept { return GetAbility<abilities::BountyHunterWindWalkAlly>(); }
 };
+static_assert(sizeof(BountyHunter) == sizeof(CHero) && __is_trivially_copyable(BountyHunter), "BountyHunter must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -21,5 +21,6 @@ public:
     abilities::QueenofpainSonicWave SonicWave() const noexcept { return GetAbility<abilities::QueenofpainSonicWave>(); }
     abilities::QueenofpainSuccubus Succubus() const noexcept { return GetAbility<abilities::QueenofpainSuccubus>(); }
 };
+static_assert(sizeof(Queenofpain) == sizeof(CHero) && __is_trivially_copyable(Queenofpain), "Queenofpain must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

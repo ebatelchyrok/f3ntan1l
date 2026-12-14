@@ -21,5 +21,6 @@ public:
     abilities::ObsidianDestroyerOminousDiscernment OminousDiscernment() const noexcept { return GetAbility<abilities::ObsidianDestroyerOminousDiscernment>(); }
     abilities::ObsidianDestroyerSanityEclipse SanityEclipse() const noexcept { return GetAbility<abilities::ObsidianDestroyerSanityEclipse>(); }
 };
+static_assert(sizeof(ObsidianDestroyer) == sizeof(CHero) && __is_trivially_copyable(ObsidianDestroyer), "ObsidianDestroyer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

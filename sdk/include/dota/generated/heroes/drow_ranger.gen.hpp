@@ -23,5 +23,6 @@ public:
     abilities::DrowRangerVantagePoint VantagePoint() const noexcept { return GetAbility<abilities::DrowRangerVantagePoint>(); }
     abilities::DrowRangerWaveOfSilence WaveOfSilence() const noexcept { return GetAbility<abilities::DrowRangerWaveOfSilence>(); }
 };
+static_assert(sizeof(DrowRanger) == sizeof(CHero) && __is_trivially_copyable(DrowRanger), "DrowRanger must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

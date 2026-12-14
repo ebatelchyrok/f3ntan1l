@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SilencerBrainDrain) == sizeof(CAbilityBase) && __is_trivially_copyable(SilencerBrainDrain), "SilencerBrainDrain must stay a CAbilityBase-sized trivially copyable wrapper");
 class SilencerCurseOfTheSilent : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SilencerCurseOfTheSilent;
@@ -62,6 +63,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SilencerCurseOfTheSilent) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SilencerCurseOfTheSilent), "SilencerCurseOfTheSilent must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SilencerGlaivesOfWisdom : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SilencerGlaivesOfWisdom;
@@ -91,6 +93,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SilencerGlaivesOfWisdom) == sizeof(CAutoCastAbility) && __is_trivially_copyable(SilencerGlaivesOfWisdom), "SilencerGlaivesOfWisdom must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class SilencerGlobalSilence : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SilencerGlobalSilence;
@@ -117,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SilencerGlobalSilence) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SilencerGlobalSilence), "SilencerGlobalSilence must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SilencerIrrepressible : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SilencerIrrepressible;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SilencerIrrepressible) == sizeof(CAbilityBase) && __is_trivially_copyable(SilencerIrrepressible), "SilencerIrrepressible must stay a CAbilityBase-sized trivially copyable wrapper");
 class SilencerLastWord : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SilencerLastWord;
@@ -164,5 +169,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SilencerLastWord) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SilencerLastWord), "SilencerLastWord must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

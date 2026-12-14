@@ -22,5 +22,6 @@ public:
     abilities::SlarkSaltwaterShiv SaltwaterShiv() const noexcept { return GetAbility<abilities::SlarkSaltwaterShiv>(); }
     abilities::SlarkShadowDance ShadowDance() const noexcept { return GetAbility<abilities::SlarkShadowDance>(); }
 };
+static_assert(sizeof(Slark) == sizeof(CHero) && __is_trivially_copyable(Slark), "Slark must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

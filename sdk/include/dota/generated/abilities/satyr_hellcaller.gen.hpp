@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SatyrHellcallerShockwave) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(SatyrHellcallerShockwave), "SatyrHellcallerShockwave must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class SatyrHellcallerUnholyAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SatyrHellcallerUnholyAura;
@@ -55,5 +56,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SatyrHellcallerUnholyAura) == sizeof(CAbilityBase) && __is_trivially_copyable(SatyrHellcallerUnholyAura), "SatyrHellcallerUnholyAura must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

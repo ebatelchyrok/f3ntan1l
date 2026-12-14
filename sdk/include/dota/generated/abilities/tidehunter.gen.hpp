@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::TargetsBuildings, lvl); }
 };
+static_assert(sizeof(TidehunterAnchorSmash) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TidehunterAnchorSmash), "TidehunterAnchorSmash must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TidehunterArmOfTheDeep : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TidehunterArmOfTheDeep;
@@ -57,6 +58,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TidehunterArmOfTheDeep) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TidehunterArmOfTheDeep), "TidehunterArmOfTheDeep must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TidehunterBlubber : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TidehunterBlubber;
@@ -80,6 +82,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TidehunterBlubber) == sizeof(CAbilityBase) && __is_trivially_copyable(TidehunterBlubber), "TidehunterBlubber must stay a CAbilityBase-sized trivially copyable wrapper");
 class TidehunterDeadInTheWater : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TidehunterDeadInTheWater;
@@ -106,6 +109,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TidehunterDeadInTheWater) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TidehunterDeadInTheWater), "TidehunterDeadInTheWater must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TidehunterGush : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TidehunterGush;
@@ -134,6 +138,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TidehunterGush) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TidehunterGush), "TidehunterGush must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TidehunterKrakenShell : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TidehunterKrakenShell;
@@ -164,6 +169,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TidehunterKrakenShell) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TidehunterKrakenShell), "TidehunterKrakenShell must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TidehunterKrillEater : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TidehunterKrillEater;
@@ -184,6 +190,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TidehunterKrillEater) == sizeof(CAbilityBase) && __is_trivially_copyable(TidehunterKrillEater), "TidehunterKrillEater must stay a CAbilityBase-sized trivially copyable wrapper");
 class TidehunterRavage : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TidehunterRavage;
@@ -210,5 +217,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TidehunterRavage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TidehunterRavage), "TidehunterRavage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

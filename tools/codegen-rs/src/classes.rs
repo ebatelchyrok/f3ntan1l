@@ -749,6 +749,31 @@ pub fn pack_ability_shards(
     packed
 }
 
+/// Adds `static_assert(sizeof(X) == sizeof(Base) && __is_trivially_copyable(X), ...)` after
+/// every top-level `class X : public Base { ... };`: generated wrappers must stay
+/// handle-sized value types (AGENTS.md section 4). Pure text pass, shard sizes unaffected.
+pub fn with_layout_asserts(text: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut open: Option<(String, String)> = None;
+    for line in text.split('\n') {
+        out.push(line.to_string());
+        if let Some(rest) = line.strip_prefix("class ") {
+            if let Some(head) = rest.strip_suffix(" {") {
+                if let Some((cls, base)) = head.split_once(" : public ") {
+                    open = Some((cls.to_string(), base.to_string()));
+                }
+            }
+        } else if line == "};" {
+            if let Some((cls, base)) = open.take() {
+                out.push(format!(
+                    "static_assert(sizeof({cls}) == sizeof({base}) && __is_trivially_copyable({cls}), \"{cls} must stay a {base}-sized trivially copyable wrapper\");"
+                ));
+            }
+        }
+    }
+    out.join("\n")
+}
+
 /// Mirror of `group_include_lines` (callers pass sorted group stems).
 pub fn group_include_lines(groups: &[String], subdir: &str) -> Vec<String> {
     groups
@@ -760,6 +785,14 @@ pub fn group_include_lines(groups: &[String], subdir: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layout_asserts_follow_each_class() {
+        let src = "namespace a {\nclass X : public B {\n    struct In {\n    };\n};\nclass Y;\n}";
+        let got = with_layout_asserts(src);
+        assert_eq!(got.matches("static_assert").count(), 1);
+        assert!(got.contains("};\nstatic_assert(sizeof(X) == sizeof(B)"));
+    }
 
     #[test]
     fn bases_classify_like_python() {

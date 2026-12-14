@@ -21,5 +21,6 @@ public:
     abilities::DeathProphetSpiritSiphon SpiritSiphon() const noexcept { return GetAbility<abilities::DeathProphetSpiritSiphon>(); }
     abilities::DeathProphetWitchcraft Witchcraft() const noexcept { return GetAbility<abilities::DeathProphetWitchcraft>(); }
 };
+static_assert(sizeof(DeathProphet) == sizeof(CHero) && __is_trivially_copyable(DeathProphet), "DeathProphet must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

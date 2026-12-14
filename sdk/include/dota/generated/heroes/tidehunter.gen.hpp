@@ -22,5 +22,6 @@ public:
     abilities::TidehunterKrillEater KrillEater() const noexcept { return GetAbility<abilities::TidehunterKrillEater>(); }
     abilities::TidehunterRavage Ravage() const noexcept { return GetAbility<abilities::TidehunterRavage>(); }
 };
+static_assert(sizeof(Tidehunter) == sizeof(CHero) && __is_trivially_copyable(Tidehunter), "Tidehunter must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

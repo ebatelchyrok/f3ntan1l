@@ -21,5 +21,6 @@ public:
     abilities::ChaosKnightRealityRift RealityRift() const noexcept { return GetAbility<abilities::ChaosKnightRealityRift>(); }
     abilities::ChaosKnightReinsOfChaos ReinsOfChaos() const noexcept { return GetAbility<abilities::ChaosKnightReinsOfChaos>(); }
 };
+static_assert(sizeof(ChaosKnight) == sizeof(CHero) && __is_trivially_copyable(ChaosKnight), "ChaosKnight must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerAlacrity) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(InvokerAlacrity), "InvokerAlacrity must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class InvokerAlacrityAd : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerAlacrityAd;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerAlacrityAd) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(InvokerAlacrityAd), "InvokerAlacrityAd must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class InvokerAttributeBonus : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerAttributeBonus;
@@ -75,6 +77,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerAttributeBonus) == sizeof(CAbilityBase) && __is_trivially_copyable(InvokerAttributeBonus), "InvokerAttributeBonus must stay a CAbilityBase-sized trivially copyable wrapper");
 class InvokerChaosMeteor : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerChaosMeteor;
@@ -107,6 +110,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerChaosMeteor) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerChaosMeteor), "InvokerChaosMeteor must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerChaosMeteorAd : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerChaosMeteorAd;
@@ -132,6 +136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerChaosMeteorAd) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerChaosMeteorAd), "InvokerChaosMeteorAd must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerColdSnap : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerColdSnap;
@@ -160,6 +165,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerColdSnap) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(InvokerColdSnap), "InvokerColdSnap must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class InvokerColdSnapAd : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerColdSnapAd;
@@ -184,6 +190,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerColdSnapAd) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(InvokerColdSnapAd), "InvokerColdSnapAd must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class InvokerDeafeningBlast : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerDeafeningBlast;
@@ -215,6 +222,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerDeafeningBlast) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerDeafeningBlast), "InvokerDeafeningBlast must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerDeafeningBlastAd : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerDeafeningBlastAd;
@@ -239,6 +247,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerDeafeningBlastAd) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerDeafeningBlastAd), "InvokerDeafeningBlastAd must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerEmp : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerEmp;
@@ -266,6 +275,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerEmp) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerEmp), "InvokerEmp must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerEmpAd : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerEmpAd;
@@ -290,6 +300,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerEmpAd) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerEmpAd), "InvokerEmpAd must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerEmpty1 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerEmpty1;
@@ -310,6 +321,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerEmpty1) == sizeof(CAbilityBase) && __is_trivially_copyable(InvokerEmpty1), "InvokerEmpty1 must stay a CAbilityBase-sized trivially copyable wrapper");
 class InvokerEmpty2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerEmpty2;
@@ -330,6 +342,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerEmpty2) == sizeof(CAbilityBase) && __is_trivially_copyable(InvokerEmpty2), "InvokerEmpty2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class InvokerExort : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerExort;
@@ -356,6 +369,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerExort) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerExort), "InvokerExort must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerForgeSpirit : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerForgeSpirit;
@@ -385,6 +399,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerForgeSpirit) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerForgeSpirit), "InvokerForgeSpirit must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerForgeSpiritAd : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerForgeSpiritAd;
@@ -415,6 +430,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerForgeSpiritAd) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerForgeSpiritAd), "InvokerForgeSpiritAd must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerGhostWalk : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerGhostWalk;
@@ -446,6 +462,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerGhostWalk) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerGhostWalk), "InvokerGhostWalk must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerGhostWalkAd : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerGhostWalkAd;
@@ -471,6 +488,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerGhostWalkAd) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerGhostWalkAd), "InvokerGhostWalkAd must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerIceWall : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerIceWall;
@@ -507,6 +525,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerIceWall) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerIceWall), "InvokerIceWall must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerIceWallAd : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerIceWallAd;
@@ -536,6 +555,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerIceWallAd) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerIceWallAd), "InvokerIceWallAd must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerInvoke : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerInvoke;
@@ -567,6 +587,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerInvoke) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerInvoke), "InvokerInvoke must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerMastermind : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerMastermind;
@@ -588,6 +609,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerMastermind) == sizeof(CAbilityBase) && __is_trivially_copyable(InvokerMastermind), "InvokerMastermind must stay a CAbilityBase-sized trivially copyable wrapper");
 class InvokerQuas : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerQuas;
@@ -614,6 +636,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerQuas) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerQuas), "InvokerQuas must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class InvokerSpellExtends : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerSpellExtends;
@@ -634,6 +657,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerSpellExtends) == sizeof(CAbilityBase) && __is_trivially_copyable(InvokerSpellExtends), "InvokerSpellExtends must stay a CAbilityBase-sized trivially copyable wrapper");
 class InvokerSunStrike : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerSunStrike;
@@ -667,6 +691,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerSunStrike) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerSunStrike), "InvokerSunStrike must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerSunStrikeAd : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerSunStrikeAd;
@@ -692,6 +717,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerSunStrikeAd) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerSunStrikeAd), "InvokerSunStrikeAd must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerTornado : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerTornado;
@@ -727,6 +753,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerTornado) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerTornado), "InvokerTornado must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerTornadoAd : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerTornadoAd;
@@ -754,6 +781,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerTornadoAd) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(InvokerTornadoAd), "InvokerTornadoAd must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class InvokerWex : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::InvokerWex;
@@ -781,5 +809,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvokerWex) == sizeof(CNoTargetAbility) && __is_trivially_copyable(InvokerWex), "InvokerWex must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

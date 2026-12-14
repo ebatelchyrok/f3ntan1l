@@ -20,5 +20,6 @@ public:
     abilities::NightStalkerNightReign NightReign() const noexcept { return GetAbility<abilities::NightStalkerNightReign>(); }
     abilities::NightStalkerVoid Void() const noexcept { return GetAbility<abilities::NightStalkerVoid>(); }
 };
+static_assert(sizeof(NightStalker) == sizeof(CHero) && __is_trivially_copyable(NightStalker), "NightStalker must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

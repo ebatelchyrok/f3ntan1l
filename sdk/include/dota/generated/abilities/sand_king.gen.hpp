@@ -38,6 +38,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SandkingBurrowstrike) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SandkingBurrowstrike), "SandkingBurrowstrike must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SandkingCausticFinale : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SandkingCausticFinale;
@@ -62,6 +63,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SandkingCausticFinale) == sizeof(CAbilityBase) && __is_trivially_copyable(SandkingCausticFinale), "SandkingCausticFinale must stay a CAbilityBase-sized trivially copyable wrapper");
 class SandkingEpicenter : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SandkingEpicenter;
@@ -97,6 +99,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SandkingEpicenter) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SandkingEpicenter), "SandkingEpicenter must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SandkingInnateCausticImpediment : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SandkingInnateCausticImpediment;
@@ -117,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SandkingInnateCausticImpediment) == sizeof(CAbilityBase) && __is_trivially_copyable(SandkingInnateCausticImpediment), "SandkingInnateCausticImpediment must stay a CAbilityBase-sized trivially copyable wrapper");
 class SandkingInnateCausticVolatility : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SandkingInnateCausticVolatility;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SandkingInnateCausticVolatility) == sizeof(CAbilityBase) && __is_trivially_copyable(SandkingInnateCausticVolatility), "SandkingInnateCausticVolatility must stay a CAbilityBase-sized trivially copyable wrapper");
 class SandkingSandStorm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SandkingSandStorm;
@@ -165,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SandkingSandStorm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SandkingSandStorm), "SandkingSandStorm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SandkingScorpionStrike : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SandkingScorpionStrike;
@@ -194,5 +200,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SandkingScorpionStrike) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SandkingScorpionStrike), "SandkingScorpionStrike must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

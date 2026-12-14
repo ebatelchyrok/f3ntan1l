@@ -24,5 +24,6 @@ public:
     abilities::TrollWarlordWhirlingAxesMelee WhirlingAxesMelee() const noexcept { return GetAbility<abilities::TrollWarlordWhirlingAxesMelee>(); }
     abilities::TrollWarlordWhirlingAxesRanged WhirlingAxesRanged() const noexcept { return GetAbility<abilities::TrollWarlordWhirlingAxesRanged>(); }
 };
+static_assert(sizeof(TrollWarlord) == sizeof(CHero) && __is_trivially_copyable(TrollWarlord), "TrollWarlord must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

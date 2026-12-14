@@ -22,5 +22,6 @@ public:
     abilities::VisageSummonFamiliars SummonFamiliars() const noexcept { return GetAbility<abilities::VisageSummonFamiliars>(); }
     abilities::VisageSummonFamiliarsStoneForm SummonFamiliarsStoneForm() const noexcept { return GetAbility<abilities::VisageSummonFamiliarsStoneForm>(); }
 };
+static_assert(sizeof(Visage) == sizeof(CHero) && __is_trivially_copyable(Visage), "Visage must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

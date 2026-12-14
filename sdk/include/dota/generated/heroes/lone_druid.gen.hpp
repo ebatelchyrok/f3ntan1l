@@ -29,5 +29,6 @@ public:
     abilities::LoneDruidTrueFormBattleCry TrueFormBattleCry() const noexcept { return GetAbility<abilities::LoneDruidTrueFormBattleCry>(); }
     abilities::LoneDruidTrueFormDruid TrueFormDruid() const noexcept { return GetAbility<abilities::LoneDruidTrueFormDruid>(); }
 };
+static_assert(sizeof(LoneDruid) == sizeof(CHero) && __is_trivially_copyable(LoneDruid), "LoneDruid must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

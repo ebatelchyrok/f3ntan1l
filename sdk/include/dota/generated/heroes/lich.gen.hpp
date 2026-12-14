@@ -26,5 +26,6 @@ public:
     abilities::LichSinisterGaze SinisterGaze() const noexcept { return GetAbility<abilities::LichSinisterGaze>(); }
     abilities::LichVariantIceRite VariantIceRite() const noexcept { return GetAbility<abilities::LichVariantIceRite>(); }
 };
+static_assert(sizeof(Lich) == sizeof(CHero) && __is_trivially_copyable(Lich), "Lich must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

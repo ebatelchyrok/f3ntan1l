@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecrolyteDeathPulse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NecrolyteDeathPulse), "NecrolyteDeathPulse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NecrolyteDeathSeeker : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NecrolyteDeathSeeker;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecrolyteDeathSeeker) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NecrolyteDeathSeeker), "NecrolyteDeathSeeker must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class NecrolyteGhostShroud : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NecrolyteGhostShroud;
@@ -83,6 +85,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecrolyteGhostShroud) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NecrolyteGhostShroud), "NecrolyteGhostShroud must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NecrolyteHeartstopperAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NecrolyteHeartstopperAura;
@@ -107,6 +110,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecrolyteHeartstopperAura) == sizeof(CAbilityBase) && __is_trivially_copyable(NecrolyteHeartstopperAura), "NecrolyteHeartstopperAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class NecrolyteReapersScythe : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NecrolyteReapersScythe;
@@ -131,6 +135,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecrolyteReapersScythe) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NecrolyteReapersScythe), "NecrolyteReapersScythe must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class NecrolyteSadist : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NecrolyteSadist;
@@ -156,6 +161,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecrolyteSadist) == sizeof(CAbilityBase) && __is_trivially_copyable(NecrolyteSadist), "NecrolyteSadist must stay a CAbilityBase-sized trivially copyable wrapper");
 class NecrolyteSadistStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NecrolyteSadistStop;
@@ -176,5 +182,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecrolyteSadistStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NecrolyteSadistStop), "NecrolyteSadistStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

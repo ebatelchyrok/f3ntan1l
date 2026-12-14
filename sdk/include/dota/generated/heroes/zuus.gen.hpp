@@ -21,5 +21,6 @@ public:
     abilities::ZuusStaticField StaticField() const noexcept { return GetAbility<abilities::ZuusStaticField>(); }
     abilities::ZuusThundergodsWrath ThundergodsWrath() const noexcept { return GetAbility<abilities::ZuusThundergodsWrath>(); }
 };
+static_assert(sizeof(Zuus) == sizeof(CHero) && __is_trivially_copyable(Zuus), "Zuus must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

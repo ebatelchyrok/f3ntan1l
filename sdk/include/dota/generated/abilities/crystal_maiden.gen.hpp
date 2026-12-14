@@ -26,6 +26,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenBlueheartFloe) == sizeof(CAbilityBase) && __is_trivially_copyable(CrystalMaidenBlueheartFloe), "CrystalMaidenBlueheartFloe must stay a CAbilityBase-sized trivially copyable wrapper");
 class CrystalMaidenBrillianceAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::CrystalMaidenBrillianceAura;
@@ -51,6 +52,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenBrillianceAura) == sizeof(CAbilityBase) && __is_trivially_copyable(CrystalMaidenBrillianceAura), "CrystalMaidenBrillianceAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class CrystalMaidenCrystalClone : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CrystalMaidenCrystalClone;
@@ -77,6 +79,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenCrystalClone) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(CrystalMaidenCrystalClone), "CrystalMaidenCrystalClone must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class CrystalMaidenCrystalNova : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CrystalMaidenCrystalNova;
@@ -111,6 +114,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenCrystalNova) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(CrystalMaidenCrystalNova), "CrystalMaidenCrystalNova must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class CrystalMaidenFreezingField : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CrystalMaidenFreezingField;
@@ -153,6 +157,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenFreezingField) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CrystalMaidenFreezingField), "CrystalMaidenFreezingField must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CrystalMaidenFreezingFieldStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CrystalMaidenFreezingFieldStop;
@@ -173,6 +178,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenFreezingFieldStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(CrystalMaidenFreezingFieldStop), "CrystalMaidenFreezingFieldStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class CrystalMaidenFrostbite : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CrystalMaidenFrostbite;
@@ -202,6 +208,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenFrostbite) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(CrystalMaidenFrostbite), "CrystalMaidenFrostbite must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class CrystalMaidenLetItGo : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::CrystalMaidenLetItGo;
@@ -231,5 +238,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrystalMaidenLetItGo) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(CrystalMaidenLetItGo), "CrystalMaidenLetItGo must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -26,5 +26,6 @@ public:
     abilities::SpectreSpectral Spectral() const noexcept { return GetAbility<abilities::SpectreSpectral>(); }
     abilities::SpectreSpectralDagger SpectralDagger() const noexcept { return GetAbility<abilities::SpectreSpectralDagger>(); }
 };
+static_assert(sizeof(Spectre) == sizeof(CHero) && __is_trivially_copyable(Spectre), "Spectre must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

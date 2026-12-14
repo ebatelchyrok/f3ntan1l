@@ -20,5 +20,6 @@ public:
     abilities::GyrocopterLockOn LockOn() const noexcept { return GetAbility<abilities::GyrocopterLockOn>(); }
     abilities::GyrocopterRocketBarrage RocketBarrage() const noexcept { return GetAbility<abilities::GyrocopterRocketBarrage>(); }
 };
+static_assert(sizeof(Gyrocopter) == sizeof(CHero) && __is_trivially_copyable(Gyrocopter), "Gyrocopter must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

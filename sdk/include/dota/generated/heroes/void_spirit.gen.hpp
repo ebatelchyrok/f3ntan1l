@@ -20,5 +20,6 @@ public:
     abilities::VoidSpiritResonantPulse ResonantPulse() const noexcept { return GetAbility<abilities::VoidSpiritResonantPulse>(); }
     abilities::VoidSpiritSymmetry Symmetry() const noexcept { return GetAbility<abilities::VoidSpiritSymmetry>(); }
 };
+static_assert(sizeof(VoidSpirit) == sizeof(CHero) && __is_trivially_copyable(VoidSpirit), "VoidSpirit must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

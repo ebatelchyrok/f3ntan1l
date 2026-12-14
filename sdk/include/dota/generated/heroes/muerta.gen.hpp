@@ -27,5 +27,6 @@ public:
     abilities::MuertaSupernatural Supernatural() const noexcept { return GetAbility<abilities::MuertaSupernatural>(); }
     abilities::MuertaTheCalling TheCalling() const noexcept { return GetAbility<abilities::MuertaTheCalling>(); }
 };
+static_assert(sizeof(Muerta) == sizeof(CHero) && __is_trivially_copyable(Muerta), "Muerta must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

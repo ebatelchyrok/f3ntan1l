@@ -23,5 +23,6 @@ public:
     abilities::NyxAssassinUnburrow Unburrow() const noexcept { return GetAbility<abilities::NyxAssassinUnburrow>(); }
     abilities::NyxAssassinVendetta Vendetta() const noexcept { return GetAbility<abilities::NyxAssassinVendetta>(); }
 };
+static_assert(sizeof(NyxAssassin) == sizeof(CHero) && __is_trivially_copyable(NyxAssassin), "NyxAssassin must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

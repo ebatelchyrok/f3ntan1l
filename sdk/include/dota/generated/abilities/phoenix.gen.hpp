@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixBlindingSun) == sizeof(CAbilityBase) && __is_trivially_copyable(PhoenixBlindingSun), "PhoenixBlindingSun must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhoenixDyingLight : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixDyingLight;
@@ -51,6 +52,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixDyingLight) == sizeof(CAbilityBase) && __is_trivially_copyable(PhoenixDyingLight), "PhoenixDyingLight must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhoenixFireSpirits : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixFireSpirits;
@@ -81,6 +83,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixFireSpirits) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PhoenixFireSpirits), "PhoenixFireSpirits must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PhoenixIcarusDive : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixIcarusDive;
@@ -110,6 +113,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixIcarusDive) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PhoenixIcarusDive), "PhoenixIcarusDive must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PhoenixIcarusDiveStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixIcarusDiveStop;
@@ -130,6 +134,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixIcarusDiveStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PhoenixIcarusDiveStop), "PhoenixIcarusDiveStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PhoenixLaunchFireSpirit : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixLaunchFireSpirit;
@@ -161,6 +166,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixLaunchFireSpirit) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PhoenixLaunchFireSpirit), "PhoenixLaunchFireSpirit must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PhoenixSunRay : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixSunRay;
@@ -195,6 +201,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixSunRay) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PhoenixSunRay), "PhoenixSunRay must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PhoenixSunRayStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixSunRayStop;
@@ -215,6 +222,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixSunRayStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PhoenixSunRayStop), "PhoenixSunRayStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PhoenixSunRayToggleMove : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixSunRayToggleMove;
@@ -235,6 +243,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixSunRayToggleMove) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PhoenixSunRayToggleMove), "PhoenixSunRayToggleMove must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PhoenixSupernova : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixSupernova;
@@ -261,5 +270,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixSupernova) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PhoenixSupernova), "PhoenixSupernova must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

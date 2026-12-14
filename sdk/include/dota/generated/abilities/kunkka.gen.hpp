@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaAdmiralsRum) == sizeof(CAbilityBase) && __is_trivially_copyable(KunkkaAdmiralsRum), "KunkkaAdmiralsRum must stay a CAbilityBase-sized trivially copyable wrapper");
 class KunkkaGhostship : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaGhostship;
@@ -75,6 +76,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaGhostship) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KunkkaGhostship), "KunkkaGhostship must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class KunkkaGhostShipFireCannons : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaGhostShipFireCannons;
@@ -95,6 +97,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaGhostShipFireCannons) == sizeof(CAbilityBase) && __is_trivially_copyable(KunkkaGhostShipFireCannons), "KunkkaGhostShipFireCannons must stay a CAbilityBase-sized trivially copyable wrapper");
 class KunkkaInnateKunkkasFlask : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaInnateKunkkasFlask;
@@ -115,6 +118,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaInnateKunkkasFlask) == sizeof(CAbilityBase) && __is_trivially_copyable(KunkkaInnateKunkkasFlask), "KunkkaInnateKunkkasFlask must stay a CAbilityBase-sized trivially copyable wrapper");
 class KunkkaInnateKunkkasSpyglass : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaInnateKunkkasSpyglass;
@@ -135,6 +139,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaInnateKunkkasSpyglass) == sizeof(CAbilityBase) && __is_trivially_copyable(KunkkaInnateKunkkasSpyglass), "KunkkaInnateKunkkasSpyglass must stay a CAbilityBase-sized trivially copyable wrapper");
 class KunkkaReturn : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaReturn;
@@ -155,6 +160,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaReturn) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KunkkaReturn), "KunkkaReturn must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KunkkaTidalWave : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaTidalWave;
@@ -184,6 +190,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaTidalWave) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KunkkaTidalWave), "KunkkaTidalWave must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class KunkkaTidebringer : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaTidebringer;
@@ -216,6 +223,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaTidebringer) == sizeof(CAutoCastAbility) && __is_trivially_copyable(KunkkaTidebringer), "KunkkaTidebringer must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class KunkkaTorrent : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaTorrent;
@@ -244,6 +252,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaTorrent) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KunkkaTorrent), "KunkkaTorrent must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class KunkkaTorrentStorm : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaTorrentStorm;
@@ -268,6 +277,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaTorrentStorm) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KunkkaTorrentStorm), "KunkkaTorrentStorm must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class KunkkaXMarksTheSpot : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KunkkaXMarksTheSpot;
@@ -300,5 +310,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KunkkaXMarksTheSpot) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(KunkkaXMarksTheSpot), "KunkkaXMarksTheSpot must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

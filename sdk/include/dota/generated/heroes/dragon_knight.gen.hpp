@@ -22,5 +22,6 @@ public:
     abilities::DragonKnightInheritedVigor InheritedVigor() const noexcept { return GetAbility<abilities::DragonKnightInheritedVigor>(); }
     abilities::DragonKnightWyrmsWrath WyrmsWrath() const noexcept { return GetAbility<abilities::DragonKnightWyrmsWrath>(); }
 };
+static_assert(sizeof(DragonKnight) == sizeof(CHero) && __is_trivially_copyable(DragonKnight), "DragonKnight must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

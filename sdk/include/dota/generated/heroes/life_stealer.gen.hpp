@@ -29,5 +29,6 @@ public:
     abilities::LifeStealerRage Rage() const noexcept { return GetAbility<abilities::LifeStealerRage>(); }
     abilities::LifeStealerUnfettered Unfettered() const noexcept { return GetAbility<abilities::LifeStealerUnfettered>(); }
 };
+static_assert(sizeof(LifeStealer) == sizeof(CHero) && __is_trivially_copyable(LifeStealer), "LifeStealer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

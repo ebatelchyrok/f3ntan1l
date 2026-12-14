@@ -36,6 +36,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LunaEclipse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LunaEclipse), "LunaEclipse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LunaLucentBeam : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LunaLucentBeam;
@@ -66,6 +67,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::LucentBeamAdditionalTargets, lvl); }
 };
+static_assert(sizeof(LunaLucentBeam) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LunaLucentBeam), "LunaLucentBeam must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LunaLunarBlessing : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LunaLunarBlessing;
@@ -90,6 +92,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LunaLunarBlessing) == sizeof(CAbilityBase) && __is_trivially_copyable(LunaLunarBlessing), "LunaLunarBlessing must stay a CAbilityBase-sized trivially copyable wrapper");
 class LunaLunarGrace : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LunaLunarGrace;
@@ -114,6 +117,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LunaLunarGrace) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LunaLunarGrace), "LunaLunarGrace must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LunaLunarOrbit : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LunaLunarOrbit;
@@ -146,6 +150,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LunaLunarOrbit) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LunaLunarOrbit), "LunaLunarOrbit must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LunaMoonGlaive : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LunaMoonGlaive;
@@ -171,6 +176,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LunaMoonGlaive) == sizeof(CAbilityBase) && __is_trivially_copyable(LunaMoonGlaive), "LunaMoonGlaive must stay a CAbilityBase-sized trivially copyable wrapper");
 class LunaSelemenesFavor : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LunaSelemenesFavor;
@@ -191,5 +197,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LunaSelemenesFavor) == sizeof(CAbilityBase) && __is_trivially_copyable(LunaSelemenesFavor), "LunaSelemenesFavor must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

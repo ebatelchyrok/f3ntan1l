@@ -21,5 +21,6 @@ public:
     abilities::PugnaNetherWard NetherWard() const noexcept { return GetAbility<abilities::PugnaNetherWard>(); }
     abilities::PugnaOblivionSavant OblivionSavant() const noexcept { return GetAbility<abilities::PugnaOblivionSavant>(); }
 };
+static_assert(sizeof(Pugna) == sizeof(CHero) && __is_trivially_copyable(Pugna), "Pugna must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

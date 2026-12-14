@@ -13,5 +13,6 @@ public:
     using Base = HeroOf<BeastmasterBeasts, HeroId::BeastmasterBeasts>;
     using Base::Base;
 };
+static_assert(sizeof(BeastmasterBeasts) == sizeof(CHero) && __is_trivially_copyable(BeastmasterBeasts), "BeastmasterBeasts must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

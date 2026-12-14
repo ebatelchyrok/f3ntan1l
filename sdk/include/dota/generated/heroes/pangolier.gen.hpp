@@ -23,5 +23,6 @@ public:
     abilities::PangolierShieldCrash ShieldCrash() const noexcept { return GetAbility<abilities::PangolierShieldCrash>(); }
     abilities::PangolierSwashbuckle Swashbuckle() const noexcept { return GetAbility<abilities::PangolierSwashbuckle>(); }
 };
+static_assert(sizeof(Pangolier) == sizeof(CHero) && __is_trivially_copyable(Pangolier), "Pangolier must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

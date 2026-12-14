@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CasterRapier) == sizeof(CPassiveItem) && __is_trivially_copyable(CasterRapier), "CasterRapier must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class CeremonialRobe : public ItemOf<CeremonialRobe, ItemId::CeremonialRobe, Target::Passive> {
 public:
@@ -49,6 +50,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CeremonialRobe) == sizeof(CPassiveItem) && __is_trivially_copyable(CeremonialRobe), "CeremonialRobe must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Chainmail : public ItemOf<Chainmail, ItemId::Chainmail, Target::Passive> {
 public:
@@ -66,6 +68,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Chainmail) == sizeof(CPassiveItem) && __is_trivially_copyable(Chainmail), "Chainmail must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class ChasmStone : public ItemOf<ChasmStone, ItemId::ChasmStone, Target::Passive> {
 public:
@@ -85,6 +88,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChasmStone) == sizeof(CPassiveItem) && __is_trivially_copyable(ChasmStone), "ChasmStone must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Cheese : public ItemOf<Cheese, ItemId::Cheese, Target::NoTarget> {
 public:
@@ -104,6 +108,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Cheese) == sizeof(CNoTargetItem) && __is_trivially_copyable(Cheese), "Cheese must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class ChippedVest : public ItemOf<ChippedVest, ItemId::ChippedVest, Target::Passive> {
 public:
@@ -124,6 +129,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ChippedVest) == sizeof(CPassiveItem) && __is_trivially_copyable(ChippedVest), "ChippedVest must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Circlet : public ItemOf<Circlet, ItemId::Circlet, Target::Passive> {
 public:
@@ -142,6 +148,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Circlet) == sizeof(CPassiveItem) && __is_trivially_copyable(Circlet), "Circlet must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Clarity : public ItemOf<Clarity, ItemId::Clarity, Target::Unit> {
 public:
@@ -161,6 +168,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Clarity) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Clarity), "Clarity must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class Claymore : public ItemOf<Claymore, ItemId::Claymore, Target::Passive> {
 public:
@@ -179,6 +187,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Claymore) == sizeof(CPassiveItem) && __is_trivially_copyable(Claymore), "Claymore must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Cloak : public ItemOf<Cloak, ItemId::Cloak, Target::Passive> {
 public:
@@ -198,6 +207,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Cloak) == sizeof(CPassiveItem) && __is_trivially_copyable(Cloak), "Cloak must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class CloakOfFlames : public ItemOf<CloakOfFlames, ItemId::CloakOfFlames, Target::Passive> {
 public:
@@ -221,6 +231,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CloakOfFlames) == sizeof(CPassiveItem) && __is_trivially_copyable(CloakOfFlames), "CloakOfFlames must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class ClumsyNet : public ItemOf<ClumsyNet, ItemId::ClumsyNet, Target::Unit> {
 public:
@@ -242,6 +253,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClumsyNet) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(ClumsyNet), "ClumsyNet must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class ComboBreaker : public ItemOf<ComboBreaker, ItemId::ComboBreaker, Target::Passive> {
 public:
@@ -259,6 +271,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ComboBreaker) == sizeof(CPassiveItem) && __is_trivially_copyable(ComboBreaker), "ComboBreaker must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class ConsecratedWraps : public ItemOf<ConsecratedWraps, ItemId::ConsecratedWraps, Target::Passive> {
 public:
@@ -287,6 +300,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ConsecratedWraps) == sizeof(CPassiveItem) && __is_trivially_copyable(ConsecratedWraps), "ConsecratedWraps must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Cornucopia : public ItemOf<Cornucopia, ItemId::Cornucopia, Target::Passive> {
 public:
@@ -307,6 +321,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Cornucopia) == sizeof(CPassiveItem) && __is_trivially_copyable(Cornucopia), "Cornucopia must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Courier : public ItemOf<Courier, ItemId::Courier, Target::NoTarget> {
 public:
@@ -324,6 +339,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Courier) == sizeof(CNoTargetItem) && __is_trivially_copyable(Courier), "Courier must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class CraggyCoat : public ItemOf<CraggyCoat, ItemId::CraggyCoat, Target::NoTarget> {
 public:
@@ -346,6 +362,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CraggyCoat) == sizeof(CNoTargetItem) && __is_trivially_copyable(CraggyCoat), "CraggyCoat must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class CrellasCrozier : public ItemOf<CrellasCrozier, ItemId::CrellasCrozier, Target::NoTarget> {
 public:
@@ -376,6 +393,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CrellasCrozier) == sizeof(CNoTargetItem) && __is_trivially_copyable(CrellasCrozier), "CrellasCrozier must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class CripplingCrossbow : public ItemOf<CripplingCrossbow, ItemId::CripplingCrossbow, Target::Unit> {
 public:
@@ -399,6 +417,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(CripplingCrossbow) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(CripplingCrossbow), "CripplingCrossbow must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class Crown : public ItemOf<Crown, ItemId::Crown, Target::Passive> {
 public:
@@ -417,6 +436,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Crown) == sizeof(CPassiveItem) && __is_trivially_copyable(Crown), "Crown must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Cyclone : public ItemOf<Cyclone, ItemId::Cyclone, Target::Unit> {
 public:
@@ -439,6 +459,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Cyclone) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Cyclone), "Cyclone must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class DaggerOfRistul : public ItemOf<DaggerOfRistul, ItemId::DaggerOfRistul, Target::NoTarget> {
 public:
@@ -461,6 +482,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DaggerOfRistul) == sizeof(CNoTargetItem) && __is_trivially_copyable(DaggerOfRistul), "DaggerOfRistul must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class Dagon2 : public ItemOf<Dagon2, ItemId::Dagon2, Target::Unit> {
 public:
@@ -486,6 +508,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Dagon2) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Dagon2), "Dagon2 must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class Dagon3 : public ItemOf<Dagon3, ItemId::Dagon3, Target::Unit> {
 public:
@@ -511,6 +534,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Dagon3) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Dagon3), "Dagon3 must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class Dagon4 : public ItemOf<Dagon4, ItemId::Dagon4, Target::Unit> {
 public:
@@ -536,6 +560,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Dagon4) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Dagon4), "Dagon4 must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class DandelionAmulet : public ItemOf<DandelionAmulet, ItemId::DandelionAmulet, Target::Passive> {
 public:
@@ -558,6 +583,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DandelionAmulet) == sizeof(CPassiveItem) && __is_trivially_copyable(DandelionAmulet), "DandelionAmulet must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DefiantShell : public ItemOf<DefiantShell, ItemId::DefiantShell, Target::Passive> {
 public:
@@ -576,6 +602,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DefiantShell) == sizeof(CPassiveItem) && __is_trivially_copyable(DefiantShell), "DefiantShell must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DemonEdge : public ItemOf<DemonEdge, ItemId::DemonEdge, Target::Passive> {
 public:
@@ -594,6 +621,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DemonEdge) == sizeof(CPassiveItem) && __is_trivially_copyable(DemonEdge), "DemonEdge must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Demonicon : public ItemOf<Demonicon, ItemId::Demonicon, Target::NoTarget> {
 public:
@@ -614,6 +642,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Demonicon) == sizeof(CNoTargetItem) && __is_trivially_copyable(Demonicon), "Demonicon must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class Desolator : public ItemOf<Desolator, ItemId::Desolator, Target::Passive> {
 public:
@@ -637,6 +666,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Desolator) == sizeof(CPassiveItem) && __is_trivially_copyable(Desolator), "Desolator must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Desolator2 : public ItemOf<Desolator2, ItemId::Desolator2, Target::Passive> {
 public:
@@ -654,6 +684,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Desolator2) == sizeof(CPassiveItem) && __is_trivially_copyable(Desolator2), "Desolator2 must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Devastator : public ItemOf<Devastator, ItemId::Devastator, Target::Passive> {
 public:
@@ -682,6 +713,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Devastator) == sizeof(CPassiveItem) && __is_trivially_copyable(Devastator), "Devastator must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DezunBloodrite : public ItemOf<DezunBloodrite, ItemId::DezunBloodrite, Target::Passive> {
 public:
@@ -701,6 +733,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DezunBloodrite) == sizeof(CPassiveItem) && __is_trivially_copyable(DezunBloodrite), "DezunBloodrite must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Diadem : public ItemOf<Diadem, ItemId::Diadem, Target::Passive> {
 public:
@@ -719,6 +752,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Diadem) == sizeof(CPassiveItem) && __is_trivially_copyable(Diadem), "Diadem must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DiffusalBlade : public ItemOf<DiffusalBlade, ItemId::DiffusalBlade, Target::Unit> {
 public:
@@ -743,6 +777,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DiffusalBlade) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(DiffusalBlade), "DiffusalBlade must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class DimensionalDoorway : public ItemOf<DimensionalDoorway, ItemId::DimensionalDoorway, Target::Passive> {
 public:
@@ -760,6 +795,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DimensionalDoorway) == sizeof(CPassiveItem) && __is_trivially_copyable(DimensionalDoorway), "DimensionalDoorway must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Disperser : public ItemOf<Disperser, ItemId::Disperser, Target::Unit> {
 public:
@@ -789,6 +825,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Disperser) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Disperser), "Disperser must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class DivineRegalia : public ItemOf<DivineRegalia, ItemId::DivineRegalia, Target::Passive> {
 public:
@@ -807,6 +844,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DivineRegalia) == sizeof(CPassiveItem) && __is_trivially_copyable(DivineRegalia), "DivineRegalia must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DivineRegaliaBroken : public ItemOf<DivineRegaliaBroken, ItemId::DivineRegaliaBroken, Target::Passive> {
 public:
@@ -824,6 +862,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DivineRegaliaBroken) == sizeof(CPassiveItem) && __is_trivially_copyable(DivineRegaliaBroken), "DivineRegaliaBroken must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DormantCurio : public ItemOf<DormantCurio, ItemId::DormantCurio, Target::Passive> {
 public:
@@ -842,6 +881,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DormantCurio) == sizeof(CPassiveItem) && __is_trivially_copyable(DormantCurio), "DormantCurio must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Doubloon : public ItemOf<Doubloon, ItemId::Doubloon, Target::Toggle> {
 public:
@@ -863,6 +903,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Doubloon) == sizeof(CToggleItem) && __is_trivially_copyable(Doubloon), "Doubloon must stay a CToggleItem-sized trivially copyable wrapper");
 
 class DragonLance : public ItemOf<DragonLance, ItemId::DragonLance, Target::Passive> {
 public:
@@ -884,6 +925,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonLance) == sizeof(CPassiveItem) && __is_trivially_copyable(DragonLance), "DragonLance must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DragonScale : public ItemOf<DragonScale, ItemId::DragonScale, Target::Passive> {
 public:
@@ -904,6 +946,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonScale) == sizeof(CPassiveItem) && __is_trivially_copyable(DragonScale), "DragonScale must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class DuelistGloves : public ItemOf<DuelistGloves, ItemId::DuelistGloves, Target::Passive> {
 public:
@@ -924,6 +967,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DuelistGloves) == sizeof(CPassiveItem) && __is_trivially_copyable(DuelistGloves), "DuelistGloves must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Dust : public ItemOf<Dust, ItemId::Dust, Target::NoTarget> {
 public:
@@ -948,6 +992,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Dust) == sizeof(CNoTargetItem) && __is_trivially_copyable(Dust), "Dust must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class Eagle : public ItemOf<Eagle, ItemId::Eagle, Target::Passive> {
 public:
@@ -966,6 +1011,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Eagle) == sizeof(CPassiveItem) && __is_trivially_copyable(Eagle), "Eagle must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EchoSabre : public ItemOf<EchoSabre, ItemId::EchoSabre, Target::Passive> {
 public:
@@ -988,6 +1034,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EchoSabre) == sizeof(CPassiveItem) && __is_trivially_copyable(EchoSabre), "EchoSabre must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class Elixer : public ItemOf<Elixer, ItemId::Elixer, Target::Unit> {
 public:
@@ -1011,6 +1058,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Elixer) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Elixer), "Elixer must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class ElvenTunic : public ItemOf<ElvenTunic, ItemId::ElvenTunic, Target::Passive> {
 public:
@@ -1031,6 +1079,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ElvenTunic) == sizeof(CPassiveItem) && __is_trivially_copyable(ElvenTunic), "ElvenTunic must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnchantedMango : public ItemOf<EnchantedMango, ItemId::EnchantedMango, Target::NoTarget> {
 public:
@@ -1050,6 +1099,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantedMango) == sizeof(CNoTargetItem) && __is_trivially_copyable(EnchantedMango), "EnchantedMango must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class EnchantedQuiver : public ItemOf<EnchantedQuiver, ItemId::EnchantedQuiver, Target::Passive> {
 public:
@@ -1070,6 +1120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnchantedQuiver) == sizeof(CPassiveItem) && __is_trivially_copyable(EnchantedQuiver), "EnchantedQuiver must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnergyBooster : public ItemOf<EnergyBooster, ItemId::EnergyBooster, Target::Passive> {
 public:
@@ -1088,6 +1139,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnergyBooster) == sizeof(CPassiveItem) && __is_trivially_copyable(EnergyBooster), "EnergyBooster must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementAlert : public ItemOf<EnhancementAlert, ItemId::EnhancementAlert, Target::Passive> {
 public:
@@ -1109,6 +1161,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementAlert) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementAlert), "EnhancementAlert must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementAudacious : public ItemOf<EnhancementAudacious, ItemId::EnhancementAudacious, Target::Passive> {
 public:
@@ -1129,6 +1182,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementAudacious) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementAudacious), "EnhancementAudacious must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementBoundless : public ItemOf<EnhancementBoundless, ItemId::EnhancementBoundless, Target::Passive> {
 public:
@@ -1148,6 +1202,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementBoundless) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementBoundless), "EnhancementBoundless must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementBrawny : public ItemOf<EnhancementBrawny, ItemId::EnhancementBrawny, Target::Passive> {
 public:
@@ -1168,6 +1223,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Lifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementBrawny) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementBrawny), "EnhancementBrawny must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementCrude : public ItemOf<EnhancementCrude, ItemId::EnhancementCrude, Target::Passive> {
 public:
@@ -1188,6 +1244,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementCrude) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementCrude), "EnhancementCrude must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementFeverish : public ItemOf<EnhancementFeverish, ItemId::EnhancementFeverish, Target::Passive> {
 public:
@@ -1207,6 +1264,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementFeverish) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementFeverish), "EnhancementFeverish must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementFleetfooted : public ItemOf<EnhancementFleetfooted, ItemId::EnhancementFleetfooted, Target::Passive> {
 public:
@@ -1225,6 +1283,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementFleetfooted) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementFleetfooted), "EnhancementFleetfooted must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementGreedy : public ItemOf<EnhancementGreedy, ItemId::EnhancementGreedy, Target::Passive> {
 public:
@@ -1245,6 +1304,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementGreedy) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementGreedy), "EnhancementGreedy must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementKeenEyed : public ItemOf<EnhancementKeenEyed, ItemId::EnhancementKeenEyed, Target::Passive> {
 public:
@@ -1265,6 +1325,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementKeenEyed) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementKeenEyed), "EnhancementKeenEyed must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementMystical : public ItemOf<EnhancementMystical, ItemId::EnhancementMystical, Target::Passive> {
 public:
@@ -1285,6 +1346,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementMystical) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementMystical), "EnhancementMystical must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementQuickened : public ItemOf<EnhancementQuickened, ItemId::EnhancementQuickened, Target::Passive> {
 public:
@@ -1305,6 +1367,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementQuickened) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementQuickened), "EnhancementQuickened must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementTimeless : public ItemOf<EnhancementTimeless, ItemId::EnhancementTimeless, Target::Passive> {
 public:
@@ -1324,6 +1387,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementTimeless) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementTimeless), "EnhancementTimeless must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementTitanic : public ItemOf<EnhancementTitanic, ItemId::EnhancementTitanic, Target::Passive> {
 public:
@@ -1344,6 +1408,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementTitanic) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementTitanic), "EnhancementTitanic must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementVampiric : public ItemOf<EnhancementVampiric, ItemId::EnhancementVampiric, Target::Passive> {
 public:
@@ -1364,6 +1429,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackLifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementVampiric) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementVampiric), "EnhancementVampiric must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementVast : public ItemOf<EnhancementVast, ItemId::EnhancementVast, Target::Passive> {
 public:
@@ -1383,6 +1449,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementVast) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementVast), "EnhancementVast must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EnhancementWise : public ItemOf<EnhancementWise, ItemId::EnhancementWise, Target::Passive> {
 public:
@@ -1402,6 +1469,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnhancementWise) == sizeof(CPassiveItem) && __is_trivially_copyable(EnhancementWise), "EnhancementWise must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class EssenceDistiller : public ItemOf<EssenceDistiller, ItemId::EssenceDistiller, Target::PointOrUnit> {
 public:
@@ -1433,6 +1501,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EssenceDistiller) == sizeof(CTargetedPointOrUnitItem) && __is_trivially_copyable(EssenceDistiller), "EssenceDistiller must stay a CTargetedPointOrUnitItem-sized trivially copyable wrapper");
 
 class EssenceRing : public ItemOf<EssenceRing, ItemId::EssenceRing, Target::NoTarget> {
 public:
@@ -1454,6 +1523,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EssenceRing) == sizeof(CNoTargetItem) && __is_trivially_copyable(EssenceRing), "EssenceRing must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class EternalShroud : public ItemOf<EternalShroud, ItemId::EternalShroud, Target::Passive> {
 public:
@@ -1479,6 +1549,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EternalShroud) == sizeof(CPassiveItem) && __is_trivially_copyable(EternalShroud), "EternalShroud must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class ExMachina : public ItemOf<ExMachina, ItemId::ExMachina, Target::NoTarget> {
 public:
@@ -1496,6 +1567,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ExMachina) == sizeof(CNoTargetItem) && __is_trivially_copyable(ExMachina), "ExMachina must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class EyeOfTheVizier : public ItemOf<EyeOfTheVizier, ItemId::EyeOfTheVizier, Target::Passive> {
 public:
@@ -1516,6 +1588,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EyeOfTheVizier) == sizeof(CPassiveItem) && __is_trivially_copyable(EyeOfTheVizier), "EyeOfTheVizier must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class FadedBroach : public ItemOf<FadedBroach, ItemId::FadedBroach, Target::Passive> {
 public:
@@ -1535,6 +1608,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FadedBroach) == sizeof(CPassiveItem) && __is_trivially_copyable(FadedBroach), "FadedBroach must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class FaerieFire : public ItemOf<FaerieFire, ItemId::FaerieFire, Target::NoTarget> {
 public:
@@ -1554,6 +1628,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FaerieFire) == sizeof(CNoTargetItem) && __is_trivially_copyable(FaerieFire), "FaerieFire must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class FalconBlade : public ItemOf<FalconBlade, ItemId::FalconBlade, Target::Passive> {
 public:
@@ -1574,6 +1649,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FalconBlade) == sizeof(CPassiveItem) && __is_trivially_copyable(FalconBlade), "FalconBlade must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class FallenSky : public ItemOf<FallenSky, ItemId::FallenSky, Target::Point> {
 public:
@@ -1605,6 +1681,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FallenSky) == sizeof(CTargetedPointItem) && __is_trivially_copyable(FallenSky), "FallenSky must stay a CTargetedPointItem-sized trivially copyable wrapper");
 
 class Famango : public ItemOf<Famango, ItemId::Famango, Target::NoTarget> {
 public:
@@ -1623,6 +1700,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Famango) == sizeof(CNoTargetItem) && __is_trivially_copyable(Famango), "Famango must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class Flask : public ItemOf<Flask, ItemId::Flask, Target::Unit> {
 public:
@@ -1643,6 +1721,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Flask) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Flask), "Flask must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class FlayersBota : public ItemOf<FlayersBota, ItemId::FlayersBota, Target::NoTarget> {
 public:
@@ -1665,6 +1744,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FlayersBota) == sizeof(CNoTargetItem) && __is_trivially_copyable(FlayersBota), "FlayersBota must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class Flicker : public ItemOf<Flicker, ItemId::Flicker, Target::NoTarget> {
 public:
@@ -1685,6 +1765,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Flicker) == sizeof(CNoTargetItem) && __is_trivially_copyable(Flicker), "Flicker must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class FluffyHat : public ItemOf<FluffyHat, ItemId::FluffyHat, Target::Passive> {
 public:
@@ -1703,6 +1784,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FluffyHat) == sizeof(CPassiveItem) && __is_trivially_copyable(FluffyHat), "FluffyHat must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class FlyingCourier : public ItemOf<FlyingCourier, ItemId::FlyingCourier, Target::NoTarget> {
 public:
@@ -1720,6 +1802,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FlyingCourier) == sizeof(CNoTargetItem) && __is_trivially_copyable(FlyingCourier), "FlyingCourier must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class ForagersHealth : public ItemOf<ForagersHealth, ItemId::ForagersHealth, Target::Unit> {
 public:
@@ -1741,6 +1824,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForagersHealth) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(ForagersHealth), "ForagersHealth must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class ForagersMana : public ItemOf<ForagersMana, ItemId::ForagersMana, Target::NoTarget> {
 public:
@@ -1761,6 +1845,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForagersMana) == sizeof(CNoTargetItem) && __is_trivially_copyable(ForagersMana), "ForagersMana must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class ForagersStats : public ItemOf<ForagersStats, ItemId::ForagersStats, Target::NoTarget> {
 public:
@@ -1780,6 +1865,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForagersStats) == sizeof(CNoTargetItem) && __is_trivially_copyable(ForagersStats), "ForagersStats must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class ForceBoots : public ItemOf<ForceBoots, ItemId::ForceBoots, Target::Unit> {
 public:
@@ -1801,6 +1887,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForceBoots) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(ForceBoots), "ForceBoots must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class ForceField : public ItemOf<ForceField, ItemId::ForceField, Target::NoTarget> {
 public:
@@ -1824,6 +1911,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForceField) == sizeof(CNoTargetItem) && __is_trivially_copyable(ForceField), "ForceField must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class FortitudeRing : public ItemOf<FortitudeRing, ItemId::FortitudeRing, Target::Passive> {
 public:
@@ -1841,6 +1929,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FortitudeRing) == sizeof(CPassiveItem) && __is_trivially_copyable(FortitudeRing), "FortitudeRing must stay a CPassiveItem-sized trivially copyable wrapper");
 
 class FusionRune : public ItemOf<FusionRune, ItemId::FusionRune, Target::Unit> {
 public:
@@ -1860,6 +1949,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FusionRune) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(FusionRune), "FusionRune must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class GaleGuard : public ItemOf<GaleGuard, ItemId::GaleGuard, Target::NoTarget> {
 public:
@@ -1881,6 +1971,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GaleGuard) == sizeof(CNoTargetItem) && __is_trivially_copyable(GaleGuard), "GaleGuard must stay a CNoTargetItem-sized trivially copyable wrapper");
 
 class Gauntlets : public ItemOf<Gauntlets, ItemId::Gauntlets, Target::Passive> {
 public:
@@ -1899,6 +1990,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Gauntlets) == sizeof(CPassiveItem) && __is_trivially_copyable(Gauntlets), "Gauntlets must stay a CPassiveItem-sized trivially copyable wrapper");
 
 
 } // namespace dota::items

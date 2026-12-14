@@ -32,5 +32,6 @@ public:
     abilities::BrewmasterVoidAstralPull VoidAstralPull() const noexcept { return GetAbility<abilities::BrewmasterVoidAstralPull>(); }
     abilities::BrewmasterVoidAstralPulse VoidAstralPulse() const noexcept { return GetAbility<abilities::BrewmasterVoidAstralPulse>(); }
 };
+static_assert(sizeof(Brewmaster) == sizeof(CHero) && __is_trivially_copyable(Brewmaster), "Brewmaster must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

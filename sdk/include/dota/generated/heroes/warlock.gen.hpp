@@ -24,5 +24,6 @@ public:
     abilities::WarlockShadowWord ShadowWord() const noexcept { return GetAbility<abilities::WarlockShadowWord>(); }
     abilities::WarlockUpheaval Upheaval() const noexcept { return GetAbility<abilities::WarlockUpheaval>(); }
 };
+static_assert(sizeof(Warlock) == sizeof(CHero) && __is_trivially_copyable(Warlock), "Warlock must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -19,5 +19,6 @@ public:
     abilities::MarsGodsRebuke GodsRebuke() const noexcept { return GetAbility<abilities::MarsGodsRebuke>(); }
     abilities::MarsSpear Spear() const noexcept { return GetAbility<abilities::MarsSpear>(); }
 };
+static_assert(sizeof(Mars) == sizeof(CHero) && __is_trivially_copyable(Mars), "Mars must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

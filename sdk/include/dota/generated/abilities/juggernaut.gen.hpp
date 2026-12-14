@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BladeDanceLifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautBladeDance) == sizeof(CAbilityBase) && __is_trivially_copyable(JuggernautBladeDance), "JuggernautBladeDance must stay a CAbilityBase-sized trivially copyable wrapper");
 class JuggernautBladeform : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautBladeform;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautBladeform) == sizeof(CAbilityBase) && __is_trivially_copyable(JuggernautBladeform), "JuggernautBladeform must stay a CAbilityBase-sized trivially copyable wrapper");
 class JuggernautBladeFury : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautBladeFury;
@@ -86,6 +88,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautBladeFury) == sizeof(CNoTargetAbility) && __is_trivially_copyable(JuggernautBladeFury), "JuggernautBladeFury must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class JuggernautDuelist : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautDuelist;
@@ -108,6 +111,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautDuelist) == sizeof(CAbilityBase) && __is_trivially_copyable(JuggernautDuelist), "JuggernautDuelist must stay a CAbilityBase-sized trivially copyable wrapper");
 class JuggernautHealingWard : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautHealingWard;
@@ -134,6 +138,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautHealingWard) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(JuggernautHealingWard), "JuggernautHealingWard must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class JuggernautInnateMaskCritLifesteal : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautInnateMaskCritLifesteal;
@@ -156,6 +161,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::LifestealFlatTooltip, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautInnateMaskCritLifesteal) == sizeof(CAbilityBase) && __is_trivially_copyable(JuggernautInnateMaskCritLifesteal), "JuggernautInnateMaskCritLifesteal must stay a CAbilityBase-sized trivially copyable wrapper");
 class JuggernautInnateMaskSpinCrit : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautInnateMaskSpinCrit;
@@ -177,6 +183,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautInnateMaskSpinCrit) == sizeof(CAbilityBase) && __is_trivially_copyable(JuggernautInnateMaskSpinCrit), "JuggernautInnateMaskSpinCrit must stay a CAbilityBase-sized trivially copyable wrapper");
 class JuggernautOmniSlash : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautOmniSlash;
@@ -206,6 +213,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautOmniSlash) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(JuggernautOmniSlash), "JuggernautOmniSlash must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class JuggernautSwiftSlash : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::JuggernautSwiftSlash;
@@ -229,5 +237,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JuggernautSwiftSlash) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(JuggernautSwiftSlash), "JuggernautSwiftSlash must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

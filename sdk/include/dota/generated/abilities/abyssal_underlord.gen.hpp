@@ -40,6 +40,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordAbyssalHorde) == sizeof(CAbilityBase) && __is_trivially_copyable(AbyssalUnderlordAbyssalHorde), "AbyssalUnderlordAbyssalHorde must stay a CAbilityBase-sized trivially copyable wrapper");
 class AbyssalUnderlordAtrophyAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AbyssalUnderlordAtrophyAura;
@@ -71,6 +72,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordAtrophyAura) == sizeof(CAbilityBase) && __is_trivially_copyable(AbyssalUnderlordAtrophyAura), "AbyssalUnderlordAtrophyAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class AbyssalUnderlordCancelDarkRift : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AbyssalUnderlordCancelDarkRift;
@@ -91,6 +93,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordCancelDarkRift) == sizeof(CNoTargetAbility) && __is_trivially_copyable(AbyssalUnderlordCancelDarkRift), "AbyssalUnderlordCancelDarkRift must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class AbyssalUnderlordDarkPortal : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AbyssalUnderlordDarkPortal;
@@ -132,6 +135,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordDarkPortal) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AbyssalUnderlordDarkPortal), "AbyssalUnderlordDarkPortal must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class AbyssalUnderlordDarkRift : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AbyssalUnderlordDarkRift;
@@ -156,6 +160,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordDarkRift) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(AbyssalUnderlordDarkRift), "AbyssalUnderlordDarkRift must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class AbyssalUnderlordFirestorm : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AbyssalUnderlordFirestorm;
@@ -189,6 +194,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordFirestorm) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AbyssalUnderlordFirestorm), "AbyssalUnderlordFirestorm must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class AbyssalUnderlordPitOfMalice : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AbyssalUnderlordPitOfMalice;
@@ -216,6 +222,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordPitOfMalice) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AbyssalUnderlordPitOfMalice), "AbyssalUnderlordPitOfMalice must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class AbyssalUnderlordRaidBoss : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AbyssalUnderlordRaidBoss;
@@ -240,5 +247,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AbyssalUnderlordRaidBoss) == sizeof(CAbilityBase) && __is_trivially_copyable(AbyssalUnderlordRaidBoss), "AbyssalUnderlordRaidBoss must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

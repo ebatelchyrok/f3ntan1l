@@ -22,5 +22,6 @@ public:
     abilities::AntimagePersectur Persectur() const noexcept { return GetAbility<abilities::AntimagePersectur>(); }
     abilities::AntimageSpellShield SpellShield() const noexcept { return GetAbility<abilities::AntimageSpellShield>(); }
 };
+static_assert(sizeof(Antimage) == sizeof(CHero) && __is_trivially_copyable(Antimage), "Antimage must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -23,5 +23,6 @@ public:
     abilities::ChenTestOfFaith TestOfFaith() const noexcept { return GetAbility<abilities::ChenTestOfFaith>(); }
     abilities::ChenTestOfFaithTeleport TestOfFaithTeleport() const noexcept { return GetAbility<abilities::ChenTestOfFaithTeleport>(); }
 };
+static_assert(sizeof(Chen) == sizeof(CHero) && __is_trivially_copyable(Chen), "Chen must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

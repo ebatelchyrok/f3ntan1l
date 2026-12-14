@@ -20,5 +20,6 @@ public:
     abilities::SlardarSlithereenCrush SlithereenCrush() const noexcept { return GetAbility<abilities::SlardarSlithereenCrush>(); }
     abilities::SlardarSprint Sprint() const noexcept { return GetAbility<abilities::SlardarSprint>(); }
 };
+static_assert(sizeof(Slardar) == sizeof(CHero) && __is_trivially_copyable(Slardar), "Slardar must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

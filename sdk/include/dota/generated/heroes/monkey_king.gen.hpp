@@ -30,5 +30,6 @@ public:
     abilities::MonkeyKingUntransform Untransform() const noexcept { return GetAbility<abilities::MonkeyKingUntransform>(); }
     abilities::MonkeyKingWukongsCommand WukongsCommand() const noexcept { return GetAbility<abilities::MonkeyKingWukongsCommand>(); }
 };
+static_assert(sizeof(MonkeyKing) == sizeof(CHero) && __is_trivially_copyable(MonkeyKing), "MonkeyKing must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -21,5 +21,6 @@ public:
     abilities::AlchemistUnstableConcoction UnstableConcoction() const noexcept { return GetAbility<abilities::AlchemistUnstableConcoction>(); }
     abilities::AlchemistUnstableConcoctionThrow UnstableConcoctionThrow() const noexcept { return GetAbility<abilities::AlchemistUnstableConcoctionThrow>(); }
 };
+static_assert(sizeof(Alchemist) == sizeof(CHero) && __is_trivially_copyable(Alchemist), "Alchemist must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

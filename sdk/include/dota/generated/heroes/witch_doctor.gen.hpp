@@ -21,5 +21,6 @@ public:
     abilities::WitchDoctorVoodooRestoration VoodooRestoration() const noexcept { return GetAbility<abilities::WitchDoctorVoodooRestoration>(); }
     abilities::WitchDoctorVoodooSwitcheroo VoodooSwitcheroo() const noexcept { return GetAbility<abilities::WitchDoctorVoodooSwitcheroo>(); }
 };
+static_assert(sizeof(WitchDoctor) == sizeof(CHero) && __is_trivially_copyable(WitchDoctor), "WitchDoctor must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

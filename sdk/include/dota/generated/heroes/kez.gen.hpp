@@ -25,5 +25,6 @@ public:
     abilities::KezSwitchWeapons SwitchWeapons() const noexcept { return GetAbility<abilities::KezSwitchWeapons>(); }
     abilities::KezTalonToss TalonToss() const noexcept { return GetAbility<abilities::KezTalonToss>(); }
 };
+static_assert(sizeof(Kez) == sizeof(CHero) && __is_trivially_copyable(Kez), "Kez must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

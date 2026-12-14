@@ -20,5 +20,6 @@ public:
     abilities::PudgeMeatHook MeatHook() const noexcept { return GetAbility<abilities::PudgeMeatHook>(); }
     abilities::PudgeRot Rot() const noexcept { return GetAbility<abilities::PudgeRot>(); }
 };
+static_assert(sizeof(Pudge) == sizeof(CHero) && __is_trivially_copyable(Pudge), "Pudge must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

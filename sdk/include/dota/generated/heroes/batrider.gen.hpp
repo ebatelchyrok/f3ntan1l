@@ -21,5 +21,6 @@ public:
     abilities::BatriderStickyNapalmApplicationDamage StickyNapalmApplicationDamage() const noexcept { return GetAbility<abilities::BatriderStickyNapalmApplicationDamage>(); }
     abilities::BatriderStoked Stoked() const noexcept { return GetAbility<abilities::BatriderStoked>(); }
 };
+static_assert(sizeof(Batrider) == sizeof(CHero) && __is_trivially_copyable(Batrider), "Batrider must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

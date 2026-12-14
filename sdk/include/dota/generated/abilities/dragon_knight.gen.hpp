@@ -41,6 +41,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightBreatheFire) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(DragonKnightBreatheFire), "DragonKnightBreatheFire must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class DragonKnightDragonBlood : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DragonKnightDragonBlood;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightDragonBlood) == sizeof(CAbilityBase) && __is_trivially_copyable(DragonKnightDragonBlood), "DragonKnightDragonBlood must stay a CAbilityBase-sized trivially copyable wrapper");
 class DragonKnightDragonTail : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DragonKnightDragonTail;
@@ -90,6 +92,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightDragonTail) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DragonKnightDragonTail), "DragonKnightDragonTail must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DragonKnightElderDragonForm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DragonKnightElderDragonForm;
@@ -130,6 +133,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightElderDragonForm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DragonKnightElderDragonForm), "DragonKnightElderDragonForm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DragonKnightFireball : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DragonKnightFireball;
@@ -157,6 +161,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightFireball) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DragonKnightFireball), "DragonKnightFireball must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DragonKnightFrostBreath : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DragonKnightFrostBreath;
@@ -177,6 +182,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightFrostBreath) == sizeof(CAbilityBase) && __is_trivially_copyable(DragonKnightFrostBreath), "DragonKnightFrostBreath must stay a CAbilityBase-sized trivially copyable wrapper");
 class DragonKnightInheritedVigor : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DragonKnightInheritedVigor;
@@ -197,6 +203,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightInheritedVigor) == sizeof(CAbilityBase) && __is_trivially_copyable(DragonKnightInheritedVigor), "DragonKnightInheritedVigor must stay a CAbilityBase-sized trivially copyable wrapper");
 class DragonKnightWyrmsWrath : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DragonKnightWyrmsWrath;
@@ -219,5 +226,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DragonKnightWyrmsWrath) == sizeof(CAbilityBase) && __is_trivially_copyable(DragonKnightWyrmsWrath), "DragonKnightWyrmsWrath must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

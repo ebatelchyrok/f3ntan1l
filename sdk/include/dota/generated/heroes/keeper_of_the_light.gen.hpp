@@ -30,5 +30,6 @@ public:
     abilities::KeeperOfTheLightSpiritFormIlluminateEnd SpiritFormIlluminateEnd() const noexcept { return GetAbility<abilities::KeeperOfTheLightSpiritFormIlluminateEnd>(); }
     abilities::KeeperOfTheLightWillOWisp WillOWisp() const noexcept { return GetAbility<abilities::KeeperOfTheLightWillOWisp>(); }
 };
+static_assert(sizeof(KeeperOfTheLight) == sizeof(CHero) && __is_trivially_copyable(KeeperOfTheLight), "KeeperOfTheLight must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

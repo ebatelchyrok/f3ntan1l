@@ -24,5 +24,6 @@ public:
     abilities::ShredderTwistedChakram TwistedChakram() const noexcept { return GetAbility<abilities::ShredderTwistedChakram>(); }
     abilities::ShredderWhirlingDeath WhirlingDeath() const noexcept { return GetAbility<abilities::ShredderWhirlingDeath>(); }
 };
+static_assert(sizeof(Shredder) == sizeof(CHero) && __is_trivially_copyable(Shredder), "Shredder must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockBlackGrimoire) == sizeof(CAbilityBase) && __is_trivially_copyable(WarlockBlackGrimoire), "WarlockBlackGrimoire must stay a CAbilityBase-sized trivially copyable wrapper");
 class WarlockEldritchSummoning : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockEldritchSummoning;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockEldritchSummoning) == sizeof(CAbilityBase) && __is_trivially_copyable(WarlockEldritchSummoning), "WarlockEldritchSummoning must stay a CAbilityBase-sized trivially copyable wrapper");
 class WarlockFatalBonds : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockFatalBonds;
@@ -79,6 +81,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockFatalBonds) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WarlockFatalBonds), "WarlockFatalBonds must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class WarlockGolemFlamingFists : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockGolemFlamingFists;
@@ -102,6 +105,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockGolemFlamingFists) == sizeof(CAbilityBase) && __is_trivially_copyable(WarlockGolemFlamingFists), "WarlockGolemFlamingFists must stay a CAbilityBase-sized trivially copyable wrapper");
 class WarlockGolemPermanentImmolation : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockGolemPermanentImmolation;
@@ -129,6 +133,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockGolemPermanentImmolation) == sizeof(CAbilityBase) && __is_trivially_copyable(WarlockGolemPermanentImmolation), "WarlockGolemPermanentImmolation must stay a CAbilityBase-sized trivially copyable wrapper");
 class WarlockImpExplode : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockImpExplode;
@@ -152,6 +157,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockImpExplode) == sizeof(CAbilityBase) && __is_trivially_copyable(WarlockImpExplode), "WarlockImpExplode must stay a CAbilityBase-sized trivially copyable wrapper");
 class WarlockImpExplodeMajor : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockImpExplodeMajor;
@@ -179,6 +185,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockImpExplodeMajor) == sizeof(CAbilityBase) && __is_trivially_copyable(WarlockImpExplodeMajor), "WarlockImpExplodeMajor must stay a CAbilityBase-sized trivially copyable wrapper");
 class WarlockRainOfChaos : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockRainOfChaos;
@@ -219,6 +226,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockRainOfChaos) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(WarlockRainOfChaos), "WarlockRainOfChaos must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class WarlockShadowWord : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockShadowWord;
@@ -247,6 +255,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockShadowWord) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WarlockShadowWord), "WarlockShadowWord must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class WarlockUpheaval : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WarlockUpheaval;
@@ -287,5 +296,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WarlockUpheaval) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(WarlockUpheaval), "WarlockUpheaval must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

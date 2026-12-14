@@ -36,6 +36,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarciBodyguard) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MarciBodyguard), "MarciBodyguard must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MarciCompanionRun : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarciCompanionRun;
@@ -95,6 +96,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarciCompanionRun) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(MarciCompanionRun), "MarciCompanionRun must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class MarciGrapple : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarciGrapple;
@@ -124,6 +126,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarciGrapple) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MarciGrapple), "MarciGrapple must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MarciGuardian : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarciGuardian;
@@ -150,6 +153,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarciGuardian) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MarciGuardian), "MarciGuardian must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MarciSpecialDelivery : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarciSpecialDelivery;
@@ -175,6 +179,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarciSpecialDelivery) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MarciSpecialDelivery), "MarciSpecialDelivery must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MarciUnleash : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MarciUnleash;
@@ -215,5 +220,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MarciUnleash) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MarciUnleash), "MarciUnleash must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

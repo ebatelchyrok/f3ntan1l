@@ -26,5 +26,6 @@ public:
     abilities::KunkkaTorrentStorm TorrentStorm() const noexcept { return GetAbility<abilities::KunkkaTorrentStorm>(); }
     abilities::KunkkaXMarksTheSpot XMarksTheSpot() const noexcept { return GetAbility<abilities::KunkkaXMarksTheSpot>(); }
 };
+static_assert(sizeof(Kunkka) == sizeof(CHero) && __is_trivially_copyable(Kunkka), "Kunkka must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

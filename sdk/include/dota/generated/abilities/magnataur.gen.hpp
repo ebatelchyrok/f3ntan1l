@@ -40,6 +40,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnataurEmpower) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MagnataurEmpower), "MagnataurEmpower must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MagnataurGreaterShockwave : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MagnataurGreaterShockwave;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnataurGreaterShockwave) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(MagnataurGreaterShockwave), "MagnataurGreaterShockwave must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class MagnataurHornToss : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MagnataurHornToss;
@@ -91,6 +93,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnataurHornToss) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MagnataurHornToss), "MagnataurHornToss must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MagnataurReversePolarity : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MagnataurReversePolarity;
@@ -123,6 +126,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnataurReversePolarity) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MagnataurReversePolarity), "MagnataurReversePolarity must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MagnataurShockwave : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MagnataurShockwave;
@@ -158,6 +162,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnataurShockwave) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(MagnataurShockwave), "MagnataurShockwave must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class MagnataurSkewer : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MagnataurSkewer;
@@ -193,6 +198,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnataurSkewer) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MagnataurSkewer), "MagnataurSkewer must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MagnataurSolidCore : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MagnataurSolidCore;
@@ -215,6 +221,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnataurSolidCore) == sizeof(CAbilityBase) && __is_trivially_copyable(MagnataurSolidCore), "MagnataurSolidCore must stay a CAbilityBase-sized trivially copyable wrapper");
 class MagnusMagneticHorn : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MagnusMagneticHorn;
@@ -238,6 +245,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnusMagneticHorn) == sizeof(CAbilityBase) && __is_trivially_copyable(MagnusMagneticHorn), "MagnusMagneticHorn must stay a CAbilityBase-sized trivially copyable wrapper");
 class MagnusStrengthOfJoelrak : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MagnusStrengthOfJoelrak;
@@ -261,5 +269,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnusStrengthOfJoelrak) == sizeof(CAbilityBase) && __is_trivially_copyable(MagnusStrengthOfJoelrak), "MagnusStrengthOfJoelrak must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

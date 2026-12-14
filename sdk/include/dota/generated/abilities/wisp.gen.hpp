@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispEssenceConduction) == sizeof(CAbilityBase) && __is_trivially_copyable(WispEssenceConduction), "WispEssenceConduction must stay a CAbilityBase-sized trivially copyable wrapper");
 class WispOvercharge : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WispOvercharge;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellLifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispOvercharge) == sizeof(CNoTargetAbility) && __is_trivially_copyable(WispOvercharge), "WispOvercharge must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class WispRelocate : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WispRelocate;
@@ -80,6 +82,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispRelocate) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(WispRelocate), "WispRelocate must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class WispSightSeer : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WispSightSeer;
@@ -100,6 +103,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispSightSeer) == sizeof(CAbilityBase) && __is_trivially_copyable(WispSightSeer), "WispSightSeer must stay a CAbilityBase-sized trivially copyable wrapper");
 class WispSpirits : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WispSpirits;
@@ -139,6 +143,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispSpirits) == sizeof(CNoTargetAbility) && __is_trivially_copyable(WispSpirits), "WispSpirits must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class WispSpiritsIn : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WispSpiritsIn;
@@ -159,6 +164,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispSpiritsIn) == sizeof(CToggleAbility) && __is_trivially_copyable(WispSpiritsIn), "WispSpiritsIn must stay a CToggleAbility-sized trivially copyable wrapper");
 class WispSpiritsOut : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WispSpiritsOut;
@@ -179,6 +185,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispSpiritsOut) == sizeof(CToggleAbility) && __is_trivially_copyable(WispSpiritsOut), "WispSpiritsOut must stay a CToggleAbility-sized trivially copyable wrapper");
 class WispTether : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WispTether;
@@ -219,6 +226,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispTether) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WispTether), "WispTether must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class WispTetherBreak : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WispTetherBreak;
@@ -239,5 +247,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WispTetherBreak) == sizeof(CNoTargetAbility) && __is_trivially_copyable(WispTetherBreak), "WispTetherBreak must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

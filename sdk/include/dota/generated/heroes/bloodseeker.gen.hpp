@@ -20,5 +20,6 @@ public:
     abilities::BloodseekerSanguivore Sanguivore() const noexcept { return GetAbility<abilities::BloodseekerSanguivore>(); }
     abilities::BloodseekerThirst Thirst() const noexcept { return GetAbility<abilities::BloodseekerThirst>(); }
 };
+static_assert(sizeof(Bloodseeker) == sizeof(CHero) && __is_trivially_copyable(Bloodseeker), "Bloodseeker must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

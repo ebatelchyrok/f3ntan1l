@@ -21,5 +21,6 @@ public:
     abilities::SandkingSandStorm SandStorm() const noexcept { return GetAbility<abilities::SandkingSandStorm>(); }
     abilities::SandkingScorpionStrike ScorpionStrike() const noexcept { return GetAbility<abilities::SandkingScorpionStrike>(); }
 };
+static_assert(sizeof(SandKing) == sizeof(CHero) && __is_trivially_copyable(SandKing), "SandKing must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

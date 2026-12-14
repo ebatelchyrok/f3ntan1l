@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkywrathMageAncientSeal) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SkywrathMageAncientSeal), "SkywrathMageAncientSeal must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SkywrathMageArcaneBolt : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SkywrathMageArcaneBolt;
@@ -62,6 +63,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkywrathMageArcaneBolt) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SkywrathMageArcaneBolt), "SkywrathMageArcaneBolt must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SkywrathMageConcussiveShot : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SkywrathMageConcussiveShot;
@@ -94,6 +96,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkywrathMageConcussiveShot) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SkywrathMageConcussiveShot), "SkywrathMageConcussiveShot must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SkywrathMageMysticFlare : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SkywrathMageMysticFlare;
@@ -121,6 +124,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkywrathMageMysticFlare) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SkywrathMageMysticFlare), "SkywrathMageMysticFlare must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SkywrathMageRuinAndRestoration : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SkywrathMageRuinAndRestoration;
@@ -142,6 +146,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellLifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkywrathMageRuinAndRestoration) == sizeof(CAbilityBase) && __is_trivially_copyable(SkywrathMageRuinAndRestoration), "SkywrathMageRuinAndRestoration must stay a CAbilityBase-sized trivially copyable wrapper");
 class SkywrathMageShieldOfTheScion : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SkywrathMageShieldOfTheScion;
@@ -166,6 +171,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkywrathMageShieldOfTheScion) == sizeof(CAbilityBase) && __is_trivially_copyable(SkywrathMageShieldOfTheScion), "SkywrathMageShieldOfTheScion must stay a CAbilityBase-sized trivially copyable wrapper");
 class SkywrathMageStaffOfTheScion : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SkywrathMageStaffOfTheScion;
@@ -187,5 +193,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SkywrathMageStaffOfTheScion) == sizeof(CAbilityBase) && __is_trivially_copyable(SkywrathMageStaffOfTheScion), "SkywrathMageStaffOfTheScion must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

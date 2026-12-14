@@ -20,5 +20,6 @@ public:
     abilities::SilencerIrrepressible Irrepressible() const noexcept { return GetAbility<abilities::SilencerIrrepressible>(); }
     abilities::SilencerLastWord LastWord() const noexcept { return GetAbility<abilities::SilencerLastWord>(); }
 };
+static_assert(sizeof(Silencer) == sizeof(CHero) && __is_trivially_copyable(Silencer), "Silencer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

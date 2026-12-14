@@ -24,5 +24,6 @@ public:
     abilities::TuskWalrusKick WalrusKick() const noexcept { return GetAbility<abilities::TuskWalrusKick>(); }
     abilities::TuskWalrusPunch WalrusPunch() const noexcept { return GetAbility<abilities::TuskWalrusPunch>(); }
 };
+static_assert(sizeof(Tusk) == sizeof(CHero) && __is_trivially_copyable(Tusk), "Tusk must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

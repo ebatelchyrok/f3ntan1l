@@ -21,5 +21,6 @@ public:
     abilities::DisruptorStaticStorm StaticStorm() const noexcept { return GetAbility<abilities::DisruptorStaticStorm>(); }
     abilities::DisruptorThunderStrike ThunderStrike() const noexcept { return GetAbility<abilities::DisruptorThunderStrike>(); }
 };
+static_assert(sizeof(Disruptor) == sizeof(CHero) && __is_trivially_copyable(Disruptor), "Disruptor must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -36,6 +36,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AncientApparitionChillingTouch) == sizeof(CAutoCastAbility) && __is_trivially_copyable(AncientApparitionChillingTouch), "AncientApparitionChillingTouch must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class AncientApparitionColdFeet : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AncientApparitionColdFeet;
@@ -63,6 +64,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AncientApparitionColdFeet) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(AncientApparitionColdFeet), "AncientApparitionColdFeet must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class AncientApparitionDeathRime : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AncientApparitionDeathRime;
@@ -88,6 +90,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AncientApparitionDeathRime) == sizeof(CAbilityBase) && __is_trivially_copyable(AncientApparitionDeathRime), "AncientApparitionDeathRime must stay a CAbilityBase-sized trivially copyable wrapper");
 class AncientApparitionIceAge : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AncientApparitionIceAge;
@@ -114,6 +117,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AncientApparitionIceAge) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AncientApparitionIceAge), "AncientApparitionIceAge must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class AncientApparitionIceBlast : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AncientApparitionIceBlast;
@@ -148,6 +152,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::TargetSightRadius, lvl); }
 };
+static_assert(sizeof(AncientApparitionIceBlast) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AncientApparitionIceBlast), "AncientApparitionIceBlast must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class AncientApparitionIceBlastRelease : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AncientApparitionIceBlastRelease;
@@ -168,6 +173,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AncientApparitionIceBlastRelease) == sizeof(CNoTargetAbility) && __is_trivially_copyable(AncientApparitionIceBlastRelease), "AncientApparitionIceBlastRelease must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class AncientApparitionIceVortex : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AncientApparitionIceVortex;
@@ -196,5 +202,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AncientApparitionIceVortex) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(AncientApparitionIceVortex), "AncientApparitionIceVortex must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

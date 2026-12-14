@@ -23,5 +23,6 @@ public:
     abilities::ElderTitanNaturalOrderSpirit NaturalOrderSpirit() const noexcept { return GetAbility<abilities::ElderTitanNaturalOrderSpirit>(); }
     abilities::ElderTitanReturnSpirit ReturnSpirit() const noexcept { return GetAbility<abilities::ElderTitanReturnSpirit>(); }
 };
+static_assert(sizeof(ElderTitan) == sizeof(CHero) && __is_trivially_copyable(ElderTitan), "ElderTitan must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

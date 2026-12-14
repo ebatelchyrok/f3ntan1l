@@ -21,5 +21,6 @@ public:
     abilities::LunaMoonGlaive MoonGlaive() const noexcept { return GetAbility<abilities::LunaMoonGlaive>(); }
     abilities::LunaSelemenesFavor SelemenesFavor() const noexcept { return GetAbility<abilities::LunaSelemenesFavor>(); }
 };
+static_assert(sizeof(Luna) == sizeof(CHero) && __is_trivially_copyable(Luna), "Luna must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

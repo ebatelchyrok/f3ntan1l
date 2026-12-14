@@ -23,5 +23,6 @@ public:
     abilities::NagaSirenSongOfTheSiren SongOfTheSiren() const noexcept { return GetAbility<abilities::NagaSirenSongOfTheSiren>(); }
     abilities::NagaSirenSongOfTheSirenCancel SongOfTheSirenCancel() const noexcept { return GetAbility<abilities::NagaSirenSongOfTheSirenCancel>(); }
 };
+static_assert(sizeof(NagaSiren) == sizeof(CHero) && __is_trivially_copyable(NagaSiren), "NagaSiren must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

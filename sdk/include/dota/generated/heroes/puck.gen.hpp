@@ -20,5 +20,6 @@ public:
     abilities::PuckPuckish Puckish() const noexcept { return GetAbility<abilities::PuckPuckish>(); }
     abilities::PuckWaningRift WaningRift() const noexcept { return GetAbility<abilities::PuckWaningRift>(); }
 };
+static_assert(sizeof(Puck) == sizeof(CHero) && __is_trivially_copyable(Puck), "Puck must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

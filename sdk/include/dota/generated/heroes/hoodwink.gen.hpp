@@ -22,5 +22,6 @@ public:
     abilities::HoodwinkSharpshooter Sharpshooter() const noexcept { return GetAbility<abilities::HoodwinkSharpshooter>(); }
     abilities::HoodwinkSharpshooterRelease SharpshooterRelease() const noexcept { return GetAbility<abilities::HoodwinkSharpshooterRelease>(); }
 };
+static_assert(sizeof(Hoodwink) == sizeof(CHero) && __is_trivially_copyable(Hoodwink), "Hoodwink must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

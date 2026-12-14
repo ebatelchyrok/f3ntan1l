@@ -38,6 +38,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PuckDreamCoil) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PuckDreamCoil), "PuckDreamCoil must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PuckEtherealJaunt : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PuckEtherealJaunt;
@@ -58,6 +59,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PuckEtherealJaunt) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PuckEtherealJaunt), "PuckEtherealJaunt must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PuckIllusoryOrb : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PuckIllusoryOrb;
@@ -107,6 +109,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PuckIllusoryOrb) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PuckIllusoryOrb), "PuckIllusoryOrb must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PuckPhaseShift : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PuckPhaseShift;
@@ -132,6 +135,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PuckPhaseShift) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PuckPhaseShift), "PuckPhaseShift must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PuckPuckish : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PuckPuckish;
@@ -154,6 +158,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PuckPuckish) == sizeof(CAbilityBase) && __is_trivially_copyable(PuckPuckish), "PuckPuckish must stay a CAbilityBase-sized trivially copyable wrapper");
 class PuckWaningRift : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PuckWaningRift;
@@ -185,5 +190,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PuckWaningRift) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PuckWaningRift), "PuckWaningRift must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

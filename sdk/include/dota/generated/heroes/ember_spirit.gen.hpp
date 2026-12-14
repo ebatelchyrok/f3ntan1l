@@ -19,5 +19,6 @@ public:
     abilities::EmberSpiritSearingChains SearingChains() const noexcept { return GetAbility<abilities::EmberSpiritSearingChains>(); }
     abilities::EmberSpiritSleightOfFist SleightOfFist() const noexcept { return GetAbility<abilities::EmberSpiritSleightOfFist>(); }
 };
+static_assert(sizeof(EmberSpirit) == sizeof(CHero) && __is_trivially_copyable(EmberSpirit), "EmberSpirit must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

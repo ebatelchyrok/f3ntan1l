@@ -17,5 +17,6 @@ public:
     abilities::BeastmasterHawkInvisibility Invisibility() const noexcept { return GetAbility<abilities::BeastmasterHawkInvisibility>(); }
     abilities::BeastmasterHawkPerch Perch() const noexcept { return GetAbility<abilities::BeastmasterHawkPerch>(); }
 };
+static_assert(sizeof(BeastmasterHawk) == sizeof(CHero) && __is_trivially_copyable(BeastmasterHawk), "BeastmasterHawk must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

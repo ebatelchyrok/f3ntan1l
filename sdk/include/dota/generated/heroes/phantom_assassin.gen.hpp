@@ -21,5 +21,6 @@ public:
     abilities::PhantomAssassinPhantomStrike PhantomStrike() const noexcept { return GetAbility<abilities::PhantomAssassinPhantomStrike>(); }
     abilities::PhantomAssassinStiflingDagger StiflingDagger() const noexcept { return GetAbility<abilities::PhantomAssassinStiflingDagger>(); }
 };
+static_assert(sizeof(PhantomAssassin) == sizeof(CHero) && __is_trivially_copyable(PhantomAssassin), "PhantomAssassin must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -21,5 +21,6 @@ public:
     abilities::EnchantressNaturesAttendants NaturesAttendants() const noexcept { return GetAbility<abilities::EnchantressNaturesAttendants>(); }
     abilities::EnchantressUntouchable Untouchable() const noexcept { return GetAbility<abilities::EnchantressUntouchable>(); }
 };
+static_assert(sizeof(Enchantress) == sizeof(CHero) && __is_trivially_copyable(Enchantress), "Enchantress must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -22,5 +22,6 @@ public:
     abilities::ShadowShamanShackles Shackles() const noexcept { return GetAbility<abilities::ShadowShamanShackles>(); }
     abilities::ShadowShamanVoodoo Voodoo() const noexcept { return GetAbility<abilities::ShadowShamanVoodoo>(); }
 };
+static_assert(sizeof(ShadowShaman) == sizeof(CHero) && __is_trivially_copyable(ShadowShaman), "ShadowShaman must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

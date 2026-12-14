@@ -20,5 +20,6 @@ public:
     abilities::LionToHellAndBack ToHellAndBack() const noexcept { return GetAbility<abilities::LionToHellAndBack>(); }
     abilities::LionVoodoo Voodoo() const noexcept { return GetAbility<abilities::LionVoodoo>(); }
 };
+static_assert(sizeof(Lion) == sizeof(CHero) && __is_trivially_copyable(Lion), "Lion must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

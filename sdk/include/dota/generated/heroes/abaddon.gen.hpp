@@ -22,5 +22,6 @@ public:
     abilities::AbaddonTheQuickening TheQuickening() const noexcept { return GetAbility<abilities::AbaddonTheQuickening>(); }
     abilities::AbaddonWitheringMist WitheringMist() const noexcept { return GetAbility<abilities::AbaddonWitheringMist>(); }
 };
+static_assert(sizeof(Abaddon) == sizeof(CHero) && __is_trivially_copyable(Abaddon), "Abaddon must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

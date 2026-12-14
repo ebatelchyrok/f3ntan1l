@@ -32,6 +32,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzBoneAndArrow) == sizeof(CAbilityBase) && __is_trivially_copyable(ClinkzBoneAndArrow), "ClinkzBoneAndArrow must stay a CAbilityBase-sized trivially copyable wrapper");
 class ClinkzBurningArmy : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzBurningArmy;
@@ -59,6 +60,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzBurningArmy) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(ClinkzBurningArmy), "ClinkzBurningArmy must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class ClinkzBurningBarrage : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzBurningBarrage;
@@ -87,6 +89,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzBurningBarrage) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ClinkzBurningBarrage), "ClinkzBurningBarrage must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ClinkzDeathPact : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzDeathPact;
@@ -117,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzDeathPact) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ClinkzDeathPact), "ClinkzDeathPact must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ClinkzEmpty1 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzEmpty1;
@@ -137,6 +141,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzEmpty1) == sizeof(CAbilityBase) && __is_trivially_copyable(ClinkzEmpty1), "ClinkzEmpty1 must stay a CAbilityBase-sized trivially copyable wrapper");
 class ClinkzInfernalShred : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzInfernalShred;
@@ -162,6 +167,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzInfernalShred) == sizeof(CAbilityBase) && __is_trivially_copyable(ClinkzInfernalShred), "ClinkzInfernalShred must stay a CAbilityBase-sized trivially copyable wrapper");
 class ClinkzScepter : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzScepter;
@@ -182,6 +188,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzScepter) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ClinkzScepter), "ClinkzScepter must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ClinkzSearingArrows : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzSearingArrows;
@@ -206,6 +213,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzSearingArrows) == sizeof(CAutoCastAbility) && __is_trivially_copyable(ClinkzSearingArrows), "ClinkzSearingArrows must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class ClinkzStrafe : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzStrafe;
@@ -235,6 +243,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzStrafe) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ClinkzStrafe), "ClinkzStrafe must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ClinkzTarBomb : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzTarBomb;
@@ -263,6 +272,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzTarBomb) == sizeof(CAutoCastAbility) && __is_trivially_copyable(ClinkzTarBomb), "ClinkzTarBomb must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class ClinkzWindWalk : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ClinkzWindWalk;
@@ -297,5 +307,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ClinkzWindWalk) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ClinkzWindWalk), "ClinkzWindWalk must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

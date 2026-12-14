@@ -21,5 +21,6 @@ public:
     abilities::RattletrapPowerCogs PowerCogs() const noexcept { return GetAbility<abilities::RattletrapPowerCogs>(); }
     abilities::RattletrapRocketFlare RocketFlare() const noexcept { return GetAbility<abilities::RattletrapRocketFlare>(); }
 };
+static_assert(sizeof(Rattletrap) == sizeof(CHero) && __is_trivially_copyable(Rattletrap), "Rattletrap must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

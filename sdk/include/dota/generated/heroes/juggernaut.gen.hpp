@@ -24,5 +24,6 @@ public:
     abilities::JuggernautOmniSlash OmniSlash() const noexcept { return GetAbility<abilities::JuggernautOmniSlash>(); }
     abilities::JuggernautSwiftSlash SwiftSlash() const noexcept { return GetAbility<abilities::JuggernautSwiftSlash>(); }
 };
+static_assert(sizeof(Juggernaut) == sizeof(CHero) && __is_trivially_copyable(Juggernaut), "Juggernaut must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

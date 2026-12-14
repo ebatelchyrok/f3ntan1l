@@ -21,5 +21,6 @@ public:
     abilities::EnigmaMidnightPulse MidnightPulse() const noexcept { return GetAbility<abilities::EnigmaMidnightPulse>(); }
     abilities::EnigmaSplittingImage SplittingImage() const noexcept { return GetAbility<abilities::EnigmaSplittingImage>(); }
 };
+static_assert(sizeof(Enigma) == sizeof(CHero) && __is_trivially_copyable(Enigma), "Enigma must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

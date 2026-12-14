@@ -23,5 +23,6 @@ public:
     abilities::PrimalBeastTrample Trample() const noexcept { return GetAbility<abilities::PrimalBeastTrample>(); }
     abilities::PrimalBeastUproar Uproar() const noexcept { return GetAbility<abilities::PrimalBeastUproar>(); }
 };
+static_assert(sizeof(PrimalBeast) == sizeof(CHero) && __is_trivially_copyable(PrimalBeast), "PrimalBeast must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

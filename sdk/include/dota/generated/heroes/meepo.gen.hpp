@@ -26,5 +26,6 @@ public:
     abilities::MeepoRansack Ransack() const noexcept { return GetAbility<abilities::MeepoRansack>(); }
     abilities::MeepoStickyFingers StickyFingers() const noexcept { return GetAbility<abilities::MeepoStickyFingers>(); }
 };
+static_assert(sizeof(Meepo) == sizeof(CHero) && __is_trivially_copyable(Meepo), "Meepo must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

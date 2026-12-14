@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AxeBattleHunger) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(AxeBattleHunger), "AxeBattleHunger must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class AxeBerserkersCall : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AxeBerserkersCall;
@@ -58,6 +59,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AxeBerserkersCall) == sizeof(CNoTargetAbility) && __is_trivially_copyable(AxeBerserkersCall), "AxeBerserkersCall must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class AxeCoatOfBlood : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AxeCoatOfBlood;
@@ -78,6 +80,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AxeCoatOfBlood) == sizeof(CAbilityBase) && __is_trivially_copyable(AxeCoatOfBlood), "AxeCoatOfBlood must stay a CAbilityBase-sized trivially copyable wrapper");
 class AxeCounterHelix : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AxeCounterHelix;
@@ -108,6 +111,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HelixLifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AxeCounterHelix) == sizeof(CAbilityBase) && __is_trivially_copyable(AxeCounterHelix), "AxeCounterHelix must stay a CAbilityBase-sized trivially copyable wrapper");
 class AxeCullingBlade : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::AxeCullingBlade;
@@ -139,6 +143,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AxeCullingBlade) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(AxeCullingBlade), "AxeCullingBlade must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class AxeOneManArmy : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::AxeOneManArmy;
@@ -164,5 +169,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(AxeOneManArmy) == sizeof(CAbilityBase) && __is_trivially_copyable(AxeOneManArmy), "AxeOneManArmy must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -43,6 +43,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthSpiritBoulderSmash) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(EarthSpiritBoulderSmash), "EarthSpiritBoulderSmash must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class EarthSpiritGeomagneticGrip : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EarthSpiritGeomagneticGrip;
@@ -74,6 +75,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthSpiritGeomagneticGrip) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(EarthSpiritGeomagneticGrip), "EarthSpiritGeomagneticGrip must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class EarthSpiritMagnetize : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EarthSpiritMagnetize;
@@ -107,6 +109,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthSpiritMagnetize) == sizeof(CNoTargetAbility) && __is_trivially_copyable(EarthSpiritMagnetize), "EarthSpiritMagnetize must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class EarthSpiritPetrify : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EarthSpiritPetrify;
@@ -133,6 +136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthSpiritPetrify) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(EarthSpiritPetrify), "EarthSpiritPetrify must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class EarthSpiritRollingBoulder : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EarthSpiritRollingBoulder;
@@ -177,5 +181,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthSpiritRollingBoulder) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EarthSpiritRollingBoulder), "EarthSpiritRollingBoulder must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

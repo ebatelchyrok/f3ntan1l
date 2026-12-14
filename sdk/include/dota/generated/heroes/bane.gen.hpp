@@ -20,5 +20,6 @@ public:
     abilities::BaneNightmare Nightmare() const noexcept { return GetAbility<abilities::BaneNightmare>(); }
     abilities::BaneNightmareEnd NightmareEnd() const noexcept { return GetAbility<abilities::BaneNightmareEnd>(); }
 };
+static_assert(sizeof(Bane) == sizeof(CHero) && __is_trivially_copyable(Bane), "Bane must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

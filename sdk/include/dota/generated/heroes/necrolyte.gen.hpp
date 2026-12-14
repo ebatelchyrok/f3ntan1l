@@ -21,5 +21,6 @@ public:
     abilities::NecrolyteSadist Sadist() const noexcept { return GetAbility<abilities::NecrolyteSadist>(); }
     abilities::NecrolyteSadistStop SadistStop() const noexcept { return GetAbility<abilities::NecrolyteSadistStop>(); }
 };
+static_assert(sizeof(Necrolyte) == sizeof(CHero) && __is_trivially_copyable(Necrolyte), "Necrolyte must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -20,5 +20,6 @@ public:
     abilities::UrsaMaul Maul() const noexcept { return GetAbility<abilities::UrsaMaul>(); }
     abilities::UrsaOverpower Overpower() const noexcept { return GetAbility<abilities::UrsaOverpower>(); }
 };
+static_assert(sizeof(Ursa) == sizeof(CHero) && __is_trivially_copyable(Ursa), "Ursa must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

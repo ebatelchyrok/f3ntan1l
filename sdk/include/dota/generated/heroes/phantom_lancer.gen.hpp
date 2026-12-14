@@ -19,5 +19,6 @@ public:
     abilities::PhantomLancerPhantomEdge PhantomEdge() const noexcept { return GetAbility<abilities::PhantomLancerPhantomEdge>(); }
     abilities::PhantomLancerSpiritLance SpiritLance() const noexcept { return GetAbility<abilities::PhantomLancerSpiritLance>(); }
 };
+static_assert(sizeof(PhantomLancer) == sizeof(CHero) && __is_trivially_copyable(PhantomLancer), "PhantomLancer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

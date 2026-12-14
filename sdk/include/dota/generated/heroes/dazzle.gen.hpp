@@ -24,5 +24,6 @@ public:
     abilities::DazzleShallowGrave ShallowGrave() const noexcept { return GetAbility<abilities::DazzleShallowGrave>(); }
     abilities::DazzleWeave Weave() const noexcept { return GetAbility<abilities::DazzleWeave>(); }
 };
+static_assert(sizeof(Dazzle) == sizeof(CHero) && __is_trivially_copyable(Dazzle), "Dazzle must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -22,5 +22,6 @@ public:
     abilities::SpiritBreakerNetherStrike NetherStrike() const noexcept { return GetAbility<abilities::SpiritBreakerNetherStrike>(); }
     abilities::SpiritBreakerPlanarPocket PlanarPocket() const noexcept { return GetAbility<abilities::SpiritBreakerPlanarPocket>(); }
 };
+static_assert(sizeof(SpiritBreaker) == sizeof(CHero) && __is_trivially_copyable(SpiritBreaker), "SpiritBreaker must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

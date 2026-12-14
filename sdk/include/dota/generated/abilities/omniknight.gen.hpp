@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightAngelicFlight) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OmniknightAngelicFlight), "OmniknightAngelicFlight must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OmniknightDegenAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightDegenAura;
@@ -56,6 +57,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightDegenAura) == sizeof(CAbilityBase) && __is_trivially_copyable(OmniknightDegenAura), "OmniknightDegenAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class OmniknightGuardianAngel : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightGuardianAngel;
@@ -85,6 +87,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightGuardianAngel) == sizeof(CNoTargetAbility) && __is_trivially_copyable(OmniknightGuardianAngel), "OmniknightGuardianAngel must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class OmniknightHammerOfPurity : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightHammerOfPurity;
@@ -116,6 +119,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightHammerOfPurity) == sizeof(CAutoCastAbility) && __is_trivially_copyable(OmniknightHammerOfPurity), "OmniknightHammerOfPurity must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class OmniknightHealingHammer : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightHealingHammer;
@@ -139,6 +143,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightHealingHammer) == sizeof(CAbilityBase) && __is_trivially_copyable(OmniknightHealingHammer), "OmniknightHealingHammer must stay a CAbilityBase-sized trivially copyable wrapper");
 class OmniknightMartyr : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightMartyr;
@@ -164,6 +169,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightMartyr) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OmniknightMartyr), "OmniknightMartyr must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OmniknightPacify : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightPacify;
@@ -188,6 +194,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightPacify) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(OmniknightPacify), "OmniknightPacify must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class OmniknightPurification : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightPurification;
@@ -213,6 +220,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightPurification) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OmniknightPurification), "OmniknightPurification must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OmniknightRepel : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightRepel;
@@ -238,5 +246,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightRepel) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OmniknightRepel), "OmniknightRepel must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

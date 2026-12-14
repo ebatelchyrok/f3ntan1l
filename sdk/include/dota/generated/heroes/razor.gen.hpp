@@ -24,5 +24,6 @@ public:
     abilities::RazorStormSurge StormSurge() const noexcept { return GetAbility<abilities::RazorStormSurge>(); }
     abilities::RazorUnstableCurrent UnstableCurrent() const noexcept { return GetAbility<abilities::RazorUnstableCurrent>(); }
 };
+static_assert(sizeof(Razor) == sizeof(CHero) && __is_trivially_copyable(Razor), "Razor must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

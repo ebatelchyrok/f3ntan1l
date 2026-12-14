@@ -22,5 +22,6 @@ public:
     abilities::VenomancerSepsis Sepsis() const noexcept { return GetAbility<abilities::VenomancerSepsis>(); }
     abilities::VenomancerVenomousGale VenomousGale() const noexcept { return GetAbility<abilities::VenomancerVenomousGale>(); }
 };
+static_assert(sizeof(Venomancer) == sizeof(CHero) && __is_trivially_copyable(Venomancer), "Venomancer must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -43,5 +43,6 @@ public:
     abilities::InvokerTornadoAd TornadoAd() const noexcept { return GetAbility<abilities::InvokerTornadoAd>(); }
     abilities::InvokerWex Wex() const noexcept { return GetAbility<abilities::InvokerWex>(); }
 };
+static_assert(sizeof(Invoker) == sizeof(CHero) && __is_trivially_copyable(Invoker), "Invoker must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

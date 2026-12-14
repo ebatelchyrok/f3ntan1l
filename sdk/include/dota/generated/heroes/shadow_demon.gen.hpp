@@ -23,5 +23,6 @@ public:
     abilities::ShadowDemonShadowServant ShadowServant() const noexcept { return GetAbility<abilities::ShadowDemonShadowServant>(); }
     abilities::ShadowDemonSoulCatcher SoulCatcher() const noexcept { return GetAbility<abilities::ShadowDemonSoulCatcher>(); }
 };
+static_assert(sizeof(ShadowDemon) == sizeof(CHero) && __is_trivially_copyable(ShadowDemon), "ShadowDemon must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

@@ -27,5 +27,6 @@ public:
     abilities::TechiesStickyBomb StickyBomb() const noexcept { return GetAbility<abilities::TechiesStickyBomb>(); }
     abilities::TechiesSuicide Suicide() const noexcept { return GetAbility<abilities::TechiesSuicide>(); }
 };
+static_assert(sizeof(Techies) == sizeof(CHero) && __is_trivially_copyable(Techies), "Techies must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

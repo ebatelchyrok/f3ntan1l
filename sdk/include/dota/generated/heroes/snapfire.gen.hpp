@@ -22,5 +22,6 @@ public:
     abilities::SnapfireScatterblast Scatterblast() const noexcept { return GetAbility<abilities::SnapfireScatterblast>(); }
     abilities::SnapfireSpitCreep SpitCreep() const noexcept { return GetAbility<abilities::SnapfireSpitCreep>(); }
 };
+static_assert(sizeof(Snapfire) == sizeof(CHero) && __is_trivially_copyable(Snapfire), "Snapfire must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes
