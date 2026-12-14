@@ -1742,3 +1742,10 @@ gameir-changes old new:
     $build = (Get-Content 'source2-dump/EXPECTED_REVISION' -Raw).Trim()
     & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --changes-out "docs/api/CHANGES-$build.md" --renames-out "docs/api/renames-$build.json" --build $build
     exit $LASTEXITCODE
+
+# SAM-146/K12b: mechanical codemod over deprecated SDK spellings.
+# Map: generator deprecated aliases in sdk/include/dota + docs/api/renames-*.json.
+# Only exact-identifier, namespace-aware text replacements (no smart refactoring).
+# just fix-api [--dry-run] <file|dir> [...]
+fix-api args:
+    python tools/fix_api.py {{args}}

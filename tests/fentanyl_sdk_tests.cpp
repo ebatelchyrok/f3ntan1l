@@ -12110,6 +12110,85 @@ bool RunSuiteSam141(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
+// Suite SAM-146: World::Me<T>() + fn::Match by HeroId (MockWorld).
+//
+// QA acceptance for K12b: Me<T>() narrows the local hero without strings;
+// Match dispatches on HeroId from the handler types (no RTTI, no vtable)
+// and falls back to the mandatory CHero branch; a missing fallback is a
+// compile error ([SAM146-E01], covered by tests/compile_fail/e24).
+// ---------------------------------------------------------------------------
+
+bool RunSuiteSam146(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-146] World::Me + fn::Match by HeroId...\n");
+  (void)api;
+  host.MockReset();
+  host.MockSetTime(600.0f, 570.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  auto spawn_hero = [&](const char *name, bool local, float x) {
+    HeroInfo info{};
+    info.kind = EntityKind::Hero;
+    info.team = Enum::TeamNum::Radiant;
+    info.is_alive = true;
+    info.is_dormant = false;
+    info.pos = {x, 0.0f, 128.0f};
+    info.hp = 1000.0f;
+    info.max_hp = 1000.0f;
+    return host.MockSpawnUnit(&info, name, "C_DOTA_BaseNPC_Hero", local);
+  };
+  const uint64_t lion_raw = spawn_hero("npc_dota_hero_lion", true, 0.0f);
+  const uint64_t tinker_raw = spawn_hero("npc_dota_hero_tinker", false, 500.0f);
+  const uint64_t am_raw = spawn_hero("npc_dota_hero_antimage", false, 1000.0f);
+  const uint64_t lina_raw = spawn_hero("npc_dota_hero_lina", false, 1500.0f);
+  host.Tick(1, 0.033f);
+
+  // World::Me: untyped sugar over LocalHero, typed sugar over As<T>.
+  {
+    CHECK(World::Me() == World::LocalHero());
+    CHECK(World::Me().IsAlive());
+    auto lion = World::Me<heroes::Lion>();
+    CHECK(lion.HasValue());
+    CHECK(lion->IsAlive());
+    CHECK(lion->Id() == World::LocalHero().Id());
+    CHECK(!World::Me<heroes::Tinker>().HasValue());
+    CHECK(!World::Me<heroes::Antimage>().HasValue());
+  }
+
+  // fn::Match: one branch per hero type, CHero fallback for the rest.
+  {
+    auto branch = [](CHero h) {
+      return fn::Match(
+          h, [](heroes::Lion) { return 1; },
+          [](const heroes::Tinker &) { return 2; },
+          [](heroes::Antimage a) { return a.IsAlive() ? 3 : -3; },
+          [](CHero) { return 0; });
+    };
+    static_assert(std::is_same_v<decltype(branch(CHero{})), int>);
+    CHECK(branch(CHero(Handle{lion_raw})) == 1);
+    CHECK(branch(CHero(Handle{tinker_raw})) == 2);
+    CHECK(branch(CHero(Handle{am_raw})) == 3);
+    CHECK(branch(CHero(Handle{lina_raw})) == 0);
+    CHECK(branch(CHero{}) == 0);
+
+    // Void branches and a leading fallback position also work.
+    int seen = -1;
+    fn::Match(
+        CHero(Handle{am_raw}), [&](CHero) { seen = 0; },
+        [&](heroes::Lion) { seen = 1; }, [&](heroes::Antimage) { seen = 3; });
+    CHECK(seen == 3);
+    fn::Match(
+        CHero(Handle{lina_raw}), [&](CHero) { seen = 0; },
+        [&](heroes::Lion) { seen = 1; }, [&](heroes::Antimage) { seen = 3; });
+    CHECK(seen == 0);
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-146] PASSED\n");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Suite 34: engine interface resolver.
 //
 // Headless: no engine module is loaded in the test process, so the suite
@@ -20863,6 +20942,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite33(host, api);
   ok = ok && RunSuiteSam140(host, api);
   ok = ok && RunSuiteSam141(host, api);
+  ok = ok && RunSuiteSam146(host, api);
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);

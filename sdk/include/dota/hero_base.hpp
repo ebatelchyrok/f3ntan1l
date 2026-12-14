@@ -10,7 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 
 namespace dota {
 
@@ -180,3 +182,146 @@ static_assert(std::is_trivially_copyable_v<HeroOfProbe>);
 } // namespace detail
 
 } // namespace dota
+
+// fn::Match over a hero handle (SAM-146/К12b): the same name and the same
+// common-result rule as the SAM-92 Match over Option/Result/Variant, not a
+// second mechanism. Every handler takes its hero type by value or const-ref
+// (heroes::Lion, ...); exactly one handler takes CHero as the fallback.
+// Dispatch compares the runtime name hash against each handler type's
+// kHeroId, so there is no RTTI and no vtable.
+namespace fn {
+
+namespace detail_hero_match {
+
+// Decayed first parameter of a unary callable's operator(). The primary is
+// void so malformed handlers (generic `auto` params, nullary lambdas) stay
+// well-formed here and hit [SAM146-E02] in Match instead of a hard error.
+template <typename H> struct HeroArg { using type = void; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A) const> { using type = std::decay_t<A>; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A) const noexcept> { using type = std::decay_t<A>; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A)> { using type = std::decay_t<A>; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A) noexcept> { using type = std::decay_t<A>; };
+
+template <typename H>
+using HeroArgT = typename HeroArg<H>::type;
+
+template <typename H>
+concept UnaryHeroCallable =
+    !std::is_void_v<HeroArgT<std::decay_t<H>>>;
+
+// One branch's result, defaulting to int for malformed handlers so the
+// Match return type stays valid and the [SAM146-E02] hint fires in the body.
+template <typename H, bool Ok = UnaryHeroCallable<H>> struct BranchRet {
+  using type = int;
+};
+template <typename H> struct BranchRet<H, true> {
+  using type = std::invoke_result_t<H, HeroArgT<std::decay_t<H>> &>;
+};
+template <typename H> using BranchRetT = typename BranchRet<H>::type;
+
+template <typename A>
+concept HeroOrFallback =
+    std::is_same_v<A, ::dota::CHero> || requires { A::kHeroId; };
+
+template <typename... Hs> constexpr size_t FallbackCount() {
+  return (0u + ... +
+          (std::is_same_v<HeroArgT<std::decay_t<Hs>>, ::dota::CHero> ? 1u
+                                                                    : 0u));
+}
+
+// HeroId per handler (HeroId{} for the CHero fallback and for malformed
+// handlers, so only well-formed typed branches take part in the check).
+template <typename A> constexpr ::dota::HeroId HeroIdOf() {
+  if constexpr (std::is_same_v<A, ::dota::CHero> || std::is_void_v<A>)
+    return ::dota::HeroId{};
+  else
+    return A::kHeroId;
+}
+
+template <typename... Hs> constexpr bool DistinctHeroIds() {
+  constexpr ::dota::HeroId kIds[] = {
+      HeroIdOf<HeroArgT<std::decay_t<Hs>>>()...};
+  for (size_t i = 0; i < sizeof...(Hs); ++i)
+    for (size_t j = i + 1; j < sizeof...(Hs); ++j)
+      if (kIds[i] != ::dota::HeroId{} && kIds[i] == kIds[j])
+        return false;
+  return true;
+}
+
+template <typename... Hs> constexpr size_t FallbackIndex() {
+  constexpr bool kIsFb[] = {
+      std::is_same_v<HeroArgT<std::decay_t<Hs>>, ::dota::CHero>...};
+  for (size_t i = 0; i < sizeof...(Hs); ++i)
+    if (kIsFb[i])
+      return i;
+  return sizeof...(Hs);
+}
+
+// Ordered scan over the handler tuple: the first typed handler whose kHeroId
+// matches runs; otherwise the fallback at Fb runs. Recursion over indices
+// keeps the fallback at any position.
+template <typename Ret, typename Tuple, size_t I, size_t N, size_t Fb>
+inline Ret HeroMatchRun(::dota::HeroId id, ::dota::CHero hero, Tuple &t) {
+  if constexpr (I < N) {
+    using Arg = HeroArgT<std::decay_t<std::tuple_element_t<I, Tuple>>>;
+    if constexpr (I != Fb) {
+      if (id == Arg::kHeroId) {
+        if constexpr (std::is_void_v<Ret>) {
+          std::get<I>(t)(Arg(hero.Id()));
+          return;
+        } else {
+          return static_cast<Ret>(std::get<I>(t)(Arg(hero.Id())));
+        }
+      }
+    }
+    if constexpr (I + 1 < N) {
+      return HeroMatchRun<Ret, Tuple, I + 1, N, Fb>(id, hero, t);
+    } else if constexpr (std::is_void_v<Ret>) {
+      std::get<Fb>(t)(hero);
+      return;
+    } else {
+      return static_cast<Ret>(std::get<Fb>(t)(hero));
+    }
+  } else if constexpr (!std::is_void_v<Ret>) {
+    // Unreachable: Match requires exactly one fallback, hence N >= 1.
+    return Ret{};
+  }
+}
+
+} // namespace detail_hero_match
+
+// What: Runs the handler for the hero's dynamic type (heroes::Lion, ...),
+// or the single mandatory CHero fallback when no typed branch matches.
+// Low-level: one runtime-name-hash read, compared against each handler's
+// kHeroId; handlers run inline, no allocation, no verbs besides the hash.
+// Cost: one verb per call; no allocation, no locks.
+// Thread: game thread, any tick phase that may read entities.
+template <typename... Hs>
+inline auto Match(const ::dota::CHero &hero, Hs &&...hs)
+    -> std::common_type_t<detail_hero_match::BranchRetT<Hs>...> {
+  using namespace detail_hero_match;
+  static_assert((UnaryHeroCallable<Hs> && ...),
+                "[SAM146-E02] fn::Match(hero, ...) handlers must be "
+                "non-generic unary callables, e.g. [](heroes::Lion l) {...}");
+  static_assert(((HeroOrFallback<HeroArgT<std::decay_t<Hs>>>) && ...),
+                "[SAM146-E03] fn::Match(hero, ...) handler argument must be "
+                "a hero type with kHeroId (heroes::X) or the CHero fallback");
+  static_assert(FallbackCount<Hs...>() == 1,
+                "[SAM146-E01] fn::Match(hero, ...) needs exactly one "
+                "fallback handler taking CHero, e.g. [](CHero h) {...}");
+  static_assert(DistinctHeroIds<Hs...>(),
+                "[SAM146-E04] fn::Match(hero, ...) has two handlers for the "
+                "same hero type; keep one branch per hero");
+  using Ret = std::common_type_t<BranchRetT<Hs>...>;
+  constexpr size_t kFb = FallbackIndex<Hs...>();
+  const ::dota::HeroId id = static_cast<::dota::HeroId>(hero.NameHash());
+  auto refs = std::forward_as_tuple(std::forward<Hs>(hs)...);
+  return HeroMatchRun<Ret, decltype(refs), 0, sizeof...(Hs), kFb>(id, hero,
+                                                                 refs);
+}
+
+} // namespace fn
