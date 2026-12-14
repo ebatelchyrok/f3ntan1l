@@ -1,12 +1,13 @@
 #pragma once
 
 // ItemOf<Derived, ItemId> (SAM-144/К8): static item facts live here once,
-// read from the constexpr db::kItems/kRecipes tables. Active items reuse the
+// read from the host item/recipe rows (dota::host_data, SAM-136). Active items reuse the
 // K6 cast surface: ItemOf derives AbilityOf with the Target the generator
 // maps from AbilityBehavior, so CastOn/CastAt spellings match the item.
 
 #include "dota/ability_base.hpp"
 #include "dota/core_entities.hpp"
+#include "dota/data_host.hpp"
 
 #include <cstdint>
 #include <span>
@@ -16,17 +17,21 @@ namespace dota {
 template <typename Derived, ItemId Id, Target T = Target::Passive>
 struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     static constexpr ItemId kId = Id;
-    static constexpr Gold kCost = Gold{db::ItemCost(Id)};
-    // What: Compile-time list of recipe components of this item type.
-    // Low-level: db::ComponentsOf over constexpr tables, evaluated at compile time.
-    // Cost: zero at runtime; no allocation.
-    // Thread: any thread; constant data.
-    static constexpr std::span<const ItemId> kComponents = db::ComponentsOf(Id);
-    // What: Compile-time neutral-item tier of this item type (0 when not a neutral item).
-    // Low-level: db::NeutralTier over constexpr tables, evaluated at compile time.
-    // Cost: zero at runtime; no allocation.
-    // Thread: any thread; constant data.
-    static constexpr uint8_t kNeutralTier = db::NeutralTier(Id);
+    // What: Gold shop cost of this item type (0 when the item is unknown).
+    // Low-level: host_data::ItemCost, one Data_FindItemSpec verb (rows live in the host image).
+    // Cost: no allocation; one verb call.
+    // Thread: any thread; host rows are immutable.
+    static Gold Cost() noexcept { return Gold{host_data::ItemCost(Id)}; }
+    // What: Recipe components of the first recipe alternative of this item type.
+    // Low-level: host_data::ComponentsOf over the Data_RecipesFor verb; span into host .rdata.
+    // Cost: no allocation; one verb call.
+    // Thread: any thread; the span stays valid for the host lifetime.
+    static std::span<const ItemId> Components() noexcept { return host_data::ComponentsOf(Id); }
+    // What: Neutral-item tier of this item type (0 when not a neutral item).
+    // Low-level: host_data::NeutralTier, one Data_FindItemSpec verb.
+    // Cost: no allocation; one verb call.
+    // Thread: any thread; host rows are immutable.
+    static uint8_t NeutralTierOf() noexcept { return host_data::NeutralTier(Id); }
     using Base = AbilityOf<ItemOf<Derived, Id, T>, T>;
     using Base::Base;
 

@@ -188,7 +188,7 @@ public:
 
 ### 3.4 Предметы
 
-Как способности, плюс `kCost` (`Gold`), `kComponents`, `kShareable`, `kNeutralTier`, `Charges()`. Инвентарь типизирован:
+Как способности, плюс `Cost()` (`Gold`), `Components()`, `kShareable`, `NeutralTierOf()`, `Charges()`. Инвентарь типизирован:
 - `me.Item<items::BlinkDagger>()` → `fn::Option<items::BlinkDagger>`;
 - `me.Inventory().Has<items::Sheepstick>()`;
 - `for (auto it : me.Inventory().Active())`.

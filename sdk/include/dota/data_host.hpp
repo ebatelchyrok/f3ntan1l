@@ -155,6 +155,18 @@ inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
 #endif
 }
 
+// What: Returns the components of the first recipe alternative of an item.
+// Low-level: first row of RecipesFor(item) (Data_RecipesFor verb); span into host .rdata.
+// Cost: no allocation; one verb call.
+// Thread: any thread; the span stays valid for the host lifetime.
+inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
+  std::span<const db::RecipeSpec> recipes = RecipesFor(item);
+  if (recipes.empty()) {
+    return {};
+  }
+  return {recipes.front().components, recipes.front().component_count};
+}
+
 // What: Returns the level 10..25 talent abilities of a hero.
 // Low-level: Data_TalentsFor verb returns a span over host .rdata; Direct builds use db::TalentsFor.
 // Cost: no allocation; one verb call, the span is not copied.

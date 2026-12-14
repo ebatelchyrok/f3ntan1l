@@ -610,7 +610,7 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
     return dota::host_data::TetherBreakRange(tether_buff);
 }
 
-constexpr bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
+inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
     Distance break_r = TetherBreakRange(tether_buff);
     Distance push = ItemPushDistance(save_item);
     if (break_r.units <= 0.0f || push.units <= 0.0f) return false;
