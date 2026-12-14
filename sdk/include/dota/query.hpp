@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dota/data_host.hpp"
 #include "dota/engine_io.hpp"
 #include "dota/entities.hpp"
 #include "dota/generated/schema_enums_server.gen.hpp"
@@ -1611,7 +1612,7 @@ inline int32_t VisionRangeOf(const CNPC &unit) noexcept {
                                            : unit.Field<fields::DayVision>();
   if (range > 0)
     return range;
-  if (const auto *spec = db::FindHero(static_cast<HeroId>(unit.NameHash()))) {
+  if (const auto *spec = host_data::FindHero(static_cast<HeroId>(unit.NameHash()))) {
     return GameRules::IsNighttime() ? static_cast<int32_t>(spec->vision_night)
                                     : static_cast<int32_t>(spec->vision_day);
   }

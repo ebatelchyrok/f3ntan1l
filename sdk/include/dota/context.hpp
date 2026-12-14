@@ -5,7 +5,7 @@
 
 #include "dota/awareness.hpp"
 #include "dota/combat.hpp"
-#include "dota/generated/game_database.gen.hpp"
+#include "dota/data_host.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/prediction.hpp"
 #include "dota/query.hpp"
@@ -209,7 +209,7 @@ inline bool CastSmart(
     if (!ab || !ab.IsReady()) return false;
     Enum::AbilityBehavior beh = ab.Behavior();
     if (beh == Enum::AbilityBehavior::None) {
-        if (const auto* spec = db::FindAbility(static_cast<AbilityId>(ab.NameHash()))) {
+        if (const auto* spec = host_data::FindAbility(static_cast<AbilityId>(ab.NameHash()))) {
             beh = spec->behavior;
         }
     }

@@ -26,6 +26,13 @@
 #include "dota/generated/heroes/all_heroes.gen.hpp"
 #include "dota/generated/items.gen.hpp"
 #include "dota/generated/game_event_fire.gen.hpp"
+// SAM-136: omni is the pay-for-everything entry point, so the host-canonical
+// tables stay directly visible here (thin headers read them via host verbs).
+#include "dota/generated/game_database.gen.hpp"
+#include "dota/generated/globals.gen.hpp"
+// SAM-136: full schema umbrella lives here (omni = full API, unchanged).
+// Thin headers take only the shards they instantiate (see entities.hpp).
+#include "dota/generated/schema_fields.gen.hpp"
 #include "dota/map_data.hpp"
 #include "dota/par_query.hpp"
 #include "dota/phase.hpp"

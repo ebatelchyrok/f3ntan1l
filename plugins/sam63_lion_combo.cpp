@@ -10,7 +10,10 @@
 // == false; Just|Then-театр прошлого варианта убран, scope не нужен:
 // незавершённых работ между тиками нет).
 
-#include <dota/omni.hpp>
+#include <dota/combo.hpp>
+#include <dota/heroes/lion.hpp>
+#include <dota/par_query.hpp>
+#include <dota/plugin.hpp>
 
 using namespace dota;
 

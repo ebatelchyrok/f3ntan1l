@@ -5,6 +5,32 @@
 #include "dota/player_resource_abi.hpp"
 #include "dota/unsafe_abi.hpp"
 
+#include <cstdint>
+
+namespace dota {
+// SAM-136: opaque declarations for the host-canonical data-table row types.
+// The full definitions live in the generated headers (game_database and
+// globals); the table below only names them through pointers and ID enums,
+// so no generated header is pulled in here (fn/ tier headers include this
+// file). Drift guard: the host data-table TUs static_assert the ID
+// underlying types against the generated definitions.
+enum class HeroId : std::uint32_t;
+enum class AbilityId : std::uint32_t;
+enum class ItemId : std::uint32_t;
+enum class BuffId : std::uint32_t;
+namespace db {
+struct HeroSpec;
+struct AbilitySpec;
+struct ItemSpec;
+struct ThreatSpec;
+struct RecipeSpec;
+struct HeroFacetSpec;
+} // namespace db
+namespace globals {
+struct GlobalSpec;
+} // namespace globals
+} // namespace dota
+
 // Single-Source X-Macro IDL declaring the unified ABI between Host DLL and
 // plugins (.dll / .obj COFF).
 
@@ -883,8 +909,43 @@
    * Только append. */                                                         \
   X(size_t, Snapshot_FilterUnits,                                              \
     (const dota::SoAEntityView *view, const dota::FilterSpec *spec,            \
-     uint32_t *out_rows, size_t cap))                                      \
+     uint32_t *out_rows, size_t cap))                                         \
                                                                                \
+  /* SAM-136: host-canonical data tables. The generated globals,              \
+   * game_database and ability_specials tables live in the host image          \
+   * (dedicated host TUs); plugins read rows through verbs so thin TUs do     \
+   * not have to parse the tables. Ability specials already ride the          \
+   * existing Data_EvalAbilitySpecial and Data_FindAbilityVData verbs.        \
+   * Append-only: new verbs go at the end of the table. */                     \
+  X(const dota::db::HeroSpec *, Data_FindHeroSpec, (dota::HeroId hero))         \
+  X(const dota::db::AbilitySpec *, Data_FindAbilitySpec,                       \
+    (dota::AbilityId ability))                                                 \
+  X(const dota::db::ItemSpec *, Data_FindItemSpec, (dota::ItemId item))         \
+  X(const dota::globals::GlobalSpec *, Data_FindGlobalSpec,                    \
+    (uint32_t name_hash))                                                      \
+                                                                               \
+  /* SAM-136 round-1: thin reference plugin reads (no tables in the TU).      \
+   * Linken-popper list rides host .rdata as a span (ItemId is ID vocabulary, \
+   * complete via domain_ids); the static cast range is a scalar verb so the  \
+   * plugin never dereferences ItemSpec. Append-only. */                       \
+  X(std::span<const dota::ItemId>, Data_LinkensPoppers, ())                     \
+  X(float, Data_ItemCastRange, (dota::ItemId item))                             \
+                                                                               \
+  /* SAM-136 round-2: generic runtime lookups so thin TUs never parse the      \
+   * game_database/globals tables. Spans point at host .rdata (stable for the  \
+   * process lifetime, like Data_LinkensPoppers). Append-only. */               \
+  X(const dota::db::ThreatSpec *, Data_FindThreatSpec,                          \
+    (dota::BuffId buff))                                                       \
+  X(std::span<const dota::db::RecipeSpec>, Data_RecipesFor,                     \
+    (dota::ItemId item))                                                       \
+  X(std::span<const dota::AbilityId>, Data_TalentsFor,                          \
+    (dota::HeroId hero))                                                       \
+  X(std::span<const dota::db::HeroFacetSpec>, Data_FacetsFor,                    \
+    (dota::HeroId hero))                                                       \
+  X(const dota::db::HeroFacetSpec *, Data_FindFacet,                            \
+    (dota::HeroId hero, uint32_t name_hash))                                    \
+  X(size_t, Data_GlobalCount, ())                                               \
+                                                                                \
   /* SAM-U (dota::unsafe, capability kCapRaw): сырой доступ эксперта.          \
    * Каждый верб принимает `reason` (текст unsafe::Reason<"...">): хост пишет  \
    * его в реестр причин (Unsafe_LedgerAt) и в лог; ошибка возвращается как    \

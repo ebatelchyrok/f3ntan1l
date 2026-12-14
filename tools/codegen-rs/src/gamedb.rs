@@ -337,7 +337,196 @@ pub struct GameDbInputs<'a> {
     pub tables: &'a GameTables,
 }
 
-pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
+/// SAM-136: spec shard body — row enums/structs shared by game_database.gen.hpp
+/// (tables, host image) and thin TUs (row types only, no tables).
+fn game_database_spec_body_lines(recipe_max_components: usize) -> Vec<String> {
+    vec![
+        "enum class HeroAttr : uint8_t {".to_string(),
+        "    Unknown = 0,".to_string(),
+        "    Strength = 1,".to_string(),
+        "    Agility = 2,".to_string(),
+        "    Intelligence = 3,".to_string(),
+        "    Universal = 4,".to_string(),
+        "};".to_string(),
+        String::new(),
+        "enum class ThreatTiming : uint8_t {".to_string(),
+        "    Unknown = 0,".to_string(),
+        "    PreCast = 1,".to_string(),
+        "    AtImpact = 2,".to_string(),
+        "    MidChannel = 3,".to_string(),
+        "    Reactive = 4,".to_string(),
+        "    PostApply = 5,".to_string(),
+        "};".to_string(),
+        String::new(),
+        "enum class ThreatDelivery : uint8_t {".to_string(),
+        "    Unknown = 0,".to_string(),
+        "    Spell = 1,".to_string(),
+        "    Channel = 2,".to_string(),
+        "    ProjectileLine = 3,".to_string(),
+        "    ProjectileHoming = 4,".to_string(),
+        "    HomingCharge = 5,".to_string(),
+        "    Leap = 6,".to_string(),
+        "    LineCharge = 7,".to_string(),
+        "    Attack = 8,".to_string(),
+        "};".to_string(),
+        String::new(),
+        "struct ItemSpec {".to_string(),
+        "    ItemId id{};".to_string(),
+        "    uint16_t numeric_id = 0;".to_string(),
+        "    uint16_t cost = 0;".to_string(),
+        "    uint8_t neutral_tier = 0;".to_string(),
+        "    bool purchasable = true;".to_string(),
+        "    bool active = false;".to_string(),
+        "    bool is_channel = false;".to_string(),
+        "    bool is_root_disabled = false;".to_string(),
+        "    Enum::SaveKind save_kinds = Enum::SaveKind::None;".to_string(),
+        "    Enum::AbilityBehavior behavior = Enum::AbilityBehavior::None;".to_string(),
+        "    float cast_range = 0.0f;".to_string(),
+        "    float cast_point = 0.0f;".to_string(),
+        "    float cooldown = 0.0f;".to_string(),
+        "    float mana_cost = 0.0f;".to_string(),
+        "    float push_distance = 0.0f;".to_string(),
+        "    float self_push_distance = 0.0f;".to_string(),
+        "};".to_string(),
+        String::new(),
+        "// One alternative ingredient set that combines into `result`.".to_string(),
+        "struct RecipeSpec {".to_string(),
+        "    ItemId result{};".to_string(),
+        format!("    ItemId components[{recipe_max_components}]{{}};"),
+        "    uint8_t component_count = 0;".to_string(),
+        "    // Bit i set => components[i] carried '*' in ItemRequirements".to_string(),
+        "    // (consumed on combine, e.g. the boots in Arcane Boots).".to_string(),
+        "    uint16_t consumed_mask = 0;".to_string(),
+        "    // ItemCost of the item_recipe_* item itself (gold paid upfront).".to_string(),
+        "    uint16_t recipe_cost = 0;".to_string(),
+        "};".to_string(),
+        String::new(),
+        "// Level 10..25 talent choices (Ability10..17) for a hero.".to_string(),
+        "struct HeroTalentSpec {".to_string(),
+        "    HeroId hero{};".to_string(),
+        "    AbilityId talents[8]{};".to_string(),
+        "    uint8_t talent_count = 0;".to_string(),
+        "};".to_string(),
+        String::new(),
+        "// A selectable hero facet (name only; runtime id via CHero::GetFacetID).".to_string(),
+        "struct HeroFacetSpec {".to_string(),
+        "    HeroId hero{};".to_string(),
+        "    uint32_t name_hash = 0;".to_string(),
+        "    const char *name = nullptr;".to_string(),
+        "};".to_string(),
+        String::new(),
+        "// Roles + complexity from the npc_heroes block (SAM-144/K8). `roles`".to_string(),
+        "// is the HERO_ROLES bitmask (HeroRole bit = 1 << index); `role_levels`".to_string(),
+        "// holds the npc_heroes Rolelevels value per bit, 0 when unknown.".to_string(),
+        "struct HeroRoleSpec {".to_string(),
+        "    HeroId hero{};".to_string(),
+        "    uint8_t roles = 0;".to_string(),
+        "    uint8_t complexity = 0;".to_string(),
+        "    uint8_t role_levels[8] = {};".to_string(),
+        "};".to_string(),
+        String::new(),
+        "struct AbilitySpec {".to_string(),
+        "    AbilityId id{};".to_string(),
+        "    uint16_t numeric_id = 0;".to_string(),
+        "    Enum::AbilityBehavior behavior = Enum::AbilityBehavior::None;".to_string(),
+        "    Enum::DamageType damage_type = static_cast<Enum::DamageType>(0);".to_string(),
+        "    uint8_t max_level = 4;".to_string(),
+        "    bool is_ultimate = false;".to_string(),
+        "    bool is_active = false;".to_string(),
+        "    bool is_channel = false;".to_string(),
+        "    bool pierces_immunity = false;".to_string(),
+        "    bool has_scepter = false;".to_string(),
+        "    bool has_shard = false;".to_string(),
+        "    bool is_innate = false;".to_string(),
+        "    bool is_stun_or_disable = false;".to_string(),
+        "    bool is_nuke = false;".to_string(),
+        "    bool is_shield = false;".to_string(),
+        "    bool is_heal = false;".to_string(),
+        "    bool is_mana_restore = false;".to_string(),
+        "    float cast_range = 0.0f;".to_string(),
+        "    float cast_range_max = 0.0f;".to_string(),
+        "    float cast_point = 0.0f;".to_string(),
+        "    float cooldown = 0.0f;".to_string(),
+        "    float cooldown_max = 0.0f;".to_string(),
+        "    float mana_cost = 0.0f;".to_string(),
+        "    float channel_time = 0.0f;".to_string(),
+        "    float damage = 0.0f;".to_string(),
+        "    float radius = 0.0f;".to_string(),
+        "    float projectile_speed = 0.0f;".to_string(),
+        "    float stun_duration = 0.0f;".to_string(),
+        "};".to_string(),
+        String::new(),
+        "struct HeroSpec {".to_string(),
+        "    HeroId id{};".to_string(),
+        "    uint16_t numeric_id = 0;".to_string(),
+        "    HeroAttr primary_attr = HeroAttr::Universal;".to_string(),
+        "    bool is_melee = false;".to_string(),
+        "    uint16_t attack_range = 150;".to_string(),
+        "    uint16_t move_speed = 300;".to_string(),
+        "    uint16_t attack_speed_base = 100;".to_string(),
+        "    uint16_t projectile_speed = 0;".to_string(),
+        "    uint16_t vision_day = 1800;".to_string(),
+        "    uint16_t vision_night = 800;".to_string(),
+        "    float attack_point = 0.4f;".to_string(),
+        "    float attack_rate = 1.7f;".to_string(),
+        "    float turn_rate = 0.6f;".to_string(),
+        "    float armor_base = 0.0f;".to_string(),
+        "    float attack_min = 25.0f;".to_string(),
+        "    float attack_max = 35.0f;".to_string(),
+        "    float str_base = 20.0f;".to_string(),
+        "    float str_gain = 2.5f;".to_string(),
+        "    float agi_base = 20.0f;".to_string(),
+        "    float agi_gain = 2.5f;".to_string(),
+        "    float int_base = 20.0f;".to_string(),
+        "    float int_gain = 2.5f;".to_string(),
+        "    constexpr bool operator==(const HeroSpec &) const noexcept = default;".to_string(),
+        "};".to_string(),
+        String::new(),
+        "struct ThreatSpec {".to_string(),
+        "    BuffId buff_id{};".to_string(),
+        "    Enum::SaveKind counter_mask = Enum::SaveKind::None;".to_string(),
+        "    ThreatTiming timing = ThreatTiming::Unknown;".to_string(),
+        "    ThreatDelivery delivery = ThreatDelivery::Unknown;".to_string(),
+        "    Enum::DamageType damage_type = static_cast<Enum::DamageType>(0);".to_string(),
+        "    float tether_break_range = 0.0f;".to_string(),
+        "    bool pierces_immunity = false;".to_string(),
+        "    bool is_lethal = false;".to_string(),
+        "    bool is_positional = false;".to_string(),
+        "    bool is_targeted = false;".to_string(),
+        "    bool lotus_reflectable = false;".to_string(),
+        "    bool breaks_channel = false;".to_string(),
+        "};".to_string(),
+        String::new(),
+    ]
+}
+
+/// SAM-136: renders game_database_spec.gen.hpp (spec shard, no tables).
+/// Thin headers (dota/heroes/*, dota/items/*) include the shard instead of
+/// the 0.9 MB tables header; the host links the tables.
+pub fn render_game_database_spec(banner: &str, recipe_max_components: usize) -> String {
+    let mut lines = vec![
+        "#pragma once".to_string(),
+        String::new(),
+        banner.to_string(),
+        "// Spec shard of game_database.gen.hpp: row structs/enums only, no tables.".to_string(),
+        String::new(),
+        "#include \"dota/types.hpp\"".to_string(),
+        "#include \"dota/generated/domain_ids.gen.hpp\"".to_string(),
+        "#include <cstdint>".to_string(),
+        String::new(),
+        "namespace dota::db {".to_string(),
+        String::new(),
+    ];
+    lines.extend(game_database_spec_body_lines(recipe_max_components));
+    lines.extend(
+        ["} // namespace dota::db", ""]
+            .iter()
+            .map(|s| s.to_string()),
+    );
+    lines.join("\n")
+}
+
+pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String, String) {
     let excluded: HashSet<&str> = inp
         .tables
         .linkens_popper_excluded
@@ -603,6 +792,8 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
         banner.to_string(),
         "// Data-driven game DB (zero CRT / zero heap).".to_string(),
         String::new(),
+        "#include \"dota/generated/game_database_spec.gen.hpp\"".to_string(),
+        "#include \"dota/generated/game_database_heroes.gen.hpp\"".to_string(),
         "#include \"dota/types.hpp\"".to_string(),
         "#include \"dota/units.hpp\"".to_string(),
         "#include \"dota/generated/domain_ids.gen.hpp\"".to_string(),
@@ -612,160 +803,24 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
         String::new(),
         "namespace dota::db {".to_string(),
         String::new(),
-        "enum class HeroAttr : uint8_t {".to_string(),
-        "    Unknown = 0,".to_string(),
-        "    Strength = 1,".to_string(),
-        "    Agility = 2,".to_string(),
-        "    Intelligence = 3,".to_string(),
-        "    Universal = 4,".to_string(),
-        "};".to_string(),
+    ];
+    // SAM-136: heroes-domain shard for thin hero TUs (kSpec + per-hero
+    // lookups without the 0.9 MB tables). The row strings below are the
+    // same ones the umbrella used to carry; the umbrella includes this
+    // shard back, so tables and lookups stay single-sourced.
+    let mut hero_lines = vec![
+        "#pragma once".to_string(),
         String::new(),
-        "enum class ThreatTiming : uint8_t {".to_string(),
-        "    Unknown = 0,".to_string(),
-        "    PreCast = 1,".to_string(),
-        "    AtImpact = 2,".to_string(),
-        "    MidChannel = 3,".to_string(),
-        "    Reactive = 4,".to_string(),
-        "    PostApply = 5,".to_string(),
-        "};".to_string(),
+        banner.to_string(),
+        "// Heroes-domain shard of game_database.gen.hpp (thin hero TUs).".to_string(),
         String::new(),
-        "enum class ThreatDelivery : uint8_t {".to_string(),
-        "    Unknown = 0,".to_string(),
-        "    Spell = 1,".to_string(),
-        "    Channel = 2,".to_string(),
-        "    ProjectileLine = 3,".to_string(),
-        "    ProjectileHoming = 4,".to_string(),
-        "    HomingCharge = 5,".to_string(),
-        "    Leap = 6,".to_string(),
-        "    LineCharge = 7,".to_string(),
-        "    Attack = 8,".to_string(),
-        "};".to_string(),
+        "#include \"dota/generated/game_database_spec.gen.hpp\"".to_string(),
+        "#include \"dota/generated/domain_ids.gen.hpp\"".to_string(),
+        "#include <array>".to_string(),
+        "#include <cstdint>".to_string(),
+        "#include <span>".to_string(),
         String::new(),
-        "struct ItemSpec {".to_string(),
-        "    ItemId id{};".to_string(),
-        "    uint16_t numeric_id = 0;".to_string(),
-        "    uint16_t cost = 0;".to_string(),
-        "    uint8_t neutral_tier = 0;".to_string(),
-        "    bool purchasable = true;".to_string(),
-        "    bool active = false;".to_string(),
-        "    bool is_channel = false;".to_string(),
-        "    bool is_root_disabled = false;".to_string(),
-        "    Enum::SaveKind save_kinds = Enum::SaveKind::None;".to_string(),
-        "    Enum::AbilityBehavior behavior = Enum::AbilityBehavior::None;".to_string(),
-        "    float cast_range = 0.0f;".to_string(),
-        "    float cast_point = 0.0f;".to_string(),
-        "    float cooldown = 0.0f;".to_string(),
-        "    float mana_cost = 0.0f;".to_string(),
-        "    float push_distance = 0.0f;".to_string(),
-        "    float self_push_distance = 0.0f;".to_string(),
-        "};".to_string(),
-        String::new(),
-        "// One alternative ingredient set that combines into `result`.".to_string(),
-        "struct RecipeSpec {".to_string(),
-        "    ItemId result{};".to_string(),
-        format!("    ItemId components[{recipe_max_components}]{{}};"),
-        "    uint8_t component_count = 0;".to_string(),
-        "    // Bit i set => components[i] carried '*' in ItemRequirements".to_string(),
-        "    // (consumed on combine, e.g. the boots in Arcane Boots).".to_string(),
-        "    uint16_t consumed_mask = 0;".to_string(),
-        "    // ItemCost of the item_recipe_* item itself (gold paid upfront).".to_string(),
-        "    uint16_t recipe_cost = 0;".to_string(),
-        "};".to_string(),
-        String::new(),
-        "// Level 10..25 talent choices (Ability10..17) for a hero.".to_string(),
-        "struct HeroTalentSpec {".to_string(),
-        "    HeroId hero{};".to_string(),
-        "    AbilityId talents[8]{};".to_string(),
-        "    uint8_t talent_count = 0;".to_string(),
-        "};".to_string(),
-        String::new(),
-        "// A selectable hero facet (name only; runtime id via CHero::GetFacetID).".to_string(),
-        "struct HeroFacetSpec {".to_string(),
-        "    HeroId hero{};".to_string(),
-        "    uint32_t name_hash = 0;".to_string(),
-        "    const char *name = nullptr;".to_string(),
-        "};".to_string(),
-        String::new(),
-        "// Roles + complexity from the npc_heroes block (SAM-144/K8). `roles`".to_string(),
-        "// is the HERO_ROLES bitmask (HeroRole bit = 1 << index); `role_levels`".to_string(),
-        "// holds the npc_heroes Rolelevels value per bit, 0 when unknown.".to_string(),
-        "struct HeroRoleSpec {".to_string(),
-        "    HeroId hero{};".to_string(),
-        "    uint8_t roles = 0;".to_string(),
-        "    uint8_t complexity = 0;".to_string(),
-        "    uint8_t role_levels[8] = {};".to_string(),
-        "};".to_string(),
-        String::new(),
-        "struct AbilitySpec {".to_string(),
-        "    AbilityId id{};".to_string(),
-        "    uint16_t numeric_id = 0;".to_string(),
-        "    Enum::AbilityBehavior behavior = Enum::AbilityBehavior::None;".to_string(),
-        "    Enum::DamageType damage_type = static_cast<Enum::DamageType>(0);".to_string(),
-        "    uint8_t max_level = 4;".to_string(),
-        "    bool is_ultimate = false;".to_string(),
-        "    bool is_active = false;".to_string(),
-        "    bool is_channel = false;".to_string(),
-        "    bool pierces_immunity = false;".to_string(),
-        "    bool has_scepter = false;".to_string(),
-        "    bool has_shard = false;".to_string(),
-        "    bool is_innate = false;".to_string(),
-        "    bool is_stun_or_disable = false;".to_string(),
-        "    bool is_nuke = false;".to_string(),
-        "    bool is_shield = false;".to_string(),
-        "    bool is_heal = false;".to_string(),
-        "    bool is_mana_restore = false;".to_string(),
-        "    float cast_range = 0.0f;".to_string(),
-        "    float cast_range_max = 0.0f;".to_string(),
-        "    float cast_point = 0.0f;".to_string(),
-        "    float cooldown = 0.0f;".to_string(),
-        "    float cooldown_max = 0.0f;".to_string(),
-        "    float mana_cost = 0.0f;".to_string(),
-        "    float channel_time = 0.0f;".to_string(),
-        "    float damage = 0.0f;".to_string(),
-        "    float radius = 0.0f;".to_string(),
-        "    float projectile_speed = 0.0f;".to_string(),
-        "    float stun_duration = 0.0f;".to_string(),
-        "};".to_string(),
-        String::new(),
-        "struct HeroSpec {".to_string(),
-        "    HeroId id{};".to_string(),
-        "    uint16_t numeric_id = 0;".to_string(),
-        "    HeroAttr primary_attr = HeroAttr::Universal;".to_string(),
-        "    bool is_melee = false;".to_string(),
-        "    uint16_t attack_range = 150;".to_string(),
-        "    uint16_t move_speed = 300;".to_string(),
-        "    uint16_t attack_speed_base = 100;".to_string(),
-        "    uint16_t projectile_speed = 0;".to_string(),
-        "    uint16_t vision_day = 1800;".to_string(),
-        "    uint16_t vision_night = 800;".to_string(),
-        "    float attack_point = 0.4f;".to_string(),
-        "    float attack_rate = 1.7f;".to_string(),
-        "    float turn_rate = 0.6f;".to_string(),
-        "    float armor_base = 0.0f;".to_string(),
-        "    float attack_min = 25.0f;".to_string(),
-        "    float attack_max = 35.0f;".to_string(),
-        "    float str_base = 20.0f;".to_string(),
-        "    float str_gain = 2.5f;".to_string(),
-        "    float agi_base = 20.0f;".to_string(),
-        "    float agi_gain = 2.5f;".to_string(),
-        "    float int_base = 20.0f;".to_string(),
-        "    float int_gain = 2.5f;".to_string(),
-        "};".to_string(),
-        String::new(),
-        "struct ThreatSpec {".to_string(),
-        "    BuffId buff_id{};".to_string(),
-        "    Enum::SaveKind counter_mask = Enum::SaveKind::None;".to_string(),
-        "    ThreatTiming timing = ThreatTiming::Unknown;".to_string(),
-        "    ThreatDelivery delivery = ThreatDelivery::Unknown;".to_string(),
-        "    Enum::DamageType damage_type = static_cast<Enum::DamageType>(0);".to_string(),
-        "    float tether_break_range = 0.0f;".to_string(),
-        "    bool pierces_immunity = false;".to_string(),
-        "    bool is_lethal = false;".to_string(),
-        "    bool is_positional = false;".to_string(),
-        "    bool is_targeted = false;".to_string(),
-        "    bool lotus_reflectable = false;".to_string(),
-        "    bool breaks_channel = false;".to_string(),
-        "};".to_string(),
+        "namespace dota::db {".to_string(),
         String::new(),
     ];
     let tf = |b: bool| if b { "true" } else { "false" };
@@ -852,7 +907,7 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
     lines.extend(["}};".to_string(), String::new()]);
 
     // kHeroTalents.
-    lines.push(format!(
+    hero_lines.push(format!(
         "inline constexpr std::array<HeroTalentSpec, {}> kHeroTalents = {{{{",
         talent_rows.len()
     ));
@@ -862,41 +917,41 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
         while padded.len() < 8 {
             padded.push("AbilityId{}".to_string());
         }
-        lines.push(format!(
+        hero_lines.push(format!(
             "    {{HeroId::{enum_name}, {{{}}}, {}}},",
             padded.join(", "),
             talents.len()
         ));
     }
-    lines.extend(["}};".to_string(), String::new()]);
+    hero_lines.extend(["}};".to_string(), String::new()]);
 
     // kHeroFacets.
-    lines.push(format!(
+    hero_lines.push(format!(
         "inline constexpr std::array<HeroFacetSpec, {}> kHeroFacets = {{{{",
         facet_rows.len()
     ));
     for (hh, facet_name) in &facet_rows {
         let enum_name = &inp.hero_enum_map[hh];
-        lines.push(format!(
+        hero_lines.push(format!(
             "    {{HeroId::{enum_name}, 0x{:08X}u, \"{facet_name}\"}},",
             crate::fnv1a_32(facet_name)
         ));
     }
-    lines.extend(["}};".to_string(), String::new()]);
+    hero_lines.extend(["}};".to_string(), String::new()]);
 
     // kHeroRoles (SAM-144/K8): sorted by hero hash for BinaryFind.
-    lines.push(format!(
+    hero_lines.push(format!(
         "inline constexpr std::array<HeroRoleSpec, {}> kHeroRoles = {{{{",
         role_rows.len()
     ));
     for (_hh, enum_name, mask, complexity, levels) in &role_rows {
         let lv: Vec<String> = levels.iter().map(|v| format!("{v}")).collect();
-        lines.push(format!(
+        hero_lines.push(format!(
             "    {{HeroId::{enum_name}, 0x{mask:02X}u, {complexity}u, {{{}}}}},",
             lv.join(", ")
         ));
     }
-    lines.extend(["}};".to_string(), String::new()]);
+    hero_lines.extend(["}};".to_string(), String::new()]);
 
     // kAbilities.
     lines.push(format!(
@@ -999,7 +1054,7 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
     lines.extend(["}};".to_string(), String::new()]);
 
     // kHeroes.
-    lines.push(format!(
+    hero_lines.push(format!(
         "inline constexpr std::array<HeroSpec, {}> kHeroes = {{{{",
         hero_rows.len()
     ));
@@ -1038,11 +1093,11 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
         let again = lua_first(spec.get("agi_gain"), 2.5);
         let ib = lua_first(spec.get("int_base"), 20.0);
         let igain = lua_first(spec.get("int_gain"), 2.5);
-        lines.push(format!(
+        hero_lines.push(format!(
             "    {{HeroId::{enum_m}, {nid}u, {attr}, {melee}, {ar}u, {ms}u, {as_base}u, {ps}u, {vd}u, {vn}u, {ap:.3}f, {arate:.3}f, {trate:.3}f, {arm:.2}f, {amin:.1}f, {amax:.1}f, {sb:.1}f, {sgain:.2}f, {ab:.1}f, {again:.2}f, {ib:.1}f, {igain:.2}f}},"
         ));
     }
-    lines.extend(["}};".to_string(), String::new()]);
+    hero_lines.extend(["}};".to_string(), String::new()]);
 
     // kThreats.
     lines.push(format!(
@@ -1114,7 +1169,7 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
     }
     lines.extend(["}};".to_string(), String::new()]);
 
-    lines.extend(
+    hero_lines.extend(
         [
             "namespace detail {",
             "",
@@ -1134,6 +1189,13 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
             "",
             "} // namespace detail",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    lines.extend(
+        [
             "constexpr const ItemSpec* FindItem(ItemId id) noexcept {",
             "    return detail::BinaryFind(kItems, static_cast<uint32_t>(id), [](const ItemSpec& s) noexcept { return s.id; });",
             "}",
@@ -1153,6 +1215,13 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
             "    return !RecipesFor(result).empty();",
             "}",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    hero_lines.extend(
+        [
             "// Level 10..25 talent choices for a hero (may be empty).",
             "constexpr std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {",
             "    for (const HeroTalentSpec& t : kHeroTalents) {",
@@ -1185,10 +1254,24 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
             "    return nullptr;",
             "}",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string()),
+    );
+
+    lines.extend(
+        [
             "constexpr const AbilitySpec* FindAbility(AbilityId id) noexcept {",
             "    return detail::BinaryFind(kAbilities, static_cast<uint32_t>(id), [](const AbilitySpec& s) noexcept { return s.id; });",
             "}",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    hero_lines.extend(
+        [
             "constexpr const HeroSpec* FindHero(HeroId id) noexcept {",
             "    return detail::BinaryFind(kHeroes, static_cast<uint32_t>(id), [](const HeroSpec& s) noexcept { return s.id; });",
             "}",
@@ -1197,6 +1280,15 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
             "    return detail::BinaryFind(kHeroRoles, static_cast<uint32_t>(id), [](const HeroRoleSpec& s) noexcept { return s.hero; });",
             "}",
             "",
+            "} // namespace dota::db",
+            "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    lines.extend(
+        [
             "constexpr const ThreatSpec* FindThreat(BuffId id) noexcept {",
             "    return detail::BinaryFind(kThreats, static_cast<uint32_t>(id), [](const ThreatSpec& s) noexcept { return s.buff_id; });",
             "}",
@@ -1300,5 +1392,6 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> String {
         .map(|s| s.to_string())
     );
 
-    lines.join("\n")
+    let spec_text = render_game_database_spec(banner, recipe_max_components);
+    (lines.join("\n"), spec_text, hero_lines.join("\n"))
 }

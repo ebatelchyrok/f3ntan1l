@@ -16,7 +16,8 @@
 //
 // Цели плагинов/BUCK подхватывают файл автоматически (Direct + COFF).
 
-#include <dota/omni.hpp>
+#include <dota/heroes/lion.hpp>
+#include <dota/plugin.hpp>
 
 using namespace dota;
 using namespace dota::literals;

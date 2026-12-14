@@ -2,13 +2,14 @@
 
 // Item-build purchase planning over existing ABI data.
 //
-// Uses only already-exposed surfaces: db::FindItem / RecipesFor, Shop::{
+// Uses only already-exposed surfaces: host_data::RecipesFor, Shop::{
 // CanPurchase, ItemCost }, CPlayer gold (Players::OfHero / Players::Local),
 // CNPC::IsInRangeOfShop. No new ABI.
 //
 // NOTE: NPC_IsInRangeOfShop IS the existing ABI used for the shop-range flag
 // (no new API was added).
 
+#include "dota/data_host.hpp"
 #include "dota/entities.hpp"
 #include "dota/player_economy.hpp"
 
@@ -34,7 +35,7 @@ inline Gold BuildCost(ItemId id, int32_t depth = 0) noexcept {
     return Gold{0};
   }
   constexpr int32_t kMaxDepth = 4;
-  const std::span<const db::RecipeSpec> recipes = db::RecipesFor(id);
+  const std::span<const db::RecipeSpec> recipes = host_data::RecipesFor(id);
   if (recipes.empty() || depth >= kMaxDepth) {
     return Shop::ItemCost(id);
   }
@@ -92,7 +93,7 @@ inline BuyStep NextBuy(CNPC me, std::span<const ItemId> build) noexcept {
     // First missing component of the cheapest recipe (or the item
     // itself when it has no recipe).
     ItemId need = id;
-    const std::span<const db::RecipeSpec> recipes = db::RecipesFor(id);
+    const std::span<const db::RecipeSpec> recipes = host_data::RecipesFor(id);
     if (!recipes.empty()) {
       const db::RecipeSpec &r = recipes[0];
       for (uint8_t i = 0; i < r.component_count; ++i) {
