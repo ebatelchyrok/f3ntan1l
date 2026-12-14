@@ -26,6 +26,7 @@ void MockReset() {
   g_Mock.actions.clear();
   g_Mock.buffs.clear();
   g_Mock.schema_fields.clear();
+  g_Mock.schema_field_meta.clear();
   g_Mock.trees.clear();
   g_Mock.runes.clear();
   g_Mock.physical_items.clear();
@@ -190,16 +191,19 @@ void MockDestroyEntity(uint64_t handle_raw) {
     for (dota::Handle ah : uit->second.abilities) {
       g_Mock.actions.erase(ah.raw);
       g_Mock.schema_fields.erase(ah.raw);
+      g_Mock.schema_field_meta.erase(ah.raw);
       g_Runtime.ability_cd_end_time.erase(ah.raw);
     }
     for (dota::Handle ih : uit->second.items) {
       g_Mock.actions.erase(ih.raw);
       g_Mock.schema_fields.erase(ih.raw);
+      g_Mock.schema_field_meta.erase(ih.raw);
       g_Runtime.ability_cd_end_time.erase(ih.raw);
     }
     for (dota::Handle bh : uit->second.buffs) {
       g_Mock.buffs.erase(bh.raw);
       g_Mock.schema_fields.erase(bh.raw);
+      g_Mock.schema_field_meta.erase(bh.raw);
     }
     g_Mock.units.erase(uit);
     g_Mock.unit_order.erase(std::remove(g_Mock.unit_order.begin(),
@@ -238,6 +242,7 @@ void MockDestroyEntity(uint64_t handle_raw) {
     g_Mock.buffs.erase(bit);
   }
   g_Mock.schema_fields.erase(handle_raw);
+  g_Mock.schema_field_meta.erase(handle_raw);
 
   auto erase_by_id = [handle_raw](auto &vec) {
     vec.erase(std::remove_if(vec.begin(), vec.end(),
@@ -376,6 +381,17 @@ void MockSetSchemaField(uint64_t target_raw, uint32_t field_hash,
   buf.resize(size);
   std::memcpy(buf.data(), bytes, size);
   SyncRuntimeFromMockLocked();
+}
+
+void MockDefineSchemaFieldMeta(uint64_t target_raw, uint32_t field_hash,
+                               const char *name, const char *type) {
+  if (!target_raw)
+    return;
+  std::lock_guard<std::mutex> mlock(g_Mock.mtx);
+  g_Mock.enabled = true;
+  auto &meta = g_Mock.schema_field_meta[target_raw][field_hash];
+  meta.name = name ? name : "";
+  meta.type = type ? type : "";
 }
 
 uint64_t MockAddBuff(uint64_t parent_raw, const char *buff_name, float duration,

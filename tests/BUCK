@@ -38,6 +38,32 @@ cxx_binary(
     visibility = ["PUBLIC"],
 )
 
+# SAM-100: микробенчмарки нулевой стоимости абстракций (UnitStream, fn::,
+# корутины, strict-типы vs сырой код). Без игры, через экспорты host DLL.
+# Запуск: just bench-sdk. Плагинный ABI не затрагивает (только чтение
+# CoreApiTable + Crt_GetQuotaUsedBytes).
+cxx_binary(
+    name = "sdk_bench",
+    srcs = ["sdk_bench.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-124: бенчмарк InRadius 300 юнитов (скаляр/SSE2/верб/сетка, цель ≤ 2 мкс).
+# Запуск: just bench-query. Плагинный ABI не затрагивает.
+cxx_binary(
+    name = "query_bench",
+    srcs = ["query_bench.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Запуск: just stress-pool. Плагинный ABI не затрагивает (только чтение
 # CoreApiTable + тестовый FentanylJobsSetWorkerCountForTest).
@@ -116,6 +142,20 @@ cxx_library(
 cxx_library(
     name = "reflect_probe",
     srcs = ["reflect_probe.cpp"],
+    # Compile-only probe: a shared link has no exports and no import lib.
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-101: doc-tests — cookbook recipes (§2, §19, §20, §21) and the constexpr
+# parts of docs/fn_reference.md as compilable code. No main, never linked
+# alone: drift between docs and headers fails the //tests/... build in CI.
+cxx_library(
+    name = "doc_cookbook",
+    srcs = ["doc_cookbook.cpp"],
     # Compile-only probe: a shared link has no exports and no import lib.
     preferred_linkage = "static",
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
@@ -209,5 +249,17 @@ cxx_binary(
         "//third_party/libhat:libhat",
         "//third_party/safetyhook:safetyhook",
     ],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-112: TimerWheel unit tests (insert/cancel/fire, level boundaries,
+# overflow, 10^5 timers with the visited_ counter). Standalone TU, no host.
+cxx_binary(
+    name = "test_timer_wheel",
+    srcs = ["test_timer_wheel.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
     visibility = ["PUBLIC"],
 )

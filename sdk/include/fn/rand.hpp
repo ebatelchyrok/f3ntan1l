@@ -1,8 +1,5 @@
 #pragma once
 
-// Deterministic PCG32 generator for COFF/.obj plugins.
-// Header-only, no global state: every Pcg32 instance carries its own stream.
-// Identical seeds always reproduce the identical sequence on any backend.
 
 #include <cstddef>
 #include <cstdint>
@@ -45,17 +42,14 @@ public:
     return (hi << 32) | lo;
   }
 
-  // Uniform float in [0, 1): 24 bits of randomness, exact binary scaling.
   constexpr float NextFloat01() noexcept {
     return static_cast<float>(NextU32() >> 8) * (1.0f / 16777216.0f);
   }
 
-  // Uniform float in [lo, hi).
   constexpr float NextFloat(float lo, float hi) noexcept {
     return lo + (hi - lo) * NextFloat01();
   }
 
-  // Uniform uint32 in [lo, hi). Returns lo when the range is empty.
   constexpr uint32_t Range(uint32_t lo, uint32_t hi) noexcept {
     if (lo >= hi)
       return lo;
@@ -64,7 +58,6 @@ public:
            static_cast<uint32_t>((static_cast<uint64_t>(NextU32()) * n) >> 32);
   }
 
-  // Uniform size in [0, n). Returns 0 when n == 0.
   constexpr size_t RangeN(size_t n) noexcept {
     if (n == 0)
       return 0;
@@ -75,8 +68,6 @@ public:
     return static_cast<size_t>(NextU64() % static_cast<uint64_t>(n));
   }
 
-  // Fisher-Yates shuffle with unbiased Lemire indices. Stable in the sense
-  // that the same seed always yields the same permutation.
   template <typename T>
   constexpr void
   Shuffle(std::span<T> s) noexcept(std::is_nothrow_move_constructible_v<T> &&
@@ -95,7 +86,6 @@ public:
 
 } // namespace fn
 
-// Compile-time smoke: determinism, bounds, and the PCG reference vector.
 namespace fn::detail_smoke {
 
 constexpr bool PcgDeterminismSmoke() {

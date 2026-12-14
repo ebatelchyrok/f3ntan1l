@@ -12,14 +12,10 @@
 
 namespace fn {
 
-// ==================== 9. RINGBUFFER, ENUMFLAGS & SCRATCH KV/JSON PARSER ====================
 template <typename T, size_t Capacity>
 class RingBuffer {
     static_assert(Capacity > 0, "RingBuffer capacity must be > 0");
 
-    // Raw slots: non-trivial T is supported (no default construction or
-    // assignment needed). Only the [0, count_) logical window holds live
-    // objects; overwriting the oldest runs its destructor first.
     union Slot {
         constexpr Slot() noexcept {}
         ~Slot() noexcept {}
@@ -121,8 +117,6 @@ public:
         head_ = (head_ + 1) % Capacity;
     }
 
-    // Constructs in place, destroying the oldest element when full.
-    // Never returns nullptr: the ring always has a slot (the oldest).
     template <typename... Args>
     T& Emplace(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         if (count_ == Capacity)
@@ -134,7 +128,6 @@ public:
         return *p;
     }
 
-    // Copies oldest-to-latest into dst, returns elements written.
     size_t CopyTo(std::span<T> dst) const noexcept(std::is_nothrow_copy_assignable_v<T>) {
         const size_t n = count_ < dst.size() ? count_ : dst.size();
         for (size_t i = 0; i < n; ++i)
@@ -159,7 +152,6 @@ public:
         return *SlotAt(idx);
     }
 
-    // Index 0 = oldest, Size()-1 = latest
     const T& operator[](size_t idx) const {
         return ElemAt(idx);
     }

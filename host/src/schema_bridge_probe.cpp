@@ -297,6 +297,7 @@ const DynamicClassMeta *EnsureDynamicClassMetaLocked(const void *ci,
       if (!SafeCopyCStringSEH(f.name, fname, sizeof(fname)) || fname[0] == '\0')
         continue;
       DynamicFieldMeta fm{};
+      fm.name = fname;
       fm.offset = f.offset;
       if (f.schema_type) {
         int32_t tsz = 0;
@@ -328,6 +329,31 @@ const DynamicClassMeta *EnsureDynamicClassMetaLocked(const void *ci,
               EnsureDynamicClassMetaLocked(bi.base_class_info, depth + 1)) {
         for (dota::Hash32 ah : pmeta->ancestor_hashes) {
           meta.ancestor_hashes.insert(ah);
+        }
+        // SAM-127: hierarchy names for the entity inspector (dedup, capped).
+        if (meta.base_names.size() < 64) {
+          bool known = false;
+          for (const auto &bn : meta.base_names) {
+            if (bn == pmeta->name) {
+              known = true;
+              break;
+            }
+          }
+          if (!known)
+            meta.base_names.push_back(pmeta->name);
+          for (const auto &bn : pmeta->base_names) {
+            if (meta.base_names.size() >= 64)
+              break;
+            bool seen = false;
+            for (const auto &mine : meta.base_names) {
+              if (mine == bn) {
+                seen = true;
+                break;
+              }
+            }
+            if (!seen)
+              meta.base_names.push_back(bn);
+          }
         }
         for (const auto &[fh, pfm] : pmeta->fields) {
           if (meta.fields.find(fh) == meta.fields.end()) {

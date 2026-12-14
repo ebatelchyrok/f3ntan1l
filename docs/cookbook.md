@@ -61,7 +61,7 @@ void Tick(CHero me) {
   }
 
   // Денай союзного крипа ниже 15% HP в радиусе атаки.
-  const Distance range{static_cast<float>(me.GetAttackRange())};
+  const Distance range = me.AttackRange();
   for (CNPC creep : World::LaneCreeps().AlliesOf(me).Alive()) {
     if (creep.HealthPct() < 0.15f &&
         me.DistanceTo(creep).units <= range.units) {
@@ -124,7 +124,7 @@ void Tick(CHero me) {
   if (verdict.save.HasValue() && verdict.save->IsReady())
     verdict.save->CastTarget(me, Enum::OrderPriority::ComboCast);
 
-  auto danger = map_aware::PathDanger(me.GetAbsOrigin(),
+  auto danger = map_aware::PathDanger(me.Pos().ValueOr(Vector{}),
                                       World::AlliedFountainPos(me));
   me.MoveTo(danger.safest);
 }
@@ -147,7 +147,7 @@ void Tick(CHero me) {
 
   // WardSpot — эвристика без ABI-базы вард-спотов (UNVERIFIED):
   // кольцо сэмплов вокруг zone, фильтр IsTraversable + HasLineOfSight.
-  if (auto spot = map_aware::WardSpot(me.GetAbsOrigin(), false)) {
+  if (auto spot = map_aware::WardSpot(me.Pos().ValueOr(Vector{}), false)) {
     if (auto ward = me.Item<items::ObserverWard>()) {
       if (ward->CanCastAt(*spot))
         script::CastAtIfReady(*ward, *spot);
@@ -216,18 +216,17 @@ void OnDraw() {
 ## 7. Типизированные события
 
 ```cpp
-void OnGameEventEx(const GameEventExAbi &ex) {
-  events::GameEventView view(&ex);
-  switch (view.Id()) {
+void OnGameEventEx(const events::GameEventView &v) {
+  switch (v.Id()) {
   case events::GameEventId::DotaPlayerKill: {
-    auto v = view.As<events::payload::DotaPlayerKill::View>();
-    if (auto victim = v.VictimUserid())
+    auto kill = v.As<events::payload::DotaPlayerKill::View>();
+    if (auto victim = kill.VictimUserid())
       Log::Info("kill detected");
     break;
   }
   case events::GameEventId::DotaRunePickup: {
-    auto v = view.As<events::payload::DotaRunePickup::View>();
-    if (auto rune = v.Rune())
+    auto rune = v.As<events::payload::DotaRunePickup::View>();
+    if (auto runeHash = rune.Rune())
       Log::Info("rune picked");
     break;
   }
@@ -236,6 +235,11 @@ void OnGameEventEx(const GameEventExAbi &ex) {
   }
 }
 ```
+
+`GameEventExAbi` руками не разбираем: Abi — wire-формат кольца, его декодирует
+граница AutoWire (`menu_and_callbacks.hpp`); авторский колбэк принимает готовый
+`events::GameEventView` (тот же объект, что отдаёт polling через
+`events::CopyRecent`/`ForEachRecent`).
 
 Строки из ABI — только `Hash32`, имена резолвить через `GameLocalizer`,
 указатели не хранить.
@@ -263,11 +267,14 @@ obj.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(name, sizeof(name));
 // дереференс остаётся на стороне движка.
 uintptr_t ptr = obj.StringPointer<schema::FieldId::m_iszPrivateVScripts>();
 
-// BLOB > 8 байт: точный размер из дампа + грубый kind.
-if (auto blob = obj.ReadBlob<schema::blob::m_hAuraUnits>()) {
-  (void)blob;
-}
-if (auto vec = obj.UtlVector<schema::blob::m_hAuraUnits>())
+// BLOB > 8 байт: точный размер из дампа + грубый kind. Блобы — сырой слой:
+// публичные классы их не отдают, только dota::detail::raw (SAM-63 §4.1).
+#include <dota/detail/raw.hpp>
+auto blob = dota::detail::raw::ReadBlob<schema::blob::m_hAuraUnits>(
+    obj.Id(), obj.ModuleScope());
+(void)blob;
+if (auto vec = dota::detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
+        obj.Id(), obj.ModuleScope()))
   (void)vec->size;
 ```
 
@@ -296,7 +303,7 @@ for (size_t i = 1; i < enemies.Size(); ++i) {
 }
 
 if (enemies.Size() > 0 &&
-    score[best] >= static_cast<float>(enemies[best].GetHealth())) {
+    score[best] >= static_cast<float>(enemies[best].Health().ValueOr(0))) {
   if (auto ult = me.Ultimate())
     script::CastIfReady(ult, enemies[best]);
 }
@@ -385,7 +392,9 @@ just codegen-rs-check
 
 ## 14. RAII-подписки: ручные хуки без утечек
 
-`On*`-методы подписывает AutoWire. Ручной `Hook_Subscribe` вне AutoWire
+`On*`-методы подписывает AutoWire. Предпочтительный путь автора для урона —
+доменный колбэк `void OnEntityHurt(const EntityHurtEvent &)` (подписывает
+AutoWire, §4.1; Abi внутрь не проникает). Ручной `Hook_Subscribe` вне AutoWire
 берите в `dota::ScopedHook`: деструктор отписывается ровно один раз, пустой
 хендл — no-op, повторная отписка безопасна (хост стирает id по совпадению,
 отсутствие id ничего не удаляет).
@@ -405,6 +414,8 @@ public:
       }
       return dota::Enum::Flow::Continue;
     };
+    // Ручной путь вне AutoWire; штатный авторский путь — доменный колбэк
+    // `OnEntityHurt(const EntityHurtEvent &)` (см. начало §14).
     hurt_watch_ = dota::ScopedHook(dota::Topic::OnEntityHurt, cb);
     return hurt_watch_.HasValue();
   }
@@ -421,7 +432,9 @@ public:
 - `Leak()` — только если осознанно отдаёте id на host-sweep выгрузки.
 - Пакетные перехваты — `dota::ScopedNetTap<Msg>` / `ScopedNetRecv<Msg>`:
   тот же RAII поверх `Net_InterceptPacket` / `Net_UninterceptPacket`.
-- Коллбэки меню — `dota::ScopedMenuCallback`: деструктор гасит коллбэк
+- `EntityHurtEventAbi` в примере выше — wire-формат на границе подписки, не
+  авторский API: в обычных плагинах урон — через `OnEntityHurt(EntityHurtEvent)`.
+- Коллбэки меню — `dota::ScopedMenuCallback`: деструктор гасит колбэк
   виджета и снимает трекинг, пустой хендл — no-op.
 
 ## 15. Ошибки без макросов: fn::Result / fn::Option
@@ -620,3 +633,130 @@ dota::Task<void> ApplyDecisions(PushState& st) {
 `GameTickScheduler`, игровой поток не блокируется; `Close()` в `OnUnload`
 будит ждущих `stopped`. Мьютекс здесь не нужен: очередь сама
 синхронизирует передачу.
+
+## 19. Прерывание каста / удержание ченнелинга
+
+```cpp
+// using namespace dota;
+
+void Tick(CHero me, CNPC target) {
+  auto ult = me.Ultimate();
+  if (!ult)
+    return;
+  switch (channel::GateChannel(me, ult)) {
+  case channel::ChannelVerdict::Free: {
+    // Ченнелинг не начат и зона безопасна — можно стартовать.
+    auto can = ult.CanCast(me, target); // fn::Result<bool, CastError>
+    if (can.IsOk() && can.Value())
+      ult.CastTarget(target, Enum::OrderPriority::ComboCast);
+    break;
+  }
+  case channel::ChannelVerdict::Cast:
+    // Активно ченнелим в безопасности — держим, ничего не трогаем.
+    break;
+  case channel::ChannelVerdict::Wait:
+    // Фаза каста в безопасности либо стартовать рано — ждём следующий тик.
+    break;
+  case channel::ChannelVerdict::Cancel:
+    // Стан/хекс/сало, враги вплотную на лоу-HP, смерть — рвём каст.
+    me.Stop(Enum::OrderPriority::ComboCast);
+    break;
+  }
+}
+```
+
+Контракт вердикта (`dota/channel_state.hpp`): `Free` — каста нет и
+безопасно; `Wait` — фаза каста в безопасности либо стартовать рано
+(держать, не отменять); `Cast` — ченнелим в безопасности (держать);
+`Cancel` — ченнелим/стартуем, но надо рвать (хард-контроль, небезопасная
+зона, `!me`/`!IsAlive`). Реакция-буфер `extra` по умолчанию `0.15_s`
+переходит в дистанцию через текущую скорость. Ноль ABI, ноль аллокаций.
+
+## 20. Поиск цели
+
+```cpp
+// using namespace dota;
+
+class Hunter {
+  targeting::TargetLock lock_{};
+
+public:
+  void Tick(CHero me) {
+    // Роль задаёт шкалу скоринга: Damage — добить, Disable — контроль,
+    // Save — пил союзника, SplitPush — пуш.
+    auto pick = targeting::BestTarget(me, targeting::HuntRole::Damage, lock_);
+    if (!pick.HasValue())
+      return;
+    CNPC target = pick->target; // CHero в CNPC неявно
+    if (!target || !target.IsAlive())
+      return;
+    (void)pick->switched; // true — лок сменился в этом тике
+    TryHex(me, target);
+  }
+};
+```
+
+`BestTarget` возвращает `fn::Option<targeting::TargetPick>` (`target`,
+`score`, `switched`); пусто — нет видимых живых врагов. Лок липкий:
+старая цель держится, пока новая не станет строго лучше на 20% вне
+окна 0.35 с — комбо не прыгает между целями каждый тик. `lock_` — член
+плагина (POD, HotState-compatible). Сброс при смене плана —
+`targeting::Reset(lock_)`. Отдельные кандидаты без лока —
+`targeting::ScoreCandidate(me, enemy, role, now)` + `StyleFor(role)`.
+
+## 21. Таймеры и корутины
+
+Три инструмента от простого к сложному, все без колбэков и потоков:
+
+```cpp
+// using namespace dota;
+
+// 1. Периодический гейт — член плагина, не временный объект.
+class Sentry {
+  script::Every scan_{0.25_s}; // период — Duration, часы — GameTime
+  fn::Sleeper gate_{};         // то же через fn:: без script.hpp
+
+public:
+  void Tick(CHero me) {
+    if (scan_.Due()) { /* ... */ }          // раз в 0.25 с
+    if (gate_.TryAcquire(0.5_s)) { /* ... */ } // кулдаун 0.5 с
+  }
+};
+
+// 2. Корутина: шаг в тик + ожидание условия с таймаутом.
+// co_await даёт Result: IsErr — отмена/остановка, Value — итог ожидания.
+Task<void> WatchStun(CNPC foe) {
+  if (auto w = co_await WaitTicks{2}; w.IsErr()) // пропустить 2 тика
+    co_return;
+  // Лямбда переоценивается каждый тик; таймаут явный: false вместо
+  // вечного висения.
+  auto stunned = co_await WaitUntil{[&] { return foe.IsStunned(); }, 0.5_s};
+  if (stunned.IsErr() || !stunned.Value())
+    co_return;
+  // ... добить, пока стан
+}
+
+// 3. Каст как awaitable: приказ уходит на следующем тике, co_await ждёт
+// фазу/КД и возвращает типизированную причину отказа.
+Task<void> HexCast(CHero me, CNPC foe) {
+  auto hex = me.Item<items::Sheepstick>();
+  if (!hex.HasValue())
+    co_return;
+  fn::Result<bool, CastError> r = co_await hex->RawAbility().CastVerified(foe);
+  if (r.IsErr()) { /* r.Error(): NotReady / InvalidTarget / ... */ }
+}
+```
+
+Правила:
+
+- Корутины — только `dota::Task`, никогда `fn::Option`/`Result` как
+  корутина (`await_transform` для чужих awaitable удалён — молчаливого
+  обрезания тела не будет, будет ошибка компиляции).
+- `WaitUntil`/`WaitTicks`/`CastOn`-awaitable — GameTick-аффинны
+  (`kNeedsMainTick`): живут и шагаются на игровом потоке, `Join` по ним
+  только вне main.
+- `OnUnload`: `stop_.request_stop()` + `task_.Cancel()` (см. §11).
+  `Join/JoinAll` на main thread запрещены (FN_ASSERT).
+- Воркер-пул (`fn::spawn`, `Jobs::ParallelFor`) читает мир/считает,
+  но не трогает orders/UI/menu/render — коммит только на main tick
+  (см. §9 и §18).
