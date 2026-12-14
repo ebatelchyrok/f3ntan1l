@@ -6,7 +6,7 @@
 #   build-test  (windows, MSVC)    ОДНА сборка дерева buck2, на её выходах — всё остальное:
 #                                  just verify (гигиена, ABI-пин, бюджет fn, //..., аудит COFF .obj, тесты SDK)
 #                                  -> just test (тесты SDK со всеми эталонными плагинами)
-#                                  -> just hooks-smoke -> just stress-pool (дымовой) -> just bench-sdk --quick (артефакт) -> just gen-check
+#                                  -> just fuzz-short -> just hooks-smoke -> just stress-pool (дымовой) -> just bench-sdk --quick (артефакт) -> just gen-check
 # push в dev/master — тот же контур + артефакт dist (host DLL, плагины DLL/.obj, заголовки SDK).
 # тег v*            — тот же контур + GitHub Release с dist.
 #
@@ -92,8 +92,20 @@ jobs:
           workspaces: tools/codegen-rs
           save-if: ${{ github.event_name == 'push' }}
       # cargo fmt --check + cargo test (offline, вендоренные крейты).
+      # Внутрь входит SAM-99 kv-фаззер GameIR (FUZZ_KV_ITERS, по умолчанию 2000).
       - name: codegen-rs tests
         run: just codegen-rs-test
+      # SAM-99: короткий libFuzzer-прогон протобуф-вью на хостовой сборке
+      # (clang, ASan) + проверка standalone-режима того же харнесса.
+      - name: Fuzz protobuf views (libFuzzer, short)
+        run: |
+          clang++ --version
+          clang++ -std=c++17 -fsanitize=fuzzer,address -fno-omit-frame-pointer \
+            -I sdk/include tests/fuzz/fuzz_proto_view.cpp -o /tmp/fuzz_proto_view
+          /tmp/fuzz_proto_view -max_total_time=60 -seed=1 -print_final_stats=1
+          clang++ -std=c++17 -Wall -Wextra -DFUZZ_PROTO_VIEW_STANDALONE \
+            -I sdk/include tests/fuzz/fuzz_proto_view.cpp -o /tmp/fuzz_proto_standalone
+          /tmp/fuzz_proto_standalone --seconds 5 --iters 2000
       - name: generated headers carry machine-output marker, no IR names hardcoded
         if: ${{ !cancelled() }}
         run: just no-handwritten-check
@@ -196,6 +208,10 @@ jobs:
       # Дальше — инкрементальные вызовы того же buck-демона: пересборки нет.
       - name: SDK tests with reference plugins
         run: just test
+
+      # SAM-99: короткий fuzz-прогон (корпус из реальных .obj + оба драйвера).
+      - name: Fuzz short run
+        run: just fuzz-short
 
       - name: Hooking smoke tests
         run: just hooks-smoke
