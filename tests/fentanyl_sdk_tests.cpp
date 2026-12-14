@@ -11965,6 +11965,116 @@ bool RunSuiteSam140(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
+// Suite SAM-141: BuffOf<> facts + typed queries (MockWorld).
+//
+// QA acceptance for K7: a unit carrying SheepstickHex answers Has,
+// Remaining and States().Has(State::Hexed); kStates/kSource are pinned at
+// compile time; misuse Remaining<int> fails to compile via the Buff concept.
+// Has<A> over kApplies (K6) has no generated facts yet, so the overload is
+// pinned with a hand-written fixture ability below.
+// ---------------------------------------------------------------------------
+
+namespace sam141_detail {
+
+// Fixture for CNPC::Has<A> (AbilityWithApplies): the Sheepstick effect set.
+// Deliberately not a Buff (no kId), so only the kApplies overload matches.
+struct FakeSheepstickAbility {
+  static constexpr BuffId kApplies[] = {BuffId::Modifier_SheepstickDebuff};
+};
+
+} // namespace sam141_detail
+
+static_assert(dota::Buff<dota::buffs::SheepstickHex>);
+static_assert(!dota::Buff<int>);
+static_assert(dota::AbilityWithApplies<sam141_detail::FakeSheepstickAbility>);
+static_assert(
+    !dota::AbilityWithApplies<dota::buffs::SheepstickHex>);
+static_assert(dota::buffs::SheepstickHex::kStates ==
+              (dota::State::Hexed | dota::State::Silenced |
+               dota::State::Disarmed));
+static_assert(dota::buffs::SheepstickHex::kSource == dota::ItemId::Sheepstick);
+static_assert(dota::buffs::SheepstickHex::kKind == dota::BuffKind::Debuff);
+static_assert(dota::buffs::SheepstickHex::kDispel == dota::Dispel::Strong);
+static_assert(dota::buffs::LionVoodoo::kSource ==
+              dota::AbilityId::LionVoodoo);
+static_assert(dota::buffs::LionVoodoo::kStates.Has(dota::State::Hexed));
+static_assert(sizeof(dota::buffs::SheepstickHex) == 8);
+static_assert(std::is_trivially_copyable_v<dota::buffs::SheepstickHex>);
+// Stacks<B>() keeps the strong type (same as GetStacks()/BuffStacks),
+// comparable to int32_t without narrowing at the call site.
+static_assert(std::is_same_v<
+              decltype(std::declval<CNPC>()
+                           .Stacks<dota::buffs::SheepstickHex>()),
+              dota::Stacks>);
+// Negative compile-test: Remaining<int> is not a Buff, so the constrained
+// overload drops out and the expression is ill-formed.
+static_assert(![]<class Z>() {
+  return requires(DepT<CNPC, Z> u) { u.template Remaining<int>(); };
+}.template operator()<void>());
+
+bool RunSuiteSam141(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-141] BuffOf/states/dispel/source + "
+              "Has/Remaining/Stacks...\n");
+  host.MockReset();
+  constexpr float kGameTime = 200.0f;
+  host.MockSetTime(kGameTime, kGameTime - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo victim_info{};
+  victim_info.kind = EntityKind::Hero;
+  victim_info.team = Enum::TeamNum::Dire;
+  victim_info.is_alive = true;
+  victim_info.is_dormant = false;
+  victim_info.pos = {420.0f, 0.0f, 128.0f};
+  victim_info.hp = 700.0f;
+  victim_info.max_hp = 1000.0f;
+  victim_info.states = UnitState::Hexed;
+  const uint64_t victim_raw =
+      host.MockSpawnUnit(&victim_info, "npc_dota_hero_antimage",
+                         "C_DOTA_BaseNPC_Hero", false);
+
+  host.MockAddBuff(victim_raw, "modifier_sheepstick_debuff", 3.5f,
+                   kGameTime + 3.5f, 2, true, 0, 0);
+  host.Tick(1, 0.033f);
+
+  const CNPC victim(Handle{victim_raw});
+  CHECK(victim.Has<buffs::SheepstickHex>());
+  CHECK(victim.HasBuff<buffs::SheepstickHex>());
+  CHECK(victim.Has<sam141_detail::FakeSheepstickAbility>());
+  CHECK(victim.Get<buffs::SheepstickHex>().HasValue());
+  CHECK(victim.GetBuff<buffs::SheepstickHex>().HasValue());
+  CHECK_NEAR(victim.Remaining<buffs::SheepstickHex>().seconds, 3.5f, 1e-3f);
+  CHECK(victim.Stacks<buffs::SheepstickHex>() == 2);
+  CHECK(victim.BuffStacks(BuffId::Modifier_SheepstickDebuff) == 2);
+  CHECK(victim.States().Has(State::Hexed));
+  CHECK(!victim.States().Has(State::Stunned));
+
+  HeroInfo clean_info{};
+  clean_info.kind = EntityKind::Hero;
+  clean_info.team = Enum::TeamNum::Radiant;
+  clean_info.is_alive = true;
+  clean_info.is_dormant = false;
+  clean_info.pos = {0.0f, 0.0f, 128.0f};
+  clean_info.hp = 1000.0f;
+  clean_info.max_hp = 1000.0f;
+  const uint64_t clean_raw =
+      host.MockSpawnUnit(&clean_info, "npc_dota_hero_lina",
+                         "C_DOTA_BaseNPC_Hero", true);
+  host.Tick(1, 0.033f);
+
+  const CNPC clean(Handle{clean_raw});
+  CHECK(!clean.Has<buffs::SheepstickHex>());
+  CHECK(!clean.Get<buffs::SheepstickHex>().HasValue());
+  CHECK(!clean.Has<sam141_detail::FakeSheepstickAbility>());
+  CHECK(!clean.States().Has(State::Hexed));
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-141] PASSED\n");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Suite 34: engine interface resolver.
 //
 // Headless: no engine module is loaded in the test process, so the suite
@@ -20324,6 +20434,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite32(host, api);
   ok = ok && RunSuite33(host, api);
   ok = ok && RunSuiteSam140(host, api);
+  ok = ok && RunSuiteSam141(host, api);
   ok = ok && RunSuite34(host);
   ok = ok && RunSuite35(host, api);
   ok = ok && RunSuite36(host, api);
