@@ -4,14 +4,16 @@
 // shard of the items.gen.hpp umbrella
 
 #include "dota/core_entities.hpp"
+#include "dota/item_base.hpp"
 #include "dota/async.hpp"
 
 namespace dota::items {
 
-class CasterRapier : public CPassiveItem {
+class CasterRapier : public ItemOf<CasterRapier, ItemId::CasterRapier, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::CasterRapier;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<CasterRapier, ItemId::CasterRapier, Target::Passive>;
+    using Base::Base;
     float BonusSpellAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusSpellAmp, lvl); }
     Distance CastRangeLimit(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeLimit, lvl); }
     Duration BackstabDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BackstabDuration, lvl); }
@@ -27,10 +29,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class CeremonialRobe : public CPassiveItem {
+class CeremonialRobe : public ItemOf<CeremonialRobe, ItemId::CeremonialRobe, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::CeremonialRobe;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<CeremonialRobe, ItemId::CeremonialRobe, Target::Passive>;
+    using Base::Base;
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     Distance AuraRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AuraRadius, lvl); }
     float StatusResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StatusResistance, lvl); }
@@ -47,10 +50,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Chainmail : public CPassiveItem {
+class Chainmail : public ItemOf<Chainmail, ItemId::Chainmail, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Chainmail;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Chainmail, ItemId::Chainmail, Target::Passive>;
+    using Base::Base;
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -63,10 +67,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ChasmStone : public CPassiveItem {
+class ChasmStone : public ItemOf<ChasmStone, ItemId::ChasmStone, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::ChasmStone;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<ChasmStone, ItemId::ChasmStone, Target::Passive>;
+    using Base::Base;
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Distance AoeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AoeBonus, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -81,10 +86,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Cheese : public CNoTargetItem {
+class Cheese : public ItemOf<Cheese, ItemId::Cheese, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Cheese;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Cheese, ItemId::Cheese, Target::NoTarget>;
+    using Base::Base;
     Mana ManaRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::ManaRestore, lvl); }
     Health HealthRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealthRestore, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -99,10 +105,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ChippedVest : public CPassiveItem {
+class ChippedVest : public ItemOf<ChippedVest, ItemId::ChippedVest, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::ChippedVest;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<ChippedVest, ItemId::ChippedVest, Target::Passive>;
+    using Base::Base;
     float HpRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HpRegen, lvl); }
     Damage DamageReturnHero(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageReturnHero, lvl); }
     Damage DamageReturnCreep(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageReturnCreep, lvl); }
@@ -118,10 +125,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Circlet : public CPassiveItem {
+class Circlet : public ItemOf<Circlet, ItemId::Circlet, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Circlet;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Circlet, ItemId::Circlet, Target::Passive>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -135,10 +143,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Clarity : public CTargetedUnitItem {
+class Clarity : public ItemOf<Clarity, ItemId::Clarity, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Clarity;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Clarity, ItemId::Clarity, Target::Unit>;
+    using Base::Base;
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
     Duration BuffDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ShieldDuration, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -153,10 +162,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Claymore : public CPassiveItem {
+class Claymore : public ItemOf<Claymore, ItemId::Claymore, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Claymore;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Claymore, ItemId::Claymore, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusDamage, lvl); }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -170,10 +180,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Cloak : public CPassiveItem {
+class Cloak : public ItemOf<Cloak, ItemId::Cloak, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Cloak;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Cloak, ItemId::Cloak, Target::Passive>;
+    using Base::Base;
     float BonusMagicalArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMagicalArmor, lvl); }
     float TooltipResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipResist, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -188,10 +199,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class CloakOfFlames : public CPassiveItem {
+class CloakOfFlames : public ItemOf<CloakOfFlames, ItemId::CloakOfFlames, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::CloakOfFlames;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<CloakOfFlames, ItemId::CloakOfFlames, Target::Passive>;
+    using Base::Base;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
@@ -210,10 +222,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ClumsyNet : public CTargetedUnitItem {
+class ClumsyNet : public ItemOf<ClumsyNet, ItemId::ClumsyNet, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::ClumsyNet;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<ClumsyNet, ItemId::ClumsyNet, Target::Unit>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float AllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AllStats, lvl); }
@@ -230,10 +243,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ComboBreaker : public CPassiveItem {
+class ComboBreaker : public ItemOf<ComboBreaker, ItemId::ComboBreaker, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::ComboBreaker;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<ComboBreaker, ItemId::ComboBreaker, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -246,10 +260,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ConsecratedWraps : public CPassiveItem {
+class ConsecratedWraps : public ItemOf<ConsecratedWraps, ItemId::ConsecratedWraps, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::ConsecratedWraps;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<ConsecratedWraps, ItemId::ConsecratedWraps, Target::Passive>;
+    using Base::Base;
     bool Spent() const noexcept { return ReadField<bool>(schema::FieldId::m_bSpent); } // m_bSpent
     float BonusSpellResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusSpellResist, lvl); }
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
@@ -273,10 +288,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Cornucopia : public CPassiveItem {
+class Cornucopia : public ItemOf<Cornucopia, ItemId::Cornucopia, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Cornucopia;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Cornucopia, ItemId::Cornucopia, Target::Passive>;
+    using Base::Base;
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
@@ -292,10 +308,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Courier : public CNoTargetItem {
+class Courier : public ItemOf<Courier, ItemId::Courier, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Courier;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Courier, ItemId::Courier, Target::NoTarget>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -308,10 +325,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class CraggyCoat : public CNoTargetItem {
+class CraggyCoat : public ItemOf<CraggyCoat, ItemId::CraggyCoat, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::CraggyCoat;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<CraggyCoat, ItemId::CraggyCoat, Target::NoTarget>;
+    using Base::Base;
     float ArmorBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ArmorBonus, lvl); }
     float MoveSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MoveSpeed, lvl); }
     float ActiveArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ActiveArmor, lvl); }
@@ -329,10 +347,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class CrellasCrozier : public CNoTargetItem {
+class CrellasCrozier : public ItemOf<CrellasCrozier, ItemId::CrellasCrozier, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::CrellasCrozier;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<CrellasCrozier, ItemId::CrellasCrozier, Target::NoTarget>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
@@ -358,10 +377,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class CripplingCrossbow : public CTargetedUnitItem {
+class CripplingCrossbow : public ItemOf<CripplingCrossbow, ItemId::CripplingCrossbow, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::CripplingCrossbow;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<CripplingCrossbow, ItemId::CripplingCrossbow, Target::Unit>;
+    using Base::Base;
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Distance ProjectileSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ProjectileSpeed, lvl); }
@@ -380,10 +400,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Crown : public CPassiveItem {
+class Crown : public ItemOf<Crown, ItemId::Crown, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Crown;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Crown, ItemId::Crown, Target::Passive>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -397,10 +418,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Cyclone : public CTargetedUnitItem {
+class Cyclone : public ItemOf<Cyclone, ItemId::Cyclone, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Cyclone;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Cyclone, ItemId::Cyclone, Target::Unit>;
+    using Base::Base;
     Duration CycloneDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CycloneDuration, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
@@ -418,10 +440,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DaggerOfRistul : public CNoTargetItem {
+class DaggerOfRistul : public ItemOf<DaggerOfRistul, ItemId::DaggerOfRistul, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::DaggerOfRistul;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<DaggerOfRistul, ItemId::DaggerOfRistul, Target::NoTarget>;
+    using Base::Base;
     float Aspd(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Aspd, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
@@ -439,10 +462,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Dagon2 : public CTargetedUnitItem {
+class Dagon2 : public ItemOf<Dagon2, ItemId::Dagon2, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Dagon2;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Dagon2, ItemId::Dagon2, Target::Unit>;
+    using Base::Base;
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
@@ -463,10 +487,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Dagon3 : public CTargetedUnitItem {
+class Dagon3 : public ItemOf<Dagon3, ItemId::Dagon3, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Dagon3;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Dagon3, ItemId::Dagon3, Target::Unit>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
@@ -487,10 +512,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Dagon4 : public CTargetedUnitItem {
+class Dagon4 : public ItemOf<Dagon4, ItemId::Dagon4, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Dagon4;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Dagon4, ItemId::Dagon4, Target::Unit>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
@@ -511,10 +537,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DandelionAmulet : public CPassiveItem {
+class DandelionAmulet : public ItemOf<DandelionAmulet, ItemId::DandelionAmulet, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DandelionAmulet;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DandelionAmulet, ItemId::DandelionAmulet, Target::Passive>;
+    using Base::Base;
     float MoveSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MoveSpeed, lvl); }
     Mana ManaValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::Mana, lvl); }
     [[deprecated("Use ManaValue()")]] Mana Special_Mana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::Mana, lvl); }
@@ -532,10 +559,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DefiantShell : public CPassiveItem {
+class DefiantShell : public ItemOf<DefiantShell, ItemId::DefiantShell, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DefiantShell;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DefiantShell, ItemId::DefiantShell, Target::Passive>;
+    using Base::Base;
     Damage CounterDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::CounterDamage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CounterDamage, lvl); }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -549,10 +577,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DemonEdge : public CPassiveItem {
+class DemonEdge : public ItemOf<DemonEdge, ItemId::DemonEdge, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DemonEdge;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DemonEdge, ItemId::DemonEdge, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusDamage, lvl); }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -566,10 +595,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Demonicon : public CNoTargetItem {
+class Demonicon : public ItemOf<Demonicon, ItemId::Demonicon, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Demonicon;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Demonicon, ItemId::Demonicon, Target::NoTarget>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Duration SummonDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SummonDuration, lvl); }
@@ -585,10 +615,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Desolator : public CPassiveItem {
+class Desolator : public ItemOf<Desolator, ItemId::Desolator, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Desolator;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Desolator, ItemId::Desolator, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float CorruptionArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CorruptionArmor, lvl); }
     Duration CorruptionDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CorruptionDuration, lvl); }
@@ -607,10 +638,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Desolator2 : public CPassiveItem {
+class Desolator2 : public ItemOf<Desolator2, ItemId::Desolator2, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Desolator2;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Desolator2, ItemId::Desolator2, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -623,10 +655,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Devastator : public CPassiveItem {
+class Devastator : public ItemOf<Devastator, ItemId::Devastator, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Devastator;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Devastator, ItemId::Devastator, Target::Passive>;
+    using Base::Base;
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
@@ -650,10 +683,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DezunBloodrite : public CPassiveItem {
+class DezunBloodrite : public ItemOf<DezunBloodrite, ItemId::DezunBloodrite, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DezunBloodrite;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DezunBloodrite, ItemId::DezunBloodrite, Target::Passive>;
+    using Base::Base;
     float HealthPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthPct, lvl); }
     float AoePct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AoePct, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -668,10 +702,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Diadem : public CPassiveItem {
+class Diadem : public ItemOf<Diadem, ItemId::Diadem, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Diadem;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Diadem, ItemId::Diadem, Target::Passive>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -685,10 +720,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DiffusalBlade : public CTargetedUnitItem {
+class DiffusalBlade : public ItemOf<DiffusalBlade, ItemId::DiffusalBlade, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::DiffusalBlade;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<DiffusalBlade, ItemId::DiffusalBlade, Target::Unit>;
+    using Base::Base;
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Mana FeedbackManaBurn(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::FeedbackManaBurn, lvl); }
@@ -708,10 +744,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DimensionalDoorway : public CPassiveItem {
+class DimensionalDoorway : public ItemOf<DimensionalDoorway, ItemId::DimensionalDoorway, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DimensionalDoorway;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DimensionalDoorway, ItemId::DimensionalDoorway, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -724,10 +761,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Disperser : public CTargetedUnitItem {
+class Disperser : public ItemOf<Disperser, ItemId::Disperser, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Disperser;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Disperser, ItemId::Disperser, Target::Unit>;
+    using Base::Base;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
@@ -752,10 +790,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DivineRegalia : public CPassiveItem {
+class DivineRegalia : public ItemOf<DivineRegalia, ItemId::DivineRegalia, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DivineRegalia;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DivineRegalia, ItemId::DivineRegalia, Target::Passive>;
+    using Base::Base;
     Damage OutgoingDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::OutgoingDamage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::OutgoingDamage, lvl); }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -769,10 +808,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DivineRegaliaBroken : public CPassiveItem {
+class DivineRegaliaBroken : public ItemOf<DivineRegaliaBroken, ItemId::DivineRegaliaBroken, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DivineRegaliaBroken;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DivineRegaliaBroken, ItemId::DivineRegaliaBroken, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -785,10 +825,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DormantCurio : public CPassiveItem {
+class DormantCurio : public ItemOf<DormantCurio, ItemId::DormantCurio, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DormantCurio;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DormantCurio, ItemId::DormantCurio, Target::Passive>;
+    using Base::Base;
     float ItemPotency(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ItemPotency, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -802,10 +843,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Doubloon : public CToggleItem {
+class Doubloon : public ItemOf<Doubloon, ItemId::Doubloon, Target::Toggle> {
 public:
     static constexpr ItemId kId = ItemId::Doubloon;
-    using CToggleItem::CToggleItem;
+    using Base = ItemOf<Doubloon, ItemId::Doubloon, Target::Toggle>;
+    using Base::Base;
     float ConversionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ConversionPct, lvl); }
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
@@ -822,10 +864,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DragonLance : public CPassiveItem {
+class DragonLance : public ItemOf<DragonLance, ItemId::DragonLance, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DragonLance;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DragonLance, ItemId::DragonLance, Target::Passive>;
+    using Base::Base;
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     Distance BaseAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BaseAttackRange, lvl); }
@@ -842,10 +885,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DragonScale : public CPassiveItem {
+class DragonScale : public ItemOf<DragonScale, ItemId::DragonScale, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DragonScale;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DragonScale, ItemId::DragonScale, Target::Passive>;
+    using Base::Base;
     float DamagePerSec(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DamagePerSec, lvl); }
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
@@ -861,10 +905,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class DuelistGloves : public CPassiveItem {
+class DuelistGloves : public ItemOf<DuelistGloves, ItemId::DuelistGloves, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::DuelistGloves;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<DuelistGloves, ItemId::DuelistGloves, Target::Passive>;
+    using Base::Base;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
@@ -880,10 +925,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Dust : public CNoTargetItem {
+class Dust : public ItemOf<Dust, ItemId::Dust, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Dust;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Dust, ItemId::Dust, Target::NoTarget>;
+    using Base::Base;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
@@ -903,10 +949,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Eagle : public CPassiveItem {
+class Eagle : public ItemOf<Eagle, ItemId::Eagle, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Eagle;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Eagle, ItemId::Eagle, Target::Passive>;
+    using Base::Base;
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -920,10 +967,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EchoSabre : public CPassiveItem {
+class EchoSabre : public ItemOf<EchoSabre, ItemId::EchoSabre, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EchoSabre;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EchoSabre, ItemId::EchoSabre, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
@@ -941,10 +989,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Elixer : public CTargetedUnitItem {
+class Elixer : public ItemOf<Elixer, ItemId::Elixer, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Elixer;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Elixer, ItemId::Elixer, Target::Unit>;
+    using Base::Base;
     Health HealthValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::Health, lvl); }
     [[deprecated("Use HealthValue()")]] Health Special_Health(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::Health, lvl); }
     Mana ManaValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::Mana, lvl); }
@@ -963,10 +1012,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ElvenTunic : public CPassiveItem {
+class ElvenTunic : public ItemOf<ElvenTunic, ItemId::ElvenTunic, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::ElvenTunic;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<ElvenTunic, ItemId::ElvenTunic, Target::Passive>;
+    using Base::Base;
     float AttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSpeed, lvl); }
     float Evasion(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Evasion, lvl); }
     float Movment(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Movment, lvl); }
@@ -982,10 +1032,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnchantedMango : public CNoTargetItem {
+class EnchantedMango : public ItemOf<EnchantedMango, ItemId::EnchantedMango, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::EnchantedMango;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<EnchantedMango, ItemId::EnchantedMango, Target::NoTarget>;
+    using Base::Base;
     float ReplenishAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ReplenishAmount, lvl); }
     float HpRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HpRegen, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1000,10 +1051,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnchantedQuiver : public CPassiveItem {
+class EnchantedQuiver : public ItemOf<EnchantedQuiver, ItemId::EnchantedQuiver, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnchantedQuiver;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnchantedQuiver, ItemId::EnchantedQuiver, Target::Passive>;
+    using Base::Base;
     Distance BonusAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAttackRange, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     Distance ActiveBonusAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ActiveBonusAttackRange, lvl); }
@@ -1019,10 +1071,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnergyBooster : public CPassiveItem {
+class EnergyBooster : public ItemOf<EnergyBooster, ItemId::EnergyBooster, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnergyBooster;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnergyBooster, ItemId::EnergyBooster, Target::Passive>;
+    using Base::Base;
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1036,10 +1089,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementAlert : public CPassiveItem {
+class EnhancementAlert : public ItemOf<EnhancementAlert, ItemId::EnhancementAlert, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementAlert;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementAlert, ItemId::EnhancementAlert, Target::Passive>;
+    using Base::Base;
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float BonusNightVision(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusNightVision, lvl); }
     Distance BonusAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAttackRange, lvl); }
@@ -1056,10 +1110,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementAudacious : public CPassiveItem {
+class EnhancementAudacious : public ItemOf<EnhancementAudacious, ItemId::EnhancementAudacious, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementAudacious;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementAudacious, ItemId::EnhancementAudacious, Target::Passive>;
+    using Base::Base;
     float AttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSpeed, lvl); }
     Damage MagicDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::MagicDamage, lvl); }
     float IncomingDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IncomingDamage, lvl); }
@@ -1075,10 +1130,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementBoundless : public CPassiveItem {
+class EnhancementBoundless : public ItemOf<EnhancementBoundless, ItemId::EnhancementBoundless, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementBoundless;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementBoundless, ItemId::EnhancementBoundless, Target::Passive>;
+    using Base::Base;
     Distance BonusAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAttackRange, lvl); }
     Distance BonusCastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusCastRange, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1093,10 +1149,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementBrawny : public CPassiveItem {
+class EnhancementBrawny : public ItemOf<EnhancementBrawny, ItemId::EnhancementBrawny, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementBrawny;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementBrawny, ItemId::EnhancementBrawny, Target::Passive>;
+    using Base::Base;
     Health HealthBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealthBonus, lvl); }
     float HealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRegen, lvl); }
     float Lifesteal(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Lifesteal, lvl); }
@@ -1112,10 +1169,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementCrude : public CPassiveItem {
+class EnhancementCrude : public ItemOf<EnhancementCrude, ItemId::EnhancementCrude, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementCrude;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementCrude, ItemId::EnhancementCrude, Target::Passive>;
+    using Base::Base;
     float HealthRestoration(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRestoration, lvl); }
     float BatReduce(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BatReduce, lvl); }
     float IntelligencePct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::IntelligencePct, lvl); }
@@ -1131,10 +1189,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementFeverish : public CPassiveItem {
+class EnhancementFeverish : public ItemOf<EnhancementFeverish, ItemId::EnhancementFeverish, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementFeverish;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementFeverish, ItemId::EnhancementFeverish, Target::Passive>;
+    using Base::Base;
     Duration CooldownReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::CooldownReduction, lvl); }
     float MaxMana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxMana, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1149,10 +1208,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementFleetfooted : public CPassiveItem {
+class EnhancementFleetfooted : public ItemOf<EnhancementFleetfooted, ItemId::EnhancementFleetfooted, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementFleetfooted;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementFleetfooted, ItemId::EnhancementFleetfooted, Target::Passive>;
+    using Base::Base;
     float Movespeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Movespeed_2, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1166,10 +1226,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementGreedy : public CPassiveItem {
+class EnhancementGreedy : public ItemOf<EnhancementGreedy, ItemId::EnhancementGreedy, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementGreedy;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementGreedy, ItemId::EnhancementGreedy, Target::Passive>;
+    using Base::Base;
     float BonusGpm(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusGpm, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
@@ -1185,10 +1246,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementKeenEyed : public CPassiveItem {
+class EnhancementKeenEyed : public ItemOf<EnhancementKeenEyed, ItemId::EnhancementKeenEyed, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementKeenEyed;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementKeenEyed, ItemId::EnhancementKeenEyed, Target::Passive>;
+    using Base::Base;
     Distance CastRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeBonus, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     float ManaReductionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaReductionPct, lvl); }
@@ -1204,10 +1266,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementMystical : public CPassiveItem {
+class EnhancementMystical : public ItemOf<EnhancementMystical, ItemId::EnhancementMystical, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementMystical;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementMystical, ItemId::EnhancementMystical, Target::Passive>;
+    using Base::Base;
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
     float MagicRes(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicRes, lvl); }
     float ManacostReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManacostReduction, lvl); }
@@ -1223,10 +1286,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementQuickened : public CPassiveItem {
+class EnhancementQuickened : public ItemOf<EnhancementQuickened, ItemId::EnhancementQuickened, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementQuickened;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementQuickened, ItemId::EnhancementQuickened, Target::Passive>;
+    using Base::Base;
     float MovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovementSpeed, lvl); }
     float MaxMana(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxMana, lvl); }
     float Evasion(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Evasion, lvl); }
@@ -1242,10 +1306,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementTimeless : public CPassiveItem {
+class EnhancementTimeless : public ItemOf<EnhancementTimeless, ItemId::EnhancementTimeless, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementTimeless;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementTimeless, ItemId::EnhancementTimeless, Target::Passive>;
+    using Base::Base;
     float DebuffAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DebuffAmp, lvl); }
     float SpellAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellAmp, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1260,10 +1325,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementTitanic : public CPassiveItem {
+class EnhancementTitanic : public ItemOf<EnhancementTitanic, ItemId::EnhancementTitanic, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementTitanic;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementTitanic, ItemId::EnhancementTitanic, Target::Passive>;
+    using Base::Base;
     Damage BaseAttackDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BaseAttackDamage, lvl); }
     float StatusResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StatusResistance, lvl); }
     float AttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSpeed, lvl); }
@@ -1279,10 +1345,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementVampiric : public CPassiveItem {
+class EnhancementVampiric : public ItemOf<EnhancementVampiric, ItemId::EnhancementVampiric, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementVampiric;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementVampiric, ItemId::EnhancementVampiric, Target::Passive>;
+    using Base::Base;
     float AttackLifesteal(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackLifesteal, lvl); }
     float SpellLifesteal(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellLifesteal, lvl); }
     float BonusNightVision(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusNightVision, lvl); }
@@ -1298,10 +1365,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementVast : public CPassiveItem {
+class EnhancementVast : public ItemOf<EnhancementVast, ItemId::EnhancementVast, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementVast;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementVast, ItemId::EnhancementVast, Target::Passive>;
+    using Base::Base;
     Distance AttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AttackRange, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
@@ -1316,10 +1384,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EnhancementWise : public CPassiveItem {
+class EnhancementWise : public ItemOf<EnhancementWise, ItemId::EnhancementWise, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EnhancementWise;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EnhancementWise, ItemId::EnhancementWise, Target::Passive>;
+    using Base::Base;
     float BonusXpm(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusXpm, lvl); }
     float MaxManaPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MaxManaPct, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1334,10 +1403,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EssenceDistiller : public CTargetedPointOrUnitItem {
+class EssenceDistiller : public ItemOf<EssenceDistiller, ItemId::EssenceDistiller, Target::PointOrUnit> {
 public:
     static constexpr ItemId kId = ItemId::EssenceDistiller;
-    using CTargetedPointOrUnitItem::CTargetedPointOrUnitItem;
+    using Base = ItemOf<EssenceDistiller, ItemId::EssenceDistiller, Target::PointOrUnit>;
+    using Base::Base;
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
@@ -1364,10 +1434,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EssenceRing : public CNoTargetItem {
+class EssenceRing : public ItemOf<EssenceRing, ItemId::EssenceRing, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::EssenceRing;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<EssenceRing, ItemId::EssenceRing, Target::NoTarget>;
+    using Base::Base;
     Health HealthGain(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealthGain, lvl); }
     float BonusInt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusInt, lvl); }
     float MpRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MpRegen, lvl); }
@@ -1384,10 +1455,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EternalShroud : public CPassiveItem {
+class EternalShroud : public ItemOf<EternalShroud, ItemId::EternalShroud, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EternalShroud;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EternalShroud, ItemId::EternalShroud, Target::Passive>;
+    using Base::Base;
     float BonusSpellResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusSpellResist, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
@@ -1408,10 +1480,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ExMachina : public CNoTargetItem {
+class ExMachina : public ItemOf<ExMachina, ItemId::ExMachina, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::ExMachina;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<ExMachina, ItemId::ExMachina, Target::NoTarget>;
+    using Base::Base;
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1424,10 +1497,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class EyeOfTheVizier : public CPassiveItem {
+class EyeOfTheVizier : public ItemOf<EyeOfTheVizier, ItemId::EyeOfTheVizier, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::EyeOfTheVizier;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<EyeOfTheVizier, ItemId::EyeOfTheVizier, Target::Passive>;
+    using Base::Base;
     Distance CastRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeBonus, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     float ManaReductionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaReductionPct, lvl); }
@@ -1443,10 +1517,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FadedBroach : public CPassiveItem {
+class FadedBroach : public ItemOf<FadedBroach, ItemId::FadedBroach, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::FadedBroach;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<FadedBroach, ItemId::FadedBroach, Target::Passive>;
+    using Base::Base;
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1461,10 +1536,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FaerieFire : public CNoTargetItem {
+class FaerieFire : public ItemOf<FaerieFire, ItemId::FaerieFire, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::FaerieFire;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<FaerieFire, ItemId::FaerieFire, Target::NoTarget>;
+    using Base::Base;
     Health HpRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HpRestore, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusDamage, lvl); }
@@ -1479,10 +1555,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FalconBlade : public CPassiveItem {
+class FalconBlade : public ItemOf<FalconBlade, ItemId::FalconBlade, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::FalconBlade;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<FalconBlade, ItemId::FalconBlade, Target::Passive>;
+    using Base::Base;
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
@@ -1498,10 +1575,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FallenSky : public CTargetedPointItem {
+class FallenSky : public ItemOf<FallenSky, ItemId::FallenSky, Target::Point> {
 public:
     static constexpr ItemId kId = ItemId::FallenSky;
-    using CTargetedPointItem::CTargetedPointItem;
+    using Base = ItemOf<FallenSky, ItemId::FallenSky, Target::Point>;
+    using Base::Base;
     Distance ImpactRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ImpactRadius, lvl); }
     Damage ImpactDamageUnits(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::ImpactDamageUnits, lvl); }
     Damage ImpactDamageBuildings(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::ImpactDamageBuildings, lvl); }
@@ -1528,10 +1606,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Famango : public CNoTargetItem {
+class Famango : public ItemOf<Famango, ItemId::Famango, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Famango;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Famango, ItemId::Famango, Target::NoTarget>;
+    using Base::Base;
     float ReplenishAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ReplenishAmount, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1545,10 +1624,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Flask : public CTargetedUnitItem {
+class Flask : public ItemOf<Flask, ItemId::Flask, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Flask;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Flask, ItemId::Flask, Target::Unit>;
+    using Base::Base;
     float HealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRegen, lvl); }
     Duration BuffDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ShieldDuration, lvl); }
     Damage BreakOnHeroDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BreakOnHeroDamage, lvl); }
@@ -1564,10 +1644,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FlayersBota : public CNoTargetItem {
+class FlayersBota : public ItemOf<FlayersBota, ItemId::FlayersBota, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::FlayersBota;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<FlayersBota, ItemId::FlayersBota, Target::NoTarget>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Damage BaseDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BaseDamage, lvl); }
@@ -1585,10 +1666,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Flicker : public CNoTargetItem {
+class Flicker : public ItemOf<Flicker, ItemId::Flicker, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Flicker;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Flicker, ItemId::Flicker, Target::NoTarget>;
+    using Base::Base;
     Distance MaxRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MaxRange, lvl); }
     Distance MinRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::MinRange, lvl); }
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
@@ -1604,10 +1686,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FluffyHat : public CPassiveItem {
+class FluffyHat : public ItemOf<FluffyHat, ItemId::FluffyHat, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::FluffyHat;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<FluffyHat, ItemId::FluffyHat, Target::Passive>;
+    using Base::Base;
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealth, lvl); }
@@ -1621,10 +1704,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FlyingCourier : public CNoTargetItem {
+class FlyingCourier : public ItemOf<FlyingCourier, ItemId::FlyingCourier, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::FlyingCourier;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<FlyingCourier, ItemId::FlyingCourier, Target::NoTarget>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -1637,10 +1721,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ForagersHealth : public CTargetedUnitItem {
+class ForagersHealth : public ItemOf<ForagersHealth, ItemId::ForagersHealth, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::ForagersHealth;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<ForagersHealth, ItemId::ForagersHealth, Target::Unit>;
+    using Base::Base;
     Duration BuffDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ShieldDuration, lvl); }
     float HealthRegenPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRegenPct, lvl); }
     Damage BreakOnHeroDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BreakOnHeroDamage, lvl); }
@@ -1657,10 +1742,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ForagersMana : public CNoTargetItem {
+class ForagersMana : public ItemOf<ForagersMana, ItemId::ForagersMana, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::ForagersMana;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<ForagersMana, ItemId::ForagersMana, Target::NoTarget>;
+    using Base::Base;
     float BonusInt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusInt, lvl); }
     float ReplenishAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ReplenishAmount, lvl); }
     float ManaPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaPct, lvl); }
@@ -1676,10 +1762,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ForagersStats : public CNoTargetItem {
+class ForagersStats : public ItemOf<ForagersStats, ItemId::ForagersStats, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::ForagersStats;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<ForagersStats, ItemId::ForagersStats, Target::NoTarget>;
+    using Base::Base;
     float BonusStat(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStat, lvl); }
     float BonusStatUni(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStatUni, lvl); }
     float BonusMoveSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMoveSpeed, lvl); }
@@ -1694,10 +1781,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ForceBoots : public CTargetedUnitItem {
+class ForceBoots : public ItemOf<ForceBoots, ItemId::ForceBoots, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::ForceBoots;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<ForceBoots, ItemId::ForceBoots, Target::Unit>;
+    using Base::Base;
     float BonusMovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMovementSpeed, lvl); }
     Distance PushLength(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::PushLength, lvl); }
     Duration PushDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::PushDuration, lvl); }
@@ -1714,10 +1802,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class ForceField : public CNoTargetItem {
+class ForceField : public ItemOf<ForceField, ItemId::ForceField, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::ForceField;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<ForceField, ItemId::ForceField, Target::NoTarget>;
+    using Base::Base;
     Distance BonusAoeRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAoeRadius, lvl); }
     float BonusAoeArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAoeArmor, lvl); }
     float SelfArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SelfArmor, lvl); }
@@ -1736,10 +1825,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FortitudeRing : public CPassiveItem {
+class FortitudeRing : public ItemOf<FortitudeRing, ItemId::FortitudeRing, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::FortitudeRing;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<FortitudeRing, ItemId::FortitudeRing, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -1752,10 +1842,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class FusionRune : public CTargetedUnitItem {
+class FusionRune : public ItemOf<FusionRune, ItemId::FusionRune, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::FusionRune;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<FusionRune, ItemId::FusionRune, Target::Unit>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1770,10 +1861,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class GaleGuard : public CNoTargetItem {
+class GaleGuard : public ItemOf<GaleGuard, ItemId::GaleGuard, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::GaleGuard;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<GaleGuard, ItemId::GaleGuard, Target::NoTarget>;
+    using Base::Base;
     Duration BarrierDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BarrierDuration, lvl); }
     float BarrierAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BarrierAmount, lvl); }
     float BarrierPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BarrierPct, lvl); }
@@ -1790,10 +1882,11 @@ public:
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
 
-class Gauntlets : public CPassiveItem {
+class Gauntlets : public ItemOf<Gauntlets, ItemId::Gauntlets, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Gauntlets;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Gauntlets, ItemId::Gauntlets, Target::Passive>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }

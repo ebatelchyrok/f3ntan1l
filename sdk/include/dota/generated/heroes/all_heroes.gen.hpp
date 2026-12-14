@@ -137,6 +137,7 @@
 #include "dota/generated/heroes/wisp.gen.hpp"
 #include "dota/generated/heroes/witch_doctor.gen.hpp"
 #include "dota/generated/heroes/zuus.gen.hpp"
+#include "dota/generated/heroes/talents.gen.hpp"
 
 namespace dota::heroes {
 
