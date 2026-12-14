@@ -1,0 +1,848 @@
+# API: `sdk/include/dota/services.hpp`
+
+## `dota::InterceptContext::Mutate`
+
+```cpp
+EventPayload& Mutate() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::InterceptContext::Block`
+
+```cpp
+void Block() noexcept { flow_ = InterceptFlow::Block; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::InterceptContext::State`
+
+```cpp
+InterceptFlow State() const noexcept { return flow_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::NetPacketEvent::As`
+
+```cpp
+template <typename ProtoStruct> ProtoStruct* As() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Spatial::IsTraversable`
+
+```cpp
+inline bool IsTraversable(Vector pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Spatial::BuildPath`
+
+```cpp
+inline std::span<const Vector> BuildPath( Vector start, Vector end, bool ignore_trees = false, const NpcMap* map = nullptr) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::SimWorld::Capture`
+
+```cpp
+public: static SimWorld Capture(CEntity center, Distance radius) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::SimWorld::Capture`
+
+```cpp
+static SimWorld Capture(CEntity center, float radius = 2200.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::SimWorld::Fork`
+
+```cpp
+SimWorld Fork() const noexcept { return *this; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::SimWorld::InjectAction`
+
+```cpp
+void InjectAction(Handle act, Handle target, Vec3 pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::SimWorld::Step`
+
+```cpp
+void Step(Duration d, uint8_t adversary_lvl = 1) noexcept { Step(d.seconds, adversary_lvl); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::SimWorld::Step`
+
+```cpp
+void Step(float duration, uint8_t adversary_lvl = 1) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::LoadFont`
+
+```cpp
+inline FontHandle LoadFont( std::string_view name, Enum::FontCreate flags = Enum::FontCreate::AntiAlias, int32_t weight = 400) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::LoadSystemFont`
+
+```cpp
+inline FontHandle LoadSystemFont( Enum::FontFamily family = Enum::FontFamily::MuseoSansEx, Enum::FontCreate flags = Enum::FontCreate::AntiAlias, Enum::FontWeight weight = Enum::FontWeight::Regular) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::WorldToScreen`
+
+```cpp
+inline ScreenPoint WorldToScreen(Vector world_pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::ScreenSize`
+
+```cpp
+inline Vec2 ScreenSize() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::TextSize`
+
+```cpp
+inline Vec2 TextSize(FontHandle font, float size, std::string_view text) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Text`
+
+```cpp
+inline void Text(FontHandle font, float size, std::string_view text, Vec2 pos, Color col) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::FilledRect`
+
+```cpp
+inline void FilledRect(Vec2 start, Vec2 end, Color col, float rounding = 0.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Circle`
+
+```cpp
+inline void Circle(Vec2 center, float radius, Color col, float thickness = 1.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Circle3D`
+
+```cpp
+inline void Circle3D(Vec3 center, float radius, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Circle3D`
+
+```cpp
+inline void Circle3D(Vec3 center, Distance radius, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Line3D`
+
+```cpp
+inline void Line3D(Vec3 p1, Vec3 p2, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Line2D`
+
+```cpp
+inline void Line2D(Vec2 a, Vec2 b, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::RectOutline`
+
+```cpp
+inline void RectOutline(Vec2 min_pt, Vec2 max_pt, Color col, float thickness = 1.0f, float rounding = 0.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::GradientRect`
+
+```cpp
+inline void GradientRect(Vec2 min_pt, Vec2 max_pt, Color c_tl, Color c_tr, Color c_br, Color c_bl) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Arc2D`
+
+```cpp
+inline void Arc2D( Vec2 center, float radius, float start_deg, float sweep_deg, Color col, float thickness = 2.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Arc2D`
+
+```cpp
+inline void Arc2D( Vec2 center, float radius, AngleDeg start_deg, AngleDeg sweep_deg, Color col, float thickness = 2.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::ProgressRing`
+
+```cpp
+inline void ProgressRing( Vec2 center, float radius, float fraction_0_to_1, Color fg, Color bg = Color(0, 0, 0, 140), float thickness = 3.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Polyline2D`
+
+```cpp
+inline void Polyline2D( std::span<const Vec2> pts, Color col, float thickness = 1.5f, bool closed = false) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Polyline3D`
+
+```cpp
+inline void Polyline3D( std::span<const WorldPos> pts, Color col, float thickness = 1.5f, bool closed = false) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::HeroIcon`
+
+```cpp
+inline void HeroIcon(HeroId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float rounding = 4.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::AbilityIcon`
+
+```cpp
+inline void AbilityIcon(AbilityId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float rounding = 4.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Image`
+
+```cpp
+inline void Image(Enum::IconKind kind, Hash32 id, Vec2 pos, Vec2 size, float alpha = 1.0f, float rounding = 4.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Dim`
+
+```cpp
+inline void Dim(Vec2 min_pt, Vec2 max_pt, Color col) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Triangle`
+
+```cpp
+inline void Triangle(Vec2 a, Vec2 b, Vec2 c, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::ItemIcon`
+
+```cpp
+inline void ItemIcon(ItemId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float rounding = 4.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Circle3D`
+
+```cpp
+} namespace Draw { inline void Circle3D(Vec3 center, float radius, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Circle3D`
+
+```cpp
+inline void Circle3D(Vec3 center, Distance radius, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Line3D`
+
+```cpp
+inline void Line3D(Vec3 p1, Vec3 p2, Color col, float thickness = 1.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::WorldToScreen`
+
+```cpp
+inline std::optional<Vec2> WorldToScreen(Vec3 world_pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Text`
+
+```cpp
+inline void Text(Vec2 pos, std::string_view text, Color col, float size = 14.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::CParticle`
+
+```cpp
+constexpr explicit CParticle(int32_t idx) noexcept : index_(idx) {} static CParticle Create( std::string_view vpcf, Enum::ParticleAttachment attach, CEntity owner = {}) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::SetControlPoint`
+
+```cpp
+void SetControlPoint(int32_t cp, Vector val) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::SetShouldDraw`
+
+```cpp
+void SetShouldDraw(bool should_draw) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Index`
+
+```cpp
+constexpr int32_t Index() const noexcept { return index_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::Destroy`
+
+```cpp
+void Destroy() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::RangeRingParticle::Create`
+
+```cpp
+public: void Create(CEntity owner, Distance radius, Color col) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::RangeRingParticle::SetRadius`
+
+```cpp
+void SetRadius(Distance radius) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::RangeRingParticle::SetColor`
+
+```cpp
+void SetColor(Color col) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::RangeRingParticle::Destroy`
+
+```cpp
+void Destroy() noexcept { raw_.Destroy(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::Expose`
+
+```cpp
+} namespace SDK { template <typename T> inline bool Expose(const T* impl) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::Use`
+
+```cpp
+template <typename T> inline const T* Use() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::SetHumanizerMode`
+
+```cpp
+} namespace Runtime { inline void SetHumanizerMode(HumanizerMode mode) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::Subscribe`
+
+```cpp
+inline uint64_t Subscribe(TopicId topic, EventCallback cb, void* ctx, int32_t priority = 500) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::Hash64Str`
+
+```cpp
+} struct IOrderService { static constexpr Hash64 ID = Hash64Str();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::SubmitNoTarget`
+
+```cpp
+void SubmitNoTarget(CEntity issuer, Handle action, Enum::OrderPriority priority) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::SubmitTarget`
+
+```cpp
+void SubmitTarget(CEntity issuer, Handle action, Handle target, Enum::OrderPriority priority) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::SubmitPosition`
+
+```cpp
+void SubmitPosition(CEntity issuer, Handle action, Vec3 pos, Enum::OrderPriority priority) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::SubmitAttack`
+
+```cpp
+void SubmitAttack(CEntity issuer, Handle target, Enum::OrderPriority priority) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::fx::SubmitMoveTo`
+
+```cpp
+void SubmitMoveTo(CEntity issuer, Vec3 pos, Enum::OrderPriority priority) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::FarmSpot::Tier`
+
+```cpp
+constexpr Enum::CampTier Tier() const noexcept { return static_cast<Enum::CampTier>(camp_type); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::FarmSpot::PartnerTier`
+
+```cpp
+constexpr Enum::CampTier PartnerTier() const noexcept { return static_cast<Enum::CampTier>(stand_spot.partner_type); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::FarmSpot::HasAncient`
+
+```cpp
+constexpr bool HasAncient() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::ITinkerBrainService::Hash64Str`
+
+```cpp
+static constexpr Hash64 ID = Hash64Str();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::RoundedProgressRect`
+
+```cpp
+inline void RoundedProgressRect(Vec2 start, Vec2 end, Color col, float pct, float rounding = 4.0f, float thickness = 2.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::ShadowRect`
+
+```cpp
+inline void ShadowRect(Vec2 start, Vec2 end, Color col, float thickness = 8.0f, float rounding = 4.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::ShadowCircle`
+
+```cpp
+inline void ShadowCircle(Vec2 center, float radius, Color col, float thickness = 8.0f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::PushClip`
+
+```cpp
+inline void PushClip(Vec2 start, Vec2 end, bool intersect = true) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::PopClip`
+
+```cpp
+inline void PopClip() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::SetGlobalAlpha`
+
+```cpp
+inline void SetGlobalAlpha(float alpha) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::ResetGlobalAlpha`
+
+```cpp
+inline void ResetGlobalAlpha() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::CenteredNotification`
+
+```cpp
+inline void CenteredNotification(std::string_view text, float duration_sec = 2.5f) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Render::CenteredNotification`
+
+```cpp
+inline void CenteredNotification(std::string_view text, Duration dur) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Particle::SetControlPoint`
+
+```cpp
+inline void SetControlPoint(int32_t index, int32_t cp, Vector val) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Particle::SetShouldDraw`
+
+```cpp
+inline void SetShouldDraw(int32_t index, bool should_draw) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::Particle::Destroy`
+
+```cpp
+inline void Destroy(int32_t index) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO

@@ -1,0 +1,188 @@
+# API: `sdk/include/fn/views.hpp`
+
+## `fn::views::FilterView::begin`
+
+```cpp
+constexpr Iterator begin() const noexcept( std::is_nothrow_move_constructible_v<P>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::FilterView::end`
+
+```cpp
+constexpr Iterator end() const noexcept { return Iterator(this, s_.size()); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::FilterView::base`
+
+```cpp
+constexpr std::span<T> base() const noexcept { return s_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::MapView::begin`
+
+```cpp
+constexpr Iterator begin() const noexcept { return Iterator(this, 0); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::MapView::end`
+
+```cpp
+constexpr Iterator end() const noexcept { return Iterator(this, s_.size()); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::MapView::size`
+
+```cpp
+constexpr size_t size() const noexcept { return s_.size(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::MapView::base`
+
+```cpp
+constexpr std::span<T> base() const noexcept { return s_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::TakeView::end`
+
+```cpp
+constexpr T *end() const noexcept { return s_.data() + s_.size(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::TakeView::size`
+
+```cpp
+constexpr size_t size() const noexcept { return s_.size(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::TakeView::base`
+
+```cpp
+constexpr std::span<T> base() const noexcept { return s_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::ZipView::begin`
+
+```cpp
+constexpr Iterator begin() const noexcept { return Iterator(this, 0); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::ZipView::end`
+
+```cpp
+constexpr Iterator end() const noexcept { return Iterator(this, n_); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::ZipView::size`
+
+```cpp
+constexpr size_t size() const noexcept { return n_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::Filter`
+
+```cpp
+template <typename T, typename P> constexpr FilterView<T, P> Filter(std::span<T> s, P pred) noexcept( std::is_nothrow_move_constructible_v<P>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::Map`
+
+```cpp
+template <typename T, typename F> constexpr MapView<T, F> Map(std::span<T> s, F func) noexcept( std::is_nothrow_move_constructible_v<F>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::Take`
+
+```cpp
+template <typename T> constexpr TakeView<T> Take(std::span<T> s, size_t n) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::Zip`
+
+```cpp
+template <typename A, typename B> constexpr ZipView<A, B> Zip(std::span<A> a, std::span<B> b) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO

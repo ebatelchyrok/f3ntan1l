@@ -624,6 +624,10 @@ struct WaitTicks : fn::exec::detail::SenderTag {
             detail_async::EnsureTimerPump();
         }
 
+        // What: timer-wheel callback: completes the parked op with success.
+        // Low-level: TimerWheel::FireDue invokes fire_(ctx); completes the receiver.
+        // Cost: no allocation; one receiver completion, no locks.
+        // Thread: game thread; fired from the GameTick pump dispatch.
         static void OnFire(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
@@ -635,6 +639,10 @@ struct WaitTicks : fn::exec::detail::SenderTag {
             self->rcvr.SetValue();
         }
 
+        // What: legacy per-tick poll fallback when the wheel rejects the node.
+        // Low-level: GameTick().Enqueue re-arms until the deadline passes.
+        // Cost: no allocation; one scheduler enqueue per tick, no locks.
+        // Thread: game thread; runs on the GameTick scheduler.
         static void DispatchLegacy(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
@@ -729,6 +737,10 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
             detail_async::EnsureTimerPump();
         }
 
+        // What: timer-wheel callback: completes the parked op with success.
+        // Low-level: TimerWheel::FireDue invokes fire_(ctx); completes the receiver.
+        // Cost: no allocation; one receiver completion, no locks.
+        // Thread: game thread; fired from the GameTick pump dispatch.
         static void OnFire(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
@@ -740,6 +752,10 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
             self->rcvr.SetValue();
         }
 
+        // What: legacy per-tick poll fallback when the wheel rejects the node.
+        // Low-level: GameTick().Enqueue re-arms until the deadline passes.
+        // Cost: no allocation; one scheduler enqueue per tick, no locks.
+        // Thread: game thread; runs on the GameTick scheduler.
         static void DispatchLegacy(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
@@ -893,6 +909,10 @@ struct WaitUntil : fn::exec::detail::SenderTag {
             fn::exec::GameTick().Enqueue(&Dispatch, self);
         }
 
+        // What: timer-wheel callback: completes the parked op with success.
+        // Low-level: TimerWheel::FireDue invokes fire_(ctx); completes the receiver.
+        // Cost: no allocation; one receiver completion, no locks.
+        // Thread: game thread; fired from the GameTick pump dispatch.
         static void OnFire(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if (self->done) return;
