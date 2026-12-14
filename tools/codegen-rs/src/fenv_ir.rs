@@ -113,7 +113,8 @@ pub struct FenvIr {
 /// Parse + validate a dumper document. Fail-closed: a static probe, an
 /// unknown format version or an empty schema never reaches the emitters.
 pub fn load(text: &str) -> Result<FenvIr, String> {
-    let ir: FenvIr = serde_json::from_str(text).map_err(|e| format!("cannot parse fenv IR: {e}"))?;
+    let ir: FenvIr =
+        serde_json::from_str(text).map_err(|e| format!("cannot parse fenv IR: {e}"))?;
     if ir.meta.format_version != SUPPORTED_FORMAT_VERSION {
         return Err(format!(
             "fenv IR format_version {} is not supported (expected {SUPPORTED_FORMAT_VERSION})",
@@ -299,7 +300,10 @@ impl<'a> TypeParser<'a> {
 
 /// Template arguments may also be integer constants (`CUtlVectorFixed<T, 4>`).
 fn parse_type_inner(s: &str) -> Result<TypeTree, String> {
-    let mut p = TypeParser { b: s.as_bytes(), i: 0 };
+    let mut p = TypeParser {
+        b: s.as_bytes(),
+        i: 0,
+    };
     let t = p.ty()?;
     p.ws();
     if p.i != p.b.len() {
@@ -365,13 +369,23 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
     let mut seen: BTreeSet<(&str, &str)> = BTreeSet::new();
     let mut by_class: HashMap<(&str, &str), Vec<&Field>> = HashMap::new();
     for f in &ir.fields {
-        by_class.entry((&f.module, &f.class_name)).or_default().push(f);
+        by_class
+            .entry((&f.module, &f.class_name))
+            .or_default()
+            .push(f);
     }
-    let known: BTreeSet<(&str, &str)> =
-        ir.classes.iter().map(|c| (c.module.as_str(), c.name.as_str())).collect();
+    let known: BTreeSet<(&str, &str)> = ir
+        .classes
+        .iter()
+        .map(|c| (c.module.as_str(), c.name.as_str()))
+        .collect();
     for c in &ir.classes {
         if !seen.insert((&c.module, &c.name)) {
-            diag(&mut out, Severity::Error, format!("duplicate class {}::{}", c.module, c.name));
+            diag(
+                &mut out,
+                Severity::Error,
+                format!("duplicate class {}::{}", c.module, c.name),
+            );
             continue;
         }
         for b in &c.bases {
@@ -379,18 +393,27 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                 diag(
                     &mut out,
                     Severity::Error,
-                    format!("{}::{}: base {} at +{:#X} is outside size {:#X}", c.module, c.name, b.name, b.offset, c.size),
+                    format!(
+                        "{}::{}: base {} at +{:#X} is outside size {:#X}",
+                        c.module, c.name, b.name, b.offset, c.size
+                    ),
                 );
             }
         }
-        let mut fields: Vec<&Field> = by_class.remove(&(c.module.as_str(), c.name.as_str())).unwrap_or_default();
+        let mut fields: Vec<&Field> = by_class
+            .remove(&(c.module.as_str(), c.name.as_str()))
+            .unwrap_or_default();
         fields.sort_by(|a, b| (a.offset, &a.name).cmp(&(b.offset, &b.name)));
         let mut names: BTreeSet<&str> = BTreeSet::new();
         let mut prev_end: u32 = 0;
         let mut prev: Option<&Field> = None;
         for f in &fields {
             if !names.insert(&f.name) {
-                diag(&mut out, Severity::Error, format!("{}::{}: duplicate field {}", c.module, c.name, f.name));
+                diag(
+                    &mut out,
+                    Severity::Error,
+                    format!("{}::{}: duplicate field {}", c.module, c.name, f.name),
+                );
             }
             if f.size > 0 && c.size != 0 && f.offset.saturating_add(f.size) > c.size {
                 diag(
@@ -398,7 +421,12 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                     Severity::Error,
                     format!(
                         "{}::{}.{}: +{:#X}..+{:#X} runs past class size {:#X}",
-                        c.module, c.name, f.name, f.offset, f.offset + f.size, c.size
+                        c.module,
+                        c.name,
+                        f.name,
+                        f.offset,
+                        f.offset + f.size,
+                        c.size
                     ),
                 );
             }
@@ -422,7 +450,14 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                 prev = Some(f);
             }
             if let Err(e) = parse_type(&f.type_) {
-                diag(&mut out, Severity::Warn, format!("{}::{}.{}: type {:?}: {e}", c.module, c.name, f.name, f.type_));
+                diag(
+                    &mut out,
+                    Severity::Warn,
+                    format!(
+                        "{}::{}.{}: type {:?}: {e}",
+                        c.module, c.name, f.name, f.type_
+                    ),
+                );
             }
         }
     }
@@ -433,7 +468,11 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
         }
     }
     for (m, n) in orphan {
-        diag(&mut out, Severity::Error, format!("fields for unknown class {m}::{n}"));
+        diag(
+            &mut out,
+            Severity::Error,
+            format!("fields for unknown class {m}::{n}"),
+        );
     }
     out.sort_by(|a, b| a.text.cmp(&b.text));
     out
@@ -495,12 +534,17 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
     let mut callbacks: HashMap<(&str, &str), (&str, u32)> = HashMap::new();
     for n in &ir.netprops {
         if !n.change_callback.is_empty() {
-            callbacks.entry((&n.table, &n.name)).or_insert((&n.change_callback, n.change_tag));
+            callbacks
+                .entry((&n.table, &n.name))
+                .or_insert((&n.change_callback, n.change_tag));
         }
     }
     let mut fields_by: HashMap<(&str, &str), Vec<&Field>> = HashMap::new();
     for f in &ir.fields {
-        fields_by.entry((&f.module, &f.class_name)).or_default().push(f);
+        fields_by
+            .entry((&f.module, &f.class_name))
+            .or_default()
+            .push(f);
     }
     let mut classes_by_module: BTreeMap<&str, Vec<&Class>> = BTreeMap::new();
     for c in &ir.classes {
@@ -519,35 +563,66 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
         classes.sort_by(|a, b| a.name.cmp(&b.name));
         let stem = module_stem(module);
         if let Some(prev) = stems.insert(stem.clone(), module) {
-            diag(&mut diags, Severity::Error, format!("modules {prev} and {module} map to one file stem {stem}"));
+            diag(
+                &mut diags,
+                Severity::Error,
+                format!("modules {prev} and {module} map to one file stem {stem}"),
+            );
         }
         let mut s = String::new();
         let _ = writeln!(s, "#pragma once\n\n{banner}\n");
         let _ = writeln!(s, "#include \"schema_layout_common.gen.hpp\"\n");
-        let _ = writeln!(s, "/// Layout facts for module `{}` (dumper IR, schema hash {}).", doc_escape(module), if ir.meta.schema_hash.is_empty() { "n/a" } else { &ir.meta.schema_hash });
+        let _ = writeln!(
+            s,
+            "/// Layout facts for module `{}` (dumper IR, schema hash {}).",
+            doc_escape(module),
+            if ir.meta.schema_hash.is_empty() {
+                "n/a"
+            } else {
+                &ir.meta.schema_hash
+            }
+        );
         let _ = writeln!(s, "namespace dota::gen::layout::{stem} {{\n");
         let mut used: BTreeSet<String> = BTreeSet::new();
         for c in classes {
             if c.name.contains('<') || c.name.is_empty() {
-                diag(&mut diags, Severity::Warn, format!("{}::{}: template/empty class name skipped", module, c.name));
+                diag(
+                    &mut diags,
+                    Severity::Warn,
+                    format!("{}::{}: template/empty class name skipped", module, c.name),
+                );
                 continue;
             }
             let cid = ident::sanitize_ident(&c.name.replace("::", "_"));
             if !used.insert(cid.clone()) {
-                diag(&mut diags, Severity::Error, format!("{module}: class identifier {cid} collides"));
+                diag(
+                    &mut diags,
+                    Severity::Error,
+                    format!("{module}: class identifier {cid} collides"),
+                );
                 continue;
             }
-            let mut fields: Vec<&Field> = fields_by.remove(&(module, c.name.as_str())).unwrap_or_default();
+            let mut fields: Vec<&Field> = fields_by
+                .remove(&(module, c.name.as_str()))
+                .unwrap_or_default();
             fields.sort_by(|a, b| (a.offset, &a.name).cmp(&(b.offset, &b.name)));
             n_classes += 1;
-            let parent_hash = if c.parent.is_empty() { 0 } else { fnv1a_32(&c.parent) };
+            let parent_hash = if c.parent.is_empty() {
+                0
+            } else {
+                fnv1a_32(&c.parent)
+            };
             let _ = write!(s, "/// `{}`", doc_escape(&c.name));
             if !c.parent.is_empty() {
                 let _ = write!(s, " : `{}`", doc_escape(&c.parent));
             }
             let _ = writeln!(s, " - {:#X} bytes, {} fields.", c.size, fields.len());
             if !c.metadata.is_empty() {
-                let _ = writeln!(s, "/// Engine metadata: {}.", doc_escape(&c.metadata.join(", ")));
+                let _ = writeln!(
+                    s,
+                    "/// Engine metadata: {}.",
+                    doc_escape(&c.metadata.join(", "))
+                );
             }
             for b in &c.bases {
                 let _ = writeln!(s, "/// Base `{}` at +{:#X}.", doc_escape(&b.name), b.offset);
@@ -567,7 +642,11 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
                 n_fields += 1;
                 let mut fid = ident::sanitize_ident(&f.name);
                 if fid.is_empty() || !fused.insert(fid.clone()) {
-                    fid = format!("{}_{:08X}", fid, fnv1a_32(&format!("{}@{}", f.name, f.offset)));
+                    fid = format!(
+                        "{}_{:08X}",
+                        fid,
+                        fnv1a_32(&format!("{}@{}", f.name, f.offset))
+                    );
                     fused.insert(fid.clone());
                 }
                 let tree = parse_type(&f.type_).ok();
@@ -586,7 +665,8 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
                 if f.metadata.iter().any(|m| m == "MNetworkEnable") {
                     flags |= FLAG_NETWORKED;
                 }
-                let mut cb: Option<(&str, u32)> = callbacks.get(&(c.name.as_str(), f.name.as_str())).copied();
+                let mut cb: Option<(&str, u32)> =
+                    callbacks.get(&(c.name.as_str(), f.name.as_str())).copied();
                 if cb.is_none() {
                     // metadata carries only the marker name; the callback name is
                     // unknown without a netprop row, so keep the marker as a fact.
@@ -596,7 +676,10 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
                 } else {
                     flags |= FLAG_ON_CHANGED;
                 }
-                let canon = tree.as_ref().map(|t| t.canonical()).unwrap_or_else(|| f.type_.clone());
+                let canon = tree
+                    .as_ref()
+                    .map(|t| t.canonical())
+                    .unwrap_or_else(|| f.type_.clone());
                 let fp = type_fingerprint(&f.type_, f.size);
                 let _ = writeln!(
                     s,
@@ -607,10 +690,18 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
                     fp
                 );
                 if !f.metadata.is_empty() {
-                    let _ = writeln!(s, "/// Engine metadata: {}.", doc_escape(&f.metadata.join(", ")));
+                    let _ = writeln!(
+                        s,
+                        "/// Engine metadata: {}.",
+                        doc_escape(&f.metadata.join(", "))
+                    );
                 }
                 if let Some((name, tag)) = cb {
-                    let _ = writeln!(s, "/// OnChanged: network change callback `{}` (tag {tag}).", doc_escape(name));
+                    let _ = writeln!(
+                        s,
+                        "/// OnChanged: network change callback `{}` (tag {tag}).",
+                        doc_escape(name)
+                    );
                 }
                 let on_changed = cb.take().map(|(n, _)| fnv1a_32(n)).unwrap_or(0);
                 let _ = writeln!(
@@ -624,7 +715,10 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
                     on_changed
                 );
                 if f.size > 0 && c.size != 0 {
-                    let _ = writeln!(s, "static_assert({fid}.offset + {fid}.size <= kClass.size);");
+                    let _ = writeln!(
+                        s,
+                        "static_assert({fid}.offset + {fid}.size <= kClass.size);"
+                    );
                 }
             }
             let _ = writeln!(s, "}} // namespace {cid}\n");
@@ -633,7 +727,12 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
         files.push((format!("schema_layout_{stem}.gen.hpp"), s));
     }
     files.sort_by(|a, b| a.0.cmp(&b.0));
-    Rendered { files, diags, classes: n_classes, fields: n_fields }
+    Rendered {
+        files,
+        diags,
+        classes: n_classes,
+        fields: n_fields,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -664,8 +763,14 @@ mod tests {
 
     #[test]
     fn rejects_static_and_foreign_versions() {
-        assert!(load(r#"{"meta":{"format_version":1,"mode":"static"},"classes":[{"name":"A"}]}"#).is_err());
-        assert!(load(r#"{"meta":{"format_version":2,"mode":"live"},"classes":[{"name":"A"}]}"#).is_err());
+        assert!(
+            load(r#"{"meta":{"format_version":1,"mode":"static"},"classes":[{"name":"A"}]}"#)
+                .is_err()
+        );
+        assert!(
+            load(r#"{"meta":{"format_version":2,"mode":"live"},"classes":[{"name":"A"}]}"#)
+                .is_err()
+        );
         assert!(load(r#"{"meta":{"format_version":1,"mode":"live"}}"#).is_err());
         assert!(load(DOC).is_ok());
     }
@@ -673,7 +778,10 @@ mod tests {
     #[test]
     fn type_tree_round_trips() {
         for (src, canon) in [
-            ("CUtlVector< CHandle< C_Base > >", "CUtlVector<CHandle<C_Base>>"),
+            (
+                "CUtlVector< CHandle< C_Base > >",
+                "CUtlVector<CHandle<C_Base>>",
+            ),
             ("float32[3]", "float32[3]"),
             ("CGameSceneNode *", "CGameSceneNode*"),
             ("unsigned int", "unsigned int"),
@@ -701,7 +809,9 @@ mod tests {
     #[test]
     fn layout_checks_catch_overrun_duplicates_and_orphans() {
         let ir = load(DOC).unwrap();
-        assert!(verify_layout(&ir).iter().all(|d| d.severity != Severity::Error));
+        assert!(verify_layout(&ir)
+            .iter()
+            .all(|d| d.severity != Severity::Error));
         let bad = load(
             r#"{"meta":{"format_version":1,"mode":"live"},
             "classes":[{"module":"m","name":"A","size":8},{"module":"m","name":"A","size":8}],
@@ -723,15 +833,29 @@ mod tests {
         assert_eq!(a.files, b.files);
         assert_eq!(a.classes, 2);
         assert_eq!(a.fields, 5);
-        let client = &a.files.iter().find(|f| f.0 == "schema_layout_client.gen.hpp").unwrap().1;
+        let client = &a
+            .files
+            .iter()
+            .find(|f| f.0 == "schema_layout_client.gen.hpp")
+            .unwrap()
+            .1;
         assert!(client.contains("namespace dota::gen::layout::client {"));
         assert!(client.contains("OnChanged: network change callback `OnHealthChanged` (tag 3)"));
         assert!(client.contains("`CUtlVector<CHandle<C_Base>>` @ +0x40, 24 bytes"));
         assert!(client.contains("static_assert(m_iHealth.offset + m_iHealth.size <= kClass.size);"));
         // m_iHealth: networked(8) | on-changed(16) = 24
-        let line = client.lines().find(|l| l.starts_with("inline constexpr FieldInfo m_iHealth")).unwrap();
-        assert!(line.ends_with(&format!("24u, {:#010X}u}};", fnv1a_32("OnHealthChanged"))), "{line}");
-        assert!(a.files.iter().any(|f| f.0 == "schema_layout_common.gen.hpp"));
+        let line = client
+            .lines()
+            .find(|l| l.starts_with("inline constexpr FieldInfo m_iHealth"))
+            .unwrap();
+        assert!(
+            line.ends_with(&format!("24u, {:#010X}u}};", fnv1a_32("OnHealthChanged"))),
+            "{line}"
+        );
+        assert!(a
+            .files
+            .iter()
+            .any(|f| f.0 == "schema_layout_common.gen.hpp"));
         assert!(!client.contains('\r'));
     }
 }

@@ -697,14 +697,26 @@ impl Args {
 /// any layout error; `--check` compares with the files on disk instead of
 /// writing.
 fn run_ir_layout(args: &Args, banner: &str) -> Result<(), String> {
-    let ir_path = args.ir.clone().ok_or("--emit ir-layout needs --ir fenv-ir.json")?;
-    let dir = args.out_dir.clone().ok_or("--emit ir-layout needs --out-dir DIR")?;
-    let text = std::fs::read_to_string(&ir_path).map_err(|e| format!("cannot read IR {ir_path}: {e}"))?;
+    let ir_path = args
+        .ir
+        .clone()
+        .ok_or("--emit ir-layout needs --ir fenv-ir.json")?;
+    let dir = args
+        .out_dir
+        .clone()
+        .ok_or("--emit ir-layout needs --out-dir DIR")?;
+    let text =
+        std::fs::read_to_string(&ir_path).map_err(|e| format!("cannot read IR {ir_path}: {e}"))?;
     let ir = fenv_ir::load(&text)?;
     let rendered = fenv_ir::render(banner, &ir);
     let mut errors = 0usize;
     for d in &rendered.diags {
-        let tag = if d.severity == fenv_ir::Severity::Error { errors += 1; "error" } else { "warn" };
+        let tag = if d.severity == fenv_ir::Severity::Error {
+            errors += 1;
+            "error"
+        } else {
+            "warn"
+        };
         eprintln!("ir-layout {tag}: {}", d.text);
     }
     if errors > 0 && args.strict {
@@ -719,15 +731,21 @@ fn run_ir_layout(args: &Args, banner: &str) -> Result<(), String> {
             }
         } else {
             std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {dir}: {e}"))?;
-            std::fs::write(&path, body).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+            std::fs::write(&path, body)
+                .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
         }
     }
     if !drift.is_empty() {
-        return Err(format!("ir-layout --check: out of date: {}", drift.join(", ")));
+        return Err(format!(
+            "ir-layout --check: out of date: {}",
+            drift.join(", ")
+        ));
     }
     eprintln!(
         "ir-layout: {} classes, {} fields, {} files",
-        rendered.classes, rendered.fields, rendered.files.len()
+        rendered.classes,
+        rendered.fields,
+        rendered.files.len()
     );
     Ok(())
 }
