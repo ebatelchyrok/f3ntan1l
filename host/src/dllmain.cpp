@@ -3,6 +3,7 @@
 #include "host_core.hpp"
 #include "schema_bridge_internal.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -99,7 +100,40 @@ FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::builtin::TickAll(tick_count, dt);
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
+  // SAM-123 [R11]: граница тика для replay-рекордера (дешёвый снимок
+  // меты + постановка чанка в очередь; диск пишет фоновый поток).
+  host::ReplayOnTickEnd(tick_count);
   host::FrameTickDisarm();
+}
+
+// SAM-123 [R11]: управление записью replay (UTF-8 пути/имена, ABI плагинов
+// не меняется — только хостовые экспорты).
+FENTANYL_HOST_API bool FentanylReplayStart(const char *path_utf8,
+                                          const char *plugin_name,
+                                          uint64_t max_bytes) {
+  if (!path_utf8 || !plugin_name)
+    return false;
+  return host::ReplayStartRecording(path_utf8, plugin_name, max_bytes);
+}
+
+FENTANYL_HOST_API void FentanylReplayStop() { host::ReplayStopRecording(); }
+
+FENTANYL_HOST_API bool FentanylReplayIsRecording() {
+  return host::ReplayIsRecording();
+}
+
+FENTANYL_HOST_API uint32_t FentanylReplayTicksWritten() {
+  return host::ReplayTicksWritten();
+}
+
+FENTANYL_HOST_API size_t FentanylReplayLastError(char *out, size_t cap) {
+  const std::string err = host::ReplayLastError();
+  if (out && cap > 0) {
+    const size_t n = (std::min)(cap - 1, err.size());
+    std::memcpy(out, err.data(), n);
+    out[n] = '\0';
+  }
+  return err.size();
 }
 
 // SAM-118: QA/overlay inspection without touching the plugin ABI

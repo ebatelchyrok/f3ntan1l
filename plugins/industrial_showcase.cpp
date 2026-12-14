@@ -108,7 +108,7 @@ public:
     }
 
     void OnUpdate() {
-        DOTA_ZONE_SCOPED();
+        ::dota::profiler::ScopedZone profile_zone;
         if (orbwalk_.IsRunning()) orbwalk_.Step();
 
         GameTime now_g = Clocks::Game();
@@ -157,7 +157,7 @@ public:
     }
 
     void OnDraw() {
-        DOTA_ZONE_SCOPED();
+        ::dota::profiler::ScopedZone profile_zone;
         for (CHero enemy : World::EnemyHeroes() | query::Alive | query::RealHeroes) {
             WorldPos wp = enemy.Pos().ValueOr(Vector{});
             if (auto sp = Project::ToScreen(wp)) {

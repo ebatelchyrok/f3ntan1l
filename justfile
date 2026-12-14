@@ -260,6 +260,55 @@ stress-pool *args="":
     Write-Host "ok stress-pool" -ForegroundColor Green
     exit 0
 
+# SAM-99: короткий fuzz-прогон на PR (секунды): реальные .obj из buck-out как
+# корпус для fuzz_coff_audit + встроенные регрессии и ограниченный mutation
+# loop обоих драйверов. kv-фаззер GameIR едет в checks через codegen-rs-test.
+# Длинный прогон — just fuzz-long (scheduled workflow).
+fuzz-short:
+    @just fuzz 20 20000
+
+# SAM-99: длинный fuzz-прогон по расписанию (~25 мин на драйвер).
+fuzz-long:
+    @just fuzz 1500 2000000
+
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fuzz seconds iters:
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:fuzz_coff_audit //tests:fuzz_proto_view //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    # Корпус из реальных .obj: прямые выходы + рекурсия по каталогам на случай
+    # агрегатов.
+    $objs = @()
+    foreach ($p in $paths.Values) {
+        if (Test-Path $p -PathType Container) {
+            Get-ChildItem $p -Recurse -File -Filter *.obj | ForEach-Object { $objs += $_.FullName }
+        } elseif ($p -like '*.obj' -and (Test-Path $p)) {
+            $objs += (Resolve-Path $p).Path
+        }
+    }
+    if ($objs.Count -eq 0) { Write-Error 'fuzz: корпус .obj пуст'; exit 1 }
+    Write-Host ("fuzz: корпус {0} .obj" -f $objs.Count)
+    & (Output '//tests:fuzz_coff_audit') --host-dll (Output '//host:fentanyl_host') --seconds {{seconds}} --iters {{iters}} $objs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & (Output '//tests:fuzz_proto_view') --seconds {{seconds}} --iters {{iters}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "ok fuzz" -ForegroundColor Green
+    exit 0
+
 hooks-smoke:
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:safetyhook_smoke_test
     @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:polyhook_smoke_test
@@ -409,6 +458,14 @@ verify:
     just compile-fail
     exit $LASTEXITCODE
 
+
+# C++23 preview: пробные TU (docs/sdk_next_steps.md §9) в DLL- и COFF-флагах + аудит .obj.
+# Нужен cl.exe MSVC 14.51+ в PATH (vcvars64). Не входит в verify: см. job cxx23-probe в CI.
+# just cxx23-probe
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+cxx23-probe:
+    python tools/cxx23_probe.py
+    exit $LASTEXITCODE
 
 # Удалить артефакты Buck и кэш Python.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -761,9 +818,9 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
-    $t1max = 177018
-    $allmax = 669094
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
+    $t1max = 178454
+    $allmax = 670595
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
@@ -1430,6 +1487,19 @@ verb-coverage-check:
 
 # The Rust emitters stay available; per-gate live verification is suspended
 # (the Python oracles are gone with the Python layer).
+
+# AGENTS.md section 5 (Zero Syntactic User Macros): ни одного нового функционального
+# макроса в sdk/include и plugins/, удалённые DOTA_ZONE_*/FN_ONCE_EVERY/FN_CAT не возвращаются.
+# Stdlib-only python, секунды; самопроверка доказывает, что гейт не слепой.
+# just macro-gate
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+macro-gate:
+    $ErrorActionPreference = 'Stop'
+    python tools/check/macro_gate.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check/macro_gate.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
 
 # SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
 # DotaPluginCaps, причина у каждого вызова, подключение только из

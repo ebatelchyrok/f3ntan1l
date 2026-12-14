@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dota/detail/abi_layout.hpp"
 #include "dota/detail/bridge_def.hpp"
 #include "dota/types.hpp"
 #include <new>

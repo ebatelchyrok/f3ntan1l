@@ -73,6 +73,12 @@
 // wrap theirs in a lambda template whose parameter types depend on Z.
 template <class T, class> using DepT = T;
 
+// P0-12: "empty Option awaited in Result<_, int32_t>" must say which int it means.
+template <> struct fn::ErrorTraits<int32_t> {
+  static constexpr int32_t EmptyOption() noexcept { return -3; }
+  static constexpr int32_t OutOfMemory() noexcept { return -4; }
+};
+
 namespace {
 
 using namespace dota;
@@ -2988,6 +2994,14 @@ bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
 
 // ==================== SUITE 5: Rust & Zig Ergonomics ====================
 
+// P0-15: Vec owns its inline buffer, a temporary's iterators must not escape.
+static_assert(!std::ranges::borrowed_range<fn::Vec<int32_t>>,
+              "fn::Vec must not be a borrowed_range");
+// P0-12: no silent E{} for domain errors: empty Option maps to dedicated enumerators.
+static_assert(fn::ErrorTraits<dota::CastError>::EmptyOption() != dota::CastError::Ready);
+static_assert(fn::ErrorTraits<dota::orders::OrderError>::EmptyOption() !=
+              dota::orders::OrderError::NoBridge);
+
 fn::Option<int32_t> Suite5ZipOptionCoro(fn::Option<int32_t> o1,
                                         fn::Option<int32_t> o2,
                                         fn::Option<int32_t> o3) noexcept {
@@ -3173,7 +3187,22 @@ bool RunSuite5(const HostBindings &host,
     CHECK(r_coro_err.IsErr() && r_coro_err.Error() == 404);
 
     auto r_coro_opt_none = Suite5ResultCoro(fn::Ok(100), 1, std::nullopt, 3);
-    CHECK(r_coro_opt_none.IsErr() && r_coro_opt_none.Error() == 0);
+    CHECK(r_coro_opt_none.IsErr() &&
+          r_coro_opt_none.Error() == fn::ErrorTraits<int32_t>::EmptyOption());
+
+    // P0-14: pushing/emplacing an element of the vector itself across a grow.
+    {
+      fn::Vec<int32_t, 2> self_ref;
+      self_ref.Push(7);
+      self_ref.Push(self_ref[0]);
+      self_ref.Push(self_ref[1]);          // grows 2 -> 4
+      self_ref.Emplace(self_ref[2]);
+      self_ref.Push(self_ref[3]);          // grows 4 -> 8
+      CHECK(self_ref.Size() == 5);
+      bool all_seven = true;
+      for (uint32_t i = 0; i < self_ref.Size(); ++i) all_seven = all_seven && self_ref[i] == 7;
+      CHECK(all_seven);
+    }
 
     auto rv_coro_ok = Suite5ResultVoidCoro(fn::Ok(5));
     CHECK(rv_coro_ok.IsOk());

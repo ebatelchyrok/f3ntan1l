@@ -329,7 +329,7 @@ public:
 // Key-generic typed special-value read: exactly one canonical typed accessor
 // per SpecialKey is generated into every ability/item class, and this helper
 // reaches the same value without naming the class. The C++ type comes from
-// SpecialType<Key> (tools/gen_domain_sdk.py), so a stale dump fails at
+// SpecialType<Key> (generated/special_kinds.gen.hpp), so a stale dump fails at
 // compile time instead of silently returning float.
 namespace special {
 template <SpecialKey Key, typename ObjT>

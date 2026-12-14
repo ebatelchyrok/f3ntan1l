@@ -275,6 +275,9 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
                  static_cast<uint32_t>(dota::Hash("Order_Submit")), eff.issuer,
                  eff.target_pos);
   }
+  // SAM-123 [R11]: ордер, прошедший оба скрипт-хука, уходит в запись
+  // replay (no-op, когда запись не идёт; проверка — атомарный флаг).
+  host::ReplayNoteOrder(eff);
   // Трейс order (lock-free, поведение не меняет: только запись события).
   host::RecordPoolTrace(
       static_cast<uint32_t>(host::PoolTraceKind::Order), eff.issuer.raw, 0,

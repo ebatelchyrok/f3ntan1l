@@ -2,6 +2,9 @@
 
 #include "dota/detail/abi_autogen.hpp"
 
+#include <source_location>
+#include <string_view>
+
 namespace dota::CustomNetTables {
 
 inline std::string_view GetString(std::string_view table_name, std::string_view key_name) noexcept {
@@ -26,13 +29,18 @@ inline int64_t GetInt(std::string_view table_name, std::string_view key_name, in
 
 namespace dota::profiler {
 
+// RAII profiler zone. `dota::profiler::ScopedZone zone;` names the zone after the
+// enclosing function (source_location), `ScopedZone zone{"tick/orbwalk"};` names it
+// explicitly. Replaces the DOTA_ZONE_* macros (P1-D4, AGENTS.md section 5).
 class ScopedZone {
     uint64_t token_ = 0;
 
 public:
-    explicit ScopedZone(std::string_view zone_name) noexcept {
+    explicit ScopedZone(std::string_view zone_name = {},
+                        std::source_location loc = std::source_location::current()) noexcept {
         if (detail::g_Api && detail::g_Api->Profiler_BeginZone) {
-            token_ = detail::g_Api->Profiler_BeginZone(zone_name);
+            token_ = detail::g_Api->Profiler_BeginZone(
+                zone_name.empty() ? std::string_view{loc.function_name()} : zone_name);
         }
     }
     ~ScopedZone() noexcept {
@@ -61,12 +69,3 @@ inline void SetInspectorOpen(bool open) noexcept {
 }
 
 } // namespace dota::devtools
-
-#define DOTA_CONCAT_INNER(a, b) a##b
-#define DOTA_CONCAT(a, b) DOTA_CONCAT_INNER(a, b)
-
-#define DOTA_ZONE_NAMED(name) \
-    ::dota::profiler::ScopedZone DOTA_CONCAT(_dota_prof_zone_, __LINE__)(name)
-
-#define DOTA_ZONE_SCOPED() \
-    DOTA_ZONE_NAMED(__FUNCSIG__)
