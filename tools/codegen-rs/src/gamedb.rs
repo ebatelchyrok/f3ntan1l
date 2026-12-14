@@ -509,20 +509,14 @@ pub fn render_game_database_spec(banner: &str, recipe_max_components: usize) -> 
     ];
     lines.extend(game_database_spec_body_lines(recipe_max_components));
     lines.extend(
-        [
-            "} // namespace dota::db",
-            "",
-        ]
-        .iter()
-        .map(|s| s.to_string()),
+        ["} // namespace dota::db", ""]
+            .iter()
+            .map(|s| s.to_string()),
     );
     lines.join("\n")
 }
 
-pub fn render_game_database(
-    banner: &str,
-    inp: &GameDbInputs,
-) -> (String, String, String) {
+pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String, String) {
     let excluded: HashSet<&str> = inp
         .tables
         .linkens_popper_excluded
@@ -1228,7 +1222,7 @@ pub fn render_game_database(
             "",
         ]
         .iter()
-        .map(|s| s.to_string())
+        .map(|s| s.to_string()),
     );
 
     lines.extend(
@@ -1361,9 +1355,5 @@ pub fn render_game_database(
     );
 
     let spec_text = render_game_database_spec(banner, recipe_max_components);
-    (
-        lines.join("\n"),
-        spec_text,
-        hero_lines.join("\n"),
-    )
+    (lines.join("\n"), spec_text, hero_lines.join("\n"))
 }
