@@ -7,6 +7,7 @@
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
 #include <dota/units.hpp>
+#include <dota/unsafe.hpp>
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
 #include <fn/lru_cache.hpp>
@@ -20361,6 +20362,238 @@ bool RunSuite127Sam127(const HostBindings &host,
   return ok;
 }
 
+
+// ==================== SUITE UNSAFE (SAM-U, dota::unsafe / kCapRaw) ====================
+// Вербы сырого доступа хоста через <dota/unsafe.hpp>: чтение/запись под SEH,
+// вызов и виртуальный вызов под SEH, сигнатуры (libhat), модуль, Detour и
+// VmtHook (safetyhook), реестр причин и манифест kCapRaw в COFF-загрузчике.
+namespace unsafe_suite {
+
+alignas(16) const unsigned char kAnchor[16] = {
+    0x5A, 0xC3, 0x71, 0x2E, 0x9B, 0x40, 0xD8, 0x13,
+    0xE7, 0x6C, 0x04, 0xAF, 0x38, 0x95, 0xB2, 0x1D};
+
+int FakeVirtual(void *self, int x) {
+  struct Obj { void **vtbl; int base; };
+  return static_cast<Obj *>(self)->base + x;
+}
+
+int CrashCall(void *, int) {
+  volatile int *p = nullptr;
+  return *p;
+}
+
+dota::unsafe::Detour<int(int, int)> g_detour;
+int HookAdd(int a, int b) { return g_detour.Call(a, b) * 10; }
+
+dota::unsafe::VmtHook<int(int)> g_vmt_hook;
+int HookVirtual(void *self, int x) { return g_vmt_hook.Call(self, x) + 1000; }
+
+std::string AnchorSignature() {
+  std::string out;
+  char b[4];
+  for (unsigned char c : kAnchor) {
+    std::snprintf(b, sizeof(b), "%02X ", c);
+    out += b;
+  }
+  return out;
+}
+
+dota::Hash32 OwnModuleHash() {
+  wchar_t path[MAX_PATH]{};
+  GetModuleFileNameW(nullptr, path, MAX_PATH);
+  const wchar_t *base = path;
+  for (const wchar_t *q = path; *q; ++q)
+    if (*q == L'\\' || *q == L'/')
+      base = q + 1;
+  std::string name;
+  for (const wchar_t *q = base; *q; ++q)
+    name += static_cast<char>((*q >= L'A' && *q <= L'Z') ? *q - L'A' + L'a' : *q);
+  return dota::unsafe::Module(name);
+}
+
+} // namespace unsafe_suite
+
+bool RunSuiteUnsafe(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api,
+                    const TestPaths &paths) {
+  using namespace dota::unsafe;
+  using namespace unsafe_suite;
+  std::printf("[Suite UNSAFE] dota::unsafe (kCapRaw)...\n");
+  CHECK(api->Mem_ReadGuarded && api->Mem_WriteGuarded && api->Unsafe_Guard &&
+        api->Pattern_Resolve && api->Module_Info && api->Detour_Install &&
+        api->Detour_Remove && api->VmtHook_Install && api->VmtHook_Remove &&
+        api->Unsafe_LedgerCount && api->Unsafe_LedgerAt);
+  CHECK(Available());
+
+  // 1. Peek / Poke: живой адрес читается, нулевая страница — Err, не краш.
+  {
+    int value = 1234;
+    auto ok = Peek<int>(why<"suite: peek local">, Addr{&value});
+    CHECK(ok.IsOk() && ok.Value() == 1234);
+    auto bad = Peek<int>(why<"suite: peek null page">, Addr{uint64_t{16}});
+    CHECK(bad.IsErr() && bad.Error().kind == FaultKind::Access);
+    auto zero = Peek<int>(why<"suite: peek zero addr">, Addr{});
+    CHECK(zero.IsErr() && zero.Error().kind == FaultKind::BadArgs);
+    CHECK(Poke(why<"suite: poke local">, Addr{&value}, 77).IsOk() && value == 77);
+    // Код (RX) не патчится молча.
+    CHECK(Poke(why<"suite: poke code">, Addr{reinterpret_cast<void *>(&FakeVirtual)}, 0)
+              .IsErr());
+    // Цепочка указателей.
+    struct Node { Node *next; int payload; };
+    Node tail{nullptr, 9};
+    Node head{&tail, 1};
+    auto f = Follow(why<"suite: follow chain">, Addr{&head}, 0);
+    CHECK(f.IsOk() && f.Value() == Addr{&tail});
+    auto f2 = Follow(why<"suite: follow broken">, Addr{&head}, 0, 0, 0);
+    CHECK(f2.IsErr());
+  }
+
+  // 2. CallAt / VCall под SEH; сбой цели — Err, процесс жив.
+  {
+    struct Obj { void **vtbl; int base; };
+    alignas(16) void *vt[3] = {nullptr, reinterpret_cast<void *>(&FakeVirtual),
+                               nullptr};
+    Obj obj{&vt[1], 100};
+    auto v = VCall<int(int)>(why<"suite: vcall slot0">, Addr{&obj}, 0u, 5);
+    CHECK(v.IsOk() && v.Value() == 105);
+    auto c = CallAt<int(void *, int)>(why<"suite: callat">,
+                                      Addr{reinterpret_cast<void *>(&FakeVirtual)},
+                                      static_cast<void *>(&obj), 7);
+    CHECK(c.IsOk() && c.Value() == 107);
+    auto crash = CallAt<int(void *, int)>(
+        why<"suite: callat crashing target">,
+        Addr{reinterpret_cast<void *>(&CrashCall)}, static_cast<void *>(&obj), 1);
+    CHECK(crash.IsErr() && crash.Error().kind == FaultKind::Access);
+    auto nul = VCall<int(int)>(why<"suite: vcall empty slot">, Addr{&obj}, 5u, 1);
+    CHECK(nul.IsErr());
+  }
+
+  // 3. Модуль и сигнатура: адрес выводится из байтов, exactly-once.
+  {
+    const auto mod = OwnModuleHash();
+    auto info = ModuleInfo(why<"suite: own module">, mod);
+    CHECK(info.HasValue());
+    CHECK(info->Base() == Addr{GetModuleHandleW(nullptr)});
+    CHECK(info->Section(".text").HasValue());
+    const std::string sig = AnchorSignature();
+    auto hit = FindPattern(why<"suite: anchor">, mod, sig);
+    CHECK(hit.IsOk());
+    CHECK(hit.Value().matches == 1);
+    CHECK(hit.Value().addr == Addr{static_cast<const void *>(kAnchor)});
+    auto again = FindPattern(why<"suite: anchor">, mod, sig);
+    CHECK(again.IsOk() && again.Value().cached);
+    auto miss = FindPattern(why<"suite: missing">, mod,
+                            "13 37 C0 DE 5A 5A A5 A5 F0 0D 99 77 31 41 59 26");
+    CHECK(miss.IsErr() && miss.Error().kind == FaultKind::NotFound);
+    auto amb = FindPattern(why<"suite: ambiguous zeros">, mod,
+                           "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00");
+    CHECK(amb.IsErr() && amb.Error().kind == FaultKind::Ambiguous);
+    auto first = FindPattern(why<"suite: first of zeros">, mod,
+                             "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+                             PatternOptions{.first_match = true});
+    CHECK(first.IsOk());
+    auto wild = FindPattern(why<"suite: all wildcards">, mod, "?? ?? ??");
+    CHECK(wild.IsErr() && wild.Error().kind == FaultKind::BadArgs);
+    auto nomod = FindPattern(why<"suite: no such module">,
+                             Module("no_such_module.dll"), sig);
+    CHECK(nomod.IsErr() && nomod.Error().kind == FaultKind::NotFound);
+  }
+
+  // 4. Detour: хук, оригинал через трамплин, RAII-снятие.
+  {
+    // 55 48 89 E5 8D 04 11 5D C3: push rbp; mov rbp,rsp; lea eax,[rcx+rdx]; pop rbp; ret
+    static const unsigned char kStub[] = {0x55, 0x48, 0x89, 0xE5, 0x8D,
+                                          0x04, 0x11, 0x5D, 0xC3, 0x90,
+                                          0x90, 0x90, 0x90, 0x90, 0x90,
+                                          0x90};
+    void *mem = VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE,
+                             PAGE_EXECUTE_READWRITE);
+    CHECK(mem != nullptr);
+    std::memcpy(mem, kStub, sizeof(kStub));
+    using AddFn = int (*)(int, int);
+    const auto fn = reinterpret_cast<AddFn>(mem);
+    CHECK(fn(2, 3) == 5);
+    auto inst = Detour<int(int, int)>::Install(why<"suite: detour stub">, Addr{mem},
+                                               &HookAdd);
+    CHECK(inst.IsOk());
+    g_detour = std::move(inst.Value());
+    CHECK(g_detour);
+    CHECK(fn(2, 3) == 50);
+    CHECK(api->Unsafe_LedgerCount() > 0);
+    g_detour.Remove();
+    CHECK(fn(2, 3) == 5);
+    // Невыполнимая цель — Err, не краш.
+    auto bad = Detour<int(int, int)>::Install(why<"suite: detour null">, Addr{}, &HookAdd);
+    CHECK(bad.IsErr() && bad.Error().kind == FaultKind::BadArgs);
+    VirtualFree(mem, 0, MEM_RELEASE);
+  }
+
+  // 5. VmtHook: подмена слота одного объекта, оригинал, снятие.
+  {
+    struct Obj { void **vtbl; int base; };
+    static void *vt[4] = {nullptr, reinterpret_cast<void *>(&FakeVirtual),
+                          nullptr, nullptr};
+    Obj obj{&vt[1], 100};
+    auto inst = VmtHook<int(int)>::Install(why<"suite: vmt hook">, Addr{&obj}, 0u,
+                                           &HookVirtual);
+    CHECK(inst.IsOk());
+    g_vmt_hook = std::move(inst.Value());
+    auto hooked = VCall<int(int)>(why<"suite: vcall hooked">, Addr{&obj}, 0u, 5);
+    CHECK(hooked.IsOk() && hooked.Value() == 1105);
+    g_vmt_hook.Remove();
+    auto plain = VCall<int(int)>(why<"suite: vcall restored">, Addr{&obj}, 0u, 5);
+    CHECK(plain.IsOk() && plain.Value() == 105);
+  }
+
+  // 6. Реестр причин: кто, что и зачем (то, что видит инспектор).
+  {
+    const size_t n = ledger::Count();
+    CHECK(n > 0);
+    bool found_ok = false, found_fault = false;
+    for (size_t i = 0; i < n; ++i) {
+      auto e = ledger::At(i);
+      if (!e)
+        continue;
+      if (std::strcmp(e->reason, "suite: peek local") == 0 && e->hits >= 1)
+        found_ok = true;
+      if (std::strcmp(e->reason, "suite: peek null page") == 0 && e->faults >= 1)
+        found_fault = true;
+    }
+    CHECK(found_ok && found_fault);
+  }
+
+  // 7. Capability kCapRaw: выдан хостом И объявлен плагином (DotaPluginCaps).
+  {
+    host.UnloadAll();
+    const auto &obj = paths.test_obj;
+    CHECK(host.LoadPluginEx(obj.c_str(), dota::coff::kCapAllRaw, 0));
+    CHECK(host.CoffGetApiProc(obj.c_str(), "Mem_ReadGuarded") != nullptr);
+    CHECK(host.CoffGetApiProc(obj.c_str(), "Unsafe_Guard") != nullptr);
+    CHECK(host.CoffGetApiProc(obj.c_str(), "Detour_Install") != nullptr);
+    host.UnloadAll();
+    // Плагин объявил, но хост не выдал бит (релизная политика): вербов нет.
+    CHECK(host.LoadPluginEx(obj.c_str(), dota::coff::kCapAll, 0));
+    CHECK(host.CoffGetApiProc(obj.c_str(), "Mem_ReadGuarded") == nullptr);
+    CHECK(host.CoffGetApiProc(obj.c_str(), "VmtHook_Install") == nullptr);
+    host.UnloadAll();
+    // Бит выдан, но плагин не объявил: наименьшие права, вербов нет.
+    if (!paths.farmer_obj.empty() &&
+        host.LoadPluginEx(paths.farmer_obj.c_str(), dota::coff::kCapAllRaw, 0)) {
+      CHECK(host.CoffGetApiProc(paths.farmer_obj.c_str(), "Mem_ReadGuarded") ==
+            nullptr);
+      host.UnloadAll();
+    }
+    // kCapAll не содержит kCapRaw: легаси-вызовы не получают сырых вербов.
+    static_assert((dota::coff::kCapAll & dota::coff::kCapRaw) == 0);
+    static_assert((dota::coff::kCapAllRaw & dota::coff::kCapRaw) != 0);
+  }
+
+  host.MockReset();
+  std::printf("[Suite UNSAFE] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -20478,6 +20711,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite42(host, api);
   ok = ok && RunSuite43Sam126(host, api);
+  ok = ok && RunSuiteUnsafe(host, api, paths);
   ok = ok && RunSuiteSam129(host, api);
   ok = ok && RunSuite40Sam63(host, api);
   // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют

@@ -1514,6 +1514,16 @@ macro-gate:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
+# DotaPluginCaps, причина у каждого вызова, подключение только из
+# plugins/experimental и plugins/unsafe. Stdlib-only python.
+# just unsafe-report
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+unsafe-report:
+    $ErrorActionPreference = 'Stop'
+    python tools/unsafe_report.py --check
+    exit $LASTEXITCODE
+
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
 # stdlib-only python over the hand-written surface + negative fixtures that
 # must FAIL their gate. SAM-70 plugs this recipe into the heavy contour.
