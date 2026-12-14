@@ -11,6 +11,10 @@
 
 namespace cxx23_probe {
 
+// No <type_traits>: the probe must stay free of STL headers.
+template <class A, class B> inline constexpr bool kSame = false;
+template <class A> inline constexpr bool kSame<A, A> = true;
+
 // --- deducing this: one accessor instead of const/non-const overload pairs ---
 struct Slot {
   int value = 0;
@@ -24,8 +28,8 @@ constexpr int ReadSlot() {
   return s.Get() + c.Get();          // const -> const ref
 }
 static_assert(ReadSlot() == 17);
-static_assert(__is_same(decltype(Slot{}.Get()), int &));
-static_assert(__is_same(decltype(static_cast<const Slot &>(Slot{}).Get()), const int &));
+static_assert(kSame<decltype(Slot{}.Get()), int &>);
+static_assert(kSame<decltype(static_cast<const Slot &>(Slot{}).Get()), const int &>);
 
 // deducing this replaces CRTP: the mixin sees the most derived type.
 struct Named {

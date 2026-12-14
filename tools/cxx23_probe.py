@@ -22,7 +22,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INCLUDES = [ROOT / "sdk" / "include", ROOT / "third_party" / "internal-sdk"]
+# third_party: headers are spelled "internal-sdk/..." (see third_party/internal-sdk/BUCK).
+INCLUDES = [ROOT / "sdk" / "include", ROOT / "third_party"]
 PROBE = ROOT / "tests" / "cxx23" / "cxx23_probe.cpp"
 SDK_TU = ROOT / "tests" / "cxx23" / "sdk_cxx23.cpp"
 
@@ -34,7 +35,9 @@ COFF = ["/Zl", "/GS-", "/EHs-c-", "/GR-", "/Gy", "/Os", "/DDOTA_BUILD_COFF=1",
 
 # Symbols a CRT-free COFF object must never reference (AGENTS.md §3).
 FORBIDDEN_EXTERNALS = re.compile(
-    r"__CxxFrameHandler|__GSHandler|__security_(cookie|check)|__std_|_RTC_|"
+    # __std_min_element_1 / __std_min_1u / __std_terminate / atexit are CoffLoader
+    # sentinels (dota/coff_caps.hpp), not violations.
+    r"__CxxFrameHandler|__GSHandler|__security_(cookie|check)|__std_(?!min_element_1|min_1u|terminate)|_RTC_|"
     r"_purecall|__chkstk_ms|_CxxThrowException|__RTDynamicCast|__RTtypeid")
 
 
@@ -69,7 +72,8 @@ def undefined_externals(obj: Path) -> list[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--std", default="/std:c++23preview")
+    ap.add_argument("--std", default="auto",
+                    help="auto: /std:c++23 on cl >= 19.52, else /std:c++23preview")
     ap.add_argument("--min-msvc", default="19.51", help="cl.exe major.minor (14.51 toolset = 19.51)")
     args = ap.parse_args()
 
@@ -79,6 +83,11 @@ def main() -> int:
         return 2
     major, minor, banner = cl_version(cl)
     want = tuple(int(x) for x in args.min_msvc.split("."))
+    std = args.std
+    if std == "auto":
+        # 14.52 ships /std:c++23 and deprecates /std:c++23preview (D9048).
+        std = "/std:c++23" if (major, minor) >= (19, 52) else "/std:c++23preview"
+    args.std = std
     print(f"cl.exe: {banner}\nrequired: >= {args.min_msvc}, flag: {args.std}")
     if (major, minor) < want:
         print(f"cxx23-probe: toolchain {major}.{minor} is older than {args.min_msvc}: install "
