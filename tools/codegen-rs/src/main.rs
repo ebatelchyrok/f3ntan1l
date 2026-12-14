@@ -1610,9 +1610,21 @@ fn emit_game_database(
         buff_enum_map: &buff_enum_map,
         tables: &gt,
     };
-    let text = gamedb::render_game_database(banner, &g_inp);
+    let (text, spec_text) = gamedb::render_game_database(banner, &g_inp);
     write_text_file(out, &text)?;
-    Ok(format!("game_database rendered ({} bytes)", text.len()))
+    // SAM-136: the spec shard travels next to the tables header so thin TUs
+    // can include the row types without parsing the tables.
+    let spec_out = if out.ends_with("game_database.gen.hpp") {
+        out.replace("game_database.gen.hpp", "game_database_spec.gen.hpp")
+    } else {
+        format!("{out}.spec.hpp")
+    };
+    write_text_file(&spec_out, &spec_text)?;
+    Ok(format!(
+        "game_database rendered ({} bytes) + spec ({} bytes)",
+        text.len(),
+        spec_text.len()
+    ))
 }
 
 fn emit_engine_interfaces(d2d_dir: Option<String>, banner: &str) -> Result<String, String> {

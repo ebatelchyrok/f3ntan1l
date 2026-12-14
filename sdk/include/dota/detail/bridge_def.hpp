@@ -16,10 +16,14 @@ namespace dota {
 enum class HeroId : std::uint32_t;
 enum class AbilityId : std::uint32_t;
 enum class ItemId : std::uint32_t;
+enum class BuffId : std::uint32_t;
 namespace db {
 struct HeroSpec;
 struct AbilitySpec;
 struct ItemSpec;
+struct ThreatSpec;
+struct RecipeSpec;
+struct HeroFacetSpec;
 } // namespace db
 namespace globals {
 struct GlobalSpec;
@@ -924,4 +928,19 @@ struct GlobalSpec;
    * complete via domain_ids); the static cast range is a scalar verb so the  \
    * plugin never dereferences ItemSpec. Append-only. */                       \
   X(std::span<const dota::ItemId>, Data_LinkensPoppers, ())                     \
-  X(float, Data_ItemCastRange, (dota::ItemId item))
+  X(float, Data_ItemCastRange, (dota::ItemId item))                             \
+                                                                               \
+  /* SAM-136 round-2: generic runtime lookups so thin TUs never parse the      \
+   * game_database/globals tables. Spans point at host .rdata (stable for the  \
+   * process lifetime, like Data_LinkensPoppers). Append-only. */               \
+  X(const dota::db::ThreatSpec *, Data_FindThreatSpec,                          \
+    (dota::BuffId buff))                                                       \
+  X(std::span<const dota::db::RecipeSpec>, Data_RecipesFor,                     \
+    (dota::ItemId item))                                                       \
+  X(std::span<const dota::AbilityId>, Data_TalentsFor,                          \
+    (dota::HeroId hero))                                                       \
+  X(std::span<const dota::db::HeroFacetSpec>, Data_FacetsFor,                    \
+    (dota::HeroId hero))                                                       \
+  X(const dota::db::HeroFacetSpec *, Data_FindFacet,                            \
+    (dota::HeroId hero, uint32_t name_hash))                                    \
+  X(size_t, Data_GlobalCount, ())
