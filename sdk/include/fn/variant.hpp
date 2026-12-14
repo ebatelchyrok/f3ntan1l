@@ -18,6 +18,14 @@ struct Overload : Fs... {
 template <typename... Fs>
 Overload(Fs...) -> Overload<Fs...>;
 
+// Conventional name (std::visit idiom); same type as Overload, CTAD included.
+template <typename... Fs>
+struct Overloaded : Fs... {
+    using Fs::operator()...;
+};
+template <typename... Fs>
+Overloaded(Fs...) -> Overloaded<Fs...>;
+
 namespace detail_variant {
 
 template <typename... Ts>

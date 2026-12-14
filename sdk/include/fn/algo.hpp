@@ -164,6 +164,18 @@ constexpr auto Lerp(const T &a, const T &b,
   return a + (b - a) * t;
 }
 
+// Where `v` sits between a and b (0 at a, 1 at b); 0 when a == b.
+template <typename T>
+constexpr T InvLerp(T a, T b, T v) noexcept {
+  return b == a ? T{0} : (v - a) / (b - a);
+}
+
+// Map v from [in_a, in_b] to [out_a, out_b].
+template <typename T>
+constexpr T Remap(T v, T in_a, T in_b, T out_a, T out_b) noexcept {
+  return Lerp(out_a, out_b, InvLerp(in_a, in_b, v));
+}
+
 template <typename T> constexpr T Abs(T v) noexcept {
   return v < T{0} ? -v : v;
 }
@@ -613,6 +625,9 @@ static_assert(::fn::Clamp(9, 0, 5) == 5, "fn::Clamp smoke");
 static_assert(::fn::Clamp(-2, 0, 5) == 0, "fn::Clamp low smoke");
 static_assert(::fn::ClampTo<int>(9.5f, 0.0f, 5.0f) == 5, "fn::ClampTo smoke");
 static_assert(::fn::Lerp(0.0f, 10.0f, 0.25f) == 2.5f, "fn::Lerp smoke");
+static_assert(::fn::InvLerp(0.0f, 10.0f, 2.5f) == 0.25f && ::fn::InvLerp(1.0f, 1.0f, 5.0f) == 0.0f,
+              "fn::InvLerp smoke");
+static_assert(::fn::Remap(5.0f, 0.0f, 10.0f, 100.0f, 200.0f) == 150.0f, "fn::Remap smoke");
 static_assert(::fn::Abs(-4) == 4, "fn::Abs smoke");
 
 namespace fn::detail_smoke {
