@@ -11,10 +11,15 @@
 #include "dota/detail/bridge_def.hpp"
 #include "dota/generated/globals.gen.hpp"
 
+#include <cstddef>
+
 namespace host_impl {
 
 const dota::globals::GlobalSpec *Data_FindGlobalSpec(uint32_t name_hash) {
   return dota::globals::FindGlobal(name_hash);
 }
+
+// SAM-136 round-2: table row count without parsing globals.gen.hpp.
+size_t Data_GlobalCount() { return dota::globals::kGlobalCount; }
 
 } // namespace host_impl

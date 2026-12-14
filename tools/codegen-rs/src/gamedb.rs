@@ -519,7 +519,10 @@ pub fn render_game_database_spec(banner: &str, recipe_max_components: usize) -> 
     lines.join("\n")
 }
 
-pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String) {
+pub fn render_game_database(
+    banner: &str,
+    inp: &GameDbInputs,
+) -> (String, String, String) {
     let excluded: HashSet<&str> = inp
         .tables
         .linkens_popper_excluded
@@ -776,8 +779,28 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
         "// Data-driven game DB (zero CRT / zero heap).".to_string(),
         String::new(),
         "#include \"dota/generated/game_database_spec.gen.hpp\"".to_string(),
+        "#include \"dota/generated/game_database_heroes.gen.hpp\"".to_string(),
         "#include \"dota/types.hpp\"".to_string(),
         "#include \"dota/units.hpp\"".to_string(),
+        "#include \"dota/generated/domain_ids.gen.hpp\"".to_string(),
+        "#include <array>".to_string(),
+        "#include <cstdint>".to_string(),
+        "#include <span>".to_string(),
+        String::new(),
+        "namespace dota::db {".to_string(),
+        String::new(),
+    ];
+    // SAM-136: heroes-domain shard for thin hero TUs (kSpec + per-hero
+    // lookups without the 0.9 MB tables). The row strings below are the
+    // same ones the umbrella used to carry; the umbrella includes this
+    // shard back, so tables and lookups stay single-sourced.
+    let mut hero_lines = vec![
+        "#pragma once".to_string(),
+        String::new(),
+        banner.to_string(),
+        "// Heroes-domain shard of game_database.gen.hpp (thin hero TUs).".to_string(),
+        String::new(),
+        "#include \"dota/generated/game_database_spec.gen.hpp\"".to_string(),
         "#include \"dota/generated/domain_ids.gen.hpp\"".to_string(),
         "#include <array>".to_string(),
         "#include <cstdint>".to_string(),
@@ -870,7 +893,7 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
     lines.extend(["}};".to_string(), String::new()]);
 
     // kHeroTalents.
-    lines.push(format!(
+    hero_lines.push(format!(
         "inline constexpr std::array<HeroTalentSpec, {}> kHeroTalents = {{{{",
         talent_rows.len()
     ));
@@ -880,27 +903,27 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
         while padded.len() < 8 {
             padded.push("AbilityId{}".to_string());
         }
-        lines.push(format!(
+        hero_lines.push(format!(
             "    {{HeroId::{enum_name}, {{{}}}, {}}},",
             padded.join(", "),
             talents.len()
         ));
     }
-    lines.extend(["}};".to_string(), String::new()]);
+    hero_lines.extend(["}};".to_string(), String::new()]);
 
     // kHeroFacets.
-    lines.push(format!(
+    hero_lines.push(format!(
         "inline constexpr std::array<HeroFacetSpec, {}> kHeroFacets = {{{{",
         facet_rows.len()
     ));
     for (hh, facet_name) in &facet_rows {
         let enum_name = &inp.hero_enum_map[hh];
-        lines.push(format!(
+        hero_lines.push(format!(
             "    {{HeroId::{enum_name}, 0x{:08X}u, \"{facet_name}\"}},",
             crate::fnv1a_32(facet_name)
         ));
     }
-    lines.extend(["}};".to_string(), String::new()]);
+    hero_lines.extend(["}};".to_string(), String::new()]);
 
     // kAbilities.
     lines.push(format!(
@@ -1003,7 +1026,7 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
     lines.extend(["}};".to_string(), String::new()]);
 
     // kHeroes.
-    lines.push(format!(
+    hero_lines.push(format!(
         "inline constexpr std::array<HeroSpec, {}> kHeroes = {{{{",
         hero_rows.len()
     ));
@@ -1042,11 +1065,11 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
         let again = lua_first(spec.get("agi_gain"), 2.5);
         let ib = lua_first(spec.get("int_base"), 20.0);
         let igain = lua_first(spec.get("int_gain"), 2.5);
-        lines.push(format!(
+        hero_lines.push(format!(
             "    {{HeroId::{enum_m}, {nid}u, {attr}, {melee}, {ar}u, {ms}u, {as_base}u, {ps}u, {vd}u, {vn}u, {ap:.3}f, {arate:.3}f, {trate:.3}f, {arm:.2}f, {amin:.1}f, {amax:.1}f, {sb:.1}f, {sgain:.2}f, {ab:.1}f, {again:.2}f, {ib:.1}f, {igain:.2}f}},"
         ));
     }
-    lines.extend(["}};".to_string(), String::new()]);
+    hero_lines.extend(["}};".to_string(), String::new()]);
 
     // kThreats.
     lines.push(format!(
@@ -1118,7 +1141,7 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
     }
     lines.extend(["}};".to_string(), String::new()]);
 
-    lines.extend(
+    hero_lines.extend(
         [
             "namespace detail {",
             "",
@@ -1138,6 +1161,13 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
             "",
             "} // namespace detail",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    lines.extend(
+        [
             "constexpr const ItemSpec* FindItem(ItemId id) noexcept {",
             "    return detail::BinaryFind(kItems, static_cast<uint32_t>(id), [](const ItemSpec& s) noexcept { return s.id; });",
             "}",
@@ -1157,6 +1187,13 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
             "    return !RecipesFor(result).empty();",
             "}",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    hero_lines.extend(
+        [
             "// Level 10..25 talent choices for a hero (may be empty).",
             "constexpr std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {",
             "    for (const HeroTalentSpec& t : kHeroTalents) {",
@@ -1189,14 +1226,37 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
             "    return nullptr;",
             "}",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    lines.extend(
+        [
             "constexpr const AbilitySpec* FindAbility(AbilityId id) noexcept {",
             "    return detail::BinaryFind(kAbilities, static_cast<uint32_t>(id), [](const AbilitySpec& s) noexcept { return s.id; });",
             "}",
             "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    hero_lines.extend(
+        [
             "constexpr const HeroSpec* FindHero(HeroId id) noexcept {",
             "    return detail::BinaryFind(kHeroes, static_cast<uint32_t>(id), [](const HeroSpec& s) noexcept { return s.id; });",
             "}",
             "",
+            "} // namespace dota::db",
+            "",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+    );
+
+    lines.extend(
+        [
             "constexpr const ThreatSpec* FindThreat(BuffId id) noexcept {",
             "    return detail::BinaryFind(kThreats, static_cast<uint32_t>(id), [](const ThreatSpec& s) noexcept { return s.buff_id; });",
             "}",
@@ -1301,5 +1361,9 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
     );
 
     let spec_text = render_game_database_spec(banner, recipe_max_components);
-    (lines.join("\n"), spec_text)
+    (
+        lines.join("\n"),
+        spec_text,
+        hero_lines.join("\n"),
+    )
 }

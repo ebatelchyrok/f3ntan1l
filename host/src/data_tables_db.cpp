@@ -11,6 +11,7 @@
 #include "dota/detail/bridge_def.hpp"
 #include "dota/generated/game_database.gen.hpp"
 
+#include <cstddef>
 #include <span>
 #include <type_traits>
 
@@ -49,6 +50,30 @@ std::span<const dota::ItemId> Data_LinkensPoppers() {
 float Data_ItemCastRange(dota::ItemId item) {
   const dota::db::ItemSpec *spec = dota::db::FindItem(item);
   return spec != nullptr ? spec->cast_range : 0.0f;
+}
+
+// SAM-136 round-2: generic runtime lookups so thin TUs never parse the
+// tables. Spans point at host .rdata (stable for the process lifetime,
+// like Data_LinkensPoppers).
+const dota::db::ThreatSpec *Data_FindThreatSpec(dota::BuffId buff) {
+  return dota::db::FindThreat(buff);
+}
+
+std::span<const dota::db::RecipeSpec> Data_RecipesFor(dota::ItemId item) {
+  return dota::db::RecipesFor(item);
+}
+
+std::span<const dota::AbilityId> Data_TalentsFor(dota::HeroId hero) {
+  return dota::db::TalentsFor(hero);
+}
+
+std::span<const dota::db::HeroFacetSpec> Data_FacetsFor(dota::HeroId hero) {
+  return dota::db::FacetsFor(hero);
+}
+
+const dota::db::HeroFacetSpec *Data_FindFacet(dota::HeroId hero,
+                                             uint32_t name_hash) {
+  return dota::db::FindFacet(hero, name_hash);
 }
 
 } // namespace host_impl

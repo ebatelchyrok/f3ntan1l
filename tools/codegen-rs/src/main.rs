@@ -1610,7 +1610,7 @@ fn emit_game_database(
         buff_enum_map: &buff_enum_map,
         tables: &gt,
     };
-    let (text, spec_text) = gamedb::render_game_database(banner, &g_inp);
+    let (text, spec_text, hero_text) = gamedb::render_game_database(banner, &g_inp);
     write_text_file(out, &text)?;
     // SAM-136: the spec shard travels next to the tables header so thin TUs
     // can include the row types without parsing the tables.
@@ -1620,10 +1620,22 @@ fn emit_game_database(
         format!("{out}.spec.hpp")
     };
     write_text_file(&spec_out, &spec_text)?;
+    // SAM-136: the heroes-domain shard travels next to the tables header so
+    // thin hero TUs (kSpec + per-hero lookups) parse ~40 KB, not 0.9 MB.
+    let hero_out = if out.ends_with("game_database.gen.hpp") {
+        out.replace(
+            "game_database.gen.hpp",
+            "game_database_heroes.gen.hpp",
+        )
+    } else {
+        format!("{out}.heroes.hpp")
+    };
+    write_text_file(&hero_out, &hero_text)?;
     Ok(format!(
-        "game_database rendered ({} bytes) + spec ({} bytes)",
+        "game_database rendered ({} bytes) + spec ({} bytes) + heroes ({} bytes)",
         text.len(),
-        spec_text.len()
+        spec_text.len(),
+        hero_text.len()
     ))
 }
 
