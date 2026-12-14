@@ -1,6 +1,8 @@
 #pragma once
 
-#include "dota/generated/game_database.gen.hpp"
+// SAM-136: only the HeroAttr enum is needed here (spec shard); the tables
+// live in the host image.
+#include "dota/generated/game_database_spec.gen.hpp"
 #include "dota/types.hpp"
 #include "dota/units.hpp"
 

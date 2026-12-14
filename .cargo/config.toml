@@ -1,0 +1,10 @@
+# Committed cargo config: hermetic offline builds from the vendored tree.
+# `just codegen-rs-*` runs cargo from the repo root, where cargo otherwise
+# ignores tools/codegen-rs/.cargo/config.toml (config discovery is CWD-based),
+# so a clean checkout fails `--offline` resolution ("no matching package").
+# Point at the same vendor tree with a root-relative path instead.
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "tools/codegen-rs/vendor"

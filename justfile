@@ -937,6 +937,80 @@ fn-budget-preprocess:
     exit 0
 
 
+# SAM-136: generated-size budget ratchet. Pins the total source bytes under
+# sdk/include/dota/generated and the preprocessed sizes (bridge backend, the
+# plugin configuration) of the thin reference TU (thin hero + item entry
+# points over host verbs) and of the reference thin plugin
+# plugins/sam63_lion_combo_low.cpp. Ratchet only moves down: growth fails
+# with the offending total and a top-growers table; re-pin exact numbers
+# from this recipe's output when it goes red (pins below = achieved fact).
+# Toolchain absent -> preprocess pins SKIP, source-bytes pin still enforced.
+# Direct (hostless) builds intentionally unpinned: data_host.hpp falls back
+# to the local constexpr tables there, so thin TUs parse them by design.
+# just gen-budget
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-budget:
+    $ErrorActionPreference = 'Stop'
+    $genMax = 21523685
+    $thinMax = 8700000
+    $refMax = 1300000
+    $gen = (Get-ChildItem sdk/include/dota/generated -Recurse -File | Measure-Object Length -Sum).Sum
+    Write-Host ("generated total: {0} B (pin <= {1} B)" -f $gen, $genMax)
+    Write-Host 'top generated files by bytes:'
+    Get-ChildItem sdk/include/dota/generated -Recurse -File | Sort-Object Length -Descending | Select-Object -First 10 | ForEach-Object {
+        Write-Host ("  {0,10}  {1}" -f $_.Length, $_.FullName.Substring((Resolve-Path '.').Path.Length + 1))
+    }
+    if ($gen -gt $genMax) {
+        Write-Error ('gen-budget FAIL: generated total {0} B exceeds pin {1} B (ratchet only moves down)' -f $gen, $genMax)
+        exit 1
+    }
+    $dir = Join-Path ([IO.Path]::GetTempPath()) 'gen_budget_tu'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $thinTu = Join-Path $dir 'gen_thin_tu.cpp'
+    $thinLines = @('#include "dota/heroes/lion.hpp"', '#include "dota/items/Blink.hpp"', '#include "dota/data_host.hpp"')
+    ($thinLines -join "`r`n") | Set-Content -Path $thinTu -Encoding ascii
+    $clang = Get-Command 'clang++' -ErrorAction SilentlyContinue
+    $cl = Get-Command 'cl' -ErrorAction SilentlyContinue
+    function Measure-Preprocessed($src, $tag) {
+        $copy = Join-Path $dir ($tag + '.cpp')
+        Copy-Item $src $copy -Force
+        if ($clang) {
+            $out = Join-Path $dir ($tag + '.ii')
+            & $clang.Source -E -std=c++20 -I sdk/include $copy -o $out
+            if ($LASTEXITCODE -ne 0) { Write-Error ("gen-budget FAIL: clang -E failed for " + $src); exit 1 }
+        } elseif ($cl) {
+            $out = Join-Path $dir ($tag + '.i')
+            $inc = (Resolve-Path 'sdk/include').Path
+            Push-Location $dir
+            & $cl.Source /P /std:clatest /I $inc (Split-Path $copy -Leaf) | Out-Null
+            Pop-Location
+            if ($LASTEXITCODE -ne 0) { Write-Error ("gen-budget FAIL: cl /P failed for " + $src); exit 1 }
+        } else {
+            return $null
+        }
+        return ((Get-Content $out | Where-Object { $_.Trim() -ne '' }) -join "`n").Length
+    }
+    $thinN = Measure-Preprocessed $thinTu 'thin'
+    $refN = Measure-Preprocessed (Resolve-Path 'plugins/sam63_lion_combo_low.cpp').Path 'ref'
+    if ($null -eq $thinN) {
+        Write-Host 'gen-budget SKIP: no clang++/cl on PATH, preprocess pins unchecked [owner-check]'
+        Write-Host "ok gen-budget: source-bytes pin holds" -ForegroundColor Green
+        exit 0
+    }
+    Write-Host ("preprocessed thin TU: {0} B (pin <= {1} B)" -f $thinN, $thinMax)
+    Write-Host ("preprocessed ref plugin: {0} B (pin <= {1} B)" -f $refN, $refMax)
+    if ($thinN -gt $thinMax) {
+        Write-Error ('gen-budget FAIL: thin TU {0} B exceeds pin {1} B (ratchet only moves down)' -f $thinN, $thinMax)
+        exit 1
+    }
+    if ($refN -gt $refMax) {
+        Write-Error ('gen-budget FAIL: ref plugin {0} B exceeds pin {1} B (ratchet only moves down)' -f $refN, $refMax)
+        exit 1
+    }
+    Write-Host "ok gen-budget holds (source total, thin TU, ref plugin)" -ForegroundColor Green
+    exit 0
+
+
 # Unit orders gate: Rust render must match the committed headers.
 # The CUE roster must equal the schema DOTA_UNIT_ORDER_* set exactly;
 # a game update surfaces here as FAIL, never as silent drift.

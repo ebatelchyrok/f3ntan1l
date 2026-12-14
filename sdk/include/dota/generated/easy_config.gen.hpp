@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include <dota/dx.hpp>
 #include <dota/menu_and_callbacks.hpp>
 
 namespace dota::script::config {

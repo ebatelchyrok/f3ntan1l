@@ -16,13 +16,20 @@ namespace dota::detail {
 // SAM-129: +Reload_StashState/TakeState (перенос состояния при hot reload) →
 // 0x0016.
 // Merge SAM-119 + SAM-129: обе группы append-only (534 + 2 + 2 = 538) → 0x0017.
-// SAM-124: +Snapshot_FilterUnits (fused SoA-фильтр) → 0x0018.
-// SAM-127: +8 Inspector_* (инспекторы сущности и плагина) → 0x0018.
+// SAM-124: +Snapshot_FilterUnits (fused SoA-фильтр, AVX2/SSE2 по cpuid) → 0x0018.
+// Ветка SAM-136: +Data_FindHeroSpec/Data_FindAbilitySpec/Data_FindItemSpec/
+// Data_FindGlobalSpec (host-canonical таблицы globals/game_database) → 0x0018.
+// Merge SAM-124 + SAM-136: обе группы append-only (538 + 1 + 4 = 543) → 0x0019.
+// SAM-136 round-1: +Data_LinkensPoppers/Data_ItemCastRange (тонкий reference
+// plugin читает таблицы хоста без парсинга game_database) → 0x001A.
+// SAM-136 round-2: +Data_FindThreatSpec/Data_RecipesFor/Data_TalentsFor/
+// Data_FacetsFor/Data_FindFacet/Data_GlobalCount (дженерик-lookup'ы тонких TU,
+// 555 + 6 = 561) → 0x001C.
+// Ветка dev (SAM-127): +8 Inspector_* (инспекторы сущности и плагина) → 0x0018.
 // Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547) → 0x0019.
-// SAM-U: +11 вербов dota::unsafe (Mem_ReadGuarded/WriteGuarded, Unsafe_Guard,
-// Pattern_Resolve, Module_Info, Detour_*, VmtHook_*, Unsafe_Ledger*) под
-// capability kCapRaw (549 + 11 = 560) → 0x001B.
-inline constexpr uint32_t kCurrentApiVersion = 0x001B'0000u;
+// SAM-136 + SAM-U + dev: union (549 + 12 Data_* + 11 unsafe = 572) -> 0x001D.
+// Порядок: Data_* (SAM-136), затем unsafe (SAM-U), оба append-only.
+inline constexpr uint32_t kCurrentApiVersion = 0x001D'0000u;
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -42,26 +49,26 @@ inline constexpr uint32_t kApiPin =
     ApiPinCombine(kApiPinSeeds, sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
 inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
     sizeof(kApiPinSeeds) / sizeof(kApiPinSeeds[0]));
-// SAM-87: hex-пин закреплён литералом (== recomputed 0x18D941EA при 538
-// записях, merge SAM-119 (Trace_ZoneBegin/End, 0x2DC326E8 при 536) + SAM-129
-// (Reload_StashState/TakeState, 0x5E3A71A1 при 536); порядок — обе группы
-// в конце таблицы: сначала Trace, затем Reload); static_assert сравнивает
-// с литералом и ловит дрейф таблицы. При изменении таблицы обновить ОБА
-// литерала, kPinnedApiPin и версию (AGENTS.md п.4);
+// SAM-87: hex-пин закреплён литералом (== recomputed 0x85EAC6E4 при 561
+// записи: union веток SAM-136 и dev в merged bridge_def.hpp + round-2);
+// static_assert сравнивает с литералом и ловит дрейф таблицы. При изменении
+// таблицы обновить ОБА литерала, kPinnedApiPin и версию (AGENTS.md п.4);
 // `just verify` печатает пересчитанный pin.
-// SAM-124: +Snapshot_FilterUnits (fused SoA-фильтр) → 0x0018.
-// SAM-127: +8 Inspector_* (инспекторы сущности и плагина) → 0x0018.
-// Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547, 0x484CF6BF)
-// → 0x0019.
-// SAM-127 round 2: +Inspector_GetPluginCount/At (plugin list for overlay)
-// (547 + 2 = 549) → 0x001A.
-// SAM-U: +11 вербов dota::unsafe (560) → 0x001B.
-inline constexpr uint32_t kPinnedApiPin = 0xd7cb709fu;
-inline constexpr uint32_t kPinnedApiCount = 560u;
-static_assert(kApiPin == 0xd7cb709fu,
+// SAM-136 round-2 → 0x85EAC6E4 при 561; merge с dev (SAM-U unsafe +11) → 0xEE02C372 при 572.
+// История пинов: 0x2DC326E8 при 536 (SAM-119 Trace_ZoneBegin/End) +
+// 0x5E3A71A1 при 536 (SAM-129 Reload_StashState/TakeState) → 0x18D941EA
+// при 538 (merge SAM-119 + SAM-129; порядок в конце таблицы: сначала Trace,
+// затем Reload); далее ветка SAM-136: 0xFD7EA021 при 543 → 0xCF48B178 при 545
+// (round-1, +2 верба Data_* в конце таблицы); ветка dev: 0x484CF6BF при 547
+// (SAM-124 + SAM-127) → 0x4955B07B при 549 (SAM-127 round 2,
+// +Inspector_GetPluginCount/At); merge обеих веток → 0x7A1C53E9 при 555;
+// SAM-136 round-2 (+6 вербов Data_* в конце таблицы) → 0x85EAC6E4 при 561.
+inline constexpr uint32_t kPinnedApiPin = 0xEE02C372u;
+inline constexpr uint32_t kPinnedApiCount = 572u;
+static_assert(kApiPin == 0xEE02C372u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 560u,
+static_assert(kApiCount == 572u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

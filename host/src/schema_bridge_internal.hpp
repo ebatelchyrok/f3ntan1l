@@ -11,6 +11,7 @@
 #endif
 
 #include "cpu_topology.hpp"
+#include "dota/detail/bridge_def.hpp"
 #include "dota/jobs_abi.hpp"
 #include "host_core.hpp"
 #include "job_scheduler.hpp"
@@ -4915,6 +4916,25 @@ const dota::AbilityVData *
 float Data_EvalAbilitySpecial(dota::Handle ability, dota::Hash32 key_hash,
                               int32_t level_override);  // L6171
 dota::Hash32 Data_GetRuntimeNameHash(dota::Handle obj); // L6220
+// SAM-136: host-canonical data tables (globals, game_database). Defined in
+// dedicated host TUs (data_tables_globals.cpp, data_tables_db.cpp) that own
+// the generated tables; bound into CoreApiTable via DOTA_SDK_API_TABLE.
+const dota::db::HeroSpec *Data_FindHeroSpec(dota::HeroId hero);
+const dota::db::AbilitySpec *Data_FindAbilitySpec(dota::AbilityId ability);
+const dota::db::ItemSpec *Data_FindItemSpec(dota::ItemId item);
+const dota::globals::GlobalSpec *Data_FindGlobalSpec(uint32_t name_hash);
+// SAM-136 round-1: thin reference plugin reads (no game_database in its TU).
+std::span<const dota::ItemId> Data_LinkensPoppers();
+float Data_ItemCastRange(dota::ItemId item);
+// SAM-136 round-2: generic runtime lookups so thin TUs never parse the
+// game_database/globals tables. Defined in the dedicated data-table TUs.
+const dota::db::ThreatSpec *Data_FindThreatSpec(dota::BuffId buff);
+std::span<const dota::db::RecipeSpec> Data_RecipesFor(dota::ItemId item);
+std::span<const dota::AbilityId> Data_TalentsFor(dota::HeroId hero);
+std::span<const dota::db::HeroFacetSpec> Data_FacetsFor(dota::HeroId hero);
+const dota::db::HeroFacetSpec *Data_FindFacet(dota::HeroId hero,
+                                             uint32_t name_hash);
+size_t Data_GlobalCount();
 dota::Handle Heroes_GetLocal();                         // L6239
 dota::Handle Heroes_GetTempestDouble();                 // L6240
 std::span<const dota::Handle> Heroes_GetAll();          // L6244
