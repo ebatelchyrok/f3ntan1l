@@ -81,6 +81,11 @@ struct ProjectileTrackState {
   uint64_t generation_seq = 1;
 };
 
+struct MockFieldMeta {
+  std::string name;
+  std::string type;
+};
+
 struct MockWorldState {
   std::mutex mtx;
   bool enabled = false;
@@ -108,6 +113,12 @@ struct MockWorldState {
   std::unordered_map<uint64_t,
                      std::unordered_map<dota::Hash32, std::vector<uint8_t>>>
       schema_fields;
+  // SAM-127 round 2: field name/type metadata for the inspector (hashes
+  // from MockSetSchemaField are not reversible); filled by
+  // MockDefineSchemaFieldMeta, merged on enumeration.
+  std::unordered_map<uint64_t,
+                     std::unordered_map<dota::Hash32, MockFieldMeta>>
+      schema_field_meta;
 
   std::vector<dota::TreeInfoAbi> trees;
   std::vector<dota::RuneInfoAbi> runes;
@@ -153,6 +164,8 @@ uint64_t MockAddAction(uint64_t owner_raw, const dota::ActionInfo *info,
 void MockSetSpecialValue(uint64_t action_raw, uint32_t key_hash, float value);
 void MockSetSchemaField(uint64_t target_raw, uint32_t field_hash,
                         const void *bytes, size_t size);
+void MockDefineSchemaFieldMeta(uint64_t target_raw, uint32_t field_hash,
+                                    const char *name, const char *type);
 uint64_t MockAddBuff(uint64_t parent_raw, const char *buff_name, float duration,
                      float die_time, int32_t stacks, bool is_debuff,
                      uint64_t caster_raw, uint64_t ability_raw);
@@ -755,6 +768,9 @@ FENTANYL_HOST_API void FentanylMockSetSchemaField(uint64_t target_raw,
                                                   uint32_t field_hash,
                                                   const void *bytes,
                                                   size_t size);
+FENTANYL_HOST_API void FentanylMockDefineSchemaFieldMeta(
+    uint64_t target_raw, uint32_t field_hash, const char *name,
+    const char *type);
 FENTANYL_HOST_API uint64_t FentanylMockAddBuff(
     uint64_t parent_raw, const char *buff_name, float duration, float die_time,
     int32_t stacks, bool is_debuff, uint64_t caster_raw, uint64_t ability_raw);
