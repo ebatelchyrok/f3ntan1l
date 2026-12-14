@@ -4,11 +4,21 @@
 #include <fn/enum_map.hpp>
 #include <fn/fixed_string.hpp>
 #include <fn/fn_ref.hpp>
+#include <fn/hash_types.hpp>
 #include <fn/interner.hpp>
 #include <fn/priority_queue.hpp>
 #include <fn/span2d.hpp>
 
 namespace fn_t1 {
+
+// Strong hashes: no implicit mixing, no implicit conversion from integers.
+static_assert(fn::DomainHash::Of("lion").value == fn::Fnv1a32("lion"));
+static_assert(!std::is_convertible_v<fn::DomainHash, fn::SchemaHash>);
+static_assert(!std::is_convertible_v<fn::SchemaHash, fn::DomainHash>);
+static_assert(!std::is_convertible_v<uint32_t, fn::DomainHash>);
+static_assert(!std::is_constructible_v<fn::SchemaHash, uint32_t>);
+static_assert(!std::is_constructible_v<fn::SchemaHash, fn::DomainHash>);
+static_assert(fn::SchemaHash::FromRaw(7) == fn::SchemaHash::FromRaw(7));
 
 template <fn::FixedString S> struct Named { static constexpr auto kName = S; };
 static_assert(Named<"lion">::kName.size() == 4);
