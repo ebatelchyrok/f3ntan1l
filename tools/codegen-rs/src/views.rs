@@ -7,7 +7,30 @@
 //! the render instead of emitting a half-true header. Only
 //! `schema_views.gen.hpp` bytes are produced here.
 
+use askama::Template;
 use std::collections::{HashMap, HashSet};
+
+struct FieldRow {
+    field: String,
+    accessor: String,
+    cxx: String,
+    is_handle: bool,
+}
+
+struct ViewRow {
+    view: String,
+    cls: String,
+    module: String,
+    fields: Vec<FieldRow>,
+}
+
+/// Typed rows only; the C++ text lives in templates/schema_views.hpp.
+#[derive(Template)]
+#[template(path = "schema_views.hpp", escape = "none")]
+struct SchemaViews<'a> {
+    banner: &'a str,
+    views: &'a [ViewRow],
+}
 
 #[derive(Debug, serde::Deserialize)]
 struct SchemaViewFieldRaw {
@@ -95,107 +118,34 @@ fn render(
     check_roster(roster, types)?;
     let mut views: Vec<&SchemaViewRaw> = roster.iter().collect();
     views.sort_by(|a, b| a.view.cmp(&b.view));
-    let mut out = format!(
-        "#pragma once\n\
-         \n\
-         {banner}\n\
-         // Typed schema views over SchemaSystem_001: every view resolves its\n\
-         // field offsets once via Schema_ResolveOffsetByHash (Hash32 -> offset,\n\
-         // host-side SchemaSystem_001 cache) and caches them per view object.\n\
-         // No hardcoded offsets: hashes are recomputed from names (dota::Hash,\n\
-         // FNV-1a), never stored. Roster:\n\
-         // tools/codegen-cue/canonical_schema_views.cue (view + class + module\n\
-         // + fields); C++ types: classTables.schemaTypes (GameIR kv tables).\n\
-         // Reads go through Schema_ResolveRawPtr + cached offset; a dead handle,\n\
-         // an unknown field, or an absent backend yields the fallback.\n\
-         \n\
-         #include <cstdint>\n\
-         #include <cstring>\n\
-         \n\
-         #include \"dota/detail/abi_autogen.hpp\"\n\
-         #include \"dota/types.hpp\"\n\
-         \n\
-         namespace dota::views {{\n\
-         \n\
-         // -2 = offset not resolved yet; -1 = host does not know (module, class, field).\n\
-         inline constexpr int32_t kOffsetUnresolved = -2;\n\
-         inline constexpr int32_t kOffsetUnknown = -1;\n\
-         \n\
-         namespace detail {{\n\
-         // Reads `n` bytes at (raw + off) into `out`. False on a dead handle, an\n\
-         // unknown offset, or an absent backend — the caller keeps its fallback.\n\
-         inline bool ReadRawAt(Handle h, int32_t off, void *out, size_t n) noexcept {{\n\
-         \x20   if (!h.IsValid() || off < 0 || out == nullptr || n == 0) return false;\n\
-         \x20   const auto *api = dota::detail::g_Api;\n\
-         \x20   if (api == nullptr || api->Schema_ResolveRawPtr == nullptr) return false;\n\
-         \x20   const void *raw = api->Schema_ResolveRawPtr(h);\n\
-         \x20   if (raw == nullptr) return false;\n\
-         \x20   std::memcpy(out, static_cast<const uint8_t *>(raw) + off, n);\n\
-         \x20   return true;\n\
-         }}\n\
-         }} // namespace detail\n",
-    );
+    let mut view_rows: Vec<ViewRow> = Vec::with_capacity(views.len());
     for v in &views {
         let mut fields: Vec<&SchemaViewFieldRaw> = v.fields.iter().collect();
         fields.sort_by(|a, b| a.field.cmp(&b.field));
-        out.push_str(&format!(
-            "\n\
-             struct {view} {{\n\
-             \x20   static constexpr Hash32 kModHash = Hash(\"{module}\");\n\
-             \x20   static constexpr Hash32 kClassHash = Hash(\"{cls}\");\n\
-             \n\
-             \x20   explicit {view}(Handle h) noexcept : h_(h) {{}}\n\
-             \n\
-             \x20   Handle h_{{}};\n",
-            view = v.view,
-            module = v.module,
-            cls = v.cls,
-        ));
-        for f in &fields {
-            out.push_str(&format!(
-                "\x20   mutable int32_t off_{field}_ = kOffsetUnresolved;\n",
-                field = f.field,
-            ));
-        }
-        for f in &fields {
-            let cxx = &types[&f.type_];
-            out.push_str(&format!(
-                "\n\
-                 \x20   {cxx} {accessor}({cxx} fallback = {cxx}{{}}) const noexcept {{ // {cls}::{field}\n\
-                 \x20       int32_t off = off_{field}_;\n\
-                 \x20       if (off == kOffsetUnresolved) {{\n\
-                 \x20           const auto *api = dota::detail::g_Api;\n\
-                 \x20           off = off_{field}_ = (api != nullptr && api->Schema_ResolveOffsetByHash != nullptr)\n\
-                 \x20               ? api->Schema_ResolveOffsetByHash(kModHash, kClassHash, Hash(\"{field}\"))\n\
-                 \x20               : kOffsetUnknown;\n\
-                 \x20       }}\n",
-                cxx = cxx,
-                accessor = f.accessor,
-                cls = v.cls,
-                field = f.field,
-            ));
-            if cxx == "Handle" {
-                out.push_str(
-                    "\x20       CHandle wire{};\n\
-                     \x20       if (!detail::ReadRawAt(h_, off, &wire, sizeof(wire))) return fallback;\n\
-                     \x20       const Handle got = wire.to_handle();\n\
-                     \x20       return got.IsValid() ? got : fallback;\n\
-                     \x20   }\n",
-                );
-            } else {
-                out.push_str(&format!(
-                    "\x20       {cxx} out = fallback;\n\
-                     \x20       detail::ReadRawAt(h_, off, &out, sizeof(out));\n\
-                     \x20       return out;\n\
-                     \x20   }}\n",
-                    cxx = cxx,
-                ));
-            }
-        }
-        out.push_str("};\n");
+        view_rows.push(ViewRow {
+            view: v.view.clone(),
+            cls: v.cls.clone(),
+            module: v.module.clone(),
+            fields: fields
+                .iter()
+                .map(|f| {
+                    let cxx = types[&f.type_].clone();
+                    FieldRow {
+                        field: f.field.clone(),
+                        accessor: f.accessor.clone(),
+                        is_handle: cxx == "Handle",
+                        cxx,
+                    }
+                })
+                .collect(),
+        });
     }
-    out.push_str("\n} // namespace dota::views\n");
-    Ok(out)
+    SchemaViews {
+        banner,
+        views: &view_rows,
+    }
+    .render()
+    .map_err(|e| format!("schema_views template: {e}"))
 }
 
 /// Pure core: fail-closed validation plus the byte-exact render. Filesystem
