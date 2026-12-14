@@ -8120,6 +8120,28 @@ cxx_library(
     visibility = ["PUBLIC"],
 )
 
+# SAM-136: blob-hash drift guard for the CurrentOrder() literal in
+# dota/entities.hpp, compiled on the thin path (heroes/lion.hpp).
+cxx_library(
+    name = "gen_self_thin_blob_hash_direct",
+    srcs = ["gen_self/thin_blob_hash.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_thin_blob_hash_coff",
+    srcs = ["gen_self/thin_blob_hash.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # SAM-112: TimerWheel unit tests (insert/cancel/fire, level boundaries,
 # overflow, 10^5 timers with the visited_ counter). Standalone TU, no host.
 cxx_binary(

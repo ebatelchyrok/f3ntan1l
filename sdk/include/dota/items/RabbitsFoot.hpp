@@ -1,3 +1,3 @@
 #pragma once
-// SAM-136: thin per-item entry point (alias, includes only its shard).
+// SAM-136: thin per-item entry point (alias, includes its shard shared with sibling item classes).
 #include "dota/generated/items/items__8.gen.hpp"

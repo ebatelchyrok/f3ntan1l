@@ -26,7 +26,11 @@ BUCK = os.path.join(ROOT, "tests", "BUCK")
 SDK = os.path.join(ROOT, "sdk", "include")
 
 INC_RE = re.compile(r'#\s*include\s+"([^"]+)"')
-TARGET_RE = re.compile(r'name\s*=\s*"([^"]+)"')
+TARGET_RE = re.compile('name\s*=\s*"(gen_self_[^"]+)"')
+TARGET_SRCS_RE = re.compile(
+    'name\s*=\s*"(gen_self_[^"]+)"\s*,\s*srcs\s*=\s*\[([^\]]*)\]',
+    re.DOTALL,
+)
 
 
 def walk_files(base, ext):
@@ -84,9 +88,13 @@ def main():
                     )
                 )
 
-    # 3. every probe has direct+coff BUCK targets
+    # 3. every probe has direct+coff BUCK targets with the probe in srcs
     with open(BUCK, encoding="utf-8", errors="replace") as fh:
-        targets = set(TARGET_RE.findall(fh.read()))
+        buck_txt = fh.read()
+    targets = set(TARGET_RE.findall(buck_txt))
+    target_srcs = {
+        m.group(1): m.group(2) for m in TARGET_SRCS_RE.finditer(buck_txt)
+    }
     for p in probes:
         # BUCK target names collapse underscore runs: shard probes are
         # literally named e.g. abilities/_shared__10.cpp but the target is
@@ -96,10 +104,15 @@ def main():
             "_",
             os.path.relpath(p, PROBES)[: -len(".cpp")].replace(os.sep, "_"),
         )
+        probe_rel = "gen_self/" + os.path.relpath(p, PROBES).replace(os.sep, "/")
         for suffix in ("direct", "coff"):
             name = "gen_self_%s_%s" % (rel, suffix)
             if name not in targets:
                 errors.append("tests/BUCK lacks target %s (probe %s)" % (name, rel))
+            elif probe_rel not in target_srcs.get(name, ""):
+                errors.append(
+                    "tests/BUCK target %s lacks %s in srcs" % (name, probe_rel)
+                )
 
     # 4a. every per-hero shard has a thin alias
     heroes_gen = os.path.join(GEN, "heroes")
@@ -116,6 +129,31 @@ def main():
                         os.path.relpath(alias, ROOT).replace(os.sep, "/"),
                         f,
                     )
+                )
+
+    # 4c. every item class in the items shards has a thin alias (kId -> alias).
+    # Alias stems match ItemId names case-insensitively, ignoring underscores
+    # (e.g. ItemId::Sheepstick -> Sheepstick.hpp, RecipeSheepstick_2 ->
+    # recipe_sheepstick_2.hpp); generated face includes (lowercase) count too.
+    items_gen = os.path.join(GEN, "items")
+    items_alias = os.path.join(SDK, "dota", "items")
+    if os.path.isdir(items_gen) and os.path.isdir(items_alias):
+        kids = set()
+        for f in sorted(os.listdir(items_gen)):
+            if not f.endswith(".gen.hpp"):
+                continue
+            with open(
+                os.path.join(items_gen, f), encoding="utf-8", errors="replace"
+            ) as fh:
+                kids.update(re.findall(r"kId\s*=\s*ItemId::(\w+)", fh.read()))
+        alias_norm = set()
+        for f in os.listdir(items_alias):
+            if f.endswith(".hpp"):
+                alias_norm.add(f[: -len(".hpp")].lower().replace("_", ""))
+        for kid in sorted(kids):
+            if kid.lower().replace("_", "") not in alias_norm:
+                errors.append(
+                    "missing thin alias dota/items/<name>.hpp for ItemId::%s" % kid
                 )
 
     # 4b. every heroes/items alias points at an existing file

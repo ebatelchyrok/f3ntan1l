@@ -35,7 +35,8 @@
 #include "dota/generated/schema_fields.gen.hpp"
 // SAM-136 drift guard: dota/entities.hpp mirrors this BLOB hash as a literal
 // so bridge TUs skip the blob registry; a regen that renames the field must
-// fail here, not silently read the wrong overlay in CurrentOrder().
+// fail here (and in tests/gen_self/thin_blob_hash.cpp, which covers the thin
+// path without omni.hpp), not silently read the wrong overlay in CurrentOrder().
 static_assert(dota::schema::blob::m_CurrentQueuedOrder == 0xD6EBD48Du,
               "SAM-136: blob hash drifted, update the CurrentOrder() literal in dota/entities.hpp");
 #include "dota/map_data.hpp"
