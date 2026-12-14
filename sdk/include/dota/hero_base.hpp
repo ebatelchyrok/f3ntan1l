@@ -206,12 +206,28 @@ struct HeroArg<R (C::*)(A)> { using type = std::decay_t<A>; };
 template <typename R, typename C, typename A>
 struct HeroArg<R (C::*)(A) noexcept> { using type = std::decay_t<A>; };
 
+// Unwraps a closure/functor into its unary operator()'s parameter type.
+// Generic (`auto`-param), nullary and overloaded call operators stay void
+// so malformed handlers hit the [SAM146-E02] hint in Match, not a hard
+// error here. Note the member-pointer traits above match R (C::*)(A),
+// not the closure itself, so the &operator() step is what makes lambdas
+// resolve to their hero type at all.
 template <typename H>
-using HeroArgT = typename HeroArg<H>::type;
+concept HasPlainCallOp = requires { &std::decay_t<H>::operator(); };
+
+template <typename H, bool HasOp = HasPlainCallOp<H>> struct HeroArgOf {
+  using type = void;
+};
+template <typename H> struct HeroArgOf<H, true> {
+  using type = typename HeroArg<decltype(&std::decay_t<H>::operator())>::type;
+};
+
+template <typename H>
+using HeroArgT = typename HeroArgOf<H>::type;
 
 template <typename H>
 concept UnaryHeroCallable =
-    !std::is_void_v<HeroArgT<std::decay_t<H>>>;
+    !std::is_void_v<HeroArgT<H>>;
 
 // One branch's result, defaulting to int for malformed handlers so the
 // Match return type stays valid and the [SAM146-E02] hint fires in the body.
