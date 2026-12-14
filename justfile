@@ -961,7 +961,8 @@ gen-budget:
     $ErrorActionPreference = 'Stop'
     # Achieved fact: 23344265 at the dev merge + 98 B restoring the merge-dropped
     # HeroRoleSpec fields/FindHeroRoles close (generator-faithful bytes, CI run 49246653588).
-    $genMax = 23344363
+    # +2734 B: consteval self-check of the convar/concommand registries (#122).
+    $genMax = 23347097
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by

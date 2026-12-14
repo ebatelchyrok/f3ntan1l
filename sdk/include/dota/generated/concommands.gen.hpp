@@ -2,6 +2,7 @@
 
 // Сгенерировано: just gen (IR bbada907626de4b7, Dota build 11300839). Не править.
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -97,7 +98,46 @@ inline constexpr ConCommandSpec kConCommandSpecs[34] = {
   {Enum::ConCommandId::TutorialStart, "dota_tutorial_start", 0x0, false, "", 0}, 
 };
 
-constexpr const ConCommandSpec *FindConCommandSpec(std::uint32_t name_hash) noexcept {
+namespace detail {
+
+// FNV-1a 32 over the name, same function as dota::Hash32 (kept local so this
+// header stays dependency-free).
+consteval std::uint32_t ConCommandFnv1a32(std::string_view s) noexcept {
+  std::uint32_t h = 2166136261u;
+  for (const char c : s) {
+    h ^= static_cast<std::uint8_t>(c);
+    h *= 16777619u;
+  }
+  return h;
+}
+
+// Compile-time registry self-check: every id is the FNV-1a of its name, ids
+// are unique, and every non-zero parent names another entry.
+template <std::size_t N>
+consteval bool ConCommandRegistryValid(const ConCommandSpec (&specs)[N]) noexcept {
+  for (std::size_t i = 0; i < N; ++i) {
+    const auto id = static_cast<std::uint32_t>(specs[i].id);
+    if (id != ConCommandFnv1a32(specs[i].name)) return false;
+    for (std::size_t j = i + 1; j < N; ++j) {
+      if (id == static_cast<std::uint32_t>(specs[j].id)) return false;
+    }
+    if (specs[i].parent != 0) {
+      bool found = false;
+      for (std::size_t j = 0; j < N; ++j) {
+        found = found || specs[i].parent == static_cast<std::uint32_t>(specs[j].id);
+      }
+      if (!found) return false;
+    }
+  }
+  return true;
+}
+
+} // namespace detail
+
+static_assert(detail::ConCommandRegistryValid(kConCommandSpecs),
+              "ConCommand registry: id != FNV-1a(name), duplicate id, or dangling parent");
+
+[[nodiscard]] constexpr const ConCommandSpec *FindConCommandSpec(std::uint32_t name_hash) noexcept {
   for (const auto &spec : kConCommandSpecs) {
     if (static_cast<std::uint32_t>(spec.id) == name_hash) {
       return &spec;
@@ -106,12 +146,12 @@ constexpr const ConCommandSpec *FindConCommandSpec(std::uint32_t name_hash) noex
   return nullptr;
 }
 
-constexpr std::string_view ConCommandName(Enum::ConCommandId id) noexcept {
+[[nodiscard]] constexpr std::string_view ConCommandName(Enum::ConCommandId id) noexcept {
   const ConCommandSpec *spec = FindConCommandSpec(static_cast<std::uint32_t>(id));
   return spec ? spec->name : std::string_view{};
 }
 
-constexpr bool IsConCommandChildOf(Enum::ConCommandId parent,
+[[nodiscard]] constexpr bool IsConCommandChildOf(Enum::ConCommandId parent,
                                    Enum::ConCommandId child) noexcept {
   const ConCommandSpec *spec = FindConCommandSpec(static_cast<std::uint32_t>(child));
   return spec != nullptr && spec->parent != 0 &&
