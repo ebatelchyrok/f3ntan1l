@@ -3,6 +3,7 @@
 #include "dota/inspector_abi.hpp"
 #include "dota/jobs_abi.hpp"
 #include "dota/player_resource_abi.hpp"
+#include "dota/unsafe_abi.hpp"
 
 // Single-Source X-Macro IDL declaring the unified ABI between Host DLL and
 // plugins (.dll / .obj COFF).
@@ -882,4 +883,38 @@
    * Только append. */                                                         \
   X(size_t, Snapshot_FilterUnits,                                              \
     (const dota::SoAEntityView *view, const dota::FilterSpec *spec,            \
-     uint32_t *out_rows, size_t cap))
+     uint32_t *out_rows, size_t cap))                                      \
+                                                                               \
+  /* SAM-U (dota::unsafe, capability kCapRaw): сырой доступ эксперта.          \
+   * Каждый верб принимает `reason` (текст unsafe::Reason<"...">): хост пишет  \
+   * его в реестр причин (Unsafe_LedgerAt) и в лог; ошибка возвращается как    \
+   * UnsafeFault, а не как падение. Вызов функции/виртуального метода идёт     \
+   * через Unsafe_Guard (SEH-остров хоста + типизированный thunk плагина).     \
+   * Detour/VmtHook — safetyhook в хосте, снятие обязательно (RAII + sweep). \
+   * Только append. */                                                         \
+  X(bool, Mem_ReadGuarded,                                                     \
+    (uint64_t addr, void *out, size_t n, std::string_view reason,              \
+     dota::UnsafeFault *fault))                                                \
+  X(bool, Mem_WriteGuarded,                                                    \
+    (uint64_t addr, const void *in, size_t n, std::string_view reason,         \
+     dota::UnsafeFault *fault))                                                \
+  X(bool, Unsafe_Guard,                                                        \
+    (void (*thunk)(void *ctx), void *ctx, uint64_t addr_hint,                  \
+     std::string_view reason, dota::UnsafeFault *fault))                       \
+  X(bool, Pattern_Resolve,                                                     \
+    (dota::Hash32 module_hash, std::string_view signature, uint32_t flags,     \
+     std::string_view reason, dota::UnsafePatternResult *out,                  \
+     dota::UnsafeFault *fault))                                                \
+  X(bool, Module_Info,                                                         \
+    (dota::Hash32 module_hash, std::string_view reason,                        \
+     dota::UnsafeModuleInfo *out))                                             \
+  X(uint64_t, Detour_Install,                                                  \
+    (uint64_t target, void *destination, void **out_original,                  \
+     std::string_view reason, dota::UnsafeFault *fault))                       \
+  X(bool, Detour_Remove, (uint64_t id))                                        \
+  X(uint64_t, VmtHook_Install,                                                 \
+    (uint64_t object, uint32_t slot, void *destination, void **out_original,   \
+     std::string_view reason, dota::UnsafeFault *fault))                       \
+  X(bool, VmtHook_Remove, (uint64_t id))                                       \
+  X(size_t, Unsafe_LedgerCount, ())                                            \
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
