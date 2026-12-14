@@ -4,6 +4,17 @@
 //! identifier, or a duplicate entry aborts the render instead of emitting a
 //! half-true struct. Only `protobuf_messages.gen.hpp` bytes are produced here.
 
+use askama::Template;
+
+/// Roster is sorted by message name above; the template (templates/gc_messages.hpp)
+/// only places the identifiers.
+#[derive(Template)]
+#[template(path = "gc_messages.hpp", escape = "none")]
+struct GcMessages<'a> {
+    banner: &'a str,
+    entries: &'a [&'a RosterEntry],
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RosterEntry {
@@ -39,43 +50,12 @@ fn render(banner: &str, roster: &[RosterEntry]) -> Result<String, String> {
     }
     let mut entries: Vec<&RosterEntry> = roster.iter().collect();
     entries.sort_by(|a, b| a.msg.cmp(&b.msg));
-    let mut out = format!(
-        "#pragma once\n\
-         \n\
-         {banner}\n\
-         // Per-message GC structs over netmsg::GcMessage (SAM-62 section 2.3): one\n\
-         // struct per rostered GameIR message, Send() through the L0 Net_RequestGC\n\
-         // verb. Roster: tools/codegen-cue/gc_messages.cue (message + id-enum\n\
-         // member); field numbers: dota::proto::*_fields (GameIR protobuf tables).\n\
-         // No JSON anywhere in the public path. Messages without a known id get\n\
-         // no struct: the type shows what the platform can route.\n\
-         \n\
-         #include <cstddef>\n\
-         #include <cstdint>\n\
-         \n\
-         #include \"dota/generated/protobuf_fields.gen.hpp\"\n\
-         #include \"dota/generated/schema_enums_server.gen.hpp\"\n\
-         #include \"dota/net_messages.hpp\"\n\
-         \n\
-         namespace dota::gcmsg {{\n",
-    );
-    for e in &entries {
-        out.push_str(&format!(
-            "\n\
-             struct {msg} {{\n\
-             \x20 static constexpr uint32_t kMsgId =\n\
-             \x20     static_cast<uint32_t>(schema_enum::server::{id_enum}::{id_member});\n\
-             \x20 template <size_t kReqSize, size_t kRespSize>\n\
-             \x20 using Call = netmsg::GcMessage<kMsgId, kReqSize, kRespSize>;\n\
-             \x20 // Low-level equivalent: netmsg::GcMessage<kMsgId, Req, Resp> by hand.\n\
-             }};\n",
-            msg = e.msg.as_str(),
-            id_enum = e.id_enum.as_str(),
-            id_member = e.id_member.as_str(),
-        ));
+    GcMessages {
+        banner,
+        entries: &entries,
     }
-    out.push_str("\n} // namespace dota::gcmsg\n");
-    Ok(out)
+    .render()
+    .map_err(|e| format!("gc_messages template: {e}"))
 }
 
 /// Pure core: fail-closed join of the roster against the two snapshot texts,
