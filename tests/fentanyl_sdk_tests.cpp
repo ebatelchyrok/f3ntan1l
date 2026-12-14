@@ -63,6 +63,9 @@
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/pool_trace.hpp"
+// SAM-159: PluginProcess states, E1xxx codes and LoadJournal are header-only
+// (host/include/kernel_process.hpp), tested without host calls like pool_trace.
+#include "../host/include/kernel_process.hpp"
 // SAM-117: governor кадра — чистая функция, header-only без WinAPI.
 #include "../host/src/pool_governor.hpp"
 // SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
@@ -195,6 +198,8 @@ struct HostBindings {
                           size_t *out_hooks, size_t *out_quota_used,
                           size_t *out_quota_limit) = nullptr;
   bool (*CoffSetModuleQuota)(const wchar_t *path, size_t max_bytes) = nullptr;
+  void (*CoffKernelStats)(uint64_t *out_live, uint64_t *out_created,
+                          uint64_t *out_closed) = nullptr;
   // Suite 34: engine interface resolver (host-only additive exports).
   int (*EngineInterfaceResolve)(uint32_t interface_id, void **out_ptr,
                                 const char **out_version) = nullptr;
@@ -416,6 +421,7 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffModuleStats", h.CoffModuleStats) &&
          BindProc(h.module, "FentanylCoffSetModuleQuota",
                   h.CoffSetModuleQuota) &&
+         BindProc(h.module, "FentanylCoffKernelStats", h.CoffKernelStats) &&
          BindProc(h.module, "FentanylEngineInterfaceResolve",
                   h.EngineInterfaceResolve) &&
          BindProc(h.module, "FentanylEngineInterfaceStatus",
@@ -10663,6 +10669,8 @@ enum : int {
   kAuditBanned = 5,
   kAuditDenied = 6,
   kAuditBadReloc = 7,
+  // SAM-159: WritableExecutable appended as 11 (host_core.hpp, never renumber).
+  kAuditWxorX = 11,
 };
 
 void AppendU16(std::vector<uint8_t> &out, uint16_t v) {
@@ -11241,6 +11249,167 @@ bool RunSuite21(const HostBindings &host, const dota::detail::CoreApiTable *api,
   ok = ok && RunSuite21e_HotReload(host, api, paths.test_obj, paths.farmer_obj);
   if (ok)
     std::printf("[Suite 21] PASSED\n");
+  return ok;
+}
+
+// ==================== SUITE 159: COFF loader as the kernel core ===
+//
+// Covers SAM-159 (plan v3 K-02/K-04/K-06): the PluginProcess state machine,
+// E1xxx load error codes, the load journal, W+X rejection, and the kernel
+// object manager (100 load/unload cycles with no object growth).
+
+bool RunSuite159a_StateMachine() {
+  std::printf("[Suite 159a] PluginProcess state machine...\n");
+  using host::PluginState;
+  PluginState s = PluginState::Loading;
+  // Illegal hops return false and keep the state.
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(s == PluginState::Loading);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Gone));
+  CHECK(s == PluginState::Ready);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(s == PluginState::Running);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Suspended));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(s == PluginState::Suspended);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(s == PluginState::Reloading);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(host::PluginStateTryEnter(s, PluginState::Faulted));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(s == PluginState::Faulted);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Unloading));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(host::PluginStateTryEnter(s, PluginState::Gone));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Loading));
+  CHECK(s == PluginState::Gone);
+  PluginState d = PluginState::Disabled;
+  CHECK(host::PluginStateTryEnter(d, PluginState::Loading));
+  PluginState l = PluginState::Loading;
+  CHECK(!host::PluginStateTryEnter(l, PluginState::Disabled));
+  CHECK(host::PluginStateName(PluginState::Running)[0] != '\\0');
+  CHECK(host::PluginStateName(PluginState::Faulted)[0] != '\\0');
+  std::printf("[Suite 159a] PASSED\n");
+  return true;
+}
+
+bool RunSuite159b_LoadErrors() {
+  std::printf("[Suite 159b] E1xxx load error codes...\n");
+  CHECK(std::strcmp(host::LoadErrorCodeText(host::LoadError::Ok), "E1000") ==
+        0);
+  CHECK(std::strcmp(host::LoadErrorCodeText(
+                        host::LoadError::WritableExecutable),
+                    "E1003") == 0);
+  CHECK(std::strcmp(host::LoadErrorCodeText(host::LoadError::DeniedExternal),
+                    "E1007") == 0);
+  CHECK(std::strcmp(host::LoadErrorCodeText(host::LoadError::EntryFailed),
+                    "E1014") == 0);
+  CHECK(host::LoadErrorFromAudit(0) == host::LoadError::Ok);
+  CHECK(host::LoadErrorFromAudit(7) == host::LoadError::BadReloc);
+  CHECK(host::LoadErrorFromAudit(11) == host::LoadError::WritableExecutable);
+  CHECK(host::LoadErrorFromAudit(999) == host::LoadError::FileTruncated);
+  for (int i = 0; i <= 11; ++i) {
+    const host::LoadError e = host::LoadErrorFromAudit(i);
+    CHECK(host::LoadErrorCodeText(e)[0] == 'E');
+    CHECK(host::LoadErrorText(e)[0] != '\\0');
+  }
+  std::printf("[Suite 159b] PASSED\n");
+  return true;
+}
+
+bool RunSuite159c_Journal() {
+  std::printf("[Suite 159c] Load journal...\n");
+  host::LoadJournal j;
+  CHECK(j.count == 0);
+  for (uint8_t i = 0; i < 12; ++i)
+    CHECK(j.Record(static_cast<host::LoadStep>(i), 10));
+  CHECK(j.count == 12);
+  CHECK(!j.Record(host::LoadStep::Done, 1)); // fixed cap, no overflow
+  CHECK(j.count == 12);
+  j.Reset();
+  CHECK(j.count == 0);
+  CHECK(j.Record(host::LoadStep::Protect, 7));
+  CHECK(j.entries[0].step == host::LoadStep::Protect);
+  CHECK(j.entries[0].duration_us == 7);
+  CHECK(host::LoadStepName(host::LoadStep::Protect)[0] != '\\0');
+  CHECK(host::KernelObjectTypeName(host::KernelObjectType::Subscription)[0] !=
+        '\\0');
+  std::printf("[Suite 159c] PASSED\n");
+  return true;
+}
+
+bool RunSuite159d_Audit(const HostBindings &host) {
+  std::printf("[Suite 159d] W+X and forbidden-import rejection...\n");
+  char err[256]{};
+  // W+X section: CNT_CODE|EXECUTE|READ|WRITE. Must be rejected with E1003.
+  constexpr uint32_t kWxChars = 0xE0000020u;
+  const auto wx =
+      coff21::CraftObj({{".text", kWxChars, {0xC3}}}, {},
+                       {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(wx.data(), wx.size(), err, sizeof(err)) ==
+        coff21::kAuditWxorX);
+  CHECK(ContainsCi(err, "E1003"));
+  // Banned CRT machinery still rejected, now with its E-code.
+  const auto banned = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"__CxxFrameHandler4", 0, 0}});
+  CHECK(host.CoffAuditBuffer(banned.data(), banned.size(), err, sizeof(err)) ==
+        coff21::kAuditBanned);
+  CHECK(ContainsCi(err, "E1006"));
+  // Import outside the X-table safe list: denied with E1007.
+  const auto denied =
+      coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}}, {},
+                       {{"DotaPluginEntry", 0, 1}, {"LoadLibraryA", 0, 0}});
+  CHECK(host.CoffAuditBuffer(denied.data(), denied.size(), err, sizeof(err)) ==
+        coff21::kAuditDenied);
+  CHECK(ContainsCi(err, "E1007"));
+  std::printf("[Suite 159d] PASSED\n");
+  return true;
+}
+
+bool RunSuite159e_Cycles(const HostBindings &host,
+                         const dota::detail::CoreApiTable *api,
+                         const std::filesystem::path &test_obj) {
+  std::printf(
+      "[Suite 159e] 100 load/unload cycles, no kernel object growth...\n");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  uint64_t live0 = 0, created0 = 0, closed0 = 0;
+  host.CoffKernelStats(&live0, &created0, &closed0);
+  for (int i = 0; i < 100; ++i) {
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+    host.Tick(2000u + static_cast<uint32_t>(i), 0.033f);
+    host.UnloadAll();
+  }
+  host.Tick(2200, 0.033f);
+  uint64_t live1 = 0, created1 = 0, closed1 = 0;
+  host.CoffKernelStats(&live1, &created1, &closed1);
+  CHECK(live1 == live0);
+  CHECK(created1 > created0 && closed1 > closed0);
+  CHECK(created1 - closed1 == live1);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 159e] PASSED\n");
+  return true;
+}
+
+bool RunSuite159(const HostBindings &host, const dota::detail::CoreApiTable *api,
+                const TestPaths &paths) {
+  std::printf("[Suite 159] COFF loader as the kernel core...\n");
+  CHECK(host.CoffKernelStats);
+  CHECK(!paths.test_obj.empty());
+  bool ok = true;
+  ok = ok && RunSuite159a_StateMachine();
+  ok = ok && RunSuite159b_LoadErrors();
+  ok = ok && RunSuite159c_Journal();
+  ok = ok && RunSuite159d_Audit(host);
+  ok = ok && RunSuite159e_Cycles(host, api, paths.test_obj);
+  if (ok)
+    std::printf("[Suite 159] PASSED\n");
   return ok;
 }
 
@@ -20857,6 +21026,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite28(host, api);
   ok = ok && RunSuite29(host, api);
   ok = ok && RunSuite21(host, api, paths);
+  ok = ok && RunSuite159(host, api, paths);
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);

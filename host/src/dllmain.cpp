@@ -85,6 +85,17 @@ FENTANYL_HOST_API bool FentanylCoffSetModuleQuota(const wchar_t *path,
               : false;
 }
 
+FENTANYL_HOST_API void FentanylCoffKernelStats(uint64_t *out_live,
+                                              uint64_t *out_created,
+                                              uint64_t *out_closed) {
+  if (out_live)
+    *out_live = host::KernelObjects().LiveTotal();
+  if (out_created)
+    *out_created = host::KernelObjects().CreatedTotal();
+  if (out_closed)
+    *out_closed = host::KernelObjects().ClosedTotal();
+}
+
 FENTANYL_HOST_API void FentanylShutdownHost() {
   host::builtin::ShutdownAll();
   host::ImGui_UninstallHooks();
@@ -96,6 +107,8 @@ FENTANYL_HOST_API void FentanylShutdownHost() {
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::FrameTickArm();
   host::GetSchemaBridge().BeginTick(tick_count, dt);
+  // SAM-159: kernel state hop Ready -> Running on the first tick (K-02).
+  host::GetModuleManager().MarkTicked();
   host::GetModuleManager().PollHotReload();
   host::builtin::TickAll(tick_count, dt);
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));

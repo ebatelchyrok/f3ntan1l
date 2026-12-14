@@ -70,8 +70,8 @@ namespace host {
 
 void SchemaBridge::Initialize() {
   std::lock_guard<std::mutex> lock(g_ServiceMtx);
-  g_Services[dota::IOrderService::ID] = &g_DefaultOrderService;
-  g_Services[dota::ITinkerBrainService::ID] = &g_DefaultTinkerService;
+  g_Services[dota::IOrderService::ID] = {&g_DefaultOrderService, 0};
+  g_Services[dota::ITinkerBrainService::ID] = {&g_DefaultTinkerService, 0};
 }
 
 void SchemaBridge::Shutdown() {
