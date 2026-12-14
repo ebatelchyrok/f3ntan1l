@@ -5,6 +5,9 @@
 // (-fsanitize=fuzzer,address -I sdk/include). Dual mode like
 // fuzz_coff_audit.cpp: LLVMFuzzerTestOneInput for engines, standalone main
 // with embedded valid seeds + bounded mutation loop for CI short runs.
+// The standalone main compiles only with -DFUZZ_PROTO_VIEW_STANDALONE:
+// clang does not define FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION by itself,
+// so a negative guard links two mains under -fsanitize=fuzzer.
 // A newly found crasher becomes a regression: paste its bytes into
 // kRegressionCases below.
 
@@ -141,7 +144,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   return 0;
 }
 
-#ifndef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+#ifdef FUZZ_PROTO_VIEW_STANDALONE
 
 namespace {
 
@@ -285,4 +288,4 @@ int main(int argc, char **argv) {
   return 0;
 }
 
-#endif // FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+#endif // FUZZ_PROTO_VIEW_STANDALONE

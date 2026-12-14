@@ -66,11 +66,15 @@ cxx_binary(
 
 # SAM-99: fuzz-харнесс протобуф-вью (dota::proto::ProtoView, только заголовки
 # SDK). Портативный: тот же файл едет на Linux CI под настоящим libFuzzer.
+# Standalone main включается только этим макросом (под libFuzzer его нет,
+# иначе два main не слинкуются).
 cxx_binary(
     name = "fuzz_proto_view",
     srcs = ["fuzz/fuzz_proto_view.cpp"],
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
+        "-DFUZZ_PROTO_VIEW_STANDALONE",
+    ],
     linker_flags = DOTA_DLL_LINKER_FLAGS,
     deps = ["//sdk:fentanyl_sdk"],
     visibility = ["PUBLIC"],

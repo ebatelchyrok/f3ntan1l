@@ -101,8 +101,8 @@ jobs:
           clang++ -std=c++17 -fsanitize=fuzzer,address -fno-omit-frame-pointer \
             -I sdk/include tests/fuzz/fuzz_proto_view.cpp -o /tmp/fuzz_proto_view
           /tmp/fuzz_proto_view -max_total_time=60 -seed=1 -print_final_stats=1
-          clang++ -std=c++17 -Wall -Wextra -I sdk/include \
-            tests/fuzz/fuzz_proto_view.cpp -o /tmp/fuzz_proto_standalone
+          clang++ -std=c++17 -Wall -Wextra -DFUZZ_PROTO_VIEW_STANDALONE \
+            -I sdk/include tests/fuzz/fuzz_proto_view.cpp -o /tmp/fuzz_proto_standalone
           /tmp/fuzz_proto_standalone --seconds 5 --iters 2000
       - name: generated headers carry machine-output marker, no IR names hardcoded
         if: ${{ !cancelled() }}

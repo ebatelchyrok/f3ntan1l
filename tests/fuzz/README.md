@@ -2,10 +2,11 @@
 
 Three parsers of untrusted bytes, three harnesses. Each C++ file exports
 `LLVMFuzzerTestOneInput`, so it builds under libFuzzer (`clang++
--fsanitize=fuzzer,address`) and AFL++ (`afl-clang-fast++`); without
-`FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION` it builds as a standalone
-runner (MSVC, CI short runs) with embedded regression seeds plus a bounded
-deterministic mutation loop (`--seconds/--iters/--seed`).
+-fsanitize=fuzzer,address`) and AFL++ (`afl-clang-fast++`); with
+`-DFUZZ_PROTO_VIEW_STANDALONE` (`fuzz_proto_view.cpp`) — or without
+`FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION` (`fuzz_coff_audit.cpp`) — it
+builds as a standalone runner (MSVC, CI short runs) with embedded regression
+seeds plus a bounded deterministic mutation loop (`--seconds/--iters/--seed`).
 
 | Harness | Target | Notes |
 |---|---|---|
