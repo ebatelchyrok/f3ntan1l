@@ -20416,7 +20416,7 @@ bool RunSuiteUnsafe(const HostBindings &host,
     Node head{&tail, 1};
     auto f = Follow(why<"suite: follow chain">, Addr{&head}, 0);
     CHECK(f.IsOk() && f.Value() == Addr{&tail});
-    auto f2 = Follow(why<"suite: follow broken">, Addr{&head}, 0, 0);
+    auto f2 = Follow(why<"suite: follow broken">, Addr{&head}, 0, 0, 0);
     CHECK(f2.IsErr());
   }
 
