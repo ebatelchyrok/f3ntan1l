@@ -238,6 +238,28 @@ jobs:
           path: bench/sdk_current.json
           retention-days: 14
 
+      # SAM-161: шлюз производительности против прошлого выпуска (R-20/V-09).
+      # Отчётный шаг: без --enforce регрессия — только ::warning::, шаг зелёный;
+      # таблица «было/стало» — в summary PR, единый bench-result.json — в артефактах.
+      # --enforce включается в выпуске (см. docs/perf_gate.md).
+      - name: Perf gate vs previous release (report-only)
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/perf_gate.py --self-test
+          python tools/perf_gate.py --collect --out "$env:RUNNER_TEMP/bench-result.json"
+          python tools/perf_gate.py --current "$env:RUNNER_TEMP/bench-result.json" --markdown-out "$env:RUNNER_TEMP/perf_gate.md"
+          Get-Content "$env:RUNNER_TEMP/perf_gate.md" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload unified bench result
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: perf-gate-${{ github.run_id }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/bench-result.json
+            ${{ runner.temp }}/perf_gate.md
+          retention-days: 14
+
       # gen-check needs cue; the module proxy verifies the pinned version
       # against the Go checksum database.
       - name: Install cue (pinned)
