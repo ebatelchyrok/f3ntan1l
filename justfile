@@ -463,7 +463,7 @@ cue-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $tmp = Join-Path $env:TEMP 'cue-check'
     New-Item -ItemType Directory -Force $tmp | Out-Null
-    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR','modifierStates','abilityModifiers')) {
+    foreach ($e in @('canonicalSpecialKeys','canonicalItems','canonicalAbilities','canonicalAbilityClasses','canonicalHeroes','canonicalBuffs','specialKindTables','classTables','schemaTables','gameTables','unitTables','canonicalOrders','canonicalConvars','canonicalConCommands','routing','manifests','gameIR','modifierStates','abilityModifiers','canonicalBuffFacts')) {
         cue export ./tools/codegen-cue -e $e --out json -f -o (Join-Path $tmp ($e + '.json'))
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
@@ -737,6 +737,10 @@ vscript-coverage-check:
 # frame_arena.hpp (counted in T1/all); SAM-122 pool-aware sync (+34096 to
 # all vs the pre-merge pins: sync.hpp Mutex/AtomicCell/Once + untiered
 # sync_send.hpp Channel/Event/Latch; T0/T1 drift at HEAD also re-pinned;
+# SAM-128 F1 containers (slot_map/small_string/format/lru_cache, +16773 to
+# T1/all) NOT re-pinned: pins stay per owner 2026-12-13, the growth is
+# compensated by comment slimming across fn/ headers (net T1 +4120, all
+# +166 vs pre-merge; margins ~180/~170 B, gate green);
 # review (+6388 to all: TryCallOnce/docs) re-pinned to fact; SAM-124
 # simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact; SAM-101 MSVC compat (+961 to all) re-pinned to fact);
 # exec split into exec_core/exec_sched/exec_algo with a thin
@@ -761,7 +765,7 @@ fn-budget-check:
     $allmax = 669094
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }

@@ -452,6 +452,7 @@ struct Args {
     canonical_heroes: Option<String>,
     lua_heroes: Option<String>,
     canonical_buffs: Option<String>,
+    canonical_buff_facts: Option<String>,
     lua_buffs: Option<String>,
     d2d_dir: Option<String>,
     lua_facets: Option<String>,
@@ -505,6 +506,7 @@ fn parse_args() -> Result<Args, String> {
     let mut canonical_heroes: Option<String> = None;
     let mut lua_heroes: Option<String> = None;
     let mut canonical_buffs: Option<String> = None;
+    let mut canonical_buff_facts: Option<String> = None;
     let mut lua_buffs: Option<String> = None;
     let mut d2d_dir: Option<String> = None;
     let mut lua_facets: Option<String> = None;
@@ -558,6 +560,7 @@ fn parse_args() -> Result<Args, String> {
             "--canonical-heroes" => canonical_heroes = rest.next(),
             "--lua-heroes" => lua_heroes = rest.next(),
             "--canonical-buffs" => canonical_buffs = rest.next(),
+            "--canonical-buff-facts" => canonical_buff_facts = rest.next(),
             "--lua-buffs" => lua_buffs = rest.next(),
             "--d2d-dir" => d2d_dir = rest.next(),
             "--lua-facets" => lua_facets = rest.next(),
@@ -640,6 +643,7 @@ fn parse_args() -> Result<Args, String> {
         canonical_heroes,
         lua_heroes,
         canonical_buffs,
+        canonical_buff_facts,
         lua_buffs,
         d2d_dir,
         lua_facets,
@@ -1143,11 +1147,13 @@ fn emit_buff_ids(
 fn emit_buffs(
     out: &str,
     canonical_buffs: Option<String>,
+    canonical_buff_facts: Option<String>,
     wrapper_zip: Option<String>,
     dump_dir: Option<String>,
     repo_root: Option<String>,
     lua_buffs: Option<String>,
     class_tables: Option<String>,
+    modifier_states: Option<String>,
     banner: &str,
 ) -> Result<usize, String> {
     let canon_path = canonical_buffs.ok_or("--emit buffs needs --canonical-buffs JSON")?;
@@ -1155,6 +1161,16 @@ fn emit_buffs(
         .map_err(|e| format!("cannot read canonical buffs {canon_path}: {e}"))?;
     let canon: Vec<buffs::CanonicalBuff> = serde_json::from_str(&canon_text)
         .map_err(|e| format!("cannot parse canonical buffs {canon_path}: {e}"))?;
+    // SAM-141/K7: curated buff facts (`cue export -e canonicalBuffFacts`).
+    // Absent without the flag: header renders the plain CModifier form.
+    let facts: Vec<buffs::BuffFact> = match canonical_buff_facts {
+        Some(p) => {
+            let t = std::fs::read_to_string(&p)
+                .map_err(|e| format!("cannot read buff facts {p}: {e}"))?;
+            serde_json::from_str(&t).map_err(|e| format!("cannot parse buff facts {p}: {e}"))?
+        }
+        None => Vec::new(),
+    };
     let lua_names: Vec<String> = match lua_buffs {
         Some(p) => {
             let t = std::fs::read_to_string(&p)
@@ -1174,7 +1190,15 @@ fn emit_buffs(
         class_tables: Some(&tables),
     };
     let disc = buffs::discover_buff_classes(&inp)?;
-    let lines = buffs::render_buffs_header(banner, &canon, &disc, &tables);
+    // K4 modifierStates keyed by modifier name; kStates renders only rows
+    // present here (absent without the flag: "no fact, no member").
+    let sem = match modifier_states {
+        Some(p) => load_modifier_states(&p)?,
+        None => effects::ModifierSemanticsTable::new(),
+    };
+    let states: HashMap<String, Vec<String>> =
+        sem.into_iter().map(|(k, v)| (k, v.states)).collect();
+    let lines = buffs::render_buffs_header(banner, &canon, &disc, &tables, &facts, &states)?;
     write_text_file(out, &lines.join("\n"))?;
     Ok(disc.structs.len())
 }
@@ -2906,11 +2930,13 @@ fn run() -> Result<(), String> {
         let count = emit_buffs(
             &args.out,
             args.canonical_buffs.clone(),
+            args.canonical_buff_facts.clone(),
             args.wrapper_zip.clone(),
             args.dump_dir.clone(),
             args.repo_root.clone(),
             args.lua_buffs.clone(),
             args.class_tables.clone(),
+            args.modifier_states.clone(),
             &banner,
         )?;
         println!("wrote {} ({count} structs)", args.out);

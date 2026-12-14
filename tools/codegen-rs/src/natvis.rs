@@ -149,10 +149,24 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
         i += 1;
     }
     // Tag-balance scan: find each <...>, respecting quoted attribute values.
+    // A `<` that cannot open a tag, comment or PI (e.g. a raw `<` left from
+    // a broken `&lt;` entity inside text or an attribute value) ends the
+    // scan with an error instead of being silently skipped by the
+    // quote-aware scan below.
     let mut stack: Vec<String> = Vec::new();
     let mut pos = 0;
     while let Some(rel) = xml[pos..].find('<') {
         let mut j = pos + rel + 1;
+        let next = xml.as_bytes().get(j).copied().unwrap_or(0);
+        if !(next.is_ascii_alphabetic()
+            || next == b'_'
+            || next == b':'
+            || next == b'/'
+            || next == b'!'
+            || next == b'?')
+        {
+            return Err(format!("natvis: raw '<' at byte {}", pos + rel));
+        }
         // Skip XML comments and processing instructions wholesale.
         if xml[j..].starts_with("!--") {
             let end = xml[j..]

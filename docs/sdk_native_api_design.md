@@ -59,7 +59,7 @@ private:
     if (s.m_bIsIllusion()) co_return;                  // ← Schema_ReadField(h, hash(C_DOTA_BaseNPC), hash(m_bIsIllusion)), SEH на хосте
     // s.m_flDuration();                               // ошибка компиляции: такого поля нет у C_DOTA_BaseNPC и его предков
 
-    if (cfg_.use_hex && !foe.HasBuff<buffs::Modifier_LionVoodoo>()) {   // есть: entities.hpp:1777
+    if (cfg_.use_hex && !foe.HasBuff<buffs::LionVoodoo>()) {   // есть: entities.hpp:1777
       auto hex = co_await me.Voodoo().CastOn(foe);     // PX-02: Submit сразу, co_await ждёт фазу/КД; Result<CastDone, CastError>
       if (!hex) { log::warn("hex: {}", hex.Error()); co_return; }       // Vetoed | Interrupted | Timeout
     }

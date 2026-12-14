@@ -36,7 +36,7 @@ inline std::atomic<int>& ActiveSnapshots() noexcept {
 
 } // namespace detail_snapshot
 
-struct SnapshotView;
+struct SnapshotView; // defined below; World::Snapshot family names it first
 
 namespace World {
 inline SnapshotView Snapshot() noexcept;
