@@ -46,15 +46,27 @@ using Attribute = db::HeroAttr;
 template <typename Derived, HeroId HeroIdV>
 struct HeroOf : CHero {
     static constexpr HeroId kHeroId = HeroIdV;
+    // What: Compile-time lookup of this hero's static HeroSpec row (null for units outside the roster).
+    // Low-level: db::FindHero binary search over constexpr kHeroes, evaluated at compile time.
+    // Cost: zero at runtime; no allocation, no verbs.
+    // Thread: any thread; constant data.
     static constexpr const db::HeroSpec* kSpec = db::FindHero(HeroIdV);
     using CHero::CHero;
 
+    // What: Lists the eight talent ability ids of this hero from the static tables.
+    // Low-level: db::TalentsFor span copied into a SmallVec; no verbs.
+    // Cost: no allocation (inline SmallVec of 8); no locks.
+    // Thread: any thread; static table data.
     fn::SmallVec<AbilityId, 8> Talents() const noexcept {
         fn::SmallVec<AbilityId, 8> out;
         for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
         return out;
     }
     // Learned level-10..25 talent at one tier (None when not learned).
+    // What: Returns the talent learned at one level tier (10/15/20/25), empty when none or level is invalid.
+    // Low-level: db::TalentsFor + TalentIsLearned (ability level reads).
+    // Cost: no allocation; at most two level reads.
+    // Thread: game thread, tick phase that may read entities.
     fn::Option<AbilityId> TalentAt(int level) const noexcept {
         if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
         const size_t tier = static_cast<size_t>(level - 10) / 5;
@@ -67,16 +79,28 @@ struct HeroOf : CHero {
         return {};
     }
     // Typed talent check (talents::X): is this talent learned?
+    // What: Typed check: is the talent type T (talents::X) learned on this hero.
+    // Low-level: TalentIsLearned(T::kId).
+    // Cost: no allocation; one level read.
+    // Thread: game thread, tick phase that may read entities.
     template <typename Talent>
     bool Talent() const noexcept {
         return TalentIsLearned(Talent::kId);
     }
+    // What: Lists the facet ids of this hero from the static tables.
+    // Low-level: db::FacetsFor span copied into a SmallVec; no verbs.
+    // Cost: no allocation (inline SmallVec of 8); no locks.
+    // Thread: any thread; static table data.
     fn::SmallVec<FacetId, 8> Facets() const noexcept {
         fn::SmallVec<FacetId, 8> out;
         for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
             out.Push(static_cast<FacetId>(f.name_hash));
         return out;
     }
+    // What: Returns the facet currently selected on the hero, empty when none.
+    // Low-level: GetFacetID schema read mapped through db::FacetsFor.
+    // Cost: no allocation; one schema read.
+    // Thread: game thread, tick phase that may read entities.
     fn::Option<FacetId> Facet() const noexcept {
         const int32_t id = GetFacetID();
         if (id == 0) return {};
@@ -89,10 +113,18 @@ struct HeroOf : CHero {
             return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
         return {};
     }
+    // What: Returns the hero roles as a typed flag set (HeroRole bits).
+    // Low-level: db::FindHeroRoles lookup over constexpr kHeroRoles; no verbs.
+    // Cost: no allocation; binary search by hero id.
+    // Thread: any thread; static table data.
     HeroRoles Roles() const noexcept {
         const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId);
         return r ? HeroRoles(r->roles) : HeroRoles{};
     }
+    // What: Returns the npc_heroes Rolelevels value for one role (0 when unknown).
+    // Low-level: db::FindHeroRoles lookup, bit index into role_levels.
+    // Cost: no allocation; binary search.
+    // Thread: any thread; static table data.
     uint8_t RoleLevel(HeroRole role) const noexcept {
         const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId);
         if (!r) return 0;
@@ -100,6 +132,10 @@ struct HeroOf : CHero {
         while (bit < 8 && (static_cast<uint8_t>(1u << bit) != static_cast<uint8_t>(role))) ++bit;
         return bit < 8 ? r->role_levels[bit] : 0;
     }
+    // What: Returns the hero complexity (0..3) from the static tables, 0 when unknown.
+    // Low-level: db::FindHeroRoles lookup.
+    // Cost: no allocation; binary search.
+    // Thread: any thread; static table data.
     int Complexity() const noexcept {
         if (const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId)) return r->complexity;
         return 0;
@@ -107,15 +143,31 @@ struct HeroOf : CHero {
     // Static base stats for MockWorld and offline math (live values stay
     // on the schema fields). Ultimate()/PrimaryAttribute() are inherited
     // from CHero unchanged: table-driven, defined once.
+    // What: Static base move speed from the hero table (default 300 when no row).
+    // Low-level: reads kSpec; no verbs.
+    // Cost: no allocation; one table read.
+    // Thread: any thread; static table data.
     Speed BaseMoveSpeed() const noexcept {
         return Speed{kSpec ? static_cast<float>(kSpec->move_speed) : 300.0f};
     }
+    // What: Static base attack range from the hero table (default 150 when no row).
+    // Low-level: reads kSpec; no verbs.
+    // Cost: no allocation; one table read.
+    // Thread: any thread; static table data.
     Distance BaseAttackRange() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->attack_range) : 150.0f};
     }
+    // What: Static daytime vision radius from the hero table (default 1800 when no row).
+    // Low-level: reads kSpec; no verbs.
+    // Cost: no allocation; one table read.
+    // Thread: any thread; static table data.
     Distance BaseVisionDay() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->vision_day) : 1800.0f};
     }
+    // What: Static night vision radius from the hero table (default 800 when no row).
+    // Low-level: reads kSpec; no verbs.
+    // Cost: no allocation; one table read.
+    // Thread: any thread; static table data.
     Distance BaseVisionNight() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->vision_night) : 800.0f};
     }

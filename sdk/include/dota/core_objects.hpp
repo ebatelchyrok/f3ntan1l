@@ -143,6 +143,10 @@ public:
     return Get<ItemT>(include_backpack).HasValue();
   }
   // Items sitting in the six active slots (K8 inventory iteration).
+  // What: Returns the items sitting in the six active inventory slots.
+  // Low-level: iterates slots 0..5 via the inventory schema reads.
+  // Cost: no allocation (inline SmallVec of 6); up to six slot reads.
+  // Thread: game thread, tick phase that may read entities.
   [[nodiscard]] fn::SmallVec<CItem, 6> Active() const noexcept {
     fn::SmallVec<CItem, 6> out;
     for (uint32_t i = 0; i < 6; ++i) {
