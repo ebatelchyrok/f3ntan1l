@@ -17,6 +17,86 @@ pub struct CanonicalBuff {
     pub name: String,
 }
 
+/// SAM-141/K7: one curated `canonicalBuffFacts` row (mirrors
+/// `tools/codegen-cue/canonical_buff_facts.cue`). Only modifiers with a
+/// row render kKind/kDispel/kSource ("no fact, no member", codegen_v4.md
+/// §1); kStates comes from the K4 `modifierStates` table passed alongside.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct BuffFact {
+    pub modifier: String,
+    pub kind: String,
+    pub dispel: String,
+    #[serde(rename = "sourceKind")]
+    pub source_kind: String,
+    #[serde(rename = "sourceIdent")]
+    pub source_ident: String,
+    pub loc: String,
+}
+
+/// Known `dota::State` enumerators (sdk/include/dota/buff_types.hpp);
+/// kStates renders only these, fail-closed.
+const BUFF_STATES: &[&str] = &[
+    "Stunned",
+    "Hexed",
+    "Rooted",
+    "Silenced",
+    "Muted",
+    "Disarmed",
+    "Sleep",
+    "Fear",
+    "Taunt",
+    "Break",
+    "Invulnerable",
+    "MagicImmune",
+    "Invisible",
+];
+
+/// Fail-closed fact lookup: every row must name a canonical buff, carry
+/// known kind/dispel/source values and a sane source ident; unknown rows
+/// are an error, never silently skipped.
+fn fact_table<'a>(
+    canonical: &[CanonicalBuff],
+    facts: &'a [BuffFact],
+) -> Result<HashMap<&'a str, &'a BuffFact>, String> {
+    let known: HashSet<&str> = canonical.iter().map(|e| e.name.as_str()).collect();
+    let mut out: HashMap<&'a str, &'a BuffFact> = HashMap::new();
+    for f in facts {
+        if !known.contains(f.modifier.as_str()) {
+            return Err(format!("buff facts: unknown buff {}", f.modifier));
+        }
+        if f.kind != "Buff" && f.kind != "Debuff" {
+            return Err(format!(
+                "buff facts {}: unknown kind {}",
+                f.modifier, f.kind
+            ));
+        }
+        if f.dispel != "None" && f.dispel != "Basic" && f.dispel != "Strong" {
+            return Err(format!(
+                "buff facts {}: unknown dispel {}",
+                f.modifier, f.dispel
+            ));
+        }
+        if f.source_kind != "Item" && f.source_kind != "Ability" {
+            return Err(format!(
+                "buff facts {}: unknown sourceKind {}",
+                f.modifier, f.source_kind
+            ));
+        }
+        if f.source_ident.is_empty()
+            || !f
+                .source_ident
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Err(format!("buff facts {}: bad sourceIdent", f.modifier));
+        }
+        if out.insert(f.modifier.as_str(), f).is_some() {
+            return Err(format!("buff facts: duplicate row {}", f.modifier));
+        }
+    }
+    Ok(out)
+}
+
 pub struct BuffDiscoveryInputs<'a> {
     pub canonical: &'a [CanonicalBuff],
     pub wrapper_zip: Option<&'a str>,
@@ -428,9 +508,12 @@ pub fn render_buffs_header(
     canonical: &[CanonicalBuff],
     disc: &BuffClassDiscovery,
     tables: &crate::classes::ClassTables,
-) -> Vec<String> {
+    facts: &[BuffFact],
+    states: &HashMap<String, Vec<String>>,
+) -> Result<Vec<String>, String> {
     let reserved: HashSet<String> = tables.modifier_base_reserved.iter().cloned().collect();
     let win: HashSet<String> = tables.cpp_win_macros.iter().cloned().collect();
+    let fact_by_modifier = fact_table(canonical, facts)?;
     let mut lines = vec![
         "#pragma once".to_string(),
         String::new(),
@@ -445,6 +528,58 @@ pub fn render_buffs_header(
     ];
     for e in canonical {
         let mut used: HashSet<String> = HashSet::from([e.cls.clone()]);
+        if let Some(f) = fact_by_modifier.get(e.name.as_str()) {
+            // SAM-141/K7: curated facts render the BuffOf<> form with
+            // kKind/kStates/kDispel/kSource (doc: loc name + modifier key).
+            let mut own: Vec<String> = match states.get(&e.name) {
+                Some(v) => v.clone(),
+                None => Vec::new(),
+            };
+            own.sort();
+            own.dedup();
+            for s in &own {
+                if !BUFF_STATES.contains(&s.as_str()) {
+                    return Err(format!("buff facts {}: unknown state {s}", e.name));
+                }
+            }
+            let source_ty = if f.source_kind == "Item" {
+                "ItemId"
+            } else {
+                "AbilityId"
+            };
+            lines.push(format!("/// {} — `{}`.", f.loc, f.modifier));
+            lines.push(format!("struct {} : BuffOf<{}> {{", e.cls, e.cls));
+            lines.push(format!(
+                "    static constexpr BuffId kId = BuffId::{};",
+                e.enum_ident
+            ));
+            lines.push(format!(
+                "    static constexpr BuffKind kKind = BuffKind::{};",
+                f.kind
+            ));
+            if !own.is_empty() {
+                let chain: Vec<String> = own.iter().map(|s| format!("State::{s}")).collect();
+                // A lone State has no implicit StateSet conversion, so a
+                // single state starts from an empty set; longer chains read
+                // as plain `State::A | State::B`.
+                let expr = if own.len() == 1 {
+                    format!("StateSet{{}} | {}", chain.join(" | "))
+                } else {
+                    chain.join(" | ")
+                };
+                lines.push(format!("    static constexpr StateSet kStates = {expr};"));
+            }
+            lines.push(format!(
+                "    static constexpr Dispel kDispel = Dispel::{};",
+                f.dispel
+            ));
+            lines.push(format!(
+                "    static constexpr {source_ty} kSource = {source_ty}::{};",
+                f.source_ident
+            ));
+            lines.push("};".to_string());
+            continue;
+        }
         lines.extend([
             format!("struct {} : CModifier {{", e.cls),
             "    using CModifier::CModifier;".to_string(),
@@ -457,7 +592,7 @@ pub fn render_buffs_header(
             used.insert("IsTargetAlone".to_string());
             lines.extend([
                 "    bool IsTargetAlone() const noexcept {".to_string(),
-                "        return ReadSchemaField<float>(Hash(\"m_flSoloBonus\"), 1.0f) > 0.0f;"
+                "        return low::GetField<float>(Id(), low::kClientMod(), Hash(\"m_flSoloBonus\")).ValueOr(1.0f) > 0.0f;"
                     .to_string(),
                 "    }".to_string(),
             ]);
@@ -502,7 +637,7 @@ pub fn render_buffs_header(
     lines.push(String::new());
     lines.push("} // namespace dota::buffs".to_string());
     lines.push(String::new());
-    lines
+    Ok(lines)
 }
 
 /// Byte-exact BuffId section: `};`, blank, enum, member rows, `};`.
@@ -550,6 +685,180 @@ mod tests {
             items::norm_short(&"rune_arcane".to_lowercase()),
             "runearcane"
         );
+    }
+
+    fn empty_tables() -> crate::classes::ClassTables {
+        crate::classes::ClassTables {
+            schema_types: vec![],
+            field_prefixes: vec![],
+            sdk_type_names: vec![],
+            cpp_win_macros: vec![],
+            ability_base_reserved: vec![],
+            item_base_reserved: vec![],
+            modifier_base_reserved: vec![],
+            hero_base_reserved: vec![],
+            blob_types: vec![],
+            uniform_aliases: vec![],
+            lua_behavior_flags: vec![],
+        }
+    }
+
+    fn k7_canon() -> Vec<CanonicalBuff> {
+        let row = |cls: &str, enum_ident: &str, name: &str| CanonicalBuff {
+            cls: cls.to_string(),
+            enum_ident: enum_ident.to_string(),
+            name: name.to_string(),
+        };
+        vec![
+            row(
+                "SheepstickHex",
+                "Modifier_SheepstickDebuff",
+                "modifier_sheepstick_debuff",
+            ),
+            row("LionVoodoo", "Modifier_LionVoodoo", "modifier_lion_voodoo"),
+            row(
+                "BottleRegen",
+                "Modifier_BottleRegeneration",
+                "modifier_bottle_regeneration",
+            ),
+        ]
+    }
+
+    /// Mirrors `canonical_buff_facts.cue` (SAM-141/K7).
+    fn k7_facts() -> Vec<BuffFact> {
+        fn row(
+            modifier: &str,
+            kind: &str,
+            dispel: &str,
+            source_kind: &str,
+            source_ident: &str,
+            loc: &str,
+        ) -> BuffFact {
+            BuffFact {
+                modifier: modifier.to_string(),
+                kind: kind.to_string(),
+                dispel: dispel.to_string(),
+                source_kind: source_kind.to_string(),
+                source_ident: source_ident.to_string(),
+                loc: loc.to_string(),
+            }
+        }
+        vec![
+            row(
+                "modifier_sheepstick_debuff",
+                "Debuff",
+                "Strong",
+                "Item",
+                "Sheepstick",
+                "Hex (Scythe of Vyse)",
+            ),
+            row(
+                "modifier_lion_voodoo",
+                "Debuff",
+                "Strong",
+                "Ability",
+                "LionVoodoo",
+                "Hex (Voodoo)",
+            ),
+        ]
+    }
+
+    /// Mirrors the `modifierStates` CUE rows for the two K7 buffs.
+    fn k7_states() -> HashMap<String, Vec<String>> {
+        HashMap::from([
+            (
+                "modifier_sheepstick_debuff".to_string(),
+                vec![
+                    "Hexed".to_string(),
+                    "Silenced".to_string(),
+                    "Disarmed".to_string(),
+                ],
+            ),
+            (
+                "modifier_lion_voodoo".to_string(),
+                vec!["Hexed".to_string()],
+            ),
+        ])
+    }
+
+    #[test]
+    fn facts_render_buffof_with_kind_states_dispel_source() {
+        let tables = empty_tables();
+        let out = render_buffs_header(
+            "BANNER",
+            &k7_canon(),
+            &BuffClassDiscovery::default(),
+            &tables,
+            &k7_facts(),
+            &k7_states(),
+        )
+        .expect("k7 facts render");
+        let text = out.join("\n");
+        // SheepstickHex: states sort deterministically (matches the loader).
+        for want in [
+            "/// Hex (Scythe of Vyse) — `modifier_sheepstick_debuff`.",
+            "struct SheepstickHex : BuffOf<SheepstickHex> {",
+            "    static constexpr BuffId kId = BuffId::Modifier_SheepstickDebuff;",
+            "    static constexpr BuffKind kKind = BuffKind::Debuff;",
+            "    static constexpr StateSet kStates = State::Disarmed | State::Hexed | State::Silenced;",
+            "    static constexpr Dispel kDispel = Dispel::Strong;",
+            "    static constexpr ItemId kSource = ItemId::Sheepstick;",
+            "};",
+            "/// Hex (Voodoo) — `modifier_lion_voodoo`.",
+            "struct LionVoodoo : BuffOf<LionVoodoo> {",
+            "    static constexpr BuffKind kKind = BuffKind::Debuff;",
+            "    static constexpr StateSet kStates = StateSet{} | State::Hexed;",
+            "    static constexpr Dispel kDispel = Dispel::Strong;",
+            "    static constexpr AbilityId kSource = AbilityId::LionVoodoo;",
+            "};",
+        ] {
+            assert!(text.contains(want), "missing line: {want}");
+        }
+        // No fact, no member: BottleRegen keeps the plain CModifier form.
+        assert!(text.contains("struct BottleRegen : CModifier {"));
+    }
+
+    #[test]
+    fn facts_reject_unknown_buff() {
+        let tables = empty_tables();
+        let mut facts = k7_facts();
+        facts.push(BuffFact {
+            modifier: "modifier_no_such_buff".to_string(),
+            kind: "Debuff".to_string(),
+            dispel: "Basic".to_string(),
+            source_kind: "Item".to_string(),
+            source_ident: "Foo".to_string(),
+            loc: "Foo".to_string(),
+        });
+        let err = render_buffs_header(
+            "BANNER",
+            &k7_canon(),
+            &BuffClassDiscovery::default(),
+            &tables,
+            &facts,
+            &k7_states(),
+        )
+        .expect_err("unknown buff must fail closed");
+        assert!(err.contains("unknown buff"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn facts_reject_unknown_state() {
+        let tables = empty_tables();
+        let states: HashMap<String, Vec<String>> = HashMap::from([(
+            "modifier_lion_voodoo".to_string(),
+            vec!["Hexed".to_string(), "Asleep".to_string()],
+        )]);
+        let err = render_buffs_header(
+            "BANNER",
+            &k7_canon(),
+            &BuffClassDiscovery::default(),
+            &tables,
+            &k7_facts(),
+            &states,
+        )
+        .expect_err("unknown state must fail closed");
+        assert!(err.contains("unknown state"), "unexpected error: {err}");
     }
 
     #[test]

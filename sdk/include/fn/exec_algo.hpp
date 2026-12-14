@@ -17,7 +17,18 @@
 #include <utility>
 
 namespace fn::exec {
+// Bulk/WhenAll senders live in detail like the rest of the machinery: the
+// factories below name them as detail::, and every unqualified helper here
+// (Env, WireErrorOrExec, SenderTag, ...) is a detail member (exec_core.hpp).
 namespace detail {
+// Forward: operation types name their senders before the senders are
+// defined. MSVC resolves the dependent alias at definition time, not at
+// instantiation (C2653 without a prior declaration); other toolchains
+// accept the use-before-definition, so this changes nothing for them.
+template <typename S1, typename S2>
+struct WhenAllSender;
+template <typename... Ss>
+struct WhenAnySenderN;
 // ==================== 5. Bulk Sender ====================
 template <typename Fn, typename Rcvr, typename ErrT>
 struct BulkState {
@@ -2177,7 +2188,7 @@ class EventBuffer {
     size_t                  bytes_   = 0;
     size_t                  align_   = 0;
     uint8_t                 kind_    = 0;
-    Overflow                pol_     = Overflow::DropOldest;
+    detail::Overflow                pol_     = detail::Overflow::DropOldest;
     ExecError               last_    = ExecError::None;
     mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
 
@@ -2207,7 +2218,7 @@ class EventBuffer {
   public:
     EventBuffer() noexcept = default;
 
-    explicit EventBuffer(size_t cap, Overflow pol = Overflow::DropOldest) noexcept
+    explicit EventBuffer(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept
         : pol_(pol) {
         Init(cap, pol);
     }
@@ -2249,7 +2260,7 @@ class EventBuffer {
         }
     }
 
-    bool Init(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+    bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         Lock();
         FreeLocked();
         pol_ = pol;
@@ -2295,17 +2306,17 @@ class EventBuffer {
             return true;
         }
         switch (pol_) {
-            case Overflow::DropNewest:
+            case detail::Overflow::DropNewest:
                 ++dropped_;
                 Unlock();
                 return true;
-            case Overflow::Fail:
+            case detail::Overflow::Fail:
                 ++dropped_;
                 last_ = ExecError::Overflow;
                 Unlock();
                 return false;
-            case Overflow::DropOldest:
-            case Overflow::CoalesceByKey:
+            case detail::Overflow::DropOldest:
+            case detail::Overflow::CoalesceByKey:
                 detail::EventDestroyAt(buf_, head_);
                 ::new (static_cast<void*>(&buf_[head_])) T(std::move(v));
                 head_ = (head_ + 1) % cap_;
@@ -2376,9 +2387,9 @@ class EventBuffer {
         Unlock();
         return e;
     }
-    Overflow Policy() const noexcept {
+    detail::Overflow Policy() const noexcept {
         Lock();
-        const Overflow p = pol_;
+        const detail::Overflow p = pol_;
         Unlock();
         return p;
     }
@@ -2423,7 +2434,7 @@ class KeyedEventBuffer {
     size_t                  bytes_   = 0;
     size_t                  align_   = 0;
     uint8_t                 kind_    = 0;
-    Overflow                pol_     = Overflow::DropOldest;
+    detail::Overflow                pol_     = detail::Overflow::DropOldest;
     ExecError               last_    = ExecError::None;
     KeyFn                   keyfn_{};
     mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
@@ -2447,7 +2458,7 @@ class KeyedEventBuffer {
     KeyedEventBuffer() noexcept = default;
 
     explicit KeyedEventBuffer(size_t cap, KeyFn kf,
-                              Overflow pol = Overflow::DropOldest) noexcept
+                              detail::Overflow pol = detail::Overflow::DropOldest) noexcept
         : keyfn_(kf) {
         Init(cap, pol);
     }
@@ -2466,7 +2477,7 @@ class KeyedEventBuffer {
         }
     }
 
-    bool Init(size_t cap, Overflow pol = Overflow::DropOldest) noexcept {
+    bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         if (cap == 0 || buf_ != nullptr) return buf_ != nullptr && cap > 0;
         pol_ = pol;
         uint8_t kind = 0;
@@ -2511,17 +2522,17 @@ class KeyedEventBuffer {
             return true;
         }
         switch (pol_) {
-            case Overflow::DropNewest:
+            case detail::Overflow::DropNewest:
                 ++dropped_;
                 Unlock();
                 return true;
-            case Overflow::Fail:
+            case detail::Overflow::Fail:
                 ++dropped_;
                 last_ = ExecError::Overflow;
                 Unlock();
                 return false;
-            case Overflow::DropOldest:
-            case Overflow::CoalesceByKey:
+            case detail::Overflow::DropOldest:
+            case detail::Overflow::CoalesceByKey:
                 buf_[0].~Entry();
                 for (size_t i = 1; i < count_; ++i) {
                     buf_[i - 1] = std::move(buf_[i]);
@@ -2602,14 +2613,14 @@ class KeyedEventBuffer {
 
 template <typename T>
 inline EventBuffer<T> MakeEventBuffer(size_t cap,
-                                      Overflow pol = Overflow::DropOldest) noexcept {
+                                      detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
     return EventBuffer<T>(cap, pol);
 }
 
 template <typename T, typename Key, typename KeyFn>
 inline KeyedEventBuffer<T, Key, KeyFn>
 MakeKeyedEventBuffer(size_t cap, KeyFn keyfn,
-                     Overflow pol = Overflow::DropOldest) noexcept {
+                     detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
     return KeyedEventBuffer<T, Key, KeyFn>(cap, keyfn, pol);
 }
 

@@ -1,9 +1,5 @@
 #pragma once
 
-// Fixed-capacity containers for COFF/.obj plugins.
-// Header-only, no heap, no rehash, no dynamic init. Capacities are part of
-// the type. Insert past capacity fails gracefully (false / nullptr) instead
-// of growing.
 
 #include "fn/hash.hpp"
 
@@ -21,7 +17,6 @@ enum class SlotState : uint8_t { Empty = 0, Filled = 1, Tombstone = 2 };
 
 } // namespace detail_fixed
 
-// ---- open-addressing set with linear probing, fixed capacity N ----
 
 template <typename T, size_t N> class FixedSet {
   static_assert(N > 0, "fn::FixedSet capacity must be > 0");
@@ -90,7 +85,6 @@ public:
     return false;
   }
 
-  // Returns false when the key is already present or the set is full.
   bool Insert(const T &key) noexcept(std::is_nothrow_copy_constructible_v<T>) {
     size_t idx = StartIdx(key);
     size_t first_tomb = N;
@@ -174,11 +168,8 @@ public:
   constexpr bool Full() const noexcept { return count_ >= N; }
 };
 
-// Flat set with inline storage (no heap, no rehash): the FixedSet above.
-// ("Flat" here means flat storage, like FlatMap — not a sorted vector.)
 template <typename T, size_t N> using FlatSet = FixedSet<T, N>;
 
-// ---- open-addressing map with linear probing, fixed capacity N ----
 
 template <typename K, typename V, size_t N> class FixedMap {
   static_assert(N > 0, "fn::FixedMap capacity must be > 0");
@@ -221,8 +212,6 @@ template <typename K, typename V, size_t N> class FixedMap {
     }
   }
 
-  // Probe result: slot index and whether the key was already present.
-  // N means "table full, no tombstone to reuse".
   struct Probe {
     size_t idx = N;
     bool found = false;
@@ -302,7 +291,6 @@ public:
 
   bool Contains(const K &key) const noexcept { return Find(key) != nullptr; }
 
-  // Returns nullptr when full. Never rehashes.
   V *InsertOrAssign(const K &key, const V &val) {
     Probe p = ProbeFor(key);
     if (p.idx == N)
@@ -362,7 +350,6 @@ public:
   constexpr bool Full() const noexcept { return count_ >= N; }
 };
 
-// ---- fixed-capacity LIFO stack ----
 
 template <typename T, size_t N> class FixedStack {
   static_assert(N > 0, "fn::FixedStack capacity must be > 0");
@@ -447,7 +434,6 @@ public:
   constexpr bool Full() const noexcept { return size_ >= N; }
 };
 
-// ---- fixed-capacity FIFO queue (ring) ----
 
 template <typename T, size_t N> class FixedQueue {
   static_assert(N > 0, "fn::FixedQueue capacity must be > 0");
@@ -532,7 +518,6 @@ public:
 
 } // namespace fn
 
-// Compile-time smoke: capacities are part of the type, no instances needed.
 static_assert(::fn::FixedSet<int, 8>::Capacity() == 8, "fn::FixedSet capacity");
 static_assert(::fn::FixedMap<int, int, 16>::Capacity() == 16,
               "fn::FixedMap capacity");

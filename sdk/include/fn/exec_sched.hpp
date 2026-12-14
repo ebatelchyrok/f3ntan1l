@@ -1,6 +1,6 @@
 #pragma once
 
-// Schedulers for fn::exec (SAM-103 split of fn/exec.hpp; docs: docs/fn_runtime.md §7).
+// Schedulers for fn::exec (SAM-103 split of fn/exec.hpp).
 #include "dota/detail/abi_autogen.hpp"
 
 #include <cstdint>
@@ -12,13 +12,13 @@ enum class ExecError : uint32_t {
     Failed     = 2,
     InvalidArg = 3,
     Timeout    = 4,
-    // SAM-58: reserved for the affinity/deadline/backpressure contracts (notes: docs/fn_runtime.md §7).
+    // SAM-58: reserved for the affinity/deadline/backpressure contracts.
     WrongThread      = 5,
     DeadlineExceeded = 6,
     Overflow         = 7,
 };
 
-// Domain error vocab: sender<T, E> carries a domain E, not necessarily ExecError (notes: docs/fn_runtime.md §7).
+// Domain error vocab: sender<T, E> carries a domain E, not necessarily ExecError.
 enum class CastError : uint32_t {
     None      = 0,
     Cancelled = 1,  // stopped at a terminal/erasure boundary
@@ -33,16 +33,16 @@ enum class OrderError : uint32_t {
     BadOrder  = 3,  // order rejected (stale, wrong phase, illegal args)
 };
 
-// Scheduler affinity: part of the scheduler type (notes: docs/fn_runtime.md §7).
+// Scheduler affinity: part of the scheduler type.
 enum class Affinity : uint8_t { Any = 0, MainTick = 1, Pool = 2 };
 
-// Pool priority lanes (design M4); no Jobs_LaneSubmit yet, the lane rides in Env (notes: docs/fn_runtime.md §7).
+// Pool priority lanes (design M4); no Jobs_LaneSubmit yet, the lane rides in Env.
 enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 
 struct WorkerPoolScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (task §5): pool threads never emit orders (notes: docs/fn_runtime.md §7).
+    // Draw ban (task §5): pool threads never emit orders.
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -67,7 +67,7 @@ constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 struct GameTickScheduler {
     static constexpr bool kIsMainTick = true;
     static constexpr Affinity kAffinity = Affinity::MainTick;
-    // Draw ban (task §5): main-tick continuations may emit orders, hence true (notes: docs/fn_runtime.md §7).
+    // Draw ban (task §5): main-tick continuations may emit orders, hence true.
     static constexpr bool kCanEmitOrders = true;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -88,12 +88,12 @@ struct GameTickScheduler {
 
 constexpr GameTickScheduler GameTick() noexcept { return {}; }
 
-// Priority lane of the pool (design M4); same enqueue path until Jobs_LaneSubmit lands (notes: docs/fn_runtime.md §7).
+// Priority lane of the pool (design M4); same enqueue path until Jobs_LaneSubmit lands.
 template <Lane L>
 struct LaneScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
-    // Draw ban (task §5): pool lanes never emit orders (notes: docs/fn_runtime.md §7).
+    // Draw ban (task §5): pool lanes never emit orders.
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
@@ -118,11 +118,11 @@ constexpr LaneScheduler<L> LanePool() noexcept {
     return {};
 }
 
-// Read-only world projection for worker reads (design M2-lite); orders forbidden by type (notes: docs/fn_runtime.md §7).
+// Read-only world projection for worker reads (design M2-lite); orders forbidden by type.
 struct SnapshotScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
-    // Draw ban (task §5): snapshot readers never emit orders (notes: docs/fn_runtime.md §7).
+    // Draw ban (task §5): snapshot readers never emit orders.
     static constexpr bool kCanEmitOrders = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
@@ -143,7 +143,7 @@ struct SnapshotScheduler {
 
 constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
-// Tick-phase schedulers live in dota::PhaseScheduler<P> (notes: docs/fn_runtime.md §7).
+// Tick-phase schedulers live in dota::PhaseScheduler<P>.
 
 
 } // namespace fn::exec

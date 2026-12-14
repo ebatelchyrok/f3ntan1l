@@ -7,7 +7,6 @@
 
 namespace fn {
 
-// ==================== 8. GAME TIMERS (SLEEPER & INTERVAL) ====================
 class Sleeper {
     float wake_time_ = 0.0f;
 

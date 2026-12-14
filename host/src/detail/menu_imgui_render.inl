@@ -1233,9 +1233,217 @@ const char *TabName(int tab) {
   }
 }
 
+
+// SAM-127 round 2: in-game inspectors (entity + plugin), drawn inside the
+// host menu frame when the DevTools inspector flag is set. Entity reads reuse
+// SEH-guarded host_impl verbs (read-only: entity writes are out of scope);
+// plugin edits are queued and flushed between ticks. Release: no-op.
+#ifdef NDEBUG
+inline void RenderEntityAndPluginInspectors() {}
+#else
+namespace {
+void InspectorHexDump(char *dst, size_t cap, const uint8_t *bytes, size_t n) {
+  size_t p = 0;
+  for (size_t i = 0; i < n && p + 3 < cap; ++i)
+    p += static_cast<size_t>(std::snprintf(dst + p, cap - p, "%02x", bytes[i]));
+  dst[p] = '\0';
+}
+} // namespace
+inline void RenderEntityAndPluginInspectors() {
+  if (!host_impl::DevTools_IsInspectorOpen())
+    return;
+  static char s_entity_filter[64] = {};
+  if (ImGui::Begin("Entity Inspector")) {
+    const dota::Handle picked = host_impl::Inspector_PickUnitUnderCursor();
+    if (!picked.IsValid()) {
+      ImGui::TextUnformatted("no unit under cursor");
+    } else {
+      dota::InspectorClassInfo ci{};
+      if (host_impl::Inspector_GetEntityClass(picked, &ci))
+        ImGui::Text("%s fields: %u", ci.class_name, ci.field_count);
+      ImGui::InputText("search", s_entity_filter, sizeof(s_entity_filter));
+      const size_t n = host_impl::Inspector_GetEntityFieldCount(picked);
+      for (size_t i = 0; i < n; ++i) {
+        dota::InspectorFieldInfo fi{};
+        if (!host_impl::Inspector_GetEntityFieldAt(picked, i, &fi))
+          continue;
+        if (!host_impl::Inspector_MatchFieldFilter(fi.name, s_entity_filter))
+          continue;
+        ImGui::BulletText("%s : %s", fi.name, fi.type);
+        if (fi.has_value) {
+          char val[64] = {};
+          switch (fi.kind) {
+          case dota::InspectorFieldKind::Bool:
+            std::snprintf(val, sizeof(val), "%s",
+                          fi.value[0] ? "true" : "false");
+            break;
+          case dota::InspectorFieldKind::Int: {
+            int64_t v = 0;
+            std::memcpy(&v, fi.value, fi.value_size);
+            if (fi.value_size < 8 && (fi.value[fi.value_size - 1] & 0x80) != 0)
+              v |= (~0LL << (fi.value_size * 8));
+            std::snprintf(val, sizeof(val), "%lld", (long long)v);
+            break;
+          }
+          case dota::InspectorFieldKind::UInt: {
+            uint64_t v = 0;
+            std::memcpy(&v, fi.value, fi.value_size);
+            std::snprintf(val, sizeof(val), "%llu", (unsigned long long)v);
+            break;
+          }
+          case dota::InspectorFieldKind::Float:
+            if (fi.value_size == 8) {
+              double d = 0;
+              std::memcpy(&d, fi.value, 8);
+              std::snprintf(val, sizeof(val), "%f", d);
+            } else {
+              float f = 0;
+              std::memcpy(&f, fi.value, 4);
+              std::snprintf(val, sizeof(val), "%f", (double)f);
+            }
+            break;
+          default:
+            InspectorHexDump(val, sizeof(val), fi.value, fi.value_size);
+            break;
+          }
+          ImGui::SameLine();
+          ImGui::TextUnformatted(val);
+        }
+      }
+      const size_t nm = host_impl::Inspector_GetModifierCount(picked);
+      if (nm > 0 && ImGui::CollapsingHeader("modifiers")) {
+        for (size_t i = 0; i < nm; ++i) {
+          char nb[64] = {};
+          float dur = 0;
+          int32_t st = 0;
+          bool deb = false;
+          if (!host_impl::Inspector_GetModifierAt(picked, i, nb, sizeof(nb),
+                                                 &dur, &st, &deb))
+            continue;
+          ImGui::BulletText("%s stacks=%d dur=%.1f%s", nb, st, (double)dur,
+                            deb ? " debuff" : "");
+        }
+      }
+      dota::Handle abuf[32]{};
+      const size_t na = host_impl::NPC_GetAbilities(picked, abuf, 32);
+      if (na > 0 && ImGui::CollapsingHeader("abilities")) {
+        for (size_t i = 0; i < na && i < 32; ++i) {
+          const std::string_view anm = host_impl::Ability_GetName(abuf[i]);
+          char anb[64] = {};
+          const size_t alen = anm.size() < sizeof(anb) - 1 ? anm.size() : sizeof(anb) - 1;
+          std::memcpy(anb, anm.data(), alen);
+          const int32_t lvl = host_impl::Ability_GetLevel(abuf[i]);
+          ImGui::BulletText("%s level=%d", anb, lvl);
+          const size_t ns = host_impl::Inspector_GetAbilitySpecialKeyCount(abuf[i]);
+          for (size_t k = 0; k < ns; ++k) {
+            dota::Hash32 kh = 0;
+            if (!host_impl::Inspector_GetAbilitySpecialKeyAt(abuf[i], k, &kh))
+              continue;
+            const float sv = host_impl::Inspector_EvalAbilitySpecial(abuf[i], kh, lvl);
+            ImGui::BulletText("special %08x = %.2f", kh, (double)sv);
+          }
+        }
+      }
+    }
+  }
+  ImGui::End();
+  static char s_plugin_filter[64] = {};
+  static uint32_t s_plugin_hash = 0;
+  if (ImGui::Begin("Plugin Inspector")) {
+    const size_t np = host_impl::Inspector_GetPluginCount();
+    for (size_t i = 0; i < np; ++i) {
+      dota::InspectorPluginInfo pi{};
+      if (!host_impl::Inspector_GetPluginAt(i, &pi))
+        continue;
+      if (s_plugin_hash == 0)
+        s_plugin_hash = pi.hash;
+      char lbl[96] = {};
+      std::snprintf(lbl, sizeof(lbl), "%s##plug%08x", pi.name, pi.hash);
+      if (ImGui::Selectable(lbl, pi.hash == s_plugin_hash))
+        s_plugin_hash = pi.hash;
+    }
+    if (s_plugin_hash != 0) {
+      ImGui::InputText("search", s_plugin_filter, sizeof(s_plugin_filter));
+      const size_t nf = host_impl::Inspector_GetPluginFieldCount(s_plugin_hash);
+      for (size_t i = 0; i < nf; ++i) {
+        dota::InspectorFieldDesc fd{};
+        if (!host_impl::Inspector_GetPluginFieldAt(s_plugin_hash, i, &fd))
+          continue;
+        if (!host_impl::Inspector_MatchFieldFilter(fd.name, s_plugin_filter))
+          continue;
+        size_t nl = 0;
+        while (nl < sizeof(fd.name) && fd.name[nl] != '\0')
+          ++nl;
+        const dota::Hash32 fh =
+            dota::Hash(std::string_view(fd.name, nl));
+        ImGui::PushID((int)i);
+        if (fd.kind == dota::InspectorFieldKind::Bool && fd.size == 1) {
+          uint8_t b = 0;
+          bool cur = false;
+          if (host_impl::Inspector_ReadPluginField(s_plugin_hash, fh, &b, 1))
+            cur = b != 0;
+          if (ImGui::Checkbox(fd.name, &cur)) {
+            const uint8_t v = cur ? 1u : 0u;
+            host_impl::Inspector_QueuePluginEdit(s_plugin_hash, fh, &v, 1);
+          }
+        } else if ((fd.kind == dota::InspectorFieldKind::Int ||
+                    fd.kind == dota::InspectorFieldKind::UInt) &&
+                   fd.size >= 1 && fd.size <= 8) {
+          uint8_t raw[8] = {};
+          int64_t v = 0;
+          if (host_impl::Inspector_ReadPluginField(s_plugin_hash, fh, raw, fd.size)) {
+            std::memcpy(&v, raw, fd.size);
+            if (fd.kind == dota::InspectorFieldKind::Int && fd.size < 8 &&
+                (raw[fd.size - 1] & 0x80) != 0)
+              v |= (~0LL << (fd.size * 8));
+          }
+          ImGui::Text("%s = %lld", fd.name, (long long)v);
+          ImGui::SameLine();
+          if (ImGui::Button("+")) {
+            ++v;
+            std::memcpy(raw, &v, fd.size);
+            host_impl::Inspector_QueuePluginEdit(s_plugin_hash, fh, raw, fd.size);
+          }
+          ImGui::SameLine();
+          if (ImGui::Button("-")) {
+            --v;
+            std::memcpy(raw, &v, fd.size);
+            host_impl::Inspector_QueuePluginEdit(s_plugin_hash, fh, raw, fd.size);
+          }
+        } else if (fd.kind == dota::InspectorFieldKind::Float && fd.size == 4) {
+          float f = 0;
+          host_impl::Inspector_ReadPluginField(s_plugin_hash, fh, &f, 4);
+          ImGui::Text("%s = %.3f", fd.name, (double)f);
+          ImGui::SameLine();
+          if (ImGui::Button("+")) {
+            f += 0.1f;
+            host_impl::Inspector_QueuePluginEdit(s_plugin_hash, fh, &f, 4);
+          }
+          ImGui::SameLine();
+          if (ImGui::Button("-")) {
+            f -= 0.1f;
+            host_impl::Inspector_QueuePluginEdit(s_plugin_hash, fh, &f, 4);
+          }
+        } else {
+          uint8_t raw[8] = {};
+          char hex[32] = {};
+          if (fd.size <= 8 &&
+              host_impl::Inspector_ReadPluginField(s_plugin_hash, fh, raw, fd.size))
+            InspectorHexDump(hex, sizeof(hex), raw, fd.size);
+          ImGui::Text("%s [%u] %s", fd.name, fd.size, hex);
+        }
+        ImGui::PopID();
+      }
+    }
+  }
+  ImGui::End();
+}
+#endif
+
 void RenderMenuImGui() {
   if (ImGui::GetCurrentContext() == nullptr)
     return;
+  RenderEntityAndPluginInspectors();
   ShellRestoreOnce();
   MenuShellState &sh = Shell();
   Graph().Push(ImGui::GetIO().DeltaTime);

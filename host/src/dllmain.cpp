@@ -447,6 +447,13 @@ FENTANYL_HOST_API void FentanylMockSetSchemaField(uint64_t target_raw,
   host::MockSetSchemaField(target_raw, field_hash, bytes, size);
 }
 
+FENTANYL_HOST_API void FentanylMockDefineSchemaFieldMeta(uint64_t target_raw,
+                                                         uint32_t field_hash,
+                                                         const char *name,
+                                                         const char *type) {
+  host::MockDefineSchemaFieldMeta(target_raw, field_hash, name, type);
+}
+
 FENTANYL_HOST_API uint64_t FentanylMockAddBuff(
     uint64_t parent_raw, const char *buff_name, float duration, float die_time,
     int32_t stacks, bool is_debuff, uint64_t caster_raw, uint64_t ability_raw) {
