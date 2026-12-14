@@ -12,7 +12,60 @@
 //! (per-order typed Issue helpers over the host arbitration path;
 //! canonical home dota/orders.hpp, included by dota/human.hpp).
 
+use askama::Template;
 use std::collections::{HashMap, HashSet};
+
+/// One enum + descriptor row (templates/orders.hpp).
+struct Row {
+    ident: String,
+    value: String,
+    schema: String,
+    mask: String,
+    doc: String,
+}
+
+struct LegacyView {
+    name: String,
+    params: String,
+}
+
+/// One order's typed-submit helper family (templates/orders_issue.hpp).
+struct OrderView {
+    ident: String,
+    schema: String,
+    doc: String,
+    prio: String,
+    opt_params: String,
+    opt_body: Vec<String>,
+    params: String,
+    fwd: String,
+    legacy: Option<LegacyView>,
+}
+
+/// One CNPC unit-method wrapper.
+struct UnitView {
+    mname: String,
+    ident: String,
+    bare: bool,
+    sig: String,
+    margs: String,
+}
+
+#[derive(Template)]
+#[template(path = "orders.hpp", escape = "none")]
+struct OrdersHpp<'a> {
+    banner: &'a str,
+    rows: &'a [Row],
+    count: usize,
+}
+
+#[derive(Template)]
+#[template(path = "orders_issue.hpp", escape = "none")]
+struct OrdersIssueHpp<'a> {
+    banner: &'a str,
+    orders: &'a [OrderView],
+    units: &'a [UnitView],
+}
 
 #[derive(serde::Deserialize)]
 struct OrderEntry {
@@ -201,10 +254,9 @@ pub fn render_orders(
     }
     let values: HashMap<&str, u32> = schema_rows.iter().map(|(n, v)| (n.as_str(), *v)).collect();
 
-    let mut enum_rows: Vec<String> = Vec::new();
-    let mut desc_rows: Vec<String> = Vec::new();
-    let mut builders: Vec<String> = Vec::new();
-    let mut units: Vec<String> = Vec::new();
+    let mut rows: Vec<Row> = Vec::new();
+    let mut orders: Vec<OrderView> = Vec::new();
+    let mut units: Vec<UnitView> = Vec::new();
     for e in &entries {
         let suffix = e
             .schema
@@ -225,13 +277,14 @@ pub fn render_orders(
         for a in &e.args {
             mask |= arg_bit(a)?;
         }
-        enum_rows.push(format!("  {} = {},", e.ident, value));
-
         let doc = e.doc.replace("*/", "* /");
-        desc_rows.push(format!(
-            "  {{UnitOrder::{}, \"{}\", 0x{:02X}u, \"{}\"}},",
-            e.ident, e.schema, mask, doc
-        ));
+        rows.push(Row {
+            ident: e.ident.clone(),
+            value: value.to_string(),
+            schema: e.schema.clone(),
+            mask: format!("{mask:02X}"),
+            doc: doc.clone(),
+        });
 
         let mut params: Vec<String> = vec!["CEntity issuer".to_string()];
         params.extend(e.args.iter().map(|a| arg_param(a).to_string()));
@@ -272,46 +325,22 @@ pub fn render_orders(
         opt_body.push("req.dedup_window_sec = opts.dedup.ToSeconds().value();".to_string());
         opt_body.push("req.order.queue = opts.queue;".to_string());
         opt_body.push("return SubmitTagged(req);".to_string());
-        builders.push(format!(
-            "// {} ({}): {}\ninline bool {}({}) noexcept {{\n  {}\n}}",
-            e.ident,
-            e.schema,
-            doc,
-            e.ident,
-            opt_params.join(", "),
-            opt_body.join("\n  ")
-        ));
-        // No-opts overload: the IR default priority (canonical_orders.cue),
-        // so a bare call keeps the previous defaults. A separate overload
-        // (not a defaulted `opts = {}`) because the default is per-order and
-        // a defaulted third parameter would make bare calls ambiguous.
-        builders.push(format!(
-            "// {} with the IR default priority ({}).\ninline bool {}({}) noexcept {{\n  return {}({}, OrderOpts{{.prio = Enum::OrderPriority::{}}});\n}}",
-            e.ident,
-            e.prio,
-            e.ident,
-            params.join(", "),
-            e.ident,
-            fwd.join(", "),
-            e.prio
-        ));
-        // Retired positional tail: tag_hash stays required, the rest keeps the
-        // old defaults (prio from the IR, 0.05 s dedup, no queue), so partial
-        // tails like `X(issuer, args, tag)` keep compiling. A fully defaulted
-        // tail would steal the bare `X(issuer, args)` call from the no-opts
-        // overload above, so tag_hash must not default. Deprecated,
-        // delegating to OrderOpts.
-        builders.push(format!(
-            "// {} ({}): {} (retired positional tail).\n[[deprecated(\"используйте OrderOpts\")]]\ninline bool {}({}, Hash32 tag_hash, Enum::OrderPriority prio = Enum::OrderPriority::{}, float dedup_window_sec = 0.05f, bool queue = false) noexcept {{\n  return {}({}, OrderOpts{{.queue = queue, .prio = prio, .tag_hash = tag_hash, .dedup = Duration{{dedup_window_sec}}}});\n}}",
-            e.ident,
-            e.schema,
-            doc,
-            e.ident,
-            params.join(", "),
-            e.prio,
-            e.ident,
-            fwd.join(", ")
-        ));
+        let mut view = OrderView {
+            ident: e.ident.clone(),
+            schema: e.schema.clone(),
+            doc: doc.clone(),
+            prio: e.prio.clone(),
+            opt_params: opt_params.join(", "),
+            opt_body,
+            params: params.join(", "),
+            fwd: fwd.join(", "),
+            legacy: None,
+        };
+        // Retired positional tail: tag_hash stays required (a fully defaulted
+        // tail would steal bare `X(issuer, args)` from the no-opts overload),
+        // the rest keeps the old defaults. The no-opts overload uses the IR
+        // default priority (a separate overload, not a defaulted `opts = {}`,
+        // because the default is per-order). See templates/orders_issue.hpp.
         if let Some(legacy) = &e.legacy {
             if !is_cpp_ident(legacy) {
                 return Err(format!("bad legacy ident: {legacy}"));
@@ -320,17 +349,12 @@ pub fn render_orders(
             lparams.extend(e.args.iter().map(|a| arg_param(a).to_string()));
             lparams.push("Hash32 tag_hash = 0".to_string());
             lparams.push("float dedup_window_sec = 0.05f".to_string());
-            builders.push(format!(
-                "// Retired handwritten spelling of {} (identical defaults).\n[[deprecated(\"используйте orders::{} с OrderOpts\")]]\ninline bool {}({}) noexcept {{\n  return {}({}, OrderOpts{{.prio = Enum::OrderPriority::{}, .tag_hash = tag_hash, .dedup = Duration{{dedup_window_sec}}}});\n}}",
-                e.ident,
-                e.ident,
-                legacy,
-                lparams.join(", "),
-                e.ident,
-                fwd.join(", "),
-                e.prio
-            ));
+            view.legacy = Some(LegacyView {
+                name: legacy.clone(),
+                params: lparams.join(", "),
+            });
         }
+        orders.push(view);
         // CNPC unit method over the helper above (ability-less orders only).
         if let Some(mname) = unit_method_name(&e.ident, &e.args) {
             let mut mparams: Vec<String> = Vec::new();
@@ -341,7 +365,6 @@ pub fn render_orders(
             for a in &e.args {
                 margs.push(unit_fwd(&e.ident, a)?.to_string());
             }
-            let mut mdef = String::new();
             // No bare `Stop()`/`Taunt()`/`Continue()`/`CancelVectorTarget()`:
             // the legacy `M(bool queue = false)` overloads make a zero-arg
             // form ambiguous at every bare call site, so those four keep
@@ -350,41 +373,37 @@ pub fn render_orders(
                 mname.as_str(),
                 "Stop" | "Taunt" | "Continue" | "CancelVectorTarget"
             );
-            if e.args.is_empty() && !has_legacy_bare {
-                mdef.push_str(&format!(
-                    "inline void CNPC::{mname}() const noexcept {{\n  orders::{ident}(*this);\n}}\n\n",
-                    mname = mname,
-                    ident = e.ident
-                ));
-            }
+            let bare = e.args.is_empty() && !has_legacy_bare;
             let sig = if mparams.is_empty() {
                 "orders::OrderOpts opts".to_string()
             } else {
                 mparams.push("orders::OrderOpts opts".to_string());
                 mparams.join(", ")
             };
-            mdef.push_str(&format!(
-                "inline void CNPC::{mname}({sig}) const noexcept {{\n  orders::{ident}({margs}, opts);\n}}",
-                mname = mname,
-                sig = sig,
-                ident = e.ident,
-                margs = margs.join(", ")
-            ));
-            units.push(mdef);
+            units.push(UnitView {
+                mname,
+                ident: e.ident.clone(),
+                bare,
+                sig,
+                margs: margs.join(", "),
+            });
         }
     }
 
-    let orders_hpp = format!(
-        "#pragma once\n\n{banner}\n\n#include <array>\n#include <cstdint>\n\nnamespace dota::Enum {{\n\nenum class UnitOrder : uint32_t {{\n{}\n}};\n\n// Bitmask of OrderEvent fields populated by an order.\ninline constexpr uint8_t kOrderArgTarget = 1u;\ninline constexpr uint8_t kOrderArgPos = 2u;\ninline constexpr uint8_t kOrderArgDir = 4u;\ninline constexpr uint8_t kOrderArgAbility = 8u;\ninline constexpr uint8_t kOrderArgNum = 16u;\n\nstruct OrderDescriptor {{\n  UnitOrder id;\n  const char *schema_name;\n  uint8_t args;\n  const char *doc;\n}};\n\ninline constexpr OrderDescriptor kOrderDescriptors[{}] = {{\n{}\n}};\n\nconstexpr const OrderDescriptor *FindOrderDescriptor(UnitOrder id) noexcept {{\n  for (const auto &d : kOrderDescriptors) {{\n    if (d.id == id) return &d;\n  }}\n  return nullptr;\n}}\n\n}} // namespace dota::Enum\n",
-        enum_rows.join("\n"),
-        entries.len(),
-        desc_rows.join("\n")
-    );
-    let issue_hpp = format!(
-        "#pragma once\n\n{banner}\n\n#include \"dota/entities.hpp\"\n#include \"dota/generated/orders.gen.hpp\"\n#include \"dota/orders.hpp\"\n#include \"dota/types.hpp\"\n\nnamespace dota::orders {{\n\n// Forward declaration: defined in dota/orders.hpp (canonical home since\n// SAM-63, sec. 4.3; umbrella_parity.hpp is only a compat shim). Declared\n// here so the generated helpers below do not depend on include order.\ninline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept;\n\n{}\n\n}} // namespace dota::orders\n\n// Unit methods (SAM-134): thin CNPC wrappers over the helpers above\n// (SubmitTagged transport), declared on CNPC in dota/entities.hpp.\n// Ability orders (CastOn/CastAt) stay free functions only (K6).\nnamespace dota {{\n\n{}\n\n}} // namespace dota\n",
-        builders.join("\n\n"),
-        units.join("\n\n")
-    );
+    let orders_hpp = OrdersHpp {
+        banner,
+        rows: &rows,
+        count: entries.len(),
+    }
+    .render()
+    .map_err(|e| format!("orders template: {e}"))?;
+    let issue_hpp = OrdersIssueHpp {
+        banner,
+        orders: &orders,
+        units: &units,
+    }
+    .render()
+    .map_err(|e| format!("orders_issue template: {e}"))?;
     let a = format!("{out_dir}/orders.gen.hpp");
     let b = format!("{out_dir}/orders_issue.gen.hpp");
     crate::write_text_file(&a, &orders_hpp)?;
