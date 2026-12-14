@@ -157,7 +157,7 @@ constexpr const char* CStr() const noexcept { return buf_; }
 ## `fn::FormatValue`
 
 ```cpp
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, bool v) {
+template <typename Sink> void FormatValue(Sink &sb, int, bool v) {
 ```
 
 - **What:** TODO
@@ -168,7 +168,7 @@ template <size_t C> void FormatValue(StrBuf<C> &sb, int, bool v) {
 ## `fn::FormatValue`
 
 ```cpp
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, char v) {
+template <typename Sink> void FormatValue(Sink &sb, int, char v) {
 ```
 
 - **What:** TODO
@@ -179,7 +179,7 @@ template <size_t C> void FormatValue(StrBuf<C> &sb, int, char v) {
 ## `fn::FormatValue`
 
 ```cpp
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, std::string_view v) {
+template <typename Sink> void FormatValue(Sink &sb, int, std::string_view v) {
 ```
 
 - **What:** TODO
@@ -190,18 +190,7 @@ template <size_t C> void FormatValue(StrBuf<C> &sb, int, std::string_view v) {
 ## `fn::FormatValue`
 
 ```cpp
-template <size_t C> void FormatValue(StrBuf<C> &sb, int, const char *v) {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `fn::FormatValue`
-
-```cpp
-void FormatValue(StrBuf<C> &sb, int, const T &v) {
+template <typename Sink> void FormatValue(Sink &sb, int, const char *v) {
 ```
 
 - **What:** TODO
@@ -212,7 +201,7 @@ void FormatValue(StrBuf<C> &sb, int, const T &v) {
 ## `fn::EmitFmtAt`
 
 ```cpp
-template <size_t C> void EmitFmtAt(StrBuf<C> &, int, size_t) noexcept {
+template <typename Sink> void EmitFmtAt(Sink &, int, size_t) noexcept {
 ```
 
 - **What:** TODO
@@ -223,7 +212,7 @@ template <size_t C> void EmitFmtAt(StrBuf<C> &, int, size_t) noexcept {
 ## `fn::EmitFmtAt`
 
 ```cpp
-template <size_t C, typename First, typename... Rest> void EmitFmtAt(StrBuf<C> &sb, int prec, size_t i, const First &f, const Rest &...r) {
+template <typename Sink, typename First, typename... Rest> void EmitFmtAt(Sink &sb, int prec, size_t i, const First &f, const Rest &...r) {
 ```
 
 - **What:** TODO
@@ -234,7 +223,7 @@ template <size_t C, typename First, typename... Rest> void EmitFmtAt(StrBuf<C> &
 ## `fn::AppendFmt`
 
 ```cpp
-template <size_t C, typename... A> void AppendFmt(StrBuf<C> &sb, FmtString<std::type_identity_t<A>...> fmt, const A &...args) {
+template <typename Sink, typename... A> void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt, const A &...args) {
 ```
 
 - **What:** TODO

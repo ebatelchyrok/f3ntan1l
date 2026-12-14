@@ -2038,7 +2038,7 @@ Duration BuffRemaining(BuffId id) const noexcept {
 ## `dota::CNPC::BuffStacks`
 
 ```cpp
-Stacks BuffStacks(BuffId id) const noexcept {
+::dota::Stacks BuffStacks(BuffId id) const noexcept {
 ```
 
 - **What:** TODO
@@ -2049,7 +2049,7 @@ Stacks BuffStacks(BuffId id) const noexcept {
 ## `dota::CNPC::HasBuff`
 
 ```cpp
-template <typename BuffT> bool HasBuff() const noexcept {
+template <Buff B> bool HasBuff() const noexcept {
 ```
 
 - **What:** TODO
@@ -2060,7 +2060,18 @@ template <typename BuffT> bool HasBuff() const noexcept {
 ## `dota::CNPC::Has`
 
 ```cpp
-template <typename BuffT> bool Has() const noexcept {
+template <Buff B> bool Has() const noexcept { return HasBuff<B>(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::CNPC::Has`
+
+```cpp
+template <AbilityWithApplies A> bool Has() const noexcept {
 ```
 
 - **What:** TODO
@@ -2071,7 +2082,51 @@ template <typename BuffT> bool Has() const noexcept {
 ## `dota::CNPC::GetBuff`
 
 ```cpp
-template <typename BuffT> nx::Option<BuffT> GetBuff() const noexcept {
+template <Buff B> nx::Option<B> GetBuff() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::CNPC::Get`
+
+```cpp
+template <Buff B> nx::Option<B> Get() const noexcept { return GetBuff<B>(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::CNPC::Remaining`
+
+```cpp
+template <Buff B> Duration Remaining() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::CNPC::Stacks`
+
+```cpp
+template <Buff B> ::dota::Stacks Stacks() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::CNPC::States`
+
+```cpp
+StateSet States() const noexcept {
 ```
 
 - **What:** TODO

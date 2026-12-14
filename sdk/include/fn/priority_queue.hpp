@@ -23,6 +23,10 @@ class PriorityQueue {
     Vec<T, InlineN> h_;
     [[no_unique_address]] Less less_{};
 
+    // What: restore heap order upwards.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     void SiftUp(size_t i) {
         while (i > 0) {
             const size_t p = (i - 1) / D;
@@ -31,6 +35,10 @@ class PriorityQueue {
             i = p;
         }
     }
+    // What: restore heap order downwards.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     void SiftDown(size_t i) {
         const size_t n = h_.size();
         for (;;) {
@@ -49,18 +57,38 @@ public:
     explicit PriorityQueue(Less l) : less_(std::move(l)) {}
 
     bool Empty() const noexcept { return h_.size() == 0; }
+    // What: number of stored elements.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     size_t Size() const noexcept { return h_.size(); }
+    // What: remove all elements.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     void Clear() { while (h_.size()) h_.Pop(); }
 
+    // What: insert an element.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     void Push(T v) {
         h_.Push(std::move(v));
         SiftUp(h_.size() - 1);
     }
     // Greatest element; queue must be non-empty.
+    // What: greatest element (queue must be non-empty).
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     const T& Top() const noexcept {
         FN_ASSERT(h_.size() > 0, "fn::PriorityQueue::Top on empty queue");
         return h_[0];
     }
+    // What: remove and return the greatest element.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     Option<T> Pop() {
         if (h_.size() == 0) return {};
         T out = std::move(h_[0]);

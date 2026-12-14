@@ -11,10 +11,21 @@ constexpr bool Ok() const noexcept { return fail == CastFail::Ready; }
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::Describe`
+
+```cpp
+constexpr const char *Describe(CastError e) noexcept {
+```
+
+- **What:** What: human-readable text for the error value (static string, never null).
+- **Low-level:** Low-level: pure switch, no host verbs.
+- **Cost:** Cost: no allocations, no locks, constexpr.
+- **Thread:** Thread: any thread, any tick phase.
+
 ## `dota::ToCastError`
 
 ```cpp
-constexpr CastError ToCastError(CastFail fail) noexcept {
+} namespace dota { constexpr CastError ToCastError(CastFail fail) noexcept {
 ```
 
 - **What:** TODO

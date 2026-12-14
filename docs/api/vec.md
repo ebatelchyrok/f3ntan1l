@@ -22,10 +22,10 @@ uint32_t OwnIndexOf(const T& v) const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::Vec::GrowForInsert`
+## `fn::Vec::GrowAndEmplace`
 
 ```cpp
-void GrowForInsert() {
+template <typename... Args> T& GrowAndEmplace(Args&&... args) {
 ```
 
 - **What:** TODO

@@ -1,5 +1,82 @@
 # API: `sdk/include/fn/exec_sched.hpp`
 
+## `fn::exec::Describe`
+
+```cpp
+constexpr const char* Describe(ExecError e) noexcept {
+```
+
+- **What:** What: human-readable text for the error value (static string, never null).
+- **Low-level:** Low-level: pure switch, no host verbs.
+- **Cost:** Cost: no allocations, no locks, constexpr.
+- **Thread:** Thread: any thread, any tick phase.
+
+## `fn::exec::Describe`
+
+```cpp
+constexpr const char* Describe(CastError e) noexcept {
+```
+
+- **What:** What: human-readable text for the error value (static string, never null).
+- **Low-level:** Low-level: pure switch, no host verbs.
+- **Cost:** Cost: no allocations, no locks, constexpr.
+- **Thread:** Thread: any thread, any tick phase.
+
+## `fn::exec::Describe`
+
+```cpp
+constexpr const char* Describe(OrderError e) noexcept {
+```
+
+- **What:** What: human-readable text for the error value (static string, never null).
+- **Low-level:** Low-level: pure switch, no host verbs.
+- **Cost:** Cost: no allocations, no locks, constexpr.
+- **Thread:** Thread: any thread, any tick phase.
+
+## `fn::exec::ErrorTraits::EmptyOption`
+
+```cpp
+static constexpr exec::CastError EmptyOption() noexcept { return exec::CastError::Failed; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::exec::ErrorTraits::OutOfMemory`
+
+```cpp
+static constexpr exec::CastError OutOfMemory() noexcept { return exec::CastError::Failed; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::exec::ErrorTraits::EmptyOption`
+
+```cpp
+static constexpr exec::OrderError EmptyOption() noexcept { return exec::OrderError::Failed; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::exec::ErrorTraits::OutOfMemory`
+
+```cpp
+static constexpr exec::OrderError OutOfMemory() noexcept { return exec::OrderError::Failed; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
 ## `fn::exec::WorkerPoolScheduler::Enqueue`
 
 ```cpp

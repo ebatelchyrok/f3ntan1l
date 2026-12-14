@@ -230,3 +230,223 @@ constexpr bool IsPositive() const noexcept { return count > 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Distance &d) { sb.AppendFloatFmt(d.units, prec < 0 ? 1 : prec);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Duration &d) { sb.AppendFloatFmt(d.seconds, prec < 0 ? 2 : prec);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Speed &d) { sb.AppendFloatFmt(d.ups, prec < 0 ? 0 : prec);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const AngleDeg &d) { sb.AppendFloatFmt(d.degrees, prec < 0 ? 1 : prec);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Mana &d) { sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Health &d) { sb.AppendInt(d.value);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Damage &d) { sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Percent &d) { sb.AppendFloatFmt(d.value, prec < 0 ? 1 : prec);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Gold &d) { sb.AppendInt(d.amount);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::FnFormat`
+
+```cpp
+} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Stacks &d) { sb.AppendInt(d.count);
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::literals::Append`
+
+```cpp
+sb.Append();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO

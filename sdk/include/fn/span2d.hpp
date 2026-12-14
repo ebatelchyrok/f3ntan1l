@@ -23,22 +23,46 @@ public:
         FN_ASSERT(stride >= w, "fn::Span2D stride < width");
     }
 
+    // What: number of columns.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     constexpr size_t Width() const noexcept { return w_; }
+    // What: number of rows.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     constexpr size_t Height() const noexcept { return h_; }
+    // What: membership test.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     constexpr bool Contains(size_t x, size_t y) const noexcept { return x < w_ && y < h_; }
 
     constexpr T& operator()(size_t x, size_t y) const noexcept {
         FN_ASSERT(Contains(x, y), "fn::Span2D index out of range");
         return p_[y * stride_ + x];
     }
+    // What: bounds-checked element pointer or null.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     constexpr T* At(size_t x, size_t y) const noexcept {
         return Contains(x, y) ? &p_[y * stride_ + x] : nullptr;
     }
+    // What: pointer to the start of a row.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     constexpr T* Row(size_t y) const noexcept {
         FN_ASSERT(y < h_, "fn::Span2D row out of range");
         return p_ + y * stride_;
     }
     // Sub-rectangle view sharing storage; clamped to the parent.
+    // What: clamped sub-rectangle view sharing storage.
+    // Low-level: pure header code, no host verbs.
+    // Cost: no allocations beyond the container policy, no locks.
+    // Thread: any thread, any tick phase.
     constexpr Span2D Sub(size_t x, size_t y, size_t w, size_t h) const noexcept {
         if (x >= w_ || y >= h_) return {};
         if (w > w_ - x) w = w_ - x;

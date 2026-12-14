@@ -143,6 +143,39 @@ constexpr size_t size() const noexcept { return n_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `fn::views::EnumerateView::end`
+
+```cpp
+constexpr Iterator end() const noexcept { return Iterator(s_, s_.size()); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::EnumerateView::size`
+
+```cpp
+constexpr size_t size() const noexcept { return s_.size(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::views::Enumerate`
+
+```cpp
+template <typename T> constexpr EnumerateView<T> Enumerate(std::span<T> s) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
 ## `fn::views::Filter`
 
 ```cpp
