@@ -178,8 +178,15 @@ public:
     }
 
     void Push(T&& v) {
-        if (size_ >= cap_) { GrowAndEmplace(std::move(v)); return; }
-        ::new (&data_[size_]) T(std::move(v));
+        // Self-push (v is our own element) copies: moving would empty the source slot.
+        const bool own = OwnIndexOf(v) != UINT32_MAX;
+        if (size_ >= cap_) {
+            if (own) GrowAndEmplace(static_cast<const T&>(v));
+            else GrowAndEmplace(std::move(v));
+            return;
+        }
+        if (own) ::new (&data_[size_]) T(static_cast<const T&>(v));
+        else ::new (&data_[size_]) T(std::move(v));
         ++size_;
     }
 
