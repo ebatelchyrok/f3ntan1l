@@ -2034,6 +2034,14 @@ fn load_ability_pins(path: &str) -> Result<effects::AbilityModifierPins, String>
     Ok(out)
 }
 
+/// Thin public header `dota/<kind>/<name>.hpp` that forwards to the generated shard
+/// `dota/generated/<kind>/<stem>.gen.hpp`.
+pub(crate) fn face_include(banner: &str, kind: &str, stem: &str) -> String {
+    format!(
+        "#pragma once\n\n{banner}\n// Face include: forwards to generated/{kind}/{stem}.gen.hpp\n\n#include \"dota/generated/{kind}/{stem}.gen.hpp\"\n"
+    )
+}
+
 fn write_text_file(path: &str, text: &str) -> Result<(), String> {
     if let Some(parent) = std::path::PathBuf::from(path).parent() {
         if !parent.as_os_str().is_empty() {
@@ -2448,6 +2456,13 @@ fn emit_items(
         body.push("} // namespace dota::items".to_string());
         body.push(String::new());
         write_text_file(&format!("{out_dir}/items/{stem}.gen.hpp"), &body.join("\n"))?;
+        // Face includes `dota/items/<item>.hpp`: one thin header per item class.
+        for (cls, _) in chunks {
+            write_text_file(
+                &format!("{out_dir}/../items/{}.hpp", ident::to_snake(cls)),
+                &face_include(banner, "items", stem),
+            )?;
+        }
     }
     names.sort();
     let mut umbrella = vec![
