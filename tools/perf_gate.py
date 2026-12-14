@@ -204,29 +204,78 @@ def newest_baseline():
     return cands[-1] if cands else None
 
 
+def skip_markdown(reason, baseline_rel, current_rel):
+    """Короткий SKIP-отчёт: CI ждёт markdown-файл даже без базы."""
+    lines = [
+        "# perf gate: было / стало",
+        "",
+        f"baseline `{baseline_rel}`, current `{current_rel}`.",
+        "",
+        "| suite | metric | было | стало | Δ | verdict |",
+        "| --- | --- | --- | --- | --- | --- |",
+        "| — | нет данных для сравнения | — | — | — | SKIP |",
+        "",
+        f"Итог: SKIP: {reason}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def emit_skip(args, reason, baseline_rel, current_rel="bench/* (live collect)"):
+    print(reason)
+    if args.markdown_out:
+        with open(args.markdown_out, "w", encoding="utf-8") as f:
+            f.write(skip_markdown(reason.replace("perf_gate SKIP: ", ""),
+                                  baseline_rel, current_rel))
+    return 0
+
+
 def cmd_compare(args):
     baseline_path = args.baseline or newest_baseline()
     if not baseline_path or not os.path.isfile(baseline_path):
-        print("perf_gate SKIP: no baseline in bench/baseline/ "
-              "(run just bench-baseline on the reference machine)")
-        return 0
+        return emit_skip(
+            args,
+            "perf_gate SKIP: no baseline in bench/baseline/ "
+            "(run just bench-baseline on the reference machine)",
+            baseline_path or "bench/baseline/<release>.json",
+            args.current or "bench/* (live collect)",
+        )
     try:
         baseline = load(baseline_path)
     except (OSError, ValueError) as e:
-        print(f"perf_gate SKIP: baseline unreadable ({e})")
-        return 0
+        return emit_skip(
+            args,
+            f"perf_gate SKIP: baseline unreadable ({e})",
+            baseline_path,
+            args.current or "bench/* (live collect)",
+        )
     if baseline.get("status") == "pending-owner-run":
-        print("perf_gate SKIP: baseline pending-owner-run "
-              "(fill it via just bench-baseline on the reference machine)")
-        return 0
+        return emit_skip(
+            args,
+            "perf_gate SKIP: baseline pending-owner-run "
+            "(fill it via just bench-baseline on the reference machine)",
+            os.path.relpath(baseline_path, REPO),
+            args.current or "bench/* (live collect)",
+        )
     if args.current:
         try:
             current = load(args.current)
         except (OSError, ValueError) as e:
-            print(f"perf_gate SKIP: current unreadable ({e})")
-            return 0
+            return emit_skip(
+                args,
+                f"perf_gate SKIP: current unreadable ({e})",
+                os.path.relpath(baseline_path, REPO),
+                args.current,
+            )
     else:
         current = collect_current(args.sdk, args.pool, args.query)
+    if isinstance(current, dict) and current.get("status") == "pending-owner-run":
+        return emit_skip(
+            args,
+            "perf_gate SKIP: current pending-owner-run "
+            "(benches not measured yet on this machine)",
+            os.path.relpath(baseline_path, REPO),
+            args.current or "bench/* (live collect)",
+        )
     time_pct = args.time_pct
     size_pct = args.size_pct
     if time_pct is None:
@@ -421,6 +470,30 @@ def self_test():
                                 sdk=None, pool=None, query=None, time_pct=None,
                                 size_pct=None, enforce=True, markdown_out=None)
         check("pending-baseline-skip", cmd_compare(ns) == 0)
+        # 7b. SKIP с --markdown-out обязан записать файл (его ждёт CI summary).
+        md_p = os.path.join(tmp, "perf_gate.md")
+        ns = argparse.Namespace(baseline=base_p, current=cur_p,
+                                sdk=None, pool=None, query=None, time_pct=None,
+                                size_pct=None, enforce=True, markdown_out=md_p)
+        rc = cmd_compare(ns)
+        md = ""
+        if os.path.isfile(md_p):
+            with open(md_p, encoding="utf-8") as f:
+                md = f.read()
+        check("pending-baseline-writes-markdown",
+              rc == 0 and "SKIP" in md, f"rc={rc} md={md[:120]!r}")
+        # 7c. Нет файла базы + --markdown-out -> тоже файл с SKIP.
+        md2_p = os.path.join(tmp, "perf_gate_nobase.md")
+        ns = argparse.Namespace(baseline=os.path.join(tmp, "nope.json"), current=None,
+                                sdk=None, pool=None, query=None, time_pct=None,
+                                size_pct=None, enforce=True, markdown_out=md2_p)
+        rc = cmd_compare(ns)
+        md2 = ""
+        if os.path.isfile(md2_p):
+            with open(md2_p, encoding="utf-8") as f:
+                md2 = f.read()
+        check("missing-baseline-writes-markdown",
+              rc == 0 and "SKIP" in md2, f"rc={rc} md={md2[:120]!r}")
 
     ns = argparse.Namespace(baseline=os.path.join(tmp, "nope.json"), current=None,
                             sdk=None, pool=None, query=None, time_pct=None,
