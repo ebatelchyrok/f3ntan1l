@@ -6,13 +6,16 @@
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/schema_arrays.gen.hpp"
 // SAM-136: only the schema modules this header instantiates (shared: most
-// Field<fields::> readers; client: ProjectileSpeed/AttackPoint/LastCast).
-// The full umbrella lives in dota/omni.hpp; thin TUs pay only for these two
-// shards plus the FieldId domain. BlobTrait overlays stay Direct-only
-// (detail/raw.hpp brings schema_blobs itself); the one blob hash below is
-// mirrored as a literal so bridge TUs skip the blob registry too.
+// Field<fields::> readers; client: ProjectileSpeed/AttackPoint/LastCast;
+// server: CanSellItems/AggroTarget/ActiveAbility and the other BaseNPC
+// VScript getters below). The full umbrella lives in dota/omni.hpp; thin
+// TUs pay only for these three shards plus the FieldId domain. BlobTrait
+// overlays stay Direct-only (detail/raw.hpp brings schema_blobs itself);
+// the one blob hash below is mirrored as a literal so bridge TUs skip the
+// blob registry too.
 #include "dota/generated/schema_field_ids.gen.hpp"
 #include "dota/generated/schema_fields_client.gen.hpp"
+#include "dota/generated/schema_fields_server.gen.hpp"
 #include "dota/generated/schema_fields_shared.gen.hpp"
 #include "dota/generated/schema_strings.gen.hpp"
 #include "dota/generated/script_surface.gen.hpp"
