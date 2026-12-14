@@ -72,6 +72,12 @@
 // wrap theirs in a lambda template whose parameter types depend on Z.
 template <class T, class> using DepT = T;
 
+// P0-12: "empty Option awaited in Result<_, int32_t>" must say which int it means.
+template <> struct fn::ErrorTraits<int32_t> {
+  static constexpr int32_t EmptyOption() noexcept { return -3; }
+  static constexpr int32_t OutOfMemory() noexcept { return -4; }
+};
+
 namespace {
 
 using namespace dota;
@@ -2986,12 +2992,6 @@ bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
 }
 
 // ==================== SUITE 5: Rust & Zig Ergonomics ====================
-
-// P0-12: "empty Option awaited in Result<_, int32_t>" must say which int it means.
-template <> struct fn::ErrorTraits<int32_t> {
-  static constexpr int32_t EmptyOption() noexcept { return -3; }
-  static constexpr int32_t OutOfMemory() noexcept { return -4; }
-};
 
 // P0-15: Vec owns its inline buffer, a temporary's iterators must not escape.
 static_assert(!std::ranges::borrowed_range<fn::Vec<int32_t>>,
