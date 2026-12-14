@@ -34,6 +34,38 @@ enum class OrderError : uint32_t {
     BadOrder  = 3,  // order rejected (stale, wrong phase, illegal args)
 };
 
+constexpr const char* Describe(ExecError e) noexcept {
+    switch (e) {
+    case ExecError::None: return "no error";
+    case ExecError::Cancelled: return "cancelled";
+    case ExecError::Failed: return "failed";
+    case ExecError::InvalidArg: return "invalid argument";
+    case ExecError::Timeout: return "timed out";
+    case ExecError::WrongThread: return "called on the wrong thread";
+    case ExecError::DeadlineExceeded: return "deadline exceeded";
+    case ExecError::Overflow: return "queue overflow";
+    }
+    return "unknown ExecError";
+}
+constexpr const char* Describe(CastError e) noexcept {
+    switch (e) {
+    case CastError::None: return "no error";
+    case CastError::Cancelled: return "cancelled";
+    case CastError::Failed: return "failed";
+    case CastError::BadCast: return "value not representable in the target type";
+    }
+    return "unknown CastError";
+}
+constexpr const char* Describe(OrderError e) noexcept {
+    switch (e) {
+    case OrderError::None: return "no error";
+    case OrderError::Cancelled: return "cancelled";
+    case OrderError::Failed: return "failed";
+    case OrderError::BadOrder: return "order rejected";
+    }
+    return "unknown OrderError";
+}
+
 } // namespace fn::exec
 
 namespace fn {

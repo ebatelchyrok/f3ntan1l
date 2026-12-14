@@ -3002,6 +3002,11 @@ static_assert(!std::ranges::borrowed_range<fn::Vec<int32_t>>,
 static_assert(fn::ErrorTraits<dota::CastError>::EmptyOption() != dota::CastError::Ready);
 static_assert(fn::ErrorTraits<dota::orders::OrderError>::EmptyOption() !=
               dota::orders::OrderError::NoBridge);
+// Describe(err): every domain error enum has a human-readable text (n.9 of the QoL list).
+static_assert(fn::Describe(fn::ParseError::Overflow) != nullptr);
+static_assert(dota::Describe(dota::CastError::OnCooldown) != nullptr);
+static_assert(dota::orders::Describe(dota::orders::OrderError::Denied) != nullptr);
+static_assert(fn::exec::Describe(fn::exec::ExecError::Timeout) != nullptr);
 
 fn::Option<int32_t> Suite5ZipOptionCoro(fn::Option<int32_t> o1,
                                         fn::Option<int32_t> o2,
