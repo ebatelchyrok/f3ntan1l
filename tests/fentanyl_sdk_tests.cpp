@@ -11274,11 +11274,10 @@ bool RunSuite30(const HostBindings &host,
     auto facets = lina_static.Facets();
     CHECK(facets.Size() == 2);
     CHECK(!lina_static.Facet().HasValue()); // GetFacetID == 0
-    CHECK(lina_static.Role().HasValue() && *lina_static.Role() == "Support");
     auto roles = lina_static.Roles();
-    CHECK(roles.Size() == 4);
-    CHECK(roles[0] == "Support" && roles[1] == "Carry" && roles[2] == "Nuker" &&
-          roles[3] == "Disabler");
+    CHECK(roles == (HeroRole::Support | HeroRole::Carry | HeroRole::Nuker |
+                    HeroRole::Disabler));
+    CHECK(roles.Has(HeroRole::Support) && !roles.Has(HeroRole::Durable));
     CHECK(lina_static.Complexity() == 1);
 
     heroes::Abaddon abaddon_static{};
@@ -11286,8 +11285,7 @@ bool RunSuite30(const HostBindings &host,
     for (AbilityId t : abaddon_static.Talents())
       CHECK(t != AbilityId{});
     CHECK(abaddon_static.Facets().Size() == 3);
-    CHECK(abaddon_static.Role().HasValue() &&
-          *abaddon_static.Role() == "Support");
+    CHECK(abaddon_static.Roles().Has(HeroRole::Support));
     CHECK(abaddon_static.Complexity() == 1);
 
     heroes::AbyssalUnderlord underlord_static{};
@@ -11301,8 +11299,7 @@ bool RunSuite30(const HostBindings &host,
     CHECK(!thin.TalentAt(10).HasValue());
     CHECK(thin.Facets().Empty());
     CHECK(!thin.Facet().HasValue());
-    CHECK(!thin.Role().HasValue());
-    CHECK(thin.Roles().Empty());
+    CHECK(thin.Roles().Raw() == 0);
     CHECK(thin.Complexity() == 0);
     CHECK(!static_cast<bool>(thin.Ultimate()));
 
@@ -11317,8 +11314,7 @@ bool RunSuite30(const HostBindings &host,
       heroes::BeastmasterBoar boar{};
       CHECK(boar.Talents().Empty());
       CHECK(boar.Facets().Empty());
-      CHECK(!boar.Role().HasValue());
-      CHECK(boar.Roles().Empty());
+      CHECK(boar.Roles().Raw() == 0);
       CHECK(boar.Complexity() == 0);
       // beastmaster_boar_poison is not an ultimate: runtime fallback only.
       CHECK(!static_cast<bool>(boar.Ultimate()));

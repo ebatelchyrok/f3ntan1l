@@ -123,7 +123,7 @@ struct HeroOf : CHero {
 
 namespace detail {
 struct HeroOfProbe : HeroOf<HeroOfProbe, HeroId::Lion> {};
-static_assert(sizeof(HeroOfProbe) == sizeof(Handle));
+static_assert(sizeof(HeroOfProbe) == sizeof(CHero));
 static_assert(std::is_trivially_copyable_v<HeroOfProbe>);
 } // namespace detail
 
