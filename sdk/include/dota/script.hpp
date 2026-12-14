@@ -267,7 +267,11 @@ bool CastIfReady(
                 "а не сырой handle или число.");
   if (!static_cast<bool>(spell) || !spell.CanCastOn(target))
     return false;
-  spell.CastOn(target, prio);
+  // Typed ItemOf/AbilityOf take OrderOpts; untyped CAbility takes the priority.
+  if constexpr (requires { spell.CastOn(target, prio); })
+    spell.CastOn(target, prio);
+  else
+    spell.CastOn(target, orders::OrderOpts{.prio = prio});
   return true;
 }
 
@@ -277,7 +281,10 @@ bool CastAtIfReady(
     Enum::OrderPriority prio = Enum::OrderPriority::ComboCast) noexcept {
   if (!static_cast<bool>(spell) || !spell.CanCastAt(pos))
     return false;
-  spell.CastAt(pos, prio);
+  if constexpr (requires { spell.CastAt(pos, prio); })
+    spell.CastAt(pos, prio);
+  else
+    spell.CastAt(pos, orders::OrderOpts{.prio = prio});
   return true;
 }
 

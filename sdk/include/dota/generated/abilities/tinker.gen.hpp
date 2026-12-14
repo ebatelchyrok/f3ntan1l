@@ -32,6 +32,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerDefenseMatrix) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TinkerDefenseMatrix), "TinkerDefenseMatrix must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TinkerEureka : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TinkerEureka;
@@ -56,6 +57,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerEureka) == sizeof(CAbilityBase) && __is_trivially_copyable(TinkerEureka), "TinkerEureka must stay a CAbilityBase-sized trivially copyable wrapper");
 class TinkerHeatSeekingMissile : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TinkerHeatSeekingMissile;
@@ -84,6 +86,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::Targets, lvl); }
 };
+static_assert(sizeof(TinkerHeatSeekingMissile) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TinkerHeatSeekingMissile), "TinkerHeatSeekingMissile must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TinkerInnateKeenTeleportGoldOnDeath : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TinkerInnateKeenTeleportGoldOnDeath;
@@ -105,6 +108,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerInnateKeenTeleportGoldOnDeath) == sizeof(CAbilityBase) && __is_trivially_copyable(TinkerInnateKeenTeleportGoldOnDeath), "TinkerInnateKeenTeleportGoldOnDeath must stay a CAbilityBase-sized trivially copyable wrapper");
 class TinkerInnateKeenTeleportXpOnDeath : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TinkerInnateKeenTeleportXpOnDeath;
@@ -126,6 +130,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerInnateKeenTeleportXpOnDeath) == sizeof(CAbilityBase) && __is_trivially_copyable(TinkerInnateKeenTeleportXpOnDeath), "TinkerInnateKeenTeleportXpOnDeath must stay a CAbilityBase-sized trivially copyable wrapper");
 class TinkerShrinkRay : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TinkerShrinkRay;
@@ -153,6 +158,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerShrinkRay) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TinkerShrinkRay), "TinkerShrinkRay must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TinkerWarpGrenade : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TinkerWarpGrenade;
@@ -181,5 +187,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerWarpGrenade) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TinkerWarpGrenade), "TinkerWarpGrenade must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

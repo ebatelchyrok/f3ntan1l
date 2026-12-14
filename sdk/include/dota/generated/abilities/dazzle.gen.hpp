@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DazzleBadJuju) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DazzleBadJuju), "DazzleBadJuju must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DazzleGoodJuju : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DazzleGoodJuju;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DazzleGoodJuju) == sizeof(CAbilityBase) && __is_trivially_copyable(DazzleGoodJuju), "DazzleGoodJuju must stay a CAbilityBase-sized trivially copyable wrapper");
 class DazzleInnateWeave : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DazzleInnateWeave;
@@ -85,6 +87,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DazzleInnateWeave) == sizeof(CAbilityBase) && __is_trivially_copyable(DazzleInnateWeave), "DazzleInnateWeave must stay a CAbilityBase-sized trivially copyable wrapper");
 class DazzleNothlBoon : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DazzleNothlBoon;
@@ -107,6 +110,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DazzleNothlBoon) == sizeof(CAbilityBase) && __is_trivially_copyable(DazzleNothlBoon), "DazzleNothlBoon must stay a CAbilityBase-sized trivially copyable wrapper");
 class DazzlePoisonTouch : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DazzlePoisonTouch;
@@ -144,6 +148,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::Targets, lvl); }
 };
+static_assert(sizeof(DazzlePoisonTouch) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DazzlePoisonTouch), "DazzlePoisonTouch must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DazzleRainOfVermin : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DazzleRainOfVermin;
@@ -172,6 +177,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DazzleRainOfVermin) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DazzleRainOfVermin), "DazzleRainOfVermin must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DazzleShadowWave : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DazzleShadowWave;
@@ -201,6 +207,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::MaxTargets, lvl); }
 };
+static_assert(sizeof(DazzleShadowWave) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DazzleShadowWave), "DazzleShadowWave must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DazzleShallowGrave : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DazzleShallowGrave;
@@ -228,6 +235,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DazzleShallowGrave) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DazzleShallowGrave), "DazzleShallowGrave must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DazzleWeave : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DazzleWeave;
@@ -253,5 +261,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DazzleWeave) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DazzleWeave), "DazzleWeave must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

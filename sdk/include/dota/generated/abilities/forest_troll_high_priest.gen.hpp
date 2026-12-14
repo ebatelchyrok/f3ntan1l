@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForestTrollHighPriestHeal) == sizeof(CAutoCastAbility) && __is_trivially_copyable(ForestTrollHighPriestHeal), "ForestTrollHighPriestHeal must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class ForestTrollHighPriestHealAmpAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ForestTrollHighPriestHealAmpAura;
@@ -53,6 +54,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForestTrollHighPriestHealAmpAura) == sizeof(CAbilityBase) && __is_trivially_copyable(ForestTrollHighPriestHealAmpAura), "ForestTrollHighPriestHealAmpAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class ForestTrollHighPriestManaAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ForestTrollHighPriestManaAura;
@@ -76,5 +78,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ForestTrollHighPriestManaAura) == sizeof(CAbilityBase) && __is_trivially_copyable(ForestTrollHighPriestManaAura), "ForestTrollHighPriestManaAura must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

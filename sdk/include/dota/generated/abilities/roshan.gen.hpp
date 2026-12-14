@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanBash) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanBash), "RoshanBash must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanDevotion : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanDevotion;
@@ -50,6 +51,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanDevotion) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanDevotion), "RoshanDevotion must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanInherentBuffs : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanInherentBuffs;
@@ -73,6 +75,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanInherentBuffs) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanInherentBuffs), "RoshanInherentBuffs must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanRevengeroar : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanRevengeroar;
@@ -103,6 +106,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanRevengeroar) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RoshanRevengeroar), "RoshanRevengeroar must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RoshanSlam : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanSlam;
@@ -130,6 +134,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanSlam) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RoshanSlam), "RoshanSlam must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RoshanSpellBlock : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanSpellBlock;
@@ -151,6 +156,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanSpellBlock) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanSpellBlock), "RoshanSpellBlock must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanTeleport : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanTeleport;
@@ -171,5 +177,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanTeleport) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RoshanTeleport), "RoshanTeleport must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

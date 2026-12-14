@@ -13,6 +13,19 @@ namespace fn {
 
 enum class ParseError : uint8_t { Empty = 0, InvalidChar = 1, Overflow = 2 };
 
+// What: human-readable text for the error value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
+constexpr const char* Describe(ParseError e) noexcept {
+  switch (e) {
+  case ParseError::Empty: return "empty input";
+  case ParseError::InvalidChar: return "invalid character";
+  case ParseError::Overflow: return "value out of range";
+  }
+  return "unknown ParseError";
+}
+
 template <> struct ErrorTraits<ParseError> {
   static constexpr ParseError EmptyOption() noexcept { return ParseError::Empty; }
   static constexpr ParseError OutOfMemory() noexcept { return ParseError::Overflow; }

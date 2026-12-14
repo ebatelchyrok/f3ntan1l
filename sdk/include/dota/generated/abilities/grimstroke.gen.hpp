@@ -67,6 +67,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeDarkArtistry) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(GrimstrokeDarkArtistry), "GrimstrokeDarkArtistry must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class GrimstrokeDarkPortrait : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GrimstrokeDarkPortrait;
@@ -95,6 +96,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeDarkPortrait) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GrimstrokeDarkPortrait), "GrimstrokeDarkPortrait must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GrimstrokeInkCreature : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GrimstrokeInkCreature;
@@ -127,6 +129,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeInkCreature) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GrimstrokeInkCreature), "GrimstrokeInkCreature must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GrimstrokeInkOver : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GrimstrokeInkOver;
@@ -152,6 +155,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeInkOver) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GrimstrokeInkOver), "GrimstrokeInkOver must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GrimstrokeInkTrail : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::GrimstrokeInkTrail;
@@ -174,6 +178,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeInkTrail) == sizeof(CAbilityBase) && __is_trivially_copyable(GrimstrokeInkTrail), "GrimstrokeInkTrail must stay a CAbilityBase-sized trivially copyable wrapper");
 class GrimstrokeReturn : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GrimstrokeReturn;
@@ -194,6 +199,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeReturn) == sizeof(CNoTargetAbility) && __is_trivially_copyable(GrimstrokeReturn), "GrimstrokeReturn must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class GrimstrokeSoulChain : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GrimstrokeSoulChain;
@@ -221,6 +227,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeSoulChain) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GrimstrokeSoulChain), "GrimstrokeSoulChain must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class GrimstrokeSpiritWalk : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GrimstrokeSpiritWalk;
@@ -256,5 +263,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrimstrokeSpiritWalk) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GrimstrokeSpiritWalk), "GrimstrokeSpiritWalk must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

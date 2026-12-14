@@ -32,6 +32,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DawnbreakerBreakOfDawn) == sizeof(CAbilityBase) && __is_trivially_copyable(DawnbreakerBreakOfDawn), "DawnbreakerBreakOfDawn must stay a CAbilityBase-sized trivially copyable wrapper");
 class DawnbreakerCelestialHammer : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DawnbreakerCelestialHammer;
@@ -82,6 +83,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::TargetsAllies, lvl); }
 };
+static_assert(sizeof(DawnbreakerCelestialHammer) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DawnbreakerCelestialHammer), "DawnbreakerCelestialHammer must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DawnbreakerConverge : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DawnbreakerConverge;
@@ -102,6 +104,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DawnbreakerConverge) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DawnbreakerConverge), "DawnbreakerConverge must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DawnbreakerFireWreath : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DawnbreakerFireWreath;
@@ -145,6 +148,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DawnbreakerFireWreath) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DawnbreakerFireWreath), "DawnbreakerFireWreath must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DawnbreakerLand : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DawnbreakerLand;
@@ -165,6 +169,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DawnbreakerLand) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DawnbreakerLand), "DawnbreakerLand must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DawnbreakerLuminosity : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DawnbreakerLuminosity;
@@ -194,6 +199,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DawnbreakerLuminosity) == sizeof(CAbilityBase) && __is_trivially_copyable(DawnbreakerLuminosity), "DawnbreakerLuminosity must stay a CAbilityBase-sized trivially copyable wrapper");
 class DawnbreakerSolarGuardian : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DawnbreakerSolarGuardian;
@@ -234,6 +240,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DawnbreakerSolarGuardian) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DawnbreakerSolarGuardian), "DawnbreakerSolarGuardian must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DawnbreakerUnbreakable : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DawnbreakerUnbreakable;
@@ -254,5 +261,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DawnbreakerUnbreakable) == sizeof(CAbilityBase) && __is_trivially_copyable(DawnbreakerUnbreakable), "DawnbreakerUnbreakable must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -37,6 +37,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Lifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordBattleTrance) == sizeof(CAbilityBase) && __is_trivially_copyable(TrollWarlordBattleTrance), "TrollWarlordBattleTrance must stay a CAbilityBase-sized trivially copyable wrapper");
 class TrollWarlordBerserkersRage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordBerserkersRage;
@@ -66,6 +67,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordBerserkersRage) == sizeof(CAbilityBase) && __is_trivially_copyable(TrollWarlordBerserkersRage), "TrollWarlordBerserkersRage must stay a CAbilityBase-sized trivially copyable wrapper");
 class TrollWarlordFervor : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordFervor;
@@ -93,6 +95,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordFervor) == sizeof(CAbilityBase) && __is_trivially_copyable(TrollWarlordFervor), "TrollWarlordFervor must stay a CAbilityBase-sized trivially copyable wrapper");
 class TrollWarlordInnateMasterful : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordInnateMasterful;
@@ -114,6 +117,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordInnateMasterful) == sizeof(CAbilityBase) && __is_trivially_copyable(TrollWarlordInnateMasterful), "TrollWarlordInnateMasterful must stay a CAbilityBase-sized trivially copyable wrapper");
 class TrollWarlordInnateUnflinching : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordInnateUnflinching;
@@ -134,6 +138,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordInnateUnflinching) == sizeof(CAbilityBase) && __is_trivially_copyable(TrollWarlordInnateUnflinching), "TrollWarlordInnateUnflinching must stay a CAbilityBase-sized trivially copyable wrapper");
 class TrollWarlordRampage : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordRampage;
@@ -158,6 +163,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordRampage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TrollWarlordRampage), "TrollWarlordRampage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TrollWarlordScepter : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordScepter;
@@ -181,6 +187,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordScepter) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TrollWarlordScepter), "TrollWarlordScepter must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TrollWarlordSwitchStance : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordSwitchStance;
@@ -206,6 +213,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordSwitchStance) == sizeof(CToggleAbility) && __is_trivially_copyable(TrollWarlordSwitchStance), "TrollWarlordSwitchStance must stay a CToggleAbility-sized trivially copyable wrapper");
 class TrollWarlordWhirlingAxesMelee : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordWhirlingAxesMelee;
@@ -238,6 +246,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordWhirlingAxesMelee) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TrollWarlordWhirlingAxesMelee), "TrollWarlordWhirlingAxesMelee must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TrollWarlordWhirlingAxesRanged : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TrollWarlordWhirlingAxesRanged;
@@ -271,5 +280,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TrollWarlordWhirlingAxesRanged) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(TrollWarlordWhirlingAxesRanged), "TrollWarlordWhirlingAxesRanged must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

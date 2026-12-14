@@ -126,7 +126,7 @@ public:
       return;
     if (auto hex = me.Item<items::Sheepstick>()) {
       if (hex->CanCastOn(target))
-        hex->CastOn(target, Enum::OrderPriority::ComboCast);
+        hex->CastOn(target, {.prio = Enum::OrderPriority::ComboCast});
     }
   }
 };

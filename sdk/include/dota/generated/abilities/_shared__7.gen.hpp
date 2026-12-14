@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoGeomancy) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoGeomancy), "MeepoGeomancy must stay a CAbilityBase-sized trivially copyable wrapper");
 class MeepoInnatePackrat : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoInnatePackRat;
@@ -51,6 +52,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoInnatePackrat) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoInnatePackrat), "MeepoInnatePackrat must stay a CAbilityBase-sized trivially copyable wrapper");
 class MeepoInnateToughchoices : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MeepoInnateToughChoices;
@@ -71,6 +73,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeepoInnateToughchoices) == sizeof(CAbilityBase) && __is_trivially_copyable(MeepoInnateToughchoices), "MeepoInnateToughchoices must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossInherentBuffs_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossInherentBuffs_2;
@@ -91,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossInherentBuffs_2) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossInherentBuffs_2), "MinibossInherentBuffs_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossMinionFollowingMovement_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossMinionFollowingMovement_2;
@@ -111,6 +115,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossMinionFollowingMovement_2) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossMinionFollowingMovement_2), "MinibossMinionFollowingMovement_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossAlleviation : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossAlleviation;
@@ -134,6 +139,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossAlleviation) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossAlleviation), "MinibossAlleviation must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossFortification : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossFortification;
@@ -155,6 +161,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossFortification) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossFortification), "MinibossFortification must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossInherentbuffs : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossInherentBuffs;
@@ -175,6 +182,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossInherentbuffs) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossInherentbuffs), "MinibossInherentbuffs must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossMinionDeflectingShield : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossMinionDeflectingShield;
@@ -201,6 +209,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossMinionDeflectingShield) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossMinionDeflectingShield), "MinibossMinionDeflectingShield must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossMinionFollowingmovement : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossMinionFollowingMovement;
@@ -221,6 +230,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossMinionFollowingmovement) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossMinionFollowingmovement), "MinibossMinionFollowingmovement must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossMinionUnyieldingShield : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossMinionUnyieldingShield;
@@ -246,6 +256,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossMinionUnyieldingShield) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossMinionUnyieldingShield), "MinibossMinionUnyieldingShield must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossRadiance : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossRadiance;
@@ -271,6 +282,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossRadiance) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossRadiance), "MinibossRadiance must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossReflect : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossReflect;
@@ -301,6 +313,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossReflect) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossReflect), "MinibossReflect must stay a CAbilityBase-sized trivially copyable wrapper");
 class MinibossUnyieldingShield : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MinibossUnyieldingShield;
@@ -326,6 +339,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinibossUnyieldingShield) == sizeof(CAbilityBase) && __is_trivially_copyable(MinibossUnyieldingShield), "MinibossUnyieldingShield must stay a CAbilityBase-sized trivially copyable wrapper");
 class MiranaCelestialQuiver_2 : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaCelestialQuiver_2;
@@ -346,6 +360,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaCelestialQuiver_2) == sizeof(CAutoCastAbility) && __is_trivially_copyable(MiranaCelestialQuiver_2), "MiranaCelestialQuiver_2 must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class MiranaCelestialquiver : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaCelestialQuiver;
@@ -370,6 +385,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaCelestialquiver) == sizeof(CAutoCastAbility) && __is_trivially_copyable(MiranaCelestialquiver), "MiranaCelestialquiver must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class MiranaMoonlightshadow : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaMoonlightShadow;
@@ -390,6 +406,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaMoonlightshadow) == sizeof(CAbilityBase) && __is_trivially_copyable(MiranaMoonlightshadow), "MiranaMoonlightshadow must stay a CAbilityBase-sized trivially copyable wrapper");
 class MiranaNightveil : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MiranaNightveil;
@@ -412,6 +429,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MiranaNightveil) == sizeof(CAbilityBase) && __is_trivially_copyable(MiranaNightveil), "MiranaNightveil must stay a CAbilityBase-sized trivially copyable wrapper");
 class MonkeyKingTransfiguration_2 : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingTransfiguration_2;
@@ -432,6 +450,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingTransfiguration_2) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MonkeyKingTransfiguration_2), "MonkeyKingTransfiguration_2 must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MonkeykingFurarmy : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingFurArmy;
@@ -457,6 +476,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeykingFurarmy) == sizeof(CAbilityBase) && __is_trivially_copyable(MonkeykingFurarmy), "MonkeykingFurarmy must stay a CAbilityBase-sized trivially copyable wrapper");
 class MonkeykingQuadrupletap : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingQuadrupleTap;
@@ -477,6 +497,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeykingQuadrupletap) == sizeof(CAbilityBase) && __is_trivially_copyable(MonkeykingQuadrupletap), "MonkeykingQuadrupletap must stay a CAbilityBase-sized trivially copyable wrapper");
 class MonkeykingSpring : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingSpring;
@@ -502,6 +523,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeykingSpring) == sizeof(CAbilityBase) && __is_trivially_copyable(MonkeykingSpring), "MonkeykingSpring must stay a CAbilityBase-sized trivially copyable wrapper");
 class MonkeykingSpringEarly : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingSpringEarly;
@@ -522,6 +544,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeykingSpringEarly) == sizeof(CAbilityBase) && __is_trivially_copyable(MonkeykingSpringEarly), "MonkeykingSpringEarly must stay a CAbilityBase-sized trivially copyable wrapper");
 class MonkeykingTransfiguration : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingTransfiguration;
@@ -544,6 +567,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeykingTransfiguration) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MonkeykingTransfiguration), "MonkeykingTransfiguration must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MonkeykingTransform : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MonkeyKingTransform;
@@ -564,6 +588,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeykingTransform) == sizeof(CAbilityBase) && __is_trivially_copyable(MonkeykingTransform), "MonkeykingTransform must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingEbbAndFlow_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingEbbAndFlow_2;
@@ -584,6 +609,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingEbbAndFlow_2) == sizeof(CAbilityBase) && __is_trivially_copyable(MorphlingEbbAndFlow_2), "MorphlingEbbAndFlow_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingEbbandflow : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingEbbAndFlow;
@@ -616,6 +642,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingEbbandflow) == sizeof(CAbilityBase) && __is_trivially_copyable(MorphlingEbbandflow), "MorphlingEbbandflow must stay a CAbilityBase-sized trivially copyable wrapper");
 class MorphlingSyntropy : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MorphlingSyntropy;
@@ -643,6 +670,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MorphlingSyntropy) == sizeof(CAutoCastAbility) && __is_trivially_copyable(MorphlingSyntropy), "MorphlingSyntropy must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class MortyHop : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MortyHop;
@@ -665,6 +693,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MortyHop) == sizeof(CAbilityBase) && __is_trivially_copyable(MortyHop), "MortyHop must stay a CAbilityBase-sized trivially copyable wrapper");
 class MortyHopLaunch : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MortyHopLaunch;
@@ -685,6 +714,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MortyHopLaunch) == sizeof(CAbilityBase) && __is_trivially_copyable(MortyHopLaunch), "MortyHopLaunch must stay a CAbilityBase-sized trivially copyable wrapper");
 class MudgolemHurlbigboulder : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MudGolemHurlBigBoulder;
@@ -713,6 +743,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MudgolemHurlbigboulder) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MudgolemHurlbigboulder), "MudgolemHurlbigboulder must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class NagaSirenSlithereenCutlass_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenSlithereenCutlass_2;
@@ -733,6 +764,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenSlithereenCutlass_2) == sizeof(CAbilityBase) && __is_trivially_copyable(NagaSirenSlithereenCutlass_2), "NagaSirenSlithereenCutlass_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class NagaSirenReelInAd : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenReelInAd;
@@ -753,6 +785,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenReelInAd) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NagaSirenReelInAd), "NagaSirenReelInAd must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NagasirenSlithereencutlass : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenSlithereenCutlass;
@@ -776,6 +809,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagasirenSlithereencutlass) == sizeof(CAbilityBase) && __is_trivially_copyable(NagasirenSlithereencutlass), "NagasirenSlithereencutlass must stay a CAbilityBase-sized trivially copyable wrapper");
 class NeutralSpellImmunity_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NeutralSpellImmunity_2;
@@ -796,6 +830,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NeutralSpellImmunity_2) == sizeof(CAbilityBase) && __is_trivially_copyable(NeutralSpellImmunity_2), "NeutralSpellImmunity_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class NeutralGoldUpgradeAbility : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NeutralGoldUpgradeAbility;
@@ -821,6 +856,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NeutralGoldUpgradeAbility) == sizeof(CAbilityBase) && __is_trivially_copyable(NeutralGoldUpgradeAbility), "NeutralGoldUpgradeAbility must stay a CAbilityBase-sized trivially copyable wrapper");
 class NeutralSpellimmunity : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NeutralSpellImmunity;
@@ -841,6 +877,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NeutralSpellimmunity) == sizeof(CAbilityBase) && __is_trivially_copyable(NeutralSpellimmunity), "NeutralSpellimmunity must stay a CAbilityBase-sized trivially copyable wrapper");
 class NeutralUpgrade : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NeutralUpgrade;
@@ -869,6 +906,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NeutralUpgrade) == sizeof(CAbilityBase) && __is_trivially_copyable(NeutralUpgrade), "NeutralUpgrade must stay a CAbilityBase-sized trivially copyable wrapper");
 class NevermorePresence : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NevermorePresence;
@@ -889,6 +927,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermorePresence) == sizeof(CAbilityBase) && __is_trivially_copyable(NevermorePresence), "NevermorePresence must stay a CAbilityBase-sized trivially copyable wrapper");
 class NevermoreShadowraze : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NevermoreShadowraze;
@@ -912,6 +951,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NevermoreShadowraze) == sizeof(CAbilityBase) && __is_trivially_copyable(NevermoreShadowraze), "NevermoreShadowraze must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianApocalypse : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianApocalypse;
@@ -934,6 +974,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianApocalypse) == sizeof(CAbilityBase) && __is_trivially_copyable(NianApocalypse), "NianApocalypse must stay a CAbilityBase-sized trivially copyable wrapper");
 class Niancharge : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianCharge;
@@ -962,6 +1003,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Niancharge) == sizeof(CAbilityBase) && __is_trivially_copyable(Niancharge), "Niancharge must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianDive : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianDive;
@@ -983,6 +1025,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianDive) == sizeof(CAbilityBase) && __is_trivially_copyable(NianDive), "NianDive must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianEruption : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianEruption;
@@ -1003,6 +1046,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianEruption) == sizeof(CAbilityBase) && __is_trivially_copyable(NianEruption), "NianEruption must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianFrenzy : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianFrenzy;
@@ -1023,6 +1067,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianFrenzy) == sizeof(CAbilityBase) && __is_trivially_copyable(NianFrenzy), "NianFrenzy must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianGreaterbash : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianGreaterBash;
@@ -1043,6 +1088,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianGreaterbash) == sizeof(CAbilityBase) && __is_trivially_copyable(NianGreaterbash), "NianGreaterbash must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianHurricane : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianHurricane;
@@ -1068,6 +1114,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianHurricane) == sizeof(CAbilityBase) && __is_trivially_copyable(NianHurricane), "NianHurricane must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianLeap : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianLeap;
@@ -1089,6 +1136,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianLeap) == sizeof(CAbilityBase) && __is_trivially_copyable(NianLeap), "NianLeap must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianRoar : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianRoar;
@@ -1114,6 +1162,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianRoar) == sizeof(CAbilityBase) && __is_trivially_copyable(NianRoar), "NianRoar must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianSigils : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianSigils;
@@ -1134,6 +1183,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianSigils) == sizeof(CAbilityBase) && __is_trivially_copyable(NianSigils), "NianSigils must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianTailSwipe : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianTailSwipe;
@@ -1154,6 +1204,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianTailSwipe) == sizeof(CAbilityBase) && __is_trivially_copyable(NianTailSwipe), "NianTailSwipe must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianWaterball : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianWaterball;
@@ -1174,6 +1225,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianWaterball) == sizeof(CAbilityBase) && __is_trivially_copyable(NianWaterball), "NianWaterball must stay a CAbilityBase-sized trivially copyable wrapper");
 class NianWhirlpool : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NianWhirlpool;
@@ -1195,6 +1247,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NianWhirlpool) == sizeof(CAbilityBase) && __is_trivially_copyable(NianWhirlpool), "NianWhirlpool must stay a CAbilityBase-sized trivially copyable wrapper");
 class NightStalkerMidnightFeast_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NightStalkerMidnightFeast_2;
@@ -1215,6 +1268,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerMidnightFeast_2) == sizeof(CAbilityBase) && __is_trivially_copyable(NightStalkerMidnightFeast_2), "NightStalkerMidnightFeast_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class NightStalkerMidnightfeast : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NightStalkerMidnightFeast;
@@ -1238,6 +1292,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerMidnightfeast) == sizeof(CAbilityBase) && __is_trivially_copyable(NightStalkerMidnightfeast), "NightStalkerMidnightfeast must stay a CAbilityBase-sized trivially copyable wrapper");
 class NyxAssassinNeuroSting_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinNeuroSting_2;
@@ -1258,6 +1313,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxAssassinNeuroSting_2) == sizeof(CAbilityBase) && __is_trivially_copyable(NyxAssassinNeuroSting_2), "NyxAssassinNeuroSting_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class NyxassassinNeurosting : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinNeuroSting;
@@ -1279,6 +1335,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxassassinNeurosting) == sizeof(CAbilityBase) && __is_trivially_copyable(NyxassassinNeurosting), "NyxassassinNeurosting must stay a CAbilityBase-sized trivially copyable wrapper");
 class NyxassassinScarabmetabolism : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NyxAssassinScarabMetabolism;
@@ -1305,6 +1362,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxassassinScarabmetabolism) == sizeof(CAbilityBase) && __is_trivially_copyable(NyxassassinScarabmetabolism), "NyxassassinScarabmetabolism must stay a CAbilityBase-sized trivially copyable wrapper");
 class NyxthSense : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NyxthSense;
@@ -1325,6 +1383,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NyxthSense) == sizeof(CAbilityBase) && __is_trivially_copyable(NyxthSense), "NyxthSense must stay a CAbilityBase-sized trivially copyable wrapper");
 class ObsidianDestroyerObjurgation : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ObsidianDestroyerObjurgation;
@@ -1353,6 +1412,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ObsidianDestroyerObjurgation) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ObsidianDestroyerObjurgation), "ObsidianDestroyerObjurgation must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class OdobenusBlight : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OdobenusBlight;
@@ -1375,6 +1435,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OdobenusBlight) == sizeof(CAbilityBase) && __is_trivially_copyable(OdobenusBlight), "OdobenusBlight must stay a CAbilityBase-sized trivially copyable wrapper");
 class OgreMagiSchool : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OgreMagiSchool;
@@ -1395,6 +1456,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgreMagiSchool) == sizeof(CAbilityBase) && __is_trivially_copyable(OgreMagiSchool), "OgreMagiSchool must stay a CAbilityBase-sized trivially copyable wrapper");
 class OgresealFlop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OgreSealFlop;
@@ -1428,6 +1490,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgresealFlop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(OgresealFlop), "OgresealFlop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class OgresealpupDisapprovalaura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OgreSealPupDisapprovalAura;
@@ -1450,6 +1513,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OgresealpupDisapprovalaura) == sizeof(CAbilityBase) && __is_trivially_copyable(OgresealpupDisapprovalaura), "OgresealpupDisapprovalaura must stay a CAbilityBase-sized trivially copyable wrapper");
 class OmniknightInnateDegenAuraRadius : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightInnateDegenAuraRadius;
@@ -1470,6 +1534,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightInnateDegenAuraRadius) == sizeof(CAbilityBase) && __is_trivially_copyable(OmniknightInnateDegenAuraRadius), "OmniknightInnateDegenAuraRadius must stay a CAbilityBase-sized trivially copyable wrapper");
 class OmniknightInnateHealinghammer : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightInnateHealingHammer;
@@ -1490,6 +1555,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightInnateHealinghammer) == sizeof(CAbilityBase) && __is_trivially_copyable(OmniknightInnateHealinghammer), "OmniknightInnateHealinghammer must stay a CAbilityBase-sized trivially copyable wrapper");
 class OmniknightRighteouspath : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OmniknightRighteousPath;
@@ -1510,6 +1576,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OmniknightRighteouspath) == sizeof(CAbilityBase) && __is_trivially_copyable(OmniknightRighteouspath), "OmniknightRighteouspath must stay a CAbilityBase-sized trivially copyable wrapper");
 class OracleDivinersDeck_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OracleDivinersDeck_2;
@@ -1530,6 +1597,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleDivinersDeck_2) == sizeof(CAbilityBase) && __is_trivially_copyable(OracleDivinersDeck_2), "OracleDivinersDeck_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class OracleDivinersdeck : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OracleDivinersDeck;
@@ -1559,6 +1627,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleDivinersdeck) == sizeof(CAbilityBase) && __is_trivially_copyable(OracleDivinersdeck), "OracleDivinersdeck must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhantomLancerIllusoryArmaments_2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomLancerIllusoryArmaments_2;
@@ -1579,6 +1648,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomLancerIllusoryArmaments_2) == sizeof(CAbilityBase) && __is_trivially_copyable(PhantomLancerIllusoryArmaments_2), "PhantomLancerIllusoryArmaments_2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhantomlancerIllusoryarmaments : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomLancerIllusoryArmaments;
@@ -1602,6 +1672,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomlancerIllusoryarmaments) == sizeof(CAbilityBase) && __is_trivially_copyable(PhantomlancerIllusoryarmaments), "PhantomlancerIllusoryarmaments must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhoenixSunraytogglemoveempty : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PhoenixSunRayToggleMoveEmpty;
@@ -1622,6 +1693,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhoenixSunraytogglemoveempty) == sizeof(CAbilityBase) && __is_trivially_copyable(PhoenixSunraytogglemoveempty), "PhoenixSunraytogglemoveempty must stay a CAbilityBase-sized trivially copyable wrapper");
 class PineconeAcornshot : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PineConeAcornShot;
@@ -1643,6 +1715,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PineconeAcornshot) == sizeof(CAbilityBase) && __is_trivially_copyable(PineconeAcornshot), "PineconeAcornshot must stay a CAbilityBase-sized trivially copyable wrapper");
 class PineconeShieldbash : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PineConeShieldBash;
@@ -1664,6 +1737,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PineconeShieldbash) == sizeof(CAbilityBase) && __is_trivially_copyable(PineconeShieldbash), "PineconeShieldbash must stay a CAbilityBase-sized trivially copyable wrapper");
 class PlusGuildBanner_2 : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PlusGuildBanner_2;
@@ -1684,6 +1758,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PlusGuildBanner_2) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PlusGuildBanner_2), "PlusGuildBanner_2 must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PlusHighFive_2 : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PlusHighFive_2;
@@ -1704,6 +1779,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PlusHighFive_2) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PlusHighFive_2), "PlusHighFive_2 must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PlusGuildbanner : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PlusGuildBanner;
@@ -1727,6 +1803,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PlusGuildbanner) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PlusGuildbanner), "PlusGuildbanner must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PlusHighfive : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PlusHighFive;
@@ -1752,6 +1829,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PlusHighfive) == sizeof(CNoTargetAbility) && __is_trivially_copyable(PlusHighfive), "PlusHighfive must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class PrimalCompanion : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PrimalCompanion;
@@ -1773,6 +1851,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PrimalCompanion) == sizeof(CAbilityBase) && __is_trivially_copyable(PrimalCompanion), "PrimalCompanion must stay a CAbilityBase-sized trivially copyable wrapper");
 class PudgeGraftflesh : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeGraftFlesh;
@@ -1793,6 +1872,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeGraftflesh) == sizeof(CAbilityBase) && __is_trivially_copyable(PudgeGraftflesh), "PudgeGraftflesh must stay a CAbilityBase-sized trivially copyable wrapper");
 class PudgeminibossArmorcorruption : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeMinibossArmorCorruption;
@@ -1813,6 +1893,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeminibossArmorcorruption) == sizeof(CAbilityBase) && __is_trivially_copyable(PudgeminibossArmorcorruption), "PudgeminibossArmorcorruption must stay a CAbilityBase-sized trivially copyable wrapper");
 class PudgeminibossHatefulstrike : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PudgeMinibossHatefulStrike;
@@ -1833,5 +1914,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PudgeminibossHatefulstrike) == sizeof(CAbilityBase) && __is_trivially_copyable(PudgeminibossHatefulstrike), "PudgeminibossHatefulstrike must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

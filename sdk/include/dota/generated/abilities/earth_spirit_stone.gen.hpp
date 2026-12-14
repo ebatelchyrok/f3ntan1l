@@ -39,5 +39,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthSpiritStoneCaller) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EarthSpiritStoneCaller), "EarthSpiritStoneCaller must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

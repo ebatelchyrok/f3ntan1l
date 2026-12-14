@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ObsidianDestroyerArcaneOrb) == sizeof(CAutoCastAbility) && __is_trivially_copyable(ObsidianDestroyerArcaneOrb), "ObsidianDestroyerArcaneOrb must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class ObsidianDestroyerAstralImprisonment : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ObsidianDestroyerAstralImprisonment;
@@ -65,6 +66,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ObsidianDestroyerAstralImprisonment) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ObsidianDestroyerAstralImprisonment), "ObsidianDestroyerAstralImprisonment must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ObsidianDestroyerEquilibrium : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ObsidianDestroyerEquilibrium;
@@ -89,6 +91,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ObsidianDestroyerEquilibrium) == sizeof(CAbilityBase) && __is_trivially_copyable(ObsidianDestroyerEquilibrium), "ObsidianDestroyerEquilibrium must stay a CAbilityBase-sized trivially copyable wrapper");
 class ObsidianDestroyerEssenceAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ObsidianDestroyerEssenceAura;
@@ -110,6 +113,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ObsidianDestroyerEssenceAura) == sizeof(CAbilityBase) && __is_trivially_copyable(ObsidianDestroyerEssenceAura), "ObsidianDestroyerEssenceAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class ObsidianDestroyerOminousDiscernment : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ObsidianDestroyerOminousDiscernment;
@@ -131,6 +135,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ObsidianDestroyerOminousDiscernment) == sizeof(CAbilityBase) && __is_trivially_copyable(ObsidianDestroyerOminousDiscernment), "ObsidianDestroyerOminousDiscernment must stay a CAbilityBase-sized trivially copyable wrapper");
 class ObsidianDestroyerSanityEclipse : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ObsidianDestroyerSanityEclipse;
@@ -161,5 +166,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ObsidianDestroyerSanityEclipse) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ObsidianDestroyerSanityEclipse), "ObsidianDestroyerSanityEclipse must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

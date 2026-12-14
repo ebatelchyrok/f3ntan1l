@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterHawkDive) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BeastmasterHawkDive), "BeastmasterHawkDive must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BeastmasterHawkInvisibility : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterHawkInvisibility;
@@ -48,6 +49,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterHawkInvisibility) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterHawkInvisibility), "BeastmasterHawkInvisibility must stay a CAbilityBase-sized trivially copyable wrapper");
 class BeastmasterHawkPerch : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterHawkPerch;
@@ -74,5 +76,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterHawkPerch) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BeastmasterHawkPerch), "BeastmasterHawkPerch must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LeshracChronopticNourishment) == sizeof(CAbilityBase) && __is_trivially_copyable(LeshracChronopticNourishment), "LeshracChronopticNourishment must stay a CAbilityBase-sized trivially copyable wrapper");
 class LeshracDefilement : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LeshracDefilement;
@@ -50,6 +51,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LeshracDefilement) == sizeof(CAbilityBase) && __is_trivially_copyable(LeshracDefilement), "LeshracDefilement must stay a CAbilityBase-sized trivially copyable wrapper");
 class LeshracDiabolicEdict : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LeshracDiabolicEdict;
@@ -78,6 +80,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::Targets, lvl); }
 };
+static_assert(sizeof(LeshracDiabolicEdict) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LeshracDiabolicEdict), "LeshracDiabolicEdict must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LeshracGreaterLightningStorm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LeshracGreaterLightningStorm;
@@ -102,6 +105,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LeshracGreaterLightningStorm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LeshracGreaterLightningStorm), "LeshracGreaterLightningStorm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LeshracLightningStorm : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LeshracLightningStorm;
@@ -131,6 +135,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LeshracLightningStorm) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LeshracLightningStorm), "LeshracLightningStorm must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LeshracPulseNova : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LeshracPulseNova;
@@ -156,6 +161,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LeshracPulseNova) == sizeof(CToggleAbility) && __is_trivially_copyable(LeshracPulseNova), "LeshracPulseNova must stay a CToggleAbility-sized trivially copyable wrapper");
 class LeshracSplitEarth : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LeshracSplitEarth;
@@ -183,5 +189,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LeshracSplitEarth) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(LeshracSplitEarth), "LeshracSplitEarth must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

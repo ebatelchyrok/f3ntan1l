@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleClairvoyantCure) == sizeof(CAbilityBase) && __is_trivially_copyable(OracleClairvoyantCure), "OracleClairvoyantCure must stay a CAbilityBase-sized trivially copyable wrapper");
 class OracleClairvoyantCurse : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OracleClairvoyantCurse;
@@ -48,6 +49,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleClairvoyantCurse) == sizeof(CAbilityBase) && __is_trivially_copyable(OracleClairvoyantCurse), "OracleClairvoyantCurse must stay a CAbilityBase-sized trivially copyable wrapper");
 class OracleFalsePromise : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OracleFalsePromise;
@@ -73,6 +75,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleFalsePromise) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OracleFalsePromise), "OracleFalsePromise must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OracleFatesEdict : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OracleFatesEdict;
@@ -97,6 +100,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleFatesEdict) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OracleFatesEdict), "OracleFatesEdict must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OracleFortunesEnd : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OracleFortunesEnd;
@@ -134,6 +138,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleFortunesEnd) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OracleFortunesEnd), "OracleFortunesEnd must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OraclePrognosticate : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::OraclePrognosticate;
@@ -154,6 +159,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OraclePrognosticate) == sizeof(CAbilityBase) && __is_trivially_copyable(OraclePrognosticate), "OraclePrognosticate must stay a CAbilityBase-sized trivially copyable wrapper");
 class OraclePurifyingFlames : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OraclePurifyingFlames;
@@ -185,6 +191,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OraclePurifyingFlames) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(OraclePurifyingFlames), "OraclePurifyingFlames must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class OracleRainOfDestiny : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::OracleRainOfDestiny;
@@ -212,5 +219,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(OracleRainOfDestiny) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(OracleRainOfDestiny), "OracleRainOfDestiny must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

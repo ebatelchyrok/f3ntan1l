@@ -36,6 +36,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerCripplingFear) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NightStalkerCripplingFear), "NightStalkerCripplingFear must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NightStalkerDarkness : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NightStalkerDarkness;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerDarkness) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NightStalkerDarkness), "NightStalkerDarkness must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NightStalkerHeartOfDarkness : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NightStalkerHeartOfDarkness;
@@ -85,6 +87,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerHeartOfDarkness) == sizeof(CAbilityBase) && __is_trivially_copyable(NightStalkerHeartOfDarkness), "NightStalkerHeartOfDarkness must stay a CAbilityBase-sized trivially copyable wrapper");
 class NightStalkerHunterInTheNight : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NightStalkerHunterInTheNight;
@@ -109,6 +112,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerHunterInTheNight) == sizeof(CAbilityBase) && __is_trivially_copyable(NightStalkerHunterInTheNight), "NightStalkerHunterInTheNight must stay a CAbilityBase-sized trivially copyable wrapper");
 class NightStalkerNightReign : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NightStalkerNightReign;
@@ -133,6 +137,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerNightReign) == sizeof(CAbilityBase) && __is_trivially_copyable(NightStalkerNightReign), "NightStalkerNightReign must stay a CAbilityBase-sized trivially copyable wrapper");
 class NightStalkerVoid : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NightStalkerVoid;
@@ -167,5 +172,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NightStalkerVoid) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NightStalkerVoid), "NightStalkerVoid must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -42,6 +42,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichChainFrost) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LichChainFrost), "LichChainFrost must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LichDarkSorcery : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LichDarkSorcery;
@@ -68,6 +69,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichDarkSorcery) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LichDarkSorcery), "LichDarkSorcery must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LichDeathCharge : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LichDeathCharge;
@@ -93,6 +95,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichDeathCharge) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LichDeathCharge), "LichDeathCharge must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LichFrostArmor : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LichFrostArmor;
@@ -117,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichFrostArmor) == sizeof(CAutoCastAbility) && __is_trivially_copyable(LichFrostArmor), "LichFrostArmor must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class LichFrostAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LichFrostAura;
@@ -141,6 +145,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichFrostAura) == sizeof(CAbilityBase) && __is_trivially_copyable(LichFrostAura), "LichFrostAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class LichFrostNova : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LichFrostNova;
@@ -168,6 +173,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichFrostNova) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LichFrostNova), "LichFrostNova must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LichFrostShield : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LichFrostShield;
@@ -202,6 +208,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichFrostShield) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LichFrostShield), "LichFrostShield must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LichIceSpire : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LichIceSpire;
@@ -229,6 +236,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichIceSpire) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(LichIceSpire), "LichIceSpire must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class LichInnateChainFrostBounces : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LichInnateChainFrostBounces;
@@ -249,6 +257,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichInnateChainFrostBounces) == sizeof(CAbilityBase) && __is_trivially_copyable(LichInnateChainFrostBounces), "LichInnateChainFrostBounces must stay a CAbilityBase-sized trivially copyable wrapper");
 class LichInnateChainFrostProjectileSpeed : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LichInnateChainFrostProjectileSpeed;
@@ -269,6 +278,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichInnateChainFrostProjectileSpeed) == sizeof(CAbilityBase) && __is_trivially_copyable(LichInnateChainFrostProjectileSpeed), "LichInnateChainFrostProjectileSpeed must stay a CAbilityBase-sized trivially copyable wrapper");
 class LichSinisterGaze : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LichSinisterGaze;
@@ -300,6 +310,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichSinisterGaze) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LichSinisterGaze), "LichSinisterGaze must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LichVariantIceRite : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LichVariantIceRite;
@@ -320,5 +331,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LichVariantIceRite) == sizeof(CAbilityBase) && __is_trivially_copyable(LichVariantIceRite), "LichVariantIceRite must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

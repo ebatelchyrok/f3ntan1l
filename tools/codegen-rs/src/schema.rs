@@ -336,6 +336,47 @@ pub fn parse_all_schema_enums(
     modules
 }
 
+/// `generated/names/<module>.gen.hpp`: `Name(E)` (enumerator spelling) for every enum of a
+/// `schema_enums_<module>.gen.hpp`, derived from that generated header's text so the two can
+/// never drift. Header-only inline constexpr switches: an unused `Name` costs nothing in a
+/// plugin `.obj`, and the main enum headers do not grow. Aliased values keep the first name.
+pub fn render_enum_names(banner: &str, module: &str, enums_header: &str) -> Option<String> {
+    let mut body: Vec<String> = Vec::new();
+    let mut cur: Option<(String, Vec<(String, String)>)> = None;
+    for line in enums_header.lines() {
+        let line = line.trim_end_matches('\r');
+        if let Some(rest) = line.strip_prefix("enum class ") {
+            if let Some(name) = rest.strip_suffix(" {").and_then(|h| h.split(" : ").next()) {
+                cur = Some((name.to_string(), Vec::new()));
+            }
+        } else if line == "};" {
+            if let Some((name, members)) = cur.take() {
+                let mut seen: HashSet<&str> = HashSet::new();
+                body.push(format!(
+                    "constexpr std::string_view Name({name} v) noexcept {{\n    switch (v) {{"
+                ));
+                for (ident, value) in &members {
+                    if seen.insert(value.as_str()) {
+                        body.push(format!("    case {name}::{ident}: return \"{ident}\";"));
+                    }
+                }
+                body.push("    }\n    return std::string_view{};\n}".to_string());
+            }
+        } else if let Some((_, members)) = cur.as_mut() {
+            if let Some((ident, value)) = line.trim().trim_end_matches(',').split_once(" = ") {
+                members.push((ident.to_string(), value.to_string()));
+            }
+        }
+    }
+    if body.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "#pragma once\n\n{banner}\n// Name(E) for schema enums of module '{module}': include on demand, unused functions cost nothing.\n\n#include \"dota/generated/schema_enums_{module}.gen.hpp\"\n#include <string_view>\n\nnamespace dota::schema_enum::{module} {{\n\n{}\n\n}} // namespace dota::schema_enum::{module}\n",
+        body.join("\n")
+    ))
+}
+
 pub struct SchemaEnumsOut {
     pub files: Vec<(String, String)>,
     pub index: HashMap<String, (String, String)>,
@@ -2731,4 +2772,24 @@ fn find_constexpr_ints(body: &str) -> Vec<(String, String)> {
         i += 1;
     }
     out
+}
+
+#[cfg(test)]
+mod names_tests {
+    use super::render_enum_names;
+
+    #[test]
+    fn names_skip_aliased_values() {
+        let src = "namespace dota::schema_enum::m {\n\nenum class E_t : uint32_t {\n    A = 0,\n    B = 1,\n    A_ALIAS = 0,\n};\n";
+        let got = render_enum_names("// b", "m", src).unwrap();
+        assert!(got.contains("case E_t::A: return \"A\""));
+        assert!(got.contains("case E_t::B: return \"B\""));
+        assert!(!got.contains("A_ALIAS"));
+        assert!(got.contains("namespace dota::schema_enum::m {"));
+    }
+
+    #[test]
+    fn names_none_without_enums() {
+        assert!(render_enum_names("// b", "m", "namespace x {}\n").is_none());
+    }
 }

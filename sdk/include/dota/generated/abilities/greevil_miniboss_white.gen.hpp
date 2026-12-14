@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilMinibossWhiteDegenAura) == sizeof(CAbilityBase) && __is_trivially_copyable(GreevilMinibossWhiteDegenAura), "GreevilMinibossWhiteDegenAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class GreevilMinibossWhitePurification : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::GreevilMinibossWhitePurification;
@@ -51,5 +52,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreevilMinibossWhitePurification) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(GreevilMinibossWhitePurification), "GreevilMinibossWhitePurification must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

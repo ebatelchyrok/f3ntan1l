@@ -32,6 +32,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::Targets, lvl); }
 };
+static_assert(sizeof(ShadowShamanEtherShock) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ShadowShamanEtherShock), "ShadowShamanEtherShock must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ShadowShamanFowlPlay : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowShamanFowlPlay;
@@ -61,6 +62,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowShamanFowlPlay) == sizeof(CAbilityBase) && __is_trivially_copyable(ShadowShamanFowlPlay), "ShadowShamanFowlPlay must stay a CAbilityBase-sized trivially copyable wrapper");
 class ShadowShamanInnatePigletPole : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowShamanInnatePigletPole;
@@ -86,6 +88,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowShamanInnatePigletPole) == sizeof(CAbilityBase) && __is_trivially_copyable(ShadowShamanInnatePigletPole), "ShadowShamanInnatePigletPole must stay a CAbilityBase-sized trivially copyable wrapper");
 class ShadowShamanInnateSnakeJar : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowShamanInnateSnakeJar;
@@ -106,6 +109,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowShamanInnateSnakeJar) == sizeof(CAbilityBase) && __is_trivially_copyable(ShadowShamanInnateSnakeJar), "ShadowShamanInnateSnakeJar must stay a CAbilityBase-sized trivially copyable wrapper");
 class ShadowShamanMassSerpentWard : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowShamanMassSerpentWard;
@@ -141,6 +145,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::BonusAttackTargets, lvl); }
 };
+static_assert(sizeof(ShadowShamanMassSerpentWard) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShadowShamanMassSerpentWard), "ShadowShamanMassSerpentWard must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ShadowShamanSerpentine : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowShamanSerpentine;
@@ -165,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowShamanSerpentine) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(ShadowShamanSerpentine), "ShadowShamanSerpentine must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 class ShadowShamanShackles : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowShamanShackles;
@@ -201,6 +207,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::BonusTargets, lvl); }
 };
+static_assert(sizeof(ShadowShamanShackles) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ShadowShamanShackles), "ShadowShamanShackles must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ShadowShamanVoodoo : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShadowShamanVoodoo;
@@ -225,5 +232,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShadowShamanVoodoo) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ShadowShamanVoodoo), "ShadowShamanVoodoo must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

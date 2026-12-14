@@ -1,8 +1,9 @@
 #pragma once
 
-// Auto-generated: frozen output of the retired Python generator (tools/gen_domain_sdk.py is gone). DO NOT EDIT; regenerate via `just gen` (tools/codegen-rs) once the family migrates
+// Сгенерировано: just gen (IR bbada907626de4b7, Dota build 11300839). Не править.
 
 #include "dota/core_entities.hpp"
+#include "dota/hero_base.hpp"
 #include "dota/generated/abilities/tinker.gen.hpp"
 
 namespace dota::abilities {
@@ -36,6 +37,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerLaser) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TinkerLaser), "TinkerLaser must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 class TinkerMarch : public CTargetedPointAbility {
 public:
@@ -68,6 +70,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerMarch) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TinkerMarch), "TinkerMarch must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 using TinkerMarchOfTheMachines = TinkerMarch;
 
 class TinkerRearm : public CNoTargetAbility {
@@ -92,6 +95,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerRearm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TinkerRearm), "TinkerRearm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 class TinkerKeenTeleport : public CTargetedPointOrUnitAbility {
 public:
@@ -127,15 +131,16 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TinkerKeenTeleport) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(TinkerKeenTeleport), "TinkerKeenTeleport must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities
 
 namespace dota::heroes {
 
-class Tinker : public CHero {
+class Tinker : public HeroOf<Tinker, HeroId::Tinker> {
 public:
-    static constexpr HeroId kHeroId = HeroId::Tinker;
-    using CHero::CHero;
+    using Base = HeroOf<Tinker, HeroId::Tinker>;
+    using Base::Base;
 
     abilities::TinkerLaser        Laser()              const noexcept { return GetAbility<abilities::TinkerLaser>(); }
     abilities::TinkerMarch        March()              const noexcept { return GetAbility<abilities::TinkerMarch>(); }
@@ -149,55 +154,7 @@ public:
     abilities::TinkerInnateKeenTeleportXpOnDeath InnateKeenTeleportXpOnDeath() const noexcept { return GetAbility<abilities::TinkerInnateKeenTeleportXpOnDeath>(); }
     abilities::TinkerShrinkRay ShrinkRay() const noexcept { return GetAbility<abilities::TinkerShrinkRay>(); }
     abilities::TinkerWarpGrenade WarpGrenade() const noexcept { return GetAbility<abilities::TinkerWarpGrenade>(); }
-    // ---- Rich hero API (code-generated from the VPK hero block +
-    // game DB; same shape on every hero, empty fallbacks when the
-    // VPK block is absent). Hides CHero::Ultimate/Talents/TalentAt/
-    // Facets with per-hero data-driven versions.
-    static constexpr const db::HeroSpec* kSpec = db::FindHero(kHeroId);
-    CAbility Ultimate() const noexcept { return CAbility(GetAbility<abilities::TinkerRearm>().Id()); }
-    fn::SmallVec<AbilityId, 8> Talents() const noexcept {
-        fn::SmallVec<AbilityId, 8> out;
-        for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
-        return out;
-    }
-    fn::Option<AbilityId> TalentAt(int level) const noexcept {
-        if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
-        const size_t tier = static_cast<size_t>(level - 10) / 5;
-        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
-        if (list.size() < tier * 2 + 2) return {};
-        const AbilityId a = list[tier * 2];
-        const AbilityId b = list[tier * 2 + 1];
-        if (TalentIsLearned(a)) return a;
-        if (TalentIsLearned(b)) return b;
-        return {};
-    }
-    fn::SmallVec<FacetId, 8> Facets() const noexcept {
-        fn::SmallVec<FacetId, 8> out;
-        for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
-            out.Push(static_cast<FacetId>(f.name_hash));
-        return out;
-    }
-    fn::Option<FacetId> Facet() const noexcept {
-        const int32_t id = GetFacetID();
-        if (id == 0) return {};
-        const uint32_t as_hash = static_cast<uint32_t>(id);
-        if (db::FindFacet(kHeroId, as_hash))
-            return static_cast<FacetId>(as_hash);
-        // Live games report a 1-based facet slot; map it positionally.
-        std::span<const db::HeroFacetSpec> list = db::FacetsFor(kHeroId);
-        if (id > 0 && static_cast<size_t>(id) <= list.size())
-            return static_cast<FacetId>(list[static_cast<size_t>(id) - 1].name_hash);
-        return {};
-    }
-    fn::Option<std::string_view> Role() const noexcept { return std::string_view{"Carry"}; }
-    fn::SmallVec<std::string_view, 8> Roles() const noexcept {
-        fn::SmallVec<std::string_view, 8> out;
-        out.Push(std::string_view{"Carry"});
-        out.Push(std::string_view{"Nuker"});
-        out.Push(std::string_view{"Pusher"});
-        return out;
-    }
-    int Complexity() const noexcept { return 2; }
 };
+static_assert(sizeof(Tinker) == sizeof(CHero) && __is_trivially_copyable(Tinker), "Tinker must stay a CHero-sized trivially copyable wrapper");
 
 } // namespace dota::heroes

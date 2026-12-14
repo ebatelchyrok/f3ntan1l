@@ -67,6 +67,7 @@
 #include "../host/src/pool_governor.hpp"
 // SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/cpu_topology.hpp"
+#include "dota/generated/names/vphysics2.gen.hpp" // Name(E): включается по требованию
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
 // Dependent alias: a requires-expression outside a template is ill-formed
@@ -2996,12 +2997,19 @@ bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
 // ==================== SUITE 5: Rust & Zig Ergonomics ====================
 
 // P0-15: Vec owns its inline buffer, a temporary's iterators must not escape.
+static_assert(dota::schema_enum::vphysics2::Name(dota::schema_enum::vphysics2::JointAxis_t::JOINT_AXIS_Y) == "JOINT_AXIS_Y",
+              "Name(E) returns the enumerator spelling");
 static_assert(!std::ranges::borrowed_range<fn::Vec<int32_t>>,
               "fn::Vec must not be a borrowed_range");
 // P0-12: no silent E{} for domain errors: empty Option maps to dedicated enumerators.
 static_assert(fn::ErrorTraits<dota::CastError>::EmptyOption() != dota::CastError::Ready);
 static_assert(fn::ErrorTraits<dota::orders::OrderError>::EmptyOption() !=
               dota::orders::OrderError::NoBridge);
+// Describe(err): every domain error enum has a human-readable text (n.9 of the QoL list).
+static_assert(fn::Describe(fn::ParseError::Overflow) != nullptr);
+static_assert(dota::Describe(dota::CastError::OnCooldown) != nullptr);
+static_assert(dota::orders::Describe(dota::orders::OrderError::Denied) != nullptr);
+static_assert(fn::exec::Describe(fn::exec::ExecError::Timeout) != nullptr);
 
 fn::Option<int32_t> Suite5ZipOptionCoro(fn::Option<int32_t> o1,
                                         fn::Option<int32_t> o2,
@@ -11275,11 +11283,10 @@ bool RunSuite30(const HostBindings &host,
     auto facets = lina_static.Facets();
     CHECK(facets.Size() == 2);
     CHECK(!lina_static.Facet().HasValue()); // GetFacetID == 0
-    CHECK(lina_static.Role().HasValue() && *lina_static.Role() == "Support");
     auto roles = lina_static.Roles();
-    CHECK(roles.Size() == 4);
-    CHECK(roles[0] == "Support" && roles[1] == "Carry" && roles[2] == "Nuker" &&
-          roles[3] == "Disabler");
+    CHECK(roles == (HeroRole::Support | HeroRole::Carry | HeroRole::Nuker |
+                    HeroRole::Disabler));
+    CHECK(roles.Has(HeroRole::Support) && !roles.Has(HeroRole::Durable));
     CHECK(lina_static.Complexity() == 1);
 
     heroes::Abaddon abaddon_static{};
@@ -11287,8 +11294,7 @@ bool RunSuite30(const HostBindings &host,
     for (AbilityId t : abaddon_static.Talents())
       CHECK(t != AbilityId{});
     CHECK(abaddon_static.Facets().Size() == 3);
-    CHECK(abaddon_static.Role().HasValue() &&
-          *abaddon_static.Role() == "Support");
+    CHECK(abaddon_static.Roles().Has(HeroRole::Support));
     CHECK(abaddon_static.Complexity() == 1);
 
     heroes::AbyssalUnderlord underlord_static{};
@@ -11302,8 +11308,7 @@ bool RunSuite30(const HostBindings &host,
     CHECK(!thin.TalentAt(10).HasValue());
     CHECK(thin.Facets().Empty());
     CHECK(!thin.Facet().HasValue());
-    CHECK(!thin.Role().HasValue());
-    CHECK(thin.Roles().Empty());
+    CHECK(thin.Roles().Raw() == 0);
     CHECK(thin.Complexity() == 0);
     CHECK(!static_cast<bool>(thin.Ultimate()));
 
@@ -11318,8 +11323,7 @@ bool RunSuite30(const HostBindings &host,
       heroes::BeastmasterBoar boar{};
       CHECK(boar.Talents().Empty());
       CHECK(boar.Facets().Empty());
-      CHECK(!boar.Role().HasValue());
-      CHECK(boar.Roles().Empty());
+      CHECK(boar.Roles().Raw() == 0);
       CHECK(boar.Complexity() == 0);
       // beastmaster_boar_poison is not an ultimate: runtime fallback only.
       CHECK(!static_cast<bool>(boar.Ultimate()));

@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkTrollWarlordEnsnare) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DarkTrollWarlordEnsnare), "DarkTrollWarlordEnsnare must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DarkTrollWarlordRaiseDead : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkTrollWarlordRaiseDead;
@@ -58,5 +59,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkTrollWarlordRaiseDead) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DarkTrollWarlordRaiseDead), "DarkTrollWarlordRaiseDead must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

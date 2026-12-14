@@ -30,6 +30,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterCrystalBall) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RingmasterCrystalBall), "RingmasterCrystalBall must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RingmasterDarkCarnivalSouvenirs : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterDarkCarnivalSouvenirs;
@@ -53,6 +54,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterDarkCarnivalSouvenirs) == sizeof(CAbilityBase) && __is_trivially_copyable(RingmasterDarkCarnivalSouvenirs), "RingmasterDarkCarnivalSouvenirs must stay a CAbilityBase-sized trivially copyable wrapper");
 class RingmasterEmptySouvenir : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterEmptySouvenir;
@@ -73,6 +75,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterEmptySouvenir) == sizeof(CAbilityBase) && __is_trivially_copyable(RingmasterEmptySouvenir), "RingmasterEmptySouvenir must stay a CAbilityBase-sized trivially copyable wrapper");
 class RingmasterFunhouseMirror : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterFunhouseMirror;
@@ -112,6 +115,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterFunhouseMirror) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RingmasterFunhouseMirror), "RingmasterFunhouseMirror must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RingmasterImpalement : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterImpalement;
@@ -145,6 +149,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterImpalement) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RingmasterImpalement), "RingmasterImpalement must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RingmasterSpotlight : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterSpotlight;
@@ -177,6 +182,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterSpotlight) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RingmasterSpotlight), "RingmasterSpotlight must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RingmasterStrongmanTonic : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterStrongmanTonic;
@@ -205,6 +211,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterStrongmanTonic) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RingmasterStrongmanTonic), "RingmasterStrongmanTonic must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RingmasterSummonUnicycle : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterSummonUnicycle;
@@ -236,6 +243,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterSummonUnicycle) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RingmasterSummonUnicycle), "RingmasterSummonUnicycle must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RingmasterTameTheBeasts : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterTameTheBeasts;
@@ -276,6 +284,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterTameTheBeasts) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RingmasterTameTheBeasts), "RingmasterTameTheBeasts must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RingmasterTameTheBeastsCrack : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterTameTheBeastsCrack;
@@ -296,6 +305,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterTameTheBeastsCrack) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RingmasterTameTheBeastsCrack), "RingmasterTameTheBeastsCrack must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RingmasterTheBox : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterTheBox;
@@ -340,6 +350,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterTheBox) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RingmasterTheBox), "RingmasterTheBox must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RingmasterWeightedPie : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterWeightedPie;
@@ -368,6 +379,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterWeightedPie) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RingmasterWeightedPie), "RingmasterWeightedPie must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RingmasterWheel : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterWheel;
@@ -408,6 +420,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterWheel) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RingmasterWheel), "RingmasterWheel must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RingmasterWhoopeeCushion : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RingmasterWhoopeeCushion;
@@ -435,5 +448,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RingmasterWhoopeeCushion) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RingmasterWhoopeeCushion), "RingmasterWhoopeeCushion must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

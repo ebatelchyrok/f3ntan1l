@@ -37,6 +37,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperCorrosiveSkin) == sizeof(CAbilityBase) && __is_trivially_copyable(ViperCorrosiveSkin), "ViperCorrosiveSkin must stay a CAbilityBase-sized trivially copyable wrapper");
 class ViperInnateCorrosiveSkinVile : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ViperInnateCorrosiveSkinVile;
@@ -57,6 +58,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperInnateCorrosiveSkinVile) == sizeof(CAbilityBase) && __is_trivially_copyable(ViperInnateCorrosiveSkinVile), "ViperInnateCorrosiveSkinVile must stay a CAbilityBase-sized trivially copyable wrapper");
 class ViperInnateCorrosiveSkinVirulent : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ViperInnateCorrosiveSkinVirulent;
@@ -77,6 +79,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperInnateCorrosiveSkinVirulent) == sizeof(CAbilityBase) && __is_trivially_copyable(ViperInnateCorrosiveSkinVirulent), "ViperInnateCorrosiveSkinVirulent must stay a CAbilityBase-sized trivially copyable wrapper");
 class ViperNethertoxin : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ViperNethertoxin;
@@ -107,6 +110,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperNethertoxin) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ViperNethertoxin), "ViperNethertoxin must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ViperNoseDive : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ViperNoseDive;
@@ -134,6 +138,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperNoseDive) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ViperNoseDive), "ViperNoseDive must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ViperPoisonAttack : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ViperPoisonAttack;
@@ -166,6 +171,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperPoisonAttack) == sizeof(CAutoCastAbility) && __is_trivially_copyable(ViperPoisonAttack), "ViperPoisonAttack must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class ViperPredator : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ViperPredator;
@@ -188,6 +194,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperPredator) == sizeof(CAbilityBase) && __is_trivially_copyable(ViperPredator), "ViperPredator must stay a CAbilityBase-sized trivially copyable wrapper");
 class ViperViperStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ViperViperStrike;
@@ -221,5 +228,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ViperViperStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ViperViperStrike), "ViperViperStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

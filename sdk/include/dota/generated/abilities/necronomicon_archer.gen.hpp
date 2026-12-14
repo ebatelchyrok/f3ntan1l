@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecronomiconArcherAoe) == sizeof(CAbilityBase) && __is_trivially_copyable(NecronomiconArcherAoe), "NecronomiconArcherAoe must stay a CAbilityBase-sized trivially copyable wrapper");
 class NecronomiconArcherManaBurn : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NecronomiconArcherManaBurn;
@@ -51,6 +52,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecronomiconArcherManaBurn) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NecronomiconArcherManaBurn), "NecronomiconArcherManaBurn must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class NecronomiconArcherPurge : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NecronomiconArcherPurge;
@@ -74,5 +76,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecronomiconArcherPurge) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NecronomiconArcherPurge), "NecronomiconArcherPurge must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

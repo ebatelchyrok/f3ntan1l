@@ -46,6 +46,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderChakram) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShredderChakram), "ShredderChakram must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ShredderChakram2 : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderChakram2;
@@ -79,6 +80,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderChakram2) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShredderChakram2), "ShredderChakram2 must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ShredderExposureTherapy : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderExposureTherapy;
@@ -101,6 +103,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderExposureTherapy) == sizeof(CAbilityBase) && __is_trivially_copyable(ShredderExposureTherapy), "ShredderExposureTherapy must stay a CAbilityBase-sized trivially copyable wrapper");
 class ShredderFlamethrower : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderFlamethrower;
@@ -129,6 +132,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderFlamethrower) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ShredderFlamethrower), "ShredderFlamethrower must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ShredderReactiveArmor : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderReactiveArmor;
@@ -164,6 +168,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderReactiveArmor) == sizeof(CAbilityBase) && __is_trivially_copyable(ShredderReactiveArmor), "ShredderReactiveArmor must stay a CAbilityBase-sized trivially copyable wrapper");
 class ShredderReturnChakram : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderReturnChakram;
@@ -184,6 +189,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderReturnChakram) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ShredderReturnChakram), "ShredderReturnChakram must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ShredderReturnChakram2 : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderReturnChakram2;
@@ -204,6 +210,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderReturnChakram2) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ShredderReturnChakram2), "ShredderReturnChakram2 must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ShredderTimberChain : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderTimberChain;
@@ -234,6 +241,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderTimberChain) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShredderTimberChain), "ShredderTimberChain must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ShredderTwistedChakram : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderTwistedChakram;
@@ -267,6 +275,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderTwistedChakram) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ShredderTwistedChakram), "ShredderTwistedChakram must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ShredderWhirlingDeath : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ShredderWhirlingDeath;
@@ -295,5 +304,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ShredderWhirlingDeath) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ShredderWhirlingDeath), "ShredderWhirlingDeath must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

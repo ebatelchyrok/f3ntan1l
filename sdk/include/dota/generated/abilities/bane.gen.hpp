@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BaneBrainSap) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BaneBrainSap), "BaneBrainSap must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BaneEnfeeble : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BaneEnfeeble;
@@ -59,6 +60,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BaneEnfeeble) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BaneEnfeeble), "BaneEnfeeble must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BaneFiendsGrip : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BaneFiendsGrip;
@@ -87,6 +89,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BaneFiendsGrip) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BaneFiendsGrip), "BaneFiendsGrip must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BaneIchorOfNyctasha : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BaneIchorOfNyctasha;
@@ -111,6 +114,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BaneIchorOfNyctasha) == sizeof(CAbilityBase) && __is_trivially_copyable(BaneIchorOfNyctasha), "BaneIchorOfNyctasha must stay a CAbilityBase-sized trivially copyable wrapper");
 class BaneNightmare : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BaneNightmare;
@@ -142,6 +146,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BaneNightmare) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BaneNightmare), "BaneNightmare must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BaneNightmareEnd : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BaneNightmareEnd;
@@ -162,5 +167,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BaneNightmareEnd) == sizeof(CToggleAbility) && __is_trivially_copyable(BaneNightmareEnd), "BaneNightmareEnd must stay a CToggleAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

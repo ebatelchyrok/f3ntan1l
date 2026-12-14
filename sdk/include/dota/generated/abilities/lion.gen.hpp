@@ -43,6 +43,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LionFingerOfDeath) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LionFingerOfDeath), "LionFingerOfDeath must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LionImpale : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LionImpale;
@@ -74,6 +75,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LionImpale) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(LionImpale), "LionImpale must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class LionManaDrain : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LionManaDrain;
@@ -105,6 +107,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::ShardBonusTargets, lvl); }
 };
+static_assert(sizeof(LionManaDrain) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LionManaDrain), "LionManaDrain must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class LionToHellAndBack : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LionToHellAndBack;
@@ -130,6 +133,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LionToHellAndBack) == sizeof(CAbilityBase) && __is_trivially_copyable(LionToHellAndBack), "LionToHellAndBack must stay a CAbilityBase-sized trivially copyable wrapper");
 class LionVoodoo : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LionVoodoo;
@@ -155,5 +159,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LionVoodoo) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LionVoodoo), "LionVoodoo must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

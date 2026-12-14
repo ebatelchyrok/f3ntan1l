@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VisageGraveChill) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(VisageGraveChill), "VisageGraveChill must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class VisageGravekeepersCloak : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VisageGravekeepersCloak;
@@ -64,6 +65,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VisageGravekeepersCloak) == sizeof(CAbilityBase) && __is_trivially_copyable(VisageGravekeepersCloak), "VisageGravekeepersCloak must stay a CAbilityBase-sized trivially copyable wrapper");
 class VisageLurker : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::VisageLurker;
@@ -88,6 +90,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VisageLurker) == sizeof(CAbilityBase) && __is_trivially_copyable(VisageLurker), "VisageLurker must stay a CAbilityBase-sized trivially copyable wrapper");
 class VisageSilentAsTheGrave : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VisageSilentAsTheGrave;
@@ -115,6 +118,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VisageSilentAsTheGrave) == sizeof(CNoTargetAbility) && __is_trivially_copyable(VisageSilentAsTheGrave), "VisageSilentAsTheGrave must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class VisageSoulAssumption : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VisageSoulAssumption;
@@ -153,6 +157,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
 };
+static_assert(sizeof(VisageSoulAssumption) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(VisageSoulAssumption), "VisageSoulAssumption must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class VisageStoneFormSelfCast : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VisageStoneFormSelfCast;
@@ -179,6 +184,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VisageStoneFormSelfCast) == sizeof(CNoTargetAbility) && __is_trivially_copyable(VisageStoneFormSelfCast), "VisageStoneFormSelfCast must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class VisageSummonFamiliars : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VisageSummonFamiliars;
@@ -220,6 +226,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::AdditionalTargetSearchRadius, lvl); }
 };
+static_assert(sizeof(VisageSummonFamiliars) == sizeof(CNoTargetAbility) && __is_trivially_copyable(VisageSummonFamiliars), "VisageSummonFamiliars must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class VisageSummonFamiliarsStoneForm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::VisageSummonFamiliarsStoneForm;
@@ -245,5 +252,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(VisageSummonFamiliarsStoneForm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(VisageSummonFamiliarsStoneForm), "VisageSummonFamiliarsStoneForm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

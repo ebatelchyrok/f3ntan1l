@@ -40,6 +40,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterCinderBrew) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BrewmasterCinderBrew), "BrewmasterCinderBrew must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BrewmasterDrunkenBrawler : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterDrunkenBrawler;
@@ -73,6 +74,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterDrunkenBrawler) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BrewmasterDrunkenBrawler), "BrewmasterDrunkenBrawler must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BrewmasterDrunkenHaze : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterDrunkenHaze;
@@ -97,6 +99,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterDrunkenHaze) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BrewmasterDrunkenHaze), "BrewmasterDrunkenHaze must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BrewmasterEarthHurlBoulder : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterEarthHurlBoulder;
@@ -122,6 +125,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterEarthHurlBoulder) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BrewmasterEarthHurlBoulder), "BrewmasterEarthHurlBoulder must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BrewmasterEarthPulverize : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterEarthPulverize;
@@ -143,6 +147,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterEarthPulverize) == sizeof(CAbilityBase) && __is_trivially_copyable(BrewmasterEarthPulverize), "BrewmasterEarthPulverize must stay a CAbilityBase-sized trivially copyable wrapper");
 class BrewmasterEarthSpellImmunity : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterEarthSpellImmunity;
@@ -166,6 +171,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterEarthSpellImmunity) == sizeof(CAbilityBase) && __is_trivially_copyable(BrewmasterEarthSpellImmunity), "BrewmasterEarthSpellImmunity must stay a CAbilityBase-sized trivially copyable wrapper");
 class BrewmasterFirePermanentImmolation : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterFirePermanentImmolation;
@@ -189,6 +195,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterFirePermanentImmolation) == sizeof(CAbilityBase) && __is_trivially_copyable(BrewmasterFirePermanentImmolation), "BrewmasterFirePermanentImmolation must stay a CAbilityBase-sized trivially copyable wrapper");
 class BrewmasterFirePhase : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterFirePhase;
@@ -210,6 +217,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterFirePhase) == sizeof(CAbilityBase) && __is_trivially_copyable(BrewmasterFirePhase), "BrewmasterFirePhase must stay a CAbilityBase-sized trivially copyable wrapper");
 class BrewmasterLiquidCourage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterLiquidCourage;
@@ -245,6 +253,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterLiquidCourage) == sizeof(CAbilityBase) && __is_trivially_copyable(BrewmasterLiquidCourage), "BrewmasterLiquidCourage must stay a CAbilityBase-sized trivially copyable wrapper");
 class BrewmasterPrimalCompanion : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterPrimalCompanion;
@@ -267,6 +276,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterPrimalCompanion) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BrewmasterPrimalCompanion), "BrewmasterPrimalCompanion must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BrewmasterPrimalSplit : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterPrimalSplit;
@@ -316,6 +326,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterPrimalSplit) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BrewmasterPrimalSplit), "BrewmasterPrimalSplit must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BrewmasterPrimalSplitCancel : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterPrimalSplitCancel;
@@ -336,6 +347,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterPrimalSplitCancel) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BrewmasterPrimalSplitCancel), "BrewmasterPrimalSplitCancel must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BrewmasterStormCyclone : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterStormCyclone;
@@ -359,6 +371,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterStormCyclone) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BrewmasterStormCyclone), "BrewmasterStormCyclone must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BrewmasterStormDispelMagic : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterStormDispelMagic;
@@ -382,6 +395,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterStormDispelMagic) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BrewmasterStormDispelMagic), "BrewmasterStormDispelMagic must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BrewmasterStormWindWalk : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterStormWindWalk;
@@ -407,6 +421,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterStormWindWalk) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BrewmasterStormWindWalk), "BrewmasterStormWindWalk must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BrewmasterThunderClap : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterThunderClap;
@@ -435,6 +450,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterThunderClap) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BrewmasterThunderClap), "BrewmasterThunderClap must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BrewmasterVoidAstralPull : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterVoidAstralPull;
@@ -459,6 +475,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterVoidAstralPull) == sizeof(CAbilityBase) && __is_trivially_copyable(BrewmasterVoidAstralPull), "BrewmasterVoidAstralPull must stay a CAbilityBase-sized trivially copyable wrapper");
 class BrewmasterVoidAstralPulse : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BrewmasterVoidAstralPulse;
@@ -483,5 +500,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BrewmasterVoidAstralPulse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BrewmasterVoidAstralPulse), "BrewmasterVoidAstralPulse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

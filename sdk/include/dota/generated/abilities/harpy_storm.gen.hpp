@@ -33,5 +33,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::MaxTargets, lvl); }
 };
+static_assert(sizeof(HarpyStormChainLightning) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(HarpyStormChainLightning), "HarpyStormChainLightning must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

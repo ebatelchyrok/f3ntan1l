@@ -39,6 +39,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomLancerDoppelwalk) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(PhantomLancerDoppelwalk), "PhantomLancerDoppelwalk must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class PhantomLancerJuxtapose : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomLancerJuxtapose;
@@ -76,6 +77,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomLancerJuxtapose) == sizeof(CAbilityBase) && __is_trivially_copyable(PhantomLancerJuxtapose), "PhantomLancerJuxtapose must stay a CAbilityBase-sized trivially copyable wrapper");
 class PhantomLancerPhantomEdge : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomLancerPhantomEdge;
@@ -105,6 +107,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomLancerPhantomEdge) == sizeof(CToggleAbility) && __is_trivially_copyable(PhantomLancerPhantomEdge), "PhantomLancerPhantomEdge must stay a CToggleAbility-sized trivially copyable wrapper");
 class PhantomLancerSpiritLance : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::PhantomLancerSpiritLance;
@@ -143,5 +146,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(PhantomLancerSpiritLance) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(PhantomLancerSpiritLance), "PhantomLancerSpiritLance must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

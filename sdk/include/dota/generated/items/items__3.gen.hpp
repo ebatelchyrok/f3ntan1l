@@ -4,14 +4,16 @@
 // shard of the items.gen.hpp umbrella
 
 #include "dota/core_entities.hpp"
+#include "dota/item_base.hpp"
 #include "dota/async.hpp"
 
 namespace dota::items {
 
-class Gem : public CTargetedPointItem {
+class Gem : public ItemOf<Gem, ItemId::Gem, Target::Point> {
 public:
     static constexpr ItemId kId = ItemId::Gem;
-    using CTargetedPointItem::CTargetedPointItem;
+    using Base = ItemOf<Gem, ItemId::Gem, Target::Point>;
+    using Base::Base;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     Distance ActiveRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ActiveRadius, lvl); }
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
@@ -27,11 +29,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Gem) == sizeof(CTargetedPointItem) && __is_trivially_copyable(Gem), "Gem must stay a CTargetedPointItem-sized trivially copyable wrapper");
 
-class Ghost : public CNoTargetItem {
+class Ghost : public ItemOf<Ghost, ItemId::Ghost, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Ghost;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Ghost, ItemId::Ghost, Target::NoTarget>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
@@ -47,11 +51,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Ghost) == sizeof(CNoTargetItem) && __is_trivially_copyable(Ghost), "Ghost must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class GiantMaul : public CPassiveItem {
+class GiantMaul : public ItemOf<GiantMaul, ItemId::GiantMaul, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GiantMaul;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GiantMaul, ItemId::GiantMaul, Target::Passive>;
+    using Base::Base;
     float CritMultiplier(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CritMultiplier, lvl); }
     float MovespeedSlow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovespeedSlow, lvl); }
     float AttackSlow(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSlow, lvl); }
@@ -68,11 +74,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GiantMaul) == sizeof(CPassiveItem) && __is_trivially_copyable(GiantMaul), "GiantMaul must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GiantsRing : public CPassiveItem {
+class GiantsRing : public ItemOf<GiantsRing, ItemId::GiantsRing, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GiantsRing;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GiantsRing, ItemId::GiantsRing, Target::Passive>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float MovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovementSpeed, lvl); }
     float ModelScale(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ModelScale, lvl); }
@@ -89,11 +97,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GiantsRing) == sizeof(CPassiveItem) && __is_trivially_copyable(GiantsRing), "GiantsRing must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GladiatorHelm : public CPassiveItem {
+class GladiatorHelm : public ItemOf<GladiatorHelm, ItemId::GladiatorHelm, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GladiatorHelm;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GladiatorHelm, ItemId::GladiatorHelm, Target::Passive>;
+    using Base::Base;
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Damage, lvl); }
@@ -107,11 +117,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GladiatorHelm) == sizeof(CPassiveItem) && __is_trivially_copyable(GladiatorHelm), "GladiatorHelm must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Gloves : public CPassiveItem {
+class Gloves : public ItemOf<Gloves, ItemId::Gloves, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Gloves;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Gloves, ItemId::Gloves, Target::Passive>;
+    using Base::Base;
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -124,11 +136,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Gloves) == sizeof(CPassiveItem) && __is_trivially_copyable(Gloves), "Gloves must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GlovesOfTravel : public CPassiveItem {
+class GlovesOfTravel : public ItemOf<GlovesOfTravel, ItemId::GlovesOfTravel, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GlovesOfTravel;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GlovesOfTravel, ItemId::GlovesOfTravel, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -140,11 +154,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GlovesOfTravel) == sizeof(CPassiveItem) && __is_trivially_copyable(GlovesOfTravel), "GlovesOfTravel must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GossamerCape : public CPassiveItem {
+class GossamerCape : public ItemOf<GossamerCape, ItemId::GossamerCape, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GossamerCape;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GossamerCape, ItemId::GossamerCape, Target::Passive>;
+    using Base::Base;
     float MovementSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovementSpeed, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -157,11 +173,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GossamerCape) == sizeof(CPassiveItem) && __is_trivially_copyable(GossamerCape), "GossamerCape must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GrandmastersGlaive : public CPassiveItem {
+class GrandmastersGlaive : public ItemOf<GrandmastersGlaive, ItemId::GrandmastersGlaive, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GrandmastersGlaive;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GrandmastersGlaive, ItemId::GrandmastersGlaive, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -173,11 +191,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GrandmastersGlaive) == sizeof(CPassiveItem) && __is_trivially_copyable(GrandmastersGlaive), "GrandmastersGlaive must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GreatFamango : public CNoTargetItem {
+class GreatFamango : public ItemOf<GreatFamango, ItemId::GreatFamango, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::GreatFamango;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<GreatFamango, ItemId::GreatFamango, Target::NoTarget>;
+    using Base::Base;
     float ReplenishAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ReplenishAmount, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -190,11 +210,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreatFamango) == sizeof(CNoTargetItem) && __is_trivially_copyable(GreatFamango), "GreatFamango must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class GreaterCrit : public CPassiveItem {
+class GreaterCrit : public ItemOf<GreaterCrit, ItemId::GreaterCrit, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GreaterCrit;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GreaterCrit, ItemId::GreaterCrit, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float CritChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CritChance, lvl); }
     float CritMultiplier(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CritMultiplier, lvl); }
@@ -209,11 +231,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreaterCrit) == sizeof(CPassiveItem) && __is_trivially_copyable(GreaterCrit), "GreaterCrit must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GreaterFaerieFire : public CNoTargetItem {
+class GreaterFaerieFire : public ItemOf<GreaterFaerieFire, ItemId::GreaterFaerieFire, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::GreaterFaerieFire;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<GreaterFaerieFire, ItemId::GreaterFaerieFire, Target::NoTarget>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     Health HpRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HpRestore, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusDamage, lvl); }
@@ -227,11 +251,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreaterFaerieFire) == sizeof(CNoTargetItem) && __is_trivially_copyable(GreaterFaerieFire), "GreaterFaerieFire must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class GreaterFamango : public CNoTargetItem {
+class GreaterFamango : public ItemOf<GreaterFamango, ItemId::GreaterFamango, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::GreaterFamango;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<GreaterFamango, ItemId::GreaterFamango, Target::NoTarget>;
+    using Base::Base;
     float ReplenishAmount(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ReplenishAmount, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -244,11 +270,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreaterFamango) == sizeof(CNoTargetItem) && __is_trivially_copyable(GreaterFamango), "GreaterFamango must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class GreaterMango : public CNoTargetItem {
+class GreaterMango : public ItemOf<GreaterMango, ItemId::GreaterMango, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::GreaterMango;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<GreaterMango, ItemId::GreaterMango, Target::NoTarget>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -260,11 +288,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GreaterMango) == sizeof(CNoTargetItem) && __is_trivially_copyable(GreaterMango), "GreaterMango must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class Grisgris : public CPassiveItem {
+class Grisgris : public ItemOf<Grisgris, ItemId::Grisgris, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Grisgris;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Grisgris, ItemId::Grisgris, Target::Passive>;
+    using Base::Base;
     float DeathGoldLostReductionPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DeathGoldLostReductionPct, lvl); }
     Duration GoldTickInterval(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::GoldTickInterval, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -278,11 +308,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Grisgris) == sizeof(CPassiveItem) && __is_trivially_copyable(Grisgris), "Grisgris must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class GroveBow : public CPassiveItem {
+class GroveBow : public ItemOf<GroveBow, ItemId::GroveBow, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GroveBow;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GroveBow, ItemId::GroveBow, Target::Passive>;
+    using Base::Base;
     Distance AttackRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AttackRangeBonus, lvl); }
     float AttackSpeedBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagneticAttackSpeed, lvl); }
     float MagicResistanceReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResistanceReduction, lvl); }
@@ -298,11 +330,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GroveBow) == sizeof(CPassiveItem) && __is_trivially_copyable(GroveBow), "GroveBow must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Gungir : public CTargetedPointItem {
+class Gungir : public ItemOf<Gungir, ItemId::Gungir, Target::Point> {
 public:
     static constexpr ItemId kId = ItemId::Gungir;
-    using CTargetedPointItem::CTargetedPointItem;
+    using Base = ItemOf<Gungir, ItemId::Gungir, Target::Point>;
+    using Base::Base;
     Distance ChainRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::ChainRadius, lvl); }
     Health BonusHp(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHp, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
@@ -323,11 +357,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Gungir) == sizeof(CTargetedPointItem) && __is_trivially_copyable(Gungir), "Gungir must stay a CTargetedPointItem-sized trivially copyable wrapper");
 
-class GunpowderGauntlets : public CPassiveItem {
+class GunpowderGauntlets : public ItemOf<GunpowderGauntlets, ItemId::GunpowderGauntlets, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::GunpowderGauntlets;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<GunpowderGauntlets, ItemId::GunpowderGauntlets, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     Distance SplashRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::SplashRadius, lvl); }
     float SplashPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SplashPct, lvl); }
@@ -342,11 +378,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(GunpowderGauntlets) == sizeof(CPassiveItem) && __is_trivially_copyable(GunpowderGauntlets), "GunpowderGauntlets must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class HandOfMidas : public CTargetedUnitItem {
+class HandOfMidas : public ItemOf<HandOfMidas, ItemId::HandOfMidas, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::HandOfMidas;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<HandOfMidas, ItemId::HandOfMidas, Target::Unit>;
+    using Base::Base;
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float BonusGold(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusGold, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -360,11 +398,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HandOfMidas) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(HandOfMidas), "HandOfMidas must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class Harpoon : public CTargetedUnitItem {
+class Harpoon : public ItemOf<Harpoon, ItemId::Harpoon, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Harpoon;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Harpoon, ItemId::Harpoon, Target::Unit>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
@@ -391,11 +431,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Harpoon) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Harpoon), "Harpoon must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class HavocHammer : public CNoTargetItem {
+class HavocHammer : public ItemOf<HavocHammer, ItemId::HavocHammer, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::HavocHammer;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<HavocHammer, ItemId::HavocHammer, Target::NoTarget>;
+    using Base::Base;
     Distance Range(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Range, lvl); }
     Damage NukeBaseDmg(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::NukeBaseDmg, lvl); }
     float NukeStrDmg(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::NukeStrDmg, lvl); }
@@ -417,11 +459,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HavocHammer) == sizeof(CNoTargetItem) && __is_trivially_copyable(HavocHammer), "HavocHammer must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class Headdress : public CPassiveItem {
+class Headdress : public ItemOf<Headdress, ItemId::Headdress, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Headdress;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Headdress, ItemId::Headdress, Target::Passive>;
+    using Base::Base;
     float HealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRegen, lvl); }
     float AuraHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AuraHealthRegen, lvl); }
     Distance AuraRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::AuraRadius, lvl); }
@@ -436,11 +480,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Headdress) == sizeof(CPassiveItem) && __is_trivially_copyable(Headdress), "Headdress must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Heart : public CPassiveItem {
+class Heart : public ItemOf<Heart, ItemId::Heart, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Heart;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Heart, ItemId::Heart, Target::Passive>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float HpRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HpRegen, lvl); }
     float MissingHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MissingHealthRegen, lvl); }
@@ -455,11 +501,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Heart) == sizeof(CPassiveItem) && __is_trivially_copyable(Heart), "Heart must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class HeavensHalberd : public CTargetedUnitItem {
+class HeavensHalberd : public ItemOf<HeavensHalberd, ItemId::HeavensHalberd, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::HeavensHalberd;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<HeavensHalberd, ItemId::HeavensHalberd, Target::Unit>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
@@ -475,11 +523,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HeavensHalberd) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(HeavensHalberd), "HeavensHalberd must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class HeavyBlade : public CTargetedPointItem {
+class HeavyBlade : public ItemOf<HeavyBlade, ItemId::HeavyBlade, Target::Point> {
 public:
     static constexpr ItemId kId = ItemId::HeavyBlade;
-    using CTargetedPointItem::CTargetedPointItem;
+    using Base = ItemOf<HeavyBlade, ItemId::HeavyBlade, Target::Point>;
+    using Base::Base;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
@@ -495,11 +545,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HeavyBlade) == sizeof(CTargetedPointItem) && __is_trivially_copyable(HeavyBlade), "HeavyBlade must stay a CTargetedPointItem-sized trivially copyable wrapper");
 
-class HelmOfIronWill : public CPassiveItem {
+class HelmOfIronWill : public ItemOf<HelmOfIronWill, ItemId::HelmOfIronWill, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::HelmOfIronWill;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<HelmOfIronWill, ItemId::HelmOfIronWill, Target::Passive>;
+    using Base::Base;
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     float BonusRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusRegen, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -512,11 +564,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HelmOfIronWill) == sizeof(CPassiveItem) && __is_trivially_copyable(HelmOfIronWill), "HelmOfIronWill must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class HelmOfTheDominator : public CTargetedUnitItem {
+class HelmOfTheDominator : public ItemOf<HelmOfTheDominator, ItemId::HelmOfTheDominator, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::HelmOfTheDominator;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<HelmOfTheDominator, ItemId::HelmOfTheDominator, Target::Unit>;
+    using Base::Base;
     float BonusStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStats, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     float BonusRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusRegen, lvl); }
@@ -542,11 +596,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HelmOfTheDominator) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(HelmOfTheDominator), "HelmOfTheDominator must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class HelmOfTheDominator2 : public CPassiveItem {
+class HelmOfTheDominator2 : public ItemOf<HelmOfTheDominator2, ItemId::HelmOfTheDominator2, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::HelmOfTheDominator2;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<HelmOfTheDominator2, ItemId::HelmOfTheDominator2, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -558,11 +614,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HelmOfTheDominator2) == sizeof(CPassiveItem) && __is_trivially_copyable(HelmOfTheDominator2), "HelmOfTheDominator2 must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class HelmOfTheOverlord : public CTargetedUnitItem {
+class HelmOfTheOverlord : public ItemOf<HelmOfTheOverlord, ItemId::HelmOfTheOverlord, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::HelmOfTheOverlord;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<HelmOfTheOverlord, ItemId::HelmOfTheOverlord, Target::Unit>;
+    using Base::Base;
     float BonusStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStats, lvl); }
     float BonusArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusArmor, lvl); }
     float BonusRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusRegen, lvl); }
@@ -589,11 +647,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HelmOfTheOverlord) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(HelmOfTheOverlord), "HelmOfTheOverlord must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class HelmOfTheUndying : public CPassiveItem {
+class HelmOfTheUndying : public ItemOf<HelmOfTheUndying, ItemId::HelmOfTheUndying, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::HelmOfTheUndying;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<HelmOfTheUndying, ItemId::HelmOfTheUndying, Target::Passive>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     Duration BonusKillDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BonusKillDuration, lvl); }
@@ -609,11 +669,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HelmOfTheUndying) == sizeof(CPassiveItem) && __is_trivially_copyable(HelmOfTheUndying), "HelmOfTheUndying must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class HermesSandals : public CPassiveItem {
+class HermesSandals : public ItemOf<HermesSandals, ItemId::HermesSandals, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::HermesSandals;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<HermesSandals, ItemId::HermesSandals, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -625,11 +687,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HermesSandals) == sizeof(CPassiveItem) && __is_trivially_copyable(HermesSandals), "HermesSandals must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class HolyLocket : public CTargetedUnitItem {
+class HolyLocket : public ItemOf<HolyLocket, ItemId::HolyLocket, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::HolyLocket;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<HolyLocket, ItemId::HolyLocket, Target::Unit>;
+    using Base::Base;
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     Health HealIncreasePassive(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::HealIncreasePassive, lvl); }
@@ -653,11 +717,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HolyLocket) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(HolyLocket), "HolyLocket must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class HoodOfDefiance : public CNoTargetItem {
+class HoodOfDefiance : public ItemOf<HoodOfDefiance, ItemId::HoodOfDefiance, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::HoodOfDefiance;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<HoodOfDefiance, ItemId::HoodOfDefiance, Target::NoTarget>;
+    using Base::Base;
     float BonusSpellResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusSpellResist, lvl); }
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
     float TooltipResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::TooltipResist, lvl); }
@@ -674,11 +740,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodOfDefiance) == sizeof(CNoTargetItem) && __is_trivially_copyable(HoodOfDefiance), "HoodOfDefiance must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class Horizon : public CTargetedUnitItem {
+class Horizon : public ItemOf<Horizon, ItemId::Horizon, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Horizon;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Horizon, ItemId::Horizon, Target::Unit>;
+    using Base::Base;
     Distance KnockbackDistance(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::KnockbackDistance, lvl); }
     Duration KnockbackDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::KnockbackDuration, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -692,11 +760,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Horizon) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Horizon), "Horizon must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class HorizonsEquilibrium : public CPassiveItem {
+class HorizonsEquilibrium : public ItemOf<HorizonsEquilibrium, ItemId::HorizonsEquilibrium, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::HorizonsEquilibrium;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<HorizonsEquilibrium, ItemId::HorizonsEquilibrium, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -708,11 +778,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HorizonsEquilibrium) == sizeof(CPassiveItem) && __is_trivially_copyable(HorizonsEquilibrium), "HorizonsEquilibrium must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class HydrasBreath : public CPassiveItem {
+class HydrasBreath : public ItemOf<HydrasBreath, ItemId::HydrasBreath, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::HydrasBreath;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<HydrasBreath, ItemId::HydrasBreath, Target::Passive>;
+    using Base::Base;
     float Strength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Strength, lvl); }
     float Agility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Agility, lvl); }
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
@@ -740,11 +812,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HydrasBreath) == sizeof(CPassiveItem) && __is_trivially_copyable(HydrasBreath), "HydrasBreath must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Hyperstone : public CPassiveItem {
+class Hyperstone : public ItemOf<Hyperstone, ItemId::Hyperstone, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Hyperstone;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Hyperstone, ItemId::Hyperstone, Target::Passive>;
+    using Base::Base;
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -757,11 +831,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Hyperstone) == sizeof(CPassiveItem) && __is_trivially_copyable(Hyperstone), "Hyperstone must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class IcarusWings : public CPassiveItem {
+class IcarusWings : public ItemOf<IcarusWings, ItemId::IcarusWings, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::IcarusWings;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<IcarusWings, ItemId::IcarusWings, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -773,11 +849,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(IcarusWings) == sizeof(CPassiveItem) && __is_trivially_copyable(IcarusWings), "IcarusWings must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class IdolOfScreeauk : public CNoTargetItem {
+class IdolOfScreeauk : public ItemOf<IdolOfScreeauk, ItemId::IdolOfScreeauk, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::IdolOfScreeauk;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<IdolOfScreeauk, ItemId::IdolOfScreeauk, Target::NoTarget>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float SlowResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowResist, lvl); }
@@ -793,11 +871,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(IdolOfScreeauk) == sizeof(CNoTargetItem) && __is_trivially_copyable(IdolOfScreeauk), "IdolOfScreeauk must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class IllusionstsCape : public CNoTargetItem {
+class IllusionstsCape : public ItemOf<IllusionstsCape, ItemId::IllusionstsCape, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::IllusionstsCape;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<IllusionstsCape, ItemId::IllusionstsCape, Target::NoTarget>;
+    using Base::Base;
     Damage AttackDamageAura(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::AttackDamageAura, lvl); }
     Duration IllusionDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::IllusionDuration, lvl); }
     Damage OutgoingDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::OutgoingDamage, lvl); }
@@ -817,11 +897,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(IllusionstsCape) == sizeof(CNoTargetItem) && __is_trivially_copyable(IllusionstsCape), "IllusionstsCape must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class ImpClaw : public CPassiveItem {
+class ImpClaw : public ItemOf<ImpClaw, ItemId::ImpClaw, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::ImpClaw;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<ImpClaw, ItemId::ImpClaw, Target::Passive>;
+    using Base::Base;
     float CritMultiplier(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CritMultiplier, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusDamage, lvl); }
@@ -835,11 +917,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ImpClaw) == sizeof(CPassiveItem) && __is_trivially_copyable(ImpClaw), "ImpClaw must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class InfusedRaindrop : public CPassiveItem {
+class InfusedRaindrop : public ItemOf<InfusedRaindrop, ItemId::InfusedRaindrop, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::InfusedRaindrop;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<InfusedRaindrop, ItemId::InfusedRaindrop, Target::Passive>;
+    using Base::Base;
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
     float MagicDamageBlock(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicDamageBlock, lvl); }
     Damage MinDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::MinDamage, lvl); }
@@ -855,11 +939,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InfusedRaindrop) == sizeof(CPassiveItem) && __is_trivially_copyable(InfusedRaindrop), "InfusedRaindrop must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class InvisSword : public CNoTargetItem {
+class InvisSword : public ItemOf<InvisSword, ItemId::InvisSword, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::InvisSword;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<InvisSword, ItemId::InvisSword, Target::NoTarget>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     Duration WindwalkDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::WindwalkDuration, lvl); }
@@ -877,11 +963,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(InvisSword) == sizeof(CNoTargetItem) && __is_trivially_copyable(InvisSword), "InvisSword must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class IronTalon : public CTargetedUnitItem {
+class IronTalon : public ItemOf<IronTalon, ItemId::IronTalon, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::IronTalon;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<IronTalon, ItemId::IronTalon, Target::Unit>;
+    using Base::Base;
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float QuellingRangeTooltip(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::QuellingRangeTooltip, lvl); }
     Distance CastRangeWard(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeWard, lvl); }
@@ -898,11 +986,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(IronTalon) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(IronTalon), "IronTalon must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class IronwoodTree : public CTargetedPointItem {
+class IronwoodTree : public ItemOf<IronwoodTree, ItemId::IronwoodTree, Target::Point> {
 public:
     static constexpr ItemId kId = ItemId::IronwoodTree;
-    using CTargetedPointItem::CTargetedPointItem;
+    using Base = ItemOf<IronwoodTree, ItemId::IronwoodTree, Target::Point>;
+    using Base::Base;
     float BonusAllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAllStats, lvl); }
     Duration TreeDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::TreeDuration, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -916,11 +1006,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(IronwoodTree) == sizeof(CTargetedPointItem) && __is_trivially_copyable(IronwoodTree), "IronwoodTree must stay a CTargetedPointItem-sized trivially copyable wrapper");
 
-class Javelin : public CPassiveItem {
+class Javelin : public ItemOf<Javelin, ItemId::Javelin, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Javelin;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Javelin, ItemId::Javelin, Target::Passive>;
+    using Base::Base;
     float BonusChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusChance, lvl); }
     float BonusChanceDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusChanceDamage, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -934,11 +1026,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Javelin) == sizeof(CPassiveItem) && __is_trivially_copyable(Javelin), "Javelin must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class JidiPollenBag : public CNoTargetItem {
+class JidiPollenBag : public ItemOf<JidiPollenBag, ItemId::JidiPollenBag, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::JidiPollenBag;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<JidiPollenBag, ItemId::JidiPollenBag, Target::NoTarget>;
+    using Base::Base;
     float HealthRegenLoss(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRegenLoss, lvl); }
     float HpDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HpDamage, lvl); }
     Distance DebuffRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::DebuffRadius, lvl); }
@@ -955,11 +1049,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(JidiPollenBag) == sizeof(CNoTargetItem) && __is_trivially_copyable(JidiPollenBag), "JidiPollenBag must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class Kaya : public CPassiveItem {
+class Kaya : public ItemOf<Kaya, ItemId::Kaya, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Kaya;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Kaya, ItemId::Kaya, Target::Passive>;
+    using Base::Base;
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float SpellAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellAmp, lvl); }
     float ManaRegenMultiplier(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegenMultiplier, lvl); }
@@ -974,11 +1070,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Kaya) == sizeof(CPassiveItem) && __is_trivially_copyable(Kaya), "Kaya must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class KayaAndSange : public CPassiveItem {
+class KayaAndSange : public ItemOf<KayaAndSange, ItemId::KayaAndSange, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::KayaAndSange;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<KayaAndSange, ItemId::KayaAndSange, Target::Passive>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float SlowResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SlowResistance, lvl); }
@@ -997,11 +1095,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KayaAndSange) == sizeof(CPassiveItem) && __is_trivially_copyable(KayaAndSange), "KayaAndSange must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class KeenOptic : public CPassiveItem {
+class KeenOptic : public ItemOf<KeenOptic, ItemId::KeenOptic, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::KeenOptic;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<KeenOptic, ItemId::KeenOptic, Target::Passive>;
+    using Base::Base;
     Distance CastRangeBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::CastRangeBonus, lvl); }
     float BonusManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusManaRegen, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
@@ -1015,11 +1115,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeenOptic) == sizeof(CPassiveItem) && __is_trivially_copyable(KeenOptic), "KeenOptic must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class KoboldCup : public CNoTargetItem {
+class KoboldCup : public ItemOf<KoboldCup, ItemId::KoboldCup, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::KoboldCup;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<KoboldCup, ItemId::KoboldCup, Target::NoTarget>;
+    using Base::Base;
     float MovespeedPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MovespeedPct, lvl); }
     Distance BuffRadius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BuffRadius, lvl); }
     Duration BuffDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::ShieldDuration, lvl); }
@@ -1034,11 +1136,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KoboldCup) == sizeof(CNoTargetItem) && __is_trivially_copyable(KoboldCup), "KoboldCup must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class LanceOfPursuit : public CPassiveItem {
+class LanceOfPursuit : public ItemOf<LanceOfPursuit, ItemId::LanceOfPursuit, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::LanceOfPursuit;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<LanceOfPursuit, ItemId::LanceOfPursuit, Target::Passive>;
+    using Base::Base;
     Mana BonusMana(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::BonusMana, lvl); }
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     Duration SlowDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SlowDuration, lvl); }
@@ -1057,11 +1161,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LanceOfPursuit) == sizeof(CPassiveItem) && __is_trivially_copyable(LanceOfPursuit), "LanceOfPursuit must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class LesserCrit : public CPassiveItem {
+class LesserCrit : public ItemOf<LesserCrit, ItemId::LesserCrit, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::LesserCrit;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<LesserCrit, ItemId::LesserCrit, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float CritChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CritChance, lvl); }
     float CritMultiplier(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CritMultiplier, lvl); }
@@ -1077,11 +1183,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LesserCrit) == sizeof(CPassiveItem) && __is_trivially_copyable(LesserCrit), "LesserCrit must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Lifesteal : public CPassiveItem {
+class Lifesteal : public ItemOf<Lifesteal, ItemId::Lifesteal, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Lifesteal;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Lifesteal, ItemId::Lifesteal, Target::Passive>;
+    using Base::Base;
     float LifestealPercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::LifestealPercent, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1094,11 +1202,13 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::LifestealPercent, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Lifesteal) == sizeof(CPassiveItem) && __is_trivially_copyable(Lifesteal), "Lifesteal must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class LightCollector : public CNoTargetItem {
+class LightCollector : public ItemOf<LightCollector, ItemId::LightCollector, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::LightCollector;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<LightCollector, ItemId::LightCollector, Target::NoTarget>;
+    using Base::Base;
     Distance Radius(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::Radius, lvl); }
     float HealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::HealthRegen, lvl); }
     float ManaRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRegen, lvl); }
@@ -1119,11 +1229,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LightCollector) == sizeof(CNoTargetItem) && __is_trivially_copyable(LightCollector), "LightCollector must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class LightRobes : public CPassiveItem {
+class LightRobes : public ItemOf<LightRobes, ItemId::LightRobes, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::LightRobes;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<LightRobes, ItemId::LightRobes, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -1135,11 +1247,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LightRobes) == sizeof(CPassiveItem) && __is_trivially_copyable(LightRobes), "LightRobes must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class LunarCrest : public CPassiveItem {
+class LunarCrest : public ItemOf<LunarCrest, ItemId::LunarCrest, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::LunarCrest;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<LunarCrest, ItemId::LunarCrest, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -1151,11 +1265,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LunarCrest) == sizeof(CPassiveItem) && __is_trivially_copyable(LunarCrest), "LunarCrest must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Maelstrom : public CPassiveItem {
+class Maelstrom : public ItemOf<Maelstrom, ItemId::Maelstrom, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Maelstrom;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Maelstrom, ItemId::Maelstrom, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float ChainChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ChainChance, lvl); }
@@ -1176,11 +1292,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Maelstrom) == sizeof(CPassiveItem) && __is_trivially_copyable(Maelstrom), "Maelstrom must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MageSlayer : public CPassiveItem {
+class MageSlayer : public ItemOf<MageSlayer, ItemId::MageSlayer, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MageSlayer;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MageSlayer, ItemId::MageSlayer, Target::Passive>;
+    using Base::Base;
     float BonusMagicalArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMagicalArmor, lvl); }
     float SpellAmpDebuff(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellAmpDebuff, lvl); }
     float BonusHealthRegen(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusHealthRegen, lvl); }
@@ -1200,11 +1318,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MageSlayer) == sizeof(CPassiveItem) && __is_trivially_copyable(MageSlayer), "MageSlayer must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MagnifyingMonocle : public CPassiveItem {
+class MagnifyingMonocle : public ItemOf<MagnifyingMonocle, ItemId::MagnifyingMonocle, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MagnifyingMonocle;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MagnifyingMonocle, ItemId::MagnifyingMonocle, Target::Passive>;
+    using Base::Base;
     Distance BonusAttackRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusAttackRange, lvl); }
     Distance BonusCastRange(int32_t lvl = -1) const noexcept { return ReadSpecial<Distance>(SpecialKey::BonusCastRange, lvl); }
     Damage DamageDisable(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::DamageDisable, lvl); }
@@ -1220,11 +1340,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MagnifyingMonocle) == sizeof(CPassiveItem) && __is_trivially_copyable(MagnifyingMonocle), "MagnifyingMonocle must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class ManaDraught : public CNoTargetItem {
+class ManaDraught : public ItemOf<ManaDraught, ItemId::ManaDraught, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::ManaDraught;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<ManaDraught, ItemId::ManaDraught, Target::NoTarget>;
+    using Base::Base;
     Mana ManaRestore(int32_t lvl = -1) const noexcept { return ReadSpecial<Mana>(SpecialKey::ManaRestore, lvl); }
     float ManaRestorePct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManaRestorePct, lvl); }
     Duration HealDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::HealDuration, lvl); }
@@ -1240,11 +1362,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ManaDraught) == sizeof(CNoTargetItem) && __is_trivially_copyable(ManaDraught), "ManaDraught must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class ManaclesOfPower : public CPassiveItem {
+class ManaclesOfPower : public ItemOf<ManaclesOfPower, ItemId::ManaclesOfPower, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::ManaclesOfPower;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<ManaclesOfPower, ItemId::ManaclesOfPower, Target::Passive>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -1256,11 +1380,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ManaclesOfPower) == sizeof(CPassiveItem) && __is_trivially_copyable(ManaclesOfPower), "ManaclesOfPower must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MangoTree : public CTargetedPointItem {
+class MangoTree : public ItemOf<MangoTree, ItemId::MangoTree, Target::Point> {
 public:
     static constexpr ItemId kId = ItemId::MangoTree;
-    using CTargetedPointItem::CTargetedPointItem;
+    using Base = ItemOf<MangoTree, ItemId::MangoTree, Target::Point>;
+    using Base::Base;
     float Seconds(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Seconds, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1273,11 +1399,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MangoTree) == sizeof(CTargetedPointItem) && __is_trivially_copyable(MangoTree), "MangoTree must stay a CTargetedPointItem-sized trivially copyable wrapper");
 
-class Manta : public CNoTargetItem {
+class Manta : public ItemOf<Manta, ItemId::Manta, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Manta;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Manta, ItemId::Manta, Target::NoTarget>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusAgility(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAgility, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
@@ -1305,11 +1433,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Manta) == sizeof(CNoTargetItem) && __is_trivially_copyable(Manta), "Manta must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class Mantle : public CPassiveItem {
+class Mantle : public ItemOf<Mantle, ItemId::Mantle, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Mantle;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Mantle, ItemId::Mantle, Target::Passive>;
+    using Base::Base;
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1322,11 +1452,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Mantle) == sizeof(CPassiveItem) && __is_trivially_copyable(Mantle), "Mantle must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MartyrsPlate : public CNoTargetItem {
+class MartyrsPlate : public ItemOf<MartyrsPlate, ItemId::MartyrsPlate, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::MartyrsPlate;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<MartyrsPlate, ItemId::MartyrsPlate, Target::NoTarget>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float MagicResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResist, lvl); }
@@ -1344,11 +1476,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MartyrsPlate) == sizeof(CNoTargetItem) && __is_trivially_copyable(MartyrsPlate), "MartyrsPlate must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class MaskOfMadness : public CNoTargetItem {
+class MaskOfMadness : public ItemOf<MaskOfMadness, ItemId::MaskOfMadness, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::MaskOfMadness;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<MaskOfMadness, ItemId::MaskOfMadness, Target::NoTarget>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float LifestealPercent(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::LifestealPercent, lvl); }
@@ -1370,11 +1504,13 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::LifestealPercent, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MaskOfMadness) == sizeof(CNoTargetItem) && __is_trivially_copyable(MaskOfMadness), "MaskOfMadness must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class MechanicalArm : public CPassiveItem {
+class MechanicalArm : public ItemOf<MechanicalArm, ItemId::MechanicalArm, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MechanicalArm;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MechanicalArm, ItemId::MechanicalArm, Target::Passive>;
+    using Base::Base;
     float Bat(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Bat, lvl); }
     float StunChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::StunChance, lvl); }
     Duration StunDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::StunDuration, lvl); }
@@ -1388,11 +1524,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MechanicalArm) == sizeof(CPassiveItem) && __is_trivially_copyable(MechanicalArm), "MechanicalArm must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MedallionOfCourage : public CTargetedUnitItem {
+class MedallionOfCourage : public ItemOf<MedallionOfCourage, ItemId::MedallionOfCourage, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::MedallionOfCourage;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<MedallionOfCourage, ItemId::MedallionOfCourage, Target::Unit>;
+    using Base::Base;
     float AllyArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AllyArmor, lvl); }
     float EnemyArmor(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::EnemyArmor, lvl); }
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
@@ -1408,11 +1546,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedallionOfCourage) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(MedallionOfCourage), "MedallionOfCourage must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class MetamorphicMandible : public CNoTargetItem {
+class MetamorphicMandible : public ItemOf<MetamorphicMandible, ItemId::MetamorphicMandible, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::MetamorphicMandible;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<MetamorphicMandible, ItemId::MetamorphicMandible, Target::NoTarget>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float BonusMagicResistance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusMagicResistance, lvl); }
@@ -1430,11 +1570,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MetamorphicMandible) == sizeof(CNoTargetItem) && __is_trivially_copyable(MetamorphicMandible), "MetamorphicMandible must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class MeteorHammer : public CTargetedPointItem {
+class MeteorHammer : public ItemOf<MeteorHammer, ItemId::MeteorHammer, Target::Point> {
 public:
     static constexpr ItemId kId = ItemId::MeteorHammer;
-    using CTargetedPointItem::CTargetedPointItem;
+    using Base = ItemOf<MeteorHammer, ItemId::MeteorHammer, Target::Point>;
+    using Base::Base;
     WorldPos CastPosition() const noexcept { return ReadField<WorldPos>(schema::FieldId::m_vecCastPosition); } // m_vecCastPosition
     int32_t FXIndex() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndex); } // m_nFXIndex
     int32_t FXIndexB() const noexcept { return ReadField<int32_t>(schema::FieldId::m_nFXIndexB); } // m_nFXIndexB
@@ -1465,11 +1607,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MeteorHammer) == sizeof(CTargetedPointItem) && __is_trivially_copyable(MeteorHammer), "MeteorHammer must stay a CTargetedPointItem-sized trivially copyable wrapper");
 
-class MindBreaker : public CPassiveItem {
+class MindBreaker : public ItemOf<MindBreaker, ItemId::MindBreaker, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MindBreaker;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MindBreaker, ItemId::MindBreaker, Target::Passive>;
+    using Base::Base;
     Damage MagicDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::MagicDamage, lvl); }
     float AttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AttackSpeed, lvl); }
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
@@ -1485,11 +1629,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MindBreaker) == sizeof(CPassiveItem) && __is_trivially_copyable(MindBreaker), "MindBreaker must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MinotaurHorn : public CNoTargetItem {
+class MinotaurHorn : public ItemOf<MinotaurHorn, ItemId::MinotaurHorn, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::MinotaurHorn;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<MinotaurHorn, ItemId::MinotaurHorn, Target::NoTarget>;
+    using Base::Base;
     Duration DurationValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     [[deprecated("Use DurationValue()")]] Duration Special_Duration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::Duration, lvl); }
     float MagicResist(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::MagicResist, lvl); }
@@ -1505,11 +1651,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MinotaurHorn) == sizeof(CNoTargetItem) && __is_trivially_copyable(MinotaurHorn), "MinotaurHorn must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class MirrorShield : public CPassiveItem {
+class MirrorShield : public ItemOf<MirrorShield, ItemId::MirrorShield, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MirrorShield;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MirrorShield, ItemId::MirrorShield, Target::Passive>;
+    using Base::Base;
     float ReflectChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ReflectChance, lvl); }
     float AllStats(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::AllStats, lvl); }
     Duration BlockCooldown(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::BlockCooldown, lvl); }
@@ -1524,11 +1672,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MirrorShield) == sizeof(CPassiveItem) && __is_trivially_copyable(MirrorShield), "MirrorShield must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Misericorde : public CPassiveItem {
+class Misericorde : public ItemOf<Misericorde, ItemId::Misericorde, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::Misericorde;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<Misericorde, ItemId::Misericorde, Target::Passive>;
+    using Base::Base;
     Damage DamageValue(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::Damage, lvl); }
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
@@ -1545,11 +1695,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Misericorde) == sizeof(CPassiveItem) && __is_trivially_copyable(Misericorde), "Misericorde must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MithrilHammer : public CPassiveItem {
+class MithrilHammer : public ItemOf<MithrilHammer, ItemId::MithrilHammer, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MithrilHammer;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MithrilHammer, ItemId::MithrilHammer, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float DamageDealt(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusDamage, lvl); }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1562,11 +1714,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MithrilHammer) == sizeof(CPassiveItem) && __is_trivially_copyable(MithrilHammer), "MithrilHammer must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Mjollnir : public CTargetedUnitItem {
+class Mjollnir : public ItemOf<Mjollnir, ItemId::Mjollnir, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::Mjollnir;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<Mjollnir, ItemId::Mjollnir, Target::Unit>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     Duration StaticDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::StaticDuration, lvl); }
@@ -1596,11 +1750,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Mjollnir) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(Mjollnir), "Mjollnir must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
-class MonkeyKingBar : public CPassiveItem {
+class MonkeyKingBar : public ItemOf<MonkeyKingBar, ItemId::MonkeyKingBar, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MonkeyKingBar;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MonkeyKingBar, ItemId::MonkeyKingBar, Target::Passive>;
+    using Base::Base;
     Damage BonusDamage(int32_t lvl = -1) const noexcept { return ReadSpecial<Damage>(SpecialKey::BonusDamage, lvl); }
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float BonusChance(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusChance, lvl); }
@@ -1617,11 +1773,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MonkeyKingBar) == sizeof(CPassiveItem) && __is_trivially_copyable(MonkeyKingBar), "MonkeyKingBar must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MoonShard : public CTargetedUnitItem {
+class MoonShard : public ItemOf<MoonShard, ItemId::MoonShard, Target::Unit> {
 public:
     static constexpr ItemId kId = ItemId::MoonShard;
-    using CTargetedUnitItem::CTargetedUnitItem;
+    using Base = ItemOf<MoonShard, ItemId::MoonShard, Target::Unit>;
+    using Base::Base;
     float BonusAttackSpeed(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusAttackSpeed, lvl); }
     float BonusNightVision(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusNightVision, lvl); }
     float ConsumedBonus(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ConsumedBonus, lvl); }
@@ -1637,6 +1795,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MoonShard) == sizeof(CTargetedUnitItem) && __is_trivially_copyable(MoonShard), "MoonShard must stay a CTargetedUnitItem-sized trivially copyable wrapper");
 
 class MuertasGun : public CVectorTargetItem {
 public:
@@ -1668,11 +1827,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MuertasGun) == sizeof(CVectorTargetItem) && __is_trivially_copyable(MuertasGun), "MuertasGun must stay a CVectorTargetItem-sized trivially copyable wrapper");
 
-class MutationTombstone : public CNoTargetItem {
+class MutationTombstone : public ItemOf<MutationTombstone, ItemId::MutationTombstone, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::MutationTombstone;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<MutationTombstone, ItemId::MutationTombstone, Target::NoTarget>;
+    using Base::Base;
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
     Distance AoERadius(int32_t = -1) const noexcept { return Distance{0.0f}; }
@@ -1684,11 +1845,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MutationTombstone) == sizeof(CNoTargetItem) && __is_trivially_copyable(MutationTombstone), "MutationTombstone must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class MysteriousHat : public CPassiveItem {
+class MysteriousHat : public ItemOf<MysteriousHat, ItemId::MysteriousHat, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MysteriousHat;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MysteriousHat, ItemId::MysteriousHat, Target::Passive>;
+    using Base::Base;
     Health BonusHealth(int32_t lvl = -1) const noexcept { return ReadSpecial<Health>(SpecialKey::BonusHealth, lvl); }
     float SpellAmp(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::SpellAmp, lvl); }
     float ManacostReduction(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::ManacostReduction, lvl); }
@@ -1703,11 +1866,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MysteriousHat) == sizeof(CPassiveItem) && __is_trivially_copyable(MysteriousHat), "MysteriousHat must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class MysticStaff : public CPassiveItem {
+class MysticStaff : public ItemOf<MysticStaff, ItemId::MysticStaff, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::MysticStaff;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<MysticStaff, ItemId::MysticStaff, Target::Passive>;
+    using Base::Base;
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     float DamageDealt(int32_t = -1) const noexcept { return 0.0f; }
     float HealAmount(int32_t = -1) const noexcept { return 0.0f; }
@@ -1720,11 +1885,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MysticStaff) == sizeof(CPassiveItem) && __is_trivially_copyable(MysticStaff), "MysticStaff must stay a CPassiveItem-sized trivially copyable wrapper");
 
-class Necronomicon : public CNoTargetItem {
+class Necronomicon : public ItemOf<Necronomicon, ItemId::Necronomicon, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Necronomicon;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Necronomicon, ItemId::Necronomicon, Target::NoTarget>;
+    using Base::Base;
     Handle Warrior() const noexcept { return ReadField<Handle>(schema::FieldId::m_hWarrior); } // m_hWarrior
     Handle Archer() const noexcept { return ReadField<Handle>(schema::FieldId::m_hArcher); } // m_hArcher
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
@@ -1752,11 +1919,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Necronomicon) == sizeof(CNoTargetItem) && __is_trivially_copyable(Necronomicon), "Necronomicon must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class Necronomicon2 : public CNoTargetItem {
+class Necronomicon2 : public ItemOf<Necronomicon2, ItemId::Necronomicon2, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Necronomicon2;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Necronomicon2, ItemId::Necronomicon2, Target::NoTarget>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Duration SummonDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SummonDuration, lvl); }
@@ -1782,11 +1951,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Necronomicon2) == sizeof(CNoTargetItem) && __is_trivially_copyable(Necronomicon2), "Necronomicon2 must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class Necronomicon3 : public CNoTargetItem {
+class Necronomicon3 : public ItemOf<Necronomicon3, ItemId::Necronomicon3, Target::NoTarget> {
 public:
     static constexpr ItemId kId = ItemId::Necronomicon3;
-    using CNoTargetItem::CNoTargetItem;
+    using Base = ItemOf<Necronomicon3, ItemId::Necronomicon3, Target::NoTarget>;
+    using Base::Base;
     float BonusStrength(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusStrength, lvl); }
     float BonusIntellect(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::BonusIntellect, lvl); }
     Duration SummonDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::SummonDuration, lvl); }
@@ -1812,11 +1983,13 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(Necronomicon3) == sizeof(CNoTargetItem) && __is_trivially_copyable(Necronomicon3), "Necronomicon3 must stay a CNoTargetItem-sized trivially copyable wrapper");
 
-class NemesisCurse : public CPassiveItem {
+class NemesisCurse : public ItemOf<NemesisCurse, ItemId::NemesisCurse, Target::Passive> {
 public:
     static constexpr ItemId kId = ItemId::NemesisCurse;
-    using CPassiveItem::CPassiveItem;
+    using Base = ItemOf<NemesisCurse, ItemId::NemesisCurse, Target::Passive>;
+    using Base::Base;
     float DebuffSelf(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DebuffSelf, lvl); }
     float DebuffEnemy(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::DebuffEnemy, lvl); }
     Duration DebuffEnemyDuration(int32_t lvl = -1) const noexcept { return ReadSpecial<Duration>(SpecialKey::DebuffEnemyDuration, lvl); }
@@ -1832,6 +2005,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NemesisCurse) == sizeof(CPassiveItem) && __is_trivially_copyable(NemesisCurse), "NemesisCurse must stay a CPassiveItem-sized trivially copyable wrapper");
 
 
 } // namespace dota::items

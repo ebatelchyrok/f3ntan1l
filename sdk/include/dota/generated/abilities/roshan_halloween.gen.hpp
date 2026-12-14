@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenAngry) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanHalloweenAngry), "RoshanHalloweenAngry must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanHalloweenApocalypse : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenApocalypse;
@@ -53,6 +54,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenApocalypse) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RoshanHalloweenApocalypse), "RoshanHalloweenApocalypse must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RoshanHalloweenBurn : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenBurn;
@@ -79,6 +81,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenBurn) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RoshanHalloweenBurn), "RoshanHalloweenBurn must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RoshanHalloweenCandy : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenCandy;
@@ -102,6 +105,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenCandy) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanHalloweenCandy), "RoshanHalloweenCandy must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanHalloweenFireball : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenFireball;
@@ -126,6 +130,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenFireball) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanHalloweenFireball), "RoshanHalloweenFireball must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanHalloweenGreaterBash : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenGreaterBash;
@@ -151,6 +156,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenGreaterBash) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanHalloweenGreaterBash), "RoshanHalloweenGreaterBash must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanHalloweenLevels : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenLevels;
@@ -175,6 +181,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenLevels) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanHalloweenLevels), "RoshanHalloweenLevels must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanHalloweenShell : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenShell;
@@ -198,6 +205,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenShell) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RoshanHalloweenShell), "RoshanHalloweenShell must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RoshanHalloweenSpellBlock : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenSpellBlock;
@@ -218,6 +226,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenSpellBlock) == sizeof(CAbilityBase) && __is_trivially_copyable(RoshanHalloweenSpellBlock), "RoshanHalloweenSpellBlock must stay a CAbilityBase-sized trivially copyable wrapper");
 class RoshanHalloweenSummon : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenSummon;
@@ -238,6 +247,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenSummon) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RoshanHalloweenSummon), "RoshanHalloweenSummon must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RoshanHalloweenToss : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenToss;
@@ -265,6 +275,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenToss) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RoshanHalloweenToss), "RoshanHalloweenToss must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RoshanHalloweenWaveOfForce : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RoshanHalloweenWaveOfForce;
@@ -292,5 +303,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RoshanHalloweenWaveOfForce) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RoshanHalloweenWaveOfForce), "RoshanHalloweenWaveOfForce must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

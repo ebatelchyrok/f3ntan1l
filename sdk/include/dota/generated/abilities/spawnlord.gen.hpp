@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::Lifesteal, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpawnlordAura) == sizeof(CAbilityBase) && __is_trivially_copyable(SpawnlordAura), "SpawnlordAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpawnlordMasterBash : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SpawnlordMasterBash;
@@ -51,6 +52,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpawnlordMasterBash) == sizeof(CAbilityBase) && __is_trivially_copyable(SpawnlordMasterBash), "SpawnlordMasterBash must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpawnlordMasterFreeze : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpawnlordMasterFreeze;
@@ -77,6 +79,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpawnlordMasterFreeze) == sizeof(CAutoCastAbility) && __is_trivially_copyable(SpawnlordMasterFreeze), "SpawnlordMasterFreeze must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class SpawnlordMasterStomp : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpawnlordMasterStomp;
@@ -105,5 +108,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpawnlordMasterStomp) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SpawnlordMasterStomp), "SpawnlordMasterStomp must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -40,6 +40,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkAcornShot) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(HoodwinkAcornShot), "HoodwinkAcornShot must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class HoodwinkBushwhack : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HoodwinkBushwhack;
@@ -69,6 +70,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkBushwhack) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(HoodwinkBushwhack), "HoodwinkBushwhack must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class HoodwinkDecoy : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HoodwinkDecoy;
@@ -99,6 +101,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkDecoy) == sizeof(CNoTargetAbility) && __is_trivially_copyable(HoodwinkDecoy), "HoodwinkDecoy must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class HoodwinkHuntersBoomerang : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HoodwinkHuntersBoomerang;
@@ -130,6 +133,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkHuntersBoomerang) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(HoodwinkHuntersBoomerang), "HoodwinkHuntersBoomerang must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class HoodwinkMistwoodsWayfarer : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::HoodwinkMistwoodsWayfarer;
@@ -152,6 +156,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkMistwoodsWayfarer) == sizeof(CAbilityBase) && __is_trivially_copyable(HoodwinkMistwoodsWayfarer), "HoodwinkMistwoodsWayfarer must stay a CAbilityBase-sized trivially copyable wrapper");
 class HoodwinkScurry : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HoodwinkScurry;
@@ -179,6 +184,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkScurry) == sizeof(CNoTargetAbility) && __is_trivially_copyable(HoodwinkScurry), "HoodwinkScurry must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class HoodwinkSharpshooter : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HoodwinkSharpshooter;
@@ -224,6 +230,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkSharpshooter) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(HoodwinkSharpshooter), "HoodwinkSharpshooter must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class HoodwinkSharpshooterRelease : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::HoodwinkSharpshooterRelease;
@@ -244,5 +251,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(HoodwinkSharpshooterRelease) == sizeof(CNoTargetAbility) && __is_trivially_copyable(HoodwinkSharpshooterRelease), "HoodwinkSharpshooterRelease must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

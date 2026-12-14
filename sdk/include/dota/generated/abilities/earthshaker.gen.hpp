@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthshakerAftershock) == sizeof(CAbilityBase) && __is_trivially_copyable(EarthshakerAftershock), "EarthshakerAftershock must stay a CAbilityBase-sized trivially copyable wrapper");
 class EarthshakerEchoSlam : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EarthshakerEchoSlam;
@@ -54,6 +55,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthshakerEchoSlam) == sizeof(CNoTargetAbility) && __is_trivially_copyable(EarthshakerEchoSlam), "EarthshakerEchoSlam must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class EarthshakerEnchantTotem : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EarthshakerEnchantTotem;
@@ -87,6 +89,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthshakerEnchantTotem) == sizeof(CNoTargetAbility) && __is_trivially_copyable(EarthshakerEnchantTotem), "EarthshakerEnchantTotem must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class EarthshakerFissure : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EarthshakerFissure;
@@ -119,6 +122,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthshakerFissure) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EarthshakerFissure), "EarthshakerFissure must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class EarthshakerSlugger : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::EarthshakerSlugger;
@@ -149,5 +153,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EarthshakerSlugger) == sizeof(CAbilityBase) && __is_trivially_copyable(EarthshakerSlugger), "EarthshakerSlugger must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

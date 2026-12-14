@@ -35,6 +35,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BloodseekerBloodBath) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BloodseekerBloodBath), "BloodseekerBloodBath must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BloodseekerBloodMist : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BloodseekerBloodMist;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BloodseekerBloodMist) == sizeof(CToggleAbility) && __is_trivially_copyable(BloodseekerBloodMist), "BloodseekerBloodMist must stay a CToggleAbility-sized trivially copyable wrapper");
 class BloodseekerBloodrage : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BloodseekerBloodrage;
@@ -91,6 +93,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BloodseekerBloodrage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BloodseekerBloodrage), "BloodseekerBloodrage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BloodseekerRupture : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BloodseekerRupture;
@@ -121,6 +124,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BloodseekerRupture) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BloodseekerRupture), "BloodseekerRupture must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BloodseekerSanguivore : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BloodseekerSanguivore;
@@ -149,6 +153,7 @@ public:
     float LifestealPct(int32_t lvl = -1) const noexcept { return ReadSpecial<float>(SpecialKey::CreepLifestealReductionPct, lvl); }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BloodseekerSanguivore) == sizeof(CAbilityBase) && __is_trivially_copyable(BloodseekerSanguivore), "BloodseekerSanguivore must stay a CAbilityBase-sized trivially copyable wrapper");
 class BloodseekerThirst : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BloodseekerThirst;
@@ -180,5 +185,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BloodseekerThirst) == sizeof(CAbilityBase) && __is_trivially_copyable(BloodseekerThirst), "BloodseekerThirst must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

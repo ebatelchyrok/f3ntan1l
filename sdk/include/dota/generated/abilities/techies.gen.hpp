@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesFocusedDetonate) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TechiesFocusedDetonate), "TechiesFocusedDetonate must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TechiesLandMines : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesLandMines;
@@ -62,6 +63,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesLandMines) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TechiesLandMines), "TechiesLandMines must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TechiesMinefieldSign : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesMinefieldSign;
@@ -92,6 +94,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesMinefieldSign) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TechiesMinefieldSign), "TechiesMinefieldSign must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TechiesReactiveTazer : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesReactiveTazer;
@@ -121,6 +124,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesReactiveTazer) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(TechiesReactiveTazer), "TechiesReactiveTazer must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class TechiesReactiveTazerStop : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesReactiveTazerStop;
@@ -141,6 +145,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesReactiveTazerStop) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TechiesReactiveTazerStop), "TechiesReactiveTazerStop must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TechiesRemoteMines : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesRemoteMines;
@@ -177,6 +182,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesRemoteMines) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TechiesRemoteMines), "TechiesRemoteMines must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TechiesRemoteMinesSelfDetonate : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesRemoteMinesSelfDetonate;
@@ -198,6 +204,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesRemoteMinesSelfDetonate) == sizeof(CNoTargetAbility) && __is_trivially_copyable(TechiesRemoteMinesSelfDetonate), "TechiesRemoteMinesSelfDetonate must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class TechiesSpoonsStash : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesSpoonsStash;
@@ -218,6 +225,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesSpoonsStash) == sizeof(CAbilityBase) && __is_trivially_copyable(TechiesSpoonsStash), "TechiesSpoonsStash must stay a CAbilityBase-sized trivially copyable wrapper");
 class TechiesSqueesScope : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesSqueesScope;
@@ -239,6 +247,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesSqueesScope) == sizeof(CAbilityBase) && __is_trivially_copyable(TechiesSqueesScope), "TechiesSqueesScope must stay a CAbilityBase-sized trivially copyable wrapper");
 class TechiesStasisTrap : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesStasisTrap;
@@ -269,6 +278,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesStasisTrap) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TechiesStasisTrap), "TechiesStasisTrap must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TechiesStickyBomb : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesStickyBomb;
@@ -305,6 +315,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesStickyBomb) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TechiesStickyBomb), "TechiesStickyBomb must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class TechiesSuicide : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::TechiesSuicide;
@@ -334,5 +345,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(TechiesSuicide) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(TechiesSuicide), "TechiesSuicide must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

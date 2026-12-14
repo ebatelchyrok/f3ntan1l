@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecronomiconWarriorLastWill) == sizeof(CAbilityBase) && __is_trivially_copyable(NecronomiconWarriorLastWill), "NecronomiconWarriorLastWill must stay a CAbilityBase-sized trivially copyable wrapper");
 class NecronomiconWarriorManaBurn : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NecronomiconWarriorManaBurn;
@@ -49,6 +50,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecronomiconWarriorManaBurn) == sizeof(CAbilityBase) && __is_trivially_copyable(NecronomiconWarriorManaBurn), "NecronomiconWarriorManaBurn must stay a CAbilityBase-sized trivially copyable wrapper");
 class NecronomiconWarriorSight : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NecronomiconWarriorSight;
@@ -70,5 +72,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NecronomiconWarriorSight) == sizeof(CAbilityBase) && __is_trivially_copyable(NecronomiconWarriorSight), "NecronomiconWarriorSight must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

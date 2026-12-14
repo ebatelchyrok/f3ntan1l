@@ -31,6 +31,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherIncapacitatingBite) == sizeof(CAbilityBase) && __is_trivially_copyable(BroodmotherIncapacitatingBite), "BroodmotherIncapacitatingBite must stay a CAbilityBase-sized trivially copyable wrapper");
 class BroodmotherInsatiableHunger : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherInsatiableHunger;
@@ -58,6 +59,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherInsatiableHunger) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BroodmotherInsatiableHunger), "BroodmotherInsatiableHunger must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BroodmotherPoisonSting : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherPoisonSting;
@@ -82,6 +84,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherPoisonSting) == sizeof(CAbilityBase) && __is_trivially_copyable(BroodmotherPoisonSting), "BroodmotherPoisonSting must stay a CAbilityBase-sized trivially copyable wrapper");
 class BroodmotherSilkenBola : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherSilkenBola;
@@ -111,6 +114,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherSilkenBola) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BroodmotherSilkenBola), "BroodmotherSilkenBola must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BroodmotherSpawnSpiderite : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherSpawnSpiderite;
@@ -133,6 +137,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherSpawnSpiderite) == sizeof(CAbilityBase) && __is_trivially_copyable(BroodmotherSpawnSpiderite), "BroodmotherSpawnSpiderite must stay a CAbilityBase-sized trivially copyable wrapper");
 class BroodmotherSpawnSpiderlings : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherSpawnSpiderlings;
@@ -165,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherSpawnSpiderlings) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BroodmotherSpawnSpiderlings), "BroodmotherSpawnSpiderlings must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BroodmotherSpidersMilk : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherSpidersMilk;
@@ -190,6 +196,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherSpidersMilk) == sizeof(CAbilityBase) && __is_trivially_copyable(BroodmotherSpidersMilk), "BroodmotherSpidersMilk must stay a CAbilityBase-sized trivially copyable wrapper");
 class BroodmotherSpinWeb : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherSpinWeb;
@@ -218,6 +225,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherSpinWeb) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BroodmotherSpinWeb), "BroodmotherSpinWeb must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class BroodmotherSpinWebDestroy : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherSpinWebDestroy;
@@ -238,6 +246,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherSpinWebDestroy) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BroodmotherSpinWebDestroy), "BroodmotherSpinWebDestroy must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BroodmotherStickySnare : public CVectorTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BroodmotherStickySnare;
@@ -265,5 +274,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BroodmotherStickySnare) == sizeof(CVectorTargetAbility) && __is_trivially_copyable(BroodmotherStickySnare), "BroodmotherStickySnare must stay a CVectorTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

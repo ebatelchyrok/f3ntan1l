@@ -41,6 +41,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SniperAssassinate) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SniperAssassinate), "SniperAssassinate must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SniperConcussiveGrenade : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SniperConcussiveGrenade;
@@ -72,6 +73,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SniperConcussiveGrenade) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SniperConcussiveGrenade), "SniperConcussiveGrenade must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SniperHeadshot : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SniperHeadshot;
@@ -99,6 +101,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SniperHeadshot) == sizeof(CAbilityBase) && __is_trivially_copyable(SniperHeadshot), "SniperHeadshot must stay a CAbilityBase-sized trivially copyable wrapper");
 class SniperKeenScope : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SniperKeenScope;
@@ -121,6 +124,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SniperKeenScope) == sizeof(CAbilityBase) && __is_trivially_copyable(SniperKeenScope), "SniperKeenScope must stay a CAbilityBase-sized trivially copyable wrapper");
 class SniperShrapnel : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SniperShrapnel;
@@ -151,6 +155,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SniperShrapnel) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(SniperShrapnel), "SniperShrapnel must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class SniperTakeAim : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SniperTakeAim;
@@ -183,5 +188,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SniperTakeAim) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SniperTakeAim), "SniperTakeAim must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

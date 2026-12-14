@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickArcaneSupremacy) == sizeof(CAbilityBase) && __is_trivially_copyable(RubickArcaneSupremacy), "RubickArcaneSupremacy must stay a CAbilityBase-sized trivially copyable wrapper");
 class RubickEmpty1 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RubickEmpty1;
@@ -49,6 +50,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickEmpty1) == sizeof(CAbilityBase) && __is_trivially_copyable(RubickEmpty1), "RubickEmpty1 must stay a CAbilityBase-sized trivially copyable wrapper");
 class RubickEmpty2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RubickEmpty2;
@@ -69,6 +71,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickEmpty2) == sizeof(CAbilityBase) && __is_trivially_copyable(RubickEmpty2), "RubickEmpty2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class RubickFadeBolt : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RubickFadeBolt;
@@ -99,6 +102,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickFadeBolt) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RubickFadeBolt), "RubickFadeBolt must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RubickHidden1 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RubickHidden1;
@@ -119,6 +123,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickHidden1) == sizeof(CAbilityBase) && __is_trivially_copyable(RubickHidden1), "RubickHidden1 must stay a CAbilityBase-sized trivially copyable wrapper");
 class RubickHidden2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RubickHidden2;
@@ -139,6 +144,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickHidden2) == sizeof(CAbilityBase) && __is_trivially_copyable(RubickHidden2), "RubickHidden2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class RubickHidden3 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RubickHidden3;
@@ -159,6 +165,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickHidden3) == sizeof(CAbilityBase) && __is_trivially_copyable(RubickHidden3), "RubickHidden3 must stay a CAbilityBase-sized trivially copyable wrapper");
 class RubickMightAndMagus : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::RubickMightAndMagus;
@@ -182,6 +189,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickMightAndMagus) == sizeof(CAbilityBase) && __is_trivially_copyable(RubickMightAndMagus), "RubickMightAndMagus must stay a CAbilityBase-sized trivially copyable wrapper");
 class RubickNullField : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RubickNullField;
@@ -204,6 +212,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickNullField) == sizeof(CNoTargetAbility) && __is_trivially_copyable(RubickNullField), "RubickNullField must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class RubickSpellSteal : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RubickSpellSteal;
@@ -238,6 +247,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickSpellSteal) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RubickSpellSteal), "RubickSpellSteal must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RubickTelekinesis : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RubickTelekinesis;
@@ -270,6 +280,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickTelekinesis) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(RubickTelekinesis), "RubickTelekinesis must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class RubickTelekinesisLand : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RubickTelekinesisLand;
@@ -292,6 +303,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickTelekinesisLand) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RubickTelekinesisLand), "RubickTelekinesisLand must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class RubickTelekinesisLandSelf : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::RubickTelekinesisLandSelf;
@@ -313,5 +325,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(RubickTelekinesisLandSelf) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(RubickTelekinesisLandSelf), "RubickTelekinesisLandSelf must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

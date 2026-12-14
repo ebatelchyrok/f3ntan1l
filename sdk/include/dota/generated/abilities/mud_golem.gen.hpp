@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MudgolemCloakAura) == sizeof(CAbilityBase) && __is_trivially_copyable(MudgolemCloakAura), "MudgolemCloakAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class MudGolemHurlBoulder : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MudGolemHurlBoulder;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MudGolemHurlBoulder) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MudGolemHurlBoulder), "MudGolemHurlBoulder must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MudGolemRockDestroy : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MudGolemRockDestroy;
@@ -83,5 +85,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MudGolemRockDestroy) == sizeof(CAbilityBase) && __is_trivially_copyable(MudGolemRockDestroy), "MudGolemRockDestroy must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

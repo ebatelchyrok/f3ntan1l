@@ -35,6 +35,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightBlindingLight) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KeeperOfTheLightBlindingLight), "KeeperOfTheLightBlindingLight must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightBrightSpeed : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightBrightSpeed;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightBrightSpeed) == sizeof(CAbilityBase) && __is_trivially_copyable(KeeperOfTheLightBrightSpeed), "KeeperOfTheLightBrightSpeed must stay a CAbilityBase-sized trivially copyable wrapper");
 class KeeperOfTheLightChakraMagic : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightChakraMagic;
@@ -88,6 +90,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightChakraMagic) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(KeeperOfTheLightChakraMagic), "KeeperOfTheLightChakraMagic must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightEmpty1 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightEmpty1;
@@ -108,6 +111,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightEmpty1) == sizeof(CAbilityBase) && __is_trivially_copyable(KeeperOfTheLightEmpty1), "KeeperOfTheLightEmpty1 must stay a CAbilityBase-sized trivially copyable wrapper");
 class KeeperOfTheLightEmpty2 : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightEmpty2;
@@ -128,6 +132,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightEmpty2) == sizeof(CAbilityBase) && __is_trivially_copyable(KeeperOfTheLightEmpty2), "KeeperOfTheLightEmpty2 must stay a CAbilityBase-sized trivially copyable wrapper");
 class KeeperOfTheLightIlluminate : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightIlluminate;
@@ -167,6 +172,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightIlluminate) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KeeperOfTheLightIlluminate), "KeeperOfTheLightIlluminate must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightIlluminateEnd : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightIlluminateEnd;
@@ -187,6 +193,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightIlluminateEnd) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KeeperOfTheLightIlluminateEnd), "KeeperOfTheLightIlluminateEnd must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightManaLeak : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightManaLeak;
@@ -210,6 +217,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightManaLeak) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(KeeperOfTheLightManaLeak), "KeeperOfTheLightManaLeak must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightManaMagnifier : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightManaMagnifier;
@@ -232,6 +240,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightManaMagnifier) == sizeof(CAbilityBase) && __is_trivially_copyable(KeeperOfTheLightManaMagnifier), "KeeperOfTheLightManaMagnifier must stay a CAbilityBase-sized trivially copyable wrapper");
 class KeeperOfTheLightRadiantBind : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightRadiantBind;
@@ -259,6 +268,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightRadiantBind) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(KeeperOfTheLightRadiantBind), "KeeperOfTheLightRadiantBind must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightRecall : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightRecall;
@@ -286,6 +296,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightRecall) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(KeeperOfTheLightRecall), "KeeperOfTheLightRecall must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightSpecialReserve : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightSpecialReserve;
@@ -307,6 +318,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightSpecialReserve) == sizeof(CAbilityBase) && __is_trivially_copyable(KeeperOfTheLightSpecialReserve), "KeeperOfTheLightSpecialReserve must stay a CAbilityBase-sized trivially copyable wrapper");
 class KeeperOfTheLightSpiritForm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightSpiritForm;
@@ -333,6 +345,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightSpiritForm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(KeeperOfTheLightSpiritForm), "KeeperOfTheLightSpiritForm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class KeeperOfTheLightSpiritFormIlluminate : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightSpiritFormIlluminate;
@@ -355,6 +368,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightSpiritFormIlluminate) == sizeof(CAbilityBase) && __is_trivially_copyable(KeeperOfTheLightSpiritFormIlluminate), "KeeperOfTheLightSpiritFormIlluminate must stay a CAbilityBase-sized trivially copyable wrapper");
 class KeeperOfTheLightSpiritFormIlluminateEnd : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightSpiritFormIlluminateEnd;
@@ -375,6 +389,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightSpiritFormIlluminateEnd) == sizeof(CAbilityBase) && __is_trivially_copyable(KeeperOfTheLightSpiritFormIlluminateEnd), "KeeperOfTheLightSpiritFormIlluminateEnd must stay a CAbilityBase-sized trivially copyable wrapper");
 class KeeperOfTheLightWillOWisp : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::KeeperOfTheLightWillOWisp;
@@ -405,5 +420,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(KeeperOfTheLightWillOWisp) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(KeeperOfTheLightWillOWisp), "KeeperOfTheLightWillOWisp must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

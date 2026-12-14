@@ -42,6 +42,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnigmaBlackHole) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EnigmaBlackHole), "EnigmaBlackHole must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class EnigmaDemonicConversion : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnigmaDemonicConversion;
@@ -85,6 +86,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnigmaDemonicConversion) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EnigmaDemonicConversion), "EnigmaDemonicConversion must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class EnigmaEventHorizon : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::EnigmaEventHorizon;
@@ -108,6 +110,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnigmaEventHorizon) == sizeof(CAbilityBase) && __is_trivially_copyable(EnigmaEventHorizon), "EnigmaEventHorizon must stay a CAbilityBase-sized trivially copyable wrapper");
 class EnigmaGravityWell : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::EnigmaGravityWell;
@@ -131,6 +134,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnigmaGravityWell) == sizeof(CAbilityBase) && __is_trivially_copyable(EnigmaGravityWell), "EnigmaGravityWell must stay a CAbilityBase-sized trivially copyable wrapper");
 class EnigmaMalefice : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnigmaMalefice;
@@ -158,6 +162,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnigmaMalefice) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(EnigmaMalefice), "EnigmaMalefice must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class EnigmaMidnightPulse : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::EnigmaMidnightPulse;
@@ -184,6 +189,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnigmaMidnightPulse) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(EnigmaMidnightPulse), "EnigmaMidnightPulse must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class EnigmaSplittingImage : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::EnigmaSplittingImage;
@@ -208,5 +214,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(EnigmaSplittingImage) == sizeof(CAbilityBase) && __is_trivially_copyable(EnigmaSplittingImage), "EnigmaSplittingImage must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

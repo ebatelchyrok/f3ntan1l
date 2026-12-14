@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionArborealMight) == sizeof(CNoTargetAbility) && __is_trivially_copyable(FurionArborealMight), "FurionArborealMight must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class FurionCurseOfTheForest : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::FurionCurseOfTheForest;
@@ -60,6 +61,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionCurseOfTheForest) == sizeof(CAbilityBase) && __is_trivially_copyable(FurionCurseOfTheForest), "FurionCurseOfTheForest must stay a CAbilityBase-sized trivially copyable wrapper");
 class FurionFecundity : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::FurionFecundity;
@@ -83,6 +85,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionFecundity) == sizeof(CAbilityBase) && __is_trivially_copyable(FurionFecundity), "FurionFecundity must stay a CAbilityBase-sized trivially copyable wrapper");
 class FurionForceOfNature : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FurionForceOfNature;
@@ -118,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionForceOfNature) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(FurionForceOfNature), "FurionForceOfNature must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class FurionGreaterSprout : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FurionGreaterSprout;
@@ -141,6 +145,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionGreaterSprout) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(FurionGreaterSprout), "FurionGreaterSprout must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class FurionHedgerow : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FurionHedgerow;
@@ -170,6 +175,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionHedgerow) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(FurionHedgerow), "FurionHedgerow must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class FurionSpiritOfTheForest : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::FurionSpiritOfTheForest;
@@ -193,6 +199,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionSpiritOfTheForest) == sizeof(CAbilityBase) && __is_trivially_copyable(FurionSpiritOfTheForest), "FurionSpiritOfTheForest must stay a CAbilityBase-sized trivially copyable wrapper");
 class FurionSprout : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FurionSprout;
@@ -220,6 +227,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionSprout) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(FurionSprout), "FurionSprout must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class FurionTeleportation : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FurionTeleportation;
@@ -246,6 +254,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(FurionTeleportation) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(FurionTeleportation), "FurionTeleportation must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class FurionWrathOfNature : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::FurionWrathOfNature;
@@ -276,5 +285,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::MaxTargets, lvl); }
 };
+static_assert(sizeof(FurionWrathOfNature) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(FurionWrathOfNature), "FurionWrathOfNature must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

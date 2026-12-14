@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingCeaselessDirge) == sizeof(CAbilityBase) && __is_trivially_copyable(UndyingCeaselessDirge), "UndyingCeaselessDirge must stay a CAbilityBase-sized trivially copyable wrapper");
 class UndyingDecay : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingDecay;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingDecay) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(UndyingDecay), "UndyingDecay must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class UndyingFleshGolem : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingFleshGolem;
@@ -87,6 +89,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingFleshGolem) == sizeof(CNoTargetAbility) && __is_trivially_copyable(UndyingFleshGolem), "UndyingFleshGolem must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class UndyingSoulRip : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingSoulRip;
@@ -111,6 +114,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingSoulRip) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(UndyingSoulRip), "UndyingSoulRip must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class UndyingTombstone : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingTombstone;
@@ -148,6 +152,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingTombstone) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(UndyingTombstone), "UndyingTombstone must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class UndyingTombstoneGrab : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingTombstoneGrab;
@@ -169,6 +174,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingTombstoneGrab) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(UndyingTombstoneGrab), "UndyingTombstoneGrab must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class UndyingTombstoneUnitGrab : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingTombstoneUnitGrab;
@@ -190,6 +196,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingTombstoneUnitGrab) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(UndyingTombstoneUnitGrab), "UndyingTombstoneUnitGrab must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class UndyingTombstoneZombieAura : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingTombstoneZombieAura;
@@ -213,6 +220,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingTombstoneZombieAura) == sizeof(CAbilityBase) && __is_trivially_copyable(UndyingTombstoneZombieAura), "UndyingTombstoneZombieAura must stay a CAbilityBase-sized trivially copyable wrapper");
 class UndyingTombstoneZombieDeathstrike : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingTombstoneZombieDeathstrike;
@@ -239,6 +247,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingTombstoneZombieDeathstrike) == sizeof(CAbilityBase) && __is_trivially_copyable(UndyingTombstoneZombieDeathstrike), "UndyingTombstoneZombieDeathstrike must stay a CAbilityBase-sized trivially copyable wrapper");
 class UndyingZombieMaster : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::UndyingZombieMaster;
@@ -259,5 +268,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(UndyingZombieMaster) == sizeof(CAbilityBase) && __is_trivially_copyable(UndyingZombieMaster), "UndyingZombieMaster must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

@@ -29,6 +29,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedusaColdBlooded) == sizeof(CAbilityBase) && __is_trivially_copyable(MedusaColdBlooded), "MedusaColdBlooded must stay a CAbilityBase-sized trivially copyable wrapper");
 class MedusaGorgonGrasp : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MedusaGorgonGrasp;
@@ -63,6 +64,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedusaGorgonGrasp) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(MedusaGorgonGrasp), "MedusaGorgonGrasp must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class MedusaManaShield : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MedusaManaShield;
@@ -94,6 +96,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedusaManaShield) == sizeof(CAbilityBase) && __is_trivially_copyable(MedusaManaShield), "MedusaManaShield must stay a CAbilityBase-sized trivially copyable wrapper");
 class MedusaMysticSnake : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MedusaMysticSnake;
@@ -134,6 +137,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedusaMysticSnake) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(MedusaMysticSnake), "MedusaMysticSnake must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class MedusaSplitShot : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MedusaSplitShot;
@@ -159,6 +163,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedusaSplitShot) == sizeof(CToggleAbility) && __is_trivially_copyable(MedusaSplitShot), "MedusaSplitShot must stay a CToggleAbility-sized trivially copyable wrapper");
 class MedusaStoneGaze : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::MedusaStoneGaze;
@@ -191,6 +196,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedusaStoneGaze) == sizeof(CNoTargetAbility) && __is_trivially_copyable(MedusaStoneGaze), "MedusaStoneGaze must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class MedusaVenomedVolley : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::MedusaVenomedVolley;
@@ -211,5 +217,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(MedusaVenomedVolley) == sizeof(CAbilityBase) && __is_trivially_copyable(MedusaVenomedVolley), "MedusaVenomedVolley must stay a CAbilityBase-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

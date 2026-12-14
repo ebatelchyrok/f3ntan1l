@@ -27,6 +27,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanApexPredator) == sizeof(CAbilityBase) && __is_trivially_copyable(LycanApexPredator), "LycanApexPredator must stay a CAbilityBase-sized trivially copyable wrapper");
 class LycanFeralImpulse : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LycanFeralImpulse;
@@ -50,6 +51,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanFeralImpulse) == sizeof(CAbilityBase) && __is_trivially_copyable(LycanFeralImpulse), "LycanFeralImpulse must stay a CAbilityBase-sized trivially copyable wrapper");
 class LycanHowl : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LycanHowl;
@@ -77,6 +79,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanHowl) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LycanHowl), "LycanHowl must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LycanShapeshift : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LycanShapeshift;
@@ -108,6 +111,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanShapeshift) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LycanShapeshift), "LycanShapeshift must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LycanSummonWolves : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LycanSummonWolves;
@@ -141,6 +145,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanSummonWolves) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LycanSummonWolves), "LycanSummonWolves must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LycanSummonWolvesCriticalStrike : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LycanSummonWolvesCriticalStrike;
@@ -166,6 +171,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanSummonWolvesCriticalStrike) == sizeof(CAbilityBase) && __is_trivially_copyable(LycanSummonWolvesCriticalStrike), "LycanSummonWolvesCriticalStrike must stay a CAbilityBase-sized trivially copyable wrapper");
 class LycanSummonWolvesHamstring : public CAutoCastAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LycanSummonWolvesHamstring;
@@ -190,6 +196,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanSummonWolvesHamstring) == sizeof(CAutoCastAbility) && __is_trivially_copyable(LycanSummonWolvesHamstring), "LycanSummonWolvesHamstring must stay a CAutoCastAbility-sized trivially copyable wrapper");
 class LycanSummonWolvesHightail : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LycanSummonWolvesHightail;
@@ -215,6 +222,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanSummonWolvesHightail) == sizeof(CNoTargetAbility) && __is_trivially_copyable(LycanSummonWolvesHightail), "LycanSummonWolvesHightail must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class LycanSummonWolvesInvisibility : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::LycanSummonWolvesInvisibility;
@@ -237,6 +245,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanSummonWolvesInvisibility) == sizeof(CAbilityBase) && __is_trivially_copyable(LycanSummonWolvesInvisibility), "LycanSummonWolvesInvisibility must stay a CAbilityBase-sized trivially copyable wrapper");
 class LycanWolfBite : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::LycanWolfBite;
@@ -260,5 +269,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(LycanWolfBite) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(LycanWolfBite), "LycanWolfBite must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

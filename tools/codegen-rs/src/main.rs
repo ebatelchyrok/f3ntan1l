@@ -1435,6 +1435,14 @@ fn emit_schema(
     let enums_out = schema::render_schema_enums(banner, &modules);
     for (rel, content) in &enums_out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
+        if let Some(module) = rel
+            .strip_prefix("schema_enums_")
+            .and_then(|r| r.strip_suffix(".gen.hpp"))
+        {
+            if let Some(names) = schema::render_enum_names(banner, module, content) {
+                write_text_file(&format!("{out_dir}/names/{module}.gen.hpp"), &names)?;
+            }
+        }
     }
     let fields_out = schema::render_schema_fields(
         banner,
@@ -2222,7 +2230,7 @@ fn emit_abilities(
         // NOTE: stem rides on the SAME line (adjacent literals concatenate).
         let mut text = format!("#pragma once\n\n{banner}\n// ability group '{stem}' (per-hero split; umbrella: abilities.gen.hpp)\n\n");
         text.push_str("#include \"dota/ability_base.hpp\"\n#include \"dota/core_entities.hpp\"\n\nnamespace dota::abilities {\n\n");
-        text.push_str(&body.join("\n"));
+        text.push_str(&classes::with_layout_asserts(&body.join("\n")));
         text.push_str("\n\n} // namespace dota::abilities\n");
         write_text_file(&format!("{out_dir}/abilities/{stem}.gen.hpp"), &text)?;
     }
@@ -2476,7 +2484,10 @@ fn emit_items(
         body.push(String::new());
         body.push("} // namespace dota::items".to_string());
         body.push(String::new());
-        write_text_file(&format!("{out_dir}/items/{stem}.gen.hpp"), &body.join("\n"))?;
+        write_text_file(
+            &format!("{out_dir}/items/{stem}.gen.hpp"),
+            &classes::with_layout_asserts(&body.join("\n")),
+        )?;
         // Face includes `dota/items/<item>.hpp`: one thin header per item class.
         for (cls, _) in chunks {
             write_text_file(

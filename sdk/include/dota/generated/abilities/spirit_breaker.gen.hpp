@@ -32,6 +32,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerBulldoze) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SpiritBreakerBulldoze), "SpiritBreakerBulldoze must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SpiritBreakerChargeOfDarkness : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpiritBreakerChargeOfDarkness;
@@ -74,6 +75,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerChargeOfDarkness) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SpiritBreakerChargeOfDarkness), "SpiritBreakerChargeOfDarkness must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SpiritBreakerEmpoweringHaste : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpiritBreakerEmpoweringHaste;
@@ -100,6 +102,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerEmpoweringHaste) == sizeof(CNoTargetAbility) && __is_trivially_copyable(SpiritBreakerEmpoweringHaste), "SpiritBreakerEmpoweringHaste must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class SpiritBreakerGreaterBash : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SpiritBreakerGreaterBash;
@@ -141,6 +144,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerGreaterBash) == sizeof(CAbilityBase) && __is_trivially_copyable(SpiritBreakerGreaterBash), "SpiritBreakerGreaterBash must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpiritBreakerHerdMentality : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SpiritBreakerHerdMentality;
@@ -162,6 +166,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerHerdMentality) == sizeof(CAbilityBase) && __is_trivially_copyable(SpiritBreakerHerdMentality), "SpiritBreakerHerdMentality must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpiritBreakerKnockbackAmp : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::SpiritBreakerKnockbackAmp;
@@ -183,6 +188,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerKnockbackAmp) == sizeof(CAbilityBase) && __is_trivially_copyable(SpiritBreakerKnockbackAmp), "SpiritBreakerKnockbackAmp must stay a CAbilityBase-sized trivially copyable wrapper");
 class SpiritBreakerNetherStrike : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpiritBreakerNetherStrike;
@@ -211,6 +217,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerNetherStrike) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SpiritBreakerNetherStrike), "SpiritBreakerNetherStrike must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class SpiritBreakerPlanarPocket : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::SpiritBreakerPlanarPocket;
@@ -236,5 +243,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(SpiritBreakerPlanarPocket) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(SpiritBreakerPlanarPocket), "SpiritBreakerPlanarPocket must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

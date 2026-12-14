@@ -415,6 +415,16 @@ fn game_database_spec_body_lines(recipe_max_components: usize) -> Vec<String> {
         "    const char *name = nullptr;".to_string(),
         "};".to_string(),
         String::new(),
+        "// Roles + complexity from the npc_heroes block (SAM-144/K8). `roles`".to_string(),
+        "// is the HERO_ROLES bitmask (HeroRole bit = 1 << index); `role_levels`".to_string(),
+        "// holds the npc_heroes Rolelevels value per bit, 0 when unknown.".to_string(),
+        "struct HeroRoleSpec {".to_string(),
+        "    HeroId hero{};".to_string(),
+        "    uint8_t roles = 0;".to_string(),
+        "    uint8_t complexity = 0;".to_string(),
+        "    uint8_t role_levels[8] = {};".to_string(),
+        "};".to_string(),
+        String::new(),
         "struct AbilitySpec {".to_string(),
         "    AbilityId id{};".to_string(),
         "    uint16_t numeric_id = 0;".to_string(),
@@ -694,9 +704,10 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
     }
     recipe_rows.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
 
-    // Talents + facets from VPK hero blocks, Lua fills gaps.
+    // Talents + facets + roles from VPK hero blocks, Lua fills gaps.
     let mut talent_rows: Vec<(u32, Vec<String>)> = Vec::new();
     let mut facet_rows: Vec<(u32, String)> = Vec::new();
+    let mut role_rows: Vec<(u32, String, u8, i64, [u8; 8])> = Vec::new();
     {
         let mut hnames =
             crate::heroes::hero_class_engine_names(inp.canonical_heroes, inp.extra_heroes);
@@ -761,9 +772,18 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
             for f in facets_found {
                 facet_rows.push((hh, f));
             }
+            let (roles, complexity, levels) =
+                crate::heroes::rich_hero_role_data(&hname, Some(block), &inp.lua.heroes);
+            if !roles.is_empty() || complexity != 0 {
+                if let Some(en) = inp.hero_enum_map.get(&hh) {
+                    let mask = crate::heroes::hero_role_mask(&hname, &roles);
+                    role_rows.push((hh, en.clone(), mask, complexity, levels));
+                }
+            }
         }
         talent_rows.sort_by_key(|(hh, _)| *hh);
         facet_rows.sort_by(|a, b| (a.0, crate::fnv1a_32(&a.1)).cmp(&(b.0, crate::fnv1a_32(&b.1))));
+        role_rows.sort_by_key(|(hh, _, _, _, _)| *hh);
     }
 
     let mut lines = vec![
@@ -917,6 +937,20 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
         hero_lines.push(format!(
             "    {{HeroId::{enum_name}, 0x{:08X}u, \"{facet_name}\"}},",
             crate::fnv1a_32(facet_name)
+        ));
+    }
+    hero_lines.extend(["}};".to_string(), String::new()]);
+
+    // kHeroRoles (SAM-144/K8): sorted by hero hash for BinaryFind.
+    hero_lines.push(format!(
+        "inline constexpr std::array<HeroRoleSpec, {}> kHeroRoles = {{{{",
+        role_rows.len()
+    ));
+    for (_hh, enum_name, mask, complexity, levels) in &role_rows {
+        let lv: Vec<String> = levels.iter().map(|v| format!("{v}")).collect();
+        hero_lines.push(format!(
+            "    {{HeroId::{enum_name}, 0x{mask:02X}u, {complexity}u, {{{}}}}},",
+            lv.join(", ")
         ));
     }
     hero_lines.extend(["}};".to_string(), String::new()]);
@@ -1242,6 +1276,10 @@ pub fn render_game_database(banner: &str, inp: &GameDbInputs) -> (String, String
         [
             "constexpr const HeroSpec* FindHero(HeroId id) noexcept {",
             "    return detail::BinaryFind(kHeroes, static_cast<uint32_t>(id), [](const HeroSpec& s) noexcept { return s.id; });",
+            "}",
+            "",
+            "constexpr const HeroRoleSpec* FindHeroRoles(HeroId id) noexcept {",
+            "    return detail::BinaryFind(kHeroRoles, static_cast<uint32_t>(id), [](const HeroRoleSpec& s) noexcept { return s.hero; });",
             "}",
             "",
             "} // namespace dota::db",

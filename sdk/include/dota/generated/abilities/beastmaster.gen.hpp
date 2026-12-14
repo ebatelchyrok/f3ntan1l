@@ -26,6 +26,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterCallOfTheWild) == sizeof(CNoTargetAbility) && __is_trivially_copyable(BeastmasterCallOfTheWild), "BeastmasterCallOfTheWild must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class BeastmasterCallOfTheWildBoar : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterCallOfTheWildBoar;
@@ -46,6 +47,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterCallOfTheWildBoar) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterCallOfTheWildBoar), "BeastmasterCallOfTheWildBoar must stay a CAbilityBase-sized trivially copyable wrapper");
 class BeastmasterCallOfTheWildHawk : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterCallOfTheWildHawk;
@@ -66,6 +68,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterCallOfTheWildHawk) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterCallOfTheWildHawk), "BeastmasterCallOfTheWildHawk must stay a CAbilityBase-sized trivially copyable wrapper");
 class BeastmasterCallOfTheWildHawkAttack : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterCallOfTheWildHawkAttack;
@@ -86,6 +89,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterCallOfTheWildHawkAttack) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterCallOfTheWildHawkAttack), "BeastmasterCallOfTheWildHawkAttack must stay a CAbilityBase-sized trivially copyable wrapper");
 class BeastmasterDrumsOfSlom : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterDrumsOfSlom;
@@ -117,6 +121,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterDrumsOfSlom) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterDrumsOfSlom), "BeastmasterDrumsOfSlom must stay a CAbilityBase-sized trivially copyable wrapper");
 class BeastmasterInnerBeast : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterInnerBeast;
@@ -141,6 +146,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterInnerBeast) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterInnerBeast), "BeastmasterInnerBeast must stay a CAbilityBase-sized trivially copyable wrapper");
 class BeastmasterMarkOfTheBeast : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterMarkOfTheBeast;
@@ -164,6 +170,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterMarkOfTheBeast) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BeastmasterMarkOfTheBeast), "BeastmasterMarkOfTheBeast must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BeastmasterPrimalRoar : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterPrimalRoar;
@@ -199,6 +206,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterPrimalRoar) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(BeastmasterPrimalRoar), "BeastmasterPrimalRoar must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class BeastmasterRugged : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterRugged;
@@ -221,6 +229,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterRugged) == sizeof(CAbilityBase) && __is_trivially_copyable(BeastmasterRugged), "BeastmasterRugged must stay a CAbilityBase-sized trivially copyable wrapper");
 class BeastmasterWildAxes : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::BeastmasterWildAxes;
@@ -252,5 +261,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(BeastmasterWildAxes) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(BeastmasterWildAxes), "BeastmasterWildAxes must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

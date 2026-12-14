@@ -84,6 +84,11 @@ struct HeroFacetSpec {
     const char *name = nullptr;
 };
 
+// Roles + complexity from the npc_heroes block (SAM-144/K8). `roles`
+// is the HERO_ROLES bitmask (HeroRole bit = 1 << index); `role_levels`
+// holds the npc_heroes Rolelevels value per bit, 0 when unknown.
+struct HeroRoleSpec {
+    HeroId hero{};
 struct AbilitySpec {
     AbilityId id{};
     uint16_t numeric_id = 0;

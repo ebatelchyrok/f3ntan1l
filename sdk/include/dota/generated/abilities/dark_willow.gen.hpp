@@ -36,6 +36,7 @@ public:
     float BonusArmor(int32_t = -1) const noexcept { return 0.0f; }
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
 };
+static_assert(sizeof(DarkWillowBedlam) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DarkWillowBedlam), "DarkWillowBedlam must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DarkWillowBrambleMaze : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkWillowBrambleMaze;
@@ -68,6 +69,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkWillowBrambleMaze) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DarkWillowBrambleMaze), "DarkWillowBrambleMaze must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class DarkWillowCursedCrown : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkWillowCursedCrown;
@@ -97,6 +99,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkWillowCursedCrown) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(DarkWillowCursedCrown), "DarkWillowCursedCrown must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class DarkWillowPixieDust : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::DarkWillowPixieDust;
@@ -121,6 +124,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkWillowPixieDust) == sizeof(CAbilityBase) && __is_trivially_copyable(DarkWillowPixieDust), "DarkWillowPixieDust must stay a CAbilityBase-sized trivially copyable wrapper");
 class DarkWillowShadowRealm : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkWillowShadowRealm;
@@ -152,6 +156,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkWillowShadowRealm) == sizeof(CNoTargetAbility) && __is_trivially_copyable(DarkWillowShadowRealm), "DarkWillowShadowRealm must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class DarkWillowTerrorize : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::DarkWillowTerrorize;
@@ -181,5 +186,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(DarkWillowTerrorize) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(DarkWillowTerrorize), "DarkWillowTerrorize must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

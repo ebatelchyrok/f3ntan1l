@@ -33,6 +33,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ZuusArcLightning) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(ZuusArcLightning), "ZuusArcLightning must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class ZuusCloud : public CTargetedPointAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ZuusCloud;
@@ -58,6 +59,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ZuusCloud) == sizeof(CTargetedPointAbility) && __is_trivially_copyable(ZuusCloud), "ZuusCloud must stay a CTargetedPointAbility-sized trivially copyable wrapper");
 class ZuusHeavenlyJump : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ZuusHeavenlyJump;
@@ -94,6 +96,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t lvl = -1) const noexcept { return ReadSpecial<int32_t>(SpecialKey::Targets, lvl); }
 };
+static_assert(sizeof(ZuusHeavenlyJump) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ZuusHeavenlyJump), "ZuusHeavenlyJump must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class ZuusLightningBolt : public CTargetedPointOrUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ZuusLightningBolt;
@@ -125,6 +128,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ZuusLightningBolt) == sizeof(CTargetedPointOrUnitAbility) && __is_trivially_copyable(ZuusLightningBolt), "ZuusLightningBolt must stay a CTargetedPointOrUnitAbility-sized trivially copyable wrapper");
 class ZuusLightningHands : public CToggleAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ZuusLightningHands;
@@ -147,6 +151,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ZuusLightningHands) == sizeof(CToggleAbility) && __is_trivially_copyable(ZuusLightningHands), "ZuusLightningHands must stay a CToggleAbility-sized trivially copyable wrapper");
 class ZuusStaticField : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::ZuusStaticField;
@@ -168,6 +173,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ZuusStaticField) == sizeof(CAbilityBase) && __is_trivially_copyable(ZuusStaticField), "ZuusStaticField must stay a CAbilityBase-sized trivially copyable wrapper");
 class ZuusThundergodsWrath : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::ZuusThundergodsWrath;
@@ -195,5 +201,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(ZuusThundergodsWrath) == sizeof(CNoTargetAbility) && __is_trivially_copyable(ZuusThundergodsWrath), "ZuusThundergodsWrath must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

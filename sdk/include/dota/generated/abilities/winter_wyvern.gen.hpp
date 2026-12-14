@@ -39,6 +39,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WinterWyvernArcticBurn) == sizeof(CNoTargetAbility) && __is_trivially_copyable(WinterWyvernArcticBurn), "WinterWyvernArcticBurn must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class WinterWyvernColdEmbrace : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WinterWyvernColdEmbrace;
@@ -70,6 +71,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WinterWyvernColdEmbrace) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WinterWyvernColdEmbrace), "WinterWyvernColdEmbrace must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class WinterWyvernDragonSight : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WinterWyvernDragonSight;
@@ -93,6 +95,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WinterWyvernDragonSight) == sizeof(CAbilityBase) && __is_trivially_copyable(WinterWyvernDragonSight), "WinterWyvernDragonSight must stay a CAbilityBase-sized trivially copyable wrapper");
 class WinterWyvernEldwurmScholar : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WinterWyvernEldwurmScholar;
@@ -117,6 +120,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WinterWyvernEldwurmScholar) == sizeof(CAbilityBase) && __is_trivially_copyable(WinterWyvernEldwurmScholar), "WinterWyvernEldwurmScholar must stay a CAbilityBase-sized trivially copyable wrapper");
 class WinterWyvernEssenceOfTheBlueheart : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::WinterWyvernEssenceOfTheBlueheart;
@@ -138,6 +142,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WinterWyvernEssenceOfTheBlueheart) == sizeof(CAbilityBase) && __is_trivially_copyable(WinterWyvernEssenceOfTheBlueheart), "WinterWyvernEssenceOfTheBlueheart must stay a CAbilityBase-sized trivially copyable wrapper");
 class WinterWyvernSplinterBlast : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WinterWyvernSplinterBlast;
@@ -167,6 +172,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WinterWyvernSplinterBlast) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WinterWyvernSplinterBlast), "WinterWyvernSplinterBlast must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class WinterWyvernWintersCurse : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::WinterWyvernWintersCurse;
@@ -197,5 +203,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(WinterWyvernWintersCurse) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(WinterWyvernWintersCurse), "WinterWyvernWintersCurse must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities

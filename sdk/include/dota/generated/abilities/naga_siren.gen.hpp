@@ -28,6 +28,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenCrit) == sizeof(CAbilityBase) && __is_trivially_copyable(NagaSirenCrit), "NagaSirenCrit must stay a CAbilityBase-sized trivially copyable wrapper");
 class NagaSirenDeluge : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenDeluge;
@@ -55,6 +56,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenDeluge) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NagaSirenDeluge), "NagaSirenDeluge must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NagaSirenEelskin : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenEelskin;
@@ -77,6 +79,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenEelskin) == sizeof(CAbilityBase) && __is_trivially_copyable(NagaSirenEelskin), "NagaSirenEelskin must stay a CAbilityBase-sized trivially copyable wrapper");
 class NagaSirenEnsnare : public CTargetedUnitAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenEnsnare;
@@ -105,6 +108,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenEnsnare) == sizeof(CTargetedUnitAbility) && __is_trivially_copyable(NagaSirenEnsnare), "NagaSirenEnsnare must stay a CTargetedUnitAbility-sized trivially copyable wrapper");
 class NagaSirenMirrorImage : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenMirrorImage;
@@ -134,6 +138,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenMirrorImage) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NagaSirenMirrorImage), "NagaSirenMirrorImage must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NagaSirenReelIn : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenReelIn;
@@ -159,6 +164,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenReelIn) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NagaSirenReelIn), "NagaSirenReelIn must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NagaSirenRipTide : public CAbilityBase {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenRipTide;
@@ -186,6 +192,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenRipTide) == sizeof(CAbilityBase) && __is_trivially_copyable(NagaSirenRipTide), "NagaSirenRipTide must stay a CAbilityBase-sized trivially copyable wrapper");
 class NagaSirenSongOfTheSiren : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenSongOfTheSiren;
@@ -213,6 +220,7 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenSongOfTheSiren) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NagaSirenSongOfTheSiren), "NagaSirenSongOfTheSiren must stay a CNoTargetAbility-sized trivially copyable wrapper");
 class NagaSirenSongOfTheSirenCancel : public CNoTargetAbility {
 public:
     static constexpr AbilityId kId = AbilityId::NagaSirenSongOfTheSirenCancel;
@@ -233,5 +241,6 @@ public:
     float LifestealPct(int32_t = -1) const noexcept { return 0.0f; }
     int32_t TargetCount(int32_t = -1) const noexcept { return 0; }
 };
+static_assert(sizeof(NagaSirenSongOfTheSirenCancel) == sizeof(CNoTargetAbility) && __is_trivially_copyable(NagaSirenSongOfTheSirenCancel), "NagaSirenSongOfTheSirenCancel must stay a CNoTargetAbility-sized trivially copyable wrapper");
 
 } // namespace dota::abilities
