@@ -45,6 +45,8 @@ env:
   SCCACHE_CACHE_SIZE: 6G
   JUST_VERSION: 1.58.0
   PYTHON_VERSION: '3.12'
+  # cl.exe major.minor, с которого доступен /std:c++23preview (тулсет 14.51).
+  MSVC_CXX23_MIN: '19.51'
 
 jobs:
   changes:
@@ -109,6 +111,28 @@ jobs:
           name: coverage-${{ github.run_id }}-${{ github.sha }}
           path: build/coverage.json
           retention-days: 14
+
+  # Неблокирующий пробный контур C++23 (docs/sdk_next_steps.md §9.4 п.5, §9.5 п.3).
+  # /std:c++23preview нужен MSVC Build Tools 14.51+ (VS 2026); windows-2022 несёт
+  # более старый тулчейн. Падение здесь не краснит PR (continue-on-error). Перенос
+  # в блокирующий контур — после двух зелёных недель, отдельным PR.
+  cxx23-probe:
+    name: c++23 preview probe (non-blocking)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-2025-vs2026
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      # Печатает версию cl.exe, требует >= 14.51 (19.51), собирает пробные TU в
+      # DLL- и COFF-флагах и проверяет .obj на CRT/EH-символы.
+      - name: C++23 probe (DLL + CRT-free COFF)
+        run: python tools/cxx23_probe.py --min-msvc ${{ env.MSVC_CXX23_MIN }}
 
   build-test:
     name: build + tests (windows, msvc)
