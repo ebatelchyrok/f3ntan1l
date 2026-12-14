@@ -177,7 +177,43 @@ public:
   constexpr size_t size() const noexcept { return n_; }
 };
 
+// Enumerate: (index, element&) pairs over a span, for `for (auto [i, x] : Enumerate(s))`.
+template <typename T> class EnumerateView {
+  std::span<T> s_;
+
+public:
+  struct Item {
+    size_t index;
+    T &value;
+  };
+  class Iterator {
+    std::span<T> s_{};
+    size_t i_ = 0;
+
+  public:
+    constexpr Iterator() noexcept = default;
+    constexpr Iterator(std::span<T> s, size_t i) noexcept : s_(s), i_(i) {}
+    constexpr Item operator*() const noexcept { return {i_, s_[i_]}; }
+    constexpr Iterator &operator++() noexcept {
+      ++i_;
+      return *this;
+    }
+    constexpr bool operator==(const Iterator &o) const noexcept {
+      return i_ == o.i_;
+    }
+  };
+  constexpr explicit EnumerateView(std::span<T> s) noexcept : s_(s) {}
+  constexpr Iterator begin() const noexcept { return Iterator(s_, 0); }
+  constexpr Iterator end() const noexcept { return Iterator(s_, s_.size()); }
+  constexpr size_t size() const noexcept { return s_.size(); }
+};
+
 // ---- factories ----
+
+template <typename T>
+constexpr EnumerateView<T> Enumerate(std::span<T> s) noexcept {
+  return EnumerateView<T>(s);
+}
 
 template <typename T, typename P>
 constexpr FilterView<T, P> Filter(std::span<T> s, P pred) noexcept(
