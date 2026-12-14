@@ -85,7 +85,7 @@ inline std::span<const ItemId> LinkensPoppers() noexcept {
 }
 
 // Static cast range of an item spec row. Scalar verb so callers never have to
-// dereference ItemSpec (whose definition stays in game_database.gen.hpp).
+// dereference ItemSpec (whose definition stays in game_database_spec.gen.hpp).
 inline float ItemCastRange(ItemId item) noexcept {
   if (detail::g_Api && detail::g_Api->Data_ItemCastRange) {
     return detail::g_Api->Data_ItemCastRange(item);

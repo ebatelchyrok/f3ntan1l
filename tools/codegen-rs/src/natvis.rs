@@ -184,9 +184,7 @@ pub(crate) fn check_well_formed(xml: &str) -> Result<(), String> {
         }
         // Scan to the closing '>' outside quotes. A second '<' before
         // it means a raw '<' inside the tag (e.g. an unescaped entity
-        // in an attribute value): ill-formed XML, reject it here. A raw
-        // '<' inside an attribute value must be `&lt;`: the emitter
-        // escapes every one, so this only fires on broken input.
+        // in an attribute value): ill-formed XML, reject it here.
         let mut quote: Option<u8> = None;
         let mut k = j;
         while k < bytes.len() {

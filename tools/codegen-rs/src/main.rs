@@ -1705,7 +1705,7 @@ fn emit_game_database(
     };
     write_text_file(&spec_out, &spec_text)?;
     // SAM-136: the heroes-domain shard travels next to the tables header so
-    // thin hero TUs (kSpec + per-hero lookups) parse ~40 KB, not 0.9 MB.
+    // thin hero TUs (kSpec + per-hero lookups) parse ~93 KB, not 0.9 MB.
     let hero_out = if out.ends_with("game_database.gen.hpp") {
         out.replace("game_database.gen.hpp", "game_database_heroes.gen.hpp")
     } else {

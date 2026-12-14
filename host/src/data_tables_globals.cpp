@@ -12,8 +12,16 @@
 #include "dota/generated/globals.gen.hpp"
 
 #include <cstddef>
+#include <type_traits>
 
 namespace host_impl {
+
+// Drift guard: bridge_def.hpp only carries the opaque GlobalSpec/GlobalKind
+// declarations, so a generator change of the kind's underlying type must
+// fail here, not silently ODR (mirrors the ID guards in data_tables_db.cpp).
+static_assert(std::is_same_v<std::underlying_type_t<dota::globals::GlobalKind>,
+                             std::uint8_t>,
+              "SAM-136: GlobalKind underlying type drifted");
 
 const dota::globals::GlobalSpec *Data_FindGlobalSpec(uint32_t name_hash) {
   return dota::globals::FindGlobal(name_hash);

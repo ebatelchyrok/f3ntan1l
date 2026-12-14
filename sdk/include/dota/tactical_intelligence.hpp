@@ -610,7 +610,9 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
     return dota::host_data::TetherBreakRange(tether_buff);
 }
 
-constexpr bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
+// NOTE: runtime, not constexpr: the ranges above come from host verbs, so no
+// constant expression can evaluate this (SAM-136 data-in-host).
+inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
     Distance break_r = TetherBreakRange(tether_buff);
     Distance push = ItemPushDistance(save_item);
     if (break_r.units <= 0.0f || push.units <= 0.0f) return false;
@@ -629,7 +631,8 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
            S::DisplacementPerp | S::DisplacementFar | S::DisplacementBlink;
 }
 
-constexpr bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
+// NOTE: runtime, not constexpr: both masks come from host verbs (SAM-136).
+inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
     return (ItemSaveKinds(save_item) & ThreatCounterMask(threat_buff)) != Enum::SaveKind::None;
 }
 

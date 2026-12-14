@@ -37,3 +37,9 @@ vc140.pdb
 # SAM-129 test persist blobs (Storage_* fallback root); 2B95B66C.bin is tracked
 /dota2/fenv/7937F0BD.bin
 /dota2/fenv/FFB96211.bin
+
+# Sandbox/agent-local placeholder files (empty mounts, never committed)
+/.claude
+/.envrc
+/.gemini
+/.mcp.json
