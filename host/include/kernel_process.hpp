@@ -182,14 +182,89 @@ inline const char *LoadErrorCodeText(LoadError e) noexcept {
   return "E1???";
 }
 
-// Short fix-oriented text. Implemented in kernel_process.cpp (needs no OS);
+// Short fix-oriented text. Header-only (no OS dependency, no host link):
 // the loader prefixes audit failures with [E1xxx] so `f3n explain` (K-16,
-// wave 2) can resolve them without parsing prose.
-const char *LoadErrorText(LoadError e) noexcept;
+// wave 2) can resolve them without parsing prose. The single-TU headless
+// tests use these without linking the host library.
+inline const char *LoadErrorText(LoadError e) noexcept {
+  switch (e) {
+  case LoadError::Ok:
+    return "ok";
+  case LoadError::FileTruncated:
+    return "object truncated or unreadable (E1001): rebuild the plugin .obj";
+  case LoadError::BadMachine:
+    return "unsupported machine, need AMD64 COFF (E1002): check the compiler target";
+  case LoadError::WritableExecutable:
+    return "section asks W+X (E1003): rebuild without writable-executable sections";
+  case LoadError::TlsSection:
+    return "TLS section rejected (E1004): COFF modules must not carry TLS";
+  case LoadError::XcuPayload:
+    return "non-zero .CRT$XCU payload (E1005): dynamic initializers never run, "
+           "move init into OnLoad";
+  case LoadError::BannedExternal:
+    return "banned external (E1006): exception/unwind/CRT-throw machinery is "
+           "forbidden, build CRT-free (/Zl /GS- /EHs-c- /GR-)";
+  case LoadError::DeniedExternal:
+    return "external not on the safe list (E1007): import only via the X-table";
+  case LoadError::BadReloc:
+    return "unsupported relocation type (E1008): only ABSOLUTE/ADDR64/ADDR32NB/REL32*";
+  case LoadError::UnresolvedReloc:
+    return "unresolved relocation (E1009): external failed the audit";
+  case LoadError::MissingEntry:
+    return "DotaPluginEntry missing (E1010): the object defines no plugin entry";
+  case LoadError::OverflowRelocs:
+    return "extended relocation counts unsupported (E1011)";
+  case LoadError::FileIo:
+    return "cannot read the object file (E1012): missing file or size outside caps";
+  case LoadError::ImageTooBig:
+    return "image exceeds the hostile-object cap (E1013)";
+  case LoadError::EntryFailed:
+    return "DotaPluginEntry failed (E1014): returned false, version mismatch, or crashed";
+  case LoadError::OnLoadFailed:
+    return "plugin OnLoad failed (E1015): see the debug channel for details";
+  case LoadError::AbiMismatch:
+    return "plugin ABI version/pin mismatch (E1016): rebuild against this host";
+  case LoadError::QuotaExhausted:
+    return "plugin instance allocation failed (E1017): module quota exhausted";
+  case LoadError::ProtectFailed:
+    return "cannot protect the mapped image (E1018): VirtualProtect/heap failure";
+  }
+  return "unknown load error";
+}
 
 // Maps a CoffLoader::AuditCode numeric value (host_core.hpp) to LoadError.
 // Unknown codes map to FileTruncated (fail closed, never Ok).
-LoadError LoadErrorFromAudit(int audit_code) noexcept;
+inline LoadError LoadErrorFromAudit(int audit_code) noexcept {
+  // Numeric mirror of CoffLoader::AuditCode (host_core.hpp).
+  switch (audit_code) {
+  case 0:
+    return LoadError::Ok;
+  case 1:
+    return LoadError::FileTruncated;
+  case 2:
+    return LoadError::BadMachine;
+  case 3:
+    return LoadError::TlsSection;
+  case 4:
+    return LoadError::XcuPayload;
+  case 5:
+    return LoadError::BannedExternal;
+  case 6:
+    return LoadError::DeniedExternal;
+  case 7:
+    return LoadError::BadReloc;
+  case 8:
+    return LoadError::UnresolvedReloc;
+  case 9:
+    return LoadError::MissingEntry;
+  case 10:
+    return LoadError::OverflowRelocs;
+  case 11:
+    return LoadError::WritableExecutable;
+  default:
+    return LoadError::FileTruncated;
+  }
+}
 
 // --- Kernel objects and handles (K-06) ---
 //

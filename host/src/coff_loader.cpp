@@ -1835,7 +1835,7 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
   // sweep on unload releases the memory, CloseOwner drops the bookkeeping.
   KernelObjects().Create(KernelObjectType::Heap, env.module_id,
                          env.module_id,
-                         KernelObjectName(env, KernelObjectType::Heap,
+                         KernelObjectName(&env, KernelObjectType::Heap,
                                           env.module_id)
                              .c_str());
   out.callbacks = cb;
