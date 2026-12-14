@@ -410,6 +410,14 @@ verify:
     exit $LASTEXITCODE
 
 
+# C++23 preview: пробные TU (docs/sdk_next_steps.md §9) в DLL- и COFF-флагах + аудит .obj.
+# Нужен cl.exe MSVC 14.51+ в PATH (vcvars64). Не входит в verify: см. job cxx23-probe в CI.
+# just cxx23-probe
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+cxx23-probe:
+    python tools/cxx23_probe.py
+    exit $LASTEXITCODE
+
 # Удалить артефакты Buck и кэш Python.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 clean:
