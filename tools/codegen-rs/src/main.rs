@@ -1435,6 +1435,14 @@ fn emit_schema(
     let enums_out = schema::render_schema_enums(banner, &modules);
     for (rel, content) in &enums_out.files {
         write_text_file(&format!("{out_dir}/{rel}"), content)?;
+        if let Some(module) = rel
+            .strip_prefix("schema_enums_")
+            .and_then(|r| r.strip_suffix(".gen.hpp"))
+        {
+            if let Some(names) = schema::render_enum_names(banner, module, content) {
+                write_text_file(&format!("{out_dir}/names/{module}.gen.hpp"), &names)?;
+            }
+        }
     }
     let fields_out = schema::render_schema_fields(
         banner,

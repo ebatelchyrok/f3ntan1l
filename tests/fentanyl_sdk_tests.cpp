@@ -67,6 +67,7 @@
 #include "../host/src/pool_governor.hpp"
 // SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/cpu_topology.hpp"
+#include "dota/generated/names/vphysics2.gen.hpp" // Name(E): включается по требованию
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
 // Dependent alias: a requires-expression outside a template is ill-formed
@@ -2996,6 +2997,8 @@ bool RunSuite80(const HostBindings &host, const dota::detail::CoreApiTable *api,
 // ==================== SUITE 5: Rust & Zig Ergonomics ====================
 
 // P0-15: Vec owns its inline buffer, a temporary's iterators must not escape.
+static_assert(dota::schema_enum::vphysics2::Name(dota::schema_enum::vphysics2::JointAxis_t::JOINT_AXIS_Y) == "JOINT_AXIS_Y",
+              "Name(E) returns the enumerator spelling");
 static_assert(!std::ranges::borrowed_range<fn::Vec<int32_t>>,
               "fn::Vec must not be a borrowed_range");
 // P0-12: no silent E{} for domain errors: empty Option maps to dedicated enumerators.
