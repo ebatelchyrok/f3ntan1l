@@ -119,6 +119,9 @@ struct HostBindings {
                               float value) = nullptr;
   void (*MockSetSchemaField)(uint64_t target_raw, uint32_t field_hash,
                              const void *bytes, size_t size) = nullptr;
+  void (*MockDefineSchemaFieldMeta)(uint64_t target_raw, uint32_t field_hash,
+                                       const char *name,
+                                       const char *type) = nullptr;
   uint64_t (*MockAddBuff)(uint64_t parent_raw, const char *buff_name,
                           float duration, float die_time, int32_t stacks,
                           bool is_debuff, uint64_t caster_raw,
@@ -340,6 +343,8 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.MockSetSpecialValue) &&
          BindProc(h.module, "FentanylMockSetSchemaField",
                   h.MockSetSchemaField) &&
+                  BindProc(h.module, "FentanylMockDefineSchemaFieldMeta",
+                                    h.MockDefineSchemaFieldMeta) &&
          BindProc(h.module, "FentanylMockAddBuff", h.MockAddBuff) &&
          BindProc(h.module, "FentanylMockAddTree", h.MockAddTree) &&
          BindProc(h.module, "FentanylMockAddRune", h.MockAddRune) &&
@@ -19671,6 +19676,153 @@ bool RunSuiteSam118(const HostBindings &host,
   return true;
 }
 
+// SAM-127 round 2: Fentanyl_SDK_Test_Inspector_* — MockWorld schema-set
+// enumeration with names/types/values + plugin Config bridge read/write.
+struct InspectorTestConfig {
+  bool enabled = true;
+  int32_t period = 2;
+  float radius = 1200.0f;
+};
+
+bool RunSuite127Sam127(const HostBindings &host,
+                       const dota::detail::CoreApiTable *api) {
+  bool ok = true;
+  auto fail = [&](const char *what, const char *detail) {
+    std::printf("[Fentanyl_SDK_Test_Inspector] FAIL %s %s\n", what, detail);
+    ok = false;
+  };
+  host.MockReset();
+  dota::HeroInfo hi{};
+  hi.kind = dota::EntityKind::Hero;
+  hi.team = dota::Enum::TeamNum::Radiant;
+  hi.is_alive = true;
+  const uint64_t hero_raw = host.MockSpawnUnit(
+      &hi, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", true);
+  if (hero_raw == 0) {
+    fail("spawn", "null hero");
+    return false;
+  }
+  const dota::Handle hero{hero_raw};
+  const int32_t hp = 850, level = 6;
+  const float mana = 600.0f;
+  host.MockSetSchemaField(hero_raw, dota::Hash("m_iHealth"), &hp, sizeof(hp));
+  host.MockSetSchemaField(hero_raw, dota::Hash("m_flMana"), &mana, sizeof(mana));
+  host.MockSetSchemaField(hero_raw, dota::Hash("m_iLevel"), &level,
+                          sizeof(level));
+  host.MockDefineSchemaFieldMeta(hero_raw, dota::Hash("m_iHealth"), "m_iHealth",
+                                 "int32");
+  host.MockDefineSchemaFieldMeta(hero_raw, dota::Hash("m_flMana"), "m_flMana",
+                                 "float");
+  host.MockDefineSchemaFieldMeta(hero_raw, dota::Hash("m_iLevel"), "m_iLevel",
+                                 "int32");
+  struct Expect {
+    const char *name;
+    const char *type;
+    const void *bytes;
+    size_t size;
+  };
+  const Expect exp[] = {{"m_iHealth", "int32", &hp, sizeof(hp)},
+                        {"m_flMana", "float", &mana, sizeof(mana)},
+                        {"m_iLevel", "int32", &level, sizeof(level)}};
+  if (api->Inspector_GetEntityFieldCount(hero) != 3)
+    fail("schema-set-count", "");
+  bool seen[3] = {};
+  for (size_t i = 0; i < 3; ++i) {
+    dota::InspectorFieldInfo fi{};
+    if (!api->Inspector_GetEntityFieldAt(hero, i, &fi)) {
+      fail("field-at", "");
+      continue;
+    }
+    bool matched = false;
+    for (int e = 0; e < 3; ++e) {
+      if (std::strcmp(fi.name, exp[e].name) == 0) {
+        matched = true;
+        seen[e] = true;
+        if (std::strcmp(fi.type, exp[e].type) != 0)
+          fail("field-type", fi.name);
+        if (!fi.has_value || fi.value_size != exp[e].size ||
+            std::memcmp(fi.value, exp[e].bytes, exp[e].size) != 0)
+          fail("field-value", fi.name);
+      }
+    }
+    if (!matched)
+      fail("field-name", fi.name);
+  }
+  for (int e = 0; e < 3; ++e)
+    if (!seen[e])
+      fail("field-missing", exp[e].name);
+  dota::InspectorClassInfo eci{};
+  if (!api->Inspector_GetEntityClass(hero, &eci))
+    fail("entity-class", "");
+  else {
+    if (std::strcmp(eci.class_name, "C_DOTA_BaseNPC_Hero") != 0)
+      fail("class-name", eci.class_name);
+    if (eci.field_count != 3)
+      fail("class-field-count", "");
+  }
+  dota::ActionInfo ai{};
+  const uint64_t ab_raw =
+      host.MockAddAction(hero_raw, &ai, "lina_laguna_blade", 0, 0);
+  host.MockSetSpecialValue(ab_raw, dota::Hash("damage"), 450.0f);
+  host.MockSetSpecialValue(ab_raw, dota::Hash("radius"), 300.0f);
+  if (api->Data_EvalAbilitySpecial(dota::Handle{ab_raw}, dota::Hash("damage"),
+                                   1) != 450.0f)
+    fail("special-damage", "");
+  if (api->Data_EvalAbilitySpecial(dota::Handle{ab_raw}, dota::Hash("radius"),
+                                   1) != 300.0f)
+    fail("special-radius", "");
+  InspectorTestConfig cfg{};
+  api->Inspector_RegisterPlugin("test_inspector_plugin", &cfg);
+  const dota::Hash32 ph = dota::Hash("test_inspector_plugin");
+  dota::InspectorFieldDesc fd{};
+  auto reg1 = [&](const char *n, dota::InspectorFieldKind k, uint8_t sz,
+                  uint32_t off) {
+    std::memset(&fd, 0, sizeof(fd));
+    std::strncpy(fd.name, n, sizeof(fd.name) - 1);
+    fd.kind = k;
+    fd.size = sz;
+    fd.offset = off;
+    api->Inspector_RegisterPluginField(ph, &fd);
+  };
+  reg1("enabled", dota::InspectorFieldKind::Bool, 1,
+       (uint32_t)offsetof(InspectorTestConfig, enabled));
+  reg1("period", dota::InspectorFieldKind::Int, 4,
+       (uint32_t)offsetof(InspectorTestConfig, period));
+  reg1("radius", dota::InspectorFieldKind::Float, 4,
+       (uint32_t)offsetof(InspectorTestConfig, radius));
+  if (api->Inspector_GetPluginCount() == 0)
+    fail("plugin-count", "");
+  bool found = false;
+  for (size_t i = 0; i < api->Inspector_GetPluginCount(); ++i) {
+    dota::InspectorPluginInfo pi{};
+    if (api->Inspector_GetPluginAt(i, &pi) &&
+        std::strcmp(pi.name, "test_inspector_plugin") == 0) {
+      found = true;
+      if (pi.field_count != 3)
+        fail("plugin-field-count", "");
+      if (pi.hash != ph)
+        fail("plugin-hash", "");
+    }
+  }
+  if (!found)
+    fail("plugin-found", "");
+  int32_t pv = 0;
+  if (!api->Inspector_ReadPluginField(ph, dota::Hash("period"), &pv, 4) ||
+      pv != 2)
+    fail("bridge-read", "");
+  const int32_t w = 7;
+  if (!api->Inspector_WritePluginField(ph, dota::Hash("period"), &w, 4) ||
+      cfg.period != 7)
+    fail("bridge-write", "");
+  host.Tick(2, 1.0f / 30.0f);
+  if (cfg.period != 7)
+    fail("bridge-tick", "");
+  api->Inspector_UnregisterPlugin(ph);
+  if (ok)
+    std::printf("[Fentanyl_SDK_Test_Inspector] PASS\n");
+  return ok;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -19812,6 +19964,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam118(host, api);
   ok = ok && RunSuite134Sam134(host, api);
   ok = ok && RunSuite120Sam120();
+  ok = ok && RunSuite127Sam127(host, api);
 
   host.ShutdownHost();
   FreeLibrary(host.module);
