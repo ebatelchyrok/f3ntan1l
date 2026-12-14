@@ -29,7 +29,7 @@
    `Fault{kind, addr, code}`: `Access`, `Guard`, `Misaligned`, `Illegal`, `Arith`, `Other` (SEH), `BadArgs`, `NotFound`,
    `Ambiguous` (сигнатура нашлась больше одного раза), `Denied` (нет `kCapRaw`), `HookFailed`.
 3. **Capability `kCapRaw`** (`dota/coff_caps.hpp`) действует, только если выполнены оба условия:
-   - хост выдал бит. Политика `kCapDefault`: dev и локальные сборки — выдаёт, релизные (`FENTANYL_RELEASE_BUILD`) — нет.
+   - хост выдал бит. Политика `kCapDefault`: dev и локальные сборки — выдаёт, релизные (`FENTANYL_RELEASE_BUILD`) — нет. Макрос выставляет `buck2 build -c fentanyl.release=true` (`bzl/dota_rules.bzl`); CI собирает так шаг «Package dist».
      `kCapAll` бит не содержит: старые вызовы `LoadPluginEx(path, kCapAll, ..)` сырых вербов молча не получают;
      `kCapAllRaw` включает его явно (локальная разработка, плагины, подписанные владельцем);
    - плагин объявил потребность в манифесте — одна строка в `.cpp`:
