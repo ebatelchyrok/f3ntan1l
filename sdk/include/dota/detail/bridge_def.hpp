@@ -28,6 +28,7 @@ struct HeroFacetSpec;
 } // namespace db
 namespace globals {
 struct GlobalSpec;
+enum class GlobalKind : std::uint8_t;
 } // namespace globals
 } // namespace dota
 

@@ -28,6 +28,9 @@ static_assert(std::is_same_v<std::underlying_type_t<dota::AbilityId>,
 static_assert(std::is_same_v<std::underlying_type_t<dota::ItemId>,
                              std::uint32_t>,
               "SAM-136: ItemId underlying type drifted");
+static_assert(std::is_same_v<std::underlying_type_t<dota::BuffId>,
+                             std::uint32_t>,
+              "SAM-136: BuffId underlying type drifted");
 
 const dota::db::HeroSpec *Data_FindHeroSpec(dota::HeroId hero) {
   return dota::db::FindHero(hero);

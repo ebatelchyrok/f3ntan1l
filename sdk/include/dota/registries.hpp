@@ -12,7 +12,9 @@
 // Zero strings in COFF: every lookup is FNV-1a 32 over the engine spelling.
 // No new ABI: globals go through the existing Data_*Spec bridge verbs
 // (Direct builds fall back to the local constexpr tables); the remaining
-// facades are pure constexpr table queries. Dual-backend safe:
+// facades (entity classes, players/teams, script ids) are pure constexpr
+// table queries, while globals are runtime host reads (see NOTE below).
+// Dual-backend safe:
 // noexcept only, no STL allocs, no exceptions.
 
 #include "dota/data_host.hpp"
@@ -23,7 +25,8 @@
 
 // SAM-136: the globals table lives in the host image (host/src/
 // data_tables_globals.cpp) and is read through dota/host_data.hpp verbs.
-// Only opaque declarations stay here; the complete row types come from
+// Opaque declarations live in dota/detail/bridge_def.hpp (out of the
+// api-docs scan); the complete row types come from
 // dota/generated/globals.gen.hpp (pulled by dota/omni.hpp for full builds).
 namespace dota::globals { struct GlobalSpec; enum class GlobalKind : std::uint8_t; }
 
@@ -34,6 +37,9 @@ namespace dota::registries {
 // and the declaring class size when the schema census states one.
 // Useful for diagnostics, patch-drift checks and host-side tooling;
 // plugins never dereference these (no address is stored).
+// NOTE: runtime, not constexpr: globals live in the host image and are read
+// through the Data_* verbs (SAM-136 data-in-host), so no constant expression
+// can call these (same trade-off as defense::* in tactical_intelligence.hpp).
 
 using GlobalKind = globals::GlobalKind;
 using GlobalSpec = globals::GlobalSpec;

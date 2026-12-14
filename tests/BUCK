@@ -6801,6 +6801,26 @@ cxx_library(
 )
 
 cxx_library(
+    name = "gen_self_heroes_talents_direct",
+    srcs = ["gen_self/heroes/talents.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_heroes_talents_coff",
+    srcs = ["gen_self/heroes/talents.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
     name = "gen_self_heroes_templar_assassin_direct",
     srcs = ["gen_self/heroes/templar_assassin.cpp"],
     preferred_linkage = "static",
@@ -7481,6 +7501,26 @@ cxx_library(
 )
 
 cxx_library(
+    name = "gen_self_names_direct",
+    srcs = ["gen_self/names.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_names_coff",
+    srcs = ["gen_self/names.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
     name = "gen_self_omni_enums_direct",
     srcs = ["gen_self/omni_enums.cpp"],
     preferred_linkage = "static",
@@ -8113,6 +8153,28 @@ cxx_library(
 cxx_library(
     name = "gen_self_units_buildings_coff",
     srcs = ["gen_self/units_buildings.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+# SAM-136: blob-hash drift guard for the CurrentOrder() literal in
+# dota/entities.hpp, compiled on the thin path (heroes/lion.hpp).
+cxx_library(
+    name = "gen_self_thin_blob_hash_direct",
+    srcs = ["gen_self/thin_blob_hash.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_thin_blob_hash_coff",
+    srcs = ["gen_self/thin_blob_hash.cpp"],
     preferred_linkage = "static",
     compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,

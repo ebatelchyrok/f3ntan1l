@@ -7,7 +7,7 @@
 #include "dota/generated/domain_ids.gen.hpp"
 // SAM-136: hero-domain tables only (FindHero/TalentsFor/FacetsFor/FindFacet
 // for the per-hero constexpr API); item/ability/threat tables live in the
-// host image and are read through dota/host_data.hpp verbs.
+// host image and are read through dota/data_host.hpp verbs.
 #include "dota/generated/game_database_heroes.gen.hpp"
 #include "dota/generated/schema_arrays.gen.hpp"
 // SAM-136: only the schema modules this header instantiates (shared: most
@@ -166,7 +166,7 @@ public:
   // Low-level: returns mod_ set at construction; scope for low::GetField/SetField.
   // Cost: O(1), no allocation.
   // Thread: any; reads immutable handle state.
-constexpr Hash32 ModuleScope() const noexcept { return mod_; }
+  constexpr Hash32 ModuleScope() const noexcept { return mod_; }
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
@@ -2452,8 +2452,11 @@ public:
   // нет; чтение — прямым detail::-вызовом, не методом доменного типа.
   QueuedOrder CurrentOrder() const noexcept {
     // SAM-136: hash of schema::blob::m_CurrentQueuedOrder (see
-    // dota/generated/schema_fields.gen.hpp) as a literal so bridge TUs skip
-    // the blob registry; server-only graceful zeroed overlay when absent.
+    // dota/generated/schema_blob_hashes.gen.hpp) as a literal so bridge TUs
+    // skip the blob registry; bound by the static_assert in
+    // tests/gen_self/thin_blob_hash.cpp (thin path, fails the build if a
+    // regen renames the field) and duplicated in dota/omni.hpp.
+    // Server-only graceful zeroed overlay when absent.
     return detail::ReadSchemaFieldByHash<QueuedOrder>(
         h_, mod_, 0xD6EBD48Du, QueuedOrder{});
   }
