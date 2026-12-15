@@ -296,9 +296,22 @@ def self_test() -> int:
     b_moved = [("A", "H", "Game", "None", "Normal")]
     b_appended = b0_rows + [("B", "G", "Game", "None", "Normal")]
     b_minor = {"G": (30, 1)}
+    cur_ver = _parse_version(AUTO.read_text(encoding="utf-8")) or 0x001E0000
     check(check_descriptor_bump(b0_rows, b0_groups, 0x1E0000,
                                 b0_rows, b0_groups, 0x1E0000) is None,
           "bump-same-ok")
+    # Real-drift case (not synthetic tuples): flip one real descriptor
+    # in-memory; the gate must flag it without a version change.
+    drifted = [r for r in rows]
+    oi = next(i for i, r in enumerate(drifted) if r[0] == "Order_Submit")
+    drifted[oi] = (drifted[oi][0], drifted[oi][1], "Raw", "kCapRaw",
+                   drifted[oi][4])
+    check(check_descriptor_bump(drifted, groups, cur_ver,
+                                rows, groups, cur_ver) is not None,
+          "bump-real-drift-without-bump")
+    check(check_descriptor_bump(drifted, groups, cur_ver + 0x10000,
+                                rows, groups, cur_ver) is None,
+          "bump-real-drift-with-bump-ok")
     for what, br, bg in (("bump-level", b_level, b0_groups),
                          ("bump-cost", b_cost, b0_groups),
                          ("bump-group", b_moved, {**b0_groups, "H": (30, 0)}),

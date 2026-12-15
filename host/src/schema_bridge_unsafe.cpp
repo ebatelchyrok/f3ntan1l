@@ -68,7 +68,9 @@ uint64_t Detour_Install(uint64_t target, void *destination,
 }
 
 bool Detour_Remove(uint64_t id) {
-  NoteWorkerThreadMutation("Detour_Remove", dota::abi::ApiVerbLevel::Raw);
+  // Teardown runs on the unloading thread (not necessarily game), so it must
+  // not trip the worker-thread anomaly; the import cap gate still applies.
+  NoteWorkerThreadMutation("Detour_Remove", dota::abi::ApiVerbLevel::Any);
   return host::unsafe_ops::RemoveHook(id);
 }
 
@@ -86,7 +88,9 @@ uint64_t VmtHook_Install(uint64_t object, uint32_t slot, void *destination,
 }
 
 bool VmtHook_Remove(uint64_t id) {
-  NoteWorkerThreadMutation("VmtHook_Remove", dota::abi::ApiVerbLevel::Raw);
+  // Teardown runs on the unloading thread (not necessarily game), so it must
+  // not trip the worker-thread anomaly; the import cap gate still applies.
+  NoteWorkerThreadMutation("VmtHook_Remove", dota::abi::ApiVerbLevel::Any);
   return host::unsafe_ops::RemoveHook(id);
 }
 
