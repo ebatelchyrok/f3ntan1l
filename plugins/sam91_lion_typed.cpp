@@ -15,10 +15,10 @@ using namespace dota::literals;
 class Sam91LionTyped {
 public:
   void OnUpdate() {
-    CHero me = World::LocalHero();
+    CHero me = World::Me();
     if (!me || !me.IsAlive())
       return;
-    if (auto lion = me.As<heroes::Lion>()) {
+    if (auto lion = World::Me<heroes::Lion>()) {
       // Эталон K6: типизированный класс героя и спешлы без строк и ID.
       abilities::LionFingerOfDeath finger = lion->FingerOfDeath();
       if (!finger)
