@@ -908,10 +908,10 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 72024
-    $t1max = 180054
-    $allmax = 764284
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags')
+    $t0max = 72590
+    $t1max = 182596
+    $allmax = 765710
+    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
@@ -919,7 +919,7 @@ fn-budget-check:
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
     foreach ($h in $t2) { $tier[$h] = 2 }
-    $tier['crt'] = -1; $tier['mem'] = -1
+    $tier['crt'] = -1; $tier['mem'] = -1; $tier['mem_class_id'] = -1
     $s0 = 0; $s1 = 0
     foreach ($h in $t0lean) { $s0 += (Get-Item "sdk/include/fn/$h.hpp").Length }
     $deps = @{}

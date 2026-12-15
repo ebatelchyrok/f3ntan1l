@@ -1099,11 +1099,11 @@ void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
       owner->quota_used.fetch_sub(charged, std::memory_order_relaxed);
   }
 #ifndef NDEBUG
-  // SAM-174 round 2 (F-23): the freed heap range traps the next reader in
-  // debug; release frees without the wipe. Sized legacy frees without a
-  // ledger record wipe the caller-provided size.
-  if (charged > 0)
-    std::memset(ptr, 0xDD, charged);
+  // SAM-174 round 1 (review, F-23): wipe only ledger-owned ranges. A second
+  // free of the same pointer misses the ledger — memsetting the
+  // caller-supplied size there would scribble a dead or already-reused chunk.
+  if (found && rec.size > 0)
+    std::memset(ptr, 0xDD, rec.size);
 #endif
   _aligned_free(ptr);
 }
@@ -1168,8 +1168,8 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
       dead.push_back({grec.base, reinterpret_cast<void *>(key),
                       grec.user_bytes, true});
       leaked.push_back({reinterpret_cast<void *>(key), grec.user_bytes,
-                        static_cast<uint8_t>(dota::MemClass::Plugin), 0, 0,
-                        true});
+                        static_cast<uint8_t>(dota::MemClass::Plugin),
+                        grec.file_hash, grec.line, true});
       // SAM-174 round 2: guarded bytes live in the per-module ledger too
       // (AddClassUsage on alloc), so the sweep drains both sides here.
       g_Ind.RemoveClassUsage(
@@ -1181,13 +1181,25 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
         g_Ind.guarded_allocs.erase(reinterpret_cast<uintptr_t>(li.ptr));
     }
     // SAM-118: drop the module's arena footprint records (its quota_used is
-    // zeroed below; live arena bytes stay in the global aggregate until the
-    // next flip recycles the half — host-held, unattributed).
+    // zeroed below; committed arena bytes stay in the global quota charge
+    // until the next flip recycles the half — host-held, unattributed).
+    // SAM-174 round 1 (review): the swept slot's class split drains from the
+    // matching global arena_half_class_* counters too, otherwise
+    // Mem_ClassStats would keep counting the dead module's Frame/Tick bytes
+    // until the flip while Mem_ModuleClassStats already reads zero.
     for (uint32_t h = 0; h < 2; ++h) {
       auto &uses = g_Ind.arena_half_env[h];
       size_t &n = g_Ind.arena_half_env_n[h];
       for (size_t i = 0; i < n;) {
         if (uses[i].env == env) {
+          for (size_t c = 0; c < host::IndustrialState::kMemClassCount; ++c) {
+            size_t &gb = g_Ind.arena_half_class_bytes[h][c];
+            const size_t sb = uses[i].class_bytes[c];
+            gb = gb >= sb ? gb - sb : 0;
+            size_t &gc = g_Ind.arena_half_class_count[h][c];
+            const size_t sc = uses[i].class_count[c];
+            gc = gc > sc ? gc - sc : 0;
+          }
           uses[i] = uses[n - 1];
           --n;
         } else {

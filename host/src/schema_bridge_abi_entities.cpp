@@ -101,32 +101,45 @@ size_t Mem_LeakCount() {
 bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out) {
   if (out == nullptr)
     return false;
-  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  if (index < host::g_Ind.quota_alloc_sizes.size()) {
-    size_t i = 0;
-    for (const auto &[key, rec] : host::g_Ind.quota_alloc_sizes) {
-      if (i++ != index)
-        continue;
-      out->size_bytes = rec.size;
-      // SAM-174 round 2: the owning module travels with the record, so
-      // leaks of different plugins stay distinguishable through the API.
-      out->owner_module = rec.env != nullptr ? rec.env->module_id : 0;
-      out->mem_class = rec.mem_class;
-      out->file_hash = rec.file_hash;
-      out->line = rec.line;
-      return true;
-    }
-    return false;
+  // SAM-174 round 1 (review): one locked snapshot, sorted by address. The
+  // Count/At pair stays a best-effort enumeration under concurrent
+  // alloc/free, but a single At call can no longer skip or repeat entries:
+  // the order is deterministic for a fixed ledger content.
+  std::vector<std::pair<uintptr_t, host::IndustrialState::QuotaAllocRecord>>
+      heap;
+  std::vector<std::pair<uintptr_t, host::IndustrialState::GuardedAllocRecord>>
+      guarded;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    heap.assign(host::g_Ind.quota_alloc_sizes.begin(),
+                host::g_Ind.quota_alloc_sizes.end());
+    guarded.assign(host::g_Ind.guarded_allocs.begin(),
+                   host::g_Ind.guarded_allocs.end());
   }
-  size_t i = host::g_Ind.quota_alloc_sizes.size();
-  for (const auto &[key, grec] : host::g_Ind.guarded_allocs) {
-    if (i++ != index)
-      continue;
+  const auto by_key = [](const auto &a, const auto &b) {
+    return a.first < b.first;
+  };
+  std::sort(heap.begin(), heap.end(), by_key);
+  std::sort(guarded.begin(), guarded.end(), by_key);
+  if (index < heap.size()) {
+    const auto &rec = heap[index].second;
+    out->size_bytes = rec.size;
+    // SAM-174 round 2: the owning module travels with the record, so
+    // leaks of different plugins stay distinguishable through the API.
+    out->owner_module = rec.env != nullptr ? rec.env->module_id : 0;
+    out->mem_class = rec.mem_class;
+    out->file_hash = rec.file_hash;
+    out->line = rec.line;
+    return true;
+  }
+  const size_t gi = index - heap.size();
+  if (gi < guarded.size()) {
+    const auto &grec = guarded[gi].second;
     out->size_bytes = grec.user_bytes;
     out->owner_module = grec.env != nullptr ? grec.env->module_id : 0;
     out->mem_class = static_cast<uint8_t>(dota::MemClass::Plugin);
-    out->file_hash = 0;
-    out->line = 0;
+    out->file_hash = grec.file_hash;
+    out->line = grec.line;
     return true;
   }
   return false;
@@ -194,12 +207,14 @@ bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
 // sizes fall back to the tagged quota heap, still ledger-tracked, so the
 // paired Mem_FreeGuarded drains them instead of leaking to unload.
 void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
-                             size_t align) {
+                             size_t align, uint32_t file_hash,
+                             uint32_t line) {
   constexpr size_t kPage = 4096;
   constexpr uint8_t kClass = static_cast<uint8_t>(dota::MemClass::Plugin);
   const size_t al = host::NormalizePowerOfTwoAlign(align);
   if (al > kPage || size >= (SIZE_MAX >> 1))
-    return host::QuotaAllocTaggedForEnv(env, size, align, kClass, 0, 0);
+    return host::QuotaAllocTaggedForEnv(env, size, align, kClass, file_hash,
+                                       line);
   const size_t sz = size ? size : 1;
   // Round the user size up to the normalized align; guard is page-aligned
   // and al divides the page, so guard - user_size stays al-aligned: the
@@ -225,6 +240,8 @@ void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
     grec.total_bytes = total;
     grec.user_bytes = user_size;
     grec.env = env;
+    grec.file_hash = file_hash;
+    grec.line = line;
     host::g_Ind.guarded_allocs[reinterpret_cast<uintptr_t>(user)] = grec;
     host::g_Ind.AddClassUsage(env, kClass, user_size);
   }
@@ -234,7 +251,16 @@ void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
 }
 
 void *Mem_AllocGuarded(size_t size, size_t align) {
-  return Mem_AllocGuardedForEnv(host::ResolveCallerCoffEnv(), size, align);
+  return Mem_AllocGuardedForEnv(host::ResolveCallerCoffEnv(), size, align, 0,
+                                0);
+}
+
+// SAM-174 round 1 (review): site-tagged guarded alloc — the dev leak ledger
+// prints the allocation site like the tagged heap path does.
+void *Mem_AllocGuardedAt(size_t size, size_t align, uint32_t file_hash,
+                         uint32_t line) {
+  return Mem_AllocGuardedForEnv(host::ResolveCallerCoffEnv(), size, align,
+                                file_hash, line);
 }
 
 void Mem_FreeGuarded(void *ptr) {

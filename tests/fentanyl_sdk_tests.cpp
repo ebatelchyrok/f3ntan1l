@@ -13,6 +13,7 @@
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
 #include <fn/lru_cache.hpp>
+#include <fn/mem.hpp>
 #include <fn/mem_class.hpp>
 #include <fn/math.hpp>
 #include <fn/rand.hpp>
@@ -11403,6 +11404,47 @@ bool RunSuite174(const HostBindings &host,
   fn::mem::MatchArena::Free(m, 48, 8);
   CHECK(api->Mem_LeakCount() == 0);
 
+  // 2c. Every declared class has an emitter (review round 1): Task/Branch/Ui
+  // heaps tag the ledger, coroutine frames ride the tagged heap as Coroutine.
+  {
+    constexpr uint8_t kTask = static_cast<uint8_t>(dota::MemClass::Task);
+    constexpr uint8_t kBranch = static_cast<uint8_t>(dota::MemClass::Branch);
+    constexpr uint8_t kUi = static_cast<uint8_t>(dota::MemClass::Ui);
+    constexpr uint8_t kCoro =
+        static_cast<uint8_t>(dota::MemClass::Coroutine);
+    void *t = fn::mem::TaskHeap::Alloc(24, 8);
+    CHECK(t != nullptr);
+    size_t tb = 0, tc = 0;
+    CHECK(api->Mem_ClassStats(kTask, &tb, &tc) && tb >= 24 && tc == 1);
+    fn::mem::TaskHeap::Free(t, 24, 8);
+    void *br = fn::mem::BranchHeap::Alloc(24, 8);
+    CHECK(br != nullptr);
+    size_t brb = 0, brc = 0;
+    CHECK(api->Mem_ClassStats(kBranch, &brb, &brc) && brb >= 24 && brc == 1);
+    fn::mem::BranchHeap::Free(br, 24, 8);
+    void *u = fn::mem::UiHeap::Alloc(24, 8);
+    CHECK(u != nullptr);
+    size_t ub = 0, uc = 0;
+    CHECK(api->Mem_ClassStats(kUi, &ub, &uc) && ub >= 24 && uc == 1);
+    fn::mem::UiHeap::Free(u, 24, 8);
+    void *cf = fn::detail::CoroFrameAlloc(64, 16);
+    CHECK(cf != nullptr);
+    size_t cb = 0, cc = 0;
+    CHECK(api->Mem_ClassStats(kCoro, &cb, &cc) && cc == 1);
+    fn::detail::CoroFrameFree(cf, 64, 16);
+    CHECK(api->Mem_ClassStats(kCoro, &cb, &cc) && cb == 0 && cc == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+  }
+
+  // 2d. Strict arena classes (review round 1): out-of-range classes fail,
+  // the untagged legacy path stays reachable only via Arena_Alloc.
+  {
+    CHECK(api->Arena_AllocTagged(16, 8, 0xFF) == nullptr);
+    CHECK(api->Arena_AllocTagged(16, 8, 99) == nullptr);
+    void *a = api->Arena_Alloc(16, 8);
+    CHECK(a != nullptr);
+  }
+
   // 2b. Bump classes ride the per-half ledger: tagged allocs move
   // Frame/Tick ClassStats (not constant zero) and Arena_Reset reclaims the
   // active half. Delta-based: independent of earlier suites' leftovers.
@@ -22213,8 +22255,9 @@ bool RunSuiteSam164(const HostBindings &host,
 
   // 1. Descriptor table: one row per X entry, same order as the pin.
   // Merge SAM-174 + SAM-158 + SAM-164: 572 dev verbs + 10 SAM-174 Memory
-  // tail + Jobs_PoolStats appendix = 583.
-  CHECK(kApiVerbCount == 583u);
+  // tail + Jobs_PoolStats appendix = 583; round-1 review +Mem_AllocGuardedAt
+  // (Appendix Memory) = 584.
+  CHECK(kApiVerbCount == 584u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");

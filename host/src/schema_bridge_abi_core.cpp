@@ -125,15 +125,12 @@ void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
     }
     void *ptr = host::tl_WorkerScratchPtr + aligned;
     host::tl_WorkerOffset = aligned + bytes;
-    // SAM-174 round 3: worker-scratch tagged allocs join the same per-half
-    // class counters read by Mem_ClassStats (scratch dies per job item, so
-    // the flip/reset clear stays in the safe direction).
-    if (mem_class != kArenaUntagged) {
-      std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-      const uint32_t wac = host::g_Ind.arena_active;
-      host::g_Ind.arena_half_class_bytes[wac][mem_class] += bytes;
-      host::g_Ind.arena_half_class_count[wac][mem_class] += 1;
-    }
+    // SAM-174 round 1 (review): worker scratch is per-job transient storage,
+    // not live half bytes — it never joins arena_half_class_*. Counting it
+    // there double-counted every job item (tl_WorkerOffset = 0 resets carry
+    // no per-class split to decrement) and left dead bytes reported as live.
+    // Worker traffic stays unattributed (no env ledger), consistently in
+    // both the global and the per-module reads.
     return ptr;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
@@ -230,6 +227,11 @@ void *Arena_Alloc(size_t bytes, size_t align) {
 }
 
 void *Arena_AllocTagged(size_t bytes, size_t align, uint8_t mem_class) {
+  // SAM-174 round 1 (review): strict classes, symmetric with
+  // QuotaAllocTaggedForEnv/Mem_ClassStats — 0xFF included. The untagged
+  // legacy path is reachable only via Arena_Alloc, never via the verb.
+  if (mem_class >= host::IndustrialState::kMemClassCount)
+    return nullptr;
   return ArenaAllocImpl(bytes, align, mem_class);
 }
 

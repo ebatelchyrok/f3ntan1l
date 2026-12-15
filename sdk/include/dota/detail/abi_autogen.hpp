@@ -66,7 +66,10 @@ namespace dota::detail {
 // Merge SAM-174 + SAM-158 (оба на 0x001E0001): 582 верба HEAD + Jobs_PoolStats
 // appendix из dev = 583, обе добавки append-only (индексы базы стабильны) ->
 // 0x001E'0002; группы Memory 30.1 + Jobs 30.1.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0002u;
+// SAM-174 round-1 (review): +Mem_AllocGuardedAt как Appendix [Group:Memory]
+// (физически последний, индексы базы стабильны) -> 0x001E'0003;
+// группа Memory 30.1 -> 30.2.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0003u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -119,12 +122,14 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // Appendix [Group:Jobs] (тот же порядок, что до merge) → 0x81D59FAB при 573.
 // Merge SAM-174 + SAM-158: 10 вербов [Group:Memory] tail + Jobs_PoolStats
 // appendix (порядок: Memory tail, затем Jobs последним) → 0x35E3D189 при 583.
-inline constexpr uint32_t kPinnedApiPin = 0x35E3D189u;
-inline constexpr uint32_t kPinnedApiCount = 583u;
-static_assert(kApiPin == 0x35E3D189u,
+// SAM-174 round-1 (review): +Mem_AllocGuardedAt как Appendix [Group:Memory]
+// (физически последний) → 0xD2E4181E при 584.
+inline constexpr uint32_t kPinnedApiPin = 0xD2E4181Eu;
+inline constexpr uint32_t kPinnedApiCount = 584u;
+static_assert(kApiPin == 0xD2E4181Eu,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 583u,
+static_assert(kApiCount == 584u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

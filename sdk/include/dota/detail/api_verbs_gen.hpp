@@ -4,7 +4,7 @@
 // sdk/include/dota/detail/bridge_def.hpp (X rows + [Group:]
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
-// file is the descriptor snapshot: 583 verbs,
+// file is the descriptor snapshot: 584 verbs,
 // 12 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
@@ -15,10 +15,10 @@ namespace dota::abi {
 
 // One row per DOTA_SDK_API_TABLE entry, in table order.
 inline constexpr ApiVerbDesc kApiVerbs[] = {
-    {"Mem_Alloc", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_Free", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_Cpy", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_Set", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Mem_Alloc", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_Free", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_Cpy", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_Set", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Engine_IsInGame", "Engine", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Engine_ExecuteCommand", "Engine", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"GameRules_GetGameTime", "Engine", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
@@ -587,17 +587,18 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"VmtHook_Remove", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"Unsafe_LedgerCount", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"Unsafe_LedgerAt", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
-    {"Mem_AllocTagged", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_LeakCount", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_LeakAt", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_ClassStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_ModuleClassStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_AllocGuarded", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Mem_FreeGuarded", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Arena_AllocTagged", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Entity_CacheStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
-    {"Entity_CacheStatsArm", "Memory", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Mem_AllocTagged", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_LeakCount", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_LeakAt", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_ClassStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_ModuleClassStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_AllocGuarded", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Mem_FreeGuarded", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Arena_AllocTagged", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Entity_CacheStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
+    {"Entity_CacheStatsArm", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Jobs_PoolStats", "Jobs", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Mem_AllocGuardedAt", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
 };
 
 inline constexpr std::uint32_t kApiVerbCount =

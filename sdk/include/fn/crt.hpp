@@ -14,6 +14,11 @@ struct CrtApi {
     void*   (*QuotaAlloc)(size_t size, size_t align) = nullptr;
     void    (*QuotaFree)(void* ptr, size_t size, size_t align) noexcept = nullptr;
     void*   (*ScratchAlloc)(size_t size, size_t align) = nullptr;
+    // Tagged heap alloc (class travels to the host ledger for Mem_ClassStats
+    // and the unload leak report). Null on old hosts: callers fall back to
+    // QuotaAlloc above. Appended, never reordered (same rule as the ABI tail).
+    void*   (*QuotaAllocTagged)(size_t size, size_t align, uint8_t mem_class,
+                               uint32_t file_hash, uint32_t line) = nullptr;
 
     double  (*NanoTime)() = nullptr;
     float   (*GameTime)() = nullptr;

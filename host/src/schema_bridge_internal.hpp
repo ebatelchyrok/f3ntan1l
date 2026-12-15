@@ -569,6 +569,10 @@ struct IndustrialState {
     size_t total_bytes = 0;
     size_t user_bytes = 0; // aligned user size (for the 0xDD wipe on free)
     CoffEnvironment *env = nullptr;
+    // SAM-174 round 1 (review): tagged allocation site, like the quota
+    // ledger (untagged Mem_AllocGuarded records 0/0).
+    uint32_t file_hash = 0;
+    uint32_t line = 0;
   };
   std::unordered_map<uintptr_t, GuardedAllocRecord> guarded_allocs;
   // Global heap bytes/live-block counts per dota::MemClass value.
@@ -5226,7 +5230,10 @@ bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count);
 bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
                           size_t *out_bytes, size_t *out_count);
 void *Mem_AllocGuarded(size_t size, size_t align);
-void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size, size_t align);
+void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
+                             size_t align, uint32_t file_hash, uint32_t line);
+void *Mem_AllocGuardedAt(size_t size, size_t align, uint32_t file_hash,
+                         uint32_t line);
 void Mem_FreeGuarded(void *ptr);
 void *Mem_Cpy(void *dst, size_t dst_sz, const void *src, size_t count); // L5727
 void *Mem_Set(void *dst, int val, size_t count);                        // L5734

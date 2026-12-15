@@ -1019,7 +1019,14 @@ enum class GlobalKind : std::uint8_t;
    * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
    * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
    * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
-  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))                         \
+  /* Appendix [Group:Memory] SAM-174 round-1 (review): Mem_AllocGuardedAt —   \
+   * the site-tagged guarded alloc, so the dev leak ledger prints the        \
+   * allocation site like the tagged heap path does. Physically last         \
+   * (append-only: older indices stay valid), group attribution follows      \
+   * the tag — same appendix rule as Jobs_PoolStats above. */                \
+  X(void *, Mem_AllocGuardedAt, (size_t size, size_t align,                   \
+     uint32_t file_hash, uint32_t line))
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1052,7 +1059,7 @@ enum class GlobalKind : std::uint8_t;
 // attribution follows the tag, physical order stays append-only; the gate
 // counts appendix verbs toward the group.
 #define DOTA_ABI_GROUPS(G)                                                     \
-  G(Memory, 30, 1, 0)                                                          \
+  G(Memory, 30, 2, 0)                                                          \
   G(Engine, 30, 0, 0)                                                          \
   G(Schema, 30, 0, 0)                                                          \
   G(VData, 30, 0, 0)                                                           \
