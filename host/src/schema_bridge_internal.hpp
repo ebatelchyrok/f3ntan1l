@@ -5442,6 +5442,9 @@ uint64_t Jobs_SnapshotAcquire(uint32_t tick);
 void Jobs_SnapshotRelease(uint64_t snap_handle);
 uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc);
 uint8_t Jobs_LastRejectReason(); // SAM-121 (реализация — schema_bridge_abi_services.cpp)
+uint64_t Jobs_CurrentTask(); // SAM-163 (реализация — schema_bridge_abi_services.cpp)
+void Jobs_BoostTask(uint64_t target); // SAM-163 (реализация — schema_bridge_abi_services.cpp)
+void Jobs_UnboostTask(uint64_t target); // SAM-163 (реализация — schema_bridge_abi_services.cpp)
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/);                  // L7578
 dota::Vec2 Render_ScreenSize();                               // L7583
