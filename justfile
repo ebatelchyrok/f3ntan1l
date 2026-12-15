@@ -518,6 +518,8 @@ verify:
     just reflect-tie-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just compile-fail
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gen-pipeline-check
     exit $LASTEXITCODE
 
 
@@ -883,14 +885,20 @@ vscript-coverage-check:
 # ParallelForEx adaptive path; no new includes, tier/dota edges unchanged).
 # SAM-158 round 1: re-pin all 717966 -> 718883 to fact (+917: fn::par::Grain
 # named hint + Grain{0} auto wiring in parallel.hpp; no new includes).
+# SAM-166 round 1 (review fixes): all 734000 -> 743186 (+9186: Flags<E>-valued
+# operators + scoped EnumMask, int-literal range parser [SAM166-E32] + docs,
+# E01 catch-alls for Quantity * and /, new compile_fail e32-e36); re-pinned to fact.
+# SAM-158/dev merge (attempt 3): re-pin all 743186/718883 -> 745744 to fact
+# (merged tree: dev SAM-166 headers units/opaque/refined/flags + SAM-158
+# parallel.hpp Grain path; tier/dota edges unchanged, closure checked).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 718883
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
+    $allmax = 745744
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
@@ -1463,6 +1471,33 @@ gameir-diff old new:
     if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
     if (-not $py) { Write-Error 'gameir-diff FAIL: need python3 (or python) on PATH'; exit 1 }
     & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --out build/ir-diff.md
+    exit $LASTEXITCODE
+
+# SAM-165: 11-stage dumper/codegen pipeline (docs/codegen_pipeline.md).
+# JSON per stage under build/pipeline, cache by input hash, stop anywhere.
+# Hermetic stages need cue (+ built codegen-rs for emit/verify); game/CI
+# stages skip loudly without their oracle. Exit: 0 all ok/cached, 2 skipped
+# (INCOMPLETE, not green), 1 failed. Hermetic slice on Linux:
+# `just gen-pipeline --from normalize --stop-after verify`.
+# Stdlib-only self-test: `python3 tools/codegen_pipeline.py --self-test`.
+# just gen-pipeline [--stop-after <stage>] [--from <stage>] [--only <stage>]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-pipeline *args="":
+    $ErrorActionPreference = 'Stop'
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gen-pipeline FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/codegen_pipeline.py gen {{args}}
+    exit $LASTEXITCODE
+
+# SAM-165: конвейер дампера/кодогена без игры: stdlib-only self-test кэша,
+# детерминизма и fail-closed сверки (секунды, без cue/игры). Входит в just
+# verify и в Linux-job CI.
+# just gen-pipeline-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-pipeline-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codegen_pipeline.py --self-test
     exit $LASTEXITCODE
 
 # GameIR artifact gate (SAM-62 §2.4): the exported gameIR JSON is the single
