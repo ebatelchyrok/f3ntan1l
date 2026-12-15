@@ -764,7 +764,14 @@ struct alignas(64) JobNode {
   // Jobs_UnboostTask. Для узлов в деках воров laneq_-Remove мимо — deque
   // произвольного узла не вынимает, поэтому флаг подхватывается при взятии
   // (RequeueBoosted).
+  // Учёт доноров: каждый MaybeBoost добавляет одного (даже без CAS — донор
+  // outstanding, пока не Unboost или пока узел не переработан), каждый
+  // UnboostTask снимает одного; флаг гаснет только на нуле. Поэтому один
+  // unlock при нескольких вейтерах чужие донации не стирает. Несбалансированные
+  // MaybeBoost (host-Join2 никогда не Unboost) держат флаг до переработки
+  // узла — безопасное направление (повышенный приоритет, не инверсия).
   std::atomic<uint8_t> boost_lane{0xFF};
+  std::atomic<uint32_t> boost_donors{0};
   // Эффективная полоса узла: своя или донированная (минимальная).
   uint8_t EffLane() const noexcept {
     const uint8_t d = boost_lane.load(std::memory_order_relaxed);
@@ -807,6 +814,7 @@ struct alignas(64) JobNode {
     wait_id = 0;
     deadline_tick = 0;
     lane.store(1, std::memory_order_relaxed);
+    boost_donors.store(0, std::memory_order_relaxed);
     orig_lane = 1;
     enqueue_tick = 0;
     enqueue_seq = 0;
@@ -2627,6 +2635,8 @@ private:
   // срочная подписка (>=1000) — Critical; отрицательная — Background.
   // Чистая функция: пороги — решение задачи ([decision]: явная срочность
   // только от +1000, тихие подписки не вытесняют Reflex чужого плагина).
+  // Публична: нужна EventBus::Publish (schema_bridge.cpp) и юнит-тестам.
+ public:
   static uint8_t SubLaneForPriority(int32_t sub_priority) noexcept {
     if (sub_priority >= 1000)
       return 0;
@@ -2635,6 +2645,7 @@ private:
     return 1;
   }
 
+ private:
   // SAM-119: ключ задачи для стыковки Submit/Steal со Start/End в экспорте.
   // У Range-узлов ключом служит адрес узла (уникален, пока узел жив;
   // FreeNode — после End): параллельные срезы делили бы один wait_id.
@@ -2953,6 +2964,9 @@ private:
     const uint32_t hg = static_cast<uint32_t>(h >> 32);
     if (target->generation.load(std::memory_order_relaxed) != hg)
       return; // stale handle
+    // Учёт донора: outstanding до Unboost/переработки (пару держит вызывающий;
+    // host-Join2 не снимает — его доля держит флаг до конца задачи).
+    target->boost_donors.fetch_add(1, std::memory_order_relaxed);
     // Донация — всегда (min-победа): нужна и бегущей/ждущей цели для транзита.
     uint8_t b = target->boost_lane.load(std::memory_order_relaxed);
     while (want < b) {
@@ -4675,12 +4689,16 @@ public:
     n->owner_token = desc->owner_token;
     n->deadline_tick = desc->deadline_tick;
     // SAM-163 (R-02): Inherit (0xFF) — полоса создателя (эффективная, с учётом
-    // донаций) либо Default вне пула. orig_lane — база возврата Unboost.
+    // донаций); вне задачи пула — полоса текущей подписки (EventBus::Publish
+    // ставит tl_SubLane вокруг колбэка), иначе Default. orig_lane — база
+    // возврата Unboost.
     uint8_t resolved_lane = lane;
     if (resolved_lane == 0xFF) {
       resolved_lane = 1;
       if (JobNode *creator = tl_CurrentNode)
         resolved_lane = ClampLane(creator->EffLane());
+      else if (tl_SubLane != 0xFF)
+        resolved_lane = ClampLane(tl_SubLane);
     }
     n->lane.store(resolved_lane, std::memory_order_relaxed);
     n->orig_lane = resolved_lane;
@@ -5038,6 +5056,9 @@ public:
       uint32_t q[3] = {0, 0, 0};
       uint64_t rej = 0;
       uint64_t def = 0;
+      // SAM-163 (R-03): опоздавшие задачи — живой учёт, как queued/rejected.
+      uint64_t late = 0;
+      uint64_t late_ticks = 0;
     };
     std::unordered_map<uint64_t, Live> live;
     {
@@ -5048,6 +5069,8 @@ public:
           l.q[i] = kv.second->queued[i].load(std::memory_order_relaxed);
           l.rej += kv.second->rejected[i].load(std::memory_order_relaxed);
         }
+        l.late = kv.second->late.load(std::memory_order_relaxed);
+        l.late_ticks = kv.second->late_ticks.load(std::memory_order_relaxed);
         live[kv.first] = l;
       }
       // Pending main-tick continuations — пойдут в следующий тик.
@@ -5081,6 +5104,8 @@ public:
           row.queued[i] = l->q[i];
         row.admission_rejects = l->rej;
         row.deferred = l->def;
+        row.late = l->late;
+        row.late_ticks = l->late_ticks;
       }
       auto qit = quotas.find(owner);
       if (qit != quotas.end()) {
@@ -5227,10 +5252,14 @@ public:
   // для транзитивных join). Вне пула — no-op (MaybeBoost требует донора).
   void BoostTask(uint64_t target) { MaybeBoost(target); }
 
-  // UnboostTask — снять донацию и вернуть queued-цель на исходную полосу
-  // (orig_lane на submit). Stale/невалидный handle — no-op. Цель в деке вора
-  // (lane там не менялась) или уже взята воркером — только сброс флага;
-  // RequeueBoosted со сброшенным флагом — no-op.
+  // UnboostTask — снять ОДНУ донацию вызывающего и, когда доноров не осталось,
+  // вернуть queued-цель на исходную полосу (orig_lane на submit).
+  // Stale/невалидный handle — no-op. Пока доноры есть — флаг и полоса
+  // сохраняются: один unlock при нескольких вейтерах чужие донации не стирает
+  // (round-2 minor). Несбалансированный вызов (счётчик уже ноль — чужая доля,
+  // например host-Join2) — тоже no-op, флаг не трогаем. Цель в деке вора
+  // (lane там не менялась) или уже взята воркером — только учёт счётчика;
+  // RequeueBoosted с активным флагом по-прежнему поднимет узел при взятии.
   void UnboostTask(uint64_t h) {
     if (h == 0)
       return;
@@ -5240,6 +5269,18 @@ public:
     const uint32_t hg = static_cast<uint32_t>(h >> 32);
     if (target->generation.load(std::memory_order_relaxed) != hg)
       return; // stale handle
+    // Снять одну долю с полом на нуле (защита от несбалансированных вызовов).
+    uint32_t donors = target->boost_donors.load(std::memory_order_relaxed);
+    while (donors > 0) {
+      if (target->boost_donors.compare_exchange_weak(donors, donors - 1,
+                                                    std::memory_order_relaxed,
+                                                    std::memory_order_relaxed))
+        break;
+    }
+    if (donors == 0)
+      return; // снимать нечего — чужие донации (и флаг) не трогаем
+    if (donors > 1)
+      return; // остались доноры — флаг и полоса сохраняются
     target->boost_lane.store(0xFF, std::memory_order_relaxed);
     const uint8_t orig = ClampLane(target->orig_lane);
     const uint8_t cur =
@@ -5272,7 +5313,7 @@ public:
       else
         laneq_[dest].Push(target, owner_weights_, dest <= 1);
     }
-    // Remove мимо (дек вора / гонка взятия): донации уже нет, узел исполнится
+    // Remove мимо (дек вора / гонка взятия): доноров больше нет, узел исполнится
     // как есть — быстрее любой перекладки (как в MaybeBoost).
   }
 
