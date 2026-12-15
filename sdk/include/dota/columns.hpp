@@ -56,7 +56,9 @@ using ColumnMask = uint32_t;
 inline constexpr ColumnMask kAllSnapshotColumns = 0x7Fu;
 
 // Minimal snapshot-row facade. The accessors are NTTP keys for Column<...>
-// (deleted: never called in V1, the snapshot owns the data). 8-byte
+// (declared-only: never defined or called in V1, the snapshot owns the
+// data; MSVC rejects pointers to deleted functions with C2280, so these
+// stay declared without `= delete` and without a body). 8-byte
 // trivially copyable handle, no vtable (AGENTS.md section 4).
 struct Unit {
   Handle h_{};
@@ -66,14 +68,46 @@ struct Unit {
 
   constexpr bool operator==(const Unit &) const noexcept = default;
 
-  Health Hp() const noexcept = delete;
-  Health MaxHp() const noexcept = delete;
-  ::dota::Mana Mana() const noexcept = delete;
-  WorldPos Pos() const noexcept = delete;
-  Enum::TeamNum Team() const noexcept = delete;
-  uint32_t Flags() const noexcept = delete;
-  Handle Id() const noexcept = delete;
-  float Armor() const noexcept = delete;
+  // What: NTTP key for Column<&Unit::Hp> (health snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  Health Hp() const noexcept;
+  // What: NTTP key for Column<&Unit::MaxHp> (max-health snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  Health MaxHp() const noexcept;
+  // What: NTTP key for Column<&Unit::Mana> (mana snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  ::dota::Mana Mana() const noexcept;
+  // What: NTTP key for Column<&Unit::Pos> (position snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  WorldPos Pos() const noexcept;
+  // What: NTTP key for Column<&Unit::Team> (team snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  Enum::TeamNum Team() const noexcept;
+  // What: NTTP key for Column<&Unit::Flags> (flags snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  uint32_t Flags() const noexcept;
+  // What: NTTP key for Column<&Unit::Id> (handle snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  Handle Id() const noexcept;
+  // What: NTTP key for Column<&Unit::Armor> (verb-backed, no snapshot column).
+  // Low-level: declared-only tag, never defined or called.
+  // Cost: zero (compile time).
+  // Thread: any (compile time).
+  float Armor() const noexcept;
 };
 
 static_assert(sizeof(Unit) == 8, "dota::Unit must stay an 8-byte handle");
