@@ -85,8 +85,19 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merge SAM-163 + SAM-174: union of both growths above, re-measured
 # via this tool's output on the merged tree: 10581349 -> 10588582 (+7233,
 # SAM-163 headers + merged bridge/api_verbs/abi history) at 78 files.
-CLOSURE_BYTES_PIN = 10588582
-
+# Merged tree (this merge) re-measures 10581349 at 78 files via this
+# tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
+# (same-size IR-hash header lines, tools/ outside the closure).
+# 10581349 -> 10581442 (+93, still 78 files): SAM-173 [plan v3 B1-6]
+# typed columns add the kNoField sentinel to field_traits.hpp (in the
+# lion closure via the generated schema headers; verified the only
+# closure-member delta vs origin/dev, +288 B). The new columns.hpp /
+# column_ids.hpp / snapshot.hpp deltas stay outside this closure
+# (file count unchanged), so this re-pins the task's own growth.
+# Union of both sides (this merge): 10588582 + 288 (SAM-173 kNoField
+# sentinel as merged into field_traits.hpp) = 10588870 at 78 files,
+# re-measured via this tool's output on the merged tree.
+CLOSURE_BYTES_PIN = 10588870
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

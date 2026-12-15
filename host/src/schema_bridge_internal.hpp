@@ -681,6 +681,15 @@ struct IndustrialState {
   // через PublishSnapshotLocked (строго граница тика); читатели закрепляют
   // эпохи через Jobs_SnapshotAcquire/Release (пины по тику).
   SnapshotRing snap_ring;
+  // SAM-173 [B1-6]: per-cell тики изменений колонок снимка. Обновляются в
+  // PublishSnapshotLocked через dota::UpdateColumnTicks (prev — head кольца,
+  // cur — staging); индекс — строка cur-снимка. Per-column часы col_lane_ticks
+  // повторяют SnapVersion::col_tick (сверка — FN_ASSERT в публикации).
+  // Двойной буфер: col_cell_ticks выравнивается под cur, col_prev_cell_ticks
+  // хранит тики прошлого тика (под prev); после публикации меняются местами.
+  std::vector<uint32_t> col_cell_ticks;
+  std::vector<uint32_t> col_prev_cell_ticks;
+  uint32_t col_lane_ticks[kSnapColumns]{};
 
   uint32_t planner_tick = 0;
   std::unordered_map<uint64_t, UnitChannelReservations> planner_claims;
