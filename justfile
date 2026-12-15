@@ -1823,6 +1823,39 @@ check-abi-groups:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-176 (plan_v3 V-07/V-09/V-11/V-12): decay gates (warn-first) + changelog.
+# decay-gates: flags/dev-all/off registry, deps registry incl. review dates,
+# module size caps (self-tests prove each negative fails); changelog --check:
+# breaking API verb without codemod warns, --enforce (owner flip) fails.
+# Changelog artifact: build/CHANGES.md. Stdlib-only python, seconds.
+# just decay-gates
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+decay-gates:
+    $ErrorActionPreference = 'Stop'
+    python tools/decay_gates.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/decay_gates.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/changelog.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/changelog.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/changelog.py --out build/CHANGES.md
+    exit $LASTEXITCODE
+
+# SAM-176 (plan_v3 V-16): health metrics JSON per release (build/health.json).
+# First validated output on dev is pinned as tools/health_baseline.json.
+# just health-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+health-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/health_metrics.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/health_metrics.py --out build/health.json
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/health_metrics.py --check
+    exit $LASTEXITCODE
+
 # SAM-146/K12b: mechanical codemod over deprecated SDK spellings.
 # Map: generator deprecated aliases in sdk/include/dota + docs/api/renames-*.json.
 # Only exact-identifier, namespace-aware text replacements (no smart refactoring).
