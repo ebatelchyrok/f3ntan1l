@@ -885,13 +885,15 @@ vscript-coverage-check:
 # E01 catch-alls for Quantity * and /, new compile_fail e32-e36); re-pinned to fact.
 # SAM-175: all 743186 -> 753800 (+10614: fn/manifest.hpp - kanon prav K-08,
 # fn::Manifest/CheckManifest/CapName + include iz fn/fn.hpp); re-pinned to fact.
+# SAM-175 CI-fix-1: all 753800 -> 753957 (+157: Manifest::requires -> abi_requires,
+# C++20 keyword C2059 + NOTE); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 753800
+    $allmax = 753957
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')

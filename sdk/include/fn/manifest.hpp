@@ -102,7 +102,9 @@ struct Manifest {
   uint32_t modes = kModeAny;
   // Группы вербов в грамматике DotaPluginAbiRequires ("Net>=29.1,...");
   // пусто — любой хост того же мажора (legacy).
-  std::string_view requires{};
+  // NOTE: named `abi_requires`, not `requires` — `requires` is a C++20
+  // keyword (MSVC rejects it as a member name, C2059); cf. TableVerdict::req.
+  std::string_view abi_requires{};
   // Права: required нужны всегда, optional — те, без которых плагин работает
   // в сокращённом режиме (пользователь вправе их не выдавать, K-08).
   // Инвариант: optional — подмножество required.
