@@ -899,16 +899,27 @@ vscript-coverage-check:
 # (merged tree: SAM-175 fn/manifest.hpp + dev SAM-166 headers
 # units/opaque/refined/flags + SAM-158 parallel.hpp Grain path;
 # tier/dota edges unchanged, s0/s1 within pins).
+# SAM-171: t1 180054 -> 193589 (+13535: fn/estimate.hpp Estimate/Distribution),
+# all 743186 -> 770400 (+clock 13520 + estimate 13535 + units kDefaultTickHz 250);
+# re-pinned to fact.
+# SAM-171 fix 3: all 770400 -> 770817 (+417 fact: TicksToDuration exact-division
+# branch on kDefaultTickHz + _ticks via division, CI fix 2 hunk); re-pinned to fact.
+# SAM-171/dev merge: re-pin all 770817/745744 -> 773375 to fact (merged tree
+# carries both sides: dev drift +2558 atop the SAM-171 pin; measured T1 193589
+# exact, tier/dota edges unchanged).
+# SAM-175/dev merge (attempt 3): re-pin all 756373/773375 -> 784004 to fact
+# (union: dev clock.hpp + estimate.hpp + units.hpp + SAM-175 manifest.hpp 10602
+# + fn.hpp include line 27; t1 193589 exact, s0 71452 within pin).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
-    $t1max = 180054
-    $allmax = 756373
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','manifest')
+    $t1max = 193589
+    $allmax = 784004
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }

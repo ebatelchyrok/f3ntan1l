@@ -72,6 +72,17 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-175 CI fix 4: re-pin 10573108 -> 10573190 (+82 B): dota::coff::kCapBenign
 # alias (missing symbol broke MSVC build) + kCurrentApiVersion 0x001E0002 bump
 # comment (api-verbs-check gate); file count unchanged at 76.
+# SAM-158/dev history, dev side (SAM-158 CI fix 1 + SAM-168 CI fix 2,
+# confirmed SAM-171/dev merge; measured 2026-12-15): 10563295 -> 10571119
+# (+7824): +6985 task headers (R-01 pool metrics: pool_stats/JobsPoolStats/
+# PoolStats verb in jobs.hpp, jobs_abi.hpp, bridge_def.hpp, abi_autogen.hpp)
+# + 839 upstream drift already present on origin/dev (SAM-166 fn:: growth,
+# SAM-170 layout; re-pinned as 10564134 by SAM-168, file count unchanged at
+# 76). Merged SAM-171 tree re-measures exactly 10571119 at 76 files:
+# SAM-171 adds nothing here.
+# SAM-175/dev merge (attempt 3): re-pin 10573190/10571119 -> 10573190 to fact
+# (merged tree re-measures exactly 10573190 at 76 files: SAM-171 clock/estimate/
+# units add nothing to this closure; measured 2026-12-15).
 CLOSURE_BYTES_PIN = 10573190
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
