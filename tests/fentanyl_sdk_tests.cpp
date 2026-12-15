@@ -17798,7 +17798,13 @@ bool RunSuite147Counters(const HostBindings &host,
   }
   host.PoolTraceCountersForTest(&s1);
   CHECK(s1.parks > base.parks);
-  { // пробуждение спящего пула одной задачей
+  // Побуждение спящего пула: submit при живом ищущем (searching_>0) wake
+  // пропускает по дизайну (узел подбирает спин поисковика без парковки).
+  // Поэтому повторяем spawn+join, пока wakes не сдвинется; между попытками
+  // воркеры успевают запарковаться (тот же приём, что опрос parks выше).
+  host::PoolTraceCountersSnapshot s2{};
+  host.PoolTraceCountersForTest(&s2);
+  for (int i = 0; i < 100 && !(s2.wakes > s1.wakes); ++i) {
     dota::JobsTaskDesc d{};
     d.fn = &suite147::NopThunk;
     d.owner_token = 0x4700ULL;
@@ -17806,9 +17812,10 @@ bool RunSuite147Counters(const HostBindings &host,
     CHECK(h != 0);
     api->Jobs_Join2(h, 0);
     api->Jobs_CancelByOwner(0x4700ULL);
+    host.PoolTraceCountersForTest(&s2);
+    if (!(s2.wakes > s1.wakes))
+      Sleep(20);
   }
-  host::PoolTraceCountersSnapshot s2{};
-  host.PoolTraceCountersForTest(&s2);
   CHECK(s2.wakes > s1.wakes);
   api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
   host::PoolTraceCountersSnapshot s3{};
