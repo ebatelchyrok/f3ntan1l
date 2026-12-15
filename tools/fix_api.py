@@ -7,16 +7,19 @@ Rename map source (no smart refactoring, no checked-in map to go stale):
      means ``Old`` -> ``New``;
   2. ``docs/api/renames-*.json`` (ir-diff output, SAM-142/K13) when present;
   3. explicit ``--renames file.json`` maps (``{"Old": "New"}`` or the ir-diff
-     ``{"renames": [{"old":..,"new":..}]}`` shape).
+     ``{"renames": [{"old":..,"new":..}]}`` shape) supplementing 1+2.
+     A missing or broken explicit file is a hard error (exit 1).
 
 Safety (plain-text, identifier-exact, namespace-aware):
   - an ``Old`` with two different ``New`` spellings across the tree (e.g.
     ``Special_Duration`` -> ``DurationValue`` in one class but
-    ``SilenceDuration`` in another) is ambiguous and is never rewritten;
+    ``SilenceDuration`` in another) is ambiguous, never rewritten, and each
+    untouched occurrence is reported;
   - an ``Old`` that is also a live (non-deprecated) member name somewhere in
-    the SDK (e.g. ``Radius``) is never rewritten;
+    the SDK (e.g. ``Radius``) is never rewritten and stays quiet;
   - matches preceded by ``::`` (``SpecialKey::BlinkRange``) are kept;
-  - string/char literals, // and /* */ comments are never rewritten;
+  - string/char literals (including multiline C++ raw strings), // and
+    /* */ comments are never rewritten; the input's LF/CRLF style is kept;
   - files under the SDK root keep their alias declarations untouched.
 
 Usage:
@@ -43,9 +46,13 @@ DEFAULT_SDK = REPO / "sdk" / "include" / "dota"
 DEPRECATED_RE = re.compile(r'\[\[deprecated\("Use (\w+)\(\)"\)\]\]')
 IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
-# One lexical pass: strings, chars, comments, or plain code.
+# One lexical pass: raw strings, strings, chars, comments, or plain code.
+# The raw-string alternative comes first: its R" prefix would otherwise lex
+# as code `R` plus a normal string, exposing the body (which may hold quotes)
+# to rewriting. d-char excludes space, parens and backslash per the grammar.
 TOKEN_RE = re.compile(
-    r'"(?:[^"\\\n]|\\.)*"'
+    r'(?<![A-Za-z0-9_])(?:u8|u|U|L)?R"([^()\s\\]{0,16})\(.*?\)\1"'
+    r'|"(?:[^"\\\n]|\\.)*"'
     r"|'(?:[^'\\\n]|\\.)*'"
     r"|//[^\n]*"
     r"|/\*.*?\*/",
@@ -109,15 +116,19 @@ def build_map(
 ) -> tuple[dict[str, str], dict[str, set[str]]]:
     """Effective map plus ambiguous pairs (reported, never applied)."""
     renames, live = collect_sdk_pairs(sdk_root)
-    pool = list(extra)
-    if not pool:
-        # ir-diff rename maps (SAM-142/K13) extend the pool when present.
-        pool = sorted((REPO / "docs" / "api").glob("renames-*.json"))
-    for path in pool:
+    # ir-diff rename maps (SAM-142/K13) extend the pool when present; explicit
+    # --renames supplement that pool, never replace it. A broken or missing
+    # explicit file is a hard error (raised to the caller); auto-discovered
+    # pool files that fail to load are skipped.
+    for path in sorted((REPO / "docs" / "api").glob("renames-*.json")):
         try:
             extra_map = load_renames_file(path)
         except (OSError, ValueError, json.JSONDecodeError):
             continue
+        for old, new in extra_map.items():
+            renames.setdefault(old, set()).add(new)
+    for path in extra:
+        extra_map = load_renames_file(path)
         for old, new in extra_map.items():
             renames.setdefault(old, set()).add(new)
     safe: dict[str, str] = {}
@@ -215,7 +226,12 @@ def process_file(
             )
         )
         return True, diff, code_only
-    out = new_text.replace("\n", "\r\n") if "\r\n" in text else new_text
+    if "\r\n" in text:
+        # Normalize through LF first: new_text already carries the input's
+        # CRLF endings, so a direct "\n" -> "\r\n" pass would emit "\r\r\n".
+        out = new_text.replace("\r\n", "\n").replace("\n", "\r\n")
+    else:
+        out = new_text
     try:
         path.write_bytes(out.encode("utf-8"))
     except OSError as e:
@@ -274,6 +290,53 @@ def self_test() -> int:
         assert "z.Radius()" in got, got
         assert "SpecialKey::Damage" in got, got
         assert '"Special_Damage"' in got, got
+        # Raw strings (single-line with quotes, multiline with a delimiter)
+        # are opaque: code inside them is never rewritten.
+        raw = root / "raw.cpp"
+        raw.write_text(
+            "void g() {\n"
+            '    constexpr char kCfg[] = R"({ "max_range": x.Special_Damage() })";\n'
+            "    auto v = obj.Special_Damage();\n"
+            '    constexpr char kMulti[] = R"cfg(\n'
+            "        x.Special_Damage();\n"
+            "        y.Special_Duration();\n"
+            '    )cfg";\n'
+            "}\n",
+            encoding="utf-8",
+        )
+        changed, msg, _ = process_file(raw, safe, dry_run=False, sdk_root=sdk)
+        assert changed, msg
+        got = raw.read_text(encoding="utf-8")
+        assert "obj.DamageValue()" in got, got
+        assert 'R"({ "max_range": x.Special_Damage() })"' in got, got
+        assert "x.Special_Damage();" in got, got
+        assert "y.Special_Duration();" in got, got
+        # CRLF inputs keep CRLF endings (no "\r\r\n" corruption).
+        crlf = root / "crlf.cpp"
+        crlf.write_bytes(
+            "void h() {\r\n    auto a = x.Special_Damage();\r\n}\r\n".encode("utf-8")
+        )
+        changed, msg, _ = process_file(crlf, safe, dry_run=False, sdk_root=sdk)
+        assert changed, msg
+        blob = crlf.read_bytes()
+        assert b"\r\r\n" not in blob, blob
+        assert blob.count(b"\r\n") == 3, blob
+        assert b"x.DamageValue()" in blob, blob
+        # Explicit --renames supplement the pool; a missing one raises.
+        extra = root / "extra.json"
+        extra.write_text(
+            json.dumps({"ExtraOld": "ExtraNew", "Special_Damage": "DamageValue"}),
+            encoding="utf-8",
+        )
+        safe2, _ = build_map(sdk, [extra])
+        assert safe2.get("ExtraOld") == "ExtraNew", safe2
+        assert safe2.get("Special_Damage") == "DamageValue", safe2
+        try:
+            build_map(sdk, [root / "nope.json"])
+        except OSError:
+            pass
+        else:
+            raise AssertionError("missing --renames must raise")
     print("ok fix_api self-test")
     return 0
 
@@ -316,11 +379,15 @@ def main(argv: list[str]) -> int:
         return 1
     failed = 0
     warned: set[str] = set()
+    # Occurrence warnings cover only genuinely ambiguous names (two or more
+    # spellings): live member names shadowed by one deprecated alias (e.g.
+    # TinkerMarch::Radius) are kept silently, so legit call sites stay quiet.
+    multi = {old: news for old, news in ambiguous.items() if len(news) > 1}
     amb_re = (
         re.compile(r"(?<!:)\b(" + "|".join(
-            sorted(map(re.escape, ambiguous), key=len, reverse=True)
+            sorted(map(re.escape, multi), key=len, reverse=True)
         ) + r")\s*\(")
-        if ambiguous
+        if multi
         else None
     )
     for path in targets:

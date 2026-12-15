@@ -12181,6 +12181,21 @@ bool RunSuiteSam146(const HostBindings &host,
         CHero(Handle{lina_raw}), [&](CHero) { seen = 0; },
         [&](heroes::Lion) { seen = 1; }, [&](heroes::Antimage) { seen = 3; });
     CHECK(seen == 0);
+
+    // Mutable handlers bind the same way (Variant calls with Ts&).
+    seen = -1;
+    fn::Match(
+        CHero(Handle{lion_raw}), [&](heroes::Lion) mutable { seen = 1; },
+        [&](CHero) { seen = 0; });
+    CHECK(seen == 1);
+
+    // Match over a by-value derived hero dispatches on its own HeroId.
+    CHECK(fn::Match(*World::Me<heroes::Lion>(),
+                    [](heroes::Lion) { return 1; },
+                    [](CHero) { return 0; }) == 1);
+    CHECK(fn::Match(*World::Me<heroes::Lion>(),
+                    [](heroes::Tinker) { return 2; },
+                    [](CHero) { return 0; }) == 0);
   }
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);

@@ -830,6 +830,7 @@ vscript-coverage-check:
 # The check prints actuals: re-pin exact numbers from CI output if red.
 # SAM-146 re-pin (CI fix 3): all 716139 -> 716461 (+322: requires-constrained
 # fn::Match in variant.hpp from CI fix 1, disambiguates hero-dispatch overload).
+# SAM-146 round 1: comment slimming on that hunk, actual 716325 (margin 136 B).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
@@ -1749,5 +1750,11 @@ gameir-changes old new:
 # Map: generator deprecated aliases in sdk/include/dota + docs/api/renames-*.json.
 # Only exact-identifier, namespace-aware text replacements (no smart refactoring).
 # just fix-api [--dry-run] <file|dir> [...]
-fix-api args:
-    python tools/fix_api.py {{args}}
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fix-api *args="":
+    $ErrorActionPreference = 'Stop'
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'fix-api FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/fix_api.py {{args}}
+    exit $LASTEXITCODE
