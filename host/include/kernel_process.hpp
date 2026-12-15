@@ -93,7 +93,10 @@ constexpr bool PluginStateTransitionOk(PluginState from, PluginState to) noexcep
   case PluginState::Reloading:
     // Reload swaps the image in place: the drain below keeps Reloading
     // (UnloadCoffAt skips the Unloading hop while set), then Ready/Gone.
-    return to == PluginState::Ready || to == PluginState::Faulted ||
+    // Running/Suspended are quarantine rollbacks: a failed reload returns
+    // the slot to the still-working old generation (ReloadCoffAt).
+    return to == PluginState::Ready || to == PluginState::Running ||
+           to == PluginState::Suspended || to == PluginState::Faulted ||
            to == PluginState::Unloading;
   case PluginState::Unloading:
     return to == PluginState::Gone;
@@ -401,12 +404,11 @@ class KernelObjectManager {
 public:
   // Creates an object; payload is the underlying id (sub/widget/service id,
   // 0 for Heap). Returns an invalid handle only when out of slots.
+  // Not noexcept: the name copy may allocate (fail-closed only via terminate,
+  // same as every other allocating host path; callers pass short names).
   KernelHandle Create(KernelObjectType type, uint64_t owner_module_id,
-                      uint64_t payload_id, const char *name) noexcept;
+                      uint64_t payload_id, const char *name);
 
-  bool AddRef(KernelHandle h) noexcept;
-  // Releases one reference; runs no closers (closers run in CloseOwner).
-  bool Release(KernelHandle h) noexcept;
   // Drops every object whose payload equals payload_id (single-unsubscribe
   // paths: Hook_Unsubscribe, Net_UninterceptPacket).
   size_t ReleaseByPayload(KernelObjectType type, uint64_t payload_id) noexcept;
@@ -422,9 +424,12 @@ public:
 
   // Closes ALL objects of an owner: per-type release of live resources, then
   // bookkeeping drop. Returns the number of live objects closed. Any live
-  // object here is a plugin leak; in dev builds each is printed with its
-  // name (K-06 "leak reads as the list of objects the plugin never closed").
-  size_t CloseOwner(uint64_t owner_module_id) noexcept;
+  // object here is a plugin leak; each is printed with its name, except
+  // MenuWidget (no Menu_Remove verb exists, so the kernel always closes it —
+  // printing it would flag every plugin on every unload). Not noexcept: the
+  // leak report allocates (K-06 "leak reads as the list of objects the
+  // plugin never closed").
+  size_t CloseOwner(uint64_t owner_module_id);
   // Drops bookkeeping only (fault path: resources already revoked).
   size_t RevokeOwner(uint64_t owner_module_id) noexcept;
 

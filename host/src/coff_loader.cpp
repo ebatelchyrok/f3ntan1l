@@ -1667,12 +1667,15 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
 // Map + audit + protect + enter. On any failure the module is fully torn
 // down, err carries an E1xxx code, and the journal stops at the failed step.
 // success_token records the Jobs owner token when the plugin enqueues work
-// (wired through the API copy at entry time).
+// (wired through the API copy at entry time). read_us is the file-read time
+// measured by the caller (the journal starts after the read, so it is passed
+// in to keep every step on record, K-04).
 bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
               CoffLoader::LoadedCoff &out, std::string &err,
-              LoadError *out_code) {
+              LoadError *out_code, uint64_t read_us) {
   out = {};
   env.load_journal.Reset();
+  env.load_journal.Record(LoadStep::ReadFile, read_us);
   LARGE_INTEGER qpc_freq{};
   QueryPerformanceFrequency(&qpc_freq);
   LARGE_INTEGER t0{};
@@ -1683,12 +1686,15 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
   };
   // CloseOwner is a safe no-op for owners with no live objects, so every
   // failure path below runs it: anything the entry/OnLoad tracked before
-  // failing is released, and the manager never keeps a dead owner.
+  // failing is released, and the manager never keeps a dead owner. Owner 0
+  // is the legacy static path (no PluginProcess): nothing is tracked there,
+  // so closing it could only hit somebody else's live owner-0 entry.
   auto fail = [&](LoadError c, const std::string &msg) {
     err = WithLoadCode(c, msg);
     set_code(c);
     SetLastErrorStr(err);
-    KernelObjects().CloseOwner(env.module_id);
+    if (env.module_id != 0)
+      KernelObjects().CloseOwner(env.module_id);
     SweepQuotaForModule(&env);
     PrintLoadJournal(env, false, c);
   };
@@ -1770,15 +1776,16 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
 
   dota::PluginCallbacks cb{};
   if (!CallEntrySEH(entry, env.api.get(), &cb, &env)) {
-    fail(LoadError::EntryFailed,
-         "DotaPluginEntry failed (returned false, version mismatch, or "
-         "crashed)");
+    // Record the failed step BEFORE fail() prints the journal.
     {
       LARGE_INTEGER t1{};
       QueryPerformanceCounter(&t1);
       env.load_journal.Record(LoadStep::RunEntry,
                               QpcDeltaUs(t0, t1, qpc_freq));
     }
+    fail(LoadError::EntryFailed,
+         "DotaPluginEntry failed (returned false, version mismatch, or "
+         "crashed)");
     FreeMappedImage(out);
     env.api.reset();
     return false;
@@ -1812,13 +1819,14 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
   if (cb.OnLoad && !CallOnLoadSEH(cb.OnLoad, cb.instance, &env)) {
     if (cb.OnUnload)
       CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
-    fail(LoadError::OnLoadFailed, "plugin OnLoad failed");
+    // Record the failed step BEFORE fail() prints the journal.
     {
       LARGE_INTEGER t1{};
       QueryPerformanceCounter(&t1);
       env.load_journal.Record(LoadStep::RunOnLoad,
                               QpcDeltaUs(t0, t1, qpc_freq));
     }
+    fail(LoadError::OnLoadFailed, "plugin OnLoad failed");
     FreeMappedImage(out);
     env.api.reset();
     return false;
@@ -1833,13 +1841,21 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
 
   // SAM-159: the process owns a Heap kernel object from here on; the quota
   // sweep on unload releases the memory, CloseOwner drops the bookkeeping.
-  KernelObjects().Create(KernelObjectType::Heap, env.module_id,
-                         env.module_id,
-                         KernelObjectName(&env, KernelObjectType::Heap,
-                                          env.module_id)
-                             .c_str());
+  // Owner 0 is the legacy static path (no PluginProcess): Track* skips it,
+  // so the Heap does too — otherwise the entry would outlive the module and
+  // a later fail() with CloseOwner(0) could close a live module's entry.
+  if (env.module_id != 0)
+    KernelObjects().Create(KernelObjectType::Heap, env.module_id,
+                           env.module_id,
+                           KernelObjectName(&env, KernelObjectType::Heap,
+                                            env.module_id)
+                               .c_str());
   out.callbacks = cb;
   set_code(LoadError::Ok);
+  // RegisterImage lands before the print so the success report shows the
+  // whole chain (K-04); the slot publish itself follows in the caller and is
+  // a pointer-sized, untimed step.
+  env.load_journal.Record(LoadStep::RegisterImage, 0);
   PrintLoadJournal(env, true, LoadError::Ok);
   return true;
 }
@@ -1882,6 +1898,10 @@ bool CoffLoader::Load(const std::wstring &path,
                       LoadedCoff &out) {
   // Legacy entry point: default capabilities and quota.
   out = {};
+  LARGE_INTEGER read_freq{};
+  QueryPerformanceFrequency(&read_freq);
+  LARGE_INTEGER read_t0{};
+  QueryPerformanceCounter(&read_t0);
   HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
                              nullptr, OPEN_EXISTING, 0, nullptr);
   if (hfile == INVALID_HANDLE_VALUE)
@@ -1898,6 +1918,8 @@ bool CoffLoader::Load(const std::wstring &path,
   bool read_ok = ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()),
                           &bytes_read, nullptr) != FALSE;
   CloseHandle(hfile);
+  LARGE_INTEGER read_t1{};
+  QueryPerformanceCounter(&read_t1);
   if (!read_ok || bytes_read != raw.size())
     return false;
   CoffEnvironment env{};
@@ -1906,7 +1928,8 @@ bool CoffLoader::Load(const std::wstring &path,
   // module_id stays 0 on the legacy static path: Track* skips owner-0
   // environments, so nothing is attributed to the manager (as before).
   LoadError code = LoadError::Ok;
-  return LoadInto(raw, env, out, err, &code);
+  return LoadInto(raw, env, out, err, &code,
+                  QpcDeltaUs(read_t0, read_t1, read_freq));
 }
 
 void CoffLoader::Unload(LoadedCoff &mod) {
@@ -1935,6 +1958,10 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
   const bool is_dll = (ext == L".dll" || ext == L".DLL");
 
   if (is_coff) {
+    LARGE_INTEGER read_freq{};
+    QueryPerformanceFrequency(&read_freq);
+    LARGE_INTEGER read_t0{};
+    QueryPerformanceCounter(&read_t0);
     HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
                                nullptr, OPEN_EXISTING, 0, nullptr);
     if (hfile == INVALID_HANDLE_VALUE)
@@ -1951,6 +1978,9 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     bool read_ok = ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()),
                             &bytes_read, nullptr) != FALSE;
     CloseHandle(hfile);
+    LARGE_INTEGER read_t1{};
+    QueryPerformanceCounter(&read_t1);
+    const uint64_t read_us = QpcDeltaUs(read_t0, read_t1, read_freq);
     if (!read_ok || bytes_read != raw.size())
       return false;
 
@@ -1977,7 +2007,7 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     }
     std::string err;
     LoadError code = LoadError::Ok;
-    if (!LoadInto(raw, mod->env, mod->image, err, &code)) {
+    if (!LoadInto(raw, mod->env, mod->image, err, &code, read_us)) {
       SweepQuotaForModule(&mod->env);
       return false;
     }
@@ -1985,8 +2015,8 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     // SAM-159: Loading -> Ready on the kernel path (K-02). First FentanylTick
     // moves Ready modules to Running via MarkTicked.
     PluginStateTryEnter(mod->state, PluginState::Ready);
-    // SAM-159: RegisterImage journal step (PublishEnvRange + slot publish).
-    mod->env.load_journal.Record(LoadStep::RegisterImage, 0);
+    // SAM-159: RegisterImage journal step lands in LoadInto (before its
+    // success print); here only the slot publish runs.
     PublishEnvRange(*mod);
     coff_modules_.push_back(std::move(mod));
     return true;
@@ -2118,6 +2148,10 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
       coff_modules_[index]->env.quota_limit.load(std::memory_order_relaxed);
   bool watched = coff_modules_[index]->env.watched;
 
+  LARGE_INTEGER read_freq{};
+  QueryPerformanceFrequency(&read_freq);
+  LARGE_INTEGER read_t0{};
+  QueryPerformanceCounter(&read_t0);
   HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
                              nullptr, OPEN_EXISTING, 0, nullptr);
   if (hfile == INVALID_HANDLE_VALUE)
@@ -2134,18 +2168,25 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   bool read_ok = ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()),
                           &bytes_read, nullptr) != FALSE;
   CloseHandle(hfile);
+  LARGE_INTEGER read_t1{};
+  QueryPerformanceCounter(&read_t1);
+  const uint64_t read_us = QpcDeltaUs(read_t0, read_t1, read_freq);
   if (!read_ok || bytes_read != raw.size())
     return false;
 
   // SAM-159: Running/Ready/Faulted/Suspended -> Reloading on the kernel path.
   // UnloadCoffAt keeps Reloading (no Unloading hop) so the swap reads as one.
+  const PluginState prev_state = coff_modules_[index]->state;
   if (!PluginStateTryEnter(coff_modules_[index]->state, PluginState::Reloading))
     return false;
   if (!UnloadCoffAt(index)) {
     // Карантин: старое поколение остаётся активным до дренирования.
     // Откладываем повторную попытку, чтобы опрос не вставал в дренирование
-    // на каждой итерации (§6.4 Р7).
+    // на каждой итерации (§6.4 Р7). Состояние откатываем к до-reload: иначе
+    // слот навсегда застрянет в Reloading (повторный Reloading->Reloading
+    // запрещён таблицей) и горячая перезагрузка умрёт при живом модуле.
     quarantine_retry_ms_[module_id] = GetTickCount64() + 30'000ULL;
+    PluginStateTryEnter(coff_modules_[index]->state, prev_state);
     return false;
   }
   quarantine_retry_ms_.erase(module_id);
@@ -2165,7 +2206,7 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   }
   std::string err;
   LoadError code = LoadError::Ok;
-  if (!LoadInto(raw, slot.env, slot.image, err, &code)) {
+  if (!LoadInto(raw, slot.env, slot.image, err, &code, read_us)) {
     SweepQuotaForModule(&slot.env);
     coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(index));
     return false;
@@ -2173,8 +2214,8 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   slot.on_unload_called = false; // новое поколение — новый OnUnload
   slot.loaded = true;
   // SAM-159: Reloading -> Ready; the next tick moves it to Running.
+  // RegisterImage already landed in LoadInto (before its success print).
   PluginStateTryEnter(slot.state, PluginState::Ready);
-  slot.env.load_journal.Record(LoadStep::RegisterImage, 0);
   PublishEnvRange(slot);
   // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
   slot.faulted = false;
@@ -2406,9 +2447,27 @@ void ModuleManager::PluginStatuses(std::vector<PluginStatusInfo> &out) {
   }
 }
 
+namespace {
+// SAM-159: uncapped payload snapshot for the fault path. CollectPayloads
+// reports the total even past the buffer, so a second pass with the exact
+// size leaves no revocation behind (a fixed cap would strand the tail with
+// pointers into the faulted image after RevokeOwner drops the bookkeeping).
+void CollectAllKernelPayloads(uint64_t owner, KernelObjectType type,
+                              std::vector<uint64_t> &out) {
+  uint64_t buf[512]{};
+  const size_t n = KernelObjects().CollectPayloads(owner, type, buf, 512);
+  out.assign(buf, buf + (n < 512 ? n : 512));
+  if (n > 512) {
+    out.resize(n);
+    KernelObjects().CollectPayloads(owner, type, out.data(), out.size());
+  }
+}
+} // namespace
+
 // Первый крэш побеждает: находка + установка флага под замком, вся очистка
-// (event bus, меню, net, задачи) — после, уже без mtx_, своим порядком локов.
-// Образ не трогаем: он нужен символизатору и последующему ReloadPlugin.
+// (хуки, сервисы, event bus, меню, net, задачи) — после, уже без mtx_, своим
+// порядком локов. Образ не трогаем: он нужен символизатору и последующему
+// ReloadPlugin.
 bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
                                     uint32_t code, const void *fault_addr,
                                     CrashReportSnapshot *out_snap) {
@@ -2420,6 +2479,8 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
   uint64_t owner_token = 0;
   std::vector<uint64_t> widgets;
   std::vector<uint64_t> intercepts;
+  std::vector<uint64_t> unsafe_hooks;
+  bool has_services = false;
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
     CoffModule *found = nullptr;
@@ -2444,19 +2505,16 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     owner_token = found->env.owner_token.load(std::memory_order_relaxed);
     // SAM-159: payload lists come from the manager table (K-06), then the
     // bookkeeping is revoked: resources are already dead, handles must not
-    // outlive the fault.
-    {
-      uint64_t buf[512]{};
-      const size_t n = KernelObjects().CollectPayloads(
-          module_id, KernelObjectType::MenuWidget, buf, 512);
-      widgets.assign(buf, buf + (n < 512 ? n : 512));
-    }
-    {
-      uint64_t buf[512]{};
-      const size_t n = KernelObjects().CollectPayloads(
-          module_id, KernelObjectType::NetIntercept, buf, 512);
-      intercepts.assign(buf, buf + (n < 512 ? n : 512));
-    }
+    // outlive the fault. Unsafe hooks and services need the same explicit
+    // teardown as the unload path — otherwise the detour and the g_Services
+    // entry keep pointing into the faulted image (UAF in the host).
+    CollectAllKernelPayloads(module_id, KernelObjectType::MenuWidget, widgets);
+    CollectAllKernelPayloads(module_id, KernelObjectType::NetIntercept,
+                             intercepts);
+    CollectAllKernelPayloads(module_id, KernelObjectType::UnsafeHook,
+                             unsafe_hooks);
+    has_services = KernelObjects().LiveCountFor(
+                       module_id, KernelObjectType::Service) != 0;
     KernelObjects().RevokeOwner(module_id);
     CrashReportSnapshot snap{};
     snap.plugin_path = found->env.path;
@@ -2475,6 +2533,11 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     snap.owner_token = owner_token;
     *out_snap = std::move(snap);
   }
+  // Unsafe hooks go first: no trampoline may point into freed image code
+  // (same order as KernelObjectManager::CloseOwner; the image is still
+  // mapped here, the code only becomes garbage on unload/reload).
+  if (!unsafe_hooks.empty())
+    UnsafeRemoveHooks(unsafe_hooks);
   if (image_base && image_size)
     GetEventBus().UnsubscribeInRange(reinterpret_cast<uintptr_t>(image_base),
                                     reinterpret_cast<uintptr_t>(image_base) +
@@ -2482,10 +2545,32 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
   if (module_id != 0) {
     ClearMenuWidgetsForModule(module_id, widgets);
     UninterceptNetForModule(intercepts);
+    if (has_services)
+      Service_UnregisterByOwner(module_id);
   }
   CancelJobsByOwner(owner_token);
   // Стек и FN_ASSERT забирает HostOnPluginFault (тот же поток) до/после нас.
   return true;
+}
+
+// Test hook (Suite 159f): same containment as a real crash, without one.
+// Finds the module by path outside the manager lock, then runs the fault.
+bool ModuleManager::FaultModuleByPathForTest(const std::wstring &path) {
+  CoffEnvironment *env = nullptr;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    const std::wstring canon = CanonicalPath(path);
+    for (auto &m : coff_modules_) {
+      if (m->loaded && !m->faulted && m->env.path == canon) {
+        env = &m->env;
+        break;
+      }
+    }
+  }
+  if (!env)
+    return false;
+  CrashReportSnapshot snap{};
+  return MarkFaultedByEnv(env, 0xF159, nullptr, &snap);
 }
 
 void ModuleManager::SetFaultReport(uint64_t module_id,

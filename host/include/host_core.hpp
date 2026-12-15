@@ -213,6 +213,10 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept;
 void ClearMenuWidgetsForModule(uint64_t module_id,
                                const std::vector<uint64_t> &ids) noexcept;
 void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept;
+// SAM-159: plugin services die with their PluginProcess; host defaults
+// (owner 0) are never removed. Runs on the unload path and on the fault path
+// (both after the manager table is already updated).
+void Service_UnregisterByOwner(uint64_t owner_module_id);
 void SetDllDetachState(bool in_detach, bool process_terminating) noexcept;
 uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
@@ -558,6 +562,9 @@ public:
   bool MarkFaultedByEnv(const CoffEnvironment *env, uint32_t code,
                         const void *fault_addr,
                         CrashReportSnapshot *out_snap);
+  // Test hook (Suite 159f): crash containment for the loaded module at path
+  // without a real crash. False when the module is missing or already faulted.
+  bool FaultModuleByPathForTest(const std::wstring &path);
   // SAM-125: путь готового отчёта (пишет фоновый поток после записи файла).
   void SetFaultReport(uint64_t module_id, const std::string &path);
   // SAM-125: отметить DLL-крэш (per-callback containment) для статуса в меню.

@@ -24,7 +24,6 @@ namespace {
 
 struct KernelObjectEntry {
   KernelObjectType type = KernelObjectType::Timer;
-  uint32_t refs = 1;
   uint64_t owner = 0;
   uint64_t payload = 0;
   uint32_t gen = 0;
@@ -33,7 +32,8 @@ struct KernelObjectEntry {
 
 std::mutex g_KernelObjectsMtx;
 std::unordered_map<uint32_t, KernelObjectEntry> g_KernelLive;
-std::unordered_map<uint32_t, uint32_t> g_KernelNextGen;
+// No generation map: indexes are monotonic and never reused, so gen stays 0
+// and a stale handle can never alias a recycled object by construction.
 uint32_t g_KernelNextIndex = 1;
 uint64_t g_KernelCreated = 0;
 uint64_t g_KernelClosed = 0;
@@ -72,7 +72,7 @@ void Service_UnregisterByOwner(uint64_t owner_module_id) {
 KernelHandle KernelObjectManager::Create(KernelObjectType type,
                                          uint64_t owner_module_id,
                                          uint64_t payload_id,
-                                         const char *name) noexcept {
+                                         const char *name) {
   std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
   // Set semantics (mirrors the old per-env dedup): re-tracking the same
   // (type, owner, payload) returns the existing handle, never a duplicate.
@@ -85,7 +85,7 @@ KernelHandle KernelObjectManager::Create(KernelObjectType type,
     --g_KernelNextIndex;
     return kInvalidKernelHandle;
   }
-  uint32_t gen = g_KernelNextGen[index]++;
+  constexpr uint32_t gen = 0; // indexes are never reused: no aliasing, no map
   KernelObjectEntry e;
   e.type = type;
   e.owner = owner_module_id;
@@ -96,31 +96,6 @@ KernelHandle KernelObjectManager::Create(KernelObjectType type,
   g_KernelLive.emplace(index, std::move(e));
   ++g_KernelCreated;
   return KernelHandle{index, gen};
-}
-
-bool KernelObjectManager::AddRef(KernelHandle h) noexcept {
-  if (!h.Valid())
-    return false;
-  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
-  auto it = g_KernelLive.find(h.index);
-  if (it == g_KernelLive.end() || it->second.gen != h.gen)
-    return false;
-  ++it->second.refs;
-  return true;
-}
-
-bool KernelObjectManager::Release(KernelHandle h) noexcept {
-  if (!h.Valid())
-    return false;
-  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
-  auto it = g_KernelLive.find(h.index);
-  if (it == g_KernelLive.end() || it->second.gen != h.gen)
-    return false;
-  if (it->second.refs > 0 && --it->second.refs == 0) {
-    g_KernelLive.erase(it);
-    ++g_KernelClosed;
-  }
-  return true;
 }
 
 size_t KernelObjectManager::ReleaseByPayload(KernelObjectType type,
@@ -139,12 +114,13 @@ size_t KernelObjectManager::ReleaseByPayload(KernelObjectType type,
   return n;
 }
 
-size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) noexcept {
+size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
   // Extract under the lock, release without it: subsystem closers take
   // their own locks (EventBus, menu, omni, unsafe, services).
   std::vector<uint64_t> subs, widgets, intercepts, unsafe_hooks;
   std::vector<std::string> leaked_names;
   bool has_services = false;
+  size_t closed = 0;
   {
     std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
     for (auto it = g_KernelLive.begin(); it != g_KernelLive.end();) {
@@ -155,8 +131,12 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) noexcept {
       KernelObjectEntry e = it->second;
       it = g_KernelLive.erase(it);
       ++g_KernelClosed;
-      leaked_names.push_back(e.name.empty() ? KernelObjectTypeName(e.type)
-                                            : e.name);
+      ++closed;
+      // MenuWidget has no Menu_Remove verb: the kernel always closes it, so
+      // it is never a leak and stays out of the report (noise otherwise).
+      if (e.type != KernelObjectType::MenuWidget)
+        leaked_names.push_back(e.name.empty() ? KernelObjectTypeName(e.type)
+                                              : e.name);
       switch (e.type) {
       case KernelObjectType::Subscription:
         subs.push_back(e.payload);
@@ -210,7 +190,7 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) noexcept {
     }
     OutputDebugStringA(note);
   }
-  return leaked_names.size();
+  return closed;
 }
 
 size_t KernelObjectManager::RevokeOwner(uint64_t owner_module_id) noexcept {

@@ -96,6 +96,15 @@ FENTANYL_HOST_API void FentanylCoffKernelStats(uint64_t *out_live,
     *out_closed = host::KernelObjects().ClosedTotal();
 }
 
+// SAM-159 (Suite 159f): crash containment for the loaded module at path,
+// without a real crash. Same path as a real fault (unsafe hooks + services
+// die with the module); the snapshot is discarded.
+FENTANYL_HOST_API bool FentanylFaultModuleForTest(const wchar_t *path) {
+  if (!path)
+    return false;
+  return host::GetModuleManager().FaultModuleByPathForTest(path);
+}
+
 FENTANYL_HOST_API void FentanylShutdownHost() {
   host::builtin::ShutdownAll();
   host::ImGui_UninstallHooks();

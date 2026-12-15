@@ -200,6 +200,8 @@ struct HostBindings {
   bool (*CoffSetModuleQuota)(const wchar_t *path, size_t max_bytes) = nullptr;
   void (*CoffKernelStats)(uint64_t *out_live, uint64_t *out_created,
                           uint64_t *out_closed) = nullptr;
+  // SAM-159: crash containment without a real crash (Suite 159f).
+  bool (*FaultModuleForTest)(const wchar_t *path) = nullptr;
   // Suite 34: engine interface resolver (host-only additive exports).
   int (*EngineInterfaceResolve)(uint32_t interface_id, void **out_ptr,
                                 const char **out_version) = nullptr;
@@ -422,6 +424,8 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffSetModuleQuota",
                   h.CoffSetModuleQuota) &&
          BindProc(h.module, "FentanylCoffKernelStats", h.CoffKernelStats) &&
+         BindProc(h.module, "FentanylFaultModuleForTest",
+                  h.FaultModuleForTest) &&
          BindProc(h.module, "FentanylEngineInterfaceResolve",
                   h.EngineInterfaceResolve) &&
          BindProc(h.module, "FentanylEngineInterfaceStatus",
@@ -11276,9 +11280,20 @@ bool RunSuite159a_StateMachine() {
   CHECK(!host::PluginStateTryEnter(s, PluginState::Ready));
   CHECK(s == PluginState::Suspended);
   CHECK(host::PluginStateTryEnter(s, PluginState::Reloading));
-  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
   CHECK(s == PluginState::Reloading);
-  CHECK(host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Reloading)); // repeat: no
+  // Reload quarantine rollback: a failed reload returns the slot to the
+  // still-working old generation (ReloadCoffAt restores the pre-reload state).
+  CHECK(host::PluginStateTryEnter(s, PluginState::Suspended));
+  CHECK(s == PluginState::Suspended);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading));
+  CHECK(host::PluginStateTryEnter(s, PluginState::Running)); // rollback variant
+  CHECK(s == PluginState::Running);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading));
+  CHECK(host::PluginStateTryEnter(s, PluginState::Faulted)); // fault mid-reload
+  CHECK(s == PluginState::Faulted);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading)); // retry
+  CHECK(host::PluginStateTryEnter(s, PluginState::Ready));     // reload success
   CHECK(host::PluginStateTryEnter(s, PluginState::Faulted));
   CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
   CHECK(s == PluginState::Faulted);
@@ -11291,8 +11306,8 @@ bool RunSuite159a_StateMachine() {
   CHECK(host::PluginStateTryEnter(d, PluginState::Loading));
   PluginState l = PluginState::Loading;
   CHECK(!host::PluginStateTryEnter(l, PluginState::Disabled));
-  CHECK(host::PluginStateName(PluginState::Running)[0] != '\\0');
-  CHECK(host::PluginStateName(PluginState::Faulted)[0] != '\\0');
+  CHECK(host::PluginStateName(PluginState::Running)[0] != '\0');
+  CHECK(host::PluginStateName(PluginState::Faulted)[0] != '\0');
   std::printf("[Suite 159a] PASSED\n");
   return true;
 }
@@ -11315,7 +11330,7 @@ bool RunSuite159b_LoadErrors() {
   for (int i = 0; i <= 11; ++i) {
     const host::LoadError e = host::LoadErrorFromAudit(i);
     CHECK(host::LoadErrorCodeText(e)[0] == 'E');
-    CHECK(host::LoadErrorText(e)[0] != '\\0');
+    CHECK(host::LoadErrorText(e)[0] != '\0');
   }
   std::printf("[Suite 159b] PASSED\n");
   return true;
@@ -11335,9 +11350,9 @@ bool RunSuite159c_Journal() {
   CHECK(j.Record(host::LoadStep::Protect, 7));
   CHECK(j.entries[0].step == host::LoadStep::Protect);
   CHECK(j.entries[0].duration_us == 7);
-  CHECK(host::LoadStepName(host::LoadStep::Protect)[0] != '\\0');
+  CHECK(host::LoadStepName(host::LoadStep::Protect)[0] != '\0');
   CHECK(host::KernelObjectTypeName(host::KernelObjectType::Subscription)[0] !=
-        '\\0');
+        '\0');
   std::printf("[Suite 159c] PASSED\n");
   return true;
 }
@@ -11397,10 +11412,145 @@ bool RunSuite159e_Cycles(const HostBindings &host,
   return true;
 }
 
+bool RunSuite159f_FaultAndQuarantine(const HostBindings &host,
+                                       const dota::detail::CoreApiTable *api,
+                                       const std::filesystem::path &test_obj) {
+  std::printf("[Suite 159f] Fault containment + reload-quarantine rollback...\n");
+  CHECK(host.FaultModuleForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // QuarantineCtl mirror (layout 1:1 with the plugin, same tag formula as
+  // Suite 57): flags are reset here so earlier suites cannot leak a gate.
+  struct QuarantineCtlMirror {
+    uint32_t request = 0;
+    uint32_t spawned = 0;
+    uint32_t gate = 0;
+    uint32_t started = 0;
+    uint32_t done = 0;
+    uint32_t unload_spawn = 0;
+    uint64_t handle = 0;
+  };
+  constexpr uint64_t kQOwner = 0x5714ULL;
+  auto tag_of = [](size_t sz, size_t al) {
+    return static_cast<uint32_t>((sz * 2654435761ULL) ^ al);
+  };
+  bool existed = false;
+  auto *ctl = static_cast<QuarantineCtlMirror *>(api->HotState_GetOrCreate(
+      Hash64Str("TestOmniPlugin/JobQuarantine"), sizeof(QuarantineCtlMirror),
+      alignof(QuarantineCtlMirror),
+      tag_of(sizeof(QuarantineCtlMirror), alignof(QuarantineCtlMirror)),
+      &existed));
+  CHECK(ctl != nullptr);
+  std::atomic_ref<uint32_t>{ctl->request}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->spawned}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->gate}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->started}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->done}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->unload_spawn}.store(
+      0, std::memory_order_release);
+  std::atomic_ref<uint64_t>{ctl->handle}.store(0, std::memory_order_release);
+
+  // --- Fault: everything owned dies with the module, image stays mapped. ---
+  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+  host.Tick(7000, 0.033f); // Ready -> Running (fault hops from either)
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  uint64_t live_loaded = 0, created0 = 0, closed0 = 0;
+  host.CoffKernelStats(&live_loaded, &created0, &closed0);
+
+  CHECK(host.FaultModuleForTest(test_obj.c_str()));
+  CHECK(!host.FaultModuleForTest(test_obj.c_str())); // first crash wins
+  CHECK(api->Service_Query(kProbeService) == nullptr); // service died, no UAF
+  CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                             nullptr, nullptr, nullptr)); // image kept
+  uint64_t live_fault = 0, created1 = 0, closed1 = 0;
+  host.CoffKernelStats(&live_fault, &created1, &closed1);
+  CHECK(live_fault < live_loaded); // bookkeeping revoked with the module
+
+  // Reload-after-fault: new generation, OnLoad re-registers the service.
+  uint64_t gen0 = 0, mid0 = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen0, &mid0, nullptr, nullptr,
+                             nullptr, nullptr));
+  CHECK(host.ReloadPlugin(test_obj.c_str()));
+  uint64_t gen1 = 0, mid1 = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen1, &mid1, nullptr, nullptr,
+                             nullptr, nullptr));
+  CHECK(gen1 == gen0 + 1 && mid1 == mid0);
+  host.Tick(7001, 0.033f);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  host.UnloadAll();
+  CHECK(api->Service_Query(kProbeService) == nullptr); // unload kills it too
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // --- Reload quarantine: the old generation keeps working, retry wins. ---
+  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+  std::atomic_ref<uint32_t>{ctl->request}.store(1, std::memory_order_release);
+  HeroInfo qinfo{};
+  qinfo.kind = EntityKind::Creep;
+  qinfo.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+  qinfo.team = Enum::TeamNum::Dire;
+  qinfo.is_alive = true;
+  qinfo.is_dormant = false;
+  qinfo.pos = {340.0f, 80.0f, 128.0f};
+  qinfo.hp = 120.0f;
+  qinfo.max_hp = 550.0f;
+  CHECK(host.MockSpawnUnit(&qinfo, "C_DOTA_BaseNPC_Creep_Lane",
+                           "C_DOTA_BaseNPC_Creep_Lane", false) != 0);
+  host.Tick(7002, 0.033f); // dispatch OnEntityCreate -> gate task spawns
+  bool started = false;
+  const uint64_t qt0 = GetTickCount64();
+  while (GetTickCount64() - qt0 < 10000) {
+    if (std::atomic_ref<uint32_t>{ctl->started}.load(
+            std::memory_order_acquire) != 0) {
+      started = true; // running on a worker, not queued (else drained)
+      break;
+    }
+    Sleep(1);
+  }
+  CHECK(started);
+  uint64_t gen_q = 0, mid_q = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen_q, &mid_q, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(!host.ReloadPlugin(test_obj.c_str())); // quarantine: owner task live
+  CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                             nullptr, nullptr, nullptr)); // slot alive
+  std::atomic_ref<uint32_t>{ctl->gate}.store(1, std::memory_order_release);
+  api->Jobs_Join2(std::atomic_ref<uint64_t>{ctl->handle}.load(
+                      std::memory_order_acquire),
+                  0);
+  CHECK(std::atomic_ref<uint32_t>{ctl->done}.load(
+            std::memory_order_acquire) == 1);
+  // The failed reload rolled the state back (Reloading -> Running), so the
+  // retry is accepted; without the rollback it stays stuck in Reloading.
+  CHECK(host.ReloadPlugin(test_obj.c_str()));
+  uint64_t gen_r = 0, mid_r = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen_r, &mid_r, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen_r == gen_q + 1 && mid_r == mid_q);
+  host.UnloadAll();
+  CHECK(!host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                              nullptr, nullptr, nullptr));
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  api->Jobs_CancelByOwner(kQOwner);
+  {
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(pi.queued_total == 0 && pi.active_total == 0);
+  }
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 159f] PASSED\n");
+  return true;
+}
+
 bool RunSuite159(const HostBindings &host, const dota::detail::CoreApiTable *api,
                 const TestPaths &paths) {
   std::printf("[Suite 159] COFF loader as the kernel core...\n");
   CHECK(host.CoffKernelStats);
+  CHECK(host.FaultModuleForTest);
   CHECK(!paths.test_obj.empty());
   bool ok = true;
   ok = ok && RunSuite159a_StateMachine();
@@ -11408,6 +11558,7 @@ bool RunSuite159(const HostBindings &host, const dota::detail::CoreApiTable *api
   ok = ok && RunSuite159c_Journal();
   ok = ok && RunSuite159d_Audit(host);
   ok = ok && RunSuite159e_Cycles(host, api, paths.test_obj);
+  ok = ok && RunSuite159f_FaultAndQuarantine(host, api, paths.test_obj);
   if (ok)
     std::printf("[Suite 159] PASSED\n");
   return ok;
