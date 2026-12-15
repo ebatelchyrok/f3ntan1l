@@ -17,8 +17,11 @@ vocabulary, --self-test checks parity Python <-> CUE <-> JSON Schema):
                  "unit": ..., "range": {"min":..,"max":..}, ...}]}]}
   raw dumper: {"meta": {"format_version": 1, "mode": "live", ...},
     "classes": [{"module":..., "name":..., ...}],
-    "fields": [{"module":..., "class_name":..., "name":...,
+    "fields": [{"module":..., "class":..., "name":...,
                 "type":..., "offset":..., "size":...}, ...]}
+  (field rows spell the class key `"class"` on real dumps (`WriteField`
+  in ir_json.cpp); `"class_name"` is the older-fixture spelling — both
+  load, like the producer's `alias = "class"`).
 `load_ir` accepts both and normalizes the raw dumper encoding to the
 canonical model (`ir from-fenv` materializes it to a file). The version
 gate is one: raw `format_version: N` means semver `N.x.y`, so an unknown
@@ -209,9 +212,15 @@ def normalize_fenv(doc: dict, where: object) -> dict:
         for key in REQUIRED_MEMBER_KEYS:
             if key not in f:
                 raise IrError("%s: field misses %r" % (where, key))
+        # The dumper writes "class" (ir_json.cpp WriteField), older
+        # fixtures use "class_name" (producer alias accepts both).
         cn = f.get("class_name", "")
+        alias = f.get("class", "")
+        if alias and cn and alias != cn:
+            raise IrError("%s: field has conflicting class/class_name" % where)
+        cn = cn or alias
         if not isinstance(cn, str) or not cn:
-            raise IrError("%s: field needs a class_name" % where)
+            raise IrError("%s: field needs a class or class_name" % where)
         if "module" in f and not isinstance(f["module"], str):
             raise IrError("%s: field module must be a string" % where)
         row = {k: f[k] for k in REQUIRED_MEMBER_KEYS}
@@ -581,6 +590,42 @@ def self_test() -> int:
             fenv_ok = False
         check(fenv_ok, "raw fenv encoding loads as member IR")
 
+        # Real dumps spell the class key "class" (ir_json.cpp
+        # WriteField), not "class_name": both load identically.
+        real = {"meta": {"format_version": 1, "mode": "live"},
+                "classes": [{"module": "server", "name": "C", "size": 8}],
+                "fields": [{"module": "server", "class": "C", "name": "f",
+                            "type": "t", "offset": 0, "size": 4}]}
+        (d / "real.json").write_text(json.dumps(real), encoding="utf-8")
+        try:
+            real_ok = index_members(
+                load_ir(d / "real.json"))[("server", "C", "f")][
+                    "offset"] == 0
+        except (IrError, KeyError):
+            real_ok = False
+        check(real_ok, "real dumper class spelling loads as member IR")
+
+        # Both spellings at once with different values refuse (fail
+        # closed, like the producer's duplicate-field error).
+        clash = {"meta": {"format_version": 1, "mode": "live"},
+                 "classes": [], "fields": [
+                     {"module": "m", "class": "A", "class_name": "B",
+                      "name": "f", "type": "t", "offset": 0, "size": 4}]}
+        (d / "clash.json").write_text(json.dumps(clash), encoding="utf-8")
+        try:
+            load_ir(d / "clash.json")
+            clash_refused = False
+        except IrError:
+            clash_refused = True
+        check(clash_refused, "conflicting class/class_name is refused")
+
+        # from-fenv takes no --report (that flag belongs to
+        # apply-overrides): refusing beats silently writing nothing.
+        rc = main(["from-fenv", str(d / "fenv.json"), "--report",
+                   str(d / "r.json")])
+        check(rc == 2 and not (d / "r.json").exists(),
+              "from-fenv --report is refused")
+
         # Raw encoding honors the same gate: bad major, static probe,
         # and missing version are refused, never silently read.
         for tag, bad in (
@@ -857,6 +902,11 @@ def main(argv: list[str] | None = None) -> int:
             if not args.a:
                 print("ir ERROR: need <fenv-ir.json> [--out members.json]",
                       file=sys.stderr)
+                return 2
+            if args.report:
+                print("ir ERROR: from-fenv takes no --report "
+                      "(nothing is overlaid here; --report belongs "
+                      "to apply-overrides)", file=sys.stderr)
                 return 2
             doc = load_ir(args.a)
             if args.out:
