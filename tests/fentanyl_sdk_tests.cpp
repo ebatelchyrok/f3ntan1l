@@ -1,4 +1,5 @@
 #include <dota/coff_caps.hpp>
+#include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
@@ -8,6 +9,7 @@
 #include <dota/proto_wire.hpp>
 #include <dota/units.hpp>
 #include <dota/unsafe.hpp>
+#include <fn/flags.hpp>
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
 #include <fn/lru_cache.hpp>
@@ -18,6 +20,7 @@
 #include <fn/reflect.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
+#include <fn/units.hpp>
 #include <fn/views.hpp>
 #include "scenario_dsl.hpp"
 #include "snapshot_match_scene.hpp"
@@ -197,6 +200,9 @@ struct HostBindings {
                          size_t err_cap) = nullptr;
   const void *(*CoffGetApiProc)(const wchar_t *path,
                                 const char *proc_name) = nullptr;
+  // SAM-164: import-denial text + worker level-guard trip (host-only).
+  size_t (*CoffGetApiProcDenyForTest)(char *out, size_t cap) = nullptr;
+  uint64_t (*WorkerMutationLastForTest)(char *out, size_t cap) = nullptr;
   bool (*CoffModuleStats)(const wchar_t *path, uint64_t *out_generation,
                           uint64_t *out_module_id, size_t *out_widgets,
                           size_t *out_hooks, size_t *out_quota_used,
@@ -433,6 +439,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffCheckExternal", h.CoffCheckExternal) &&
          BindProc(h.module, "FentanylCoffAuditBuffer", h.CoffAuditBuffer) &&
          BindProc(h.module, "FentanylCoffGetApiProc", h.CoffGetApiProc) &&
+         BindProc(h.module, "FentanylCoffGetApiProcDenyForTest",
+                  h.CoffGetApiProcDenyForTest) &&
+         BindProc(h.module, "FentanylWorkerMutationLastForTest",
+                  h.WorkerMutationLastForTest) &&
          BindProc(h.module, "FentanylCoffModuleStats", h.CoffModuleStats) &&
          BindProc(h.module, "FentanylCoffSetModuleQuota",
                   h.CoffSetModuleQuota) &&
@@ -17766,8 +17776,25 @@ bool RunSuite147Counters(const HostBindings &host,
   }
   host::PoolTraceCountersSnapshot base{};
   host.PoolTraceCountersForTest(&base);
-  Sleep(200); // простой: воркеры паркуются
+  // Детерминированный цикл сон→пробуждение→сон: спин поиска лишь ~5мкс, поэтому
+  // воркеры успевают запарковаться до base и голый Sleep(200) гонялся (на CI
+  // s1.parks == base.parks). Будим пул задачей и ждём перепарковки опросом.
+  {
+    dota::JobsTaskDesc d{};
+    d.fn = &suite147::NopThunk;
+    d.owner_token = 0x4700ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(0x4700ULL);
+  }
   host::PoolTraceCountersSnapshot s1{};
+  for (int i = 0; i < 100; ++i) {
+    host.PoolTraceCountersForTest(&s1);
+    if (s1.parks > base.parks)
+      break;
+    Sleep(20);
+  }
   host.PoolTraceCountersForTest(&s1);
   CHECK(s1.parks > base.parks);
   { // пробуждение спящего пула одной задачей
@@ -20133,6 +20160,114 @@ bool RunSuite117Sam117(const HostBindings &host,
   return true;
 }
 
+// SAM-166: базовые типы fn:: — Quantity/литералы, Opaque, Refined, Flags.
+// Чистые типы без хоста: арифметика единиц, округление литералов,
+// Make/MakeChecked, маски своего enum, размер как у голого значения.
+bool RunSuiteSam166() {
+  std::printf("[Suite Sam166] fn:: Quantity/Opaque/Refined/Flags...\\n");
+  // NOTE: файл уже видит dota::literals через file-scope using, поэтому
+  // `using namespace fn::literals` делал суффиксы _u/_s/_ms/_deg/_pct/_hp/_gold
+  // неоднозначными (MSVC C2668). Те же fn-операторы вызываются
+  // квалифицированно — смысл теста не меняется.
+
+  // Quantity: арифметика и сравнение внутри одной размерности.
+  {
+    fn::Distance d = fn::literals::operator""_u(600ULL);
+    CHECK(d.Raw() == 600.0f);
+    CHECK((d + fn::literals::operator""_u(100ULL)).Raw() == 700.0f);
+    CHECK((d - fn::literals::operator""_u(600ULL)) == fn::Distance{0.0f});
+    CHECK((d * 2.0f).Raw() == 1200.0f);
+    CHECK((d / 2.0f).Raw() == 300.0f);
+    d += fn::literals::operator""_u(50ULL);
+    CHECK(d == fn::literals::operator""_u(650ULL));
+    CHECK(fn::literals::operator""_u(650ULL) > fn::literals::operator""_u(600ULL) &&
+          fn::literals::operator""_u(600ULL) <= fn::literals::operator""_u(600ULL) &&
+          fn::literals::operator""_u(600ULL) != fn::literals::operator""_u(650ULL));
+    static_assert(sizeof(fn::Distance) == sizeof(float));
+    static_assert(std::is_trivially_copyable_v<fn::Distance>);
+  }
+
+  // Скорость * время = расстояние; расстояние / скорость = время.
+  {
+    const fn::Speed s{300.0f};
+    const fn::Duration t = fn::literals::operator""_s(2ULL);
+    CHECK((s * t) == fn::literals::operator""_u(600ULL));
+    CHECK((t * s) == fn::literals::operator""_u(600ULL));
+    CHECK((fn::literals::operator""_u(600ULL) / s) == fn::literals::operator""_s(2ULL));
+  }
+
+  // Литералы и их округление.
+  {
+    CHECK_NEAR((fn::literals::operator""_ms(150ULL)).Raw(), 0.15f, 1e-6f);
+    CHECK_NEAR((fn::literals::operator""_ticks(3ULL)).Raw(), 0.1f, 1e-6f);
+    CHECK((fn::literals::operator""_deg(90ULL)).Raw() == 90.0f);
+    CHECK((fn::literals::operator""_pct(25ULL)).Raw() == 25.0f);
+    // _hp/_gold — только template<char...> (проверка диапазона [SAM166-E32],
+    // ULL-перегрузки нет сознательно): явный вызов — с символами-аргументами.
+    CHECK((fn::literals::operator""_hp<'3', '0', '0'>()).Raw() == 300);
+    CHECK((fn::literals::operator""_mana(120ULL)).Raw() == 120.0f);
+    CHECK((fn::literals::operator""_gold<'5', '0', '0'>()).Raw() == 500);
+    CHECK_NEAR(fn::TicksToDuration(30).Raw(), 1.0f, 1e-6f);
+    CHECK_NEAR((fn::literals::operator""_s(2ULL) + fn::literals::operator""_ms(500ULL)).Raw(), 2.5f, 1e-6f);
+  }
+
+  // Opaque: разные теги несовместимы, размер как у голого значения.
+  {
+    using SlotA = fn::Opaque<int32_t, struct Sam166ATag>;
+    using SlotB = fn::Opaque<int32_t, struct Sam166BTag>;
+    static_assert(sizeof(SlotA) == 4);
+    static_assert(std::is_trivially_copyable_v<SlotA>);
+    static_assert(!std::is_same_v<SlotA, SlotB>);
+    static_assert(!std::is_convertible_v<SlotA, int32_t>);
+    CHECK(SlotA{7}.Raw() == 7);
+    CHECK(SlotA{7} == SlotA{7});
+    CHECK(dota::PlayerSlot{3}.Raw() == 3);
+    CHECK(dota::EntIndex{9}.Raw() == 9);
+  }
+
+  // Refined: Make возвращает Result, MakeChecked проверяет при компиляции.
+  {
+    using Level = fn::Level;
+    const auto ok = Level::Make(25);
+    CHECK(ok.IsOk() && ok.Value().Value() == 25);
+    const auto err = Level::Make(99);
+    CHECK(err.IsErr() && err.Error() == fn::RefineFault::OutOfRange);
+    CHECK(err.ValueOr(Level::MakeChecked<1>()).Value() == 1);
+    constexpr Level kLvl = Level::MakeChecked<30>();
+    static_assert(kLvl.Value() == 30);
+    CHECK(kLvl.Value() == 30);
+    using HpPct = fn::Refined<float, fn::Range<0, 100>>;
+    CHECK(HpPct::Make(62.5f).IsOk());
+    CHECK(HpPct::Make(101.0f).IsErr());
+  }
+
+  // Flags: операции только для своего enum.
+  {
+    enum class Sam166Mask : uint32_t { Read = 1u, Write = 2u, Exec = 4u };
+    fn::Flags<Sam166Mask> f(Sam166Mask::Read);
+    f |= Sam166Mask::Write;
+    CHECK(f.Has(Sam166Mask::Read) && f.Has(Sam166Mask::Write));
+    CHECK(!f.Has(Sam166Mask::Exec));
+    CHECK(f.HasAny(fn::Flags<Sam166Mask>(Sam166Mask::Write) |
+                   Sam166Mask::Exec));
+    f.Toggle(Sam166Mask::Exec);
+    CHECK(f.Has(Sam166Mask::Exec));
+    f.Remove(Sam166Mask::Write);
+    CHECK(!f.Has(Sam166Mask::Write));
+    CHECK(f.Raw() == (1u | 4u));
+    // Операторы возвращают Flags<E>: результат сразу присваивается и комбинируется.
+    fn::Flags<Sam166Mask> combined =
+        fn::Flags<Sam166Mask>(Sam166Mask::Read) | Sam166Mask::Write;
+    CHECK(combined.Has(Sam166Mask::Read) && combined.Has(Sam166Mask::Write));
+    CHECK(combined.Raw() == (1u | 2u));
+    CHECK((~combined).Has(Sam166Mask::Exec));
+    CHECK(!(combined & Sam166Mask::Exec));
+  }
+
+  std::printf("[Suite Sam166] PASSED\\n");
+  return true;
+}
+
 // SAM-157: замер снимка полного матча (план v3 R-05 шаг 1). Сцена —
 // tests/snapshot_match_scene.hpp, канон — bench/snapshot_match.json.
 // Литералы ниже (310/11470/900/16310/64/2170) — независимый пин канона:
@@ -21557,11 +21692,11 @@ bool RunSuiteSam160() {
   static_assert(DecideTableLoad(kWord, kWord, kGi,
                                 kAbiRequiresDefault).decision ==
                 LoadDecision::kLoad);
-  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.0,Net>=29.0").decision ==
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=30.0,Net>=30.0").decision ==
         LoadDecision::kLoad);
-  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.99").decision ==
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=30.99").decision ==
         LoadDecision::kRejectTooNew);
-  CHECK(DecideTableLoad(kWord, kWord, kGi, "NoSuchGroup>=29.0").decision ==
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "NoSuchGroup>=30.0").decision ==
         LoadDecision::kRejectTooNew);
   CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").req.malformed);
   CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").decision ==
@@ -21577,6 +21712,133 @@ bool RunSuiteSam160() {
   CHECK(Decide(kBefore, kAfter) == LoadDecision::kRejectTooNew);
 
   std::printf("[Suite SAM-160] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE SAM-164: X-таблица как системные вызовы ========
+// plan_v3 K-05 (дескрипторы глаголов), K-08 (проверка cap при импорте), R-08
+// (уровень потока; неразмеченный глагол по умолчанию только игровой).
+struct Sam164WorkerCtx {
+  const dota::detail::CoreApiTable *api;
+  std::atomic<int> *done;
+};
+
+void Sam164WorkerThunk(void *ctx) noexcept {
+  auto *c = static_cast<Sam164WorkerCtx *>(ctx);
+  dota::OrderEvent order{};
+  c->api->Order_Submit(order, 0, 0);
+  c->done->store(1, std::memory_order_release);
+}
+
+bool RunSuiteSam164(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api,
+                    const TestPaths &paths) {
+  std::printf("[Suite SAM-164] Verb descriptors, import cap gate, thread "
+              "level...\n");
+  using namespace dota::abi;
+
+  // 1. Descriptor table: one row per X entry, same order as the pin.
+  CHECK(kApiVerbCount == 572u);
+  CHECK(kApiVerbCount == ::dota::detail::kApiCount);
+  {
+    const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
+    CHECK(raw != nullptr);
+    CHECK(raw->level == ApiVerbLevel::Raw);
+    CHECK(raw->cap == dota::coff::kCapRaw);
+    CHECK(std::string_view(raw->group) == "Unsafe");
+    CHECK(EffectiveLevel(*raw) == ApiVerbLevel::Raw);
+    const ApiVerbDesc *ord = FindVerbDesc("Order_Submit");
+    CHECK(ord != nullptr);
+    CHECK(ord->level == ApiVerbLevel::Game && ord->cap == 0);
+    CHECK(std::string_view(ord->group) == "Actions");
+    // SAM-164 round-1: read-only ledger observers are Any (thread-free),
+    // still capability-gated at import.
+    const ApiVerbDesc *led = FindVerbDesc("Unsafe_LedgerCount");
+    CHECK(led != nullptr);
+    CHECK(led->level == ApiVerbLevel::Any);
+    CHECK(led->cap == dota::coff::kCapRaw);
+    CHECK(EffectiveLevel(*led) == ApiVerbLevel::Any);
+    const ApiVerbDesc *lat = FindVerbDesc("Unsafe_LedgerAt");
+    CHECK(lat != nullptr && lat->level == ApiVerbLevel::Any);
+    const ApiVerbDesc *eng = FindVerbDesc("Engine_IsInGame");
+    CHECK(eng != nullptr && eng->level == ApiVerbLevel::Unmarked);
+    CHECK(EffectiveLevel(*eng) == ApiVerbLevel::Game); // R-08/Q-07 default
+    CHECK(FindVerbDesc("NoSuchVerb") == nullptr);
+    for (uint32_t i = 0; i < kApiVerbCount; ++i)
+      for (uint32_t j = i + 1; j < kApiVerbCount; ++j)
+        CHECK(std::strcmp(kApiVerbs[i].name, kApiVerbs[j].name) != 0);
+    // since rides the group version: the manifest gate stays per-group.
+    const GroupIndex gi = kAbiGroupIndex();
+    for (uint32_t i = 0; i < kApiVerbCount; ++i) {
+      const int idx = FindGroupIndex(gi, kApiVerbs[i].group);
+      CHECK(idx >= 0);
+      const GroupVersion gv = gi.groups[static_cast<size_t>(idx)].version;
+      CHECK(kApiVerbs[i].since_major == gv.major);
+      CHECK(kApiVerbs[i].since_minor <= gv.minor);
+    }
+  }
+
+  // 2. Import gate: Raw verb without kCapRaw is denied with an E1007 reason.
+  {
+    host.UnloadAll();
+    host.MockReset();
+    CHECK(
+        host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAllRaw, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Mem_ReadGuarded") !=
+          nullptr);
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Mem_ReadGuarded") ==
+          nullptr);
+    char deny[256]{};
+    CHECK(host.CoffGetApiProcDenyForTest(deny, sizeof(deny)) > 0);
+    CHECK(std::strstr(deny, "E1007") != nullptr &&
+          std::strstr(deny, "Mem_ReadGuarded") != nullptr &&
+          std::strstr(deny, "kCapRaw") != nullptr);
+    host.UnloadAll();
+    if (!paths.farmer_obj.empty() &&
+        host.LoadPluginEx(paths.farmer_obj.c_str(), dota::coff::kCapAllRaw,
+                          0)) {
+      CHECK(host.CoffGetApiProc(paths.farmer_obj.c_str(), "Mem_ReadGuarded") ==
+            nullptr);
+      CHECK(host.CoffGetApiProcDenyForTest(deny, sizeof(deny)) > 0);
+      CHECK(std::strstr(deny, "DotaPluginCaps") != nullptr);
+      host.UnloadAll();
+    }
+  }
+
+  // 3. Thread level: Game verb from a pool worker trips the guard with text.
+  {
+    host.UnloadAll();
+    host.MockReset();
+    char trip[256]{};
+    const uint64_t trips0 =
+        host.WorkerMutationLastForTest(trip, sizeof(trip));
+    std::atomic<int> done{0};
+    Sam164WorkerCtx ctx{api, &done};
+    api->Jobs_EnqueueAsync(&Sam164WorkerThunk, &ctx, 0x1640ULL);
+    const uint64_t t0 = GetTickCount64();
+    while (done.load(std::memory_order_acquire) == 0) {
+      if (GetTickCount64() - t0 > 10000)
+        break;
+      Sleep(1);
+    }
+    CHECK(done.load(std::memory_order_acquire) == 1);
+    const uint64_t trips1 =
+        host.WorkerMutationLastForTest(trip, sizeof(trip));
+    CHECK(trips1 == trips0 + 1);
+    CHECK(std::strstr(trip, "Order_Submit") != nullptr &&
+          std::strstr(trip, "worker") != nullptr &&
+          std::strstr(trip, "game thread") != nullptr);
+    // The dummy order is mock-recorded or live-dropped; drain whatever
+    // landed so later suites start clean.
+    dota::OrderEvent sink[16];
+    (void)host.MockPopOrders(sink, 16);
+    host.UnloadAll();
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-164] PASSED\n");
   return true;
 }
 
@@ -21694,6 +21956,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite41(host, api);
   ok = ok && RunSuiteSam157(host, api);
   ok = ok && RunSuiteSam162(host, api);
+  ok = ok && RunSuiteSam166();
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
@@ -21731,6 +21994,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite128Sam128();
   ok = ok && RunSuite127Sam127(host, api);
   ok = ok && RunSuiteSam160();
+  ok = ok && RunSuiteSam164(host, api, paths);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

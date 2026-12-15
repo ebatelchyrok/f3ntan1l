@@ -28,6 +28,10 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 | `fn/bits.hpp` | битовые операции без `<bit>` | `PopCount/CLZ/CTZ/Rotl/Rotr` |
 | `fn/stop_token.hpp` | кооперативная отмена | `StopSource`, `StopToken` |
 | `fn/time.hpp` | wall-часы поверх `CrtApi` | `Deadline`, `NowSeconds`, `HasClock` |
+| `fn/units.hpp` | единицы вместо `float` | `Quantity<Dim,Rep>`, `Distance`, `Duration`, `Speed`, `Angle`, `Hp`, `Mana`, `Gold`, `Xp`, `Charges`, `Percent`, `Level`, литералы `600_u`, `2_s`, `150_ms`, `3_ticks`, `90_deg` |
+| `fn/opaque.hpp` | непрозрачные индексы без смешивания | `Opaque<T,Tag>` |
+| `fn/refined.hpp` | значения с предикатом и проверкой | `Refined<T,Pred>`, `Range<Lo,Hi>`, `RefineFault` |
+| `fn/flags.hpp` | битовые флаги только своего enum | `Flags<E>`, `EnumMask` |
 
 ## T1 контейнеры и текст — аллокации только через политику в типе
 

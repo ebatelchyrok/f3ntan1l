@@ -425,6 +425,10 @@ IndustrialState g_Ind;
 thread_local uint8_t *tl_WorkerScratchPtr = nullptr;
 thread_local size_t tl_WorkerOffset = 0;
 thread_local bool tl_InWorkerThread = false;
+// SAM-164: last worker-thread level-guard trip (observe-only diagnostics).
+std::mutex g_WorkerMutationMtx;
+char g_WorkerMutationLast[192]{};
+std::uint64_t g_WorkerMutationTrips = 0;
 // Owner attribution for work spawned without an explicit owner token.
 // Set around Single / main-tick job execution; ParallelFor snapshots it
 // into the batch so CancelByOwner can wait for attributable slices.

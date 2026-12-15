@@ -216,7 +216,7 @@ dota::Handle Modifier_GetAuraOwner(dota::Handle mod) {
 
 void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
                   uint32_t /*ttl_ms*/) {
-  NoteWorkerThreadMutation("Order_Submit");
+  NoteWorkerThreadMutation("Order_Submit", dota::abi::ApiVerbLevel::Game);
   {
     std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
     if (!order.is_from_script && order.issuer.IsValid()) {
