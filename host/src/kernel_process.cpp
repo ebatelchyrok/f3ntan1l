@@ -1,0 +1,281 @@
+// SAM-159 [B0-5]: kernel object manager, load error texts, audit mapping.
+//
+// Host-only translation unit. All plugin-owned resources (subscriptions,
+// menu widgets, net intercepts, unsafe hooks, services, heap) are tracked in
+// one table keyed by owner module_id; the single unload path closes the whole
+// table so a leaked handle is impossible by construction. Closers run WITHOUT
+// the manager lock held (subsystems take their own locks).
+
+#include "host_core.hpp"
+#include "kernel_process.hpp"
+#include "schema_bridge_internal.hpp"
+#include "unsafe_ops.hpp"
+
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace host {
+
+namespace {
+
+struct KernelObjectEntry {
+  KernelObjectType type = KernelObjectType::Timer;
+  uint64_t owner = 0;
+  uint64_t payload = 0;
+  uint32_t gen = 0;
+  std::string name;
+};
+
+std::mutex g_KernelObjectsMtx;
+std::unordered_map<uint32_t, KernelObjectEntry> g_KernelLive;
+// No generation map: indexes are monotonic and never reused, so gen stays 0
+// and a stale handle can never alias a recycled object by construction.
+uint32_t g_KernelNextIndex = 1;
+uint64_t g_KernelCreated = 0;
+uint64_t g_KernelClosed = 0;
+
+bool Matches(const KernelObjectEntry &e, KernelObjectType type,
+             uint64_t owner, uint64_t payload) noexcept {
+  return e.type == type && e.owner == owner && e.payload == payload;
+}
+
+} // namespace
+
+// LoadErrorText / LoadErrorFromAudit are inline in kernel_process.hpp
+// (header-only: the single-TU headless tests use them without linking
+// the host library).
+
+KernelObjectManager &KernelObjects() noexcept {
+  static KernelObjectManager mgr;
+  return mgr;
+}
+
+// SAM-159: plugin services die with their PluginProcess (K-06). Runs on the
+// unload path from CloseOwner (manager lock already released) and on the
+// legacy fault sweep; host defaults (owner 0) are never removed.
+void Service_UnregisterByOwner(uint64_t owner_module_id) {
+  if (owner_module_id == 0)
+    return;
+  std::lock_guard<std::mutex> lock(g_ServiceMtx);
+  for (auto it = g_Services.begin(); it != g_Services.end();) {
+    if (it->second.owner_module_id == owner_module_id)
+      it = g_Services.erase(it);
+    else
+      ++it;
+  }
+}
+
+KernelHandle KernelObjectManager::Create(KernelObjectType type,
+                                         uint64_t owner_module_id,
+                                         uint64_t payload_id,
+                                         const char *name) {
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  // Set semantics (mirrors the old per-env dedup): re-tracking the same
+  // (type, owner, payload) returns the existing handle, never a duplicate.
+  for (const auto &[index, e] : g_KernelLive) {
+    if (Matches(e, type, owner_module_id, payload_id))
+      return KernelHandle{index, e.gen};
+  }
+  uint32_t index = g_KernelNextIndex++;
+  if (index == 0xFFFFFFFFu) { // practically unreachable; fail closed
+    --g_KernelNextIndex;
+    return kInvalidKernelHandle;
+  }
+  constexpr uint32_t gen = 0; // indexes are never reused: no aliasing, no map
+  KernelObjectEntry e;
+  e.type = type;
+  e.owner = owner_module_id;
+  e.payload = payload_id;
+  e.gen = gen;
+  if (name)
+    e.name.assign(name, strnlen(name, 127));
+  g_KernelLive.emplace(index, std::move(e));
+  ++g_KernelCreated;
+  return KernelHandle{index, gen};
+}
+
+size_t KernelObjectManager::ReleaseByPayload(KernelObjectType type,
+                                             uint64_t payload_id) noexcept {
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  size_t n = 0;
+  for (auto it = g_KernelLive.begin(); it != g_KernelLive.end();) {
+    if (it->second.type == type && it->second.payload == payload_id) {
+      it = g_KernelLive.erase(it);
+      ++g_KernelClosed;
+      ++n;
+    } else {
+      ++it;
+    }
+  }
+  return n;
+}
+
+size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
+  // Extract under the lock, release without it: subsystem closers take
+  // their own locks (EventBus, menu, omni, unsafe, services).
+  std::vector<uint64_t> subs, widgets, intercepts, unsafe_hooks;
+  std::vector<std::string> leaked_names;
+  bool has_services = false;
+  size_t closed = 0;
+  {
+    std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+    for (auto it = g_KernelLive.begin(); it != g_KernelLive.end();) {
+      if (it->second.owner != owner_module_id) {
+        ++it;
+        continue;
+      }
+      KernelObjectEntry e = it->second;
+      it = g_KernelLive.erase(it);
+      ++g_KernelClosed;
+      ++closed;
+      // MenuWidget has no Menu_Remove verb: the kernel always closes it, so
+      // it is never a leak and stays out of the report (noise otherwise).
+      if (e.type != KernelObjectType::MenuWidget)
+        leaked_names.push_back(e.name.empty() ? KernelObjectTypeName(e.type)
+                                              : e.name);
+      switch (e.type) {
+      case KernelObjectType::Subscription:
+        subs.push_back(e.payload);
+        break;
+      case KernelObjectType::MenuWidget:
+        widgets.push_back(e.payload);
+        break;
+      case KernelObjectType::NetIntercept:
+        intercepts.push_back(e.payload);
+        break;
+      case KernelObjectType::UnsafeHook:
+        unsafe_hooks.push_back(e.payload);
+        break;
+      case KernelObjectType::Service:
+        has_services = true;
+        break;
+      case KernelObjectType::Timer:
+      case KernelObjectType::Task:
+      case KernelObjectType::Heap:
+        break; // wave 0: no live per-handle state (see header); drop only
+      }
+    }
+  }
+  // Each type knows how to die (K-06). All closers tolerate unknown ids.
+  // Unsafe hooks go first: no trampoline may point into freed image code.
+  if (!unsafe_hooks.empty())
+    UnsafeRemoveHooks(unsafe_hooks);
+  for (uint64_t id : subs)
+    GetEventBus().Unsubscribe(id);
+  if (!widgets.empty())
+    ClearMenuWidgetsForModule(owner_module_id, widgets);
+  if (!intercepts.empty())
+    UninterceptNetForModule(intercepts);
+  if (has_services)
+    Service_UnregisterByOwner(owner_module_id);
+  // A leftover here is a plugin leak: the plugin never closed the handle
+  // itself, so the kernel closed it on unload (K-06). Names go to the debug
+  // channel (visible in dev; release keeps the channel too, debugger-only).
+  if (!leaked_names.empty()) {
+    char note[1024]{};
+    int w = std::snprintf(note, sizeof(note),
+                          "[Fentanyl] kernel objects closed on unload, "
+                          "owner=0x%llX count=%zu:",
+                          static_cast<unsigned long long>(owner_module_id),
+                          leaked_names.size());
+    for (const auto &nm : leaked_names) {
+      if (w < 0 || static_cast<size_t>(w) >= sizeof(note) - 4)
+        break;
+      w += std::snprintf(note + w, sizeof(note) - static_cast<size_t>(w),
+                         " [%s]", nm.c_str());
+    }
+    OutputDebugStringA(note);
+  }
+  return closed;
+}
+
+size_t KernelObjectManager::RevokeOwner(uint64_t owner_module_id) noexcept {
+  // Fault path: resources are already revoked explicitly; drop bookkeeping.
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  size_t n = 0;
+  for (auto it = g_KernelLive.begin(); it != g_KernelLive.end();) {
+    if (it->second.owner == owner_module_id) {
+      it = g_KernelLive.erase(it);
+      ++g_KernelClosed;
+      ++n;
+    } else {
+      ++it;
+    }
+  }
+  return n;
+}
+
+size_t KernelObjectManager::LiveCount(uint64_t owner_module_id) noexcept {
+  return LiveCountFor(owner_module_id, KernelObjectType::Timer) +
+         LiveCountFor(owner_module_id, KernelObjectType::Subscription) +
+         LiveCountFor(owner_module_id, KernelObjectType::Task) +
+         LiveCountFor(owner_module_id, KernelObjectType::Service) +
+         LiveCountFor(owner_module_id, KernelObjectType::Heap) +
+         LiveCountFor(owner_module_id, KernelObjectType::MenuWidget) +
+         LiveCountFor(owner_module_id, KernelObjectType::NetIntercept) +
+         LiveCountFor(owner_module_id, KernelObjectType::UnsafeHook);
+}
+
+size_t KernelObjectManager::LiveCountFor(uint64_t owner_module_id,
+                                         KernelObjectType type) noexcept {
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  size_t n = 0;
+  for (const auto &[index, e] : g_KernelLive) {
+    (void)index;
+    if (e.owner == owner_module_id && e.type == type)
+      ++n;
+  }
+  return n;
+}
+
+size_t KernelObjectManager::CollectPayloads(uint64_t owner_module_id,
+                                                 KernelObjectType type,
+                                                 uint64_t *out,
+                                                 size_t cap) noexcept {
+  if (!out || cap == 0)
+    return 0;
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  size_t total = 0;
+  size_t copied = 0;
+  for (const auto &[index, e] : g_KernelLive) {
+    (void)index;
+    if (e.owner == owner_module_id && e.type == type) {
+      if (copied < cap)
+        out[copied++] = e.payload;
+      ++total;
+    }
+  }
+  return total;
+}
+
+bool KernelObjectManager::IsPayloadOwnedElsewhere(
+    KernelObjectType type, uint64_t self_owner, uint64_t payload_id) noexcept {
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  for (const auto &[index, e] : g_KernelLive) {
+    (void)index;
+    if (e.type == type && e.payload == payload_id && e.owner != self_owner)
+      return true;
+  }
+  return false;
+}
+
+size_t KernelObjectManager::LiveTotal() noexcept {
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  return g_KernelLive.size();
+}
+
+uint64_t KernelObjectManager::CreatedTotal() noexcept {
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  return g_KernelCreated;
+}
+
+uint64_t KernelObjectManager::ClosedTotal() noexcept {
+  std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
+  return g_KernelClosed;
+}
+
+} // namespace host
