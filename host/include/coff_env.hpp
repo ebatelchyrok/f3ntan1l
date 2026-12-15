@@ -51,6 +51,7 @@
 
 #include "dota/coff_caps.hpp"
 #include "dota/detail/abi_autogen.hpp"
+#include "kernel_process.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -80,10 +81,7 @@ struct CoffEnvironment {
     api = std::move(o.api);
     owner_token.store(o.owner_token.load(std::memory_order_relaxed),
                       std::memory_order_relaxed);
-    hook_subs = std::move(o.hook_subs);
-    unsafe_hooks = std::move(o.unsafe_hooks);
-    menu_widgets = std::move(o.menu_widgets);
-    net_intercepts = std::move(o.net_intercepts);
+    load_journal = o.load_journal;
     file_mtime = o.file_mtime;
     file_size = o.file_size;
     file_hash = o.file_hash;
@@ -100,8 +98,9 @@ struct CoffEnvironment {
   // только если выдан хостом (capabilities) И объявлен здесь.
   uint64_t declared_caps = 0;
   bool declared_caps_found = false;
-  // SAM-U: детуры и VMT-хуки модуля; снимаются в ClearCoffOwnership.
-  std::vector<uint64_t> unsafe_hooks;
+  // SAM-159: детуры/VMT-хуки, подписки, виджеты и перехваты модуля живут в
+  // KernelObjectManager под owner module_id (см. Track* в coff_loader.cpp);
+  // здесь остаётся только журнал загрузки (K-04, задел под K-16).
 
   std::atomic<size_t> quota_used{0};
   std::atomic<size_t> quota_limit{
@@ -109,11 +108,7 @@ struct CoffEnvironment {
 
   std::unique_ptr<dota::detail::CoreApiTable> api; // private filtered copy
   std::atomic<uint64_t> owner_token{0}; // Jobs owner token observed at entry
-
-  // Host-side ownership for cleanup on unload/reload.
-  std::vector<uint64_t> hook_subs;
-  std::vector<uint64_t> menu_widgets;
-  std::vector<uint64_t> net_intercepts;
+  LoadJournal load_journal; // per-load step timings (last load)
 
   // Hot-reload watch snapshot.
   uint64_t file_mtime = 0;
@@ -145,6 +140,11 @@ private:
 // Thread-local override used when the host invokes a known module's code
 // (callback dispatch). Null outside dispatch.
 const CoffEnvironment *CurrentDispatchEnv() noexcept;
+
+// SAM-159: canonical kernel object name for Track*/Service_Register:
+// \Plugins\<stem>\<Type>\<id> (K-06 namespace). Defined in coff_loader.cpp.
+std::string KernelObjectName(const CoffEnvironment *env,
+                             KernelObjectType type, uint64_t payload_id);
 void SetCurrentDispatchEnv(const CoffEnvironment *env) noexcept;
 
 // Resolve the environment that owns a code address (linear scan over loaded
