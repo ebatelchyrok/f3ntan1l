@@ -558,6 +558,25 @@ void RebuildSoACacheLocked() {
     push_unit(h, 0u);
   for (dota::Handle h : g_Runtime.all_couriers)
     push_unit(h, 0u);
+
+  // SAM-162 [R-05 шаг 2]: публикация версии в COW-кольце. Staging выше —
+  // черновик; читатели видят только чанки опубликованных версий (COW-дифф
+  // против head: чистые колонки делят кусок, грязные копируются).
+  // Вызывается под g_Ind.mtx с обоих путей тика (mock/live).
+  const SnapColumnBytes cols[kSnapColumns] = {
+      {g_Ind.soa_handles.data(),
+       g_Ind.soa_handles.size() * sizeof(dota::Handle)},
+      {g_Ind.soa_positions.data(),
+       g_Ind.soa_positions.size() * sizeof(dota::Vec3)},
+      {g_Ind.soa_healths.data(),
+       g_Ind.soa_healths.size() * sizeof(float)},
+      {g_Ind.soa_max_healths.data(),
+       g_Ind.soa_max_healths.size() * sizeof(float)},
+      {g_Ind.soa_manas.data(), g_Ind.soa_manas.size() * sizeof(float)},
+      {g_Ind.soa_teams.data(), g_Ind.soa_teams.size() * sizeof(uint8_t)},
+      {g_Ind.soa_flags.data(), g_Ind.soa_flags.size() * sizeof(uint32_t)},
+  };
+  g_Ind.snap_ring.Publish(g_Runtime.tick_count, g_Ind.soa_handles.size(), cols);
 }
 
 
