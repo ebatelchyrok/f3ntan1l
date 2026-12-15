@@ -20336,7 +20336,7 @@ bool RunSuiteSam171() {
     const auto ok = e.Value(0.5f);
     CHECK(ok.HasValue() && ok.Value() == 2.0f);
     CHECK(!e.Value(0.9f).HasValue());
-    CHECK(E{1.0f, 5.0f}.Confidence() == 1.0f);
+    CHECK((E{1.0f, 5.0f}.Confidence() == 1.0f));
     CHECK((e + 1.0f).Confidence() == 0.7f);
     CHECK((e * 2.0f).Raw() == 4.0f);
     CHECK((E{1.0f, 0.5f, 7u} + E{2.0f, 0.8f, 7u}).Confidence() == 0.5f);
