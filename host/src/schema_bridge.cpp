@@ -1,4 +1,5 @@
 #include "ability_specials_lookup.hpp"
+#include "dota/columns.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_events.gen.hpp"
 #if __has_include("generated/localization.gen.hpp")
@@ -565,12 +566,68 @@ void RebuildSoACacheLocked() {
 
 }
 
+// SAM-173: порядок колонок кольца обязан совпадать с dota::ColumnId
+// (типизированные колонки строятся поверх этого же SoA-вида). Единственный
+// TU, тянущий dota/columns.hpp в хосте (гигантский schema-трейт — только
+// здесь, не в snapshot_ring.hpp).
+static_assert(kSnapColumns == dota::kColumnCount,
+              "SAM-173: ring column count drifted from dota::ColumnId");
+static_assert(static_cast<uint32_t>(dota::ColumnId::Handles) == 0 &&
+                  static_cast<uint32_t>(dota::ColumnId::Positions) == 1 &&
+                  static_cast<uint32_t>(dota::ColumnId::Healths) == 2 &&
+                  static_cast<uint32_t>(dota::ColumnId::MaxHealths) == 3 &&
+                  static_cast<uint32_t>(dota::ColumnId::Manas) == 4 &&
+                  static_cast<uint32_t>(dota::ColumnId::Teams) == 5 &&
+                  static_cast<uint32_t>(dota::ColumnId::Flags) == 6,
+              "SAM-173: ring column order drifted from dota::ColumnId");
+
 // SAM-162 [R-05 шаг 2]: публикация staging-черновика в COW-кольцо —
 // строго на границе тика. Мок-мутации сцены (спавн/апдейт/SetTime) лишь
 // перестраивают staging через RebuildSoACacheLocked; иначе каждый спавн
 // клал бы версию в кольцо и счётчик версий рос бы без тиков.
 // Вызывается под g_Ind.mtx из обоих путей тика (mock/live).
 void PublishSnapshotLocked() {
+  // SAM-173 [B1-6]: per-cell тики изменений — здесь, при сборке снимка.
+  // Prev — head кольца (опубликованные чанки прошлого тика), cur — staging.
+  // Маска V1 — все колонки; список подписчиков знает кодоген волны 2.
+  dota::SoAEntityView cur_view{};
+  cur_view.count = g_Ind.soa_handles.size();
+  cur_view.handles = g_Ind.soa_handles.data();
+  cur_view.positions = g_Ind.soa_positions.data();
+  cur_view.healths = g_Ind.soa_healths.data();
+  cur_view.max_healths = g_Ind.soa_max_healths.data();
+  cur_view.manas = g_Ind.soa_manas.data();
+  cur_view.teams = g_Ind.soa_teams.data();
+  cur_view.flags = g_Ind.soa_flags.data();
+  dota::SoAEntityView prev_view{};
+  const bool had_head =
+      g_Ind.snap_ring.HeadView(prev_view, nullptr, nullptr);
+  // Двойной буфер тиков: cells выравнивается под cur и записывается,
+  // prev_cells хранит тики прошлого тика под prev (перенос carry идёт
+  // оттуда, иначе reorder с тем же count читал бы устаревшие слоты).
+  auto &cells = g_Ind.col_cell_ticks;
+  auto &prev_cells = g_Ind.col_prev_cell_ticks;
+  const size_t need = cur_view.count * dota::kColumnCount;
+  const size_t prev_need = prev_view.count * dota::kColumnCount;
+  if (cells.size() != need)
+    cells.assign(need, 0u); // смена числа строк — перебазировка, нули
+  if (prev_cells.size() != prev_need)
+    prev_cells.assign(prev_need, 0u);
+  if (!had_head && cur_view.count == 0) {
+    // Первая пустая публикация: кольцо ставит col_tick=tick (нет head для
+    // наследования) — часы повторяют, иначе разойдутся навсегда.
+    for (size_t c = 0; c < kSnapColumns; ++c)
+      g_Ind.col_lane_ticks[c] = g_Runtime.tick_count;
+  } else {
+    dota::UpdateColumnTicks(prev_view, cur_view, dota::kAllSnapshotColumns,
+                            g_Runtime.tick_count,
+                            std::span<const uint32_t>(prev_cells),
+                            std::span<uint32_t>(cells),
+                            g_Ind.col_lane_ticks);
+    // cells теперь выровнены под cur (= prev следующего тика): меняем
+    // местами без копирования; следующий тик перезапишет всё подписанное.
+    cells.swap(prev_cells);
+  }
   const SnapColumnBytes cols[kSnapColumns] = {
       {g_Ind.soa_handles.data(),
        g_Ind.soa_handles.size() * sizeof(dota::Handle)},
@@ -586,6 +643,16 @@ void PublishSnapshotLocked() {
   };
   // COW-дифф против head: чистые колонки делят кусок, грязные копируются.
   g_Ind.snap_ring.Publish(g_Runtime.tick_count, g_Ind.soa_handles.size(), cols);
+  // SAM-173: per-column часы обязаны повторять кольцо (достройка SAM-118,
+  // не вторые часы): UpdateColumnTicks сравнивает те же байты тем же
+  // побитовым равенством, разница числа строк грязнит обе стороны.
+  dota::SoAEntityView head_view{};
+  uint32_t head_col[kSnapColumns]{};
+  if (g_Ind.snap_ring.HeadView(head_view, nullptr, head_col)) {
+    for (size_t c = 0; c < kSnapColumns; ++c)
+      FN_ASSERT(g_Ind.col_lane_ticks[c] == head_col[c],
+                "columns: lane tick diverged from ring col_tick");
+  }
 }
 
 

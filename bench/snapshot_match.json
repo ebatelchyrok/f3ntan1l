@@ -30,6 +30,7 @@
     "bytes_total": 16310,
     "changed_cells_tick_b": 64,
     "total_cells": 2170,
+    "tick_bytes": 8680,
     "ring_shared_chunks_tick_b": 5,
     "ring_total_chunks": 7,
     "ring_cow_dirty_bytes_tick_b": 8192,

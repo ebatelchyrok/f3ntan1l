@@ -75,12 +75,22 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 10578555 -> 10581197 -> 10581349: SAM-174 review fix 2 (+152 B at
 # 78 files): dev guard-page routing in fn/mem_class.hpp (BasicHeap<Plugin>)
 # + Coroutine-frame comment in fn/mem.hpp.
+# Merged tree (this merge) re-measures 10581349 at 78 files via this
+# tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
+# (same-size IR-hash header lines, tools/ outside the closure).
+# 10581349 -> 10581442 (+93, still 78 files): SAM-173 [plan v3 B1-6]
+# typed columns add the kNoField sentinel to field_traits.hpp (in the
+# lion closure via the generated schema headers; verified the only
+# closure-member delta vs origin/dev, +288 B). The new columns.hpp /
+# column_ids.hpp / snapshot.hpp deltas stay outside this closure
+# (file count unchanged), so this re-pins the task's own growth.
 # SAM-177 canonical names in entities.hpp (Hp/MaxHp/Facing, CEntity FnFormat,
-# wrapper static_asserts) on top of the dev line: merged tree re-measures
-# 10584356 at 78 files via this tool's output (+3007 over the 10581349 dev
-# pin, all inside the lion closure via entities.hpp; fn/enum_info.hpp stays
-# outside the lion closure).
-CLOSURE_BYTES_PIN = 10584356
+# wrapper static_asserts): task tree on the 10581349 line re-measured
+# 10584356 at 78 files (+3007, all inside the lion closure via entities.hpp;
+# fn/enum_info.hpp stays outside the lion closure). On the 10581442 dev
+# line the union re-measures 10584644 at 78 files (+3202 over 10581442,
+# i.e. 10584356 + 288 B SAM-173 kNoField sentinel in field_traits.hpp).
+CLOSURE_BYTES_PIN = 10584644
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
