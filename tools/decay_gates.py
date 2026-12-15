@@ -8,8 +8,13 @@ Checks three registries that rot silently without a machine reader:
   deps   tools/dependencies.txt    every third_party/ entry plus every
            toolchain input, with reason/version/owner/review date; a new
            dependency without a row, or an expired review, fails (V-12).
+           `toolchain:` rows name inputs outside third_party/ (no directory
+           to match), but still require the full why/owner/review record.
   sizes  tools/module_caps.txt     per-subtree line caps for hand-written
            code (generated/ excluded); an overgrown module fails (V-09).
+
+Every row everywhere needs a reason (why) and no duplicates: a row without
+why or a doubled row fails like an expired one.
 
 Warning-first rollout: without flags every finding is a `::warning::` and
 the exit is 0. `--enforce` (flipped by the owner) turns findings into
@@ -24,7 +29,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import fnmatch
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -49,6 +54,21 @@ def kv_tail(tail: str) -> dict[str, str]:
         elif seg.startswith("review:"):
             out["review"] = seg[len("review:"):].strip()
     return out
+
+
+KV_RE = re.compile(r"(owner|until|review)\s*:")
+
+
+def split_why(tail: str) -> tuple[str, dict[str, str]]:
+    """Причина (why) — первый `|`-сегмент, если это не kv-пара; иначе её нет.
+
+    Пустой why и строка-дубликат — та же гниль реестра, что просрочка:
+    гейт их ловит, а не ревьюер.
+    """
+    segs = [s.strip() for s in tail.split("|")]
+    if segs and not KV_RE.match(segs[0]) and segs[0]:
+        return segs[0], kv_tail(tail)
+    return "", kv_tail(tail)
 
 
 def rows(path: Path) -> list[tuple[int, str, str]]:
@@ -76,16 +96,24 @@ def check_flags(path: Path, today: datetime.date) -> list[str]:
         lines = rows(path)
     except OSError as e:
         return [f"flags: cannot read {path}: {e}"]
+    seen: set[str] = set()
     for lineno, head, tail in lines:
         parts = head.split()
         if len(parts) != 2:
             errors.append(f"flags:{lineno}: want `<name> <off|dev|all>`, got `{head}`")
             continue
         name, state = parts
+        if name in seen:
+            errors.append(f"flags:{lineno}: flag `{name}` is listed twice "
+                          f"(delete the duplicate row)")
+        seen.add(name)
         if state not in FLAG_STATES:
             errors.append(f"flags:{lineno}: flag `{name}` has unknown state "
                           f"`{state}` (want off|dev|all)")
-        kv = kv_tail(tail)
+        why, kv = split_why(tail)
+        if not why:
+            errors.append(f"flags:{lineno}: flag `{name}` has no reason "
+                          f"(add `# <why> | owner: ...`)")
         if not kv.get("owner"):
             errors.append(f"flags:{lineno}: flag `{name}` has no owner "
                           f"(add `| owner: <area>`)")
@@ -117,8 +145,14 @@ def check_deps(path: Path, third_party: Path,
             errors.append(f"deps:{lineno}: want `<name> <version>`, got `{head}`")
             continue
         name, _version = parts
+        if name in seen:
+            errors.append(f"deps:{lineno}: `{name}` is listed twice "
+                          f"(delete the duplicate row)")
         seen.add(name)
-        kv = kv_tail(tail)
+        why, kv = split_why(tail)
+        if not why:
+            errors.append(f"deps:{lineno}: `{name}` has no reason "
+                          f"(add `# <why> | owner: ...`)")
         if not kv.get("owner"):
             errors.append(f"deps:{lineno}: `{name}` has no owner")
         review = parse_date(kv.get("review", ""))
@@ -134,7 +168,14 @@ def check_deps(path: Path, third_party: Path,
                           f"registry row (add why/version/owner/review to "
                           f"{path.name})")
     for name in sorted(seen):
-        if not name.startswith("toolchain:") and name not in present:
+        # `toolchain:`-строки живут вне third_party/ (компилятор, билд-система):
+        # их существование проверяется не каталогом, а метаданными выше
+        # (why/owner/review + ре-ревью по расписанию). Пустой суффикс —
+        # ошибка формы, а не освобождение от неё.
+        if name == "toolchain:":
+            errors.append(f"deps: row `{name}` names no toolchain "
+                          f"(write `toolchain:<input> <version>`)")
+        elif not name.startswith("toolchain:") and name not in present:
             errors.append(f"deps: row `{name}` names nothing in "
                           f"{third_party.name}/ (delete the stale row)")
     return errors
@@ -146,13 +187,22 @@ def check_sizes(path: Path, root: Path) -> list[str]:
         lines = rows(path)
     except OSError as e:
         return [f"sizes: cannot read {path}: {e}"]
+    seen: set[str] = set()
     for lineno, head, tail in lines:
         parts = head.split()
         if len(parts) != 2 or not parts[1].isdigit():
             errors.append(f"sizes:{lineno}: want `<glob> <max-lines>`, got `{head}`")
             continue
         glob, cap = parts[0], int(parts[1])
-        if not kv_tail(tail).get("owner"):
+        if glob in seen:
+            errors.append(f"sizes:{lineno}: cap `{glob}` is listed twice "
+                          f"(delete the duplicate row)")
+        seen.add(glob)
+        why, kv = split_why(tail)
+        if not why:
+            errors.append(f"sizes:{lineno}: cap `{glob}` has no reason "
+                          f"(add `# <why> | owner: ...`)")
+        if not kv.get("owner"):
             errors.append(f"sizes:{lineno}: cap `{glob}` has no owner")
         hits = sorted(p for p in root.glob(glob)
                       if p.is_file() and "generated" not in p.parts)
@@ -213,8 +263,20 @@ def self_test() -> int:
         check(any("unknown state" in e and "bad" in e for e in errs), "flag-state", str(errs))
         check(any("no owner" in e and "anon" in e for e in errs), "flag-owner", str(errs))
         check(not any("good" in e for e in errs), "flag-good-passes", str(errs))
-        check("expired" in "\n".join(errs) and "without a registry row" not in "x",
-              "flag-text-clear", "mentions flag name and remedy")
+        exp_errs = [e for e in errs if "expired" in e and "exp" in e]
+        check(bool(exp_errs) and all("promote" in e and "delete" in e
+                                     for e in exp_errs),
+              "flag-text-clear", str(exp_errs))
+        # Причина обязательна, дубли ловятся.
+        f2 = tmpd / "flags2.txt"
+        f2.write_text(f"dup dev # x | owner: sdk | until: {future}\n"
+                      f"dup dev # x | owner: sdk | until: {future}\n"
+                      f"why-less off # owner: sdk | until: {future}\n")
+        errs2 = check_flags(f2, day)
+        check(any("listed twice" in e and "dup" in e for e in errs2),
+              "flag-dup", str(errs2))
+        check(any("no reason" in e and "why-less" in e for e in errs2),
+              "flag-why", str(errs2))
 
         # deps: unlisted entry, stale row, expired review.
         tp = tmpd / "tp"
@@ -232,6 +294,19 @@ def self_test() -> int:
         check(any("ghost" in e and "stale row" in e for e in errs), "dep-stale", str(errs))
         check(any("stale" in e and "review expired" in e for e in errs),
               "dep-review-expired", str(errs))
+        # Причина и дубли: toolchain-строка без why падает, как обычная.
+        d2 = tmpd / "deps2.txt"
+        d2.write_text(f"olddep 1.0 # x | owner: host | review: {future}\n"
+                      f"olddep 1.0 # x | owner: host | review: {future}\n"
+                      f"toolchain:rustc v1 # | owner: codegen | review: {future}\n"
+                      f"toolchain: 1.0 # x | owner: infra | review: {future}\n")
+        errs2 = check_deps(d2, tp, day)
+        check(any("listed twice" in e and "olddep" in e for e in errs2),
+              "dep-dup", str(errs2))
+        check(any("no reason" in e and "toolchain:rustc" in e for e in errs2),
+              "dep-why-toolchain", str(errs2))
+        check(any("names no toolchain" in e for e in errs2),
+              "dep-toolchain-empty", str(errs2))
 
         # sizes: one file over cap, one stale glob.
         src = tmpd / "src"
@@ -246,6 +321,15 @@ def self_test() -> int:
               "size-over", str(errs))
         check(not any("ok.cpp" in e for e in errs), "size-ok-passes", str(errs))
         check(any("matches nothing" in e for e in errs), "size-stale", str(errs))
+        c2 = tmpd / "caps2.txt"
+        c2.write_text("src/*.cpp 100  # t | owner: sdk\n"
+                      "src/*.cpp 200  # t | owner: sdk\n"
+                      "src/ok.cpp 100  # owner: sdk\n")
+        errs2 = check_sizes(c2, tmpd)
+        check(any("listed twice" in e and "src/*.cpp" in e for e in errs2),
+              "size-dup", str(errs2))
+        check(any("no reason" in e and "src/ok.cpp" in e for e in errs2),
+              "size-why", str(errs2))
 
     print("ok decay_gates self-test" if failures == 0
           else f"decay_gates self-test FAILED: {failures} case(s)")

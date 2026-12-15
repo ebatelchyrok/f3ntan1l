@@ -6,7 +6,7 @@
     "generated_lines": 276475,
     "total_lines": 346520
   },
-  "codegen_manual_overrides": 2,
+  "codegen_manual_overrides": 0,
   "catalog_coverage": {
     "value": 0.4634,
     "components": {

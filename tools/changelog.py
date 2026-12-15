@@ -37,10 +37,20 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 BRIDGE = REPO / "sdk" / "include" / "dota" / "detail" / "bridge_def.hpp"
 API_DIR = REPO / "docs" / "api"
-BASE_REFS = ("origin/master", "origin/dev", "master", "dev")
+# PR живут против dev: dev-ветки идут первыми, иначе базой для PR в dev
+# становится древний merge-base с master и diff пухнет чужими коммитами.
+BASE_REFS = ("origin/dev", "origin/master", "dev", "master")
 
-DEPRECATED_RE = re.compile(r'\[\[deprecated\("Use (\w+)\(\)"\)\]\]')
-IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# Любой [[deprecated(...)]]-алиас (сообщение любое: английское, русское,
+# qualified `Camps::AllInto(out)`, с переносом строк): покрытием считается
+# declared-имя функции сразу за атрибутом, а не слова из текста сообщения.
+ATTR_RE = re.compile(r"\[\[deprecated\(.*?\)\]\]", re.DOTALL)
+# Хвост за `]]` (матчится с позиции конца атрибута): возвращаемый
+# тип/декораторы без скобок/`;`/`=`, затем имя + `(`. `[^();=]` отсекает
+# using-алиасы (`using X [[deprecated]] = ...;`): там до ближайшей скобки
+# стоят `=`/`;`, совпадения нет.
+DECL_RE = re.compile(r"\s*([^();=]*?)\b([A-Za-z_][A-Za-z0-9_]*)\s*\(",
+                     re.DOTALL)
 
 
 def table_region(text: str) -> str:
@@ -116,9 +126,28 @@ def base_bridge_text(rev: str) -> str | None:
     return out
 
 
-def renames_olds() -> tuple[set[str], list[str]]:
-    """Old names covered by a codemod: renames JSONs + deprecated aliases."""
+def deprecated_old_names(text: str) -> set[str]:
+    """Declared names of functions kept as deprecated aliases.
+
+    One name per [[deprecated(...)]] attribute: the declarator right after
+    `]]` (single- or multi-line, any message). Return types, message words
+    and using-aliases (`using X [[deprecated]] = ...;`) never match.
+    """
     olds: set[str] = set()
+    for attr in ATTR_RE.finditer(text):
+        m = DECL_RE.match(text, attr.end())
+        if m:
+            olds.add(m.group(2))
+    return olds
+
+
+def renames_olds() -> tuple[dict[str, str], list[str]]:
+    """Old name -> covering codemod source: renames JSONs + deprecated aliases.
+
+    The dict value is the renames file name, or "deprecated alias in tree".
+    A renames entry wins over an alias when both cover the same old name.
+    """
+    olds: dict[str, str] = {}
     sources: list[str] = []
     for path in sorted(API_DIR.glob("renames-*.json")):
         try:
@@ -133,19 +162,16 @@ def renames_olds() -> tuple[set[str], list[str]]:
             continue
         for item in items:
             if isinstance(item, dict) and item.get("old"):
-                olds.add(str(item["old"]).split("::")[-1])
+                olds.setdefault(str(item["old"]).split("::")[-1],
+                                path.name)
         sources.append(path.name)
     for path in sorted((REPO / "sdk" / "include" / "dota").rglob("*.hpp")):
         try:
             text = path.read_text(encoding="utf-8", errors="strict")
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             continue
-        for line in text.splitlines():
-            if DEPRECATED_RE.search(line):
-                tail = line.split(")]]", 1)[1]
-                paren = tail.find("(")
-                if paren >= 0:
-                    olds.update(IDENT_RE.findall(tail[:paren]))
+        for name in deprecated_old_names(text):
+            olds.setdefault(name, "deprecated alias in tree")
     return olds, sources
 
 
@@ -195,12 +221,20 @@ def collect() -> tuple[str | None, list[str], dict[str, str], dict[str, str]]:
         return None, [], parse_verbs(BRIDGE.read_text(encoding="utf-8")), {}
     commits_out = git(["log", f"{rev}..HEAD", "--format=%h %ad %s",
                        "--date=short"]) or ""
-    commits = [c for c in commits_out.splitlines() if c.strip()][:200]
+    # Без обрезки: тихий [:200] прятал историю при неверной базе.
+    commits = [c for c in commits_out.splitlines() if c.strip()]
     base_text = base_bridge_text(rev)
     if base_text is None:
         return rev, commits, parse_verbs(BRIDGE.read_text(encoding="utf-8")), {}
     return (rev, commits, parse_verbs(BRIDGE.read_text(encoding="utf-8")),
             parse_verbs(base_text))
+
+
+def find_missing(new: dict[str, str], old: dict[str, str],
+                 olds: dict[str, str]) -> list[str]:
+    """Ломающие глаголы без кодмода: removed + signature-changed вне покрытия."""
+    _added, removed, changed = diff_verbs(old, new)
+    return [n for n in removed + changed if n not in olds]
 
 
 def check_breaking(enforce: bool) -> int:
@@ -210,7 +244,7 @@ def check_breaking(enforce: bool) -> int:
         return 0
     _added, removed, changed = diff_verbs(old, new)
     olds, _sources = renames_olds()
-    missing = [n for n in removed + changed if n not in olds]
+    missing = find_missing(new, old, olds)
     if not missing:
         print(f"changelog --check OK ({len(removed)} removed, "
               f"{len(changed)} changed, all covered by a codemod)")
@@ -228,9 +262,10 @@ def check_breaking(enforce: bool) -> int:
 def generate(out: Path) -> int:
     rev, commits, new, old = collect()
     added, removed, changed = diff_verbs(old, new) if old else ([], [], [])
-    olds, sources = renames_olds()
-    codemod = {n: (sources[0] if sources else "deprecated alias in tree")
-               for n in removed + changed if n in olds}
+    olds, _sources = renames_olds()
+    # Каждый глагол ссылается на свой источник покрытия (renames-файл или
+    # алиас), а не на первый файл по алфавиту.
+    codemod = {n: olds[n] for n in removed + changed if n in olds}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(rev, commits, added, removed, changed, codemod),
                    encoding="utf-8")
@@ -264,14 +299,49 @@ def self_test() -> int:
     check(changed == ["Heroes_Sig"], "diff-changed", str(changed))
 
     calls = []
-    fake = lambda args: calls.append(args) or (None if args[-1] == "origin/master" else "abc123\n")
+    fake = lambda args: calls.append(args) or (None if args[-1] == "origin/dev" else "abc123\n")
     check(pick_base(fake) == "abc123", "pick-base-skips-missing-ref", str(calls))
     check(pick_base(lambda args: None) is None, "pick-base-none")
+
+    # Рукописный многострочный алиас вида из query.hpp/services.hpp:
+    # сообщение с `::` и аргументами, декларация на следующих строках.
+    handwritten = ('[[deprecated("Use Camps::AllInto(out) or Camps::AllStream(): "\n'
+                   '             "shared static buffer")]]\n'
+                   'inline std::span<const CCampBox>\n'
+                   'AllInto(std::span<CCampBox> out) noexcept {\n'
+                   '}\n')
+    check(deprecated_old_names(handwritten) == {"AllInto"},
+          "alias-multiline-qualified", handwritten)
+    # Однострочный сгенерированный Special_*: покрыт declared-имя, а не типы.
+    generated = ('    [[deprecated("Use DamageValue()")]] Damage Special_Damage(int32_t lvl = -1) const noexcept { return {}; }\n')
+    check(deprecated_old_names(generated) == {"Special_Damage"},
+          "alias-generated-name-only", generated)
+    check("Damage" not in deprecated_old_names(generated)
+          and "Duration" not in deprecated_old_names(generated),
+          "alias-no-return-type-coverage", generated)
+    # using-алиас (`using X [[deprecated]] = ...;`): скобок-декларации нет,
+    # ни `deprecated`, ни имена из правой части покрытием не становятся.
+    using_alias = ('using EntityHurtView [[deprecated("Use dota::events::EntityHurt")]] =\n'
+                   '    payload::EntityHurt::View;\n')
+    check(deprecated_old_names(using_alias) == set(),
+          "alias-using-skipped", using_alias)
+    # Не-UTF8 заголовок пропускается, а не роняет гейт.
+    with tempfile.TemporaryDirectory() as tmp2:
+        bad = Path(tmp2) / "bad.hpp"
+        bad.write_bytes(b"\xff\xfe[[deprecated(\"Use X()\")]] void X();\n")
+        try:
+            text = bad.read_text(encoding="utf-8", errors="strict")
+            names = deprecated_old_names(text)
+        except (OSError, UnicodeDecodeError):
+            names = set()
+        check(names == set(), "alias-non-utf8-skipped", str(names))
 
     with tempfile.TemporaryDirectory() as tmp:
         ren = Path(tmp) / "renames-7004.json"
         ren.write_text(json.dumps({"renames": [{"old": "Heroes_Gone",
                                                 "new": "Heroes_Fresh"}]}))
+        ren2 = Path(tmp) / "renames-7005.json"
+        ren2.write_text(json.dumps({"Heroes_Sig": "Heroes_Sig2"}))
         global API_DIR
         real = API_DIR
         API_DIR = Path(tmp)
@@ -279,14 +349,40 @@ def self_test() -> int:
             olds, _ = renames_olds()
         finally:
             API_DIR = real
-        check("Heroes_Gone" in olds, "codemod-json-covers", str(sorted(olds)))
-        missing = [n for n in removed + changed if n not in olds]
-        check(missing == ["Heroes_Sig"], "uncovered-named", str(missing))
+        check(olds.get("Heroes_Gone") == "renames-7004.json",
+              "codemod-json-covers", str(sorted(olds)))
+        # Каждый глагол ссылается на свой файл, а не на первый по алфавиту.
+        check(olds.get("Heroes_Sig") == "renames-7005.json",
+              "codemod-own-source", str(sorted(olds)))
+        check(find_missing(parse_verbs(new), parse_verbs(old), {})
+              == ["Heroes_Gone", "Heroes_Sig"],
+              "uncovered-named", "removed+changed without coverage are flagged")
+        check(find_missing(parse_verbs(new), parse_verbs(old), olds) == [],
+              "all-covered")
         text = render("abc123", ["deadbee 2026-12-15 demo"], added,
-                      removed, changed, {"Heroes_Gone": ren.name})
-        check("NO CODOMOD" in text and "Heroes_Sig" in text, "render-flags-gap", text)
+                      removed, changed, {"Heroes_Gone": ren.name,
+                                         "Heroes_Sig": ren2.name})
+        check("NO CODOMOD" not in text, "render-no-gap", text)
         check("## Removed" in text and "Heroes_Gone" in text, "render-removed", text)
         check("codemod `renames-7004.json`" in text, "render-links-codemod", text)
+        check("codemod `renames-7005.json`" in text, "render-links-own-source", text)
+
+    # Живое дерево: известные рукописные алиасы находятся, служебные слова —
+    # нет (регресс на ложное покрытие типами и using-алиасами).
+    live_olds: dict[str, str] = {}
+    for path in sorted((REPO / "sdk" / "include" / "dota").rglob("*.hpp")):
+        try:
+            live_text = path.read_text(encoding="utf-8", errors="strict")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for name in deprecated_old_names(live_text):
+            live_olds.setdefault(name, path.name)
+    for known in ("All", "GetAll", "BestCircleAoE", "Special_Damage",
+                  "InRadius", "Waves", "FetchNpcHandles"):
+        check(known in live_olds, "live-alias-found", known)
+    for junk in ("Damage", "Duration", "float", "deprecated", "span",
+                 "std", "inline"):
+        check(junk not in live_olds, "live-no-false-coverage", junk)
 
     print("ok changelog self-test" if failures == 0
           else f"changelog self-test FAILED: {failures} case(s)")

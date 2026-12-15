@@ -6,9 +6,9 @@ measurable without CI or a release log is an explicit null with a reason,
 never a fabricated number:
 
   generated_share         generated .hpp lines / all sdk .hpp lines.
-  codegen_manual_overrides  `family:` entries in tools/codegen-cue/overlays
-                          + `override` lines in canonical_*.cue (the manual
-                          steering the generator cannot derive itself).
+  codegen_manual_overrides  `family:` delta entries in
+                          tools/codegen-cue/overlays (manual steering on top
+                          of families.cue; 0 on the zero-delta build 7004).
   catalog_coverage         mean of tools/coverage/baseline.json metric values
                           (components included; the 0.0 rows are tracked
                           open work, not a veto).
@@ -36,12 +36,14 @@ import sys
 import tempfile
 from pathlib import Path
 
+from changelog import parse_verbs as parse_bridge_verbs
+
 REPO = Path(__file__).resolve().parents[1]
-BASELINE = REPO / "tools" / "health_baseline.json"
 COVERAGE_BASELINE = REPO / "tools" / "coverage" / "baseline.json"
 FLAGS = REPO / "tools" / "host_flags.txt"
 EXPECTED = REPO / "source2-dump" / "EXPECTED_REVISION"
-BASE_REFS = ("origin/master", "origin/dev", "master", "dev")
+# Тот же порядок, что в tools/changelog.py: PR идут против dev.
+BASE_REFS = ("origin/dev", "origin/master", "dev", "master")
 
 REQUIRED: dict[str, type | tuple[type, ...]] = {
     "generated_at": str,
@@ -76,14 +78,17 @@ def generated_share() -> dict:
 
 
 def codegen_manual_overrides() -> int:
+    """Ручные обходы кодогенератора: `family:`-записи в overlays/ (дельты
+    поверх families.cue). Комментарии и словарные токены (`"override"`)
+    в canonical_*.cue — данные и словарь, а не обходы; current build 7004
+    едет на нулевой дельте (`routing: {}`), значит метрика 0."""
     n = 0
     for p in (REPO / "tools" / "codegen-cue" / "overlays").glob("*.cue"):
-        text = p.read_text(encoding="utf-8", errors="replace")
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
         n += len(re.findall(r"(?m)^\s*[A-Za-z_]\w*\s*:\s*\{family:", text))
-    for p in (REPO / "tools" / "codegen-cue").glob("canonical_*.cue"):
-        text = p.read_text(encoding="utf-8", errors="replace")
-        n += sum(1 for line in text.splitlines()
-                 if "override" in line.lower())
     return n
 
 
@@ -121,6 +126,11 @@ def pick_base(run) -> str | None:
 
 
 def removed_verbs() -> set[str] | None:
+    """Вербы, убитые с базы: тот же top-comma парсер, что в changelog.py.
+
+    Свой строчный регэксп здесь раньше расходился с ним на многострочных
+    X(...)-записях таблицы, поэтому наборы удалённых глаголов различались.
+    """
     rev = pick_base(git)
     if rev is None:
         return None
@@ -129,8 +139,7 @@ def removed_verbs() -> set[str] | None:
         return None
     cur = (REPO / "sdk" / "include" / "dota" / "detail"
            / "bridge_def.hpp").read_text(encoding="utf-8")
-    pat = re.compile(r"^\s*X\(\s*[^,]+?\s*,\s*([A-Za-z_]\w*)\s*,", re.M)
-    return set(pat.findall(base)) - set(pat.findall(cur))
+    return set(parse_bridge_verbs(base)) - set(parse_bridge_verbs(cur))
 
 
 def broken_corpus_plugins() -> int | None:
@@ -196,6 +205,11 @@ def build_metrics() -> dict:
     }
 
 
+def is_num(v: object) -> bool:
+    """Число для метрик: int/float, но не bool (True — не счётчик)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 def validate(metrics: dict) -> list[str]:
     errors = []
     for key, want in REQUIRED.items():
@@ -204,23 +218,33 @@ def validate(metrics: dict) -> list[str]:
         elif not isinstance(metrics[key], want):
             errors.append(f"health: `{key}` has wrong type "
                           f"({type(metrics[key]).__name__})")
+        elif want is int and isinstance(metrics[key], bool):
+            errors.append(f"health: `{key}` must be an int, not bool")
     share = metrics.get("generated_share")
     if isinstance(share, dict):
         v = share.get("value")
-        if not isinstance(v, (int, float)) or not 0.0 <= v <= 1.0:
+        if not is_num(v) or not 0.0 <= v <= 1.0:
             errors.append("health: generated_share.value must be in [0, 1]")
     cov = metrics.get("catalog_coverage")
     if isinstance(cov, dict):
         v = cov.get("value")
-        if not isinstance(v, (int, float)) or not 0.0 <= v <= 1.0:
+        if not is_num(v) or not 0.0 <= v <= 1.0:
             errors.append("health: catalog_coverage.value must be in [0, 1]")
+        comps = cov.get("components")
+        if isinstance(comps, dict):
+            for name, cv in comps.items():
+                if not is_num(cv) or not 0.0 <= cv <= 1.0:
+                    errors.append(f"health: catalog_coverage.components"
+                                  f"`{name}` must be in [0, 1]")
     for key in ("codegen_manual_overrides", "expired_flags"):
         v = metrics.get(key)
-        if isinstance(v, int) and v < 0:
+        if isinstance(v, int) and not isinstance(v, bool) and v < 0:
             errors.append(f"health: `{key}` must be >= 0")
     v = metrics.get("broken_corpus_plugins")
-    if isinstance(v, int) and v < 0:
-        errors.append("health: `broken_corpus_plugins` must be >= 0")
+    if v is not None and (isinstance(v, bool)
+                          or (isinstance(v, int) and v < 0)):
+        errors.append("health: `broken_corpus_plugins` must be a "
+                      "non-negative int or null")
     return errors
 
 
@@ -269,7 +293,7 @@ def self_test() -> int:
         failures += not cond
 
     calls = []
-    fake = lambda args: calls.append(args) or ("" if args[-1] == "origin/master" else "abc123\n")
+    fake = lambda args: calls.append(args) or ("" if args[-1] == "origin/dev" else "abc123\n")
     check(pick_base(fake) == "abc123", "pick-base-skips-missing-ref", str(calls))
     check(pick_base(lambda args: None) is None, "pick-base-none")
 
@@ -288,6 +312,29 @@ def self_test() -> int:
         check(any("expired_flags" in e for e in errs), "schema-nonneg", str(errs))
         check(any("catalog_coverage" in e and "missing" in e for e in errs),
               "schema-required", str(errs))
+        # bool — не счётчик: True проходит isinstance(x, int), но схемой
+        # отвергается; компоненты покрытия проверяются по диапазону.
+        bad2 = dict(json.loads(good.read_text()))
+        bad2["expired_flags"] = True
+        bad2["codegen_manual_overrides"] = False
+        comps = bad2["catalog_coverage"]
+        comps["components"] = dict(comps["components"])
+        comps["components"]["heroes"] = 1.5
+        errs2 = validate(bad2)
+        check(any("expired_flags" in e and "bool" in e for e in errs2),
+              "schema-bool-expired", str(errs2))
+        check(any("codegen_manual_overrides" in e and "bool" in e
+                  for e in errs2), "schema-bool-overrides", str(errs2))
+        check(any("components" in e and "heroes" in e for e in errs2),
+              "schema-component-range", str(errs2))
+        # Паритет с changelog: многострочная X-запись видна общему парсеру.
+        multi = ("#define DOTA_SDK_API_TABLE(X) \\\n"
+                 "  X(void *, Mem_Cpy, \\\n"
+                 "    (void *dst, const void *src, size_t n)) \\\n"
+                 "  X(void, Mem_Free, (void *ptr)) \\\n"
+                 "#define DOTA_ABI_GROUPS(G)\n")
+        check(set(parse_bridge_verbs(multi)) == {"Mem_Cpy", "Mem_Free"},
+              "multiline-verb-parsed", str(sorted(parse_bridge_verbs(multi))))
         check(run_check(good) == 0, "check-good-passes")
         check(run_check(Path(tmp) / "nope.json") == 1, "check-missing-fails")
 
