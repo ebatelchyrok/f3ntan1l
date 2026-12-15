@@ -497,10 +497,10 @@ inline std::string_view AbiRequiresImageView(const char *p, const void *base,
 // explains itself and points at docs/layers.md. Same major + absent
 // manifest (legacy plugin) loads: the table is append-only.
 inline std::string AbiGateCheck(uint32_t plugin_version, uint32_t plugin_pin,
-                                std::string_view requires) {
+                                std::string_view req_text) {
   const uint32_t host_version = dota::detail::kCurrentApiVersion;
   const dota::abi::TableVerdict v = dota::abi::DecideTableLoad(
-      host_version, plugin_version, dota::abi::kAbiGroupIndex(), requires);
+      host_version, plugin_version, dota::abi::kAbiGroupIndex(), req_text);
   if (v.decision == dota::abi::LoadDecision::kLoad)
     return {};
   const uint16_t host_major = dota::abi::AbiMajor(host_version);
@@ -510,21 +510,21 @@ inline std::string AbiGateCheck(uint32_t plugin_version, uint32_t plugin_pin,
            " does not match host major " + std::to_string(host_major) +
            " (host supports exactly one ABI major; run `f3n migrate`, see "
            "docs/migrate.md)";
-  if (v.requires.malformed) {
-    const std::string seen(requires.substr(0, 120));
+  if (v.req.malformed) {
+    const std::string seen(req_text.substr(0, 120));
     return "malformed " +
            std::string(dota::abi::kAbiRequiresSymbol) + " manifest ('" + seen +
            "'); want \"Group>=MAJOR.MINOR,...\" (see docs/layers.md)";
   }
-  const std::string group(v.requires.group);
-  if (group.empty() || v.requires.host.major == 0)
+  const std::string group(v.req.group);
+  if (group.empty() || v.req.host.major == 0)
     return "plugin wants unknown ABI group '" + group +
            "' (a newer host is required; see docs/layers.md)";
   return "plugin wants " + group + ">=" +
-         std::to_string(v.requires.want.major) + "." +
-         std::to_string(v.requires.want.minor) + " but host provides " +
-         std::to_string(v.requires.host.major) + "." +
-         std::to_string(v.requires.host.minor) +
+         std::to_string(v.req.want.major) + "." +
+         std::to_string(v.req.want.minor) + " but host provides " +
+         std::to_string(v.req.host.major) + "." +
+         std::to_string(v.req.host.minor) +
          " (a newer host is required; see docs/layers.md; same-major pin " +
          "drift itself is fine: version " + std::to_string(plugin_version) +
          " pin " + std::to_string(plugin_pin) + ")";

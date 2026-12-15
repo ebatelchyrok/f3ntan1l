@@ -21387,7 +21387,7 @@ bool RunSuiteSam160() {
         LoadDecision::kRejectTooNew);
   CHECK(DecideTableLoad(kWord, kWord, kGi, "NoSuchGroup>=29.0").decision ==
         LoadDecision::kRejectTooNew);
-  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").requires.malformed);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").req.malformed);
   CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").decision ==
         LoadDecision::kRejectTooNew);
 

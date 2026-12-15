@@ -1973,7 +1973,8 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
 // plugin on an older host is rejected as TooNew before OnLoad. Manual
 // DotaPluginEntry authors (see plugins/sam126_lion_combo.cpp) export the
 // same symbol by hand: DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =
-// ::dota::abi::kAbiRequiresDefault;
+// DOTA_ABI_REQUIRES_DEFAULT_LITERAL; (a literal: an array cannot initialize
+// another array, MSVC C2440).
 #define DOTA_SCRIPT(ScriptClass)                                               \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
@@ -1984,7 +1985,7 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
-      ::dota::abi::kAbiRequiresDefault;
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_DECLARE_PLUGIN(PluginClass, PluginNameStr, PriorityVal)           \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
@@ -1997,7 +1998,7 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
-      ::dota::abi::kAbiRequiresDefault;
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_HERO_SCRIPT(ScriptClass, HeroType)                                \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
@@ -2010,4 +2011,4 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
-      ::dota::abi::kAbiRequiresDefault;
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;

@@ -1203,7 +1203,9 @@ CheckRequires(GroupIndex gi, std::string_view text) noexcept {
 
 struct TableVerdict {
   LoadDecision decision = LoadDecision::kLoad;
-  RequiresVerdict requires{};
+  // NOTE: named `req`, not `requires` — `requires` is a C++20 keyword (MSVC
+  // rejects it as a member name, C2059).
+  RequiresVerdict req{};
 };
 
 // Table-level load gate shared by all three loader paths (COFF, DLL,
@@ -1214,12 +1216,12 @@ struct TableVerdict {
 inline constexpr TableVerdict DecideTableLoad(std::uint32_t host_version,
                                               std::uint32_t plugin_version,
                                               GroupIndex gi,
-                                              std::string_view requires) noexcept {
+                                              std::string_view req_text) noexcept {
   if (AbiMajor(plugin_version) != AbiMajor(host_version))
     return TableVerdict{LoadDecision::kRejectMajor, RequiresVerdict{}};
-  if (AbiTrim(requires).empty())
+  if (AbiTrim(req_text).empty())
     return TableVerdict{LoadDecision::kLoad, RequiresVerdict{}};
-  RequiresVerdict r = CheckRequires(gi, requires);
+  RequiresVerdict r = CheckRequires(gi, req_text);
   if (r.malformed)
     return TableVerdict{LoadDecision::kRejectTooNew, r};
   return TableVerdict{r.decision, r};
@@ -1245,6 +1247,11 @@ inline constexpr char kAbiRequiresSymbol[] = "DotaPluginAbiRequires";
   #name ">=" #major "." #minor ","
 inline constexpr char kAbiRequiresDefault[] = DOTA_ABI_GROUPS(
     DOTA_ABI_REQUIRE_ENTRY);
-#undef DOTA_ABI_REQUIRE_ENTRY
+// Part of the ABI X-macro registry (AGENTS.md section 5): kept defined so
+// plugin data exports can initialize from the literal. A
+// `const char DotaPluginAbiRequires[]` export cannot be initialized from the
+// `kAbiRequiresDefault` array (MSVC C2440) — only from a string literal.
+#define DOTA_ABI_REQUIRES_DEFAULT_LITERAL                                      \
+  DOTA_ABI_GROUPS(DOTA_ABI_REQUIRE_ENTRY)
 
 } // namespace dota::abi

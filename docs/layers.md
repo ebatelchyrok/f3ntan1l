@@ -75,7 +75,8 @@
   `OnLoad` (нужен более новый хост / правка манифеста); тот же major без
   манифеста (legacy-плагин) — загрузка, таблица append-only. Манифест
   экспортируют все `DOTA_SCRIPT*` автоматически
-  (`dota::abi::kAbiRequiresDefault`); ручные точки входа — двумя строками
+  (`DOTA_ABI_REQUIRES_DEFAULT_LITERAL`, он же `dota::abi::kAbiRequiresDefault`
+  для чтения из кода); ручные точки входа — двумя строками
   (см. `plugins/sam126_lion_combo.cpp`). Баннеры и bump minor проверяет
   `tools/check_abi_groups.py` (`just check-abi-groups`).
 

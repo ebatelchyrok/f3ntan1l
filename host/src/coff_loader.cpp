@@ -1817,11 +1817,11 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
   {
     // SAM-160: единый гейт DecideTableLoad (major + групповой манифест).
     // Same major без манифеста грузится: таблица append-only.
-    const std::string_view requires =
+    const std::string_view req_text =
         host::AbiRequiresImageView(env.abi_requires, out.image_base,
                                    out.image_size);
     const std::string refuse =
-        host::AbiGateCheck(cb.api_version, cb.api_pin, requires);
+        host::AbiGateCheck(cb.api_version, cb.api_pin, req_text);
     if (!refuse.empty()) {
       if (cb.OnUnload)
         CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);

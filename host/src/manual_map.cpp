@@ -946,10 +946,10 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
   {
     // SAM-160: единый гейт DecideTableLoad; отказ виден и в LastError,
     // а не только в отладчике.
-    const std::string_view requires = host::AbiRequiresImageView(
+    const std::string_view req_text = host::AbiRequiresImageView(
         mod.abi_requires, mod.base, mod.image_size);
     const std::string refuse =
-        host::AbiGateCheck(cb.api_version, cb.api_pin, requires);
+        host::AbiGateCheck(cb.api_version, cb.api_pin, req_text);
     if (!refuse.empty()) {
       if (cb.OnUnload)
         CallOnUnloadSEH(cb.OnUnload, cb.instance);
