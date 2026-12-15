@@ -169,6 +169,7 @@ void TrackHookSub(CoffEnvironment *env, uint64_t sub_id) noexcept;
 void TrackMenuWidget(CoffEnvironment *env, uint64_t widget_id) noexcept;
 void TrackNetIntercept(CoffEnvironment *env, uint64_t intercept_id) noexcept;
 void TrackUnsafeHook(CoffEnvironment *env, uint64_t hook_id) noexcept;
+void TrackTimer(CoffEnvironment *env, uint64_t timer_id) noexcept; // SAM-179
 
 // Release every host-side resource owned by env. Safe to call twice.
 void ClearCoffOwnership(CoffEnvironment *env) noexcept;

@@ -76,7 +76,12 @@ namespace dota::detail {
 // Jobs_PoolStats, HEAD-аннотации ~170 DOTA_VERB caps поверх общих строк;
 // дескрипторы изменились относительно ОБЕИХ баз, сигнатуры хвоста + caps) ->
 // 0x001E'0004; группы Memory 30.2 + Jobs 30.1.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0004u;
+// SAM-179 (plan_v3 K-12/K-13): +8 ядерных вербов (Io_Load/Write/Append/Flush
+// + Timer_Arm/Cancel/CancelByOwner/AliveCount) как Appendix [Group:Runtime]
+// (физический конец таблицы, атрибуция группе по тегу) -> 0x001E'0005;
+// группа Runtime 30.0 -> 30.1. Настройки K-14 — поверх Io_*/Menu_* из
+// fn/settings.hpp, вербов не требуют.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0005u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -134,12 +139,14 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-174 review раунд 1 (append-only): 10 вербов Memory tail переехали за
 // Jobs_PoolStats единым Appendix [Group:Memory] (Jobs_PoolStats снова 572,
 // как на базе; порядок записей — часть ABI) → 0xCF39A55A при 584.
-inline constexpr uint32_t kPinnedApiPin = 0xCF39A55Au;
-inline constexpr uint32_t kPinnedApiCount = 584u;
-static_assert(kApiPin == 0xCF39A55Au,
+// SAM-179 (+8 вербов Appendix [Group:Runtime] в конце таблицы, порядок базы
+// стабилен) → 0x62BBB98F при 592.
+inline constexpr uint32_t kPinnedApiPin = 0x62BBB98Fu;
+inline constexpr uint32_t kPinnedApiCount = 592u;
+static_assert(kApiPin == 0x62BBB98Fu,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 584u,
+static_assert(kApiCount == 592u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

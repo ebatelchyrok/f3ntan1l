@@ -1024,7 +1024,30 @@ enum class GlobalKind : std::uint8_t;
     (uint64_t *out_hits, uint64_t *out_misses))                               \
   X(void, Entity_CacheStatsArm, (bool enable))                                 \
   X(void *, Mem_AllocGuardedAt, (size_t size, size_t align,                   \
-     uint32_t file_hash, uint32_t line))
+     uint32_t file_hash, uint32_t line))                                         \
+  /* Appendix [Group:Runtime] SAM-179 (K-12/K-13): файлы плагина через ядро      \
+   * (Io_*) и таймеры как объекты ядра на общем колесе (Timer_*). Io-вербы     \
+   * открыты всем (cap 0, как Hook_Subscribe): свой каталог — всегда, вне      \
+   * своего — только с kCapFiles (проверка пути в вербе, отказ — код           \
+   * IoResult, не null-верб); таймеры открыты всем, отписка —                 \
+   * Timer_Cancel/ByOwner и CloseOwner на выгрузке. Настройки (K-14) едут      \
+   * поверх Io_* + Menu_* из заголовка fn/settings.hpp — вербов не требуют.   \
+   * Физически в конце таблицы: append-only ради legacy-плагинов той же       \
+   * мажоры; атрибуция группе — по appendix-тегу (тот же приём, что у          \
+   * хвостовых вербов выше). */                                                 \
+  X(int32_t, Io_Load,                                                            \
+    (const char *path, void *out, size_t cap, size_t *out_used))                \
+  X(int32_t, Io_Write,                                                           \
+    (const char *path, const void *data, size_t size))                          \
+  X(int32_t, Io_Append,                                                          \
+    (const char *path, const void *data, size_t size))                          \
+  X(int32_t, Io_Flush, ())                                                       \
+  X(uint64_t, Timer_Arm,                                                         \
+    (uint8_t clock, uint64_t delay_units, uint64_t period_units,                 \
+     void (*fn)(void *ctx), void *ctx, uint64_t owner))                          \
+  X(bool, Timer_Cancel, (uint64_t timer_id))                                     \
+  X(uint32_t, Timer_CancelByOwner, (uint64_t owner))                             \
+  X(uint32_t, Timer_AliveCount, (uint64_t owner))
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1079,7 +1102,7 @@ enum class GlobalKind : std::uint8_t;
   G(Economy, 30, 0, 0)                                                         \
   G(Projectiles, 30, 0, 0)                                                     \
   G(Input, 30, 0, 0)                                                           \
-  G(Runtime, 30, 0, 0)                                                         \
+  G(Runtime, 30, 1, 0)                                                         \
   G(Umbrella, 30, 0, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
   G(Jobs, 30, 1, 0)                                                            \
