@@ -296,18 +296,14 @@ void Arena_RestoreWatermark(size_t watermark) {
 }
 
 dota::SoAEntityView World_GetSoAView() {
+  // SAM-162: старый путь (указатели в живой staging, рвущиеся на границе
+  // тика) удалён. Вид собирается из чанков head-версии COW-кольца: указатели
+  // иммутабельны. Пин именно этой версии берётся атомарно с видом
+  // (FillViewAndPin) и ждёт свой Acquire: World::Snapshot забирает его по
+  // тику, SnapshotNow/SoA живут под ним до следующего среза потока.
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
   dota::SoAEntityView view{};
-  view.count = host::g_Ind.soa_handles.size();
-  if (view.count > 0) {
-    view.handles = host::g_Ind.soa_handles.data();
-    view.positions = host::g_Ind.soa_positions.data();
-    view.healths = host::g_Ind.soa_healths.data();
-    view.max_healths = host::g_Ind.soa_max_healths.data();
-    view.manas = host::g_Ind.soa_manas.data();
-    view.teams = host::g_Ind.soa_teams.data();
-    view.flags = host::g_Ind.soa_flags.data();
-  }
+  (void)host::g_Ind.snap_ring.FillViewAndPin(view, nullptr);
   return view;
 }
 

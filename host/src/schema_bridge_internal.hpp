@@ -17,6 +17,7 @@
 #include "job_scheduler.hpp"
 #include "pool_governor.hpp"
 #include "pool_trace.hpp"
+#include "snapshot_ring.hpp"
 #include "thread_profile.hpp"
 #include <algorithm>
 #include <array>
@@ -542,6 +543,9 @@ struct IndustrialState {
   };
   std::unordered_map<uintptr_t, QuotaAllocRecord> quota_alloc_sizes;
 
+  // SAM-162: staging-черновик колонок (заполняет RebuildSoACacheLocked).
+  // Публикуемым хранилищем больше не является: читатели видят только чанки
+  // опубликованных версий (см. World_GetSoAView + snap_ring ниже).
   std::vector<dota::Handle> soa_handles;
   std::vector<dota::Vec3> soa_positions;
   std::vector<float> soa_healths;
@@ -549,6 +553,10 @@ struct IndustrialState {
   std::vector<float> soa_manas;
   std::vector<uint8_t> soa_teams;
   std::vector<uint32_t> soa_flags;
+  // SAM-162 [R-05 шаг 2]: COW-кольцо версий снимка. Публикует игровой тик
+  // через PublishSnapshotLocked (строго граница тика); читатели закрепляют
+  // эпохи через Jobs_SnapshotAcquire/Release (пины по тику).
+  SnapshotRing snap_ring;
 
   uint32_t planner_tick = 0;
   std::unordered_map<uint64_t, UnitChannelReservations> planner_claims;
@@ -976,11 +984,6 @@ struct JobScope {
   std::atomic<uint64_t> gen{1};
 };
 
-struct SnapEntry {
-  uint32_t tick = 0;
-  uint32_t refs = 0; // интерфейс §6.7-М2; наполнение данными — задача [5/8]
-};
-
 struct MainTickJobItem {
   uint64_t seq = 0;
   uint64_t owner_token = 0;
@@ -1265,6 +1268,7 @@ void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *ctx,
 void EnsureClockInitLocked() noexcept;                                // L1409
 void RecordInternalLocked(const dota::FlightRecordEntry &e) noexcept; // L1420
 void RebuildSoACacheLocked();                                         // L1429
+void PublishSnapshotLocked(); // staging -> COW-кольцо, только граница тика
 bool SafeCopyBytesSEH(uintptr_t src_addr, void *dst,
                       size_t size) noexcept; // L1488
 bool SafeWriteBytesSEH(uintptr_t dst_addr, const void *src,
@@ -1336,7 +1340,9 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial,
                                        dota::Hash32 name_hash); // L2559
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h);         // L2574
 dota::Handle AllocateMockHandle() noexcept;                     // L2765
-void SyncRuntimeFromMockLocked();                               // L2781
+// publish_ring=true — только с границы тика (BeginTick). Мок-мутации сцены
+// перестраивают лишь staging; иначе каждый спавн клал бы версию в кольцо.
+void SyncRuntimeFromMockLocked(bool publish_ring = false); // L2781
 // M3 read-poll hardening: stamp generations + last-seen for the live
 // projectile stores, expire entries past TTL, recycle-bump reused
 // handle_ids, and truncate stores to ProjectileTrackState::kStoreCap.
@@ -1653,7 +1659,8 @@ class HostJobSystem {
   std::unordered_map<uint64_t, JobScope *> scopes_; // scope_id -> scope
   // owner -> стек scope (вершина — текущий; задачи владельца приписываются ей)
   std::unordered_map<uint64_t, std::vector<uint64_t>> owner_scopes_;
-  std::unordered_map<uint64_t, SnapEntry> snaps_;
+  // SAM-162: SnapEntry/snaps_/next_snap_id_ удалены — реестр закреплений
+  // живёт в кольце (g_Ind.snap_ring: Acquire/Release по тику, см. ниже).
   // Учёт in-flight владельцев: карта для дренировщика + never-free store/pool.
   std::unordered_map<uint64_t, OwnerState *> owner_states_;
   std::vector<std::unique_ptr<OwnerState>> owner_store_; // владеет всеми
@@ -1675,7 +1682,6 @@ class HostJobSystem {
   std::unordered_set<RangeBatch *> live_batches_; // force-finish в Shutdown
   uint64_t next_main_seq_ = 1;
   uint64_t next_scope_id_ = 1;
-  uint64_t next_snap_id_ = 1;
   // 0 = default; иначе SetWorkerCount (4–10) или SetWorkerCountForTest (1–10).
   uint32_t configured_workers_ = 0;
   std::atomic<uint32_t> pool_tick_{0};
@@ -3922,7 +3928,9 @@ public:
           q.store(0, std::memory_order_relaxed); // admission owner 0
         owner_states_.clear();
         owner_scopes_.clear();
-        snaps_.clear();
+        // SAM-162: закрепления эпох живут в кольце; рестарт пула их сбрасывает
+        // (кольцо берёт только свой мьютекс — порядка с mtx_ не нарушает).
+        g_Ind.snap_ring.Reset();
         // Slab-память и индексы сохраняются (монотонны, сброса нет): stale-handle
         // старых эпох распознаются по generation (RestartPool — только quiescent,
         // живых ждущих Join2 в этот момент нет по контракту).
@@ -4019,28 +4027,15 @@ public:
     return budget - (now - start);
   }
 
+  // SAM-162: закрепление эпохи в COW-кольце (план v3 R-05 шаг 2). Пинит
+  // версию с тиком tick (0 — head); каждый вызов — новый handle. 0 и
+  // повторный/чужой Release — no-op. Кольцо сериализуется своим мьютексом.
   uint64_t SnapshotAcquire(uint32_t tick) {
-    std::lock_guard<std::mutex> lock(mtx_);
-    const uint32_t t = tick != 0 ? tick : pool_tick_.load(std::memory_order_acquire);
-    if (next_snap_id_ == 0)
-      next_snap_id_ = 1;
-    const uint64_t id = next_snap_id_++;
-    snaps_[id] = SnapEntry{t, 1};
-    return id;
+    return g_Ind.snap_ring.Acquire(tick);
   }
 
   void SnapshotRelease(uint64_t snap_handle) {
-    if (snap_handle == 0)
-      return;
-    std::lock_guard<std::mutex> lock(mtx_);
-    auto it = snaps_.find(snap_handle);
-    if (it == snaps_.end())
-      return;
-    if (it->second.refs > 1) {
-      --it->second.refs;
-    } else {
-      snaps_.erase(it);
-    }
+    g_Ind.snap_ring.Release(snap_handle);
   }
 
   uint64_t ScopeEnter(uint64_t owner_token) {
