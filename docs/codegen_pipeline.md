@@ -97,7 +97,7 @@ python3 tools/codegen_pipeline.py gen [--workdir build/pipeline]
   `python3 tools/codegen_pipeline.py gen --from normalize --stop-after verify`
   (звенья 1–4 дают `provenance.ir/kv = "absent"`, что видно в JSON).
 - Переопределения путей — только для тестов/CI, по умолчанию стандартные:
-  `CODEGEN_RS_EXE`, `FENV_SCHEMA_EXE`, `FENTANYL_PIPELINE_TREE`.
+  `CODEGEN_RS_EXE`, `FENV_SCHEMA_EXE`, `FENTANYL_CUE_EXE`, `FENTANYL_PIPELINE_TREE`.
 
 ## Переменные окружения
 

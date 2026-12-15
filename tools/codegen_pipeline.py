@@ -183,7 +183,32 @@ def fenv_schema_exe() -> Path | None:
 
 
 def cue_bin() -> str | None:
+    override = os.environ.get("FENTANYL_CUE_EXE")
+    if override and Path(override).is_file():
+        return override
     return shutil.which("cue")
+
+
+def _exe_argv(exe: str) -> list[str]:
+    """Argv prefix for an oracle exe that may be a POSIX script.
+
+    Self-test fakes are extensionless `#!` scripts; Windows CreateProcess
+    cannot run those (WinError 193) and PATHEXT lookup skips them, so on
+    win32 route scripts through the running interpreter. Native binaries
+    (.exe/MZ/ELF) run directly on every platform; off Windows the direct
+    shebang path is kept (Linux behavior unchanged).
+    """
+    p = Path(exe)
+    if sys.platform == "win32" and p.is_file() \
+            and p.suffix.lower() not in (".exe", ".com"):
+        try:
+            with open(p, "rb") as f:
+                head = f.read(2)
+        except OSError:
+            head = b""
+        if head == b"#!" or p.suffix.lower() == ".py":
+            return [sys.executable, exe]
+    return [exe]
 
 
 _cue_version: str | None = None
@@ -198,7 +223,7 @@ def cue_version() -> str:
             _cue_version = "absent"
         else:
             try:
-                r = subprocess.run([cue, "version"], cwd=REPO,
+                r = subprocess.run(_exe_argv(cue) + ["version"], cwd=REPO,
                                    capture_output=True, text=True, timeout=60)
                 _cue_version = (r.stdout.strip() or r.stderr.strip()
                                 or "unknown") if r.returncode == 0 else "error"
@@ -498,6 +523,7 @@ def mark_done(slug: str, work: Path, digest: str,
 # --- real stage bodies (mirror tools/codegen-gen.ps1 / just recipes) ---
 
 def run_cmd(argv: list[str]) -> None:
+    argv = _exe_argv(argv[0]) + list(argv[1:])
     r = subprocess.run(argv, cwd=REPO, capture_output=True, text=True)
     if r.returncode != 0:
         raise Fail("cmd failed: %s\n%s" % (" ".join(argv), r.stderr[-2000:]))
@@ -570,7 +596,7 @@ def real_run(slug: str, work: Path) -> str:
         tmp.mkdir(parents=True, exist_ok=True)
         for vp in KV_PATHS:
             dest = tmp / Path(vp).name
-            r = subprocess.run([str(exe), "--emit", "vpk-kv",
+            r = subprocess.run(_exe_argv(str(exe)) + ["--emit", "vpk-kv",
                                 "--vpk-dir", vpk, "--vpk-path", vp,
                                 "--out", str(dest)],
                                cwd=REPO, capture_output=True, text=True)
@@ -1020,7 +1046,8 @@ REQUIRED_KEYS = {
 # self-test env keys this file owns (saved/restored, never leaked).
 _TEST_ENV = ("PATH", "FENTANYL_DOTA2_BIN_DIR", "FENTANYL_BIN_DIR",
              "FENTANYL_VPK_DIR", "FENTANYL_DUMP_DIR", "FENTANYL_PIPELINE_TREE",
-             "CODEGEN_RS_EXE", "FENV_SCHEMA_EXE", "FENV_FAKE_DIVERGE")
+             "CODEGEN_RS_EXE", "FENV_SCHEMA_EXE", "FENV_FAKE_DIVERGE",
+             "FENTANYL_CUE_EXE")
 
 
 def self_test() -> int:
@@ -1091,6 +1118,7 @@ def self_test() -> int:
             os.environ["FENTANYL_PIPELINE_TREE"] = str(tree)
             os.environ["CODEGEN_RS_EXE"] = str(fakebin / "codegen-fake")
             os.environ["FENV_SCHEMA_EXE"] = str(fakebin / "fenv-fake")
+            os.environ["FENTANYL_CUE_EXE"] = str(fakebin / "cue")
             os.environ.pop("FENV_FAKE_DIVERGE", None)
 
             def no_leak(work: Path, slug: str) -> bool:
