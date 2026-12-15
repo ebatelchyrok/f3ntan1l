@@ -4969,7 +4969,7 @@ bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count);
 bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
                           size_t *out_bytes, size_t *out_count);
 void *Mem_AllocGuarded(size_t size, size_t align);
-void *Mem_AllocGuardedForEnv(CoffEnvironment *env, size_t size, size_t align);
+void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size, size_t align);
 void Mem_FreeGuarded(void *ptr);
 void *Mem_Cpy(void *dst, size_t dst_sz, const void *src, size_t count); // L5727
 void *Mem_Set(void *dst, int val, size_t count);                        // L5734
