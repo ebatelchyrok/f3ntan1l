@@ -17774,8 +17774,25 @@ bool RunSuite147Counters(const HostBindings &host,
   }
   host::PoolTraceCountersSnapshot base{};
   host.PoolTraceCountersForTest(&base);
-  Sleep(200); // простой: воркеры паркуются
+  // Детерминированный цикл сон→пробуждение→сон: спин поиска лишь ~5мкс, поэтому
+  // воркеры успевают запарковаться до base и голый Sleep(200) гонялся (на CI
+  // s1.parks == base.parks). Будим пул задачей и ждём перепарковки опросом.
+  {
+    dota::JobsTaskDesc d{};
+    d.fn = &suite147::NopThunk;
+    d.owner_token = 0x4700ULL;
+    const uint64_t h = api->Jobs_Spawn(&d);
+    CHECK(h != 0);
+    api->Jobs_Join2(h, 0);
+    api->Jobs_CancelByOwner(0x4700ULL);
+  }
   host::PoolTraceCountersSnapshot s1{};
+  for (int i = 0; i < 100; ++i) {
+    host.PoolTraceCountersForTest(&s1);
+    if (s1.parks > base.parks)
+      break;
+    Sleep(20);
+  }
   host.PoolTraceCountersForTest(&s1);
   CHECK(s1.parks > base.parks);
   { // пробуждение спящего пула одной задачей
