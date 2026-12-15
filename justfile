@@ -518,6 +518,8 @@ verify:
     just reflect-tie-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just compile-fail
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gen-pipeline-check
     exit $LASTEXITCODE
 
 
@@ -1475,6 +1477,16 @@ gen-pipeline *args="":
     if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
     if (-not $py) { Write-Error 'gen-pipeline FAIL: need python3 (or python) on PATH'; exit 1 }
     & $py tools/codegen_pipeline.py gen {{args}}
+    exit $LASTEXITCODE
+
+# SAM-165: конвейер дампера/кодогена без игры: stdlib-only self-test кэша,
+# детерминизма и fail-closed сверки (секунды, без cue/игры). Входит в just
+# verify и в Linux-job CI.
+# just gen-pipeline-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-pipeline-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codegen_pipeline.py --self-test
     exit $LASTEXITCODE
 
 # GameIR artifact gate (SAM-62 §2.4): the exported gameIR JSON is the single

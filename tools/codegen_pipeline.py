@@ -49,8 +49,8 @@ STAGE_VERSIONS = {
     "normalize": "v2",
     "enrich": "v2",
     "api-model": "v2",
-    "emit": "v2",
-    "verify": "v2",
+    "emit": "v3",
+    "verify": "v3",
     "plugins": "v2",
     "live-check": "v2",
 }
@@ -119,12 +119,38 @@ def read_json(p: Path):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def rel(p: Path) -> str:
-    """Repo-relative path for outputs (never absolute: determinism)."""
-    try:
-        return p.relative_to(REPO).as_posix()
-    except ValueError:
-        return p.as_posix()
+def rel(p: Path, work: Path | None = None) -> str:
+    """Host-independent path for outputs (never absolute: determinism).
+
+    Repo-first order keeps the default in-repo workdir byte-stable
+    ("build/pipeline/..."); an outside workdir/tree resolves against
+    work/tree_root(). Anything else is a loud Fail, never an absolute
+    host path in a JSON file.
+    """
+    roots = (REPO,) if work is None else (REPO, work, tree_root())
+    for root in roots:
+        try:
+            return p.relative_to(root).as_posix()
+        except ValueError:
+            continue
+    raise Fail("path outside repo/work/tree: %s" % p)
+
+
+def find_recorded(work: Path, relpath: str,
+                  digest: str | None = None) -> Path | None:
+    """Resolve a recorded host-independent path against tree/work/repo.
+
+    Absolute entries are legacy misses (force one recompute, never honor
+    host paths). A candidate counts only with a matching digest, so a
+    same-named file under a wrong root can never fake a cache hit.
+    """
+    if Path(relpath).is_absolute():
+        return None
+    for root in (tree_root(), work, REPO):
+        c = root / relpath
+        if c.is_file() and (digest is None or sha256_file(c) == digest):
+            return c
+    return None
 
 
 def tree_root() -> Path:
@@ -279,10 +305,12 @@ def stage_inputs(slug: str, work: Path) -> list[Path]:
     if slug == "api-model":
         return [work / "06-enriched/enriched.json", pin]
     if slug == "emit":
+        # schema_enums is an external emitter input (emit never rewrites
+        # it, so no feedback loop). protobuf_fields IS rewritten by the
+        # live protobuf family, so it must not be a key file: it is
+        # tracked via the seeds snapshot in emit.json instead (round 2).
         return [work / "07-api-model/api.json", pin,
-                tree / "sdk/include/dota/generated/schema_enums_server.gen.hpp",
-                tree / "sdk/include/dota/generated/protobuf_fields.gen.hpp",
-                tree / "sdk/include/dota/generated/domain_ids.gen.hpp"]
+                tree / "sdk/include/dota/generated/schema_enums_server.gen.hpp"]
     if slug == "verify":
         return [work / "07-api-model/api.json",
                 work / "08-emit/emit.json", pin,
@@ -310,9 +338,38 @@ def stage_extras(slug: str, work: Path) -> list[str]:
                       "kv=" + prov_hash(work / "04-kv/kv-model.json")]
         return extra
     if slug in ("emit", "verify"):
-        return cue + ["exe=" + codegen_fingerprint(),
-                      "banner=" + banner_ir_hash() + "/" + banner_dota_build()]
+        # Both stages shell out with oracle paths (real_emit reads
+        # FENTANYL_DUMP_DIR + wrapper zip, both read FENTANYL_VPK_DIR),
+        # so the key pins their content, not just api.json (round 2).
+        extra = cue + ["exe=" + codegen_fingerprint(),
+                       "banner=" + banner_ir_hash() + "/" + banner_dota_build(),
+                       "vpk=" + dir_manifest(vpk_dir()),
+                       "wrapper=" + prov_hash(
+                           tree_root() / "third_party/wrapper-master.zip")]
+        if slug == "emit":
+            dump = os.environ.get("FENTANYL_DUMP_DIR", "")
+            extra.append("dump=" + dir_manifest(dump))
+        else:
+            # Verify never writes the tree, so the current tree bytes
+            # are loop-free key material (fail-closed tree check).
+            extra.append("tree=" + tree_state_digest(work))
+        return extra
     return []
+
+
+def tree_state_digest(work: Path) -> str:
+    """Hash of the current tree bytes for manifest-listed files ('none'
+    on a fresh workdir; a deleted file is named, so deletion shifts the
+    key and the next verify fails closed on the missing header)."""
+    entries = manifest_tree_entries(work)
+    if not entries:
+        return "none"
+    h = hashlib.sha256()
+    for relpath, _ in sorted(entries):
+        p = find_recorded(work, relpath)
+        h.update(relpath.encode())
+        h.update(b"\x00missing" if p is None else sha256_file(p).encode())
+    return h.hexdigest()[:16]
 
 
 def stage_outputs(slug: str, work: Path) -> list[Path]:
@@ -337,15 +394,8 @@ def input_hash(slug: str, work: Path) -> str:
     h.update(STAGE_VERSIONS[slug].encode())
     for p in sorted(stage_inputs(slug, work), key=str):
         if not p.is_file():
-            raise Skip("missing input %s" % rel(p))
-        try:
-            key = p.relative_to(REPO).as_posix()
-        except ValueError:
-            try:
-                key = p.relative_to(work).as_posix()
-            except ValueError:
-                key = p.as_posix()
-        h.update(key.encode())
+            raise Skip("missing input %s" % rel(p, work))
+        h.update(rel(p, work).encode())
         h.update(sha256_file(p).encode())
     for tag in sorted(stage_extras(slug, work)):
         h.update(tag.encode())
@@ -357,7 +407,35 @@ def cache_path(work: Path, slug: str) -> Path:
 
 
 def output_hashes(slug: str, work: Path) -> dict[str, str]:
-    return {rel(p): sha256_file(p) for p in stage_outputs(slug, work)}
+    return {rel(p, work): sha256_file(p) for p in stage_outputs(slug, work)}
+
+
+def emit_manifest(work: Path) -> dict | None:
+    """Previous emit manifest (None on a fresh workdir)."""
+    try:
+        m = read_json(work / "08-emit/emit.json")
+    except (ValueError, OSError):
+        return None
+    return m if isinstance(m, dict) else None
+
+
+# Tree dir holding the emitter seed headers.
+GEN_DIR = "sdk/include/dota/generated"
+
+
+def manifest_tree_entries(work: Path) -> list[tuple[str, str]]:
+    """(relpath, sha256) the tree must still hold: emit manifest files
+    plus the emitter seed snapshot. Empty on a fresh workdir."""
+    m = emit_manifest(work)
+    if m is None:
+        return []
+    out = [(e["path"], e["sha256"]) for e in m.get("files", [])
+           if isinstance(e, dict) and "path" in e and "sha256" in e]
+    seeds = m.get("seeds", {})
+    if isinstance(seeds, dict):
+        out += [(GEN_DIR + "/" + n, h) for n, h in seeds.items()
+                if isinstance(n, str) and isinstance(h, str)]
+    return out
 
 
 def is_cached(slug: str, work: Path) -> bool:
@@ -379,10 +457,19 @@ def is_cached(slug: str, work: Path) -> bool:
     saved = rec.get("outputs") or {}
     # Content check: an externally edited output invalidates the cache.
     for relpath, digest in saved.items():
-        p = REPO / relpath
-        if not p.is_file() or sha256_file(p) != digest:
+        if find_recorded(work, relpath, digest) is None:
             return False
-    return all((REPO / o).is_file() for o in saved)
+    if not all(find_recorded(work, o) is not None for o in saved):
+        return False
+    if slug in ("emit", "verify"):
+        # Fail-closed: the tree must still hold what emit installed.
+        # Emit's own outputs cannot join its key (feedback loop: the
+        # live protobuf family rewrites its seed), so the tree state
+        # is pinned here instead; verify pins it in its key too.
+        for relpath, digest in manifest_tree_entries(work):
+            if find_recorded(work, relpath, digest) is None:
+                return False
+    return True
 
 
 def mark_cached(slug: str, work: Path, digest: str) -> dict:
@@ -401,7 +488,7 @@ def mark_done(slug: str, work: Path, digest: str,
                    "outputs": output_hashes(slug, work)})
     rec = {"stage": slug, "version": STAGE_VERSIONS[slug],
            "input_hash": digest, "status": status,
-           "outputs": sorted(rel(p) for p in stage_outputs(slug, work))}
+           "outputs": sorted(rel(p, work) for p in stage_outputs(slug, work))}
     if note:
         rec["note"] = note
     dump_json(work / (slug + ".stage.json"), rec)
@@ -567,7 +654,14 @@ def real_emit(work: Path) -> str:
     gen_tree = tree / "sdk/include/dota/generated"
     dest = work / "08-emit/generated"
     dest.mkdir(parents=True, exist_ok=True)
+    # Fresh dest every run: `new` below must mean "everything emit owns",
+    # not "changed since the last run's leftovers" — otherwise the
+    # manifest shrinks to the last delta and the tree check goes blind.
+    for stale in dest.glob("*.gen.hpp"):
+        stale.unlink()
     for seed in ("schema_enums_server.gen.hpp", "protobuf_fields.gen.hpp"):
+        if not (gen_tree / seed).is_file():
+            raise Fail("emit: missing tree seed %s" % seed)
         shutil.copyfile(gen_tree / seed, dest / seed)
     # Seeds are emitter inputs (like gen-check's temp copies); a live family
     # may still regenerate one (protobuf), so track hashes, not just names.
@@ -646,13 +740,20 @@ def real_emit(work: Path) -> str:
     for name in new:
         shutil.copyfile(dest / name, gen_tree / name)
     shutil.copyfile(natvis, tree / "sdk/fentanyl.natvis")
-    files = [{"path": rel(gen_tree / n),
+    files = [{"path": rel(gen_tree / n, work),
               "sha256": sha256_file(dest / n)} for n in new]
-    files.append({"path": rel(tree / "sdk/fentanyl.natvis"),
+    files.append({"path": rel(tree / "sdk/fentanyl.natvis", work),
                   "sha256": sha256_file(natvis)})
     files.sort(key=lambda e: e["path"])
+    # Seed snapshot: emitter inputs from the tree. The live protobuf
+    # family rewrites its seed, so seeds cannot join the cache key
+    # (feedback loop); the snapshot pins them for the content check.
+    seeds = {name: sha256_file(gen_tree / name)
+             for name in ("schema_enums_server.gen.hpp",
+                          "protobuf_fields.gen.hpp")}
     dump_json(work / "08-emit/emit.json",
-              {"files": files, "ir_hash": banner_ir_hash(),
+              {"files": files, "seeds": seeds,
+               "ir_hash": banner_ir_hash(),
                "dota_build": banner_dota_build(),
                "skipped_live": skipped_live})
     return "ok"
@@ -699,7 +800,8 @@ def real_verify(work: Path) -> str:
                         if not (tree_files / e["path"]).is_file()
                         or sha256_file(tree_files / e["path"]) != e["sha256"])
     dump_json(work / "09-verify/verify.json",
-              {"report": rel(report), "report_hash": sha256_file(report),
+              {"report": rel(report, work),
+               "report_hash": sha256_file(report),
                "ir_hash": banner_ir_hash(), "dota_build": banner_dota_build(),
                "compared": len(manifest.get("files", [])),
                "mismatched": mismatched})
@@ -724,6 +826,9 @@ def run_pipeline(work: Path, stop_after: str | None = None,
             continue
         if from_ is not None and STAGES.index(slug) < STAGES.index(from_):
             continue
+        # Wall time is measured in memory only and printed by
+        # print_timing; it is never written to files (determinism).
+        t0 = time.perf_counter()
         try:
             digest = input_hash(slug, work)
         except Skip as e:
@@ -731,6 +836,7 @@ def run_pipeline(work: Path, stop_after: str | None = None,
             # missing: propagate the skip instead of failing.
             rec = mark_done(slug, work, "skipped", "skipped", str(e))
             results.append(rec)
+            rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
             if stop_after is not None and slug == stop_after:
                 break
             continue
@@ -748,6 +854,7 @@ def run_pipeline(work: Path, stop_after: str | None = None,
             else:
                 rec = mark_done(slug, work, digest, status)
                 results.append(rec)
+        rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
         if stop_after is not None and slug == stop_after:
             break
     return results
@@ -761,11 +868,15 @@ def pipeline_exit(results: list[dict]) -> int:
 
 
 def print_timing(results: list[dict]) -> None:
-    """Per-stage time is intentionally NOT stored in files (determinism)."""
+    """Per-stage time is measured in run_pipeline, printed here, and
+    intentionally NOT stored in files (determinism)."""
+    total = 0.0
     for r in results:
-        print("  %-13s %-8s  %s" % (r["stage"], r["status"],
-                                    r.get("input_hash")))
-    print("pipeline: %d stages" % len(results))
+        el = float(r.get("elapsed_s", 0.0))
+        total += el
+        print("  %-13s %-8s  %s  %7.3fs" % (r["stage"], r["status"],
+                                           r.get("input_hash"), el))
+    print("pipeline: %d stages in %.3fs" % (len(results), total))
 
 
 def cmd_diff(spec: str, work: Path) -> int:
@@ -901,7 +1012,7 @@ REQUIRED_KEYS = {
                               "class_tables", "gc_messages", "abilities",
                               "heroes", "items", "buffs", "modifier_states",
                               "ability_modifiers", "provenance"],
-    "08-emit/emit.json": ["files", "ir_hash", "dota_build"],
+    "08-emit/emit.json": ["files", "seeds", "ir_hash", "dota_build"],
     "09-verify/verify.json": ["report", "report_hash", "compared",
                               "mismatched"],
 }
@@ -982,17 +1093,15 @@ def self_test() -> int:
             os.environ["FENV_SCHEMA_EXE"] = str(fakebin / "fenv-fake")
             os.environ.pop("FENV_FAKE_DIVERGE", None)
 
-            def no_leak(work: Path, slug: str, roots: tuple = ()) -> bool:
+            def no_leak(work: Path, slug: str) -> bool:
                 blob = (work / (slug + ".stage.json")).read_text(
                     encoding="utf-8")
                 if slug in EXPECTED_OUTPUTS and (work / EXPECTED_OUTPUTS[slug][0]).is_file():
                     for name in EXPECTED_OUTPUTS[slug]:
                         blob += (work / name).read_text(
                             encoding="utf-8", errors="replace")
-                # Declared roots (work/tree) are repo-relative in real runs;
-                # masking them still catches oracle-path leaks (bindir, vpk).
-                for root in roots:
-                    blob = blob.replace(str(root), "<root>")
+                # No masking: no absolute host path may reach any JSON,
+                # even with the workdir and the tree outside the repo.
                 return str(td) not in blob and "elapsed_s" not in blob
 
             # 1. full run with fake oracles: 9 ok + 2 loud skips.
@@ -1008,7 +1117,7 @@ def self_test() -> int:
                   "every stage writes a valid *.stage.json")
             check(all(valid_outputs(w, s) for s in STAGES[:9]),
                   "ok stages write valid outputs with required keys")
-            check(all(no_leak(w, s, roots=(w, tree)) for s in STAGES),
+            check(all(no_leak(w, s) for s in STAGES),
                   "no absolute paths / elapsed_s in outputs")
             emit = read_json(w / "08-emit/emit.json")
             check(all(set(e) == {"path", "sha256"} for e in emit["files"]),
@@ -1027,6 +1136,12 @@ def self_test() -> int:
             check(pipeline_exit(res) == 2, "exit 2 when stages skipped")
 
             # 2. rerun without changes: everything cached, stage.json stable.
+            check(all(isinstance(r.get("elapsed_s"), float)
+                      and r["elapsed_s"] >= 0.0 for r in res),
+                  "stage times measured in memory (stdout only)")
+            check(read_json(w / "emit.stage.json")["outputs"]
+                  == ["08-emit/emit.json"],
+                  "stage.json outputs are work-relative, never absolute")
             res2 = run_pipeline(w)
             by2 = {r["stage"]: r["status"] for r in res2}
             check(all(by2[s] == "cached" for s in STAGES[:9]),
@@ -1057,6 +1172,24 @@ def self_test() -> int:
             check(all(by4[s] == "ok" for s in STAGES[3:9]),
                   "stages 4-9 recompute after kv input change")
             (vpk / "extra.dll").unlink()
+            run_pipeline(w)  # settle: 3b's kv change is reverted
+
+            # 3c. externally edited TREE header recomputes only emit
+            # (fail-closed manifest check); the recompute restores the
+            # true header, so verify stays cached with a true claim.
+            (tree / "sdk/include/dota/generated/convars.gen.hpp").write_text(
+                "// tampered\n", encoding="utf-8")
+            res5 = run_pipeline(w)
+            by5 = {r["stage"]: r["status"] for r in res5}
+            check(all(by5[s] == "cached" for s in STAGES[:7]),
+                  "only emit notices the tree tamper")
+            check(by5["emit"] == "ok",
+                  "tampered tree header recomputes emit (not cached)")
+            check((tree / "sdk/include/dota/generated/convars.gen.hpp").read_text(
+                encoding="utf-8").startswith("fake-emit"),
+                "recompute restores the tree header")
+            check(read_json(w / "09-verify/verify.json")["mismatched"] == [],
+                  "verify claim holds after the restore")
 
             # 4. --stop-after: every stage is a valid stop point, one workdir.
             wi = t / "wi"
@@ -1141,6 +1274,19 @@ def self_test() -> int:
                   and (tree / "sdk/include/dota/generated/protobuf_fields.gen.hpp").read_text(
                       encoding="utf-8").startswith("fake-emit protobuf"),
                   "live protobuf reinstalls its seed and clears skipped_live")
+            # 8c. live-oracle rerun is fully cached: the regenerated seed
+            # is tracked by the snapshot, not by the key (no feedback loop).
+            resl2 = run_pipeline(wl)
+            check(all(r["status"] == "cached"
+                      for r in resl2 if r["stage"] not in ("plugins",
+                                                           "live-check")),
+                  "live-oracle rerun is cached (no seed feedback loop)")
+            # 8d. a changed dump recomputes emit even with api.json intact.
+            (dumpdir / "patch_table.txt").write_bytes(b"v2")
+            resd = run_pipeline(wl)
+            check({r["stage"]: r["status"] for r in resd}["emit"] == "ok",
+                  "dump change recomputes emit")
+            (dumpdir / "patch_table.txt").unlink()
             os.environ.pop("FENTANYL_DUMP_DIR", None)
 
             # 9. exit codes through main().
