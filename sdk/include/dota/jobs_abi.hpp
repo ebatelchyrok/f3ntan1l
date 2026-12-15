@@ -42,6 +42,20 @@ struct JobsPoolInfo {
 
 inline constexpr uint32_t kNoWorker = 0xFFFFFFFFu;
 
+// SAM-158: снимок счётчиков пула для верба Jobs_PoolStats (профиль/оверлей).
+// Только POD, без исключений/RTTI/STL, COFF-контракт как у JobsPoolInfo.
+// steals/parks/wakes — монотонные счётчики с запуска пула; deque_depth_max —
+// максимум приближённой глубины дек воркеров на момент снимка (0 в покое).
+struct JobsPoolStats {
+  uint64_t steals = 0;          // успешные кражи (TrySteal/HelpOnce вернули узел)
+  uint64_t parks = 0;           // входы воркеров в сон (эпизоды простоя)
+  uint64_t wakes = 0;           // пробуждения воркеров
+  uint32_t deque_depth_max = 0; // max SizeApprox по декам (приблизительно)
+  uint32_t worker_count = 0;    // живых воркеров на момент снимка
+};
+
+static_assert(sizeof(JobsPoolStats) == 32, "JobsPoolStats must stay 32 bytes");
+
 // SAM-121: причина последнего отказа Jobs_Spawn/Jobs_LaneSubmit на потоке
 // вызывающего (верб Jobs_LastRejectReason). Без верба (старый хост) SDK
 // возвращает None. Числовой контракт с host::SchedReject (job_scheduler.hpp).

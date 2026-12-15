@@ -880,21 +880,32 @@ vscript-coverage-check:
 # SAM-146 re-pin (CI fix 3): all 716139 -> 716461 (+322: requires-constrained
 # fn::Match in variant.hpp from CI fix 1, disambiguates hero-dispatch overload).
 # SAM-146 round 1: comment slimming on that hunk, actual 716325 (margin 136 B).
+# SAM-158 + dev merge: re-pin all 717780/716461 -> 717966 to fact
+# (merged tree: +186 vs SAM-158 pin from dev parallel.hpp ForEachElemCtx/
+# ParallelForEx adaptive path; no new includes, tier/dota edges unchanged).
+# SAM-158 round 1: re-pin all 717966 -> 718883 to fact (+917: fn::par::Grain
+# named hint + Grain{0} auto wiring in parallel.hpp; no new includes).
 # SAM-166 round 1 (review fixes): all 734000 -> 743186 (+9186: Flags<E>-valued
 # operators + scoped EnumMask, int-literal range parser [SAM166-E32] + docs,
 # E01 catch-alls for Quantity * and /, new compile_fail e32-e36); re-pinned to fact.
+# SAM-158/dev merge (attempt 3): re-pin all 743186/718883 -> 745744 to fact
+# (merged tree: dev SAM-166 headers units/opaque/refined/flags + SAM-158
+# parallel.hpp Grain path; tier/dota edges unchanged, closure checked).
 # SAM-171: t1 180054 -> 193589 (+13535: fn/estimate.hpp Estimate/Distribution),
 # all 743186 -> 770400 (+clock 13520 + estimate 13535 + units kDefaultTickHz 250);
 # re-pinned to fact.
 # SAM-171 fix 3: all 770400 -> 770817 (+417 fact: TicksToDuration exact-division
 # branch on kDefaultTickHz + _ticks via division, CI fix 2 hunk); re-pinned to fact.
+# SAM-171/dev merge: re-pin all 770817/745744 -> 773375 to fact (merged tree
+# carries both sides: dev drift +2558 atop the SAM-171 pin; measured T1 193589
+# exact, tier/dota edges unchanged).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 193589
-    $allmax = 770817
+    $allmax = 773375
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
