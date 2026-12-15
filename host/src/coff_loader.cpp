@@ -1,5 +1,6 @@
 #include "coff_env.hpp"
 #include "dota/detail/api_verbs_gen.hpp"
+#include "dota/menu_and_callbacks.hpp"
 #include "host_core.hpp"
 #include "pool_trace.hpp"
 #include "unsafe_ops.hpp"
@@ -1725,6 +1726,54 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
     if (it_req != global_defined_syms.end())
       env.abi_requires = reinterpret_cast<const char *>(it_req->second);
   }
+  // SAM-178: режимы/имя/зависимости (`const uint32_t DotaPluginModes`,
+  // `const char DotaPluginName[]/DotaPluginDeps[]`). Отсутствие = kModeAny /
+  // пусто (имя подставит загрузчик из stem файла). Строки читаются
+  // ограниченно (AbiRequiresImageView), копии — в env.
+  env.manifest_modes = ::fn::kModeAny;
+  env.manifest_name.clear();
+  env.manifest_deps.clear();
+  {
+    auto it_modes = global_defined_syms.find(dota::coff::kManifestModesSymbol);
+    if (it_modes != global_defined_syms.end()) {
+      uint32_t v = 0;
+      std::memcpy(&v, reinterpret_cast<const void *>(it_modes->second),
+                  sizeof(v));
+      env.manifest_modes = v;
+    }
+    auto it_name = global_defined_syms.find(dota::coff::kManifestNameSymbol);
+    if (it_name != global_defined_syms.end()) {
+      std::string_view v = host::AbiRequiresImageView(
+          reinterpret_cast<const char *>(it_name->second), image, alloc_size,
+          256);
+      bool ok = !v.empty();
+      for (char c : v)
+        if (!::fn::detail_manifest::IsDepNameChar(c)) {
+          ok = false;
+          break;
+        }
+      if (ok)
+        env.manifest_name.assign(v.data(), v.size());
+    }
+    auto it_deps = global_defined_syms.find(dota::coff::kManifestDepsSymbol);
+    if (it_deps != global_defined_syms.end()) {
+      std::string_view v = host::AbiRequiresImageView(
+          reinterpret_cast<const char *>(it_deps->second), image, alloc_size,
+          1024);
+      env.manifest_deps.assign(v.data(), v.size());
+    }
+  }
+  // SAM-178: чужой бит режимов — E1019 (предикат покрыт сьютом, как caps).
+  {
+    if (const char *bad =
+            dota::coff::ValidateManifestModes(env.manifest_modes)) {
+      HeapDestroy(heap);
+      VirtualFree(image, 0, MEM_RELEASE);
+      err = bad;
+      set_code(LoadError::BadManifest);
+      return false;
+    }
+  }
 
   // W^X: code RX, data RW without execute, const RO after relocations.
   // The layout guarantees page-aligned group bases, so no page is both
@@ -1864,6 +1913,9 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
       KernelObjects().CloseOwner(env.module_id);
     SweepQuotaForModule(&env);
     PrintLoadJournal(env, false, c);
+    // SAM-178: every failed load is one journal event (K-16).
+    HostJournal().Record(CurrentTickCount(), CoreEvent::Load, env.module_id,
+                         static_cast<uint32_t>(c));
   };
   ParsedObj obj{};
   if (!ParseObjBytes(raw.data(), raw.size(), obj, err)) {
@@ -2033,6 +2085,9 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
   // a pointer-sized, untimed step.
   env.load_journal.Record(LoadStep::RegisterImage, 0);
   PrintLoadJournal(env, true, LoadError::Ok);
+  // SAM-178: every successful load is one journal event (K-16).
+  HostJournal().Record(CurrentTickCount(), CoreEvent::Load, env.module_id,
+                       static_cast<uint32_t>(LoadError::Ok));
   return true;
 }
 
@@ -2117,6 +2172,117 @@ void CoffLoader::Unload(LoadedCoff &mod) {
 }
 
 // --- ModuleManager ---
+
+namespace {
+
+// SAM-178 (plan_v3 K-01): manifest identity without executing code.
+// Effective name = DotaPluginName export, else filename stem (lossy narrow).
+struct PreReadManifest {
+  std::string name;
+  std::string deps;
+};
+
+std::string NarrowStem(const std::wstring &path) {
+  std::wstring stem = std::filesystem::path(path).stem().wstring();
+  std::string out;
+  out.reserve(stem.size());
+  for (wchar_t c : stem)
+    out.push_back(c < 128 ? static_cast<char>(c) : '?');
+  return out;
+}
+
+// Bounded NUL-terminated string over [base, base + limit), at most cap.
+std::string_view BoundedFileString(const uint8_t *base, size_t limit,
+                                   size_t cap) noexcept {
+  size_t n = 0;
+  while (n < limit && n < cap && base[n] != '\0')
+    ++n;
+  return std::string_view(reinterpret_cast<const char *>(base), n);
+}
+
+bool PreReadObjManifest(const uint8_t *data, size_t size,
+                        PreReadManifest &out) {
+  ParsedObj obj{};
+  std::string err;
+  if (!ParseObjBytes(data, size, obj, err))
+    return false;
+  for (uint32_t i = 0; i < obj.nsym;) {
+    const auto &s = obj.syms[i];
+    uint32_t adv = 1 + s.NumberOfAuxSymbols;
+    if (s.SectionNumber == 0 || s.SectionNumber > obj.nsec) {
+      if (adv == 0)
+        break;
+      i += adv;
+      continue;
+    }
+    std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
+    const bool want_name = sname == dota::coff::kManifestNameSymbol;
+    const bool want_deps = sname == dota::coff::kManifestDepsSymbol;
+    if (!want_name && !want_deps) {
+      if (adv == 0)
+        break;
+      i += adv;
+      continue;
+    }
+    // Defined const data only: BSS (no raw bytes) reads as absent.
+    const auto &sec = obj.secs[s.SectionNumber - 1];
+    const uint64_t off = static_cast<uint64_t>(sec.PointerToRawData) + s.Value;
+    const size_t max_in_sec =
+        (sec.PointerToRawData != 0 && s.Value <= sec.SizeOfRawData)
+            ? sec.SizeOfRawData - s.Value
+            : 0;
+    const size_t max_in_file =
+        (off <= size) ? size - static_cast<size_t>(off) : 0;
+    const size_t limit = max_in_sec < max_in_file ? max_in_sec : max_in_file;
+    std::string_view v =
+        BoundedFileString(data + static_cast<size_t>(off), limit,
+                          want_name ? 256 : 1024);
+    if (want_name) {
+      bool ok = !v.empty();
+      for (char c : v)
+        if (!::fn::detail_manifest::IsDepNameChar(c)) {
+          ok = false;
+          break;
+        }
+      if (ok)
+        out.name.assign(v.data(), v.size());
+    } else {
+      out.deps.assign(v.data(), v.size());
+    }
+    if (adv == 0)
+      break;
+    i += adv;
+  }
+  return true;
+}
+
+bool PreReadDllManifest(const std::wstring &path, PreReadManifest &out) {
+  HMODULE h = LoadLibraryExW(path.c_str(), nullptr,
+                             DONT_RESOLVE_DLL_REFERENCES);
+  if (!h)
+    return false;
+  if (const char *pn = reinterpret_cast<const char *>(
+          GetProcAddress(h, dota::coff::kManifestNameSymbol))) {
+    std::string_view v = host::AbiRequiresView(pn, 256);
+    bool ok = !v.empty();
+    for (char c : v)
+      if (!::fn::detail_manifest::IsDepNameChar(c)) {
+        ok = false;
+        break;
+      }
+    if (ok)
+      out.name.assign(v.data(), v.size());
+  }
+  if (const char *pd = reinterpret_cast<const char *>(
+          GetProcAddress(h, dota::coff::kManifestDepsSymbol))) {
+    std::string_view v = host::AbiRequiresView(pd, 1024);
+    out.deps.assign(v.data(), v.size());
+  }
+  FreeLibrary(h);
+  return true;
+}
+
+} // namespace
 
 bool ModuleManager::LoadPlugin(const std::wstring &path) {
   return LoadPluginEx(
@@ -2257,7 +2423,43 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       }
     }
 
-    dll_modules_.push_back({hmod, cb, path, shadow.wstring()});
+    // SAM-178: режимы/имя/зависимости DLL (опциональные экспорты, как в COFF).
+    uint32_t dll_modes = ::fn::kModeAny;
+    std::string dll_name;
+    std::string dll_deps;
+    if (const auto *pm = reinterpret_cast<const uint32_t *>(
+            GetProcAddress(hmod, dota::coff::kManifestModesSymbol)))
+      dll_modes = *pm;
+    if (const char *pn = reinterpret_cast<const char *>(
+            GetProcAddress(hmod, dota::coff::kManifestNameSymbol))) {
+      std::string_view v = host::AbiRequiresView(pn);
+      bool ok = !v.empty();
+      for (char c : v)
+        if (!::fn::detail_manifest::IsDepNameChar(c)) {
+          ok = false;
+          break;
+        }
+      if (ok)
+        dll_name.assign(v.data(), v.size());
+    }
+    if (const char *pd = reinterpret_cast<const char *>(
+            GetProcAddress(hmod, dota::coff::kManifestDepsSymbol))) {
+      std::string_view v = host::AbiRequiresView(pd);
+      dll_deps.assign(v.data(), v.size());
+    }
+    if (const char *bad = dota::coff::ValidateManifestModes(dll_modes)) {
+      if (cb.OnUnload)
+        CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
+      host::SetLastErrorStr(bad);
+      FreeLibrary(hmod);
+      return false;
+    }
+
+    LoadedDll rec{hmod, cb, path, shadow.wstring()};
+    rec.manifest_modes = dll_modes;
+    rec.manifest_name = std::move(dll_name);
+    rec.manifest_deps = std::move(dll_deps);
+    dll_modules_.push_back(std::move(rec));
     return true;
   }
 
@@ -2315,11 +2517,181 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
 void ModuleManager::MarkTicked() noexcept {
   // SAM-159: first tick after load moves Ready modules to Running (K-02).
   // Kernel-only transition, called from FentanylTick.
+  // SAM-178: Ready promotion immediately suspends on mode mismatch (Ready ->
+  // Suspended has no table edge, so it hops through Running).
   std::lock_guard<std::recursive_mutex> lock(mtx_);
+  const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
+  const uint32_t tick = CurrentTickCount();
   for (auto &m : coff_modules_) {
-    if (m->loaded && !m->faulted)
-      PluginStateTryEnter(m->state, PluginState::Running);
+    if (!m->loaded || m->faulted)
+      continue;
+    if (m->state != PluginState::Ready)
+      continue;
+    if (!PluginStateTryEnter(m->state, PluginState::Running))
+      continue;
+    HostJournal().Record(tick, CoreEvent::StateChange, m->env.module_id,
+                         static_cast<uint32_t>(PluginState::Running));
+    const PluginState want =
+        ModeTargetState(m->state, m->env.manifest_modes, mode);
+    if (want != m->state && PluginStateTryEnter(m->state, want))
+      HostJournal().Record(tick, CoreEvent::StateChange, m->env.module_id,
+                           static_cast<uint32_t>(want));
   }
+}
+
+uint32_t ModuleManager::GetHostMode() const noexcept {
+  return host_mode_.load(std::memory_order_relaxed);
+}
+
+void ModuleManager::SetHostMode(uint32_t mode) {
+  // Single known bit only; anything else (Any, multi-bit, unknown) is a
+  // no-op — the host owns the mode, plugins only observe it.
+  if (mode == 0 || (mode & (mode - 1)) != 0 ||
+      (mode & ::fn::kModeKnownMask) == 0)
+    return;
+  LARGE_INTEGER freq{};
+  QueryPerformanceFrequency(&freq);
+  LARGE_INTEGER t0{};
+  QueryPerformanceCounter(&t0);
+  dota::ModeChangedPayload payload{};
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    if (mode == host_mode_.load(std::memory_order_relaxed))
+      return;
+    payload.prev_mode = host_mode_.load(std::memory_order_relaxed);
+    payload.mode = mode;
+    host_mode_.store(mode, std::memory_order_relaxed);
+    const uint32_t tick = CurrentTickCount();
+    for (auto &m : coff_modules_) {
+      if (!m->loaded || m->faulted)
+        continue;
+      const PluginState want =
+          ModeTargetState(m->state, m->env.manifest_modes, mode);
+      if (want != m->state && PluginStateTryEnter(m->state, want))
+        HostJournal().Record(tick, CoreEvent::StateChange, m->env.module_id,
+                             static_cast<uint32_t>(want));
+    }
+  }
+  LARGE_INTEGER t1{};
+  QueryPerformanceCounter(&t1);
+  const uint64_t us = QpcDeltaUs(t0, t1, freq);
+  HostBootLog().Record(BootStep::EnterMode, us, BootStatus::Ran);
+  HostJournal().Record(CurrentTickCount(), CoreEvent::Boot, 0,
+                       static_cast<uint32_t>(BootStep::EnterMode), us);
+  GetEventBus().Publish(dota::Topic::OnModeChanged, &payload, sizeof(payload));
+}
+
+bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
+                                       size_t count) {
+  if (count != 0 && !paths)
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  BootLog &bl = HostBootLog();
+  const uint32_t tick = CurrentTickCount();
+  LARGE_INTEGER freq{};
+  QueryPerformanceFrequency(&freq);
+  auto stamp_us = [&](LARGE_INTEGER from) {
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    return QpcDeltaUs(from, now, freq);
+  };
+  // Step 1 (K-01.3): read manifests without executing code.
+  LARGE_INTEGER t0{};
+  QueryPerformanceCounter(&t0);
+  std::vector<PreReadManifest> mans;
+  mans.reserve(count);
+  for (size_t k = 0; k < count; ++k) {
+    PreReadManifest m;
+    std::wstring ext = std::filesystem::path(paths[k]).extension().wstring();
+    for (auto &c : ext)
+      if (c >= L'A' && c <= L'Z')
+        c = static_cast<wchar_t>(c + (L'a' - L'A'));
+    if (ext == L".obj" || ext == L".coff") {
+      HANDLE hfile = CreateFileW(paths[k].c_str(), GENERIC_READ,
+                                 FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
+                                 nullptr);
+      if (hfile != INVALID_HANDLE_VALUE) {
+        LARGE_INTEGER fsz{};
+        if (GetFileSizeEx(hfile, &fsz) &&
+            fsz.QuadPart >=
+                static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) &&
+            fsz.QuadPart <= static_cast<LONGLONG>(kMaxObjFileBytes)) {
+          std::vector<uint8_t> raw(static_cast<size_t>(fsz.QuadPart));
+          DWORD bytes_read = 0;
+          if (ReadFile(hfile, raw.data(), static_cast<DWORD>(raw.size()),
+                       &bytes_read, nullptr) != FALSE &&
+              bytes_read == raw.size())
+            PreReadObjManifest(raw.data(), raw.size(), m);
+        }
+        CloseHandle(hfile);
+      }
+      // Unreadable files keep the empty manifest: LoadPluginEx below fails
+      // loudly with the file error, the order step stays silent.
+    } else if (ext == L".dll") {
+      PreReadDllManifest(paths[k], m);
+    }
+    if (m.name.empty())
+      m.name = NarrowStem(paths[k]);
+    mans.push_back(std::move(m));
+  }
+  const uint64_t read_us = stamp_us(t0);
+  bl.Record(BootStep::ReadManifests, read_us, BootStatus::Ran);
+  HostJournal().Record(tick, CoreEvent::Boot, 0,
+                       static_cast<uint32_t>(BootStep::ReadManifests), read_us);
+  // Step 2 (K-01.4): dependency order. Cycle among known modules refuses
+  // the whole batch with the cycle members named (E1019).
+  QueryPerformanceCounter(&t0);
+  std::vector<ManifestNode> nodes;
+  nodes.reserve(count);
+  for (const auto &m : mans)
+    nodes.push_back(ManifestNode{m.name, m.deps});
+  std::vector<size_t> order(count), indeg(count), queue(count);
+  size_t cyc0 = 0, cyc1 = 0;
+  const bool sorted = OrderByManifestDeps(
+      nodes.data(), count, order.data(), indeg.data(), queue.data(), &cyc0,
+      &cyc1);
+  const uint64_t sort_us = stamp_us(t0);
+  bl.Record(BootStep::SortDeps, sort_us,
+            sorted ? BootStatus::Ran : BootStatus::Failed);
+  HostJournal().Record(tick, CoreEvent::Boot, 0,
+                       static_cast<uint32_t>(BootStep::SortDeps), sort_us);
+  if (!sorted) {
+    const std::string msg = std::string("dependency cycle: ") +
+                            mans[cyc0].name + " <-> " + mans[cyc1].name +
+                            " (E1019)";
+    host::SetLastErrorStr(msg);
+    OutputDebugStringA(("[Fentanyl] " + msg + "\n").c_str());
+    return false;
+  }
+  // Step 3 (K-01.5): load in dependency order.
+  QueryPerformanceCounter(&t0);
+  bool all_ok = true;
+  for (size_t k = 0; k < count; ++k) {
+    if (!LoadPlugin(paths[order[k]]))
+      all_ok = false;
+  }
+  const uint64_t load_us = stamp_us(t0);
+  bl.Record(BootStep::LoadPackages, load_us,
+            all_ok ? BootStatus::Ran : BootStatus::Failed);
+  HostJournal().Record(tick, CoreEvent::Boot, 0,
+                       static_cast<uint32_t>(BootStep::LoadPackages), load_us);
+  return all_ok;
+}
+
+bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
+  if (!addr)
+    return false;
+  const auto a = reinterpret_cast<uintptr_t>(addr);
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (const auto &m : coff_modules_) {
+    if (m->loaded && !m->faulted && m->state == PluginState::Suspended &&
+        m->image.image_base && m->image.image_size != 0) {
+      const auto base = reinterpret_cast<uintptr_t>(m->image.image_base);
+      if (a >= base && a < base + m->image.image_size)
+        return true;
+    }
+  }
+  return false;
 }
 
 bool ModuleManager::ReloadCoffAt(size_t index) {

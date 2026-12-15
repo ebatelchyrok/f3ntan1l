@@ -80,6 +80,54 @@ namespace fn {
 // Режимы игры, в которых работает плагин; kModeAny — в любых.
 inline constexpr uint32_t kModeAny = 0xFFFFFFFFu;
 
+// plan_v3 K-15: режимы хоста. Lobby покрывает драфт (в клиенте драфт — часть
+// лобби). Хост объявляет режим; плагин вне своих режимов — Suspended
+// (см. dota::Topic::OnModeChanged). Отсутствие экспорта DotaPluginModes в
+// образе = kModeAny (legacy-плагины работают везде, как раньше).
+inline constexpr uint32_t kModeMenu = 1u << 0;     // меню, настройки, статистика
+inline constexpr uint32_t kModeLobby = 1u << 1;    // лобби и драфт, мира ещё нет
+inline constexpr uint32_t kModeMatch = 1u << 2;    // обычный матч
+inline constexpr uint32_t kModeDemo = 1u << 3;     // реплей: мир есть, ордеров нет
+inline constexpr uint32_t kModeSpectate = 1u << 4; // наблюдатель: мир есть, ордеров нет
+inline constexpr uint32_t kModeTest = 1u << 5;      // записанный/синтетический мир
+
+// Все известные биты режимов: чужой бит в DotaPluginModes — ошибка загрузки.
+inline constexpr uint32_t kModeKnownMask = kModeMenu | kModeLobby | kModeMatch |
+                                           kModeDemo | kModeSpectate |
+                                           kModeTest;
+
+// What: работает ли плагин с маской `modes` в режиме хоста `mode`.
+// Low-level: чистая битовая проверка, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
+  return (modes & mode) != 0;
+}
+
+// What: короткое имя одного бита режима для ошибок и журнала.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view ModeName(uint32_t mode) noexcept {
+  switch (mode) {
+  case kModeMenu:
+    return "Menu";
+  case kModeLobby:
+    return "Lobby";
+  case kModeMatch:
+    return "Match";
+  case kModeDemo:
+    return "Demo";
+  case kModeSpectate:
+    return "Spectate";
+  case kModeTest:
+    return "Test";
+  default:
+    break;
+  }
+  return "unknown-mode";
+}
+
 // What: версия манифеста плагина (major.minor.patch, сравнение покомпонентно).
 // Low-level: чистый value-тип, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
@@ -193,6 +241,16 @@ constexpr std::string_view Trim(std::string_view s) noexcept {
   while (!s.empty() && (s.back() == ' ' || s.back() == '\t'))
     s.remove_suffix(1);
   return s;
+}
+
+// What: имя цели одной зависимости ("evade" из "evade[>=2.1]" или "evade").
+// Low-level: чистый constexpr поверх Trim, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view DepEntryTarget(std::string_view s) noexcept {
+  s = Trim(s);
+  const size_t ge = s.find(">=");
+  return Trim(ge == std::string_view::npos ? s : s.substr(0, ge));
 }
 
 // Одна зависимость: имя[>=версия].

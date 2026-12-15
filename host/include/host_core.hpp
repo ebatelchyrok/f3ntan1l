@@ -544,6 +544,10 @@ class ModuleManager {
     // см. HostOnPluginFault): фиксируем первый крэш для статуса в меню.
     bool faulted = false;
     uint32_t fault_code = 0;
+    // SAM-178: режимы/имя/зависимости DLL (опциональные экспорты, как в COFF).
+    uint32_t manifest_modes = ::fn::kModeAny;
+    std::string manifest_name;
+    std::string manifest_deps;
   };
 
   std::recursive_mutex mtx_;
@@ -569,11 +573,24 @@ class ModuleManager {
   // Пока задачи owner живы, повторный опрос не должен снова вставать в
   // 10-секундное дренирование на каждой итерации.
   std::unordered_map<uint64_t, uint64_t> quarantine_retry_ms_;
+  // SAM-178 (K-15): текущий режим хоста (один бит fn::kMode*).
+  std::atomic<uint32_t> host_mode_{::fn::kModeMatch};
 
 public:
   // SAM-159: first tick after load moves Ready modules to Running.
   // Kernel-only transition (K-02); called from FentanylTick.
   void MarkTicked() noexcept;
+  // SAM-178 (plan_v3 K-15): current host mode (single fn::kMode* bit).
+  // Default is Match (the working mode); SetHostMode moves Running modules
+  // out of their modes to Suspended and back, then publishes
+  // dota::Topic::OnModeChanged. No-op for anything but one known bit.
+  uint32_t GetHostMode() const noexcept;
+  void SetHostMode(uint32_t mode);
+  // SAM-178 (plan_v3 K-01): ordered batch load. Reads manifests without
+  // executing code, sorts by DotaPluginDeps (cycle among known modules
+  // refuses the batch with E1019 naming the cycle), then LoadPluginEx in
+  // order. Steps land in HostBootLog/HostJournal.
+  bool LoadPluginsOrdered(const std::wstring *paths, size_t count);
   bool LoadPlugin(const std::wstring &path);
   // Explicit capability + quota control for COFF modules. caps is a
   // dota::coff:: capability bitmask (kCapAll = legacy behavior);
@@ -587,6 +604,10 @@ public:
   // manually mapped DLL). Used to drop stale EventBus subscribers before they
   // can be invoked after unload.
   bool IsLiveCodeAddress(const void *addr) noexcept;
+  // SAM-178: true when addr lands in a COFF module currently Suspended by
+  // mode gating. Publish skips such subscribers (K-02: подписки не
+  // срабатывают). DLL path has no PluginState: always false there.
+  bool IsSuspendedCodeAddress(const void *addr) noexcept;
 
   // Re-assert the emulated implicit-TLS block of manually mapped modules for
   // the calling thread (see manual_map.hpp: ntdll can reassign our TlsAlloc

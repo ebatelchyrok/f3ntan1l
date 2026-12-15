@@ -1189,9 +1189,7 @@ sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::MenuSync::Refresh
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::MenuSync::Size
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::PluginBase::OnLoad
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::PluginBase::OnUnload
-sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Topic::CMenuWidget
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Topic::Hash64Str
-sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Topic::Set
 sdk/include/dota/monitors.hpp:dota::monitors::CCamp::DistanceTo
 sdk/include/dota/monitors.hpp:dota::monitors::CCamp::IsAncient
 sdk/include/dota/monitors.hpp:dota::monitors::CCamp::IsLarge

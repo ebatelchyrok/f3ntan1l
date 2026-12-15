@@ -743,6 +743,51 @@ inline const T* Use() noexcept {
 
 } // namespace SDK
 
+// SAM-178 (plan_v3 K-11): связь плагинов только по запросу. Сервис —
+// типизированный интерфейс с версией: имя — Hash64Str (хэш при компиляции),
+// версия — SemVer. Поставщик регистрирует через versioned-верб,
+// верб, потребитель открывает в OnLoad. Пропажа поставщика стирает запись
+// (ядро публикует Topic::OnServiceLost), повторный Get вернёт nullptr.
+namespace svc {
+
+// What: открыть обязательный сервис; null — провайдер отсутствует или
+// старше kMinVersion (без него грузиться нельзя, см. DotaPluginDeps).
+// Low-level: один верб Service_QueryVersioned, без копирования.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+template <typename T>
+struct Need {
+    static const T* Get() noexcept {
+        if (!detail::g_Api || !detail::g_Api->Service_QueryVersioned)
+            return nullptr;
+        SemVer actual{};
+        return static_cast<const T*>(detail::g_Api->Service_QueryVersioned(
+            T::kServiceId, T::kMinVersion, &actual));
+    }
+};
+
+// What: открыть необязательный сервис; null — норма (провайдера нет).
+// Low-level: один верб Service_QueryVersioned, без копирования.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: любой уровень, где доступен API-таблица.
+template <typename T>
+struct Want {
+// What: открывает необязательный сервис; null — провайдера нет.
+// Low-level: один верб Service_QueryVersioned через Need<T>::Get.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: любой уровень, где доступна API-таблица.
+    static const T* Get() noexcept {
+        return Need<T>::Get();
+    }
+// What: проверяет наличие провайдера сервиса без открытия.
+// Low-level: сводится к Get() != nullptr, без копирования.
+// Cost: как один QueryVersioned; без аллокаций.
+// Thread: любой уровень, где доступна API-таблица.
+    static bool Has() noexcept { return Get() != nullptr; }
+};
+
+} // namespace svc
+
 namespace Runtime {
 
 inline void SetHumanizerMode(HumanizerMode mode) noexcept {
