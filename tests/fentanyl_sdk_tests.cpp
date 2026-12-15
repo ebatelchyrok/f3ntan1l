@@ -20764,9 +20764,9 @@ bool RunSuiteSam173() {
                   std::span<const uint32_t>(cellsE, 21), 3));
 
   // 5e. Typed cell reads: the mandatory check point for value types.
-  CHECK(ColumnCell<&Unit::Hp, float>(cur, 1) == 150.0f);
-  CHECK(ColumnCell<&Unit::Team, uint8_t>(cur, 2) == 3u);
-  CHECK(ColumnCell<&Unit::Id, Handle>(cur, 0).raw == 11u);
+  CHECK((ColumnCell<&Unit::Hp, float>(cur, 1) == 150.0f));
+  CHECK((ColumnCell<&Unit::Team, uint8_t>(cur, 2) == 3u));
+  CHECK((ColumnCell<&Unit::Id, Handle>(cur, 0).raw == 11u));
 
   // 6. Until guard: re-evaluates only on subscribed-column moves.
   {

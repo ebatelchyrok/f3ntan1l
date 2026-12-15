@@ -153,8 +153,8 @@ template <> struct Column<&Unit::Hp> {
       "[SAM173-IR] m_iHealth type drifted from int32; the snapshot lane "
       "stays float, fix the normalization, not this pin");
   static_assert(
-      std::is_same_v<Value, std::remove_pointer_t<decltype(
-                                std::declval<SoAEntityView>().healths)>>,
+      std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
+                                std::declval<SoAEntityView>().healths)>>>,
       "[SAM173-IR] snapshot health lane type drifted from float; Column "
       "Value must track SoAEntityView");
 };
@@ -179,8 +179,8 @@ template <> struct Column<&Unit::MaxHp> {
       "[SAM173-IR] m_iMaxHealth type drifted from int32; the snapshot lane "
       "stays float, fix the normalization, not this pin");
   static_assert(
-      std::is_same_v<Value, std::remove_pointer_t<decltype(
-                                std::declval<SoAEntityView>().max_healths)>>,
+      std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
+                                std::declval<SoAEntityView>().max_healths)>>>,
       "[SAM173-IR] snapshot max-health lane type drifted from float; Column "
       "Value must track SoAEntityView");
 };
@@ -201,8 +201,8 @@ template <> struct Column<&Unit::Mana> {
                      typename schema::FieldTrait<kSchemaField>::ValueType>,
       "[SAM173-IR] snapshot mana cell type drifted from schema");
   static_assert(
-      std::is_same_v<Value, std::remove_pointer_t<decltype(
-                                std::declval<SoAEntityView>().manas)>>,
+      std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
+                                std::declval<SoAEntityView>().manas)>>>,
       "[SAM173-IR] snapshot mana lane type drifted from float; Column "
       "Value must track SoAEntityView");
 };
@@ -228,8 +228,8 @@ template <> struct Column<&Unit::Pos> {
       "[SAM173-IR] m_vecOrigin type drifted from WorldPos; the snapshot "
       "lane stays Vec3, fix the conversion, not this pin");
   static_assert(
-      std::is_same_v<Value, std::remove_pointer_t<decltype(
-                                std::declval<SoAEntityView>().positions)>>,
+      std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
+                                std::declval<SoAEntityView>().positions)>>>,
       "[SAM173-IR] snapshot position lane type drifted from Vec3; Column "
       "Value must track SoAEntityView");
 };
@@ -249,8 +249,8 @@ template <> struct Column<&Unit::Team> {
                      typename schema::FieldTrait<kSchemaField>::ValueType>,
       "[SAM173-IR] snapshot team cell type drifted from schema");
   static_assert(
-      std::is_same_v<Value, std::remove_pointer_t<decltype(
-                                std::declval<SoAEntityView>().teams)>>,
+      std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
+                                std::declval<SoAEntityView>().teams)>>>,
       "[SAM173-IR] snapshot team lane type drifted from uint8_t; Column "
       "Value must track SoAEntityView");
 };
@@ -264,8 +264,8 @@ template <> struct Column<&Unit::Flags> {
   // synthetic (kFlagAlive/Dormant/Illusion/Clone/Hero in SoAEntityView), not
   // a single IR netvar, so there is no schema field to pin.
   static_assert(
-      std::is_same_v<Value, std::remove_pointer_t<decltype(
-                                std::declval<SoAEntityView>().flags)>>,
+      std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
+                                std::declval<SoAEntityView>().flags)>>>,
       "[SAM173-IR] snapshot flags lane type drifted from uint32_t; Column "
       "Value must track SoAEntityView");
   static constexpr Stream kStream = Stream::Any;
@@ -280,8 +280,8 @@ template <> struct Column<&Unit::Id> {
   // (snapshot row identity), not an IR netvar, so there is no schema field
   // to pin.
   static_assert(
-      std::is_same_v<Value, std::remove_pointer_t<decltype(
-                                std::declval<SoAEntityView>().handles)>>,
+      std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
+                                std::declval<SoAEntityView>().handles)>>>,
       "[SAM173-IR] snapshot handle lane type drifted from Handle; Column "
       "Value must track SoAEntityView");
   static constexpr Stream kStream = Stream::Any;
