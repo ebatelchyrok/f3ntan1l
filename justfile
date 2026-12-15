@@ -234,6 +234,40 @@ bench-query *args="":
     Write-Host "ok bench-query: JSON valid" -ForegroundColor Green
     exit 0
 
+# SAM-157: замер снимка полного матча (план v3 R-05 шаг 1).
+# Full: just bench-snapshot; smoke: just bench-snapshot --quick.
+# Пишет bench/snapshot_current.json (schema 1): байты по колонкам, время
+# перестройки, diff тика, таблица кусков 4/8/16 КБ.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+bench-snapshot *args="":
+    . ./tools/dev.ps1
+    $ErrorActionPreference = 'Stop'
+    Start-SccacheServer
+    $buck = Find-Buck2
+    if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:snapshot_bench --show-output
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $paths = @{}
+    foreach ($line in $lines) {
+        if ($line -match '^(root//\S+|//\S+)\s+(.+)$') {
+            $paths[$Matches[1] -replace '^root', ''] = $Matches[2].Trim('"')
+        }
+    }
+    function Output([string]$target) {
+        if (-not $paths.ContainsKey($target)) { throw "Buck не отдал путь для $target" }
+        return (Resolve-Path $paths[$target]).Path
+    }
+    $commit = (git rev-parse --short HEAD 2>$null)
+    if (-not $commit) { $commit = "unknown" }
+    & (Output '//tests:snapshot_bench') --host-dll (Output '//host:fentanyl_host') `
+        --out bench/snapshot_current.json --commit $commit {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $json = Get-Content bench/snapshot_current.json -Raw | ConvertFrom-Json
+    if (-not $json.totals) { Write-Error "bench/snapshot_current.json без totals"; exit 1 }
+    if (-not $json.chunks) { Write-Error "bench/snapshot_current.json без chunks"; exit 1 }
+    Write-Host "ok bench-snapshot: JSON valid" -ForegroundColor Green
+    exit 0
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Дымовой: just stress-pool --rounds 5.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]

@@ -1492,6 +1492,10 @@ uint64_t Hook_Subscribe(dota::TopicId topic,
 
 void Hook_Unsubscribe(uint64_t sub_id) {
   host::GetEventBus().Unsubscribe(sub_id);
+  // SAM-159: single-unsubscribe drops the kernel handle too (K-06); CloseOwner
+  // on unload closes whatever is left.
+  host::KernelObjects().ReleaseByPayload(host::KernelObjectType::Subscription,
+                                         sub_id);
 }
 
 dota::Enum::Flow Hook_Publish(dota::TopicId topic, const void *payload,
@@ -1532,15 +1536,33 @@ dota::Enum::Flow Hook_Publish(dota::TopicId topic, const void *payload,
 }
 
 bool Service_Register(dota::Hash64 service_id, const void *api_table) {
-  std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
-  host::g_Services[service_id] = api_table;
+  // SAM-159: plugin services are owned by the calling module (K-06) and die
+  // with it; host-internal calls keep owner 0 and survive unload.
+  uint64_t owner = 0;
+  host::CoffEnvironment *owner_env = nullptr;
+  if (auto *env = host::ResolveCallerCoffEnv()) {
+    owner = env->module_id;
+    owner_env = env;
+  }
+  {
+    std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
+    host::g_Services[service_id] = {api_table, owner};
+  }
+  if (owner != 0) {
+    host::KernelObjects().Create(
+        host::KernelObjectType::Service, owner,
+        static_cast<uint64_t>(service_id),
+        host::KernelObjectName(owner_env, host::KernelObjectType::Service,
+                               static_cast<uint64_t>(service_id))
+            .c_str());
+  }
   return true;
 }
 
 const void *Service_Query(dota::Hash64 service_id) {
   std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
   auto it = host::g_Services.find(service_id);
-  return it != host::g_Services.end() ? it->second : nullptr;
+  return it != host::g_Services.end() ? it->second.api_table : nullptr;
 }
 
 void Log_Write(uint8_t /*level*/, std::string_view msg) {

@@ -20,6 +20,7 @@
 #include <fn/sync_send.hpp>
 #include <fn/views.hpp>
 #include "scenario_dsl.hpp"
+#include "snapshot_match_scene.hpp"
 
 #include <Windows.h>
 #include <algorithm>
@@ -63,6 +64,9 @@
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/pool_trace.hpp"
+// SAM-159: PluginProcess states, E1xxx codes and LoadJournal are header-only
+// (host/include/kernel_process.hpp), tested without host calls like pool_trace.
+#include "../host/include/kernel_process.hpp"
 // SAM-117: governor кадра — чистая функция, header-only без WinAPI.
 #include "../host/src/pool_governor.hpp"
 // SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
@@ -195,6 +199,10 @@ struct HostBindings {
                           size_t *out_hooks, size_t *out_quota_used,
                           size_t *out_quota_limit) = nullptr;
   bool (*CoffSetModuleQuota)(const wchar_t *path, size_t max_bytes) = nullptr;
+  void (*CoffKernelStats)(uint64_t *out_live, uint64_t *out_created,
+                          uint64_t *out_closed) = nullptr;
+  // SAM-159: crash containment without a real crash (Suite 159f).
+  bool (*FaultModuleForTest)(const wchar_t *path) = nullptr;
   // Suite 34: engine interface resolver (host-only additive exports).
   int (*EngineInterfaceResolve)(uint32_t interface_id, void **out_ptr,
                                 const char **out_version) = nullptr;
@@ -416,6 +424,9 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffModuleStats", h.CoffModuleStats) &&
          BindProc(h.module, "FentanylCoffSetModuleQuota",
                   h.CoffSetModuleQuota) &&
+         BindProc(h.module, "FentanylCoffKernelStats", h.CoffKernelStats) &&
+         BindProc(h.module, "FentanylFaultModuleForTest",
+                  h.FaultModuleForTest) &&
          BindProc(h.module, "FentanylEngineInterfaceResolve",
                   h.EngineInterfaceResolve) &&
          BindProc(h.module, "FentanylEngineInterfaceStatus",
@@ -10663,6 +10674,8 @@ enum : int {
   kAuditBanned = 5,
   kAuditDenied = 6,
   kAuditBadReloc = 7,
+  // SAM-159: WritableExecutable appended as 11 (host_core.hpp, never renumber).
+  kAuditWxorX = 11,
 };
 
 void AppendU16(std::vector<uint8_t> &out, uint16_t v) {
@@ -11241,6 +11254,314 @@ bool RunSuite21(const HostBindings &host, const dota::detail::CoreApiTable *api,
   ok = ok && RunSuite21e_HotReload(host, api, paths.test_obj, paths.farmer_obj);
   if (ok)
     std::printf("[Suite 21] PASSED\n");
+  return ok;
+}
+
+// ==================== SUITE 159: COFF loader as the kernel core ===
+//
+// Covers SAM-159 (plan v3 K-02/K-04/K-06): the PluginProcess state machine,
+// E1xxx load error codes, the load journal, W+X rejection, and the kernel
+// object manager (100 load/unload cycles with no object growth).
+
+bool RunSuite159a_StateMachine() {
+  std::printf("[Suite 159a] PluginProcess state machine...\n");
+  using host::PluginState;
+  PluginState s = PluginState::Loading;
+  // Illegal hops return false and keep the state.
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(s == PluginState::Loading);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Gone));
+  CHECK(s == PluginState::Ready);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(s == PluginState::Running);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Suspended));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Ready));
+  CHECK(s == PluginState::Suspended);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading));
+  CHECK(s == PluginState::Reloading);
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Reloading)); // repeat: no
+  // Reload quarantine rollback: a failed reload returns the slot to the
+  // still-working old generation (ReloadCoffAt restores the pre-reload state).
+  CHECK(host::PluginStateTryEnter(s, PluginState::Suspended));
+  CHECK(s == PluginState::Suspended);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading));
+  CHECK(host::PluginStateTryEnter(s, PluginState::Running)); // rollback variant
+  CHECK(s == PluginState::Running);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading));
+  CHECK(host::PluginStateTryEnter(s, PluginState::Faulted)); // fault mid-reload
+  CHECK(s == PluginState::Faulted);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Reloading)); // retry
+  CHECK(host::PluginStateTryEnter(s, PluginState::Ready));     // reload success
+  CHECK(host::PluginStateTryEnter(s, PluginState::Faulted));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(s == PluginState::Faulted);
+  CHECK(host::PluginStateTryEnter(s, PluginState::Unloading));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Running));
+  CHECK(host::PluginStateTryEnter(s, PluginState::Gone));
+  CHECK(!host::PluginStateTryEnter(s, PluginState::Loading));
+  CHECK(s == PluginState::Gone);
+  PluginState d = PluginState::Disabled;
+  CHECK(host::PluginStateTryEnter(d, PluginState::Loading));
+  PluginState l = PluginState::Loading;
+  CHECK(!host::PluginStateTryEnter(l, PluginState::Disabled));
+  CHECK(host::PluginStateName(PluginState::Running)[0] != '\0');
+  CHECK(host::PluginStateName(PluginState::Faulted)[0] != '\0');
+  std::printf("[Suite 159a] PASSED\n");
+  return true;
+}
+
+bool RunSuite159b_LoadErrors() {
+  std::printf("[Suite 159b] E1xxx load error codes...\n");
+  CHECK(std::strcmp(host::LoadErrorCodeText(host::LoadError::Ok), "E1000") ==
+        0);
+  CHECK(std::strcmp(host::LoadErrorCodeText(
+                        host::LoadError::WritableExecutable),
+                    "E1003") == 0);
+  CHECK(std::strcmp(host::LoadErrorCodeText(host::LoadError::DeniedExternal),
+                    "E1007") == 0);
+  CHECK(std::strcmp(host::LoadErrorCodeText(host::LoadError::EntryFailed),
+                    "E1014") == 0);
+  CHECK(host::LoadErrorFromAudit(0) == host::LoadError::Ok);
+  CHECK(host::LoadErrorFromAudit(7) == host::LoadError::BadReloc);
+  CHECK(host::LoadErrorFromAudit(11) == host::LoadError::WritableExecutable);
+  CHECK(host::LoadErrorFromAudit(999) == host::LoadError::FileTruncated);
+  for (int i = 0; i <= 11; ++i) {
+    const host::LoadError e = host::LoadErrorFromAudit(i);
+    CHECK(host::LoadErrorCodeText(e)[0] == 'E');
+    CHECK(host::LoadErrorText(e)[0] != '\0');
+  }
+  std::printf("[Suite 159b] PASSED\n");
+  return true;
+}
+
+bool RunSuite159c_Journal() {
+  std::printf("[Suite 159c] Load journal...\n");
+  host::LoadJournal j;
+  CHECK(j.count == 0);
+  for (uint8_t i = 0; i < 12; ++i)
+    CHECK(j.Record(static_cast<host::LoadStep>(i), 10));
+  CHECK(j.count == 12);
+  CHECK(!j.Record(host::LoadStep::Done, 1)); // fixed cap, no overflow
+  CHECK(j.count == 12);
+  j.Reset();
+  CHECK(j.count == 0);
+  CHECK(j.Record(host::LoadStep::Protect, 7));
+  CHECK(j.entries[0].step == host::LoadStep::Protect);
+  CHECK(j.entries[0].duration_us == 7);
+  CHECK(host::LoadStepName(host::LoadStep::Protect)[0] != '\0');
+  CHECK(host::KernelObjectTypeName(host::KernelObjectType::Subscription)[0] !=
+        '\0');
+  std::printf("[Suite 159c] PASSED\n");
+  return true;
+}
+
+bool RunSuite159d_Audit(const HostBindings &host) {
+  std::printf("[Suite 159d] W+X and forbidden-import rejection...\n");
+  char err[256]{};
+  // W+X section: CNT_CODE|EXECUTE|READ|WRITE. Must be rejected with E1003.
+  constexpr uint32_t kWxChars = 0xE0000020u;
+  const auto wx =
+      coff21::CraftObj({{".text", kWxChars, {0xC3}}}, {},
+                       {{"DotaPluginEntry", 0, 1}, {"memcpy", 0, 0}});
+  CHECK(host.CoffAuditBuffer(wx.data(), wx.size(), err, sizeof(err)) ==
+        coff21::kAuditWxorX);
+  CHECK(ContainsCi(err, "E1003"));
+  // Banned CRT machinery still rejected, now with its E-code.
+  const auto banned = coff21::CraftObj(
+      {{".text", coff21::kCodeChars, {0xC3}}}, {},
+      {{"DotaPluginEntry", 0, 1}, {"__CxxFrameHandler4", 0, 0}});
+  CHECK(host.CoffAuditBuffer(banned.data(), banned.size(), err, sizeof(err)) ==
+        coff21::kAuditBanned);
+  CHECK(ContainsCi(err, "E1006"));
+  // Import outside the X-table safe list: denied with E1007.
+  const auto denied =
+      coff21::CraftObj({{".text", coff21::kCodeChars, {0xC3}}}, {},
+                       {{"DotaPluginEntry", 0, 1}, {"LoadLibraryA", 0, 0}});
+  CHECK(host.CoffAuditBuffer(denied.data(), denied.size(), err, sizeof(err)) ==
+        coff21::kAuditDenied);
+  CHECK(ContainsCi(err, "E1007"));
+  std::printf("[Suite 159d] PASSED\n");
+  return true;
+}
+
+bool RunSuite159e_Cycles(const HostBindings &host,
+                         const dota::detail::CoreApiTable *api,
+                         const std::filesystem::path &test_obj) {
+  std::printf(
+      "[Suite 159e] 100 load/unload cycles, no kernel object growth...\n");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  uint64_t live0 = 0, created0 = 0, closed0 = 0;
+  host.CoffKernelStats(&live0, &created0, &closed0);
+  for (int i = 0; i < 100; ++i) {
+    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+    host.Tick(2000u + static_cast<uint32_t>(i), 0.033f);
+    host.UnloadAll();
+  }
+  host.Tick(2200, 0.033f);
+  uint64_t live1 = 0, created1 = 0, closed1 = 0;
+  host.CoffKernelStats(&live1, &created1, &closed1);
+  CHECK(live1 == live0);
+  CHECK(created1 > created0 && closed1 > closed0);
+  CHECK(created1 - closed1 == live1);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 159e] PASSED\n");
+  return true;
+}
+
+bool RunSuite159f_FaultAndQuarantine(const HostBindings &host,
+                                       const dota::detail::CoreApiTable *api,
+                                       const std::filesystem::path &test_obj) {
+  std::printf("[Suite 159f] Fault containment + reload-quarantine rollback...\n");
+  CHECK(host.FaultModuleForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // QuarantineCtl mirror (layout 1:1 with the plugin, same tag formula as
+  // Suite 57): flags are reset here so earlier suites cannot leak a gate.
+  struct QuarantineCtlMirror {
+    uint32_t request = 0;
+    uint32_t spawned = 0;
+    uint32_t gate = 0;
+    uint32_t started = 0;
+    uint32_t done = 0;
+    uint32_t unload_spawn = 0;
+    uint64_t handle = 0;
+  };
+  constexpr uint64_t kQOwner = 0x5714ULL;
+  auto tag_of = [](size_t sz, size_t al) {
+    return static_cast<uint32_t>((sz * 2654435761ULL) ^ al);
+  };
+  bool existed = false;
+  auto *ctl = static_cast<QuarantineCtlMirror *>(api->HotState_GetOrCreate(
+      Hash64Str("TestOmniPlugin/JobQuarantine"), sizeof(QuarantineCtlMirror),
+      alignof(QuarantineCtlMirror),
+      tag_of(sizeof(QuarantineCtlMirror), alignof(QuarantineCtlMirror)),
+      &existed));
+  CHECK(ctl != nullptr);
+  std::atomic_ref<uint32_t>{ctl->request}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->spawned}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->gate}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->started}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->done}.store(0, std::memory_order_release);
+  std::atomic_ref<uint32_t>{ctl->unload_spawn}.store(
+      0, std::memory_order_release);
+  std::atomic_ref<uint64_t>{ctl->handle}.store(0, std::memory_order_release);
+
+  // --- Fault: everything owned dies with the module, image stays mapped. ---
+  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+  host.Tick(7000, 0.033f); // Ready -> Running (fault hops from either)
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  uint64_t live_loaded = 0, created0 = 0, closed0 = 0;
+  host.CoffKernelStats(&live_loaded, &created0, &closed0);
+
+  CHECK(host.FaultModuleForTest(test_obj.c_str()));
+  CHECK(!host.FaultModuleForTest(test_obj.c_str())); // first crash wins
+  CHECK(api->Service_Query(kProbeService) == nullptr); // service died, no UAF
+  CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                             nullptr, nullptr, nullptr)); // image kept
+  uint64_t live_fault = 0, created1 = 0, closed1 = 0;
+  host.CoffKernelStats(&live_fault, &created1, &closed1);
+  CHECK(live_fault < live_loaded); // bookkeeping revoked with the module
+
+  // Reload-after-fault: new generation, OnLoad re-registers the service.
+  uint64_t gen0 = 0, mid0 = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen0, &mid0, nullptr, nullptr,
+                             nullptr, nullptr));
+  CHECK(host.ReloadPlugin(test_obj.c_str()));
+  uint64_t gen1 = 0, mid1 = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen1, &mid1, nullptr, nullptr,
+                             nullptr, nullptr));
+  CHECK(gen1 == gen0 + 1 && mid1 == mid0);
+  host.Tick(7001, 0.033f);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  host.UnloadAll();
+  CHECK(api->Service_Query(kProbeService) == nullptr); // unload kills it too
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // --- Reload quarantine: the old generation keeps working, retry wins. ---
+  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+  std::atomic_ref<uint32_t>{ctl->request}.store(1, std::memory_order_release);
+  HeroInfo qinfo{};
+  qinfo.kind = EntityKind::Creep;
+  qinfo.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+  qinfo.team = Enum::TeamNum::Dire;
+  qinfo.is_alive = true;
+  qinfo.is_dormant = false;
+  qinfo.pos = {340.0f, 80.0f, 128.0f};
+  qinfo.hp = 120.0f;
+  qinfo.max_hp = 550.0f;
+  CHECK(host.MockSpawnUnit(&qinfo, "C_DOTA_BaseNPC_Creep_Lane",
+                           "C_DOTA_BaseNPC_Creep_Lane", false) != 0);
+  host.Tick(7002, 0.033f); // dispatch OnEntityCreate -> gate task spawns
+  bool started = false;
+  const uint64_t qt0 = GetTickCount64();
+  while (GetTickCount64() - qt0 < 10000) {
+    if (std::atomic_ref<uint32_t>{ctl->started}.load(
+            std::memory_order_acquire) != 0) {
+      started = true; // running on a worker, not queued (else drained)
+      break;
+    }
+    Sleep(1);
+  }
+  CHECK(started);
+  uint64_t gen_q = 0, mid_q = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen_q, &mid_q, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(!host.ReloadPlugin(test_obj.c_str())); // quarantine: owner task live
+  CHECK(host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                             nullptr, nullptr, nullptr)); // slot alive
+  std::atomic_ref<uint32_t>{ctl->gate}.store(1, std::memory_order_release);
+  api->Jobs_Join2(std::atomic_ref<uint64_t>{ctl->handle}.load(
+                      std::memory_order_acquire),
+                  0);
+  CHECK(std::atomic_ref<uint32_t>{ctl->done}.load(
+            std::memory_order_acquire) == 1);
+  // The failed reload rolled the state back (Reloading -> Running), so the
+  // retry is accepted; without the rollback it stays stuck in Reloading.
+  CHECK(host.ReloadPlugin(test_obj.c_str()));
+  uint64_t gen_r = 0, mid_r = 0;
+  CHECK(host.CoffModuleStats(test_obj.c_str(), &gen_r, &mid_r, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen_r == gen_q + 1 && mid_r == mid_q);
+  host.UnloadAll();
+  CHECK(!host.CoffModuleStats(test_obj.c_str(), nullptr, nullptr, nullptr,
+                              nullptr, nullptr, nullptr));
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  api->Jobs_CancelByOwner(kQOwner);
+  {
+    dota::JobsPoolInfo pi{};
+    api->Jobs_PoolInfo(&pi);
+    CHECK(pi.queued_total == 0 && pi.active_total == 0);
+  }
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 159f] PASSED\n");
+  return true;
+}
+
+bool RunSuite159(const HostBindings &host, const dota::detail::CoreApiTable *api,
+                const TestPaths &paths) {
+  std::printf("[Suite 159] COFF loader as the kernel core...\n");
+  CHECK(host.CoffKernelStats);
+  CHECK(host.FaultModuleForTest);
+  CHECK(!paths.test_obj.empty());
+  bool ok = true;
+  ok = ok && RunSuite159a_StateMachine();
+  ok = ok && RunSuite159b_LoadErrors();
+  ok = ok && RunSuite159c_Journal();
+  ok = ok && RunSuite159d_Audit(host);
+  ok = ok && RunSuite159e_Cycles(host, api, paths.test_obj);
+  ok = ok && RunSuite159f_FaultAndQuarantine(host, api, paths.test_obj);
+  if (ok)
+    std::printf("[Suite 159] PASSED\n");
   return ok;
 }
 
@@ -19813,6 +20134,158 @@ bool RunSuite117Sam117(const HostBindings &host,
   return true;
 }
 
+// SAM-157: замер снимка полного матча (план v3 R-05 шаг 1). Сцена —
+// tests/snapshot_match_scene.hpp, канон — bench/snapshot_match.json.
+// Литералы ниже (310/11470/900/16310/64/2170) — независимый пин канона:
+// расхождение с генератором роняет сьют и требует обновить JSON и доку.
+bool RunSuiteSam157(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 157] SAM-157 snapshot measure: full-match counters...\n");
+  const snapshot_match::Config cfg;  // канонические значения по умолчанию
+  const size_t kRows = 310;          // 10 + 30 + 240 + 20 + 8 + 2
+  CHECK(snapshot_match::Rows(cfg) == kRows);
+
+  std::vector<HeroInfo> infos(kRows);
+  CHECK(snapshot_match::BuildFullMatchInfos(infos.data(), infos.size(), cfg) ==
+        kRows);
+  const std::vector<HeroInfo> pristine = infos;  // для проверки детерминизма
+
+  host.MockReset();
+  host.MockSetTime(1800.0f, 1770.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  std::vector<uint64_t> handles;
+  handles.reserve(kRows);
+  for (size_t i = 0; i < kRows; ++i) {
+    const char *uname = "", *cname = "";
+    snapshot_match::UnitNames(infos[i].kind, uname, cname);
+    handles.push_back(host.MockSpawnUnit(&infos[i], uname, cname, i == 0));
+    CHECK(handles.back() != 0);
+  }
+  for (uint32_t p = 0; p < cfg.tracking_projectiles; ++p) {
+    TrackingProjectileAbi pr{};
+    pr.source = Handle{handles[(static_cast<size_t>(p) * 7u) % kRows]};
+    pr.target = Handle{handles[(static_cast<size_t>(p) * 13u + 5u) % kRows]};
+    pr.pos = infos[(static_cast<size_t>(p) * 7u) % kRows].pos;
+    pr.target_pos = infos[(static_cast<size_t>(p) * 13u + 5u) % kRows].pos;
+    pr.speed = 900.0f;
+    pr.dodgeable = true;
+    pr.handle_id = 1000u + p;
+    host.MockAddTrackingProjectile(&pr);
+  }
+  host.Tick(1, 1.0f / 30.0f);
+
+  dota::SnapshotView a = dota::World::Snapshot();
+  CHECK(a.IsValid() && a.Size() == kRows);
+  CHECK(a.Tick() == api->GameRules_GetTick());
+
+  // Счётчики колонок: 7 присутствующих, сумма равна общему размеру.
+  const dota::SnapshotColumnReport cols = dota::MeasureSnapshotColumns(a);
+  CHECK(cols.rows == kRows);
+  CHECK(cols.present_columns == 7);
+  CHECK(cols.bytes_columns == 11470);  // 310 строк x 37 Б
+  CHECK(cols.columns[0].bytes == 2480);  // handles 310x8
+  CHECK(cols.columns[1].bytes == 3720);  // positions 310x12
+  CHECK(cols.columns[2].bytes == 1240);  // healths
+  CHECK(cols.columns[3].bytes == 1240);  // max_healths
+  CHECK(cols.columns[4].bytes == 1240);  // manas
+  CHECK(cols.columns[5].bytes == 310);   // teams 310x1
+  CHECK(cols.columns[6].bytes == 1240);  // flags
+  size_t col_sum = 0;
+  for (size_t i = 0; i < dota::SnapshotColumnReport::kColumns; ++i)
+    col_sum += cols.columns[i].bytes;
+  const dota::SpatialGrid::Bounds bounds = dota::SpatialGrid::Measure(a.cols);
+  CHECK(bounds.cells == 900);
+  const dota::SnapshotCost cost = dota::MeasureSnapshotCost(a, bounds.cells);
+  CHECK(cost.bytes_columns == col_sum);
+  CHECK(cost.bytes_columns == 11470);
+  CHECK(cost.bytes_grid == 900u * 4u + kRows * 4u);
+  CHECK(cost.bytes_total == cost.bytes_columns + cost.bytes_grid);
+  CHECK(cost.bytes_total == 16310);
+
+  // Копия колонок: буферы SoA принадлежат хосту и переживут следующий Tick.
+  std::vector<Handle> chandles(a.cols.handles, a.cols.handles + kRows);
+  std::vector<Vec3> cpos(a.cols.positions, a.cols.positions + kRows);
+  std::vector<float> chp(a.cols.healths, a.cols.healths + kRows);
+  std::vector<float> cmaxhp(a.cols.max_healths, a.cols.max_healths + kRows);
+  std::vector<float> cmana(a.cols.manas, a.cols.manas + kRows);
+  std::vector<uint8_t> cteam(a.cols.teams, a.cols.teams + kRows);
+  std::vector<uint32_t> cflags(a.cols.flags, a.cols.flags + kRows);
+  dota::SnapshotView acopy;
+  acopy.tick = a.tick;
+  acopy.has_tick = true;
+  acopy.cols.count = kRows;
+  acopy.cols.handles = chandles.data();
+  acopy.cols.positions = cpos.data();
+  acopy.cols.healths = chp.data();
+  acopy.cols.max_healths = cmaxhp.data();
+  acopy.cols.manas = cmana.data();
+  acopy.cols.teams = cteam.data();
+  acopy.cols.flags = cflags.data();
+  dota::SnapshotRelease(a);
+
+  // Перестройка без мутации: diff нулевой (детерминизм тика).
+  host.Tick(2, 1.0f / 30.0f);
+  {
+    dota::SnapshotView a2 = dota::World::Snapshot();
+    CHECK(a2.IsValid() && a2.Size() == kRows);
+    const dota::SnapshotChangeReport same =
+        dota::CountSnapshotChanges(acopy, a2);
+    CHECK(same.compared_rows == kRows);
+    CHECK(same.total_cells == kRows * 7u);
+    CHECK(same.changed_cells == 0);
+    CHECK(same.changed_rows == 0);
+    CHECK(same.changed_fraction() == 0.0);
+    dota::SnapshotRelease(a2);
+  }
+
+  // Тик B: дрейф героев/иллюзий + урон 24 крипам — 64 строки, 64 ячейки.
+  snapshot_match::MutateFullMatchInfos(infos.data(), infos.size(), cfg);
+  const size_t kDirtyRows = 40 + 24;
+  for (size_t i = 0; i < kDirtyRows; ++i)
+    host.MockUpdateUnit(handles[i], &infos[i]);
+  host.Tick(3, 1.0f / 30.0f);
+  dota::SnapshotView b = dota::World::Snapshot();
+  CHECK(b.IsValid() && b.Size() == kRows);
+  const dota::SnapshotChangeReport ch = dota::CountSnapshotChanges(acopy, b);
+  dota::SnapshotRelease(b);
+  CHECK(ch.compared_rows == kRows);
+  CHECK(ch.total_cells == kRows * 7u);  // 2170
+  CHECK(ch.changed_rows == 64);
+  CHECK(ch.changed_cells == 64);
+  CHECK(ch.changed_fraction() > 0.029 && ch.changed_fraction() < 0.030);
+
+  // Планы кусков 4/8/16 КБ на 11470 Б колонок (вход кольца В0-2).
+  const dota::SnapshotChunkPlan p4 = dota::PlanSnapshotChunks(11470, 4096);
+  CHECK(p4.chunks == 3 && p4.table_bytes == 24 && p4.waste_bytes == 818);
+  const dota::SnapshotChunkPlan p8 = dota::PlanSnapshotChunks(11470, 8192);
+  CHECK(p8.chunks == 2 && p8.table_bytes == 16 && p8.waste_bytes == 4914);
+  const dota::SnapshotChunkPlan p16 = dota::PlanSnapshotChunks(11470, 16384);
+  CHECK(p16.chunks == 1 && p16.table_bytes == 8 && p16.waste_bytes == 4914);
+  const dota::SnapshotChunkPlan p0 = dota::PlanSnapshotChunks(11470, 0);
+  CHECK(p0.chunks == 0 && p0.table_bytes == 0 && p0.waste_bytes == 0);
+
+  // Детерминизм: та же сцена с тем же сидом — те же байты колонок.
+  host.MockReset();
+  host.MockSetTime(1800.0f, 1770.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  for (size_t i = 0; i < kRows; ++i) {
+    const char *uname = "", *cname = "";
+    snapshot_match::UnitNames(pristine[i].kind, uname, cname);
+    CHECK(host.MockSpawnUnit(&pristine[i], uname, cname, i == 0) != 0);
+  }
+  host.Tick(4, 1.0f / 30.0f);
+  dota::SnapshotView c = dota::World::Snapshot();
+  CHECK(c.IsValid() && c.Size() == kRows);
+  const dota::SnapshotChangeReport redo = dota::CountSnapshotChanges(acopy, c);
+  const dota::SnapshotColumnReport cols2 = dota::MeasureSnapshotColumns(c);
+  dota::SnapshotRelease(c);
+  CHECK(redo.changed_cells == 0 && redo.changed_rows == 0);
+  CHECK(cols2.bytes_columns == cols.bytes_columns);
+
+  std::printf("[Suite 157] PASSED\n");
+  return true;
+}
+
 // SAM-118: per-tick frame memory — FrameSpan, double-buffered arena,
 // quota peak, per-tick allocation counter.
 bool RunSuiteSam118(const HostBindings &host,
@@ -20964,6 +21437,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite28(host, api);
   ok = ok && RunSuite29(host, api);
   ok = ok && RunSuite21(host, api, paths);
+  ok = ok && RunSuite159(host, api, paths);
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
@@ -20977,6 +21451,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39();
   ok = ok && RunSuite41(host, api);
+  ok = ok && RunSuiteSam157(host, api);
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),

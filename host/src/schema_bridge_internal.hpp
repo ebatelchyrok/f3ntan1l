@@ -1263,7 +1263,16 @@ extern std::mutex g_StringMtx;
 extern std::deque<std::string> g_InternedStrings;
 extern std::unordered_map<std::string, std::string_view> g_InternLookup;
 extern std::mutex g_ServiceMtx;
-extern std::unordered_map<dota::Hash64, const void *> g_Services;
+// SAM-159: every service has an owner (K-06). Owner 0 = host defaults that
+// survive unload; plugin services are removed with their PluginProcess.
+struct ServiceEntry {
+  const void *api_table = nullptr;
+  uint64_t owner_module_id = 0;
+};
+extern std::unordered_map<dota::Hash64, ServiceEntry> g_Services;
+// SAM-159: removes every service owned by module_id (unload path, K-06).
+// Owner 0 (host defaults) is never removed. Implemented in kernel_process.cpp.
+void Service_UnregisterByOwner(uint64_t owner_module_id);
 extern std::mutex g_MenuMtx;
 extern uint64_t g_NextMenuId;
 extern std::unordered_map<uint64_t, MenuWidgetState> g_MenuWidgets;
