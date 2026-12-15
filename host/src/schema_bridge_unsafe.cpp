@@ -22,16 +22,19 @@ uint64_t OwnerId() noexcept {
 
 bool Mem_ReadGuarded(uint64_t addr, void *out, size_t n,
                      std::string_view reason, dota::UnsafeFault *fault) {
+  NoteWorkerThreadMutation("Mem_ReadGuarded", dota::abi::ApiVerbLevel::Raw);
   return host::unsafe_ops::ReadGuarded(OwnerId(), addr, out, n, reason, fault);
 }
 
 bool Mem_WriteGuarded(uint64_t addr, const void *in, size_t n,
                       std::string_view reason, dota::UnsafeFault *fault) {
+  NoteWorkerThreadMutation("Mem_WriteGuarded", dota::abi::ApiVerbLevel::Raw);
   return host::unsafe_ops::WriteGuarded(OwnerId(), addr, in, n, reason, fault);
 }
 
 bool Unsafe_Guard(void (*thunk)(void *ctx), void *ctx, uint64_t addr_hint,
                   std::string_view reason, dota::UnsafeFault *fault) {
+  NoteWorkerThreadMutation("Unsafe_Guard", dota::abi::ApiVerbLevel::Raw);
   return host::unsafe_ops::Guard(OwnerId(), thunk, ctx, addr_hint, reason,
                                  fault);
 }
@@ -40,18 +43,21 @@ bool Pattern_Resolve(dota::Hash32 module_hash, std::string_view signature,
                      uint32_t flags, std::string_view reason,
                      dota::UnsafePatternResult *out,
                      dota::UnsafeFault *fault) {
+  NoteWorkerThreadMutation("Pattern_Resolve", dota::abi::ApiVerbLevel::Raw);
   return host::unsafe_ops::ResolvePattern(OwnerId(), module_hash, signature,
                                           flags, reason, out, fault);
 }
 
 bool Module_Info(dota::Hash32 module_hash, std::string_view reason,
                  dota::UnsafeModuleInfo *out) {
+  NoteWorkerThreadMutation("Module_Info", dota::abi::ApiVerbLevel::Raw);
   return host::unsafe_ops::ModuleInfo(OwnerId(), module_hash, reason, out);
 }
 
 uint64_t Detour_Install(uint64_t target, void *destination,
                         void **out_original, std::string_view reason,
                         dota::UnsafeFault *fault) {
+  NoteWorkerThreadMutation("Detour_Install", dota::abi::ApiVerbLevel::Raw);
   const uint64_t id = host::unsafe_ops::InstallDetour(
       OwnerId(), target, destination, out_original, reason, fault);
   if (id != 0) {
@@ -61,11 +67,15 @@ uint64_t Detour_Install(uint64_t target, void *destination,
   return id;
 }
 
-bool Detour_Remove(uint64_t id) { return host::unsafe_ops::RemoveHook(id); }
+bool Detour_Remove(uint64_t id) {
+  NoteWorkerThreadMutation("Detour_Remove", dota::abi::ApiVerbLevel::Raw);
+  return host::unsafe_ops::RemoveHook(id);
+}
 
 uint64_t VmtHook_Install(uint64_t object, uint32_t slot, void *destination,
                          void **out_original, std::string_view reason,
                          dota::UnsafeFault *fault) {
+  NoteWorkerThreadMutation("VmtHook_Install", dota::abi::ApiVerbLevel::Raw);
   const uint64_t id = host::unsafe_ops::InstallVmtHook(
       OwnerId(), object, slot, destination, out_original, reason, fault);
   if (id != 0) {
@@ -75,11 +85,18 @@ uint64_t VmtHook_Install(uint64_t object, uint32_t slot, void *destination,
   return id;
 }
 
-bool VmtHook_Remove(uint64_t id) { return host::unsafe_ops::RemoveHook(id); }
+bool VmtHook_Remove(uint64_t id) {
+  NoteWorkerThreadMutation("VmtHook_Remove", dota::abi::ApiVerbLevel::Raw);
+  return host::unsafe_ops::RemoveHook(id);
+}
 
-size_t Unsafe_LedgerCount() { return host::unsafe_ops::LedgerCount(); }
+size_t Unsafe_LedgerCount() {
+  NoteWorkerThreadMutation("Unsafe_LedgerCount", dota::abi::ApiVerbLevel::Raw);
+  return host::unsafe_ops::LedgerCount();
+}
 
 bool Unsafe_LedgerAt(size_t index, dota::UnsafeLedgerEntry *out) {
+  NoteWorkerThreadMutation("Unsafe_LedgerAt", dota::abi::ApiVerbLevel::Raw);
   return host::unsafe_ops::LedgerAt(index, out);
 }
 

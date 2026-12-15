@@ -117,6 +117,10 @@ jobs:
       - name: API docs completeness gate
         if: ${{ !cancelled() }}
         run: just docs-check
+      # SAM-164 (plan_v3 K-05): verb-descriptor snapshot (X rows + groups).
+      - name: API verb descriptors snapshot
+        if: ${{ !cancelled() }}
+        run: just api-verbs-check
       # AGENTS.md section 5: новые функциональные макросы в sdk/include и plugins/ запрещены.
       - name: no syntactic user macros
         if: ${{ !cancelled() }}

@@ -1,4 +1,5 @@
 #include <dota/coff_caps.hpp>
+#include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
@@ -197,6 +198,9 @@ struct HostBindings {
                          size_t err_cap) = nullptr;
   const void *(*CoffGetApiProc)(const wchar_t *path,
                                 const char *proc_name) = nullptr;
+  // SAM-164: import-denial text + worker level-guard trip (host-only).
+  size_t (*CoffGetApiProcDenyForTest)(char *out, size_t cap) = nullptr;
+  uint64_t (*WorkerMutationLastForTest)(char *out, size_t cap) = nullptr;
   bool (*CoffModuleStats)(const wchar_t *path, uint64_t *out_generation,
                           uint64_t *out_module_id, size_t *out_widgets,
                           size_t *out_hooks, size_t *out_quota_used,
@@ -433,6 +437,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffCheckExternal", h.CoffCheckExternal) &&
          BindProc(h.module, "FentanylCoffAuditBuffer", h.CoffAuditBuffer) &&
          BindProc(h.module, "FentanylCoffGetApiProc", h.CoffGetApiProc) &&
+         BindProc(h.module, "FentanylCoffGetApiProcDenyForTest",
+                  h.CoffGetApiProcDenyForTest) &&
+         BindProc(h.module, "FentanylWorkerMutationLastForTest",
+                  h.WorkerMutationLastForTest) &&
          BindProc(h.module, "FentanylCoffModuleStats", h.CoffModuleStats) &&
          BindProc(h.module, "FentanylCoffSetModuleQuota",
                   h.CoffSetModuleQuota) &&
@@ -21557,11 +21565,11 @@ bool RunSuiteSam160() {
   static_assert(DecideTableLoad(kWord, kWord, kGi,
                                 kAbiRequiresDefault).decision ==
                 LoadDecision::kLoad);
-  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.0,Net>=29.0").decision ==
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=30.0,Net>=30.0").decision ==
         LoadDecision::kLoad);
-  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.99").decision ==
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=30.99").decision ==
         LoadDecision::kRejectTooNew);
-  CHECK(DecideTableLoad(kWord, kWord, kGi, "NoSuchGroup>=29.0").decision ==
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "NoSuchGroup>=30.0").decision ==
         LoadDecision::kRejectTooNew);
   CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").req.malformed);
   CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").decision ==
@@ -21577,6 +21585,124 @@ bool RunSuiteSam160() {
   CHECK(Decide(kBefore, kAfter) == LoadDecision::kRejectTooNew);
 
   std::printf("[Suite SAM-160] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE SAM-164: X-таблица как системные вызовы ========
+// plan_v3 K-05 (дескрипторы глаголов), K-08 (проверка cap при импорте), R-08
+// (уровень потока; неразмеченный глагол по умолчанию только игровой).
+struct Sam164WorkerCtx {
+  const dota::detail::CoreApiTable *api;
+  std::atomic<int> *done;
+};
+
+void Sam164WorkerThunk(void *ctx) noexcept {
+  auto *c = static_cast<Sam164WorkerCtx *>(ctx);
+  dota::OrderEvent order{};
+  c->api->Order_Submit(order, 0, 0);
+  c->done->store(1, std::memory_order_release);
+}
+
+bool RunSuiteSam164(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api,
+                    const TestPaths &paths) {
+  std::printf("[Suite SAM-164] Verb descriptors, import cap gate, thread "
+              "level...\n");
+  using namespace dota::abi;
+
+  // 1. Descriptor table: one row per X entry, same order as the pin.
+  CHECK(kApiVerbCount == 572u);
+  CHECK(kApiVerbCount == ::dota::detail::kApiCount);
+  {
+    const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
+    CHECK(raw != nullptr);
+    CHECK(raw->level == ApiVerbLevel::Raw);
+    CHECK(raw->cap == dota::coff::kCapRaw);
+    CHECK(std::string_view(raw->group) == "Unsafe");
+    CHECK(EffectiveLevel(*raw) == ApiVerbLevel::Raw);
+    const ApiVerbDesc *ord = FindVerbDesc("Order_Submit");
+    CHECK(ord != nullptr);
+    CHECK(ord->level == ApiVerbLevel::Game && ord->cap == 0);
+    CHECK(std::string_view(ord->group) == "Actions");
+    const ApiVerbDesc *eng = FindVerbDesc("Engine_IsInGame");
+    CHECK(eng != nullptr && eng->level == ApiVerbLevel::Unmarked);
+    CHECK(EffectiveLevel(*eng) == ApiVerbLevel::Game); // R-08/Q-07 default
+    CHECK(FindVerbDesc("NoSuchVerb") == nullptr);
+    for (uint32_t i = 0; i < kApiVerbCount; ++i)
+      for (uint32_t j = i + 1; j < kApiVerbCount; ++j)
+        CHECK(std::strcmp(kApiVerbs[i].name, kApiVerbs[j].name) != 0);
+    // since rides the group version: the manifest gate stays per-group.
+    const GroupIndex gi = kAbiGroupIndex();
+    for (uint32_t i = 0; i < kApiVerbCount; ++i) {
+      const int idx = FindGroupIndex(gi, kApiVerbs[i].group);
+      CHECK(idx >= 0);
+      const GroupVersion gv = gi.groups[static_cast<size_t>(idx)].version;
+      CHECK(kApiVerbs[i].since_major == gv.major);
+      CHECK(kApiVerbs[i].since_minor <= gv.minor);
+    }
+  }
+
+  // 2. Import gate: Raw verb without kCapRaw is denied with an E1007 reason.
+  {
+    host.UnloadAll();
+    host.MockReset();
+    CHECK(
+        host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAllRaw, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Mem_ReadGuarded") !=
+          nullptr);
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Mem_ReadGuarded") ==
+          nullptr);
+    char deny[256]{};
+    CHECK(host.CoffGetApiProcDenyForTest(deny, sizeof(deny)) > 0);
+    CHECK(std::strstr(deny, "E1007") != nullptr &&
+          std::strstr(deny, "Mem_ReadGuarded") != nullptr &&
+          std::strstr(deny, "kCapRaw") != nullptr);
+    host.UnloadAll();
+    if (!paths.farmer_obj.empty() &&
+        host.LoadPluginEx(paths.farmer_obj.c_str(), dota::coff::kCapAllRaw,
+                          0)) {
+      CHECK(host.CoffGetApiProc(paths.farmer_obj.c_str(), "Mem_ReadGuarded") ==
+            nullptr);
+      CHECK(host.CoffGetApiProcDenyForTest(deny, sizeof(deny)) > 0);
+      CHECK(std::strstr(deny, "DotaPluginCaps") != nullptr);
+      host.UnloadAll();
+    }
+  }
+
+  // 3. Thread level: Game verb from a pool worker trips the guard with text.
+  {
+    host.UnloadAll();
+    host.MockReset();
+    char trip[256]{};
+    const uint64_t trips0 =
+        host.WorkerMutationLastForTest(trip, sizeof(trip));
+    std::atomic<int> done{0};
+    Sam164WorkerCtx ctx{api, &done};
+    api->Jobs_EnqueueAsync(&Sam164WorkerThunk, &ctx, 0x1640ULL);
+    const uint64_t t0 = GetTickCount64();
+    while (done.load(std::memory_order_acquire) == 0) {
+      if (GetTickCount64() - t0 > 10000)
+        break;
+      Sleep(1);
+    }
+    CHECK(done.load(std::memory_order_acquire) == 1);
+    const uint64_t trips1 =
+        host.WorkerMutationLastForTest(trip, sizeof(trip));
+    CHECK(trips1 == trips0 + 1);
+    CHECK(std::strstr(trip, "Order_Submit") != nullptr &&
+          std::strstr(trip, "worker") != nullptr &&
+          std::strstr(trip, "game thread") != nullptr);
+    // The dummy order is mock-recorded or live-dropped; drain whatever
+    // landed so later suites start clean.
+    dota::OrderEvent sink[16];
+    (void)host.MockPopOrders(sink, 16);
+    host.UnloadAll();
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-164] PASSED\n");
   return true;
 }
 
@@ -21731,6 +21857,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite128Sam128();
   ok = ok && RunSuite127Sam127(host, api);
   ok = ok && RunSuiteSam160();
+  ok = ok && RunSuiteSam164(host, api, paths);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

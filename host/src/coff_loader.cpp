@@ -1,7 +1,15 @@
 #include "coff_env.hpp"
+#include "dota/detail/api_verbs_gen.hpp"
 #include "host_core.hpp"
 #include "pool_trace.hpp"
 #include "unsafe_ops.hpp"
+
+namespace host {
+// SAM-164: last import-denial reason, readable by headless tests via
+// FentanylCoffGetApiProcDenyForTest.
+std::mutex g_ImportDenyMtx;
+char g_ImportDenyLast[256]{};
+} // namespace host
 
 #include <algorithm>
 #include <climits>
@@ -10,6 +18,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -1055,6 +1064,34 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
                                 const char *proc_name) noexcept {
   if (!env.api || !proc_name)
     return nullptr;
+  // SAM-164 (plan_v3 K-05/K-08): import-time capability gate. The verb is
+  // looked up in the single descriptor table; a missing capability denies the
+  // address with an E1007 reason naming the verb (no stub: calling a denied
+  // verb must fail loudly at the plugin's null check, not run host code).
+  if (const dota::abi::ApiVerbDesc *d =
+          dota::abi::FindVerbDesc(proc_name)) {
+    const uint64_t need = d->cap;
+    if (need != 0) {
+      const bool granted = (env.capabilities & need) == need;
+      const bool declared = (env.declared_caps & need) == need;
+      const bool raw_needs_manifest =
+          need == dota::coff::kCapRaw && !declared;
+      if (!granted || raw_needs_manifest) {
+        char buf[192]{};
+        std::snprintf(buf, sizeof(buf), "verb '%s' requires kCapRaw (%s)",
+                      proc_name,
+                      !granted ? "host did not grant it to this module"
+                               : "plugin did not declare DotaPluginCaps");
+        const std::string full =
+            WithLoadCode(LoadError::DeniedExternal, buf);
+        SetLastErrorStr(full);
+        std::lock_guard<std::mutex> lock(g_ImportDenyMtx);
+        std::snprintf(g_ImportDenyLast, sizeof(g_ImportDenyLast), "%s",
+                      full.c_str());
+        return nullptr;
+      }
+    }
+  }
   const auto *t = env.api.get();
 #define DOTA_COFF_PROC_LOOKUP(ret, name, args)                                 \
   if (std::strcmp(proc_name, #name) == 0)                                      \
