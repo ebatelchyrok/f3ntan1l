@@ -5204,6 +5204,7 @@ void Jobs_CancelByOwner(uint64_t owner_token);   // L7550
 bool Jobs_IsMainThread();                        // L7576
 // SAM-57: Jobs ABI v2 (реализация в schema_bridge_abi_services.cpp).
 void Jobs_PoolInfo(dota::JobsPoolInfo *out);
+void Jobs_PoolStats(dota::JobsPoolStats *out); // SAM-158 (R-01)
 uint64_t Jobs_Spawn(const dota::JobsTaskDesc *desc);
 void Jobs_Join2(uint64_t a, uint64_t b);
 uint64_t Jobs_ScopeEnter(uint64_t owner_token);
