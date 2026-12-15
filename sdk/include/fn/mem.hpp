@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "fn/crt.hpp"
+#include "fn/mem_class_id.hpp"
 
 namespace fn {
 
@@ -99,11 +100,25 @@ namespace detail {
         };
 
         const CrtApi* crt = LoadCrt();
-        if (crt && crt->ScratchAlloc) {
+        // Frames need whole-coroutine lifetime (a suspended coroutine outlives
+        // the tick whose scratch half would be recycled under it), so the
+        // tagged heap is home: MemClass::Coroutine travels to the host ledger
+        // and dies on unload when leaked. The free path below is unchanged —
+        // the ledger re-reads the size, so kind stays Quota.
+        if (crt && crt->QuotaAllocTagged) {
+            if (void* raw = crt->QuotaAllocTagged(
+                    total, al,
+                    static_cast<uint8_t>(mem::MemClass::Coroutine), 0, 0)) {
+                return finalize(raw, CoroAllocKind::Quota, 0);
+            }
+            // Tagged heap refused (quota/OOM): a coroutine frame outlives the
+            // tick, so it must never spill into tick-scoped scratch below.
+        } else if (crt && crt->ScratchAlloc) {
             if (void* raw = crt->ScratchAlloc(total, al)) {
                 return finalize(raw, CoroAllocKind::Scratch, 0);
             }
         }
+        // Untagged QuotaAlloc is the fallback for old hosts without the slot.
         if (crt && crt->QuotaAlloc) {
             if (void* raw = crt->QuotaAlloc(total, al)) {
                 return finalize(raw, CoroAllocKind::Quota, 0);

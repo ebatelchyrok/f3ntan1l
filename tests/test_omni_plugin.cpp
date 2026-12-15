@@ -1,6 +1,7 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
+#include <dota/mem_abi.hpp>
 #include <dota/services.hpp>
 #include <dota/shapes.hpp>
 #include <fn/persist.hpp>
@@ -68,6 +69,13 @@ struct ProbeService {
     static constexpr dota::Hash64 kServiceId =
         dota::Hash64Str("TestOmniPlugin/ProbeService");
     uint32_t magic = 0x159F;
+};
+
+// SAM-174 (B2-8) unload-leak probe: armed from the test via HotState, the
+// next OnLoad intentionally leaks one tagged + one guarded block with a
+// consteval site, then disarms (other suites load this object leak-free).
+struct Sam174LeakCtl {
+    uint32_t arm = 0;
 };
 
 // Некооперативная задача: stop-флаг хоста игнорирует (карантин держится до
@@ -139,6 +147,7 @@ class TestOmniPlugin {
 
     dota::HotState<OmniReloadStats> reload_stats_{"TestOmniPlugin/ReloadStats"};
     dota::HotState<QuarantineCtl> quarantine_ctl_{"TestOmniPlugin/JobQuarantine"};
+    dota::HotState<Sam174LeakCtl> sam174_leak_{"TestOmniPlugin/Sam174Leak"};
     dota::HotState<UnloadCount> unload_count_{"TestOmniPlugin/UnloadCount"};
     fn::Vec<uint64_t, 2> observed_entities_{};
     uint32_t             menu_cb_hits_       = 0;
@@ -173,6 +182,23 @@ public:
     ProbeService probe_service_{};
 
     bool OnLoad() {
+        // SAM-174 (B2-8): armed leak probe — two intentionally unreturned
+        // blocks (tagged heap + dev guard page) with a consteval site, so
+        // the unload sweep reports class + allocation site + owner. Runs in
+        // module context, so ResolveCallerCoffEnv attributes both blocks to
+        // this module. Disarms immediately: unrelated suites stay leak-free.
+        if (sam174_leak_->arm != 0) {
+            sam174_leak_->arm = 0;
+            constexpr uint32_t kSite = dota::Hash("sam174-leak");
+            constexpr uint8_t kPlugin =
+                static_cast<uint8_t>(dota::MemClass::Plugin);
+            if (const auto *t = ::dota::detail::g_Api) {
+                if (t->Mem_AllocTagged != nullptr)
+                    (void)t->Mem_AllocTagged(64, 8, kPlugin, kSite, 174);
+                if (t->Mem_AllocGuardedAt != nullptr)
+                    (void)t->Mem_AllocGuardedAt(32, 16, kSite, 175);
+            }
+        }
         ++reload_stats_->reload_count;
         // SAM-159: the probe service is owned by this module (ResolveCaller
         // attributes the Register to our env); Suite 159f asserts it dies
