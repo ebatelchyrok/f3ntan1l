@@ -980,8 +980,8 @@ enum class GlobalKind : std::uint8_t;
     (uint64_t object, uint32_t slot, void *destination, void **out_original,   \
      std::string_view reason, dota::UnsafeFault *fault)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(bool, VmtHook_Remove, (uint64_t id)) DOTA_VERB(Raw, kCapRaw, Heavy) \
-  X(size_t, Unsafe_LedgerCount, ()) DOTA_VERB(Raw, kCapRaw, Heavy) \
-  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out)) DOTA_VERB(Raw, kCapRaw, Heavy)
+  X(size_t, Unsafe_LedgerCount, ()) DOTA_VERB(Any, kCapRaw, Heavy) \
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out)) DOTA_VERB(Any, kCapRaw, Heavy)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,

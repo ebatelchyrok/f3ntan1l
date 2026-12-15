@@ -585,8 +585,8 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Detour_Remove", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"VmtHook_Install", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"VmtHook_Remove", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
-    {"Unsafe_LedgerCount", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
-    {"Unsafe_LedgerAt", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
+    {"Unsafe_LedgerCount", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
+    {"Unsafe_LedgerAt", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
 };
 
 inline constexpr std::uint32_t kApiVerbCount =

@@ -21624,6 +21624,15 @@ bool RunSuiteSam164(const HostBindings &host,
     CHECK(ord != nullptr);
     CHECK(ord->level == ApiVerbLevel::Game && ord->cap == 0);
     CHECK(std::string_view(ord->group) == "Actions");
+    // SAM-164 round-1: read-only ledger observers are Any (thread-free),
+    // still capability-gated at import.
+    const ApiVerbDesc *led = FindVerbDesc("Unsafe_LedgerCount");
+    CHECK(led != nullptr);
+    CHECK(led->level == ApiVerbLevel::Any);
+    CHECK(led->cap == dota::coff::kCapRaw);
+    CHECK(EffectiveLevel(*led) == ApiVerbLevel::Any);
+    const ApiVerbDesc *lat = FindVerbDesc("Unsafe_LedgerAt");
+    CHECK(lat != nullptr && lat->level == ApiVerbLevel::Any);
     const ApiVerbDesc *eng = FindVerbDesc("Engine_IsInGame");
     CHECK(eng != nullptr && eng->level == ApiVerbLevel::Unmarked);
     CHECK(EffectiveLevel(*eng) == ApiVerbLevel::Game); // R-08/Q-07 default

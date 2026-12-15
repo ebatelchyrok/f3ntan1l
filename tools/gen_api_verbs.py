@@ -7,19 +7,26 @@ DOTA_VERB(level, cap, cost) annotations (defaults: Unmarked/None/Normal).
 This script merges them into ONE table,
 sdk/include/dota/detail/api_verbs_gen.hpp (name, group, level, cap, since,
 cost), which is the snapshot: any row change is a visible diff.
+--check also enforces the AGENTS.md p.4 bump rule: when the descriptors
+differ from the merge-base with the integration branch,
+kCurrentApiVersion must differ too (the ABI pin gate in
+verify_sdk_production.py only hashes ret|name|args, so it is blind to
+level/cap/cost changes — this gate covers them).
 
   python tools/gen_api_verbs.py              # regenerate the header
-  python tools/gen_api_verbs.py --check      # fail when the header is stale
+  python tools/gen_api_verbs.py --check      # fresh snapshot + bump when changed
   python tools/gen_api_verbs.py --self-test  # synthetic cases must pass
 """
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 BRIDGE = REPO / "sdk" / "include" / "dota" / "detail" / "bridge_def.hpp"
+AUTO = REPO / "sdk" / "include" / "dota" / "detail" / "abi_autogen.hpp"
 OUT = REPO / "sdk" / "include" / "dota" / "detail" / "api_verbs_gen.hpp"
 
 LEVELS = ("Unmarked", "Any", "ReadPhase", "Game", "Draw", "Raw")
@@ -178,6 +185,77 @@ def render(rows, groups) -> str:
     return "\n".join(out)
 
 
+def _parse_version(text: str) -> int | None:
+    m = re.search(r"kCurrentApiVersion\s*=\s*(0[xX][0-9A-Fa-f']+)", text)
+    if not m:
+        return None
+    return int(m.group(1).replace("'", ""), 16)
+
+
+_BASE_REFS = ("origin/dev", "origin/master", "dev", "master")
+
+
+def _git_show(rev: str, rel: str) -> str | None:
+    try:
+        r = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=REPO,
+                           capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout.decode("utf-8", errors="replace")
+
+
+def base_descriptors():
+    """(rows, groups, version) from the merge-base with the integration branch.
+
+    Returns (None, None, None, reason) when no base is resolvable or the
+    base table does not parse — the bump gate is then skipped (same degrade
+    as the ABI pin gate in verify_sdk_production.py).
+    """
+    base_rev = None
+    for ref in _BASE_REFS:
+        try:
+            b = subprocess.run(["git", "merge-base", "HEAD", ref], cwd=REPO,
+                               capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if b.returncode != 0:
+            continue
+        base_rev = b.stdout.decode("utf-8", errors="replace").strip()
+        if base_rev:
+            break
+    if not base_rev:
+        return None, None, None, "no integration-branch base found"
+    bridge_rel = "sdk/include/dota/detail/bridge_def.hpp"
+    auto_rel = "sdk/include/dota/detail/abi_autogen.hpp"
+    bridge_text = _git_show(base_rev, bridge_rel)
+    auto_text = _git_show(base_rev, auto_rel)
+    if bridge_text is None or auto_text is None:
+        return None, None, None, f"base {base_rev[:12]} lacks the ABI headers"
+    try:
+        rows, groups = parse_table(bridge_text)
+    except ValueError as e:
+        return None, None, None, f"base table does not parse ({e})"
+    return rows, groups, _parse_version(auto_text), base_rev[:12]
+
+
+def check_descriptor_bump(cur_rows, cur_groups, cur_ver, base_rows,
+                          base_groups, base_ver) -> str | None:
+    """None when ok; error text when descriptors changed without a bump."""
+    if (cur_rows, cur_groups) == (base_rows, base_groups):
+        return None
+    if cur_ver is None or base_ver is None:
+        return ("verb descriptors changed but kCurrentApiVersion is "
+                "unreadable here or at the base — bump kCurrentApiVersion "
+                "(AGENTS.md p.4)")
+    if cur_ver == base_ver:
+        return ("verb descriptors changed without kCurrentApiVersion bump "
+                f"(version still 0x{cur_ver:08X}) — bump kCurrentApiVersion "
+                "(AGENTS.md p.4)")
+    return None
+
+
 def self_test() -> int:
     fails = 0
 
@@ -204,7 +282,34 @@ def self_test() -> int:
     r = by_name.get("Engine_IsInGame", ("", "", "", "", ""))
     check(r[2] == "Unmarked" and r[3] == "None" and r[4] == "Normal",
           "defaults", f"{r}")
+    r = by_name.get("Unsafe_LedgerCount", ("", "", "", "", ""))
+    check(r[2] == "Any" and r[3] == "kCapRaw", "ledger-observer-meta", f"{r}")
+    r = by_name.get("Unsafe_LedgerAt", ("", "", "", "", ""))
+    check(r[2] == "Any" and r[3] == "kCapRaw", "ledger-at-meta", f"{r}")
     check(all(g in groups for _, g, _, _, _ in rows), "groups-known")
+    # Bump gate: any descriptor drift (level/cap/cost/group/since/new verb)
+    # without a kCurrentApiVersion change must fail.
+    b0_rows = [("A", "G", "Game", "None", "Normal")]
+    b0_groups = {"G": (30, 0)}
+    b_level = [("A", "G", "Raw", "kCapRaw", "Normal")]
+    b_cost = [("A", "G", "Game", "None", "Heavy")]
+    b_moved = [("A", "H", "Game", "None", "Normal")]
+    b_appended = b0_rows + [("B", "G", "Game", "None", "Normal")]
+    b_minor = {"G": (30, 1)}
+    check(check_descriptor_bump(b0_rows, b0_groups, 0x1E0000,
+                                b0_rows, b0_groups, 0x1E0000) is None,
+          "bump-same-ok")
+    for what, br, bg in (("bump-level", b_level, b0_groups),
+                         ("bump-cost", b_cost, b0_groups),
+                         ("bump-group", b_moved, {**b0_groups, "H": (30, 0)}),
+                         ("bump-append", b_appended, b0_groups),
+                         ("bump-since", b0_rows, b_minor)):
+        check(check_descriptor_bump(br, bg, 0x1E0000,
+                                    b0_rows, b0_groups, 0x1E0000) is not None,
+              what + "-without-bump")
+    check(check_descriptor_bump(b_level, b0_groups, 0x1F0000,
+                                b0_rows, b0_groups, 0x1E0000) is None,
+          "bump-with-bump-ok")
     try:
         parse_table(text.replace("DOTA_VERB(Raw, kCapRaw, Heavy)",
                                  "DOTA_VERB(Raw, kCapNope, Heavy)"))
@@ -230,7 +335,19 @@ def main(argv: list[str]) -> int:
             print("api-verbs-check FAIL: descriptor snapshot drifted, run "
                   "tools/gen_api_verbs.py and commit the diff")
             return 1
-        print(f"ok api-verbs-check: {len(rows)} verbs, snapshot is fresh")
+        base_rows, base_groups, base_ver, base_note = base_descriptors()
+        if base_rows is None:
+            print(f"ok api-verbs-check: {len(rows)} verbs, snapshot is fresh "
+                  f"({base_note}, bump gate skipped)")
+            return 0
+        cur_ver = _parse_version(AUTO.read_text(encoding="utf-8"))
+        err = check_descriptor_bump(rows, groups, cur_ver, base_rows,
+                                    base_groups, base_ver)
+        if err is not None:
+            print(f"api-verbs-check FAIL: {err} (base {base_note})")
+            return 1
+        print(f"ok api-verbs-check: {len(rows)} verbs, snapshot is fresh, "
+              f"descriptors match base {base_note} or version bumped")
         return 0
     OUT.write_text(rendered, encoding="utf-8", newline="\n")
     print(f"api-verbs: wrote {OUT} ({len(rows)} verbs)")

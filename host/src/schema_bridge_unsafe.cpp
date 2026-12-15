@@ -91,12 +91,16 @@ bool VmtHook_Remove(uint64_t id) {
 }
 
 size_t Unsafe_LedgerCount() {
-  NoteWorkerThreadMutation("Unsafe_LedgerCount", dota::abi::ApiVerbLevel::Raw);
+  // SAM-164 round-1: read-only observer, callable from any thread (cap gate
+  // at import still applies); must not trip the worker-thread anomaly.
+  NoteWorkerThreadMutation("Unsafe_LedgerCount", dota::abi::ApiVerbLevel::Any);
   return host::unsafe_ops::LedgerCount();
 }
 
 bool Unsafe_LedgerAt(size_t index, dota::UnsafeLedgerEntry *out) {
-  NoteWorkerThreadMutation("Unsafe_LedgerAt", dota::abi::ApiVerbLevel::Raw);
+  // SAM-164 round-1: read-only observer, callable from any thread (cap gate
+  // at import still applies); must not trip the worker-thread anomaly.
+  NoteWorkerThreadMutation("Unsafe_LedgerAt", dota::abi::ApiVerbLevel::Any);
   return host::unsafe_ops::LedgerAt(index, out);
 }
 

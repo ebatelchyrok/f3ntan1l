@@ -4839,6 +4839,11 @@ inline void NoteWorkerThreadMutation(const char *op,
                                      dota::abi::ApiVerbLevel level) noexcept {
   if (!host::tl_InWorkerThread)
     return;
+  // SAM-164 round-1: Any verbs are callable from any thread, pool workers
+  // included, so they never trip. Unmarked falls through to the game-only
+  // message (R-08 default: an uninventoried verb runs on the game thread).
+  if (level == dota::abi::ApiVerbLevel::Any)
+    return;
   const bool game_only = level != dota::abi::ApiVerbLevel::Any &&
                          level != dota::abi::ApiVerbLevel::Draw;
   const std::string_view lv = dota::abi::LevelName(level);
