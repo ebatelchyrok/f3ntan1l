@@ -31,7 +31,15 @@ namespace dota::detail {
 // Порядок: Data_* (SAM-136), затем unsafe (SAM-U), оба append-only.
 // SAM-174 (B2-8): +7 вербов памяти плагина (Mem_AllocTagged/LeakCount/LeakAt/
 // ClassStats/AllocGuarded/FreeGuarded + Entity_CacheStats), 572 + 7 = 579.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0000u;
+// Merge SAM-174 + SAM-160: слово таблицы остаётся маркером мажора 29
+// (0x001D); эволюция едет минором группы (Unsafe 29.0 -> 29.1, см.
+// DOTA_ABI_GROUPS в bridge_def.hpp), пин/каунт — 0x1D51B5FB/579.
+inline constexpr uint32_t kCurrentApiVersion = 0x001D'0000u;
+
+// SAM-160 (plan_v3 V-02): the table version word stays the release major
+// marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
+static_assert(abi::AbiMajor(kCurrentApiVersion) == abi::kAbiReleaseMajor,
+              "SAM-160 V-02: table major and group release major diverged");
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;

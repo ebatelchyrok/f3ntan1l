@@ -8,21 +8,14 @@
 
 #include <cstdint>
 
+#include "fn/mem_class_id.hpp"
+
 namespace dota {
 
-// Memory class of one allocation (R-19 table). Stored per allocation in the
-// host ledger; queried through Mem_ClassStats, reported on leaks.
-enum class MemClass : uint8_t {
-  Frame = 0,   // one video frame (bump arena, reset by watermark)
-  Tick = 1,    // one simulation tick (bump arena, reset at tick end)
-  Task = 2,    // one background job (arena of the task)
-  Coroutine = 3, // coroutine frame (size-classed, from the plugin heap)
-  Plugin = 4,  // whole plugin lifetime (freed explicitly or on unload)
-  Branch = 5,  // one world-branch computation (arena, dropped with branch)
-  Ui = 6,      // overlay window (plugin heap, tagged)
-  Match = 7,   // whole match (freed explicitly at match end or on unload)
-  Count = 8,
-};
+// Canonical vocabulary lives in fn::mem (lower layer, see
+// fn/mem_class_id.hpp); the alias keeps dota::MemClass::X spelling working
+// for host/tests/plugins.
+using MemClass = ::fn::mem::MemClass;
 
 // One outstanding (leaked-at-unload) allocation, by value.
 struct MemLeakInfo {

@@ -52,6 +52,9 @@ struct ManualMapModule {
   size_t image_size = 0;
   EntryFn entry = nullptr;
   dota::PluginCallbacks callbacks{};
+  // SAM-160: адрес экспорта DotaPluginAbiRequires в образе (nullptr — нет
+  // манифеста). Заполняется ManualMapLoad при разборе export table.
+  const char *abi_requires = nullptr;
   std::wstring path;
   std::vector<HMODULE> dependencies;
   std::vector<void *> tls_callbacks;

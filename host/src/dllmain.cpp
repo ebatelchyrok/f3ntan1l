@@ -170,6 +170,23 @@ FENTANYL_HOST_API size_t FentanylQuotaPeakForTest() {
   return host::g_Ind.quota_peak_bytes;
 }
 
+// SAM-162 [R-05 шаг 2]: QA-инспекция COW-кольца без смены ABI плагинов
+// (тот же приём, что FentanylTickAllocCountForTest выше).
+FENTANYL_HOST_API void
+FentanylSnapshotRingStats(host::SnapshotRingStatsData *out) {
+  if (!out)
+    return;
+  *out = host::g_Ind.snap_ring.Stats();
+}
+
+FENTANYL_HOST_API void FentanylSnapshotRingStress(
+    uint64_t seed, uint32_t writer_ticks, uint32_t reader_count,
+    host::SnapshotRingStressStats *out) {
+  if (!out)
+    return;
+  *out = host::SnapshotRing::Stress(seed, writer_ticks, reader_count);
+}
+
 FENTANYL_HOST_API void FentanylDraw() {
   host::GetEventBus().Publish(dota::Hash64Str("OnDraw"), nullptr, 0);
   // Compiled-in builtins draw after plugin OnDraw handlers so host-owned

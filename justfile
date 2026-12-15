@@ -265,6 +265,7 @@ bench-snapshot *args="":
     $json = Get-Content bench/snapshot_current.json -Raw | ConvertFrom-Json
     if (-not $json.totals) { Write-Error "bench/snapshot_current.json без totals"; exit 1 }
     if (-not $json.chunks) { Write-Error "bench/snapshot_current.json без chunks"; exit 1 }
+    if (-not $json.ring) { Write-Error "bench/snapshot_current.json без ring (SAM-162)"; exit 1 }
     Write-Host "ok bench-snapshot: JSON valid" -ForegroundColor Green
     exit 0
 
@@ -1663,6 +1664,19 @@ macro-gate:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-160 (plan_v3 V-01): слои и правила зависимостей (docs/layers.md).
+# Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
+# рёбра fn->sdk, sdk->host, host<->plugins и unsafe вне experimental/unsafe.
+# just check-layers
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+check-layers:
+    $ErrorActionPreference = 'Stop'
+    python tools/check_layers.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check_layers.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
 # DotaPluginCaps, причина у каждого вызова, подключение только из
 # plugins/experimental и plugins/unsafe. Stdlib-only python.
@@ -1794,6 +1808,16 @@ gameir-changes old new:
     $build = (Get-Content 'source2-dump/EXPECTED_REVISION' -Raw).Trim()
     & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --changes-out "docs/api/CHANGES-$build.md" --renames-out "docs/api/renames-$build.json" --build $build
     exit $LASTEXITCODE
+
+# SAM-160 (plan_v3 V-02): группы ABI <-> баннеры таблицы + bump minor.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+check-abi-groups:
+    $ErrorActionPreference = 'Stop'
+    python tools/check_abi_groups.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check_abi_groups.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
 
 # SAM-146/K12b: mechanical codemod over deprecated SDK spellings.
 # Map: generator deprecated aliases in sdk/include/dota + docs/api/renames-*.json.

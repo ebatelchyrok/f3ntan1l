@@ -7,7 +7,7 @@
 // unload, with the leak ledger keeping class + allocation site.
 
 #include "dota/detail/abi_autogen.hpp"
-#include "dota/mem_abi.hpp"
+#include "fn/mem_class_id.hpp"
 #include "fn/option.hpp"
 #include "fn/slot_map.hpp"
 
@@ -38,7 +38,7 @@ inline void *PluginAlloc(size_t size, size_t align, uint32_t file_hash,
   const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
   if (api != nullptr && api->Mem_AllocTagged != nullptr) {
     return api->Mem_AllocTagged(size, align,
-                                static_cast<uint8_t>(::dota::MemClass::Plugin),
+                                static_cast<uint8_t>(MemClass::Plugin),
                                 file_hash, line);
   }
   return nullptr;
@@ -80,7 +80,7 @@ inline uint64_t OwnerToken() noexcept {
 // Cost: one bridge call per op; ledger keeps class + site.
 // Thread: any plugin thread.
 struct PluginHeap {
-  static constexpr ::dota::MemClass kClass = ::dota::MemClass::Plugin;
+  static constexpr MemClass kClass = MemClass::Plugin;
   // What: allocate `size` bytes without an allocation site.
   // Low-level: Mem_AllocTagged with file_hash=0, line=0.
   // Cost: one bridge call; counted in the module quota.
@@ -115,7 +115,7 @@ struct PluginHeap {
 // Cost: bump pointer; zero heap traffic.
 // Thread: game thread during the tick.
 struct TickArena {
-  static constexpr ::dota::MemClass kClass = ::dota::MemClass::Tick;
+  static constexpr MemClass kClass = MemClass::Tick;
   // What: bump `size` bytes on the tick half.
   // Low-level: Arena_Alloc.
   // Cost: bump pointer under one host lock.
@@ -140,7 +140,7 @@ struct TickArena {
 // Cost: bump pointer; zero heap traffic.
 // Thread: render thread during the frame.
 struct FrameArena {
-  static constexpr ::dota::MemClass kClass = ::dota::MemClass::Frame;
+  static constexpr MemClass kClass = MemClass::Frame;
   // What: bump `size` bytes on the frame half.
   // Low-level: Arena_Alloc.
   // Cost: bump pointer under one host lock.
@@ -165,7 +165,7 @@ struct FrameArena {
 // Cost: one bridge call per op; ledger keeps class + site.
 // Thread: any plugin thread.
 struct MatchArena {
-  static constexpr ::dota::MemClass kClass = ::dota::MemClass::Match;
+  static constexpr MemClass kClass = MemClass::Match;
   // What: allocate `size` bytes without an allocation site.
   // Low-level: Mem_AllocTagged with file_hash=0, line=0.
   // Cost: one bridge call; counted in the module quota.

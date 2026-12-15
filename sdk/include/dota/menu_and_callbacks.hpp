@@ -1899,7 +1899,13 @@ template <typename ScriptClass, typename WireFn>
 bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         const char *name, int32_t priority,
                         WireFn &&wire_fn) noexcept {
-  if (!api || api->version != kCurrentApiVersion || api->pin != kApiPin)
+  // SAM-160: single-major gate. Same major with pin drift loads: the table
+  // is append-only, so an older plugin only calls indices that still exist.
+  // The other direction (new plugin on an old host) is rejected host-side
+  // via DotaPluginAbiRequires (auto-exported by DOTA_SCRIPT* below, read by
+  // host::AbiGateCheck) before OnLoad ever runs.
+  if (!api || ::dota::abi::AbiMajor(api->version) !=
+                     ::dota::abi::AbiMajor(kCurrentApiVersion))
     return false;
   InitCompatHost(api);
   InitControlledRuntimes(api);
@@ -1961,6 +1967,14 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
 
 } // namespace dota
 
+// SAM-160: every registration macro also exports the plugin's group needs
+// (DotaPluginAbiRequires, content = the SDK's own group versions). The host
+// reads it at load and gates per group via host::AbiGateCheck; a rebuilt
+// plugin on an older host is rejected as TooNew before OnLoad. Manual
+// DotaPluginEntry authors (see plugins/sam126_lion_combo.cpp) export the
+// same symbol by hand: DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =
+// DOTA_ABI_REQUIRES_DEFAULT_LITERAL; (a literal: an array cannot initialize
+// another array, MSVC C2440).
 #define DOTA_SCRIPT(ScriptClass)                                               \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
@@ -1969,7 +1983,9 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32_t prio) {  \
           ::dota::detail::AutoWireCallbacks(inst, prio);                       \
         });                                                                    \
-  }
+  }                                                                            \
+  DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_DECLARE_PLUGIN(PluginClass, PluginNameStr, PriorityVal)           \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
@@ -1980,7 +1996,9 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         [](PluginClass *inst, int32_t prio) {                                  \
           ::dota::detail::AutoWireCallbacks(inst, prio);                       \
         });                                                                    \
-  }
+  }                                                                            \
+  DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_HERO_SCRIPT(ScriptClass, HeroType)                                \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
@@ -1991,4 +2009,6 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
           ::dota::detail::AutoWireHeroCallbacks<ScriptClass, HeroType>(inst,   \
                                                                        prio);  \
         });                                                                    \
-  }
+  }                                                                            \
+  DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;

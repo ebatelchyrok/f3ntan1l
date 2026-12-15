@@ -72,6 +72,9 @@
 #include "../host/src/pool_governor.hpp"
 // SAM-120: топология CPU пула — header-only, зависит только от std/WinAPI.
 #include "../host/src/cpu_topology.hpp"
+// SAM-162: COW-кольцо снимка — POD структур статистики/стресса общие с
+// хостом (кольцом владеет хост, тесты видят его через Fentanyl-экспорты).
+#include "../host/src/snapshot_ring.hpp"
 #include "dota/generated/names/vphysics2.gen.hpp" // Name(E): включается по требованию
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 
@@ -227,6 +230,11 @@ struct HostBindings {
   void (*EngineInterfaceReset)() = nullptr;
   // SAM-118: per-tick allocation counter + quota peak (host-only exports).
   uint64_t (*TickAllocCountForTest)() = nullptr;
+  // SAM-162: QA-инспекция COW-кольца снимка (host-only экспорты).
+  void (*SnapshotRingStats)(host::SnapshotRingStatsData *out) = nullptr;
+  void (*SnapshotRingStress)(uint64_t seed, uint32_t writer_ticks,
+                             uint32_t reader_count,
+                             host::SnapshotRingStressStats *out) = nullptr;
   size_t (*QuotaPeakForTest)() = nullptr;
 };
 
@@ -339,6 +347,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.JobsAgedPromoted) &&
          BindProc(h.module, "FentanylTickAllocCountForTest",
                   h.TickAllocCountForTest) &&
+         BindProc(h.module, "FentanylSnapshotRingStats",
+                  h.SnapshotRingStats) &&
+         BindProc(h.module, "FentanylSnapshotRingStress",
+                  h.SnapshotRingStress) &&
          BindProc(h.module, "FentanylQuotaPeakForTest",
                   h.QuotaPeakForTest) &&
          BindProc(h.module, "FentanylPoolTraceCountersForTest",
@@ -20433,6 +20445,170 @@ bool RunSuiteSam157(const HostBindings &host,
   return true;
 }
 
+// SAM-162: COW-кольцо версий снимка (план v3 R-05 шаг 2). Сцена — та же, что
+// в SAM-157 (канон — bench/snapshot_match.json, генератор —
+// tests/snapshot_match_scene.hpp). Проверяет: публикацию версий на границе
+// тика, копирование только грязных кусков (1 колонка — 1 кусок; кластерный
+// тик B — ровно 2 куска / 8192 Б COW, как предсказывает отчёт В0-1),
+// закрепление эпохи пинами (включая «вечного читателя» старше 30 тиков),
+// возврат счётчика кусков к нулю (нет утечек) и стресс 1 писатель +
+// 8 читателей на 1e6 тиков без разрывов и утечек.
+bool RunSuiteSam162(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf(
+      "[Suite 162] SAM-162 snapshot COW ring: publish, pins, stress...\n");
+  const snapshot_match::Config cfg; // канонические значения по умолчанию
+  const size_t kRows = 310;         // 10 + 30 + 240 + 20 + 8 + 2
+  CHECK(snapshot_match::Rows(cfg) == kRows);
+
+  host::SnapshotRingStatsData st{};
+  host.MockReset();
+  host.SnapshotRingStats(&st);
+  CHECK(st.versions_published == 0 && st.ring_used == 0);
+  CHECK(st.chunks_live == 0 && st.chunk_bytes_live == 0);
+  CHECK(st.pinned_epochs == 0 && st.eternal_pins == 0);
+
+  std::vector<HeroInfo> infos(kRows);
+  CHECK(snapshot_match::BuildFullMatchInfos(infos.data(), infos.size(), cfg) ==
+        kRows);
+  host.MockSetTime(1800.0f, 1770.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  std::vector<uint64_t> handles;
+  handles.reserve(kRows);
+  for (size_t i = 0; i < kRows; ++i) {
+    const char *uname = "", *cname = "";
+    snapshot_match::UnitNames(infos[i].kind, uname, cname);
+    handles.push_back(host.MockSpawnUnit(&infos[i], uname, cname, i == 0));
+    CHECK(handles.back() != 0);
+  }
+
+  // Тик A: первая боевая версия — 7 новых кусков по 4 КБ, общих ноль.
+  // (Мок-сетап выше лишь перестраивает staging, версий не публикует:
+  // публикация — строго на границе тика. Ищем точный тик 11, а не head.)
+  host.SnapshotRingStats(&st);
+  const uint64_t ring_before = st.ring_used; // 0: версий ещё нет, только staging
+  host.Tick(11, 1.0f / 30.0f);
+  host.SnapshotRingStats(&st);
+  CHECK(st.ring_used == ring_before + 1);
+  CHECK(st.tick == 11 && st.tick == api->GameRules_GetTick());
+  CHECK(st.head_total_chunks == 7 && st.head_shared_chunks == 0);
+  CHECK(st.head_version_bytes == 7u * 4096u);
+
+  // Совместимость: текущие читатели работают без правок — вид валиден,
+  // колонки те же 11470 Б, грид строится поверх чанков.
+  dota::SnapshotView a = dota::World::Snapshot();
+  CHECK(a.IsValid() && a.Size() == kRows && a.Tick() == 11);
+  {
+    const dota::SnapshotColumnReport cols = dota::MeasureSnapshotColumns(a);
+    CHECK(cols.bytes_columns == 11470);
+    dota::SpatialGrid grid;
+    const dota::SpatialGrid::Bounds b = dota::SpatialGrid::Measure(a.cols);
+    CHECK(b.cells == 900);
+    std::vector<uint32_t> heads(b.cells, 0u), next(a.Size(), 0u),
+        found(a.Size(), 0u);
+    CHECK(grid.Build(a.cols, std::span<uint32_t>(heads),
+                     std::span<uint32_t>(next)));
+    const size_t n = grid.RowsInRadius(a.cols.positions[0], 1.0f,
+                                       std::span<uint32_t>(found));
+    CHECK(n >= 1u && found[0] == 0u);
+  }
+  // Обычный путь читателя пинит эпоху, Release — снимает.
+  host.SnapshotRingStats(&st);
+  CHECK(st.pinned_epochs == 1);
+  dota::SnapshotRelease(a);
+  host.SnapshotRingStats(&st);
+  CHECK(st.pinned_epochs == 0);
+
+  // Семантика handle (как в Suite 57 §7 + строже): distinct-пины, повторный
+  // и чужой Release — no-op.
+  const uint64_t h1 = api->Jobs_SnapshotAcquire(11);
+  const uint64_t h2 = api->Jobs_SnapshotAcquire(0);
+  CHECK(h1 != 0 && h2 != 0 && h1 != h2);
+  host.SnapshotRingStats(&st);
+  CHECK(st.pinned_epochs == 2);
+  api->Jobs_SnapshotRelease(h1);
+  api->Jobs_SnapshotRelease(h1); // повторный — no-op
+  api->Jobs_SnapshotRelease(0);  // нулевой — no-op
+  api->Jobs_SnapshotRelease(0xDEADu);
+  host.SnapshotRingStats(&st);
+  CHECK(st.pinned_epochs == 1);
+  api->Jobs_SnapshotRelease(h2);
+  host.SnapshotRingStats(&st);
+  CHECK(st.pinned_epochs == 0);
+
+  // Одна колонка — ровно один кусок: трогаем hp одной строки.
+  infos[0].hp -= 1.0f;
+  host.MockUpdateUnit(handles[0], &infos[0]);
+  host.Tick(12, 1.0f / 30.0f);
+  host.SnapshotRingStats(&st);
+  CHECK(st.tick == 12);
+  CHECK(st.head_total_chunks == 7 && st.head_shared_chunks == 6);
+  CHECK(st.head_version_bytes == 7u * 4096u);
+
+  // Кластерный тик B из отчёта В0-1: дрейф 40 геройских строк + урон 24
+  // крипам — грязные ровно positions и healths: 2 куска, 8192 Б COW,
+  // доля общих 5/7 (память растёт не быстрее предсказания отчёта).
+  snapshot_match::MutateFullMatchInfos(infos.data(), infos.size(), cfg);
+  const size_t kDirtyRows = 40 + 24;
+  for (size_t i = 0; i < kDirtyRows; ++i)
+    host.MockUpdateUnit(handles[i], &infos[i]);
+  host.Tick(13, 1.0f / 30.0f);
+  host.SnapshotRingStats(&st);
+  CHECK(st.tick == 13);
+  CHECK(st.head_total_chunks == 7 && st.head_shared_chunks == 5);
+  CHECK((st.head_total_chunks - st.head_shared_chunks) * 4096u == 8192u);
+  {
+    dota::SnapshotView b = dota::World::Snapshot();
+    CHECK(b.IsValid() && b.Size() == kRows && b.Tick() == 13);
+    CHECK(b.cols.positions[0].x == infos[0].pos.x);
+    const size_t creep0 = snapshot_match::kHeroRows(cfg);
+    CHECK(b.cols.healths[creep0] == infos[creep0].hp);
+    dota::SnapshotRelease(b);
+  }
+
+  // Закрепление эпохи: читатель держит версию 13, тики идут дальше без
+  // мутаций. Кольцо bound'ится восемью, пин держит v13 сверх него; «вечный»
+  // читатель виден счётчиком, а не обрывом.
+  dota::SnapshotView held = dota::World::Snapshot();
+  CHECK(held.Tick() == 13);
+  for (uint32_t t = 14; t <= 53; ++t)
+    host.Tick(t, 1.0f / 30.0f);
+  host.SnapshotRingStats(&st);
+  CHECK(st.tick == 53);
+  CHECK(st.pinned_epochs == 1);
+  CHECK(st.oldest_pinned_age == 53u - 13u);
+  CHECK(st.eternal_pins == 1);
+  CHECK(st.ring_used == 8);
+  // Мутаций не было — все версии кольца делят те же 7 кусков, утечек нет.
+  CHECK(st.chunks_live == 7 && st.chunk_bytes_live == 7u * 4096u);
+  dota::SnapshotRelease(held);
+  host.SnapshotRingStats(&st);
+  CHECK(st.pinned_epochs == 0 && st.eternal_pins == 0);
+  CHECK(st.oldest_pinned_age == 0);
+  CHECK(st.chunks_live == 7); // v13 освобождена, куски живы на кольце
+
+  // Чистый сброс: счётчики возвращаются к нулю.
+  host.MockReset();
+  host.SnapshotRingStats(&st);
+  CHECK(st.versions_published == 0 && st.ring_used == 0);
+  CHECK(st.chunks_live == 0 && st.chunk_bytes_live == 0);
+  CHECK(st.pinned_epochs == 0);
+
+  // Стресс из QA: 1 писатель + 8 читателей, 1e6 тиков — ни одного разрыва,
+  // счётчик кусков возвращается к нулю.
+  host::SnapshotRingStressStats sst{};
+  host.SnapshotRingStress(162u, 1000000u, 8u, &sst);
+  CHECK(sst.writer_ticks == 1000000u && sst.reads == 1000000u);
+  CHECK(sst.tears == 0);
+  CHECK(sst.leaked_bytes == 0 && sst.versions_live == 0);
+
+  std::printf("[Suite 162] PASSED (ring=8x4K shared_tickB=5/7 cow=8192B "
+              "stress_reads=%llu tears=%llu leaked=%llu)\n",
+              (unsigned long long)sst.reads, (unsigned long long)sst.tears,
+              (unsigned long long)sst.leaked_bytes);
+  return true;
+}
+
 // SAM-118: per-tick frame memory — FrameSpan, double-buffered arena,
 // quota peak, per-tick allocation counter.
 bool RunSuiteSam118(const HostBindings &host,
@@ -21487,6 +21663,83 @@ bool RunSuiteUnsafe(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-160: слои и одна мажорная ABI ============
+// plan_v3 V-01/V-02: единый мажор таблицы и групп, матрица решений загрузки,
+// «верб добавлен в группу → минор растёт, старый плагин грузится».
+bool RunSuiteSam160() {
+  std::printf("[Suite SAM-160] One ABI major, per-group versions...\n");
+  using namespace dota::abi;
+
+  // Единый мажор: слово таблицы и каждая группа реестра.
+  static_assert(AbiMajor(dota::detail::kCurrentApiVersion) ==
+                kAbiReleaseMajor);
+  CHECK(AbiMajor(dota::detail::kCurrentApiVersion) == kAbiReleaseMajor);
+  CHECK(sizeof(kAbiGroups) / sizeof(kAbiGroups[0]) == 31u);
+  for (const GroupInfo &g : kAbiGroups) {
+    CHECK(g.name != nullptr && g.name[0] != '\0');
+    CHECK(g.version.major == kAbiReleaseMajor);
+  }
+
+  // Матрица решений: плагин × хост. Patch не гейтит (29.3.2 на 29.3.1 —
+  // load: patch по определению не меняет сигнатур и смысла).
+  constexpr GroupVersion kHost{29, 3, 1};
+  static_assert(Decide(kHost, GroupVersion{29, 3, 1}) ==
+                LoadDecision::kLoad);
+  static_assert(Decide(kHost, GroupVersion{28, 9, 9}) ==
+                LoadDecision::kRejectMajor);
+  static_assert(Decide(kHost, GroupVersion{29, 4, 0}) ==
+                LoadDecision::kRejectTooNew);
+  CHECK(Decide(kHost, GroupVersion{29, 3, 1}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{29, 2, 5}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{29, 3, 0}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{29, 3, 2}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{28, 9, 9}) == LoadDecision::kRejectMajor);
+  CHECK(Decide(kHost, GroupVersion{30, 0, 0}) == LoadDecision::kRejectMajor);
+  CHECK(Decide(kHost, GroupVersion{29, 4, 0}) == LoadDecision::kRejectTooNew);
+
+  // Путь загрузчика: та же DecideTableLoad с тем же kAbiGroupIndex, что
+  // зовут COFF/DLL/manual-map (host::AbiGateCheck). Слово версии несёт
+  // только мажор (младшие биты 0); направление задаёт Requires-текст.
+  constexpr std::uint32_t kWord = dota::detail::kCurrentApiVersion;
+  constexpr std::uint32_t kOldMajor = 0x001C'0000u;
+  constexpr auto kGi = kAbiGroupIndex();
+  static_assert(DecideTableLoad(kWord, kWord, kGi, "").decision ==
+                LoadDecision::kLoad);
+  static_assert(DecideTableLoad(kWord, kOldMajor, kGi, "").decision ==
+                LoadDecision::kRejectMajor);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "").decision ==
+        LoadDecision::kLoad);
+  CHECK(DecideTableLoad(kWord, kOldMajor, kGi, "").decision ==
+        LoadDecision::kRejectMajor);
+  // Манифест по умолчанию (экспортируют DOTA_SCRIPT*): грузится на своём
+  // хосте; старый набор (меньший минор) грузится; запрос большего минора,
+  // неизвестная группа и битый манифест — отказ до OnLoad.
+  static_assert(DecideTableLoad(kWord, kWord, kGi,
+                                kAbiRequiresDefault).decision ==
+                LoadDecision::kLoad);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.0,Net>=29.0").decision ==
+        LoadDecision::kLoad);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.99").decision ==
+        LoadDecision::kRejectTooNew);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "NoSuchGroup>=29.0").decision ==
+        LoadDecision::kRejectTooNew);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").req.malformed);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").decision ==
+        LoadDecision::kRejectTooNew);
+
+  // Верб добавлен в группу → минор растёт (patch сбрасывается), старый
+  // плагин на новом хосте грузится, новый на старом — нет.
+  constexpr GroupVersion kBefore{29, 2, 0};
+  constexpr GroupVersion kAfter = WithAddedVerbs(kBefore);
+  static_assert(kAfter.major == 29 && kAfter.minor == 3 &&
+                kAfter.patch == 0);
+  CHECK(Decide(kAfter, kBefore) == LoadDecision::kLoad);
+  CHECK(Decide(kBefore, kAfter) == LoadDecision::kRejectTooNew);
+
+  std::printf("[Suite SAM-160] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -21608,6 +21861,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite39();
   ok = ok && RunSuite41(host, api);
   ok = ok && RunSuiteSam157(host, api);
+  ok = ok && RunSuiteSam162(host, api);
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
@@ -21644,6 +21898,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite130ScenarioPorts(host);
   ok = ok && RunSuite128Sam128();
   ok = ok && RunSuite127Sam127(host, api);
+  ok = ok && RunSuiteSam160();
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

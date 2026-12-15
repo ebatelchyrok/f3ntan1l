@@ -218,7 +218,8 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
     }
 
     if (g_Mock.enabled) {
-      SyncRuntimeFromMockLocked();
+      // SAM-162: граница тика — единственное место публикации версии кольца.
+      SyncRuntimeFromMockLocked(true);
 
       // Key transition accounting for Input_WasKeyPressed in Mock Mode
       g_Mock.input.pressed_this_tick.clear();
@@ -297,6 +298,8 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
       {
         std::lock_guard<std::mutex> ilock(g_Ind.mtx);
         RebuildSoACacheLocked();
+        // SAM-162: граница тика — единственное место публикации версии кольца.
+        PublishSnapshotLocked();
       }
     }
 
