@@ -275,8 +275,18 @@ def vpk_dir() -> str:
     return os.environ.get("FENTANYL_VPK_DIR", "")
 
 
+_dir_cache: dict[str, str] = {}
+
+
 def dir_manifest(path: str) -> str:
-    """Oracle fingerprint: sorted relpath:sha256(content), no mtime."""
+    """Oracle fingerprint: sorted relpath:sha256(content), no mtime.
+
+    Memoized per run_pipeline call (cleared there): no stage writes to
+    these oracle dirs mid-run, so one pass per dir per run instead of
+    one per stage using it (kv-load/emit/verify share the VPK dir).
+    """
+    if path in _dir_cache:
+        return _dir_cache[path]
     d = Path(path)
     if not path or not d.is_dir():
         return "absent"
@@ -286,7 +296,9 @@ def dir_manifest(path: str) -> str:
                          for p in d.rglob("*") if p.is_file())
     except OSError:
         return "error"
-    return hashlib.sha256("\n".join(entries).encode()).hexdigest()[:16]
+    digest = hashlib.sha256("\n".join(entries).encode()).hexdigest()[:16]
+    _dir_cache[path] = digest
+    return digest
 
 
 def codegen_fingerprint() -> str:
@@ -469,7 +481,7 @@ def manifest_tree_entries(work: Path) -> list[tuple[str, str]]:
     return out
 
 
-def is_cached(slug: str, work: Path) -> bool:
+def is_cached(slug: str, work: Path, digest: str | None = None) -> bool:
     c = cache_path(work, slug)
     if not c.is_file():
         return False
@@ -477,10 +489,12 @@ def is_cached(slug: str, work: Path) -> bool:
         rec = read_json(c)
     except ValueError:
         return False
-    try:
-        want = input_hash(slug, work)
-    except Skip:
-        return False
+    if digest is None:
+        try:
+            digest = input_hash(slug, work)
+        except Skip:
+            return False
+    want = digest
     if rec.get("version") != STAGE_VERSIONS[slug]:
         return False
     if rec.get("input_hash") != want:
@@ -845,11 +859,23 @@ def real_verify(work: Path) -> str:
     mismatched = sorted(e["path"] for e in manifest.get("files", [])
                         if not (tree_files / e["path"]).is_file()
                         or sha256_file(tree_files / e["path"]) != e["sha256"])
+    # Seed snapshot: emitter inputs from the tree (domain_ids and the
+    # rest of seeds). A tampered seed with intact files must fail here,
+    # otherwise --only verify would go green on a broken tree.
+    seeds = manifest.get("seeds", {})
+    seed_names = sorted(n for n in seeds
+                        if isinstance(n, str) and isinstance(seeds[n], str)) \
+        if isinstance(seeds, dict) else []
+    for name in seed_names:
+        p = tree_files / GEN_DIR / name
+        if not p.is_file() or sha256_file(p) != seeds[name]:
+            mismatched.append(GEN_DIR + "/" + name)
+    mismatched.sort()
     dump_json(work / "09-verify/verify.json",
               {"report": rel(report, work),
                "report_hash": sha256_file(report),
                "ir_hash": banner_ir_hash(), "dota_build": banner_dota_build(),
-               "compared": len(manifest.get("files", [])),
+               "compared": len(manifest.get("files", [])) + len(seed_names),
                "mismatched": mismatched})
     if mismatched:
         raise Fail("verify: tree differs from emit (%s); rerun emit and "
@@ -866,6 +892,13 @@ def run_pipeline(work: Path, stop_after: str | None = None,
         raise Fail("unknown stage: %s" % from_)
     if only is not None and only not in STAGES:
         raise Fail("unknown stage: %s" % only)
+    if (stop_after is not None and from_ is not None
+            and STAGES.index(stop_after) < STAGES.index(from_)):
+        raise Fail("--stop-after %s is before --from %s: no stages selected"
+                   % (stop_after, from_))
+    # Oracle dir fingerprints are memoized for this run only: no stage
+    # writes to those dirs mid-run, and the next run clears the cache.
+    _dir_cache.clear()
     results = []
     for slug in STAGES:
         if only is not None and slug != only:
@@ -886,7 +919,7 @@ def run_pipeline(work: Path, stop_after: str | None = None,
             if stop_after is not None and slug == stop_after:
                 break
             continue
-        if is_cached(slug, work):
+        if is_cached(slug, work, digest):
             rec = mark_cached(slug, work, digest)
             results.append(rec)
         else:
@@ -1275,6 +1308,12 @@ def self_test() -> int:
             except Fail:
                 empty_failed = True
             check(empty_failed, "--only before --from is a loud error")
+            try:
+                run_pipeline(wi, from_="emit", stop_after="normalize")
+                order_failed = False
+            except Fail:
+                order_failed = True
+            check(order_failed, "--stop-after before --from is a loud error")
 
             # 6. reconcile holes: missing or mismatched hash is a Fail.
             for name, a, b in (
@@ -1328,6 +1367,27 @@ def self_test() -> int:
                 verify_empty_ok = False
             check(not verify_empty_ok,
                   "verify on an empty manifest fails")
+
+            # 8a2. seed tamper with intact files: --only verify fails
+            # closed and names the seed; restoring + rerun settles.
+            seedp = (tree / "sdk/include/dota/generated/domain_ids.gen.hpp")
+            saved_seed = seedp.read_text(encoding="utf-8")
+            seedp.write_text("// tampered seed\n", encoding="utf-8")
+            try:
+                run_pipeline(w, only="verify")
+                seed_tamper_ok = True
+            except Fail:
+                seed_tamper_ok = False
+            check(not seed_tamper_ok,
+                  "seed tamper fails --only verify")
+            check(any("domain_ids" in m for m in
+                      read_json(w / "09-verify/verify.json")["mismatched"]),
+                  "seed tamper names the seed in mismatched")
+            seedp.write_text(saved_seed, encoding="utf-8")
+            (w / ".cache/verify.json").unlink(missing_ok=True)
+            run_pipeline(w)  # settle: recompute verify on restored tree
+            check(read_json(w / "09-verify/verify.json")["mismatched"] == [],
+                  "verify claim holds after the seed restore")
 
             # 8b. with a dump oracle the live protobuf family regenerates its
             # seed file and the result is installed + manifested (like just
