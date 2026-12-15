@@ -95,7 +95,18 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # hiding Traits..Unsafe + appendix from check_abi_groups (23 missing
 # sections) and truncating the compiled table; reworded as a `\`-continued
 # `/* */` note with identical meaning -> 10583924 (+40 B, still 78 files).
-CLOSURE_BYTES_PIN = 10583924
+# Dev side (this merge): merged tree re-measured 10581349 at 78 files —
+# origin/dev tip (SAM-169 IR schema) adds 0 bytes here (same-size IR-hash
+# header lines, tools/ outside the closure); then 10581349 -> 10581442
+# (+93, still 78 files): SAM-173 [plan v3 B1-6] typed columns add the
+# kNoField sentinel to field_traits.hpp (in the lion closure via the
+# generated schema headers; the only closure-member delta vs origin/dev,
+# +288 B). The new columns.hpp / column_ids.hpp / snapshot.hpp deltas
+# stay outside this closure (file count unchanged).
+# Merge SAM-175 (10583924) + dev SAM-173: 10583924 -> 10584212 (+288 B,
+# still 78 files), re-pinned to fact via this tool's output on the merged
+# tree.
+CLOSURE_BYTES_PIN = 10584212
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
