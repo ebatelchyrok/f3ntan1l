@@ -880,14 +880,17 @@ vscript-coverage-check:
 # SAM-146 re-pin (CI fix 3): all 716139 -> 716461 (+322: requires-constrained
 # fn::Match in variant.hpp from CI fix 1, disambiguates hero-dispatch overload).
 # SAM-146 round 1: comment slimming on that hunk, actual 716325 (margin 136 B).
+# SAM-166 round 1 (review fixes): all 734000 -> 743186 (+9186: Flags<E>-valued
+# operators + scoped EnumMask, int-literal range parser [SAM166-E32] + docs,
+# E01 catch-alls for Quantity * and /, new compile_fail e32-e36); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 716461
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
+    $allmax = 743186
+    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')

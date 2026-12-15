@@ -37,6 +37,7 @@
 #include <fn/option.hpp>
 #include <fn/result.hpp>
 #include <fn/strbuf.hpp>
+#include <fn/units.hpp>
 #include <fn/vec.hpp>
 
 #include <algorithm>
@@ -753,6 +754,51 @@ AllocSample ProbeStrictDistance() {
   return FinishProbe(qp, a0);
 }
 
+// fn::Quantity нулевой цены (SAM-166): Speed * Duration + Distance
+// против тех же операций над голыми float (ratio ~1.00).
+Times BenchQuantitySpeedDist() {
+  constexpr uint64_t kIters = 5000;
+  constexpr int kN = 1024;
+  auto fn = []() {
+    auto t0 = Clock::now();
+    float acc = 0.0f;
+    for (uint64_t k = 0; k < kIters; ++k) {
+      fn::Distance sum{0.0f};
+      for (int i = 0; i < kN; ++i)
+        sum += fn::Speed{static_cast<float>(i) * 0.5f} * fn::Duration{0.01f};
+      acc += sum.Raw();
+    }
+    g_sink += static_cast<uint64_t>(acc);
+    return Clock::now() - t0;
+  };
+  auto raw = []() {
+    auto t0 = Clock::now();
+    float acc = 0.0f;
+    for (uint64_t k = 0; k < kIters; ++k) {
+      float sum = 0.0f;
+      for (int i = 0; i < kN; ++i)
+        sum += static_cast<float>(i) * 0.5f * 0.01f;
+      acc += sum;
+    }
+    g_sink += static_cast<uint64_t>(acc);
+    return Clock::now() - t0;
+  };
+  return {MedianNs(fn, kIters), MedianNs(raw, kIters)};
+}
+
+AllocSample ProbeQuantitySpeedDist() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    fn::Distance sum{0.0f};
+    for (int i = 0; i < 1024; ++i)
+      sum += fn::Speed{static_cast<float>(i) * 0.5f} * fn::Duration{0.01f};
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(sum.Raw());
+  }
+  return FinishProbe(qp, a0);
+}
+
 AllocSample ProbeStrictDamage() {
   QuotaPeak qp;
   const uint64_t a0 = NewDeleteNow();
@@ -851,6 +897,8 @@ int main(int argc, char **argv) {
        &ProbeStrictDistance},
       {"strict_damage_max", 1024, true, &BenchStrictDamage,
        &ProbeStrictDamage},
+      {"quantity_speed_dist", 1024, true, &BenchQuantitySpeedDist,
+       &ProbeQuantitySpeedDist},
   };
 
   std::printf("%-20s %10s %12s %12s %8s %14s\n", "scenario", "tasks",
