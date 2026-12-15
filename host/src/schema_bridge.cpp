@@ -558,6 +558,30 @@ void RebuildSoACacheLocked() {
     push_unit(h, 0u);
   for (dota::Handle h : g_Runtime.all_couriers)
     push_unit(h, 0u);
+
+}
+
+// SAM-162 [R-05 шаг 2]: публикация staging-черновика в COW-кольцо —
+// строго на границе тика. Мок-мутации сцены (спавн/апдейт/SetTime) лишь
+// перестраивают staging через RebuildSoACacheLocked; иначе каждый спавн
+// клал бы версию в кольцо и счётчик версий рос бы без тиков.
+// Вызывается под g_Ind.mtx из обоих путей тика (mock/live).
+void PublishSnapshotLocked() {
+  const SnapColumnBytes cols[kSnapColumns] = {
+      {g_Ind.soa_handles.data(),
+       g_Ind.soa_handles.size() * sizeof(dota::Handle)},
+      {g_Ind.soa_positions.data(),
+       g_Ind.soa_positions.size() * sizeof(dota::Vec3)},
+      {g_Ind.soa_healths.data(),
+       g_Ind.soa_healths.size() * sizeof(float)},
+      {g_Ind.soa_max_healths.data(),
+       g_Ind.soa_max_healths.size() * sizeof(float)},
+      {g_Ind.soa_manas.data(), g_Ind.soa_manas.size() * sizeof(float)},
+      {g_Ind.soa_teams.data(), g_Ind.soa_teams.size() * sizeof(uint8_t)},
+      {g_Ind.soa_flags.data(), g_Ind.soa_flags.size() * sizeof(uint32_t)},
+  };
+  // COW-дифф против head: чистые колонки делят кусок, грязные копируются.
+  g_Ind.snap_ring.Publish(g_Runtime.tick_count, g_Ind.soa_handles.size(), cols);
 }
 
 

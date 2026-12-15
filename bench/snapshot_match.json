@@ -29,7 +29,11 @@
     "bytes_grid": 4840,
     "bytes_total": 16310,
     "changed_cells_tick_b": 64,
-    "total_cells": 2170
+    "total_cells": 2170,
+    "ring_shared_chunks_tick_b": 5,
+    "ring_total_chunks": 7,
+    "ring_cow_dirty_bytes_tick_b": 8192,
+    "ring_head_bytes": 28672
   },
   "format_for_gateway": "bench/snapshot_current.json (schema 1, kind snapshot-measure) — вход шлюза производительности В0-8"
 }

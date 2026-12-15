@@ -108,6 +108,13 @@ void MockReset() {
   g_Runtime.orders_tick_id = 0;
   g_RenderTelemetry.Reset();
   SyncRuntimeFromMockLocked();
+  // SAM-162: версии прошлой сцены недействительны — кольцо пустое.
+  // Sync выше лишь перестроил staging (публикация — только на границе тика).
+  // Порядок локов Mock->Runtime->Ind совпадает с тиком.
+  {
+    std::lock_guard<std::mutex> ilock(g_Ind.mtx);
+    g_Ind.snap_ring.Reset();
+  }
 }
 
 void MockSetTime(float game_time, float dota_time, int32_t game_state,

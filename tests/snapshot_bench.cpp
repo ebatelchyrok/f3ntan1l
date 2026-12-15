@@ -37,6 +37,10 @@
 
 #include "snapshot_match_scene.hpp"
 
+// SAM-162: POD структур статистики COW-кольца общие с хостом (тот же
+// заголовок, что включает хост; кольцо опрашивается тестовым экспортом).
+#include "../host/src/snapshot_ring.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -146,6 +150,12 @@ struct Expected {
   uint64_t bytes_total = kMissing;
   uint64_t changed_cells_tick_b = kMissing;
   uint64_t total_cells = kMissing;
+  // SAM-162: кольцо В0-2 на тике B (поколоночные куски 4 КБ): грязные ровно
+  // positions и healths — 2 куска, 8192 Б COW, общих 5 из 7.
+  uint64_t ring_shared_chunks_tick_b = kMissing;
+  uint64_t ring_total_chunks = kMissing;
+  uint64_t ring_cow_dirty_bytes_tick_b = kMissing;
+  uint64_t ring_head_bytes = kMissing;
 };
 
 struct BenchConfig {
@@ -224,6 +234,14 @@ BenchConfig LoadConfig(const char *path) {
         ScanU64(tail, "changed_cells_tick_b", Expected::kMissing);
     bc.expected.total_cells =
         ScanU64(tail, "total_cells", Expected::kMissing);
+    bc.expected.ring_shared_chunks_tick_b = ScanU64(
+        tail, "ring_shared_chunks_tick_b", Expected::kMissing);
+    bc.expected.ring_total_chunks =
+        ScanU64(tail, "ring_total_chunks", Expected::kMissing);
+    bc.expected.ring_cow_dirty_bytes_tick_b = ScanU64(
+        tail, "ring_cow_dirty_bytes_tick_b", Expected::kMissing);
+    bc.expected.ring_head_bytes =
+        ScanU64(tail, "ring_head_bytes", Expected::kMissing);
   }
   return bc;
 }
@@ -268,6 +286,7 @@ struct Host {
                          bool) = nullptr;
   void (*mock_update)(uint64_t, const dota::HeroInfo *) = nullptr;
   void (*mock_add_proj)(const dota::TrackingProjectileAbi *) = nullptr;
+  void (*snapshot_stats)(host::SnapshotRingStatsData *) = nullptr;
 };
 
 struct BuiltScene {
@@ -419,6 +438,9 @@ int main(int argc, char **argv) {
   h.mock_add_proj =
       reinterpret_cast<void (*)(const dota::TrackingProjectileAbi *)>(
           Bind(mod, "FentanylMockAddTrackingProjectile"));
+  h.snapshot_stats =
+      reinterpret_cast<void (*)(host::SnapshotRingStatsData *)>(
+          Bind(mod, "FentanylSnapshotRingStats"));
 
   const BenchConfig bench_cfg = LoadConfig(config_path);
   const snapshot_match::Config &cfg = bench_cfg.scene;
@@ -486,6 +508,22 @@ int main(int argc, char **argv) {
           std::chrono::duration<double, std::micro>(t1 - t0).count());
   }
   const Stats st_rebuild = Summarize(rebuild_us);
+
+  // SAM-162: время публикации кольца — Tick без Snapshot/грида (внутри тика
+  // staging rebuild + Publish). Цифры — в секции ring JSON ниже, вход шлюза
+  // производительности В0-8 (сравнение до/после на этом же сценарии).
+  std::vector<double> publish_us;
+  publish_us.reserve(static_cast<size_t>(kReps));
+  for (int r = 0; r < kWarmup + kReps; ++r) {
+    const auto t0 = Clock::now();
+    h.tick(++tick_no, 1.0f / 30.0f);
+    sink += tick_no;
+    const auto t1 = Clock::now();
+    if (r >= kWarmup)
+      publish_us.push_back(
+          std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  const Stats st_publish = Summarize(publish_us);
 
   // --- Тик B: мутация, diff, доля изменившихся ячеек. ---
   // owned_a снята выше, до цикла перестройки; scene.infos цикл не трогал.
@@ -582,6 +620,23 @@ int main(int argc, char **argv) {
   CheckExpected("changed_cells_tick_b", ch.changed_cells,
                 bench_cfg.expected.changed_cells_tick_b);
   CheckExpected("total_cells", ch.total_cells, bench_cfg.expected.total_cells);
+
+  // SAM-162: состояние COW-кольца на тике B — та же мутация, что выше, но
+  // глазами кольца (поколоночные куски 4 КБ): грязные ровно positions и
+  // healths. Спрашиваем до детерминизм-пересборки, пока head — тик B.
+  host::SnapshotRingStatsData ring{};
+  h.snapshot_stats(&ring);
+  const uint64_t ring_cow_dirty =
+      (ring.head_total_chunks - ring.head_shared_chunks) *
+      host::kSnapChunkBytes;
+  CheckExpected("ring_shared_chunks_tick_b", ring.head_shared_chunks,
+                bench_cfg.expected.ring_shared_chunks_tick_b);
+  CheckExpected("ring_total_chunks", ring.head_total_chunks,
+                bench_cfg.expected.ring_total_chunks);
+  CheckExpected("ring_cow_dirty_bytes_tick_b", ring_cow_dirty,
+                bench_cfg.expected.ring_cow_dirty_bytes_tick_b);
+  CheckExpected("ring_head_bytes", ring.head_version_bytes,
+                bench_cfg.expected.ring_head_bytes);
 
   // --- Детерминизм: та же сцена с тем же сидом — те же байты. ---
   // Чистая пересборка (MockReset сбрасывает хэндлы) обязана дать diff 0/0
@@ -685,6 +740,8 @@ int main(int argc, char **argv) {
               cost.bytes_grid, cost.bytes_total);
   std::printf("[snapshot] rebuild_us median=%.3f p99=%.3f reps=%d\n",
               st_rebuild.median_us, st_rebuild.p99_us, kReps);
+  std::printf("[snapshot] publish_us median=%.3f p99=%.3f reps=%d\n",
+              st_publish.median_us, st_publish.p99_us, kReps);
   std::printf("[snapshot] changed cells=%zu/%zu rows=%zu frac=%.6f\n",
               ch.changed_cells, ch.total_cells, ch.changed_rows,
               ch.changed_fraction());
@@ -705,6 +762,15 @@ int main(int argc, char **argv) {
   std::printf("[snapshot] copy_full_us=%.3f deterministic=%s sink=%llu\n",
               copy_full_us, deterministic ? "PASS" : "FAIL",
               (unsigned long long)sink);
+  // SAM-162: состояние COW-кольца на тике B (опрошено выше, пока head — B).
+  std::printf("[snapshot] ring chunk=%zu cap=%zu head_bytes=%llu "
+              "shared=%llu/%llu cow_dirty=%llu pinned=%llu\n",
+              host::kSnapChunkBytes, host::kSnapRingCap,
+              (unsigned long long)ring.head_version_bytes,
+              (unsigned long long)ring.head_shared_chunks,
+              (unsigned long long)ring.head_total_chunks,
+              (unsigned long long)ring_cow_dirty,
+              (unsigned long long)ring.pinned_epochs);
 
   // --- JSON с версией формата (вход шлюза В0-8). ---
   FILE *f = nullptr;
@@ -748,6 +814,19 @@ int main(int argc, char **argv) {
                ch.changed_cells, ch.total_cells, ch.changed_rows,
                ch.changed_fraction());
   std::fprintf(f, "  \"copy_full_us\": %.3f,\n", copy_full_us);
+  std::fprintf(f,
+               "  \"ring\": {\"chunk_bytes\": %zu, \"ring_cap\": %zu, "
+               "\"head_bytes\": %llu, \"shared_chunks_tick_b\": %llu, "
+               "\"total_chunks\": %llu, \"cow_dirty_bytes_tick_b\": %llu, "
+               "\"pinned_epochs\": %llu, \"publish_median_us\": %.3f, "
+               "\"publish_p99_us\": %.3f},\n",
+               host::kSnapChunkBytes, host::kSnapRingCap,
+               (unsigned long long)ring.head_version_bytes,
+               (unsigned long long)ring.head_shared_chunks,
+               (unsigned long long)ring.head_total_chunks,
+               (unsigned long long)ring_cow_dirty,
+               (unsigned long long)ring.pinned_epochs, st_publish.median_us,
+               st_publish.p99_us);
   std::fprintf(f, "  \"chunks\": [\n");
   for (size_t ci = 0; ci < 3; ++ci) {
     const auto &p = chunk_rows[ci].plan;

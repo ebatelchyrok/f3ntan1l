@@ -265,6 +265,7 @@ bench-snapshot *args="":
     $json = Get-Content bench/snapshot_current.json -Raw | ConvertFrom-Json
     if (-not $json.totals) { Write-Error "bench/snapshot_current.json без totals"; exit 1 }
     if (-not $json.chunks) { Write-Error "bench/snapshot_current.json без chunks"; exit 1 }
+    if (-not $json.ring) { Write-Error "bench/snapshot_current.json без ring (SAM-162)"; exit 1 }
     Write-Host "ok bench-snapshot: JSON valid" -ForegroundColor Green
     exit 0
 

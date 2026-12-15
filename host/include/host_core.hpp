@@ -677,6 +677,13 @@ void Ui_SeparatorText(std::string_view label);
 #define FENTANYL_HOST_API __declspec(dllimport)
 #endif
 
+namespace host {
+// Полные определения — в host/src/snapshot_ring.hpp (кольцо знает хост;
+// тесты и бенч включают тот же заголовок относительно).
+struct SnapshotRingStatsData;
+struct SnapshotRingStressStats;
+} // namespace host
+
 extern "C" {
 
 FENTANYL_HOST_API const dota::detail::CoreApiTable *FentanylGetApiTable();
@@ -846,5 +853,13 @@ FENTANYL_HOST_API void FentanylReplayStop();
 FENTANYL_HOST_API bool FentanylReplayIsRecording();
 FENTANYL_HOST_API uint32_t FentanylReplayTicksWritten();
 FENTANYL_HOST_API size_t FentanylReplayLastError(char *out, size_t cap);
+
+// --- SAM-162 [R-05 шаг 2]: COW-кольцо версий снимка. Host-only тестовые
+// экспорты, ABI плагинов (CoreApiTable) не меняется. ---
+FENTANYL_HOST_API void
+FentanylSnapshotRingStats(host::SnapshotRingStatsData *out);
+FENTANYL_HOST_API void FentanylSnapshotRingStress(
+    uint64_t seed, uint32_t writer_ticks, uint32_t reader_count,
+    host::SnapshotRingStressStats *out);
 
 } // extern "C"

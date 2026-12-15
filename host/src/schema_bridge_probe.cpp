@@ -1323,7 +1323,7 @@ void RecordCensusClassLocked(dota::Hash32 class_hash, dota::Handle h);
 
 // Rebuilds g_Runtime views cleanly from g_Mock (caller must hold g_Mock.mtx and
 // g_Runtime.mtx)
-void SyncRuntimeFromMockLocked() {
+void SyncRuntimeFromMockLocked(bool publish_ring) {
   g_Runtime.game_time = g_Mock.game_time;
   g_Runtime.dota_time = g_Mock.dota_time;
   g_Runtime.game_state = static_cast<dota::Enum::GameState>(g_Mock.game_state);
@@ -1530,6 +1530,9 @@ void SyncRuntimeFromMockLocked() {
 
   std::lock_guard<std::mutex> ilock(g_Ind.mtx);
   RebuildSoACacheLocked();
+  // SAM-162: версия кольца — только на границе тика (publish_ring).
+  if (publish_ring)
+    PublishSnapshotLocked();
 }
 
 // M3 projectile read-poll hardening (host serve side only; no ABI change).
