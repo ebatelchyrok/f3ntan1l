@@ -13982,10 +13982,15 @@ bool RunSuite41(const HostBindings &host,
       std::array<int, 16> items{};
       for (size_t i = 0; i < items.size(); ++i)
         items[i] = static_cast<int>(i);
-      int sum = 0;
+      // Сумма через atomic: ForEach идёт пулом параллельно (§R-01), plain
+      // `sum += x` — гонка (потерянные инкременты, см. SumCtx в Suite 57).
+      std::atomic<int> sum{0};
       fn::par::ForEach(std::span<int>(items.data(), items.size()),
-                       [&](int &x) noexcept { sum += x; }, fn::par::Grain{4});
-      CHECK(sum == 120);
+                       [&](int &x) noexcept {
+                         sum.fetch_add(x, std::memory_order_relaxed);
+                       },
+                       fn::par::Grain{4});
+      CHECK(sum.load(std::memory_order_relaxed) == 120);
     }
     std::array<int, 256> data{};
     for (size_t i = 0; i < data.size(); ++i)
