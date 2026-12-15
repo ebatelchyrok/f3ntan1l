@@ -126,6 +126,9 @@ def check_member(member: dict, where: str) -> None:
         for key in ("stacks", "aghanim"):
             if key in sc and not isinstance(sc[key], bool):
                 raise IrError("%s: scaling.%s must be a bool" % (where, key))
+    for key in ("stability", "doc", "game_ref", "since_patch"):
+        if key in member and not isinstance(member[key], str):
+            raise IrError("%s: member %r must be a string" % (where, key))
 
 
 def check_classes(doc: dict, where: object) -> None:
@@ -136,6 +139,11 @@ def check_classes(doc: dict, where: object) -> None:
     for cls in classes:
         if not isinstance(cls, dict):
             raise IrError("%s: class must be an object" % where)
+        if not isinstance(cls.get("name"), str) or not cls.get("name"):
+            raise IrError("%s: class name must be a non-empty string" % where)
+        if "module" in cls and not isinstance(cls["module"], str):
+            raise IrError("%s: %s module must be a string"
+                          % (where, cls.get("name")))
         fields = cls.get("fields", [])
         if not isinstance(fields, list):
             raise IrError("%s: %s fields must be a list"
@@ -147,13 +155,20 @@ def check_classes(doc: dict, where: object) -> None:
             check_member(f, "%s::%s" % (cls.get("name", "?"), f.get("name", "?")))
 
 
+def _class_key(module: str, name: str) -> tuple[str, str]:
+    return (module or "", name)
+
+
 def normalize_fenv(doc: dict, where: object) -> dict:
     """Raw dumper encoding -> canonical model (same gate, same checks).
 
     `meta.format_version: N` means semver `N.x.y`; a static probe dump
     (mode != live) carries no schema and is refused like in codegen-rs.
-    Flat `fields[]` rows regroup under their `class_name`; per-class
-    meta (module/parent/size) is reattached from `classes[]`.
+    Flat `fields[]` rows regroup under their `(module, class_name)` —
+    like the producer (`tools/codegen-rs/src/fenv_ir.rs` keys classes
+    by `(module, name)`), so `server` and `client` copies of one class
+    name never merge. Per-class meta (module/parent/size) is reattached
+    from `classes[]`; classes without fields survive with `fields: []`.
     """
     meta = doc.get("meta")
     if not isinstance(meta, dict):
@@ -170,17 +185,24 @@ def normalize_fenv(doc: dict, where: object) -> dict:
     raw_classes = doc.get("classes", [])
     if not isinstance(raw_classes, list):
         raise IrError("%s: classes must be a list" % where)
-    info: dict[str, dict] = {}
+    info: dict[tuple[str, str], dict] = {}
+    order: list[tuple[str, str]] = []
     for c in raw_classes:
         if not isinstance(c, dict):
             raise IrError("%s: class must be an object" % where)
-        if c.get("name"):
-            info[c["name"]] = c
+        if not isinstance(c.get("name"), str) or not c.get("name"):
+            raise IrError("%s: class name must be a non-empty string" % where)
+        if "module" in c and not isinstance(c["module"], str):
+            raise IrError("%s: %s module must be a string"
+                          % (where, c.get("name")))
+        key = _class_key(c.get("module", ""), c["name"])
+        info[key] = c
+        if key not in order:
+            order.append(key)
     raw_fields = doc.get("fields", [])
     if not isinstance(raw_fields, list):
         raise IrError("%s: fields must be a list" % where)
-    grouped: dict[str, list] = {}
-    order: list[str] = []
+    grouped: dict[tuple[str, str], list] = {}
     for f in raw_fields:
         if not isinstance(f, dict):
             raise IrError("%s: field must be an object" % where)
@@ -190,18 +212,23 @@ def normalize_fenv(doc: dict, where: object) -> dict:
         cn = f.get("class_name", "")
         if not isinstance(cn, str) or not cn:
             raise IrError("%s: field needs a class_name" % where)
+        if "module" in f and not isinstance(f["module"], str):
+            raise IrError("%s: field module must be a string" % where)
         row = {k: f[k] for k in REQUIRED_MEMBER_KEYS}
         for k in ENRICHMENT_KEYS:
             if k in f:
                 row[k] = f[k]
-        grouped.setdefault(cn, []).append(row)
-        if cn not in order:
-            order.append(cn)
+        fkey = _class_key(f.get("module", ""), cn)
+        grouped.setdefault(fkey, []).append(row)
+        if fkey not in order:
+            order.append(fkey)
     classes = []
-    for cn in order:
-        c = dict(info.get(cn, {}))
+    for mod, cn in order:
+        c = dict(info.get((mod, cn), {}))
         c["name"] = cn
-        c["fields"] = grouped[cn]
+        if mod and not c.get("module"):
+            c["module"] = mod
+        c["fields"] = grouped.get((mod, cn), [])
         classes.append({k: c[k] for k in c
                         if k in ("name", "module", "parent", "size", "fields")})
     return {"ir_version": "%d.0.0" % SUPPORTED_MAJOR, "classes": classes}
@@ -239,25 +266,41 @@ def load_ir(path: str | Path) -> dict:
                   "or meta.format_version" % (path, doc.get("ir_version", "")))
 
 
-def index_members(doc: dict) -> dict[tuple[str, str], dict]:
-    """(class, field) -> member dict."""
-    out: dict[tuple[str, str], dict] = {}
+def index_members(doc: dict) -> dict[tuple[str, str, str], dict]:
+    """(module, class, field) -> member dict (modules never merge)."""
+    out: dict[tuple[str, str, str], dict] = {}
     for cls in doc.get("classes", []):
+        mod = cls.get("module", "") or ""
         for f in cls.get("fields", []):
-            out[(cls.get("name", ""), f.get("name", ""))] = f
+            out[(mod, cls.get("name", ""), f.get("name", ""))] = f
     return out
+
+
+def display_class(module: str, name: str) -> str:
+    """Report key for one class: `module::Name`, bare `Name` when unmoduled."""
+    return "%s::%s" % (module, name) if module else name
 
 
 def load_overrides(overrides_dir: str | Path) -> list[dict]:
     """Read *.json override files (each {"overrides": [...]})."""
-    files = sorted(Path(overrides_dir).glob("*.json"))
+    try:
+        files = sorted(Path(overrides_dir).glob("*.json"))
+    except OSError as e:
+        raise IrError("cannot list overrides dir %s: %s" % (overrides_dir, e))
     entries: list[dict] = []
     for fp in files:
         try:
             doc = json.loads(fp.read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             raise IrError("cannot load override %s: %s" % (fp, e))
-        for e in doc.get("overrides", []):
+        if not isinstance(doc, dict):
+            raise IrError("override %s: top level must be an object" % fp)
+        overrides = doc.get("overrides", [])
+        if not isinstance(overrides, list):
+            raise IrError("override %s: overrides must be a list" % fp)
+        for e in overrides:
+            if not isinstance(e, dict):
+                raise IrError("override %s: entry must be an object" % fp)
             e = dict(e)
             e["_file"] = fp.name
             entries.append(e)
@@ -267,11 +310,14 @@ def load_overrides(overrides_dir: str | Path) -> list[dict]:
 def check_override(e: dict) -> None:
     where = "%s %s::%s" % (e.get("_file", "?"), e.get("class", "?"),
                            e.get("field", "?"))
-    for key in ("class", "field", "patch", "reason", "review_by"):
-        if not e.get(key):
+    for key in ("class", "field", "reason", "review_by"):
+        if not isinstance(e.get(key), str) or not e.get(key):
             raise IrError("%s: override needs %r" % (where, key))
-    if not isinstance(e["patch"], dict):
-        raise IrError("%s: patch must be an object" % where)
+    if not isinstance(e.get("patch"), dict) or not e["patch"]:
+        raise IrError("%s: patch must be a non-empty object" % where)
+    if "module" in e and (not isinstance(e["module"], str)
+                          or not e["module"]):
+        raise IrError("%s: module must be a non-empty string" % where)
     for key in e["patch"]:
         if key not in ENRICHMENT_KEYS:
             raise IrError("%s: patch key %r is not an enrichment field"
@@ -288,25 +334,32 @@ def check_override(e: dict) -> None:
 
 
 def apply_overrides(doc: dict, entries: list[dict]) -> tuple[dict, dict]:
-    """Patch members in place; report {applied, unused} (stale = warning)."""
+    """Patch members in place; report {applied, unused} (stale = warning).
+
+    An entry without `module` matches every module copy of its class;
+    with `module` it matches only that copy.
+    """
     members = index_members(doc)
     applied, unused = [], []
     for e in entries:
         check_override(e)
-        key = (e["class"], e["field"])
-        if key not in members:
+        targets = [m for (mod, cls, fld), m in members.items()
+                   if cls == e["class"] and fld == e["field"]
+                   and ("module" not in e or mod == e["module"])]
+        if not targets:
             unused.append({"class": e["class"], "field": e["field"],
                            "reason": e["reason"], "file": e["_file"]})
             continue
-        if all(members[key].get(k) == v for k, v in e["patch"].items()):
+        if all(m.get(k) == v for m in targets for k, v in e["patch"].items()):
             # D-26 stale: enrichment already yields the same result, so
             # the manual fix is obsolete even though the field exists.
             unused.append({"class": e["class"], "field": e["field"],
                            "reason": "stale: " + e["reason"],
                            "file": e["_file"]})
             continue
-        members[key].update(e["patch"])
-        members[key]["source"] = "manual"
+        for m in targets:
+            m.update(e["patch"])
+            m["source"] = "manual"
         applied.append({"class": e["class"], "field": e["field"],
                         "keys": sorted(e["patch"]), "file": e["_file"]})
     return doc, {"applied": applied, "unused": unused}
@@ -318,33 +371,47 @@ def find(doc: dict, substr: str) -> list[str]:
     hits = set()
     for cls in doc.get("classes", []):
         cname = cls.get("name", "")
-        if needle in cname.lower():
+        if isinstance(cname, str) and needle in cname.lower():
             hits.add(cname)
         for f in cls.get("fields", []):
-            if needle in f.get("name", "").lower():
-                hits.add("%s::%s" % (cname, f.get("name", "")))
+            fname = f.get("name", "")
+            if (isinstance(cname, str) and isinstance(fname, str)
+                    and needle in fname.lower()):
+                hits.add("%s::%s" % (cname, fname))
     return sorted(hits)
 
 
 def diff_docs(old: dict, new: dict) -> dict:
-    """Member diff: added / removed / changed type / changed unit / other."""
+    """Member diff: added / removed / changed type / changed unit / other.
+
+    Classes are keyed by `(module, name)` — like the producer — and
+    reported under `module::Name` (bare `Name` when unmoduled), so a
+    server-only change is never swallowed by the client copy.
+    """
     report: dict = {"classes": {}}
-    old_c = {c.get("name", ""): c for c in old.get("classes", [])}
-    new_c = {c.get("name", ""): c for c in new.get("classes", [])}
-    for cname in sorted(set(old_c) | set(new_c)):
-        if cname not in old_c:
-            fs = [f.get("name", "") for f in new_c[cname].get("fields", [])]
-            report["classes"][cname] = {"status": "added", "added": sorted(fs),
-                                        "removed": [], "type": [],
-                                        "unit": [], "other": []}
-        elif cname not in new_c:
-            fs = [f.get("name", "") for f in old_c[cname].get("fields", [])]
-            report["classes"][cname] = {"status": "removed", "added": [],
-                                        "removed": sorted(fs), "type": [],
-                                        "unit": [], "other": []}
+    old_c = {_class_key(c.get("module", ""), c.get("name", "")): c
+             for c in old.get("classes", [])}
+    new_c = {_class_key(c.get("module", ""), c.get("name", "")): c
+             for c in new.get("classes", [])}
+    for (mod, cname) in sorted(set(old_c) | set(new_c)):
+        disp = display_class(mod, cname)
+        if (mod, cname) not in old_c:
+            fs = [f.get("name", "")
+                  for f in new_c[(mod, cname)].get("fields", [])]
+            report["classes"][disp] = {"status": "added", "added": sorted(fs),
+                                       "removed": [], "type": [],
+                                       "unit": [], "other": []}
+        elif (mod, cname) not in new_c:
+            fs = [f.get("name", "")
+                  for f in old_c[(mod, cname)].get("fields", [])]
+            report["classes"][disp] = {"status": "removed", "added": [],
+                                       "removed": sorted(fs), "type": [],
+                                       "unit": [], "other": []}
         else:
-            of = {f.get("name", ""): f for f in old_c[cname].get("fields", [])}
-            nf = {f.get("name", ""): f for f in new_c[cname].get("fields", [])}
+            of = {f.get("name", ""): f
+                  for f in old_c[(mod, cname)].get("fields", [])}
+            nf = {f.get("name", ""): f
+                  for f in new_c[(mod, cname)].get("fields", [])}
             added = sorted(set(nf) - set(of))
             removed = sorted(set(of) - set(nf))
             tchanged, uchanged, other = [], [], []
@@ -361,10 +428,10 @@ def diff_docs(old: dict, new: dict) -> dict:
                 if rest:
                     other.append({"field": fname, "keys": sorted(rest)})
             if added or removed or tchanged or uchanged or other:
-                report["classes"][cname] = {"status": "present",
-                                            "added": added, "removed": removed,
-                                            "type": tchanged, "unit": uchanged,
-                                            "other": other}
+                report["classes"][disp] = {"status": "present",
+                                           "added": added, "removed": removed,
+                                           "type": tchanged, "unit": uchanged,
+                                           "other": other}
     return report
 
 
@@ -457,8 +524,9 @@ def self_test() -> int:
              "review_by": "7.39"}]}), encoding="utf-8")
         doc, rep = apply_overrides(load_ir(d / "a.json"),
                                    load_overrides(ovd))
-        check(index_members(doc)[("C_DOTA_Unit", "m_iHealth")]["unit"] == "Mana"
-              and index_members(doc)[("C_DOTA_Unit", "m_iHealth")]["source"] == "manual",
+        health = ("server", "C_DOTA_Unit", "m_iHealth")
+        check(index_members(doc)[health]["unit"] == "Mana"
+              and index_members(doc)[health]["source"] == "manual",
               "override patch applies")
         check(len(rep["unused"]) == 1
               and rep["unused"][0]["field"] == "m_flMissing",
@@ -479,7 +547,7 @@ def self_test() -> int:
         # Golden member diff.
         got = render_diff("a.json", "b.json",
                           diff_docs(load_ir(d / "a.json"), load_ir(d / "b.json")))
-        want = ("# IR diff: a.json -> b.json\n\n## C_DOTA_Unit\n"
+        want = ("# IR diff: a.json -> b.json\n\n## server::C_DOTA_Unit\n"
                 "+ m_flSpeed\n- m_flGone\n"
                 "~ m_iHealth: unit Health -> Mana\n\n")
         check(got == want, "golden --diff on two mini IRs")
@@ -505,7 +573,8 @@ def self_test() -> int:
         try:
             fdoc = load_ir(d / "fenv.json")
             fenv_ok = (fdoc["ir_version"] == "1.0.0"
-                       and index_members(fdoc)[("C_DOTA_Unit", "m_iHealth")]["offset"] == 8
+                       and index_members(fdoc)[("server", "C_DOTA_Unit",
+                                                "m_iHealth")]["offset"] == 8
                        and fdoc["classes"][0]["module"] == "server"
                        and find(fdoc, "mana") == ["C_DOTA_Unit::m_flMana"])
         except IrError:
@@ -529,6 +598,38 @@ def self_test() -> int:
             except IrError:
                 refused = True
             check(refused, "raw fenv with %s is refused" % tag)
+
+        # One class name in two modules never merges (producer keys by
+        # (module, name)): a server-only offset change must diff.
+        def duo(offset: int) -> dict:
+            return {"meta": {"format_version": 1, "mode": "live"},
+                    "classes": [{"module": "server", "name": "C", "size": 8},
+                                {"module": "client", "name": "C", "size": 8}],
+                    "fields": [
+                        {"module": "server", "class_name": "C", "name": "f",
+                         "type": "t", "offset": offset, "size": 4},
+                        {"module": "client", "class_name": "C", "name": "f",
+                         "type": "t", "offset": 0, "size": 4}]}
+        (d / "duo-old.json").write_text(json.dumps(duo(0)), encoding="utf-8")
+        (d / "duo-new.json").write_text(json.dumps(duo(4)), encoding="utf-8")
+        duo_old, duo_new = load_ir(d / "duo-old.json"), load_ir(d / "duo-new.json")
+        duo_diff = diff_docs(duo_old, duo_new)
+        check(len(duo_old["classes"]) == 2
+              and set(duo_diff["classes"]) == {"server::C"}
+              and duo_diff["classes"]["server::C"]["other"] == [
+                  {"field": "f", "keys": ["offset"]}],
+              "server-only change survives a same-named client class")
+        check(index_members(duo_new)[("client", "C", "f")]["offset"] == 0,
+              "client copy keeps its own offset")
+
+        # A fieldless class in the member IR survives normalization.
+        (d / "bare.json").write_text(json.dumps(
+            {"meta": {"format_version": 1, "mode": "live"},
+             "classes": [{"module": "server", "name": "C_Empty", "size": 0}],
+             "fields": []}), encoding="utf-8")
+        check(load_ir(d / "bare.json")["classes"] == [
+            {"module": "server", "name": "C_Empty", "size": 0, "fields": []}],
+            "fieldless class survives normalize")
 
         # A {tables, ...} gameIR/api-model document is a different
         # artifact: clean IrError pointing at ir_diff, no traceback.
@@ -560,7 +661,13 @@ def self_test() -> int:
                 ("conf", {"ir_version": "1.0.0",
                           "classes": [{"name": "C", "fields": [
                               {"name": "f", "type": "t", "offset": 0,
-                               "size": 4, "confidence": 1.5}]}]})):
+                               "size": 4, "confidence": 1.5}]}]}),
+                ("cls-int", {"ir_version": "1.0.0",
+                             "classes": [{"name": 7, "fields": []}]}),
+                ("doc-int", {"ir_version": "1.0.0",
+                             "classes": [{"name": "C", "fields": [
+                                 {"name": "f", "type": "t", "offset": 0,
+                                  "size": 4, "doc": 123}]}]})):
             (d / ("bad-%s.json" % tag)).write_text(json.dumps(bad),
                                                    encoding="utf-8")
             try:
@@ -579,7 +686,8 @@ def self_test() -> int:
         for tag, patch in (
                 ("unit", {"unit": "Banana"}),
                 ("range", {"range": {"min": 0}}),
-                ("conf", {"confidence": 2})):
+                ("conf", {"confidence": 2}),
+                ("doc", {"doc": 123})):
             (ovd2 / ("%s.json" % tag)).write_text(json.dumps({"overrides": [
                 {"class": "C_DOTA_Unit", "field": "m_iHealth", "patch": patch,
                  "reason": "typo", "review_by": "7.39"}]}), encoding="utf-8")
@@ -603,6 +711,24 @@ def self_test() -> int:
               and rep2["unused"][0]["field"] == "m_iHealth",
               "already-equal patch is unused (stale)")
 
+        # Override files with the wrong shape fail closed with IrError.
+        ovd3 = d / "ov3"
+        ovd3.mkdir()
+        for tag, bad in (
+                ("doc-list", [{"overrides": []}]),
+                ("overrides-str", {"overrides": "fix everything"}),
+                ("entry-str", {"overrides": ["C::f"]})):
+            (ovd3 / "bad.json").write_text(json.dumps(bad), encoding="utf-8")
+            try:
+                load_overrides(ovd3)
+                shape_refused = False
+            except IrError:
+                shape_refused = True
+            except Exception:
+                shape_refused = False
+            check(shape_refused, "bad override %s is an IrError" % tag)
+            (ovd3 / "bad.json").unlink()
+
     # JSON Schema parity: both schema files speak the same vocabulary
     # as this reader (Python <-> CUE <-> JSON Schema, no duplicates).
     try:
@@ -619,6 +745,9 @@ def self_test() -> int:
     if memberdef is not None:
         check(set(memberdef["required"]) == set(REQUIRED_MEMBER_KEYS),
               "ir.schema.json member requires base keys")
+        check(set(memberdef["properties"])
+              == set(REQUIRED_MEMBER_KEYS) | set(ENRICHMENT_KEYS),
+              "ir.schema.json member keys are exactly the vocabulary")
         check(set(memberdef["properties"]["unit"]["enum"]) == set(IR_UNITS),
               "ir.schema.json unit matches IR_UNITS")
         check(set(memberdef["properties"]["thread_level"]["enum"])
@@ -629,6 +758,9 @@ def self_test() -> int:
         check(set(memberdef["properties"]["range"]["required"])
               == {"min", "max"},
               "ir.schema.json range needs min+max")
+        check(all(memberdef["properties"][k] == {"type": "string"}
+                  for k in ("stability", "doc", "game_ref", "since_patch")),
+              "ir.schema.json string fields are plain strings")
     if ovitem is not None and patchdef is not None:
         check(set(ovitem["required"])
               == {"class", "field", "patch", "reason", "review_by"},
@@ -645,12 +777,21 @@ def self_test() -> int:
               "overrides schema range needs min+max")
         check(set(patchdef["scaling"]["properties"]) == {"stacks", "aghanim"},
               "overrides schema scaling matches the member shape")
+        check(all(patchdef[k] == {"type": "string"}
+                  for k in ("stability", "doc", "game_ref", "since_patch")),
+              "overrides schema string fields are plain strings")
     cue = (REPO / "tools/codegen-cue/schema.cue").read_text(encoding="utf-8")
+
+    def cue_keys(block: str, tabs: int) -> set[str]:
+        # CUE is tab-indented: exactly N tabs means a key of that level,
+        # so nested min/max/stacks/aghanim never leak into member sets.
+        return set(re.findall(r"^" + "\t" * tabs + r"([A-Za-z_]+)\??:",
+                              block, re.M))
+
     m = re.search(r"#IrMember: \{(.*?)\n\}", cue, re.S)
-    cue_fields = set(re.findall(r"^\s*([A-Za-z_]+)\??:", m.group(1), re.M)) \
-        if m else set()
-    check(set(REQUIRED_MEMBER_KEYS) | set(ENRICHMENT_KEYS) <= cue_fields,
-          "CUE #IrMember covers every JSON member key")
+    cue_fields = cue_keys(m.group(1), 1) if m else set()
+    check(cue_fields == set(REQUIRED_MEMBER_KEYS) | set(ENRICHMENT_KEYS),
+          "CUE #IrMember keys are exactly the vocabulary")
     mu = re.search(r"#IrUnit: (.*?)\n", cue)
     cue_units = set(re.findall(r'"([^"]+)"', mu.group(1))) if mu else set()
     check(set(IR_UNITS) == cue_units, "CUE #IrUnit matches IR_UNITS")
@@ -659,10 +800,31 @@ def self_test() -> int:
     check(set(IR_THREAD_LEVELS) == cue_levels,
           "CUE #IrThreadLevel matches IR_THREAD_LEVELS")
     mo = re.search(r"#IrOverride: \{(.*?)\n\}", cue, re.S)
-    ms = re.search(r"source\?:\s*(.*?)\n", mo.group(1)) if mo else None
+    cue_top = cue_keys(mo.group(1), 1) if mo else set()
+    check(cue_top == {"class", "field", "patch", "reason", "review_by"},
+          "CUE #IrOverride requires class/field/patch/reason/review_by")
+    mp = re.search(r"\tpatch: \{(.*?)\n\t\}", mo.group(1), re.S) if mo else None
+    cue_patch = cue_keys(mp.group(1), 2) if mp else set()
+    check(cue_patch == set(ENRICHMENT_KEYS),
+          "CUE #IrOverride patch keys are exactly the enrichment keys")
+    mp_text = mp.group(1) if mp else ""
+    check("unit?: #IrUnit" in mp_text,
+          "CUE #IrOverride patch unit matches IR_UNITS")
+    check("thread_level?: #IrThreadLevel" in mp_text,
+          "CUE #IrOverride patch thread_level matches IR_THREAD_LEVELS")
+    ms = re.search(r"source\?:\s*(.*?)\n", mp_text)
     cue_ovr_src = set(re.findall(r'"([^"]+)"', ms.group(1))) if ms else set()
     check(cue_ovr_src == set(IR_SOURCES),
           "CUE #IrOverride patch source matches IR_SOURCES")
+    mr = re.search(r"range\?: \{(.*?)\}", mp_text, re.S)
+    cue_range = set(re.findall(r"([A-Za-z_]+):", mr.group(1))) if mr else set()
+    check(cue_range == {"min", "max"},
+          "CUE #IrOverride patch range needs min+max")
+    mg = re.search(r"scaling\?: \{(.*?)\}", mp_text, re.S)
+    cue_scaling = set(re.findall(r"([A-Za-z_]+)\??:", mg.group(1))) \
+        if mg else set()
+    check(cue_scaling == {"stacks", "aghanim"},
+          "CUE #IrOverride patch scaling matches the member shape")
 
     if failures:
         print("ir self-test FAIL")
@@ -702,11 +864,6 @@ def main(argv: list[str] | None = None) -> int:
                     json.dumps(doc, ensure_ascii=False, sort_keys=True,
                                indent=2) + "\n", encoding="utf-8")
                 print("ir: wrote %s" % args.out)
-            elif args.report:
-                Path(args.report).write_text(
-                    json.dumps(doc, ensure_ascii=False, sort_keys=True,
-                               indent=2) + "\n", encoding="utf-8")
-                print("ir: wrote %s" % args.report)
             else:
                 print(json.dumps(doc, ensure_ascii=False, sort_keys=True,
                                  indent=2))
