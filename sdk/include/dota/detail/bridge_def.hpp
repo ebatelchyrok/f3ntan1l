@@ -2,6 +2,7 @@
 
 #include "dota/inspector_abi.hpp"
 #include "dota/jobs_abi.hpp"
+#include "dota/mem_abi.hpp"
 #include "dota/player_resource_abi.hpp"
 #include "dota/unsafe_abi.hpp"
 
@@ -38,7 +39,10 @@ enum class GlobalKind : std::uint8_t;
 // plugins (.dll / .obj COFF).
 
 #define DOTA_SDK_API_TABLE(X)                                                  \
-  /* [Group:Memory] Memory (COFF isolated heap + safe copy) */                                \
+  /* [Group:Memory] Memory (COFF isolated heap + safe copy). Base verbs only:  \
+   * every later Memory verb lives in the trailing Memory appendix section   \
+   * at the end of the table (append-only: mid-table inserts would shift     \
+   * all subsequent indices for plugins built against the base). */           \
   X(void *, Mem_Alloc, (size_t size, size_t align))                            \
   X(void, Mem_Free, (void *ptr))                                               \
   X(void *, Mem_Cpy,                                                           \
@@ -264,10 +268,10 @@ enum class GlobalKind : std::uint8_t;
      bool flag)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Menu_SetWidgetCallback,                                              \
     (uint64_t widget_id, void (*cb)(void *), void *ctx, bool force_call)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  // SAM-175: Hook_Subscribe is ungated (cap 0): every plugin's own ticks/draw
-  // arrive through it, so default loads must keep the verb. Middleware power
-  // (non-lifecycle topics) is denied at subscribe time by the
-  // host (needs kCapIntercept), and injection stays gated below.
+  /* SAM-175: Hook_Subscribe is ungated (cap 0): every plugin's own ticks/draw  \
+   * arrive through it, so default loads must keep the verb. Middleware power  \
+   * (non-lifecycle topics) is denied at subscribe time by the host (needs     \
+   * kCapIntercept), and injection stays gated below. */                        \
   X(uint64_t, Hook_Subscribe,                                                  \
     (dota::TopicId topic,                                                      \
      dota::Enum::Flow(*cb)(void *ctx, const void *payload, size_t size),       \
@@ -987,12 +991,40 @@ enum class GlobalKind : std::uint8_t;
   X(size_t, Unsafe_LedgerCount, ()) DOTA_VERB(Any, kCapRaw, Heavy) \
   X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out)) DOTA_VERB(Any, kCapRaw, Heavy) \
   /* Appendix [Group:Jobs] SAM-158 (R-01): счётчики исполнителя в профиль.    \
-   * Верб логически группы Jobs, физически ПОСЛЕДНИЙ в таблице: append-only   \
+   * Верб логически группы Jobs, физически в хвосте таблицы: append-only     \
    * ради legacy-плагинов той же мажоры без манифеста (DecideTableLoad ниже:  \
    * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
    * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
    * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
-  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))                         \
+  /* Appendix [Group:Memory] SAM-174 (B2-8): per-plugin heap with class       \
+   * accounting (Mem_AllocTagged), leak ledger with owning module             \
+   * (Mem_LeakCount/At), per-module split (Mem_ModuleClassStats), dev guard  \
+   * pages (Mem_AllocGuarded/At + FreeGuarded), tagged bump arenas            \
+   * (Arena_AllocTagged) and the per-tick handle->pointer cache counters     \
+   * (Entity_CacheStats/Arm). Physically last (append-only: table order is   \
+   * the ABI — Jobs_PoolStats above keeps its base index, so legacy plugins  \
+   * of the same major without a manifest keep working; group attribution    \
+   * follows the appendix tag, same rule as Jobs_PoolStats above). */        \
+  X(void *, Mem_AllocTagged,                                                   \
+    (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
+     uint32_t line))                                                           \
+  X(size_t, Mem_LeakCount, ())                                                 \
+  X(bool, Mem_LeakAt, (size_t index, dota::MemLeakInfo *out))                 \
+  X(bool, Mem_ClassStats,                                                      \
+    (uint8_t mem_class, size_t *out_bytes, size_t *out_count))                \
+  X(bool, Mem_ModuleClassStats,                                                \
+    (uint64_t module_id, uint8_t mem_class, size_t *out_bytes,               \
+     size_t *out_count))                                                       \
+  X(void *, Mem_AllocGuarded, (size_t size, size_t align))                    \
+  X(void, Mem_FreeGuarded, (void *ptr))                                        \
+  X(void *, Arena_AllocTagged,                                                \
+    (size_t bytes, size_t align, uint8_t mem_class))                          \
+  X(void, Entity_CacheStats,                                                   \
+    (uint64_t *out_hits, uint64_t *out_misses))                               \
+  X(void, Entity_CacheStatsArm, (bool enable))                                 \
+  X(void *, Mem_AllocGuardedAt, (size_t size, size_t align,                   \
+     uint32_t file_hash, uint32_t line))
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1025,7 +1057,7 @@ enum class GlobalKind : std::uint8_t;
 // attribution follows the tag, physical order stays append-only; the gate
 // counts appendix verbs toward the group.
 #define DOTA_ABI_GROUPS(G)                                                     \
-  G(Memory, 30, 0, 0)                                                          \
+  G(Memory, 30, 2, 0)                                                          \
   G(Engine, 30, 0, 0)                                                          \
   G(Schema, 30, 0, 0)                                                          \
   G(VData, 30, 0, 0)                                                           \

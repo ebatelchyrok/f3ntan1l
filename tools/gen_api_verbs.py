@@ -283,7 +283,9 @@ def self_test() -> int:
         print(f"FAIL self-test parse: {e}")
         return 1
     by_name = {r[0]: r for r in rows}
-    check(len(rows) == 573, "count", f"{len(rows)}")
+    # Merge SAM-174 + SAM-158: 572 (dev, SAM-164) + 10 хвостовых
+    # [Group:Memory] вербов SAM-174 + Jobs_PoolStats appendix SAM-158 = 584.
+    check(len(rows) == 584, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"
@@ -297,7 +299,11 @@ def self_test() -> int:
     r = by_name.get("Net_InterceptPacket", ("", "", "", "", ""))
     check(r[3] == "kCapNet", "intercept-meta", f"{r}")
     r = by_name.get("Hook_Subscribe", ("", "", "", "", ""))
-    check(r[3] == "kCapIntercept", "hook-meta", f"{r}")
+    # SAM-175: Hook_Subscribe is ungated (cap None) — every plugin's own
+    # ticks/draw arrive through it; middleware power is denied at subscribe
+    # time by topic (IsLifecycleTopic), injection stays gated on
+    # Hook_Publish/kCapIntercept. Suite SAM-175 asserts cap_of == 0.
+    check(r[3] == "None", "hook-meta", f"{r}")
     r = by_name.get("Engine_IsInGame", ("", "", "", "", ""))
     check(r[2] == "Unmarked" and r[3] == "None" and r[4] == "Normal",
           "defaults", f"{r}")

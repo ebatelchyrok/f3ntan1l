@@ -84,9 +84,12 @@ float Clock_GetRealTime() {
                             static_cast<double>(host::g_Ind.qpc_freq));
 }
 
-namespace {
+} // namespace host_impl
 
-size_t NormalizePowerOfTwoAlign(size_t align) noexcept {
+// SAM-174 round 1: single normalization rule shared by the quota heap, the
+// guard-page allocator and the tagged bump arena (at least pointer-sized,
+// rounded up to a power of two).
+size_t host::NormalizePowerOfTwoAlign(size_t align) noexcept {
   size_t a = align > 0 ? align : 16;
   if ((a & (a - 1)) != 0) {
     size_t p = 1;
@@ -97,12 +100,22 @@ size_t NormalizePowerOfTwoAlign(size_t align) noexcept {
   return a;
 }
 
-} // namespace
+namespace host_impl {
 
-void *Arena_Alloc(size_t bytes, size_t align) {
+namespace {
+
+// SAM-174 round 1: kArenaUntagged = legacy Arena_Alloc (no class ledger,
+// behavior unchanged); any valid class routes the committed delta to the
+// per-half class counters read via Mem_ClassStats.
+constexpr uint8_t kArenaUntagged = 0xFF;
+
+void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
   if (bytes == 0)
     return nullptr;
-  size_t a = NormalizePowerOfTwoAlign(align);
+  if (mem_class != kArenaUntagged &&
+      mem_class >= host::IndustrialState::kMemClassCount)
+    return nullptr;
+  size_t a = host::NormalizePowerOfTwoAlign(align);
   if (host::tl_InWorkerThread && host::tl_WorkerScratchPtr) {
     size_t cur = host::tl_WorkerOffset;
     size_t aligned = (cur + a - 1) & ~(a - 1);
@@ -112,6 +125,12 @@ void *Arena_Alloc(size_t bytes, size_t align) {
     }
     void *ptr = host::tl_WorkerScratchPtr + aligned;
     host::tl_WorkerOffset = aligned + bytes;
+    // SAM-174 round 1 (review): worker scratch is per-job transient storage,
+    // not live half bytes — it never joins arena_half_class_*. Counting it
+    // there double-counted every job item (tl_WorkerOffset = 0 resets carry
+    // no per-class split to decrement) and left dead bytes reported as live.
+    // Worker traffic stays unattributed (no env ledger), consistently in
+    // both the global and the per-module reads.
     return ptr;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
@@ -155,13 +174,23 @@ void *Arena_Alloc(size_t bytes, size_t align) {
   if (env) {
     // Heap-free footprint record (fixed inline table, linear scan): the
     // tick path must not allocate. Table-full is pathological; roll the
-    // module charge back and keep the bytes global-only (still capped).
+    // module charge back. Untagged legacy traffic keeps the bytes
+    // global-only (still capped); a tagged class that cannot be recorded
+    // per-module fails instead, so the global and per-module class splits
+    // stay exact until the next flip (a sweep could never drain bytes no
+    // slot remembers).
     auto &uses = host::g_Ind.arena_half_env[ac];
     size_t &n = host::g_Ind.arena_half_env_n[ac];
     bool recorded = false;
     for (size_t i = 0; i < n; ++i) {
       if (uses[i].env == env) {
         uses[i].bytes += delta;
+        // SAM-174 round 3: per-module class split for bump bytes (Frame/Tick
+        // in Mem_ModuleClassStats); untagged legacy traffic has no class.
+        if (mem_class != kArenaUntagged) {
+          uses[i].class_bytes[mem_class] += delta;
+          uses[i].class_count[mem_class] += 1;
+        }
         recorded = true;
         break;
       }
@@ -169,18 +198,80 @@ void *Arena_Alloc(size_t bytes, size_t align) {
     if (!recorded && n < host::IndustrialState::kArenaEnvSlots) {
       uses[n].env = env;
       uses[n].bytes = delta;
+      for (size_t c = 0; c < host::IndustrialState::kMemClassCount; ++c) {
+        uses[n].class_bytes[c] = 0;
+        uses[n].class_count[c] = 0;
+      }
+      if (mem_class != kArenaUntagged) {
+        uses[n].class_bytes[mem_class] = delta;
+        uses[n].class_count[mem_class] = 1;
+      }
       ++n;
       recorded = true;
     }
-    if (!recorded)
+    if (!recorded) {
       env->quota_used.fetch_sub(delta, std::memory_order_relaxed);
+      if (mem_class != kArenaUntagged)
+        return nullptr;
+    }
   }
   host::g_Ind.quota_used_bytes += delta;
   if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)
     host::g_Ind.quota_peak_bytes = host::g_Ind.quota_used_bytes;
+  if (mem_class != kArenaUntagged) {
+    host::g_Ind.arena_half_class_bytes[ac][mem_class] += delta;
+    host::g_Ind.arena_half_class_count[ac][mem_class] += 1;
+    // SAM-174 review round 1: append to the LIFO tag log, so
+    // Arena_RestoreWatermark can roll the freed tail out of the class
+    // ledgers (global half + owner slot) exactly. Adjacent entries merge
+    // only when contiguous (same owner, class, no gap): an untagged alloc
+    // in between breaks the range, keeping every entry one class.
+    auto &taglog = host::g_Ind.arena_half_taglog[ac];
+    size_t &tag_n = host::g_Ind.arena_half_taglog_n[ac];
+    constexpr size_t kTagCap = host::IndustrialState::kArenaTagLogCap;
+    const size_t new_end = aligned + bytes;
+    bool merged = false;
+    if (tag_n > 0) {
+      auto &top = taglog[tag_n - 1];
+      if (top.env == env && top.mem_class == mem_class &&
+          top.end_off == cur) {
+        top.bytes += delta;
+        top.end_off = new_end;
+        top.count += 1;
+        merged = true;
+      }
+    }
+    if (!merged) {
+      if (tag_n >= kTagCap) {
+        // Overflow: drop the oldest entry. A restore reaching past the
+        // dropped prefix under-debits (today's safe over-count), never
+        // fabricates attribution.
+        for (size_t i = 1; i < kTagCap; ++i)
+          taglog[i - 1] = taglog[i];
+        tag_n = kTagCap - 1;
+      }
+      taglog[tag_n] = {env, new_end, mem_class, delta, 1};
+      ++tag_n;
+    }
+  }
   void *ptr = base + aligned;
   host::g_Ind.arena_half_offset[ac] = aligned + bytes;
   return ptr;
+}
+
+} // namespace
+
+void *Arena_Alloc(size_t bytes, size_t align) {
+  return ArenaAllocImpl(bytes, align, kArenaUntagged);
+}
+
+void *Arena_AllocTagged(size_t bytes, size_t align, uint8_t mem_class) {
+  // SAM-174 round 1 (review): strict classes, symmetric with
+  // QuotaAllocTaggedForEnv/Mem_ClassStats — 0xFF included. The untagged
+  // legacy path is reachable only via Arena_Alloc, never via the verb.
+  if (mem_class >= host::IndustrialState::kMemClassCount)
+    return nullptr;
+  return ArenaAllocImpl(bytes, align, mem_class);
 }
 
 void Arena_Reset() {
@@ -200,6 +291,13 @@ void Arena_Reset() {
                                host::g_Ind.arena_half_env[ac][i].bytes);
   host::g_Ind.arena_half_env_n[ac] = 0;
   host::g_Ind.arena_half_offset[ac] = 0;
+  // SAM-174 round 1: the reset half carries no live bump bytes anymore.
+  for (size_t c = 0; c < host::IndustrialState::kMemClassCount; ++c) {
+    host::g_Ind.arena_half_class_bytes[ac][c] = 0;
+    host::g_Ind.arena_half_class_count[ac][c] = 0;
+  }
+  // SAM-174 review round 1: the tag log names the same dead bytes.
+  host::g_Ind.arena_half_taglog_n[ac] = 0;
 }
 
 size_t Arena_GetUsedBytes() {
@@ -286,6 +384,55 @@ void Arena_RestoreWatermark(size_t watermark) {
           --n;
         }
         break;
+      }
+    }
+    // SAM-174 review round 1: roll the freed tail out of the class ledgers
+    // (global half counters + the owners' per-module slots), exactly per
+    // the LIFO tag log. Untagged traffic never joined either ledger, so a
+    // pure-untagged window pops nothing here.
+    {
+      auto &taglog = host::g_Ind.arena_half_taglog[ac];
+      size_t &tag_n = host::g_Ind.arena_half_taglog_n[ac];
+      auto &uses = host::g_Ind.arena_half_env[ac];
+      const size_t n = host::g_Ind.arena_half_env_n[ac];
+      while (tag_n > 0) {
+        auto &top = taglog[tag_n - 1];
+        if (top.end_off <= raw_wm)
+          break;
+        const size_t start =
+            top.end_off >= top.bytes ? top.end_off - top.bytes : 0;
+        const bool full = start >= raw_wm;
+        const size_t debit = full ? top.bytes : top.end_off - raw_wm;
+        size_t &gb = host::g_Ind.arena_half_class_bytes[ac][top.mem_class];
+        gb = gb >= debit ? gb - debit : 0;
+        if (top.env != nullptr) {
+          for (size_t i = 0; i < n; ++i) {
+            if (uses[i].env == top.env) {
+              size_t &sb = uses[i].class_bytes[top.mem_class];
+              sb = sb >= debit ? sb - debit : 0;
+              break;
+            }
+          }
+        }
+        if (full) {
+          size_t &gc = host::g_Ind.arena_half_class_count[ac][top.mem_class];
+          gc = gc >= top.count ? gc - top.count : 0;
+          if (top.env != nullptr) {
+            for (size_t i = 0; i < n; ++i) {
+              if (uses[i].env == top.env) {
+                size_t &sc = uses[i].class_count[top.mem_class];
+                sc = sc >= top.count ? sc - top.count : 0;
+                break;
+              }
+            }
+          }
+          --tag_n;
+        } else {
+          // Restore into the middle of one entry (not a save point): debit
+          // only the freed suffix, keep the live prefix for later pops.
+          top.bytes -= debit;
+          top.end_off = raw_wm;
+        }
       }
     }
     host::g_Ind.arena_half_offset[ac] = raw_wm;
@@ -609,7 +756,7 @@ void *HotState_GetOrCreate(dota::Hash64 key_hash, size_t size, size_t align,
   if (size == 0)
     return nullptr;
 
-  size_t eff_align = NormalizePowerOfTwoAlign(align);
+  size_t eff_align = host::NormalizePowerOfTwoAlign(align);
   size_t alloc_align = (std::max)(eff_align, sizeof(void *));
 
   std::lock_guard<std::mutex> lock(host::g_HotStateMtx);

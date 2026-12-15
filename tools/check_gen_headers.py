@@ -77,7 +77,25 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # gate). Merged tree re-measures exactly 10573190 at 76 files (SAM-171
 # clock/estimate/units add nothing to this closure; re-measured
 # 2026-12-15 on the SAM-175/dev merge).
-CLOSURE_BYTES_PIN = 10573190
+# Dev-side SAM-174 (B2-8) growth on top of the 10571119 base, measured as
+# union 10578555 at 78 files (no header removed): bridge_def.hpp grows by
+# the 10 trailing [Group:Memory] verbs, abi_autogen.hpp by version/pin
+# history, plus 2 new headers entering the closure via bridge_def.hpp
+# (dota/mem_abi.hpp + fn/mem_class_id.hpp), plus dev-side
+# pool_stats/JobsPoolStats verbs.
+# 10578555 -> 10581197 -> 10581349: SAM-174 review fix 2 (+152 B at
+# 78 files): dev guard-page routing in fn/mem_class.hpp (BasicHeap<Plugin>)
+# + Coroutine-frame comment in fn/mem.hpp.
+# Merge SAM-175 + SAM-174 (attempt 2): union of both sides, re-pinned to
+# fact 10581349 -> 10583884 (+2535 B at 78 files: SAM-175 DOTA_VERB caps
+# annotations on the shared bridge_def rows + 0x001E0004 bump comment +
+# coff_caps kCapBenign alias; SAM-174 headers already in the closure).
+# Semantic fix on the merged tree: the SAM-175 Hook_Subscribe `//` note sat
+# inside DOTA_SDK_API_TABLE and cut the macro (a `//` line carries no `\`),
+# hiding Traits..Unsafe + appendix from check_abi_groups (23 missing
+# sections) and truncating the compiled table; reworded as a `\`-continued
+# `/* */` note with identical meaning -> 10583924 (+40 B, still 78 files).
+CLOSURE_BYTES_PIN = 10583924
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

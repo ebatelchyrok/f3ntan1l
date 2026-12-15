@@ -868,6 +868,7 @@ vscript-coverage-check:
 # +166 vs pre-merge; margins ~180/~170 B, gate green);
 # review (+6388 to all: TryCallOnce/docs) re-pinned to fact; SAM-124
 # simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact; SAM-101 MSVC compat (+961 to all) re-pinned to fact);
+# SAM-174 mem_class.hpp (untiered fn:: allocators + Pool, +14588 to all) re-pinned to fact;
 # exec split into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
 # and co_await, auto-included by the full headers). T0 is the LEAN path:
@@ -884,6 +885,12 @@ vscript-coverage-check:
 # SAM-146 re-pin (CI fix 3): all 716139 -> 716461 (+322: requires-constrained
 # fn::Match in variant.hpp from CI fix 1, disambiguates hero-dispatch overload).
 # SAM-146 round 1: comment slimming on that hunk, actual 716325 (margin 136 B).
+# Merge SAM-174 + SAM-146: 716461 (dev) + 14588 (mem_class.hpp) = 731049,
+# measured 730913 on the merged tree (margin 136 B, gate green).
+# SAM-174 CI fix 3: dev-merge resolution added untiered mem_class_id.hpp
+# (+1263 B: MemClass vocabulary, R-19 table) and trimmed mem_class.hpp by
+# 93 B vs the +14588 assumption (14588 -> 14495); net +1034 over the pin,
+# all = 732083 re-pinned to fact (T0/T1 unchanged, T1 exactly at max).
 # SAM-158 + dev merge: re-pin all 717780/716461 -> 717966 to fact
 # (merged tree: +186 vs SAM-158 pin from dev parallel.hpp ForEachElemCtx/
 # ParallelForEx adaptive path; no new includes, tier/dota edges unchanged).
@@ -903,6 +910,15 @@ vscript-coverage-check:
 # (merged tree: SAM-175 fn/manifest.hpp + dev SAM-166 headers
 # units/opaque/refined/flags + SAM-158 parallel.hpp Grain path;
 # tier/dota edges unchanged, s0/s1 within pins).
+# Merge SAM-174 + SAM-166 (dev-merge 3): 743186 (dev) + 18540 (untiered
+# mem_class.hpp 17277 + mem_class_id.hpp 1263) = 761726, measured 761726
+# on the merged tree (exact, gate green; T0/T1 unchanged, T1 exactly at max).
+# Merge SAM-174 + SAM-158: 761726 (HEAD: +18540 untiered mem_class*) + 2558
+# (dev: parallel.hpp Grain path) = 764284 measured on the merged tree
+# (exact; T0/T1 unchanged, T1 exactly at max).
+# (both merge-base histories kept: the SAM-158/dev 745744 line above is
+# shared; the SAM-175 756373 line and the SAM-174 761726/764284 lines are
+# the two sides of this merge.)
 # SAM-171: t1 180054 -> 193589 (+13535: fn/estimate.hpp Estimate/Distribution),
 # all 743186 -> 770400 (+clock 13520 + estimate 13535 + units kDefaultTickHz 250);
 # re-pinned to fact.
@@ -914,14 +930,32 @@ vscript-coverage-check:
 # SAM-175/dev merge (attempt 3): re-pin all 756373/773375 -> 784004 to fact
 # (union: dev clock.hpp + estimate.hpp + units.hpp + SAM-175 manifest.hpp 10602
 # + fn.hpp include line 27; t1 193589 exact, s0 71452 within pin).
+# Merge SAM-174 + SAM-171/dev (attempt 3): all 773375 (dev) + 19966
+# (HEAD-side: mem_class.hpp 14996 + mem_class_id.hpp 1263 + slot_map +2542
+# + crt +389 + mem +776; units.hpp keeps dev 18414) = 793341 measured on the
+# merged tree (exact; T0 lean 72590 exact, T1 193589 -> 196131 = +2542
+# slot_map growth); re-pinned to fact.
+# SAM-174 round 2 (review fixes): all 793341 -> 794178 (+837: coroutine-frame
+# scratch-fallback removal in mem.hpp + dev guard-page routing for
+# BasicHeap<Plugin> in mem_class.hpp; T0 lean 72590 -> 72742, T1 unchanged);
+# re-pinned to fact.
+# SAM-174 review fix 1 (CI fix 1): all 794178 -> 794518 (+340: GuardedHeap
+# release fallback to the tagged heap in mem_class.hpp; T0/T1 unchanged,
+# the stray blank line in crt.hpp reverted so T0 stays at pin);
+# re-pinned to fact.
+# Merge SAM-175 + SAM-174 (attempt 2): all 794518 (dev) + 11066
+# (SAM-175 side: manifest.hpp 11039 + fn.hpp include line 27) = 805584
+# measured on the merged tree (exact; T0 lean 72742 -> 72769 = +27 fn.hpp
+# line, T1 193589 -> 196131 carried from dev = +2542 slot_map growth exact);
+# re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 72024
-    $t1max = 193589
-    $allmax = 784004
-    $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','manifest')
+    $t0max = 72769
+    $t1max = 196131
+    $allmax = 805584
+    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
@@ -929,7 +963,7 @@ fn-budget-check:
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
     foreach ($h in $t2) { $tier[$h] = 2 }
-    $tier['crt'] = -1; $tier['mem'] = -1
+    $tier['crt'] = -1; $tier['mem'] = -1; $tier['mem_class_id'] = -1
     $s0 = 0; $s1 = 0
     foreach ($h in $t0lean) { $s0 += (Get-Item "sdk/include/fn/$h.hpp").Length }
     $deps = @{}
