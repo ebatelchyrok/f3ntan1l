@@ -1822,6 +1822,13 @@ new-plugin name:
 # just docs-check
 docs-check:
     python tools/api_docs.py --check
+# SAM-164 (plan_v3 K-05): verb-descriptor snapshot gate (X rows +
+# [Group:] banners + DOTA_VERB annotations). Stdlib-only python,
+# seconds; self-test proves the gate is not blind.
+# just api-verbs-check
+api-verbs-check:
+    python tools/gen_api_verbs.py --self-test
+    python tools/gen_api_verbs.py --check
 # SAM-142/K13: patch-flow CHANGES. After a game update: export IR before/after,
 # then this writes docs/api/CHANGES-<build>.md (plugin-author language) plus
 # docs/api/renames-<build>.json (fix-api/K12 input). Build pin comes from
