@@ -1,0 +1,24 @@
+// SAM-172 fixture: valid ability block. Must pass the gate (no red links).
+"lion_voodoo"
+{
+    "AbilityBehavior" "DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"
+    "AbilityUnitTargetTeam" "DOTA_UNIT_TARGET_TEAM_ENEMY"
+    "AbilityUnitTargetType" "DOTA_UNIT_TARGET_HERO | DOTA_UNIT_TARGET_BASIC"
+    "AbilityManaCost" "100 110 120 130"
+    "AbilityCooldown" "24 20 16 12"
+    "AbilityCastRange" "575"
+    "AbilityCastPoint" "0"
+    "MaxLevel" "4"
+    "AbilityValues"
+    {
+        "duration"
+        {
+            "value" "2.0 2.4 2.8 3.2"
+        }
+        "radius"
+        {
+            "value" "0"
+            "special_bonus_unique_voodoo_1" "+250"
+        }
+    }
+}

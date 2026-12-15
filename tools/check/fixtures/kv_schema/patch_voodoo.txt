@@ -1,0 +1,21 @@
+// SAM-172 fixture: new-patch ability block with an unknown key and a
+// type change. The gate must report the unknown key as a new KV field
+// (warning) and fail with a red link on the type change (exit 1).
+"lion_voodoo"
+{
+    "AbilityBehavior" "DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"
+    "AbilityUnitTargetTeam" "DOTA_UNIT_TARGET_TEAM_ENEMY"
+    "AbilityManaCost" "100 110 120 130"
+    "AbilityCooldown" "soon"
+    "AbilityCastRange" "575"
+    "AbilityNewfangledHook" "1"
+    "MaxLevel" "4"
+    "AbilityValues"
+    {
+        "duration"
+        {
+            "value" "2.0 2.4 2.8 3.2"
+            "mystery_bonus" "5"
+        }
+    }
+}
