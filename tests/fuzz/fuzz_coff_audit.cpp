@@ -26,8 +26,9 @@ namespace {
 int (*g_audit)(const void *data, size_t size, char *err_buf,
                size_t err_cap) = nullptr;
 
-// host::CoffLoader::AuditCode (host/include/host_core.hpp): Ok..OverflowRelocs.
-constexpr int kAuditCodeMax = 10;
+// host::CoffLoader::AuditCode (host/include/host_core.hpp):
+// Ok..WritableExecutable (SAM-159 appended W+X as 11, never renumber).
+constexpr int kAuditCodeMax = 11;
 // shortcut: inputs past 1 MiB are truncated; real plugin objects are far
 // smaller, larger inputs only slow the loop. Raise for the scheduled run.
 constexpr size_t kMaxInput = 1u << 20;

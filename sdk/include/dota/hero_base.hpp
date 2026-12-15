@@ -6,11 +6,13 @@
 
 #include "dota/core_entities.hpp"
 #include "fn/enum_flags.hpp"
+#include "fn/variant.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 namespace dota {
 
@@ -180,3 +182,158 @@ static_assert(std::is_trivially_copyable_v<HeroOfProbe>);
 } // namespace detail
 
 } // namespace dota
+
+// fn::Match over a hero handle (SAM-146/К12b): the same SAM-92 Match used for
+// Option/Result/Variant, selected by HeroId. This overload adds no second
+// dispatch mechanism: it only maps the runtime name hash to the matching
+// handler argument type, holds that hero view in a SAM-92 Variant of the
+// handler argument types, and tail-calls the SAM-92 free fn::Match.
+// Every handler takes its hero type by value or reference (heroes::Lion,
+// ...); exactly one handler takes CHero as the fallback. No RTTI, no vtable.
+namespace fn {
+
+namespace detail_hero_match {
+
+// Decayed first parameter of a unary callable's operator(). The primary is
+// void so malformed handlers (generic `auto` params, nullary lambdas, plain
+// and pointer functions) stay well-formed here and hit [SAM146-E02] in Match
+// instead of a hard error.
+template <typename H> struct HeroArg { using type = void; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A) const> { using type = std::decay_t<A>; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A) const noexcept> { using type = std::decay_t<A>; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A)> { using type = std::decay_t<A>; };
+template <typename R, typename C, typename A>
+struct HeroArg<R (C::*)(A) noexcept> { using type = std::decay_t<A>; };
+
+// Unwraps a closure/functor into its unary operator()'s parameter type.
+// Generic (`auto`-param), nullary and overloaded call operators stay void
+// so malformed handlers hit the [SAM146-E02] hint in Match, not a hard
+// error here. Note the member-pointer traits above match R (C::*)(A),
+// not the closure itself, so the &operator() step is what makes lambdas
+// resolve to their hero type at all.
+template <typename H>
+concept HasPlainCallOp = requires { &std::decay_t<H>::operator(); };
+
+template <typename H, bool HasOp = HasPlainCallOp<H>> struct HeroArgOf {
+  using type = void;
+};
+template <typename H> struct HeroArgOf<H, true> {
+  using type = typename HeroArg<decltype(&std::decay_t<H>::operator())>::type;
+};
+
+template <typename H>
+using HeroArgT = typename HeroArgOf<H>::type;
+
+template <typename A>
+concept HeroOrFallback =
+    std::is_same_v<A, ::dota::CHero> || requires { A::kHeroId; };
+
+template <typename... Hs> constexpr size_t FallbackCount() {
+  return (0u + ... +
+          (std::is_same_v<HeroArgT<std::decay_t<Hs>>, ::dota::CHero> ? 1u
+                                                                    : 0u));
+}
+
+// HeroId per handler (HeroId{} for the CHero fallback and for anything
+// without kHeroId, so only well-formed typed branches take part in the
+// duplicate check and a non-hero argument reaches [SAM146-E03] in Match
+// instead of a hard error here).
+template <typename A> constexpr ::dota::HeroId HeroIdOf() {
+  if constexpr (std::is_same_v<A, ::dota::CHero> || std::is_void_v<A>)
+    return ::dota::HeroId{};
+  else if constexpr (requires { A::kHeroId; })
+    return A::kHeroId;
+  else
+    return ::dota::HeroId{};
+}
+
+template <typename... Hs> constexpr bool DistinctHeroIds() {
+  if constexpr (sizeof...(Hs) == 0)
+    return true;
+  else {
+    constexpr ::dota::HeroId kIds[] = {
+        HeroIdOf<HeroArgT<std::decay_t<Hs>>>()...};
+    for (size_t i = 0; i < sizeof...(Hs); ++i)
+      for (size_t j = i + 1; j < sizeof...(Hs); ++j)
+        if (kIds[i] != ::dota::HeroId{} && kIds[i] == kIds[j])
+          return false;
+    return true;
+  }
+}
+
+// Per-handler [SAM146-E02] check: a usable unary shape (non-generic) whose
+// hero argument the Variant call below can bind. Non-hero arguments pass
+// here and are reported by [SAM146-E03]; `&&` parameters and anything
+// without a plain operator() fail here instead of deep inside Variant.
+template <typename H> constexpr bool HeroHandlerOk() {
+  using Arg = HeroArgT<std::decay_t<H>>;
+  if constexpr (std::is_void_v<Arg>)
+    return false;
+  else if constexpr (!HeroOrFallback<Arg>)
+    return true;
+  else
+    return std::is_invocable_v<std::decay_t<H>&, Arg&>;
+}
+
+template <typename... Hs>
+concept HeroMatchValid =
+    (sizeof...(Hs) > 0) && (HeroHandlerOk<Hs>() && ...) &&
+    ((HeroOrFallback<HeroArgT<std::decay_t<Hs>>>) && ...) &&
+    (FallbackCount<Hs...>() == 1) && DistinctHeroIds<Hs...>();
+
+// Preselects the typed branch: the prebuilt CHero-fallback view is reassigned
+// to the handler type whose kHeroId matches. A fold, not a dispatch loop:
+// the actual handler invocation is the SAM-92 Variant::Match tail call below.
+template <typename V, typename Arg>
+inline void HeroTrySelect(V& v, ::dota::HeroId id, ::dota::CHero hero) {
+  if constexpr (!std::is_same_v<Arg, ::dota::CHero>) {
+    if (id == HeroIdOf<Arg>()) v = V::template Make<Arg>(Arg(hero.Id()));
+  }
+}
+
+} // namespace detail_hero_match
+
+// What: Runs the handler for the hero's dynamic type (heroes::Lion, ...),
+// or the single mandatory CHero fallback when no typed branch matches.
+// Low-level: the runtime name hash selects one handler argument type; the
+// hero view is held in a SAM-92 Variant and run by the SAM-92 fn::Match.
+// Cost: one verb per call; no allocation, no locks.
+// Thread: game thread, any tick phase that may read entities.
+template <typename... Hs>
+inline auto Match(const ::dota::CHero &hero, Hs &&...hs) {
+  static_assert((detail_hero_match::HeroHandlerOk<Hs>() && ...),
+                "[SAM146-E02] fn::Match(hero, ...) handlers must be "
+                "non-generic unary callables taking their hero by value or "
+                "reference, e.g. [](heroes::Lion l) {...}");
+  static_assert(
+      ((detail_hero_match::HeroOrFallback<
+           detail_hero_match::HeroArgT<std::decay_t<Hs>>>) && ...),
+      "[SAM146-E03] fn::Match(hero, ...) handler argument must be "
+      "a hero type with kHeroId (heroes::X) or the CHero fallback");
+  static_assert(detail_hero_match::FallbackCount<Hs...>() == 1,
+                "[SAM146-E01] fn::Match(hero, ...) needs exactly one "
+                "fallback handler taking CHero, e.g. [](CHero h) {...}");
+  static_assert(detail_hero_match::DistinctHeroIds<Hs...>(),
+                "[SAM146-E04] fn::Match(hero, ...) has two handlers for the "
+                "same hero type; keep one branch per hero");
+  if constexpr (sizeof...(Hs) == 0) {
+    return 0;  // Unreachable: [SAM146-E01] above needs one fallback.
+  } else if constexpr (!detail_hero_match::HeroMatchValid<Hs...>) {
+    return 0;  // Unreachable: one of the hints above fires first.
+  } else {
+    using HeroView =
+        fn::Variant<detail_hero_match::HeroArgT<std::decay_t<Hs>>...>;
+    HeroView view = HeroView::template Make<::dota::CHero>(hero);
+    const ::dota::HeroId id = static_cast<::dota::HeroId>(hero.NameHash());
+    (detail_hero_match::HeroTrySelect<
+         HeroView, detail_hero_match::HeroArgT<std::decay_t<Hs>>>(
+         view, id, hero),
+     ...);
+    return ::fn::Match(view, std::forward<Hs>(hs)...);
+  }
+}
+
+} // namespace fn

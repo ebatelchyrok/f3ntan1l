@@ -310,7 +310,7 @@ std::string_view InternString(std::string_view sv) {
 }
 
 std::mutex g_ServiceMtx;
-std::unordered_map<dota::Hash64, const void *> g_Services;
+std::unordered_map<dota::Hash64, ServiceEntry> g_Services;
 
 
 std::mutex g_MenuMtx;
