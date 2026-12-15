@@ -111,8 +111,9 @@ def sha256_file(p: Path) -> str:
 
 def dump_json(p: Path, obj) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(obj, ensure_ascii=False, sort_keys=True,
-                            indent=2) + "\n", encoding="utf-8")
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(obj, ensure_ascii=False, sort_keys=True,
+                           indent=2) + "\n")
 
 
 def read_json(p: Path):
@@ -137,16 +138,18 @@ def rel(p: Path, work: Path | None = None) -> str:
 
 
 def find_recorded(work: Path, relpath: str,
-                  digest: str | None = None) -> Path | None:
-    """Resolve a recorded host-independent path against tree/work/repo.
+                  digest: str | None = None,
+                  roots: tuple[Path, ...] | None = None) -> Path | None:
+    """Resolve a recorded host-independent path against explicit roots.
 
     Absolute entries are legacy misses (force one recompute, never honor
-    host paths). A candidate counts only with a matching digest, so a
-    same-named file under a wrong root can never fake a cache hit.
+    host paths). Callers pin the roots: work outputs resolve against
+    (work, REPO), tree files against (tree_root(),) — a same-named file
+    under a wrong root can never fake a cache hit.
     """
     if Path(relpath).is_absolute():
         return None
-    for root in (tree_root(), work, REPO):
+    for root in (tree_root(), work, REPO) if roots is None else roots:
         c = root / relpath
         if c.is_file() and (digest is None or sha256_file(c) == digest):
             return c
@@ -273,12 +276,13 @@ def vpk_dir() -> str:
 
 
 def dir_manifest(path: str) -> str:
-    """Cheap oracle fingerprint: sorted relpath:size (no full rehash)."""
+    """Oracle fingerprint: sorted relpath:sha256(content), no mtime."""
     d = Path(path)
     if not path or not d.is_dir():
         return "absent"
     try:
-        entries = sorted("%s:%d" % (p.relative_to(d).as_posix(), p.stat().st_size)
+        entries = sorted("%s:%s" % (p.relative_to(d).as_posix(),
+                                    sha256_file(p))
                          for p in d.rglob("*") if p.is_file())
     except OSError:
         return "error"
@@ -335,7 +339,8 @@ def stage_inputs(slug: str, work: Path) -> list[Path]:
         # live protobuf family, so it must not be a key file: it is
         # tracked via the seeds snapshot in emit.json instead (round 2).
         return [work / "07-api-model/api.json", pin,
-                tree / "sdk/include/dota/generated/schema_enums_server.gen.hpp"]
+                tree / "sdk/include/dota/generated/schema_enums_server.gen.hpp",
+                tree / "sdk/include/dota/generated/domain_ids.gen.hpp"]
     if slug == "verify":
         return [work / "07-api-model/api.json",
                 work / "08-emit/emit.json", pin,
@@ -390,8 +395,9 @@ def tree_state_digest(work: Path) -> str:
     if not entries:
         return "none"
     h = hashlib.sha256()
+    tree = tree_root()
     for relpath, _ in sorted(entries):
-        p = find_recorded(work, relpath)
+        p = find_recorded(work, relpath, roots=(tree,))
         h.update(relpath.encode())
         h.update(b"\x00missing" if p is None else sha256_file(p).encode())
     return h.hexdigest()[:16]
@@ -481,18 +487,24 @@ def is_cached(slug: str, work: Path) -> bool:
         return False
     saved = rec.get("outputs") or {}
     # Content check: an externally edited output invalidates the cache.
+    # Work outputs resolve against (work, REPO) only: a same-named tree
+    # file must never mask a missing/tampered workdir output.
     for relpath, digest in saved.items():
-        if find_recorded(work, relpath, digest) is None:
+        if find_recorded(work, relpath, digest, roots=(work, REPO)) is None:
             return False
-    if not all(find_recorded(work, o) is not None for o in saved):
+    if not all(find_recorded(work, o, roots=(work, REPO)) is not None
+               for o in saved):
         return False
     if slug in ("emit", "verify"):
         # Fail-closed: the tree must still hold what emit installed.
         # Emit's own outputs cannot join its key (feedback loop: the
         # live protobuf family rewrites its seed), so the tree state
-        # is pinned here instead; verify pins it in its key too.
+        # is pinned here instead; verify pins it in its key too. Tree
+        # entries resolve against the tree only: a repo copy must never
+        # mask a tree tamper when the tree is overridden.
+        tree = tree_root()
         for relpath, digest in manifest_tree_entries(work):
-            if find_recorded(work, relpath, digest) is None:
+            if find_recorded(work, relpath, digest, roots=(tree,)) is None:
                 return False
     return True
 
@@ -511,9 +523,12 @@ def mark_done(slug: str, work: Path, digest: str,
         dump_json(cache_path(work, slug),
                   {"version": STAGE_VERSIONS[slug], "input_hash": digest,
                    "outputs": output_hashes(slug, work)})
+    # A skipped stage wrote no files: listing them would make stage.json
+    # claim outputs that do not exist.
+    outs = [] if status == "skipped" else sorted(
+        rel(p, work) for p in stage_outputs(slug, work))
     rec = {"stage": slug, "version": STAGE_VERSIONS[slug],
-           "input_hash": digest, "status": status,
-           "outputs": sorted(rel(p, work) for p in stage_outputs(slug, work))}
+           "input_hash": digest, "status": status, "outputs": outs}
     if note:
         rec["note"] = note
     dump_json(work / (slug + ".stage.json"), rec)
@@ -658,7 +673,8 @@ def real_run(slug: str, work: Path) -> str:
     if slug == "plugins":
         raise Skip("plugin build+tests run in the CI Windows job (just verify)")
     if slug == "live-check":
-        raise Skip("needs a live match/demo (owner-check)")
+        raise Skip("needs a live match/demo for codegen-rs "
+                   "--emit ir-layout (owner-check)")
     raise Fail("unknown stage: %s" % slug)
 
 
@@ -776,7 +792,8 @@ def real_emit(work: Path) -> str:
     # (feedback loop); the snapshot pins them for the content check.
     seeds = {name: sha256_file(gen_tree / name)
              for name in ("schema_enums_server.gen.hpp",
-                          "protobuf_fields.gen.hpp")}
+                          "protobuf_fields.gen.hpp",
+                          "domain_ids.gen.hpp")}
     dump_json(work / "08-emit/emit.json",
               {"files": files, "seeds": seeds,
                "ir_hash": banner_ir_hash(),
@@ -793,6 +810,9 @@ def real_verify(work: Path) -> str:
         raise Fail("need built codegen-rs for codegen-report")
     api = read_json(work / "07-api-model/api.json")
     manifest = read_json(work / "08-emit/emit.json")
+    if not isinstance(manifest, dict) or not manifest.get("files"):
+        raise Fail("verify: empty emit manifest (nothing to compare; "
+                   "run emit first)")
     inp = work / "09-verify/inputs"
     inp.mkdir(parents=True, exist_ok=True)
     flags = {"special_keys": "--canonical",
@@ -883,6 +903,9 @@ def run_pipeline(work: Path, stop_after: str | None = None,
         rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
         if stop_after is not None and slug == stop_after:
             break
+    if not results:
+        raise Fail("empty stage selection (--only is before --from: "
+                   "no stages selected)")
     return results
 
 
@@ -1245,6 +1268,13 @@ def self_test() -> int:
             check([r["stage"] for r in ro2] == ["emit"]
                   and ro2[0]["status"] == "skipped",
                   "--only emit on empty workdir skips loudly")
+            try:
+                run_pipeline(t / "wempty", only="offline-dump",
+                             from_="emit")
+                empty_failed = False
+            except Fail:
+                empty_failed = True
+            check(empty_failed, "--only before --from is a loud error")
 
             # 6. reconcile holes: missing or mismatched hash is a Fail.
             for name, a, b in (
@@ -1283,6 +1313,21 @@ def self_test() -> int:
             rc = cmd_diff("%s..%s" % (t / "old.json", t / "new.json"), t / "wd")
             check(rc == 0 and (t / "wd/ir-diff.md").is_file(),
                   "--diff writes a report")
+
+            # 8a. verify on an empty emit manifest fails closed.
+            we = t / "we"
+            (we / "07-api-model").mkdir(parents=True)
+            (we / "08-emit").mkdir(parents=True)
+            dump_json(we / "07-api-model/api.json",
+                      read_json(w / "07-api-model/api.json"))
+            dump_json(we / "08-emit/emit.json", {"files": []})
+            try:
+                run_pipeline(we, only="verify")
+                verify_empty_ok = True
+            except Fail:
+                verify_empty_ok = False
+            check(not verify_empty_ok,
+                  "verify on an empty manifest fails")
 
             # 8b. with a dump oracle the live protobuf family regenerates its
             # seed file and the result is installed + manifested (like just

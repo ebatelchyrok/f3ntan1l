@@ -22,8 +22,12 @@ SAM-165. Реализация §D-01 из `plan_v3.md`. Askama-миграция 
 | 7 | `api-model` | Обогащённая модель + каноникалы | `07-api-model/api.json` (дерево API: 14 экспортов + `tables`/`kind_tables`/`special_keys` + `provenance`) | `cue export routing`, `manifests`, `canonicalConvars`, `canonicalConCommands`, `canonicalOrders`, `schemaViews`, `classTables`, `gcMessages`, `canonicalAbilities`, `canonicalHeroes`, `canonicalItems`, `canonicalBuffs`, `modifierStates`, `abilityModifiers` — входы ability-stems/report.rs и hermetic-эмиттеров |
 | 8 | `emit` | Дерево API | Заголовки в дереве (как `just gen`) + `08-emit/emit.json` (манифест `{files: [{path, sha256}], ir_hash, dota_build, skipped_live}`) | `codegen-rs` эмиттеры + `tools/codegen-gen.ps1` |
 | 9 | `verify` | Всё выше | `09-verify/verify.json`, `09-verify/codegen-report.md` | `codegen-report` со всеми флагами `Invoke-CodegenReport` (`--canonical*`, `--modifier-states`, `--ability-modifiers`, `--domain-ids`, баннер, `--vpk-dir`/`--wrapper-zip` при наличии) + сверка манифеста с деревом (fail-closed) |
-| 10 | `plugins` | Новые заголовки | `10-plugins/plugins.json` (отчёт CI) | `.github/workflows/ci.yml` (Windows-job `verify`) [owner-check] |
-| 11 | `live-check` | Матч/демка | `11-live-check/live.json` (50 полей: тип+диапазон) | `codegen-rs --emit ir-layout --strict` [owner-check] |
+| 10 | `plugins` | Новые заголовки | `10-plugins/plugins.json` (отчёт CI; только при `ok`) | `.github/workflows/ci.yml` (Windows-job `verify`) [owner-check] |
+| 11 | `live-check` | Матч/демка | `11-live-check/live.json` (50 полей: тип+диапазон; только при `ok`) | `codegen-rs --emit ir-layout --strict` [owner-check] |
+
+Файлы звеньев существуют только при `ok`/`cached`; пропущенное без
+оракулов звено пишет только `*.stage.json` со статусом `skipped`
+(в `stage.json` тогда `outputs: []`).
 
 Звенья 1–2 и 10–11 требуют Windows/игру и локально на Linux
 выполняются как `skipped` с причиной в `*.stage.json` — это НЕ «зелёный»:
@@ -41,13 +45,15 @@ exit-код прогона 2 (`INCOMPLETE`), при провале — 1, при
 - `emit.json`: `{files: [{path, sha256}], seeds: {name: sha256}, ir_hash,
   dota_build, skipped_live}` — пути относительно репозитория (при
   переопределённом дереве — относительно него), `seeds` — снепшот сидов
-  эмиттеров из дерева, `ir_hash` — sha256 CUE-слепка (тот же расчёт,
+  эмиттеров из дерева (`schema_enums_server`, `protobuf_fields`,
+  `domain_ids`), `ir_hash` — sha256 CUE-слепка (тот же расчёт,
   что `Get-CodegenIrHash`), `dota_build` — `EXPECTED_REVISION`,
   `skipped_live` — живые семейства без оракулов (`special-kinds`,
   `ability-specials`, `protobuf`).
 - Запись каждого звена `stage.json`: `{stage, version, input_hash,
   status, outputs[]}` — выходы звена относительно workdir, без `elapsed_s`
-  и абсолютных путей. Схема проверяется `--self-test`.
+  и абсолютных путей; при `skipped` звено файлов не пишет и `outputs: []`.
+  Схема проверяется `--self-test`.
 
 ## Кэш
 
@@ -55,13 +61,17 @@ exit-код прогона 2 (`INCOMPLETE`), при провале — 1, при
 отпечатки тулинга и оракулов)`. Дополнительно к файлам в ключ входят:
 sha256 CUE-слепка + `cue version` (звенья 5–9), фингерпринт `codegen-rs`
 (байты exe, иначе хэш `src/*.rs`; звенья 4, 8, 9), фингерпринт `fenv-schema`
-и манифест bin-каталога (имена+размеры; звенья 1–2 — живой процесс
-нехэшируем, манифест бинарей ловит смену патча), манифест VPK-каталога
-(звено 4), манифесты `FENTANYL_DUMP_DIR` + `FENTANYL_VPK_DIR` и хэш
+и манифест bin-каталога (имена+sha256 содержимого каждого файла; звенья
+1–2 — живой процесс нехэшируем, манифест бинарей ловит смену патча),
+манифест VPK-каталога (имена+sha256 содержимого; звено 4), манифесты
+содержимого `FENTANYL_DUMP_DIR` + `FENTANYL_VPK_DIR` и хэш
 `third_party/wrapper-master.zip` (звено 8; звено 9 — VPK и zip, дамп оно
-не читает). Версии звеньев — в `tools/codegen_pipeline.py`
-(`STAGE_VERSIONS`: `v2`, у `emit`/`verify` — `v3`; меняется при смене
-команды звена).
+не читает). Ключ `emit` включает `api.json` и сиды дерева
+`schema_enums_server.gen.hpp` + `domain_ids.gen.hpp` (читает `natvis`;
+`protobuf_fields.gen.hpp` живое семейство переписывает, поэтому в ключ
+не входит и отслеживается только через снепшот `seeds`). Версии звеньев —
+в `tools/codegen_pipeline.py` (`STAGE_VERSIONS`: `v2`, у `emit`/`verify` —
+`v3`; меняется при смене команды звена).
 Совпал ключ и содержимое выходов на месте — звено пропускается (`cached`;
 сверяется и содержимое, правка выхода вручную ведёт к пересчёту).
 Дополнительно `emit`/`verify` сверяют дерево с манифестом `emit.json`
