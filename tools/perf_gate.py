@@ -38,6 +38,17 @@ BASELINE_DIR = os.path.join(BENCH_DIR, "baseline")
 SCHEMA = 1
 DEFAULT_TIME_PCT = 5.0
 DEFAULT_SIZE_PCT = 2.0
+
+
+def _fix_stdio():
+    # Раннер Windows держит консоль в cp1252: печать кириллицы («было/стало»,
+    # «Итог») роняла бы print с UnicodeEncodeError. Переводим stdout/stderr
+    # на UTF-8 с заменой непредставимых символов (как в tools/compile_fail.py).
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 # Порядок suits в едином формате: SAM-124 первой строкой.
 SUITE_ORDER = ("query", "sdk", "pool")
 
@@ -732,6 +743,7 @@ def self_test():
 
 
 def main():
+    _fix_stdio()
     parser = argparse.ArgumentParser(description="perf gate vs previous release (SAM-161)")
     parser.add_argument("--baseline", default=None)
     parser.add_argument("--current", default=None)
