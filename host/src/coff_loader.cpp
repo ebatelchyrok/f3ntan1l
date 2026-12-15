@@ -1093,7 +1093,7 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
       if (!granted || (needs_manifest && !declared))                            \
         api->name = nullptr;                                                    \
     }                                                                           \
-  } while (0)
+  } while (0);
   DOTA_SDK_API_TABLE(DOTA_COFF_NULL_BY_DESC)
 #undef DOTA_COFF_NULL_BY_DESC
 }
