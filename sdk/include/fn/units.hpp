@@ -135,12 +135,16 @@ using Percent = Quantity<PercentDim, float>;
 // MakeChecked<V> — при компиляции).
 using Level = Refined<int32_t, Range<1, 30>>;
 
-// What: тики игрового времени в Duration (дефолт 30 Гц; точный тикрейт
-// живёт у часов хоста, см. B1-13).
+// Частота серверного тика по умолчанию (SAM-171: единый источник для
+// TicksToDuration, литерала _ticks и fn::Tick; точный тикрейт живёт у часов
+// хоста, см. B1-13).
+inline constexpr float kDefaultTickHz = 30.0f;
+
+// What: тики игрового времени в Duration (дефолт kDefaultTickHz).
 // Low-level: чистое constexpr-умножение, ни во что не lowers.
 // Cost: 0 байт в .obj; один регистр.
 // Thread: any; constant-evaluated.
-constexpr Duration TicksToDuration(int32_t ticks, float tick_dt = 1.0f / 30.0f) noexcept {
+constexpr Duration TicksToDuration(int32_t ticks, float tick_dt = 1.0f / kDefaultTickHz) noexcept {
   return Duration{static_cast<float>(ticks) * tick_dt};
 }
 
@@ -222,7 +226,7 @@ consteval Duration operator""_ms(unsigned long long v) noexcept {
   return Duration{static_cast<float>(v) / 1000.0f};
 }
 consteval Duration operator""_ticks(long double v) noexcept {
-  return Duration{static_cast<float>(v) * (1.0f / 30.0f)};
+  return Duration{static_cast<float>(v) * (1.0f / kDefaultTickHz)};
 }
 // Целочисленные _ticks/_hp/_gold — через посимвольный шаблон: значение вне
 // int32 (например 9999999999_ticks) не усекается молча, а даёт [SAM166-E32]
