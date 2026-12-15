@@ -486,6 +486,10 @@ test:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     & (Output '//tests:test_timer_wheel')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    # SAM-175: package round-trip: pack(test_obj) -> verify -> unpack -> LoadPluginEx -> tick/draw -> unload.
+    python tools/f3p.py --roundtrip --obj (Output '//tests:test_omni_plugin_obj') --host-dll (Output '//host:fentanyl_host')
     exit $LASTEXITCODE
 
 

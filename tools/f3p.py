@@ -762,6 +762,45 @@ def self_test() -> int:
         entries = _resign(entries)
         _rezip_with(entries, sm)
         expect_code(lambda: verify(sm), "F3P_05", "verify catches image/JSON drift")
+        # Image optional outside image required (mirror of host E1019):
+        # pack refuses even when the JSON card matches the image.
+        oor = t / "oor"
+        oor.mkdir()
+        draw = _CAP_BITS["kCapDraw"]
+        svc = _CAP_BITS["kCapServices"]
+        man_oor: dict = {
+            "format_version": 1,
+            "name": "probe",
+            "version": "1.0.0",
+            "caps_required": ["kCapDraw"],
+            "caps_optional": ["kCapServices"],
+            "deps": [],
+        }
+        (oor / ".f3n.manifest").write_text(json.dumps(man_oor), encoding="utf-8")
+        (oor / "plugin.obj").write_bytes(_synthetic_obj(draw, svc))
+        (oor / "meta").mkdir()
+        (oor / "meta" / "tool.json").write_text('{"tool":"f3p-self-test"}', encoding="utf-8")
+        expect_code(
+            lambda: pack(oor, t / "oor.f3p"), "F3P_05", "image optional outside required"
+        )
+        # Same shape smuggled past pack (re-signed): verify refuses too.
+        oors = t / "oors.f3p"
+        pack(src, oors)
+        entries = _read_entries(oors)
+        entries["plugin.obj"] = _synthetic_obj(draw, svc)
+        man_bad = json.loads(entries[".f3n.manifest"].decode("utf-8"))
+        man_bad["caps_optional"] = ["kCapServices"]
+        entries[".f3n.manifest"] = json.dumps(man_bad).encode("utf-8")
+        entries = _resign(entries)
+        _rezip_with(entries, oors)
+        expect_code(
+            lambda: verify(oors), "F3P_05", "verify catches optional outside required"
+        )
+        # Unknown image bit (mirror of host E1019 unknown-bit): pack refuses.
+        ub = t / "ub"
+        ub.mkdir()
+        _write_author_dir(ub, obj_caps=_synthetic_obj(1 << 40))
+        expect_code(lambda: pack(ub, t / "ub.f3p"), "F3P_05", "unknown image bit")
         # Image without manifest exports: pack refuses (nothing to link).
         noimg = t / "noimg"
         noimg.mkdir()
@@ -793,8 +832,146 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
+def roundtrip(obj_path: str, host_dll: str | None) -> int:
+    """SAM-175 round-2: pack -> verify -> unpack -> LoadPluginEx -> unload.
+
+    The author dir is built from a REAL plugin image: the JSON rights card is
+    derived from the image manifest itself (so the image/JSON link passes and
+    the card cannot understate the image), then pack -> verify -> unpack must
+    reproduce the input bytes exactly. With --host-dll (Windows CI) the
+    unpacked copy is additionally loaded into the real host, ticked/drawn and
+    unloaded — one chain from package build to unload.
+    """
+    failures = 0
+
+    def check(cond: bool, label: str) -> None:
+        nonlocal failures
+        print(("PASS " if cond else "FAIL ") + label)
+        if not cond:
+            failures += 1
+
+    obj = Path(obj_path)
+    if not obj.is_file() or obj.stat().st_size == 0:
+        print(f"FAIL round-trip: no plugin image at {obj}")
+        return 1
+    img = _read_image_caps(obj.read_bytes())
+    if img is None:
+        print("FAIL round-trip: image has no readable DotaPluginCaps export")
+        return 1
+    req_names = _cap_names(img[0])
+    opt_names = _cap_names(img[1])
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        src = t / "src"
+        src.mkdir()
+        man: dict = {
+            "format_version": FORMAT_VERSION,
+            "name": obj.stem,
+            "version": "1.0.0",
+            "caps_required": req_names,
+            "caps_optional": opt_names,
+            "deps": [],
+        }
+        (src / ".f3n.manifest").write_text(json.dumps(man), encoding="utf-8")
+        (src / "plugin.obj").write_bytes(obj.read_bytes())
+        (src / "meta").mkdir()
+        (src / "meta" / "tool.json").write_text(
+            '{"tool":"f3p-roundtrip"}', encoding="utf-8"
+        )
+        pkg = t / "probe.f3p"
+        try:
+            pack(src, pkg)
+        except F3PError as e:
+            print(f"FAIL round-trip pack: {e}")
+            return 1
+        try:
+            rep = verify(pkg)
+        except F3PError as e:
+            print(f"FAIL round-trip verify: {e}")
+            return 1
+        check(
+            rep["trust"] == "unsigned" and rep["name"] == obj.stem,
+            "round-trip pack/verify",
+        )
+        dst = t / "dst"
+        try:
+            unpack(pkg, dst)
+        except F3PError as e:
+            print(f"FAIL round-trip unpack: {e}")
+            return 1
+        check(
+            (dst / "plugin.obj").read_bytes() == obj.read_bytes(),
+            "round-trip unpack bytes identical",
+        )
+        if host_dll is None:
+            print("round-trip: host load skipped (no --host-dll)")
+        elif sys.platform != "win32":
+            print(
+                "FAIL round-trip: host load needs Windows (got %s)" % sys.platform
+            )
+            return 1
+        else:
+            import ctypes
+
+            try:
+                lib = ctypes.WinDLL(str(host_dll))
+                lib.FentanylLoadPluginEx.argtypes = [
+                    ctypes.c_wchar_p,
+                    ctypes.c_uint64,
+                    ctypes.c_size_t,
+                ]
+                lib.FentanylLoadPluginEx.restype = ctypes.c_bool
+                lib.FentanylTick.argtypes = [ctypes.c_uint32, ctypes.c_float]
+                lib.FentanylTick.restype = None
+                lib.FentanylDraw.argtypes = []
+                lib.FentanylDraw.restype = None
+                lib.FentanylUnloadAll.argtypes = []
+                lib.FentanylUnloadAll.restype = None
+                lib.FentanylShutdownHost.argtypes = []
+                lib.FentanylShutdownHost.restype = None
+                # Lifecycle set: groups + the rights the probe needs; Services
+                # is optional for the probe but granted here (denial is covered
+                # by the host suite). Mirrors dota/coff_caps.hpp kCapAll + bits.
+                groups = 0x7F
+                want = (
+                    groups
+                    | _CAP_BITS["kCapOrders"]
+                    | _CAP_BITS["kCapIntercept"]
+                    | _CAP_BITS["kCapDraw"]
+                    | _CAP_BITS["kCapServices"]
+                )
+                ok = lib.FentanylLoadPluginEx(str(dst / "plugin.obj"), want, 0)
+                check(bool(ok), "round-trip host LoadPluginEx(unpacked)")
+                if ok:
+                    lib.FentanylTick(1, 0.033)
+                    lib.FentanylDraw()
+                lib.FentanylUnloadAll()
+                lib.FentanylShutdownHost()
+                check(bool(ok), "round-trip host unload")
+            except (OSError, AttributeError) as e:
+                print(f"FAIL round-trip host load: {e}")
+                return 1
+    print("round-trip: OK" if failures == 0 else f"round-trip: {failures} FAILURES")
+    return 1 if failures else 0
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
         sys.exit(self_test())
-    sys.stderr.write("usage: python3 tools/f3p.py --self-test\n")
+    if "--roundtrip" in sys.argv:
+        args = sys.argv[1:]
+        try:
+            obj = args[args.index("--obj") + 1]
+        except (ValueError, IndexError):
+            sys.stderr.write("usage: python3 tools/f3p.py --roundtrip --obj PATH [--host-dll PATH]\n")
+            sys.exit(2)
+        dll = None
+        if "--host-dll" in args:
+            try:
+                dll = args[args.index("--host-dll") + 1]
+            except IndexError:
+                sys.stderr.write("usage: python3 tools/f3p.py --roundtrip --obj PATH [--host-dll PATH]\n")
+                sys.exit(2)
+        sys.exit(roundtrip(obj, dll))
+    sys.stderr.write("usage: python3 tools/f3p.py --self-test | --roundtrip --obj PATH [--host-dll PATH]\n")
     sys.exit(2)

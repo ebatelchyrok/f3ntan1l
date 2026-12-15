@@ -1046,12 +1046,6 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Service_RegisterVersioned = nullptr;
     api->Service_QueryVersioned = nullptr;
   }
-  // SAM-175 fix-5: без поголовного nulling по дескрипторам. Hook_Subscribe
-  // (kCapIntercept) — универсальный жизненный цикл: AutoWireCallbacks молча
-  // не регистрирует OnUpdate при null, а kCapIntercept вне kCapDefault, так
-  // что strict-nulling гасит все COFF-плагины под дефолтной маской (SAM-68a
-  // COFF: нет CastPosition). Поголовные запреты живут в import gate
-  // (ModuleApiProcByName, E1007); копия таблицы — групповая + Raw/Services.
   // SAM-U: сырые вербы — только при выданном хостом И объявленном плагином
   // kCapRaw (LoadInto обнуляет бит, если манифест его не просит).
   if ((caps & kCapRaw) == 0 || (env.declared_caps & kCapRaw) == 0) {
@@ -1081,6 +1075,27 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Recorder_DumpToFile = nullptr;
     api->Log_Write = nullptr;
   }
+  // SAM-175 round-2: права по дескрипторам закрывают и копию таблицы, а не
+  // только import gate: плагин исполняется через копию (g_Api), и живое поле
+  // при отказе в праве — это выданный адрес глагола. Зеркалит
+  // ModuleApiProcByName: без выданного права — null; kCapRaw/kCapServices —
+  // только с объявлением в манифесте. Групповые вербы (cap=0) гейтятся только
+  // блоками выше; cleanup-парники (cap=0) остаются живы. Тики едут через
+  // Hook_Subscribe, поэтому lifecycle-загрузки грантят kCapIntercept явно.
+#define DOTA_COFF_NULL_BY_DESC(ret, name, args)                                 \
+  do {                                                                          \
+    if (const dota::abi::ApiVerbDesc *d = dota::abi::FindVerbDesc(#name);       \
+        d != nullptr && d->cap != 0) {                                          \
+      const uint64_t need = d->cap;                                             \
+      const bool granted = (env.capabilities & need) == need;                   \
+      const bool declared = (env.declared_caps & need) == need;                 \
+      const bool needs_manifest = need == kCapRaw || need == kCapServices;      \
+      if (!granted || (needs_manifest && !declared))                            \
+        api->name = nullptr;                                                    \
+    }                                                                           \
+  } while (0)
+  DOTA_SDK_API_TABLE(DOTA_COFF_NULL_BY_DESC)
+#undef DOTA_COFF_NULL_BY_DESC
 }
 
 // SAM-164 round-1: noexcept-safe import-denial record. The diagnostics
@@ -1688,29 +1703,18 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   }
   // SAM-175: чужой бит в манифесте или optional вне required — ошибка
   // загрузки E1019 с текстом, а не тихий игнор (план K-08: «лишний cap»).
-  // Легаси групповые биты (kCapCore/kCapUI/...) терпят и маскируют: группы
-  // выдаёт только маска хоста, в правах они ничего не значат.
+  // Предикат — dota::coff::ValidateManifestCaps (тот же код покрыт сьютом).
   {
-    const uint64_t declared_all =
-        env.declared_caps | env.declared_caps_optional;
-    if ((declared_all &
-         ~(dota::coff::kCapKnownMask | dota::coff::kCapLegacyGroupMask)) != 0) {
+    if (const char *bad = dota::coff::ValidateManifestCaps(
+            env.declared_caps, env.declared_caps_optional)) {
       HeapDestroy(heap);
       VirtualFree(image, 0, MEM_RELEASE);
-      err = "unknown capability bit in plugin manifest "
-            "(DotaPluginCaps/DotaPluginCapsOptional)";
+      err = bad;
       set_code(LoadError::BadManifest);
       return false;
     }
     env.declared_caps &= dota::coff::kCapKnownMask;
     env.declared_caps_optional &= dota::coff::kCapKnownMask;
-    if ((env.declared_caps_optional & ~env.declared_caps) != 0) {
-      HeapDestroy(heap);
-      VirtualFree(image, 0, MEM_RELEASE);
-      err = "DotaPluginCapsOptional has bits outside DotaPluginCaps";
-      set_code(LoadError::BadManifest);
-      return false;
-    }
   }
   // SAM-160: групповой манифест (`const char DotaPluginAbiRequires[]`).
   // Адрес в образе; текст ограниченно читается гейтом в LoadInto.
@@ -2573,6 +2577,37 @@ const void *ModuleManager::ModuleApiProc(const std::wstring &path,
       return ModuleApiProcByName(m->env, proc_name);
   }
   return nullptr;
+}
+
+const void *ModuleManager::ModuleApiTableField(
+    const std::wstring &path, const char *proc_name) noexcept {
+  if (!proc_name)
+    return nullptr;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m->env.path != canon || !m->env.api)
+      continue;
+    const auto *t = m->env.api.get();
+#define DOTA_COFF_TABLE_FIELD_LOOKUP(ret, name, args)                          \
+  if (std::strcmp(proc_name, #name) == 0)                                      \
+    return reinterpret_cast<const void *>(t->name);
+    DOTA_SDK_API_TABLE(DOTA_COFF_TABLE_FIELD_LOOKUP)
+#undef DOTA_COFF_TABLE_FIELD_LOOKUP
+    return nullptr;
+  }
+  return nullptr;
+}
+
+uint64_t ModuleManager::ModuleReducedCaps(
+    const std::wstring &path) noexcept {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m->env.path == canon)
+      return m->env.declared_caps_optional & ~m->env.capabilities;
+  }
+  return 0;
 }
 
 bool ModuleManager::ModuleStats(const std::wstring &path,

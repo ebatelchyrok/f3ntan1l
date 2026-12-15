@@ -612,6 +612,13 @@ public:
   const char *ModuleNameForOwner(uint64_t owner) noexcept;
   const void *ModuleApiProc(const std::wstring &path,
                             const char *proc_name) noexcept;
+  // SAM-175 round-2: сырое поле копии таблицы модуля БЕЗ import gate —
+  // доказывает, что BuildModuleApiCopy занулил глагол в таблице плагина.
+  const void *ModuleApiTableField(const std::wstring &path,
+                                  const char *proc_name) noexcept;
+  // SAM-175 round-2: необязательные права, не выданные хостом, — сигнал
+  // сокращённого режима (0 — всё выданное необязательное на месте).
+  uint64_t ModuleReducedCaps(const std::wstring &path) noexcept;
   // SAM-147: квота модуля по owner_token/module_id для таблицы Perf.
   // False — модуль не найден (host/тестовый owner без квоты).
   bool QuotaForOwner(uint64_t owner, size_t *out_used,
@@ -773,6 +780,15 @@ FENTANYL_HOST_API int FentanylCoffAuditBuffer(const void *data, size_t size,
                                               char *err_buf, size_t err_cap);
 FENTANYL_HOST_API const void *FentanylCoffGetApiProc(const wchar_t *path,
                                                      const char *proc_name);
+// SAM-175 round-2: сырое поле копии таблицы модуля БЕЗ import gate (host-only,
+// no CoreApiTable change). Доказывает табличное закрытие глагола при отказе.
+FENTANYL_HOST_API const void *FentanylCoffGetApiTableFieldForTest(
+    const wchar_t *path, const char *proc_name);
+// SAM-175 round-2: необязательные права без гранта хоста — сигнал сокращённого
+// режима (host-only, no CoreApiTable change). 0 — модуль не найден или всё
+// необязательное выдано.
+FENTANYL_HOST_API uint64_t
+FentanylCoffReducedCapsForTest(const wchar_t *path);
 FENTANYL_HOST_API bool
 FentanylCoffModuleStats(const wchar_t *path, uint64_t *out_generation,
                         uint64_t *out_module_id, size_t *out_widgets,

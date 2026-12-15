@@ -562,4 +562,10 @@ DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps =
     dota::coff::kCapRaw | dota::coff::kCapServices | dota::coff::kCapOrders |
     dota::coff::kCapDraw | dota::coff::kCapNet;
 
+// SAM-175 round-2: необязательное право (сокращённый режим без сервисов:
+// OnLoad регистрирует сервис best-effort). Сьют проверяет сигнал reduced
+// через FentanylCoffReducedCapsForTest.
+DOTA_EXPORT_ATTR const uint64_t DotaPluginCapsOptional =
+    dota::coff::kCapServices;
+
 DOTA_SCRIPT(TestOmniPlugin)

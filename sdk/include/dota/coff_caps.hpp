@@ -126,6 +126,26 @@ constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
   return groups;
 }
 
+// What: предикат ошибки загрузки E1019 — тот же код, что хост выполняет в
+// MapAndProtect: чужой бит в манифесте или optional вне required. Легаси
+// групповые биты терпят и маскируют до подмножества (группы выдаёт только
+// маска хоста), поэтому subset-проверка идёт по маскированным правам.
+// Возвращает текст ошибки или nullptr, когда манифест чист.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr const char *ValidateManifestCaps(uint64_t required,
+                                           uint64_t optional) noexcept {
+  if (((required | optional) & ~(kCapKnownMask | kCapLegacyGroupMask)) != 0)
+    return "unknown capability bit in plugin manifest "
+           "(DotaPluginCaps/DotaPluginCapsOptional)";
+  const uint64_t req = required & kCapKnownMask;
+  const uint64_t opt = optional & kCapKnownMask;
+  if ((opt & ~req) != 0)
+    return "DotaPluginCapsOptional has bits outside DotaPluginCaps";
+  return nullptr;
+}
+
 // Default quota for a freshly loaded COFF module (16 MiB, matches the
 // historical global quota heap default in the host).
 inline constexpr uint64_t kDefaultModuleQuotaBytes = 16ULL * 1024ULL * 1024ULL;
