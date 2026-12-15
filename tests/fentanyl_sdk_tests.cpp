@@ -22193,7 +22193,8 @@ bool RunSuiteSam164(const HostBindings &host,
     CHECK(EffectiveLevel(*raw) == ApiVerbLevel::Raw);
     const ApiVerbDesc *ord = FindVerbDesc("Order_Submit");
     CHECK(ord != nullptr);
-    CHECK(ord->level == ApiVerbLevel::Game && ord->cap == 0);
+    CHECK(ord->level == ApiVerbLevel::Game &&
+          ord->cap == dota::coff::kCapOrders);
     CHECK(std::string_view(ord->group) == "Actions");
     // SAM-164 round-1: read-only ledger observers are Any (thread-free),
     // still capability-gated at import.
