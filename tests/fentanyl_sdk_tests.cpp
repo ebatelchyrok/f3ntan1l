@@ -17801,7 +17801,12 @@ bool RunSuite147Counters(const HostBindings &host,
   }
   host.PoolTraceCountersForTest(&s1);
   CHECK(s1.parks > base.parks);
-  { // пробуждение спящего пула одной задачей
+  // Пробуждение спящего пула: WakeSingle шлётся лишь когда нет ищущего
+  // (ищущий подбирает узел в спине без цикла Park/Wake), поэтому одиночная
+  // задача может не двинуть wakes — будим опросом до роста счётчика, как выше
+  // ждём перепарковки для parks.
+  host::PoolTraceCountersSnapshot s2{};
+  for (int i = 0; i < 100; ++i) {
     dota::JobsTaskDesc d{};
     d.fn = &suite147::NopThunk;
     d.owner_token = 0x4700ULL;
@@ -17809,8 +17814,11 @@ bool RunSuite147Counters(const HostBindings &host,
     CHECK(h != 0);
     api->Jobs_Join2(h, 0);
     api->Jobs_CancelByOwner(0x4700ULL);
+    host.PoolTraceCountersForTest(&s2);
+    if (s2.wakes > s1.wakes)
+      break;
+    Sleep(20);
   }
-  host::PoolTraceCountersSnapshot s2{};
   host.PoolTraceCountersForTest(&s2);
   CHECK(s2.wakes > s1.wakes);
   api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
