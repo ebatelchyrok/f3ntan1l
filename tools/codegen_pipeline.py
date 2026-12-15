@@ -23,6 +23,11 @@ Hermetic Linux path (no game, needs cue + built codegen-rs):
 Usage:
   python3 tools/codegen_pipeline.py gen [--workdir build/pipeline]
       [--stop-after S] [--from S] [--only S] [--diff OLD..NEW]
+  python3 tools/codegen_pipeline.py ir find <ir.json> <substr>
+  python3 tools/codegen_pipeline.py ir diff <old.json> <new.json>
+  python3 tools/codegen_pipeline.py ir check <ir.json>
+  python3 tools/codegen_pipeline.py ir apply-overrides <ir.json>
+      --overrides-dir tools/codegen-cue/ir-overrides [...]
   python3 tools/codegen_pipeline.py --self-test   # real bodies, fake oracles
 """
 from __future__ import annotations
@@ -1448,6 +1453,12 @@ def self_test() -> int:
     return 0
 
 
+def cmd_ir(rest: list[str]) -> int:
+    """SAM-169: `ir` link (find/diff/check/apply-overrides), own process."""
+    r = subprocess.run([sys.executable, str(REPO / "tools/ir/ir.py")] + rest)
+    return r.returncode
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", nargs="?", default="gen")
@@ -1457,7 +1468,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", default=None)
     ap.add_argument("--diff", default=None)
     ap.add_argument("--self-test", action="store_true")
-    args = ap.parse_args(argv)
+    args, rest = ap.parse_known_args(argv)
+    if args.cmd == "ir":
+        if args.self_test:
+            rest = rest + ["--self-test"]
+        return cmd_ir(rest)
+    if rest:
+        print("unknown arguments: %s" % " ".join(rest), file=sys.stderr)
+        return 2
     if args.self_test:
         return self_test()
     work = (REPO / args.workdir) if not Path(args.workdir).is_absolute() \
