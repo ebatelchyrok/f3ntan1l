@@ -40,7 +40,12 @@ namespace dota::detail {
 // (ревизия 0x0000 -> 0x0001); эволюция групп по-прежнему едет их минорами.
 // SAM-174 раунд 2: хвост [Group:Memory] (переезд вербов в конец таблицы,
 // порядок — часть ABI) → ревизия 0x0002.
-inline constexpr uint32_t kCurrentApiVersion = 0x001D'0002u;
+// SAM-164 (plan_v3 K-05): import-time cap gate + verb descriptors + dev
+// thread-level checks (no signature change) -> 0x001E.
+// Merge SAM-164 + SAM-174: мажор dev 0x001E + 10 хвостовых вербов
+// [Group:Memory] (572 + 10 = 582) -> 0x001E'0001; мажор 30 совпадает с
+// kAbiReleaseMajor, эволюция групп — их минорами (Memory 30.1).
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0001u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -77,6 +82,8 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-174 раунд 2: те же 10 вербов памяти переехали в хвостовой
 // [Group:Memory] tail (append-only, индексы базы стабильны) → 0xD2E39A08
 // при 582 (порядок записей — часть ABI, смена порядка меняет пин).
+// Merge SAM-164: DOTA_VERB-аннотации и мажор 30 пин не меняют (метаданные —
+// вне троек (ret, name, args)) → 0xD2E39A08 при 582.
 // История пинов: 0x2DC326E8 при 536 (SAM-119 Trace_ZoneBegin/End) +
 // 0x5E3A71A1 при 536 (SAM-129 Reload_StashState/TakeState) → 0x18D941EA
 // при 538 (merge SAM-119 + SAM-129; порядок в конце таблицы: сначала Trace,

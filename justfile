@@ -1822,6 +1822,45 @@ reflect-tie-check:
     Write-Host 'ok reflect-tie-check: generated Tie block matches gen_reflect_tie.py' -ForegroundColor Green
     exit 0
 
+# SAM-170 (plan_v3 B1-7/D-09/D-10/D-22/D-23/V-06): generated-header gates.
+# R1 provenance (machine marker + producer pin), R2 per-wrapper
+# static_assert ratchet (frozen families pinned with their migration), R3
+# one-hero include-closure byte pin (growth fails, shrinkage re-pins).
+# Hermetic: stdlib-only python, seconds, no cue/game files.
+# just gen-headers-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-headers-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/check_gen_headers.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check_gen_headers.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
+# SAM-170 (plan_v3 B1-7/D-11): generated API-surface diff. Compares classes
+# and accessor signatures (return type incl. unit changes) between two
+# generated trees, or the worktree against the merge-base (--base auto).
+# Breaking items without codemod coverage warn (::warning::), never fail:
+# report, not a gate (same philosophy as just gameir-diff). Hermetic,
+# stdlib-only python, seconds.
+# just api-diff <old_dir> <new_dir>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+api-diff old new:
+    $ErrorActionPreference = 'Stop'
+    foreach ($f in @('{{old}}', '{{new}}')) { if (-not (Test-Path $f)) { Write-Error "no $f"; exit 1 } }
+    python tools/api_diff/api_diff.py '{{old}}' '{{new}}' --out build/api-diff.md
+    exit $LASTEXITCODE
+
+# SAM-170: api-diff against the merge-base (PR surface report) + self-test.
+# just api-diff-base
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+api-diff-base:
+    $ErrorActionPreference = 'Stop'
+    python tools/api_diff/api_diff.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/api_diff/api_diff.py --base auto --out build/api-diff.md
+    exit $LASTEXITCODE
+
 # SAM-130: scaffold a new plugin (plugins/<name>.cpp + scenario test).
 # just new-plugin demo
 new-plugin name:
@@ -1832,6 +1871,13 @@ new-plugin name:
 # just docs-check
 docs-check:
     python tools/api_docs.py --check
+# SAM-164 (plan_v3 K-05): verb-descriptor snapshot gate (X rows +
+# [Group:] banners + DOTA_VERB annotations). Stdlib-only python,
+# seconds; self-test proves the gate is not blind.
+# just api-verbs-check
+api-verbs-check:
+    python tools/gen_api_verbs.py --self-test
+    python tools/gen_api_verbs.py --check
 # SAM-142/K13: patch-flow CHANGES. After a game update: export IR before/after,
 # then this writes docs/api/CHANGES-<build>.md (plugin-author language) plus
 # docs/api/renames-<build>.json (fix-api/K12 input). Build pin comes from

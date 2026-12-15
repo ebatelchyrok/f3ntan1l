@@ -86,7 +86,7 @@
 (имя — `dota::abi::kAbiRequiresSymbol`), формат:
 
 ```text
-Units>=29.0,Net>=29.1
+Units>=30.0,Net>=30.1
 ```
 
 Patch не пишется и не читается (patch-релизы загрузку не ломают —

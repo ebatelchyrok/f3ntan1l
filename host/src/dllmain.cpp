@@ -105,6 +105,37 @@ FENTANYL_HOST_API bool FentanylFaultModuleForTest(const wchar_t *path) {
   return host::GetModuleManager().FaultModuleByPathForTest(path);
 }
 
+// SAM-164 (plan_v3 K-05/R-08): last worker-thread level-guard trip text for
+// headless tests (observe-only diagnostics, no CoreApiTable change).
+FENTANYL_HOST_API uint64_t FentanylWorkerMutationLastForTest(char *out,
+                                                             size_t cap) {
+  std::lock_guard<std::mutex> lock(host::g_WorkerMutationMtx);
+  const uint64_t n = host::g_WorkerMutationTrips;
+  if (out && cap > 0) {
+    const size_t len =
+        std::char_traits<char>::length(host::g_WorkerMutationLast);
+    const size_t copy = (std::min)(cap - 1, len);
+    std::memcpy(out, host::g_WorkerMutationLast, copy);
+    out[copy] = '\0';
+  }
+  return n;
+}
+
+// SAM-164 (plan_v3 K-05): last ModuleApiProcByName denial (E1007) for
+// headless tests (host-only, no CoreApiTable change).
+FENTANYL_HOST_API size_t FentanylCoffGetApiProcDenyForTest(char *out,
+                                                          size_t cap) {
+  std::lock_guard<std::mutex> lock(host::g_ImportDenyMtx);
+  const size_t len =
+      std::char_traits<char>::length(host::g_ImportDenyLast);
+  if (out && cap > 0) {
+    const size_t copy = (std::min)(cap - 1, len);
+    std::memcpy(out, host::g_ImportDenyLast, copy);
+    out[copy] = '\0';
+  }
+  return len;
+}
+
 FENTANYL_HOST_API void FentanylShutdownHost() {
   host::builtin::ShutdownAll();
   host::ImGui_UninstallHooks();
