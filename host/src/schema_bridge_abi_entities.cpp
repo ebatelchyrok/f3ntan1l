@@ -152,8 +152,11 @@ bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count) {
   return true;
 }
 
-// SAM-174: per-module split of the heap class ledger (key = module_id,
-// 0 = host/test caller). Bump-arena bytes stay global-only by design.
+// SAM-174 (+round 3 bump split): per-module split of the class ledger
+// (key = module_id, 0 = host/test caller). Heap bytes come from the ledger;
+// live bump-arena bytes per module come from the env slots of both halves
+// (active + grace, the same window as the global read). env-null (host/test)
+// bump traffic is never recorded and stays global-only by design.
 bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
                           size_t *out_bytes, size_t *out_count) {
   if (mem_class >= host::IndustrialState::kMemClassCount)
@@ -165,6 +168,16 @@ bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
     if (it != host::g_Ind.mem_class_by_module.end()) {
       bytes = it->second.bytes[mem_class];
       count = it->second.count[mem_class];
+    }
+    for (uint32_t h = 0; h < 2; ++h) {
+      const size_t n = host::g_Ind.arena_half_env_n[h];
+      for (size_t i = 0; i < n; ++i) {
+        const auto &slot = host::g_Ind.arena_half_env[h][i];
+        if (slot.env == nullptr || slot.env->module_id != module_id)
+          continue;
+        bytes += slot.class_bytes[mem_class];
+        count += slot.class_count[mem_class];
+      }
     }
   }
   if (out_bytes != nullptr)

@@ -520,6 +520,11 @@ struct IndustrialState {
   struct ArenaEnvUse {
     CoffEnvironment *env = nullptr;
     size_t bytes = 0;
+    // SAM-174 round 3: per-class split of the footprint above, so
+    // Mem_ModuleClassStats covers bump classes (Frame/Tick) per module.
+    // env-null (host/test) traffic is never recorded and stays global-only.
+    size_t class_bytes[kMemClassCount] = {};
+    size_t class_count[kMemClassCount] = {};
   };
   static constexpr size_t kArenaEnvSlots = 32;
   ArenaEnvUse arena_half_env[2][kArenaEnvSlots]{};
@@ -571,11 +576,14 @@ struct IndustrialState {
   // arena_half_class_* above and are summed at read time.
   size_t mem_class_bytes[kMemClassCount] = {};
   size_t mem_class_count[kMemClassCount] = {};
-  // SAM-174 round 1: the same split per owning module (key = module_id,
-  // 0 = host/test caller). Heap (quota + guarded) bytes are attributed here;
-  // transient bump-arena bytes stay global-only (the halves are recycled on
-  // every flip, so per-module arena attribution would rot). Read via
-  // Mem_ModuleClassStats; drained on free/sweep next to the global arrays.
+  // SAM-174 round 1 (+round 3 bump split): the same split per owning
+  // module (key = module_id, 0 = host/test caller). Heap (quota + guarded)
+  // bytes are attributed here; live bump-arena bytes per module live in the
+  // ArenaEnvUse::class_* slots of both halves (active + grace, the same
+  // window as the global read) and die with the slot on flip/reset/sweep.
+  // env-null (host/test) bump traffic is never recorded and stays
+  // global-only. Read via Mem_ModuleClassStats; drained on free/sweep next
+  // to the global arrays.
   struct ModuleClassUsage {
     size_t bytes[kMemClassCount] = {};
     size_t count[kMemClassCount] = {};

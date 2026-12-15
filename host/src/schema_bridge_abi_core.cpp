@@ -125,6 +125,15 @@ void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
     }
     void *ptr = host::tl_WorkerScratchPtr + aligned;
     host::tl_WorkerOffset = aligned + bytes;
+    // SAM-174 round 3: worker-scratch tagged allocs join the same per-half
+    // class counters read by Mem_ClassStats (scratch dies per job item, so
+    // the flip/reset clear stays in the safe direction).
+    if (mem_class != kArenaUntagged) {
+      std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+      const uint32_t wac = host::g_Ind.arena_active;
+      host::g_Ind.arena_half_class_bytes[wac][mem_class] += bytes;
+      host::g_Ind.arena_half_class_count[wac][mem_class] += 1;
+    }
     return ptr;
   }
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
@@ -175,6 +184,12 @@ void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
     for (size_t i = 0; i < n; ++i) {
       if (uses[i].env == env) {
         uses[i].bytes += delta;
+        // SAM-174 round 3: per-module class split for bump bytes (Frame/Tick
+        // in Mem_ModuleClassStats); untagged legacy traffic has no class.
+        if (mem_class != kArenaUntagged) {
+          uses[i].class_bytes[mem_class] += delta;
+          uses[i].class_count[mem_class] += 1;
+        }
         recorded = true;
         break;
       }
@@ -182,6 +197,14 @@ void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
     if (!recorded && n < host::IndustrialState::kArenaEnvSlots) {
       uses[n].env = env;
       uses[n].bytes = delta;
+      for (size_t c = 0; c < host::IndustrialState::kMemClassCount; ++c) {
+        uses[n].class_bytes[c] = 0;
+        uses[n].class_count[c] = 0;
+      }
+      if (mem_class != kArenaUntagged) {
+        uses[n].class_bytes[mem_class] = delta;
+        uses[n].class_count[mem_class] = 1;
+      }
       ++n;
       recorded = true;
     }

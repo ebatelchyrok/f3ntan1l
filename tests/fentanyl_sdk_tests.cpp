@@ -11294,11 +11294,12 @@ bool Sam174GuardCrashChild(const dota::detail::CoreApiTable *api) {
   return true; // unreachable while the guard page is in place
 }
 
-bool Sam174GuardOverrunCrashes(const std::filesystem::path &host_dll) {
+DWORD Sam174RunChild(const std::filesystem::path &host_dll,
+                      const wchar_t *flag) {
   wchar_t exe_buf[MAX_PATH]{};
   ::GetModuleFileNameW(nullptr, exe_buf, MAX_PATH);
   std::wstring cmd = L"\"" + std::wstring(exe_buf) + L"\" --host-dll \"" +
-                     host_dll.wstring() + L"\" --sam174-guard-crash";
+                     host_dll.wstring() + L"\" " + flag;
   std::vector<wchar_t> buf(cmd.begin(), cmd.end());
   buf.push_back(L'\0');
   STARTUPINFOW si{};
@@ -11306,13 +11307,42 @@ bool Sam174GuardOverrunCrashes(const std::filesystem::path &host_dll) {
   PROCESS_INFORMATION pi{};
   if (!::CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE, 0,
                         nullptr, nullptr, &si, &pi))
-    return false;
+    return static_cast<DWORD>(-1);
   ::WaitForSingleObject(pi.hProcess, 30000);
   DWORD code = 0;
   ::GetExitCodeProcess(pi.hProcess, &code);
   ::CloseHandle(pi.hProcess);
   ::CloseHandle(pi.hThread);
-  return code == 0xC0000005u; // STATUS_ACCESS_VIOLATION
+  return code;
+}
+
+bool Sam174GuardOverrunCrashes(const std::filesystem::path &host_dll) {
+  return Sam174RunChild(host_dll, L"--sam174-guard-crash") ==
+         0xC0000005u; // STATUS_ACCESS_VIOLATION
+}
+
+// Fresh-process probe: the mock is never enabled here, so Entity_GetSnapshot
+// walks the production branch (tick tag + raw resolve) with no game
+// attached. Every resolver is null-safe without a client (GetClientBase /
+// patterns / safe_read), so each access must be one clean counted miss.
+bool Sam174ProdCacheChild(const dota::detail::CoreApiTable *api) {
+  api->Entity_CacheStatsArm(true);
+  const dota::Handle h{(1ULL << 32) | 0x1u}; // serial=1, index=1
+  if (api->Entity_GetSnapshot(h) != nullptr)
+    return false;
+  uint64_t hits = 0, misses = 0;
+  api->Entity_CacheStats(&hits, &misses);
+  if (hits != 0 || misses != 1)
+    return false;
+  // No fill without raw: the repeat is a second resolve attempt, not a hit.
+  if (api->Entity_GetSnapshot(h) != nullptr)
+    return false;
+  api->Entity_CacheStats(&hits, &misses);
+  return hits == 0 && misses == 2;
+}
+
+bool Sam174ProdCacheMisses(const std::filesystem::path &host_dll) {
+  return Sam174RunChild(host_dll, L"--sam174-prod-cache") == 0u;
 }
 
 bool RunSuite174(const HostBindings &host,
@@ -11365,6 +11395,38 @@ bool RunSuite174(const HostBindings &host,
   fn::mem::MatchArena::Free(m, 48, 8);
   CHECK(api->Mem_LeakCount() == 0);
 
+  // 2b. Bump classes ride the per-half ledger: tagged allocs move
+  // Frame/Tick ClassStats (not constant zero) and Arena_Reset reclaims the
+  // active half. Delta-based: independent of earlier suites' leftovers.
+  {
+    constexpr uint8_t kFrame = static_cast<uint8_t>(dota::MemClass::Frame);
+    constexpr uint8_t kTick = static_cast<uint8_t>(dota::MemClass::Tick);
+    size_t f0b = 0, f0c = 0, t0b = 0, t0c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f0b, &f0c));
+    CHECK(api->Mem_ClassStats(kTick, &t0b, &t0c));
+    const size_t q0 = api->Crt_GetQuotaUsedBytes();
+    void *fa = fn::mem::FrameArena::Alloc(64, 8);
+    CHECK(fa != nullptr);
+    void *ta = fn::mem::TickArena::Alloc(32, 8);
+    CHECK(ta != nullptr);
+    size_t f1b = 0, f1c = 0, t1b = 0, t1c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f1b, &f1c));
+    CHECK(api->Mem_ClassStats(kTick, &t1b, &t1c));
+    CHECK(f1b >= f0b + 64 && f1c == f0c + 1);
+    CHECK(t1b >= t0b + 32 && t1c == t0c + 1);
+    // Test-side (env-null) bump traffic stays global-only by design.
+    size_t m_bytes0 = 0, m_count0 = 0;
+    CHECK(api->Mem_ModuleClassStats(0, kFrame, &m_bytes0, &m_count0));
+    CHECK(m_bytes0 == 0 && m_count0 == 0);
+    api->Arena_Reset();
+    size_t f2b = 0, f2c = 0, t2b = 0, t2c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f2b, &f2c));
+    CHECK(api->Mem_ClassStats(kTick, &t2b, &t2c));
+    CHECK(f1b >= f2b + 64 && f1c >= f2c + 1);
+    CHECK(t1b >= t2b + 32 && t1c >= t2c + 1);
+    CHECK(api->Crt_GetQuotaUsedBytes() <= q0);
+  }
+
   // 3. Dev guard page: in-bounds writes land, the block hugs the page edge.
   void *g = api->Mem_AllocGuarded(64, 16);
   CHECK(g != nullptr);
@@ -11372,7 +11434,7 @@ bool RunSuite174(const HostBindings &host,
   static_cast<char *>(g)[0] = 1;
   static_cast<char *>(g)[63] = 2;
   const uintptr_t gend = reinterpret_cast<uintptr_t>(g) + 64;
-  CHECK((gend & 4095u) + 256u >= 4096u); // user end near the page edge
+  CHECK((gend & 4095u) == 0); // user block ends exactly at the NOACCESS page
   CHECK(api->Mem_LeakCount() == 1);
   api->Mem_FreeGuarded(g);
   CHECK(api->Mem_LeakCount() == 0);
@@ -11397,9 +11459,14 @@ bool RunSuite174(const HostBindings &host,
     CHECK(!pool.Contains(*h1));
     CHECK(!pool.Erase(*h1)); // double erase is a no-op false
     // Practical read of the just-freed slot (no reuse happened in between).
+    // The wipe itself is debug-only (F-23), so the pattern holds only there.
+#ifndef NDEBUG
     const auto *wiped = reinterpret_cast<const uint8_t *>(raw1);
     for (size_t i = 0; i < sizeof(Sam174Item); ++i)
       CHECK(wiped[i] == fn::mem::kFreedPattern);
+#else
+    (void)raw1;
+#endif
     auto h1b = pool.Emplace(Sam174Item{33});
     CHECK(h1b.HasValue());
     CHECK(!pool.Get(*h1).HasValue()); // old generation stays dead
@@ -11408,11 +11475,13 @@ bool RunSuite174(const HostBindings &host,
     CHECK(pool.Empty() && pool.Size() == 0);
   }
 
-  // 6. Handle->pointer cache: repeat access within one tick is one load.
+  // 6. Handle->pointer cache: repeat access within one tick is one load
+  // (the B0-8 gate instrument: hits/misses counted only while armed).
   {
     TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
     host.Tick(6210, 0.033f);
     const dota::Handle hero_h{s.hero};
+    api->Entity_CacheStatsArm(true);
     CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
     uint64_t hits0 = 0, misses0 = 0;
     api->Entity_CacheStats(&hits0, &misses0);
@@ -11422,6 +11491,77 @@ bool RunSuite174(const HostBindings &host,
     api->Entity_CacheStats(&hits1, &misses1);
     CHECK(hits1 == hits0 + 2);
     CHECK(misses1 == misses0);
+    // B0-8 proxy: 16 more repeats in the same tick add 16 hits and no
+    // misses — the single per-tick fill served the whole window.
+    for (int i = 0; i < 16; ++i)
+      CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits2 = 0, misses2 = 0;
+    api->Entity_CacheStats(&hits2, &misses2);
+    CHECK(hits2 == hits1 + 16);
+    CHECK(misses2 == misses1);
+    // Next tick re-syncs once (one fill): repeats stay hits, no new miss.
+    host.Tick(6211, 0.033f);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits3 = 0, misses3 = 0;
+    api->Entity_CacheStats(&hits3, &misses3);
+    CHECK(hits3 == hits2 + 2);
+    CHECK(misses3 == misses2);
+    // Invalid handles take the miss path exactly once per access.
+    CHECK(api->Entity_GetSnapshot(dota::Handle{}) == nullptr);
+    uint64_t hits4 = 0, misses4 = 0;
+    api->Entity_CacheStats(&hits4, &misses4);
+    CHECK(hits4 == hits3);
+    CHECK(misses4 == misses3 + 1);
+    // Disarm freezes the window: further accesses change nothing.
+    api->Entity_CacheStatsArm(false);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits5 = 0, misses5 = 0;
+    api->Entity_CacheStats(&hits5, &misses5);
+    CHECK(hits5 == hits4 && misses5 == misses4);
+  }
+
+  // 6b. Production branch (mock never enabled, no game): the raw resolve
+  // fails cleanly and every access is one counted miss — the same tick-tag
+  // gate the mock branch shares, counted by the B0-8 instrument.
+  // Runs in a fresh child: the parent process has the mock enabled.
+  CHECK(Sam174ProdCacheMisses(paths.host_dll));
+
+  // 7. Unload sweep drains the per-module ledger (SweepQuotaForModule):
+  // a real module loads, ticks, and unloads; every per-module class
+  // bucket — heap and bump — returns to zero with the global aggregate.
+  {
+    CHECK(!paths.test_obj.empty());
+    CHECK(host.LoadPluginEx != nullptr && host.CoffModuleStats != nullptr);
+    host.UnloadAll();
+    host.MockReset();
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    uint64_t gen = 0, mid = 0;
+    size_t widgets = 0, hooks = 0, used = 0, limit = 0;
+    CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen, &mid, &widgets,
+                               &hooks, &used, &limit));
+    CHECK(mid != 0);
+    // The per-module read path is live while the module is loaded.
+    for (uint8_t c = 0;
+         c < static_cast<uint8_t>(dota::MemClass::Count); ++c) {
+      size_t b = 0, n = 0;
+      CHECK(api->Mem_ModuleClassStats(mid, c, &b, &n));
+    }
+    CHECK(!api->Mem_ModuleClassStats(mid, 99, nullptr, nullptr));
+    PopulateOmniMockWorld(host, 200.0f);
+    host.Tick(6220, 0.033f);
+    host.Tick(6221, 0.033f);
+    host.UnloadAll();
+    for (uint8_t c = 0;
+         c < static_cast<uint8_t>(dota::MemClass::Count); ++c) {
+      size_t b = 0, n = 0;
+      CHECK(api->Mem_ModuleClassStats(mid, c, &b, &n));
+      CHECK(b == 0 && n == 0);
+    }
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
   }
 
   host.MockReset();
@@ -21885,6 +22025,8 @@ int main(int argc, char **argv) {
   for (int i = 1; i < argc; ++i) {
     if (std::string_view(argv[i]) == "--sam174-guard-crash")
       return Sam174GuardCrashChild(api) ? 0 : 1;
+    if (std::string_view(argv[i]) == "--sam174-prod-cache")
+      return Sam174ProdCacheChild(api) ? 0 : 1;
   }
 
   bool ok = true;
