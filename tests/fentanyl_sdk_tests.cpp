@@ -11376,8 +11376,8 @@ bool RunSuite174(const HostBindings &host,
     CHECK(pool.Size() == 2);
     fn::mem::Pool<Sam174Item, 4>::WeakRef w0 = *h0;
     CHECK(pool.Contains(w0));
-    CHECK(pool.Get(w0)->v == 11);
-    Sam174Item *raw1 = &pool.Get(*h1).Value();
+    CHECK(pool.Get(w0).Value()->v == 11);
+    Sam174Item *raw1 = pool.Get(*h1).Value();
     CHECK(pool.Erase(*h1));
     CHECK(!pool.Get(*h1).HasValue());
     CHECK(!pool.Contains(*h1));
@@ -11389,7 +11389,7 @@ bool RunSuite174(const HostBindings &host,
     auto h1b = pool.Emplace(Sam174Item{33});
     CHECK(h1b.HasValue());
     CHECK(!pool.Get(*h1).HasValue()); // old generation stays dead
-    CHECK(pool.Get(*h1b)->v == 33);
+    CHECK(pool.Get(*h1b).Value()->v == 33);
     pool.Clear();
     CHECK(pool.Empty() && pool.Size() == 0);
   }
