@@ -1,0 +1,12 @@
+// SAM-172 fixture: valid item block. Must pass the gate (no red links).
+"item_blink"
+{
+    "ID" "11"
+    "ItemCost" "2250"
+    "ItemPurchasable" "1"
+    "ItemSellable" "1"
+    "ItemQuality" "common"
+    "AbilityBehavior" "DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_ITEM"
+    "AbilityCastRange" "1200"
+    "Model" "models/props_gameplay/blink_dagger.vmdl"
+}
