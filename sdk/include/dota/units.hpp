@@ -2,6 +2,7 @@
 
 #include "dota/detail/spaces_types.hpp"
 #include "dota/types.hpp"
+#include "fn/opaque.hpp"
 #include "fn/strbuf.hpp"
 
 // NOTE: <cmath> здесь был избыточен (в заголовке нет ни одного std::-вызова;
@@ -298,6 +299,19 @@ struct Gold {
     friend constexpr bool operator==(Gold a, int32_t b) noexcept { return a.amount == b; }
     friend constexpr auto operator<=>(Gold a, int32_t b) noexcept { return a.amount <=> b; }
 };
+
+// Доменные индексы как fn::Opaque (SAM-166): индекс игрока и индекс сущности —
+// разные типы, перепутать их в сигнатуре нельзя (только явный .Raw()).
+// HeroId и AbilitySlot уже закрыты существующими enum class (см. dota/types.hpp
+// и generated/domain_ids.gen.hpp) и дубликатов-обёрток не получают.
+struct PlayerSlotTag {};
+struct EntIndexTag {};
+using PlayerSlot = fn::Opaque<int32_t, PlayerSlotTag>;
+using EntIndex = fn::Opaque<int32_t, EntIndexTag>;
+static_assert(sizeof(PlayerSlot) == 4);
+static_assert(sizeof(EntIndex) == 4);
+static_assert(std::is_trivially_copyable_v<PlayerSlot>);
+static_assert(std::is_trivially_copyable_v<EntIndex>);
 
 // Modifier stack count: integral strong type (SAM-91), same shape as Health.
 struct Stacks {
