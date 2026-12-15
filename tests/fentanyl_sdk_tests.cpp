@@ -17951,6 +17951,20 @@ bool RunSuite147Counters(const HostBindings &host,
   }
   host.PoolTraceCountersForTest(&s1);
   CHECK(s1.parks > base.parks);
+  // Дождаться ПОЛНОЙ парковки (все 4 воркера в ожидании, ищущих нет):
+  // parks-wakes — число потоков внутри ParkWorker/ParkGovernor (запись и
+  // выход строго парные, других источников у счётчиков нет). Без этого
+  // финальный Spawn может подобрать ещё крутящийся в спине воркер без
+  // выхода из парковки — и wakes не вырастет (флаппи s2.wakes > s1.wakes
+  // на CI: verify прошёл, test упал тем же бинарником).
+  for (int i = 0; i < 100; ++i) {
+    host.PoolTraceCountersForTest(&s1);
+    if (s1.parks - s1.wakes == 4)
+      break;
+    Sleep(20);
+  }
+  host.PoolTraceCountersForTest(&s1);
+  CHECK(s1.parks - s1.wakes == 4);
   { // пробуждение спящего пула одной задачей
     dota::JobsTaskDesc d{};
     d.fn = &suite147::NopThunk;
