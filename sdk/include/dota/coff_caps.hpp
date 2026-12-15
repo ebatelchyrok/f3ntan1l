@@ -46,6 +46,8 @@ inline constexpr uint64_t kCapOverride = ::fn::caps::kCapOverride;
 inline constexpr uint64_t kCapDraw = ::fn::caps::kCapDraw;
 inline constexpr uint64_t kCapFiles = ::fn::caps::kCapFiles;
 inline constexpr uint64_t kCapServices = ::fn::caps::kCapServices;
+// K-08 benign-default rights: alias of fn::caps::kBenign.
+inline constexpr uint64_t kCapBenign = ::fn::caps::kBenign;
 // Маска всех известных прав: чужой бит в манифесте — ошибка загрузки, не игнор.
 inline constexpr uint64_t kCapKnownMask = ::fn::caps::kKnownMask;
 static_assert(kCapNet == ::fn::caps::kCapNet, "kCapNet must share the bit");

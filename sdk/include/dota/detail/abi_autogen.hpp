@@ -49,7 +49,8 @@ namespace dota::detail {
 // Merge SAM-158 + SAM-164: релиз-мажор 30 из dev, верб-приложение SAM-158
 // едет минором Jobs (30,1,0); слово версии — 0x001E0001 (мажор 30 +
 // ревизия таблицы за один добавленный верб).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0001u;
+// SAM-175 K-08: per-verb caps (~170 rows, cap only, no signature) -> 0x001E0002.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0002u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

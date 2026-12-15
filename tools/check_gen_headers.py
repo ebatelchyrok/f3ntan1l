@@ -69,7 +69,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # re-pinned as 10564134 by SAM-168, file count unchanged at 76).
 # SAM-175/dev merge: re-pin 10566123/10571119 -> 10573108 to fact (union of
 # both sides' headers, file count unchanged at 76; measured 2026-12-15).
-CLOSURE_BYTES_PIN = 10573108
+# SAM-175 CI fix 4: re-pin 10573108 -> 10573190 (+82 B): dota::coff::kCapBenign
+# alias (missing symbol broke MSVC build) + kCurrentApiVersion 0x001E0002 bump
+# comment (api-verbs-check gate); file count unchanged at 76.
+CLOSURE_BYTES_PIN = 10573190
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
