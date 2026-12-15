@@ -272,7 +272,7 @@ def self_test() -> int:
         print(f"FAIL self-test parse: {e}")
         return 1
     by_name = {r[0]: r for r in rows}
-    check(len(rows) == 572, "count", f"{len(rows)}")
+    check(len(rows) == 573, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"
