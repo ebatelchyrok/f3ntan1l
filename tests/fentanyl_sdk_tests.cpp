@@ -22056,8 +22056,9 @@ bool RunSuiteSam164(const HostBindings &host,
   using namespace dota::abi;
 
   // 1. Descriptor table: one row per X entry, same order as the pin.
-  // Merge SAM-158 + SAM-164: 572 dev verbs + Jobs_PoolStats appendix = 573.
-  CHECK(kApiVerbCount == 573u);
+  // Merge SAM-158 + SAM-164: 572 dev verbs + Jobs_PoolStats appendix = 573;
+  // SAM-163: +Jobs_CurrentTask/Jobs_BoostTask/Jobs_UnboostTask appendix = 576.
+  CHECK(kApiVerbCount == 576u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
