@@ -268,6 +268,18 @@ bench-snapshot *args="":
     Write-Host "ok bench-snapshot: JSON valid" -ForegroundColor Green
     exit 0
 
+# SAM-161: perf gate vs previous release (R-20/V-09).
+# bench-baseline: glue fresh JSONs of the three benches into bench/baseline/<release>.json.
+# Order on the reference machine: bench-query, bench-sdk, bench-pool, then this.
+# perf-gate: script self-test + compare vs newest bench/baseline/*.json, before/after table.
+# Without --enforce a regression is only ::warning:: (CI step stays green); --enforce ships in release.
+bench-baseline release="dev":
+    python tools/perf_gate.py --collect --out bench/baseline/{{release}}.json --release {{release}}
+
+perf-gate *args="":
+    python tools/perf_gate.py --self-test
+    python tools/perf_gate.py {{args}}
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Дымовой: just stress-pool --rounds 5.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
