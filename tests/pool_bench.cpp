@@ -384,6 +384,57 @@ int main(int argc, char **argv) {
     par_cases.push_back(pc);
   }
 
+  // --- SAM-158: кривая ForEach по 1e6 элементов, 1→16 воркеров ---
+  // Адаптивное деление (RunRange split-in-half при краже, пол — grain 64).
+  // Пул держит кап 10 (SetWorkerCountForTest 1–10): точки 11–16 фиксируются в
+  // JSON как skipped с причиной (расширение капа — задача волны B0-4).
+  struct ScaleCase {
+    uint32_t workers = 0;
+    double median_ns = 0.0;
+    double seq_ns = 0.0;
+    bool skipped = false;
+  };
+  std::vector<ScaleCase> scale_cases;
+  constexpr uint32_t kScaleN = 1000000;
+  constexpr uint64_t kScaleSum =
+      static_cast<uint64_t>(3) *
+          (static_cast<uint64_t>(kScaleN) * static_cast<uint64_t>(kScaleN - 1) /
+           2) +
+      kScaleN; // LightBody: out[i] = i*3+1
+  std::vector<uint32_t> big(static_cast<size_t>(kScaleN));
+  const int kScaleRuns = quick ? 2 : 5;
+  for (uint32_t w = 1; w <= 16; ++w) {
+    ScaleCase sc{};
+    sc.workers = w;
+    g_restart_pool(); // покой: все задачи соединены выше
+    if (!g_set_workers_for_test(w)) {
+      sc.skipped = true; // кап пула 10: 11–16 недоступны в этой волне
+      scale_cases.push_back(sc);
+      continue;
+    }
+    std::vector<uint64_t> runs;
+    runs.reserve(static_cast<size_t>(kScaleRuns));
+    for (int r = 0; r < kScaleRuns; ++r) {
+      std::fill(big.begin(), big.end(), 0u);
+      const uint64_t t0 = Tick();
+      g_api->Jobs_ParallelForEx(kScaleN, &LightBody, big.data(), 64);
+      runs.push_back(Tick() - t0);
+      uint64_t sum = 0;
+      for (uint32_t v : big)
+        sum += v;
+      if (sum != kScaleSum)
+        Fail("foreach_1e6: lost/duplicated indices");
+    }
+    std::nth_element(runs.begin(), runs.begin() + runs.size() / 2, runs.end());
+    sc.median_ns = TicksToNs(runs[runs.size() / 2]);
+    std::fill(big.begin(), big.end(), 0u);
+    const uint64_t s0 = Tick();
+    for (uint32_t i = 0; i < kScaleN; ++i)
+      LightBody(big.data(), i);
+    sc.seq_ns = TicksToNs(Tick() - s0);
+    scale_cases.push_back(sc);
+  }
+
   // --- Цена события Start (цель ≤ 20 нс вкл / ~0 выкл) полным путём ---
   // Полный путь события Start: проверка флага + номер процессора + запись.
   // Тот же header-only код, что вшит в хост, но скомпилирован в бенч-бинарь:
@@ -442,6 +493,18 @@ int main(int argc, char **argv) {
               trace_on_ns, "ns/ev");
   std::printf("%-28s %10u %12.2f %12s\n", "trace_record_disabled", 1000000u,
               trace_off_ns, "ns/ev");
+  for (const ScaleCase &sc : scale_cases) {
+    char name[48]{};
+    std::snprintf(name, sizeof(name), "foreach_1e6_w%u", sc.workers);
+    if (sc.skipped) {
+      std::printf("%-28s %10s %12s %12s (skipped: pool-cap-10)\n", name, "-",
+                  "-", "median");
+      continue;
+    }
+    std::printf("%-28s %10u %12.1f %12s (seq %.1f, x%.2f)\n", name, kScaleN,
+                sc.median_ns, "median", sc.seq_ns,
+                sc.seq_ns / (sc.median_ns > 0 ? sc.median_ns : 1));
+  }
   for (const ParCase &pc : par_cases) {
     char name[48]{};
     std::snprintf(name, sizeof(name), "parallel_for_ex_light_w%u",
@@ -500,6 +563,20 @@ int main(int argc, char **argv) {
                "    \"trace_record_cost_ns\": {\"enabled\": %.2f, "
                "\"disabled\": %.2f},\n",
                trace_on_ns, trace_off_ns);
+  std::fprintf(f, "    \"foreach_1e6\": {\n");
+  for (size_t i = 0; i < scale_cases.size(); ++i) {
+    const ScaleCase &sc = scale_cases[i];
+    if (sc.skipped) {
+      std::fprintf(f, "      \"w%u\": {\"skipped\": \"pool-cap-10\"}%s\n",
+                   sc.workers, (i + 1 < scale_cases.size()) ? "," : "");
+    } else {
+      std::fprintf(f,
+                   "      \"w%u\": {\"median_ns\": %.1f, \"seq_ns\": %.1f}%s\n",
+                   sc.workers, sc.median_ns, sc.seq_ns,
+                   (i + 1 < scale_cases.size()) ? "," : "");
+    }
+  }
+  std::fprintf(f, "    },\n");
   std::fprintf(f, "    \"parallel_for_ex_300\": {\n");
   for (size_t i = 0; i < par_cases.size(); ++i) {
     const ParCase &pc = par_cases[i];

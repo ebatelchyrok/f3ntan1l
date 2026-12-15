@@ -62,7 +62,14 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-175 round-1 baseline 10564357 -> 10566123 (+1766 B): review-mandated
 # per-verb K-08 caps (DOTA_VERB annotations on ~170 bridge_def rows) +
 # coff_caps kCapLegacyGroupMask/kCapAll narrowing + fn::caps doc tweaks.
-CLOSURE_BYTES_PIN = 10566123
+# SAM-158/dev history (dev side): 10563295 -> 10571119 (+7824): +6985 task
+# headers (R-01 pool metrics: pool_stats/JobsPoolStats/PoolStats verb in
+# jobs.hpp, jobs_abi.hpp, bridge_def.hpp, abi_autogen.hpp) + 839 upstream
+# drift already present on origin/dev (SAM-166 fn:: growth, SAM-170 layout;
+# re-pinned as 10564134 by SAM-168, file count unchanged at 76).
+# SAM-175/dev merge: re-pin 10566123/10571119 -> 10573108 to fact (union of
+# both sides' headers, file count unchanged at 76; measured 2026-12-15).
+CLOSURE_BYTES_PIN = 10573108
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
