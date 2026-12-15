@@ -84,7 +84,20 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # contract additions on span/flat_map/ring/enum_map/bitset/slot_map/str;
 # the other new headers (deque.hpp, utf8.hpp) stay outside the lion
 # closure. Re-pinned to fact.
-CLOSURE_BYTES_PIN = 10610236
+# 10581349 -> 10581442 (+93, still 78 files): SAM-173 [plan v3 B1-6]
+# typed columns add the kNoField sentinel to field_traits.hpp (in the
+# lion closure via the generated schema headers; verified the only
+# closure-member delta vs origin/dev, +288 B). The new columns.hpp /
+# column_ids.hpp / snapshot.hpp deltas stay outside this closure
+# (file count unchanged), so this re-pins the task's own growth.
+# Merge SAM-180 + SAM-173 (this merge): 10610236 + 288 -> 10610524 at
+# 79 files. The working tree keeps dev's field_traits.hpp (8218 B vs
+# the 7930 B on SAM-180, +288 for the kNoField sentinel) on top of the
+# SAM-180 closure (inplace_vec.hpp via vec.hpp); columns.hpp /
+# column_ids.hpp / snapshot.hpp stay outside the lion closure, so the
+# file count is unchanged from SAM-180. Re-pinned from this tool's
+# output on the merged tree.
+CLOSURE_BYTES_PIN = 10610524
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
