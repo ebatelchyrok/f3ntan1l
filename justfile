@@ -881,13 +881,17 @@ vscript-coverage-check:
 # SAM-146 round 1: comment slimming on that hunk, actual 716325 (margin 136 B).
 # Merge SAM-174 + SAM-146: 716461 (dev) + 14588 (mem_class.hpp) = 731049,
 # measured 730913 on the merged tree (margin 136 B, gate green).
+# SAM-174 CI fix 3: dev-merge resolution added untiered mem_class_id.hpp
+# (+1263 B: MemClass vocabulary, R-19 table) and trimmed mem_class.hpp by
+# 93 B vs the +14588 assumption (14588 -> 14495); net +1034 over the pin,
+# all = 732083 re-pinned to fact (T0/T1 unchanged, T1 exactly at max).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 731049
+    $allmax = 732083
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
