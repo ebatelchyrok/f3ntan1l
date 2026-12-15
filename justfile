@@ -1724,6 +1724,20 @@ macro-gate:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-172 (plan_v3 D-05): схема KV — неизвестный ключ уходит в отчёт
+# патча и raw IR, смена типа ключа роняет гейт красным звеном.
+# Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
+# неизвестный ключ и смену типа на фикстуре.
+# just kv-schema-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+kv-schema-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/check/kv_schema.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check/kv_schema.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-160 (plan_v3 V-01): слои и правила зависимостей (docs/layers.md).
 # Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
 # рёбра fn->sdk, sdk->host, host<->plugins и unsafe вне experimental/unsafe.
