@@ -39,9 +39,9 @@ struct ApiVerbDesc {
   const char *name = "";
   const char *group = "";
   ApiVerbLevel level = ApiVerbLevel::Unmarked;
-  // Required dota::coff:: capability bits (0 = none). Only kCapRaw is used
-  // today; the field is a mask so wave 2 can require more without layout
-  // churn (mask width is fixed).
+  // Required dota::coff:: capability bits (0 = none). kCapRaw (Unsafe group)
+  // and kCapServices (Service_* open/provide) are used; the field is a mask
+  // so more rights can gate verbs without layout churn (mask width is fixed).
   std::uint64_t cap = 0;
   std::uint16_t since_major = 0;
   std::uint16_t since_minor = 0;

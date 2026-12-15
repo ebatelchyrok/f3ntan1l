@@ -15,6 +15,7 @@
 #include "fn/opaque.hpp"
 #include "fn/refined.hpp"
 #include "fn/flags.hpp"
+#include "fn/manifest.hpp"
 
 namespace fn {
 

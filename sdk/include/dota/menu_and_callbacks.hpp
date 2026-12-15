@@ -356,6 +356,19 @@ inline constexpr TopicId OnTextInput = Hash64Str("OnTextInput");
 inline constexpr TopicId OnGameEvent = Hash64Str("OnGameEvent");
 inline constexpr TopicId OnGameEventEx = Hash64Str("OnGameEventEx");
 
+// SAM-175: host-to-plugin lifecycle broadcasts (AutoWireCallbacks subscribes
+// exactly these). Receiving them is not middleware, so the host allows them
+// without kCapIntercept; every other topic needs the right at subscribe time
+// (Hook_Subscribe returns 0) and injection needs it too (Hook_Publish gated).
+// What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx).
+// Low-level: pure constexpr equality over the four lifecycle TopicIds, no host verbs.
+// Cost: O(1) compares; no allocation, no locks, constexpr-evaluable.
+// Thread: any thread, any tick phase; no shared state.
+constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
+  return topic == OnUpdate || topic == OnDraw || topic == OnFrame ||
+         topic == OnUpdateEx;
+}
+
 } // namespace Topic
 
 // ==================== FLUENT MENU WIDGETS ====================
@@ -1143,6 +1156,8 @@ DecodeTrackedParticle(const TrackedParticleAbi *raw) noexcept {
 
 template <typename ScriptT>
 void AutoWireCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
+  // SAM-175: lifecycle topics need no kCapIntercept (IsLifecycleTopic), so a
+  // present Hook_Subscribe always wires these; skip only when there is no API.
   if (!g_Api || !g_Api->Hook_Subscribe)
     return;
 
