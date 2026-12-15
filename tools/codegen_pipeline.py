@@ -1511,10 +1511,14 @@ def self_test() -> int:
             # The online side carries the schema; the offline probe is
             # schema-empty by construction. The canonical link-3 IR must
             # be this document, not the empty offline one.
-            online = {"meta": {"build_id": "b1", "schema_hash": "aa"},
-                      "classes": ["C_DOTA_Hero"],
-                      "fields": [{"class": "C_DOTA_Hero",
-                                  "name": "m_iHealth"}]}
+            online = {"meta": {"build_id": "b1", "schema_hash": "aa",
+                               "format_version": 1, "mode": "live"},
+                      "classes": [{"module": "server", "name": "C_DOTA_Hero",
+                                   "size": 8}],
+                      "fields": [{"module": "server",
+                                  "class_name": "C_DOTA_Hero",
+                                  "name": "m_iHealth", "type": "int32",
+                                  "offset": 8, "size": 4}]}
             dump_json(wm_ok / "02-online-dump/fenv-ir.json", online)
             check(run_pipeline(wm_ok, from_="reconcile")[0]["status"] == "ok",
                   "reconcile healthy pair (no offline hash) is ok")
