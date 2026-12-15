@@ -20177,9 +20177,11 @@ bool RunSuiteSam166() {
     CHECK_NEAR((fn::literals::operator""_ticks(3ULL)).Raw(), 0.1f, 1e-6f);
     CHECK((fn::literals::operator""_deg(90ULL)).Raw() == 90.0f);
     CHECK((fn::literals::operator""_pct(25ULL)).Raw() == 25.0f);
-    CHECK((fn::literals::operator""_hp(300ULL)).Raw() == 300);
+    // _hp/_gold — только template<char...> (проверка диапазона [SAM166-E32],
+    // ULL-перегрузки нет сознательно): явный вызов — с символами-аргументами.
+    CHECK((fn::literals::operator""_hp<'3', '0', '0'>()).Raw() == 300);
     CHECK((fn::literals::operator""_mana(120ULL)).Raw() == 120.0f);
-    CHECK((fn::literals::operator""_gold(500ULL)).Raw() == 500);
+    CHECK((fn::literals::operator""_gold<'5', '0', '0'>()).Raw() == 500);
     CHECK_NEAR(fn::TicksToDuration(30).Raw(), 1.0f, 1e-6f);
     CHECK_NEAR((fn::literals::operator""_s(2ULL) + fn::literals::operator""_ms(500ULL)).Raw(), 2.5f, 1e-6f);
   }
