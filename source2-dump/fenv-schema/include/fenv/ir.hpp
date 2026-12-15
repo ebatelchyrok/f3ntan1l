@@ -64,6 +64,7 @@ struct MetaIR {
   // those modules is present. `schema_hash`: 16 hex digits of FNV-1a 64 over
   // the canonical schema content (classes, fields, statics, enums, RTTI,
   // netprops) - no paths, counters or timestamps - empty without schema rows.
+  // `resource_names`/`field_ranges` are observations and stay out of the hash.
   std::string build_id;
   std::string schema_hash;
 };
@@ -145,6 +146,9 @@ struct ClassIR {
   // parents live in RttiClassIR so the two sources never overwrite each other.
   std::string parent;
   std::uint32_t size = 0;
+  // Engine `m_nAlign` (SchemaClassInfoData_t +0x28, see worker/schema_abi.hpp).
+  // 0 means the dump did not carry it (offline probe, historical live dumps).
+  std::uint32_t alignment = 0;
   ClassLayout layout = ClassLayout::Unknown;
   std::vector<BaseClassIR> bases;
   std::vector<std::string> metadata; // schema metadata entry names
@@ -194,6 +198,35 @@ struct RttiClassIR {
   std::vector<std::string> chain; // [self, parent, grandparent, ...]
   std::uint32_t vtable_rva = 0;   // module-relative RVA of vtable[0], 0 if none
   std::uint32_t function_count = 0; // number of vtable slots found in .text
+};
+
+// One resource identity name that plugins used to spell as a string literal
+// (plan_v3 §D-02). `kind` uses the stable spellings `ability`, `item`,
+// `modifier`, `particle`, `sound`, `talent`, `facet`, `unit`, `gameevent`.
+// `module` is the owning module when the name came from one, else "" (KV/VPK
+// sources have no module). Rows are observations, not schema facts, so they
+// stay out of `meta.schema_hash`.
+struct ResourceNameIR {
+  std::string module;
+  std::string kind;
+  std::string name;
+};
+
+// Observed value range of one schema field, collected only in recording mode
+// together with the recorder (plan_v3 §D-02): min/max/typical engine spellings
+// plus the sample count behind them. Values are strings because the declared
+// type and the actual spelling do not always agree (same rule as ConVarIR).
+// A field without recording has no row. Rows are run-dependent observations,
+// so they stay out of `meta.schema_hash`: equal builds hash equal with or
+// without a recording pass.
+struct FieldRangeIR {
+  std::string module;
+  std::string class_name;
+  std::string field_name;
+  std::string min_value;
+  std::string max_value;
+  std::string typical_value;
+  std::uint32_t samples = 0;
 };
 
 // One flattened-serializer field (netprops collector). `table` carries the
@@ -441,6 +474,8 @@ struct DumpIR {
   std::vector<HudIR> huds;
   std::vector<ProbeIR> probes;
   std::vector<WireBlobIR> wire;
+  std::vector<ResourceNameIR> resource_names;
+  std::vector<FieldRangeIR> field_ranges;
 };
 
 // Sorts every collection into the canonical order used by the JSON writer and

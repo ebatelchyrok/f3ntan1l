@@ -5,8 +5,15 @@
 //!   1. loads and validates the document (`format_version`, `mode == live`,
 //!      non-empty schema, additive keys ignored),
 //!   2. parses field types into a tree instead of keeping strings (D-03),
-//!   3. verifies class layouts (D-02): fields inside the class, no partial
-//!      overlaps, bases inside the class, no duplicate classes,
+//!   3. verifies class layouts (D-02/D-03): every rule below is an `Error`
+//!      (a misread dump must fail, never silently pass): fields inside the
+//!      class, offsets monotonic in document order, no partial overlaps,
+//!      bases inside and no larger than the class, field-size union within
+//!      the class size, no duplicate classes or fields, no duplicate enums
+//!      and unique enumerator names (duplicate VALUES are legal Source2
+//!      aliases, e.g. `DOTATeam_t`, and are not flagged), observation rows
+//!      well-formed (`resource_names` names/kinds, `field_ranges` naming a
+//!      known field with samples),
 //!   4. fingerprints `type + size` per field (E-07) so a silent change of a
 //!      field type between builds becomes a compile-time failure,
 //!   5. renders self-contained `schema_layout_<module>.gen.hpp` headers with
@@ -70,7 +77,10 @@ pub struct Class {
 pub struct Field {
     #[serde(default)]
     pub module: String,
-    #[serde(default)]
+    // The dumper writes `"class"` here (`WriteField` in `ir_json.cpp`);
+    // the alias also accepts the `"class_name"` spelling used by older
+    // fixtures so both shapes load.
+    #[serde(default, alias = "class")]
     pub class_name: String,
     #[serde(default)]
     pub name: String,
@@ -99,6 +109,56 @@ pub struct Netprop {
 }
 
 #[derive(Debug, Default, Deserialize)]
+pub struct EnumValue {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub value: i64,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct GameEnum {
+    #[serde(default)]
+    pub module: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub values: Vec<EnumValue>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ResourceName {
+    #[serde(default)]
+    pub module: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub name: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct FieldRange {
+    #[serde(default)]
+    pub module: String,
+    // Wire spellings are `"class"`/`"field"` (`WriteFieldRange`); the
+    // aliases keep the struct names readable and accept both shapes.
+    #[serde(default, alias = "class")]
+    pub class_name: String,
+    #[serde(default, alias = "field")]
+    pub field_name: String,
+    // Wire spellings are `"min"`/`"max"`/`"typical"` (`WriteFieldRange`);
+    // the aliases accept both shapes so values never silently default to "".
+    #[serde(default, alias = "min")]
+    pub min_value: String,
+    #[serde(default, alias = "max")]
+    pub max_value: String,
+    #[serde(default, alias = "typical")]
+    pub typical_value: String,
+    #[serde(default)]
+    pub samples: u32,
+}
+
+#[derive(Debug, Default, Deserialize)]
 pub struct FenvIr {
     #[serde(default)]
     pub meta: Meta,
@@ -107,8 +167,28 @@ pub struct FenvIr {
     #[serde(default)]
     pub fields: Vec<Field>,
     #[serde(default)]
+    pub enums: Vec<GameEnum>,
+    #[serde(default)]
     pub netprops: Vec<Netprop>,
+    #[serde(default)]
+    pub resource_names: Vec<ResourceName>,
+    #[serde(default)]
+    pub field_ranges: Vec<FieldRange>,
 }
+
+/// Closed `resource_names` kind vocabulary (mirrors `ResourceNameIR` in
+/// `source2-dump/fenv-schema/include/fenv/ir.hpp`).
+pub const RESOURCE_KINDS: [&str; 9] = [
+    "ability",
+    "item",
+    "modifier",
+    "particle",
+    "sound",
+    "talent",
+    "facet",
+    "unit",
+    "gameevent",
+];
 
 /// Parse + validate a dumper document. Fail-closed: a static probe, an
 /// unknown format version or an empty schema never reaches the emitters.
@@ -364,23 +444,54 @@ fn diag(out: &mut Vec<Diag>, severity: Severity, text: String) {
 }
 
 /// Checks that need no game: everything is derived from the IR itself.
+/// Every rule below reports `Error`: a dump that misreads engine memory must
+/// fail the run (`--emit ir-layout --strict`), never slide through as a
+/// warning. The only warnings are unparsable type spellings (D-03 keeps a
+/// whitespace-stripped fallback fingerprint for those).
 pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
     let mut out = Vec::new();
     let mut seen: BTreeSet<(&str, &str)> = BTreeSet::new();
     let mut by_class: HashMap<(&str, &str), Vec<&Field>> = HashMap::new();
+    // Plan v3 §D-03: offsets are monotonic in walker declaration order.
+    // Canonical files arrive sorted, so they always pass; an unsorted row
+    // means an unsorted producer (or a hand edit), and the dump is rejected
+    // before the geometric checks below sort a copy. Equal neighbours are
+    // union/alias rows and stay legal.
+    let mut last_offset: HashMap<(&str, &str), u32> = HashMap::new();
+    let mut monotonic_reported: BTreeSet<(&str, &str)> = BTreeSet::new();
+    // Field identity index for the observation-row checks below. It is built
+    // up front because the class loop consumes `by_class` via `remove`.
+    let mut field_set: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
     for f in &ir.fields {
-        by_class
-            .entry((&f.module, &f.class_name))
-            .or_default()
-            .push(f);
+        let key = (f.module.as_str(), f.class_name.as_str());
+        by_class.entry(key).or_default().push(f);
+        field_set.insert((f.module.as_str(), f.class_name.as_str(), f.name.as_str()));
+        if let Some(&prev) = last_offset.get(&key) {
+            if f.offset < prev && monotonic_reported.insert(key) {
+                diag(
+                    &mut out,
+                    Severity::Error,
+                    format!(
+                        "{}::{}: field {} at +{:#X} breaks monotonic order (previous +{:#X})",
+                        f.module, f.class_name, f.name, f.offset, prev
+                    ),
+                );
+            }
+        }
+        last_offset.insert(key, f.offset);
     }
     let known: BTreeSet<(&str, &str)> = ir
         .classes
         .iter()
         .map(|c| (c.module.as_str(), c.name.as_str()))
         .collect();
+    let sizes: HashMap<(&str, &str), u32> = ir
+        .classes
+        .iter()
+        .map(|c| ((c.module.as_str(), c.name.as_str()), c.size))
+        .collect();
     for c in &ir.classes {
-        if !seen.insert((&c.module, &c.name)) {
+        if !seen.insert((c.module.as_str(), c.name.as_str())) {
             diag(
                 &mut out,
                 Severity::Error,
@@ -399,12 +510,55 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                     ),
                 );
             }
+            // A base subobject cannot be larger than the class that embeds it.
+            // Same-module first: within one module the (module, name) key is
+            // the class itself (a same-module homonym would already be a
+            // duplicate-class error above). Otherwise compare only when the
+            // base name is unique across every module; an ambiguous or
+            // absent cross-module base is skipped (its offset is still
+            // checked), because guessing across scopes is worse than
+            // skipping the rule for it.
+            let same_module = sizes.get(&(c.module.as_str(), b.name.as_str()));
+            let cross_unique: Option<(&str, u32)> = if same_module.is_none() {
+                let mut found = sizes.iter().filter_map(|(k, v)| {
+                    if k.1 == b.name.as_str() {
+                        Some((k.0, *v))
+                    } else {
+                        None
+                    }
+                });
+                match (found.next(), found.next()) {
+                    (Some(one), None) => Some(one),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            if let Some((base_module, base_size)) = same_module
+                .map(|&s| (c.module.as_str(), s))
+                .or(cross_unique)
+            {
+                if c.size != 0 && base_size != 0 && base_size > c.size {
+                    diag(
+                        &mut out,
+                        Severity::Error,
+                        format!(
+                            "{}::{}: base {} (defined in {}) size {:#X} is larger than derived size {:#X}",
+                            c.module, c.name, b.name, base_module, base_size, c.size
+                        ),
+                    );
+                }
+            }
         }
         let mut fields: Vec<&Field> = by_class
             .remove(&(c.module.as_str(), c.name.as_str()))
             .unwrap_or_default();
         fields.sort_by(|a, b| (a.offset, &a.name).cmp(&(b.offset, &b.name)));
         let mut names: BTreeSet<&str> = BTreeSet::new();
+        // Union-aware size union: same-offset fields are one storage slot
+        // (union/alias rows exist in real dumps), so only the widest member of
+        // each offset group counts towards the class size.
+        let mut widest_at: BTreeMap<u32, u32> = BTreeMap::new();
         let mut prev_end: u32 = 0;
         let mut prev: Option<&Field> = None;
         for f in &fields {
@@ -430,14 +584,19 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                     ),
                 );
             }
+            widest_at
+                .entry(f.offset)
+                .and_modify(|w| *w = (*w).max(f.size))
+                .or_insert(f.size);
             // Same offset = union/alias (metadata-only duplicates exist), allowed.
             // A field starting inside the previous field's range at another
-            // offset is a partial overlap: layout is not trustworthy.
+            // offset is a partial overlap: the walker misread the layout, so
+            // the dump is rejected instead of generating overlapping accessors.
             if let Some(p) = prev {
                 if f.offset != p.offset && f.offset < prev_end {
                     diag(
                         &mut out,
-                        Severity::Warn,
+                        Severity::Error,
                         format!(
                             "{}::{}: {} at +{:#X} overlaps {} (+{:#X}..+{:#X})",
                             c.module, c.name, f.name, f.offset, p.name, p.offset, prev_end
@@ -459,6 +618,110 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                     ),
                 );
             }
+        }
+        // Backstop: for in-bounds, non-overlapping rows the union cannot
+        // exceed the class size, so this fires only together with the
+        // boundary or overlap rule above. It stays because a single
+        // aggregate number is the cheapest cross-check to eyeball in a log.
+        let union_size: u64 = widest_at.values().map(|&s| s as u64).sum();
+        if c.size != 0 && union_size > c.size as u64 {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!(
+                    "{}::{}: field sizes total {} exceed class size {:#X}",
+                    c.module, c.name, union_size, c.size
+                ),
+            );
+        }
+    }
+    // Enumerator rows come straight from engine memory: a repeated enum or a
+    // repeated enumerator NAME means the stride walk drifted, so the dump is
+    // rejected. Repeated VALUES are legal Source2 aliases, not drift: real
+    // schema enums carry them on purpose (`DOTATeam_t::DOTA_TEAM_FIRST ==
+    // DOTA_TEAM_GOODGUYS`, `DamageTypes_t::DMG_LASTGENERICFLAG == DMG_ACID`,
+    // `Disposition_t::D_ER == D_ERROR`), and flagging them would keep every
+    // live `--strict` run red. Only the names are checked.
+    let mut seen_enums: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for e in &ir.enums {
+        if !seen_enums.insert((e.module.as_str(), e.name.as_str())) {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!("duplicate enum {}::{}", e.module, e.name),
+            );
+            continue;
+        }
+        let mut names: BTreeSet<&str> = BTreeSet::new();
+        for v in &e.values {
+            if !names.insert(v.name.as_str()) {
+                diag(
+                    &mut out,
+                    Severity::Error,
+                    format!("{}::{}: duplicate enumerator {}", e.module, e.name, v.name),
+                );
+            }
+        }
+    }
+    // Observation rows are not schema facts, but a row that cannot be tied
+    // back to the dump that carries it is a collector bug: a nameless row,
+    // an off-vocabulary kind, or a range that names no known field (or
+    // claims zero samples) fails the run like any other misread.
+    for r in &ir.resource_names {
+        if r.name.is_empty() {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!("resource name with empty name (kind {:?})", r.kind),
+            );
+        } else if !RESOURCE_KINDS.contains(&r.kind.as_str()) {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!(
+                    "resource {:?} has unknown kind {:?} (expected one of {})",
+                    r.name,
+                    r.kind,
+                    RESOURCE_KINDS.join("|")
+                ),
+            );
+        }
+    }
+    for r in &ir.field_ranges {
+        if r.module.is_empty() || r.class_name.is_empty() || r.field_name.is_empty() {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!(
+                    "field range with empty module/class/field: {:?}/{:?}/{:?}",
+                    r.module, r.class_name, r.field_name
+                ),
+            );
+            continue;
+        }
+        if !field_set.contains(&(
+            r.module.as_str(),
+            r.class_name.as_str(),
+            r.field_name.as_str(),
+        )) {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!(
+                    "field range for unknown field {}::{}::{}",
+                    r.module, r.class_name, r.field_name
+                ),
+            );
+        }
+        if r.samples == 0 {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!(
+                    "field range {}::{}::{} recorded no samples",
+                    r.module, r.class_name, r.field_name
+                ),
+            );
         }
     }
     let mut orphan: BTreeSet<(&str, &str)> = BTreeSet::new();
@@ -535,14 +798,14 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
     for n in &ir.netprops {
         if !n.change_callback.is_empty() {
             callbacks
-                .entry((&n.table, &n.name))
-                .or_insert((&n.change_callback, n.change_tag));
+                .entry((n.table.as_str(), n.name.as_str()))
+                .or_insert((n.change_callback.as_str(), n.change_tag));
         }
     }
     let mut fields_by: HashMap<(&str, &str), Vec<&Field>> = HashMap::new();
     for f in &ir.fields {
         fields_by
-            .entry((&f.module, &f.class_name))
+            .entry((f.module.as_str(), f.class_name.as_str()))
             .or_default()
             .push(f);
     }
@@ -823,6 +1086,176 @@ mod tests {
         assert!(d.iter().any(|d| d.text.contains("duplicate class")));
         assert!(d.iter().any(|d| d.text.contains("runs past class size")));
         assert!(d.iter().any(|d| d.text.contains("unknown class")));
+    }
+
+    // SAM-168 (plan_v3 §D-03): every self-check rule catches its own defect
+    // on a corrupted fixture. Each bad document below trips the rule under
+    // test (plus, where unavoidable, the rules it implies: the sum backstop
+    // always fires together with the boundary rule by construction).
+    #[test]
+    fn self_checks_catch_each_defect() {
+        for (name, doc, needle) in [
+            (
+                "field-size sum",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":32}],
+                "fields":[{"module":"m","class_name":"A","name":"x","type":"int32","offset":0,"size":12},
+                          {"module":"m","class_name":"A","name":"y","type":"int32","offset":12,"size":12},
+                          {"module":"m","class_name":"A","name":"z","type":"int32","offset":24,"size":12}]}"#,
+                "field sizes total 36 exceed class size",
+            ),
+            (
+                "non-monotonic offsets",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":32}],
+                "fields":[{"module":"m","class_name":"A","name":"first","type":"int32","offset":8,"size":4},
+                          {"module":"m","class_name":"A","name":"second","type":"int32","offset":0,"size":4}]}"#,
+                "breaks monotonic order",
+            ),
+            (
+                "partial overlap",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":64}],
+                "fields":[{"module":"m","class_name":"A","name":"a","type":"int32","offset":0,"size":16},
+                          {"module":"m","class_name":"A","name":"b","type":"int32","offset":8,"size":8}]}"#,
+                "overlaps",
+            ),
+            (
+                "base larger than derived",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"Base","size":128},
+                           {"module":"m","name":"Child","size":64,
+                            "bases":[{"name":"Base","offset":0}]}]}"#,
+                "larger than derived size",
+            ),
+            (
+                "cross-module base larger than derived",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m1","name":"Base","size":128},
+                           {"module":"m2","name":"Child","size":64,
+                            "bases":[{"name":"Base","offset":0}]}]}"#,
+                "larger than derived size",
+            ),
+            (
+                "duplicate enumerator names",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":8}],
+                "enums":[{"module":"m","name":"E","values":[
+                    {"name":"DUP","value":3},{"name":"DUP","value":4}]}]}"#,
+                "duplicate enumerator DUP",
+            ),
+            (
+                "stale field range",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":8}],
+                "fields":[{"module":"m","class_name":"A","name":"x","type":"int32","offset":0,"size":4}],
+                "field_ranges":[{"module":"m","class":"A","field":"gone",
+                                 "min":"0","max":"1","typical":"0","samples":7}]}"#,
+                "field range for unknown field",
+            ),
+        ] {
+            let ir = load(doc).unwrap();
+            let diags = verify_layout(&ir);
+            assert!(
+                diags
+                    .iter()
+                    .any(|d| d.severity == Severity::Error && d.text.contains(needle)),
+                "{name}: no error containing {needle:?}: {diags:?}"
+            );
+        }
+        // Same-offset union/alias rows must not trip the sum or overlap rules.
+        let union_ok = load(
+            r#"{"meta":{"format_version":1,"mode":"live"},
+            "classes":[{"module":"m","name":"U","size":16}],
+            "fields":[{"module":"m","class_name":"U","name":"wide","type":"int32","offset":0,"size":8},
+                      {"module":"m","class_name":"U","name":"narrow","type":"int16","offset":0,"size":4}]}"#,
+        )
+        .unwrap();
+        assert!(verify_layout(&union_ok).is_empty());
+        // Intentional Source2 value aliases (DOTATeam_t, DamageTypes_t,
+        // Disposition_t in the live game) are not drift and stay green.
+        let aliases_ok = load(
+            r#"{"meta":{"format_version":1,"mode":"live"},
+            "classes":[{"module":"m","name":"A","size":8}],
+            "enums":[{"module":"m","name":"DOTATeam_t","values":[
+                {"name":"DOTA_TEAM_FIRST","value":2},
+                {"name":"DOTA_TEAM_GOODGUYS","value":2},
+                {"name":"DOTA_TEAM_CUSTOM_MIN","value":6},
+                {"name":"DOTA_TEAM_CUSTOM_1","value":6}]}],
+            "resource_names":[{"module":"","kind":"ability","name":"lion_impale"}],
+            "field_ranges":[{"module":"m","class":"A","field":"x",
+                             "min":"0","max":"9","typical":"1","samples":4}],
+            "fields":[{"module":"m","class_name":"A","name":"x","type":"int32","offset":0,"size":4}]}"#,
+        )
+        .unwrap();
+        assert!(verify_layout(&aliases_ok).is_empty());
+    }
+
+    // The dumper writes `"class"`/`"field"` keys while older fixtures use
+    // `"class_name"`/`"field_name"`: both spellings must load and verify
+    // identically, or every real dump fails as "unknown class".
+    #[test]
+    fn wire_spellings_verify_like_fixture_spellings() {
+        let wire = load(
+            r#"{"meta":{"format_version":1,"mode":"live"},
+            "classes":[{"module":"m","name":"A","size":16}],
+            "fields":[{"module":"m","class":"A","name":"x","type":"int32","offset":0,"size":8},
+                      {"module":"m","class":"A","name":"y","type":"int16","offset":8,"size":4}],
+            "field_ranges":[{"module":"m","class":"A","field":"x",
+                             "min":"0","max":"9","typical":"1","samples":4}],
+            "resource_names":[{"module":"","kind":"ability","name":"lion_impale"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(wire.fields[0].class_name, "A");
+        assert_eq!(wire.field_ranges[0].field_name, "x");
+        // Wire `"min"`/`"max"`/`"typical"` keys must land in the values,
+        // not silently default to "" (writer spells them short).
+        assert_eq!(wire.field_ranges[0].min_value, "0");
+        assert_eq!(wire.field_ranges[0].max_value, "9");
+        assert_eq!(wire.field_ranges[0].typical_value, "1");
+        assert_eq!(wire.field_ranges[0].samples, 4);
+        assert!(verify_layout(&wire).is_empty());
+    }
+
+    // SAM-168 (plan_v3 §D-03): two builds of one logical IR from shuffled
+    // input rows serialize to byte-identical output (the `cmp` fixture).
+    #[test]
+    fn render_is_byte_identical_for_shuffled_input() {
+        let fwd = load(DOC).unwrap();
+        let rev = load(
+            r#"{
+      "meta": {"format_version": 1, "mode": "live", "schema_hash": "00ff", "future_key": 7},
+      "classes": [
+        {"module":"client.dll","name":"C_Hero","parent":"C_Base","size":128,"bases":[{"name":"C_Base","offset":0}]},
+        {"module":"client.dll","name":"C_Base","parent":"","size":64,"metadata":["MNetworkVarNames"]}
+      ],
+      "fields": [
+        {"module":"client.dll","class_name":"C_Hero","name":"m_arr","type":"float32[3]","offset":104,"size":12},
+        {"module":"client.dll","class_name":"C_Hero","name":"m_pNode","type":"CGameSceneNode*","offset":96,"size":8},
+        {"module":"client.dll","class_name":"C_Hero","name":"m_vec","type":"CUtlVector< CHandle< C_Base > >","offset":64,"size":24},
+        {"module":"client.dll","class_name":"C_Base","name":"m_hOwner","type":"CHandle< C_Base >","offset":16,"size":4},
+        {"module":"client.dll","class_name":"C_Base","name":"m_iHealth","type":"int32","offset":8,"size":4,"metadata":["MNetworkEnable","MNetworkChangeCallback"]}
+      ],
+      "netprops": [
+        {"module":"client.dll","table":"C_Base","name":"m_iHealth","change_callback":"OnHealthChanged","change_tag":3}
+      ]
+    }"#,
+        )
+        .unwrap();
+        // The shuffled input trips only the document-order rule (offsets
+        // 104/96/64/8/16 are not monotonic); the canonical render is still
+        // byte-identical, which is exactly the reproducibility guarantee.
+        assert!(verify_layout(&fwd).is_empty());
+        assert!(verify_layout(&rev)
+            .iter()
+            .any(|d| d.severity == Severity::Error && d.text.contains("breaks monotonic order")));
+        let a = render("// b", &fwd);
+        let b = render("// b", &rev);
+        assert_eq!(a.files, b.files);
+        assert!(!a.files.is_empty());
+        for (_, body) in &a.files {
+            assert!(!body.contains('\r'));
+        }
     }
 
     #[test]

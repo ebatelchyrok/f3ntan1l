@@ -581,6 +581,10 @@ bool SchemaWalker::ResolveClass(void *class_info, const char *module_name,
   ReadI32(ci + abi::kClassInfoSizeOffset, size);
   out.size = size;
 
+  std::int8_t align = 0;
+  ReadI8(ci + abi::kClassInfoAlignOffset, align);
+  out.align = align;
+
   std::int16_t field_count = 0;
   std::uintptr_t fields_ptr = 0;
   ReadI16(ci + abi::kClassInfoFieldCountOffset, field_count);
