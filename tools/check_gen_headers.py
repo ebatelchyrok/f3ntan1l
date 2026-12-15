@@ -51,37 +51,33 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (Merge SAM-174 + SAM-171/dev, attempt 3, measured 2026-12-15):
+# R3 pin (merge SAM-174 + SAM-171/dev, measured 2026-12-15):
 # one-hero quoted-include closure in bytes, keyed by resolved path
 # (per-edge resolution). Re-pin from this tool's output when red, with
 # the task/PR that justified it.
 # 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
-# drift already present on origin/dev (SAM-166 fn:: growth, SAM-170 layout):
-# SAM-168 touches no sdk/include or third_party files.
-# 10564134 -> 10570889 (+6755 B, 76 -> 78 files) is SAM-174 (B2-8) growth:
-# bridge_def.hpp +2302 (10 trailing [Group:Memory] verbs), abi_autogen.hpp
-# +2074 (version/pin history), plus 2 new headers in the closure via
-# bridge_def.hpp (dota/mem_abi.hpp 1116 B + fn/mem_class_id.hpp 1263 B).
-# 10571119 is the dev-side pin for the same base (SAM-158 R-01 pool metrics:
+# drift already present on origin/dev (SAM-166 fn:: growth, SAM-170
+# layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no sdk/include
+# or third_party files).
+# 10564134 -> 10571119 (+6985): SAM-158 task headers (R-01 pool metrics:
 # pool_stats/JobsPoolStats/PoolStats verb in jobs.hpp, jobs_abi.hpp,
-# bridge_def.hpp, abi_autogen.hpp, +6985 task headers + 839 upstream drift).
-# Merge SAM-174 + SAM-158: 10570889 (HEAD) + 10571119 (dev) union measured
-# 10578555 at 78 files (both growths additive, no header removed; pinned
-# from this tool's output on the merged tree).
-# Dev side (SAM-158 CI fix 1 + SAM-168 CI fix 2, confirmed SAM-171/dev
-# merge): 10571119 at 76 files (SAM-171 adds nothing here).
-# Merge SAM-174 + SAM-171/dev (attempt 3): 10578555 (HEAD, 78 files) +
-# dev-side pool_stats/JobsPoolStats verbs (+2642) = 10581197 at 78 files
-# (both growths additive, no header removed; pinned from this tool's
-# output on the merged tree).
-# SAM-174 review fix 2 (+152 B at 78 files): dev guard-page routing in
-# fn/mem_class.hpp (BasicHeap<Plugin>) + Coroutine-frame comment in
-# fn/mem.hpp; re-pinned 10581197 -> 10581349 from this tool's output
-# on HEAD. Merged-tree note for the
-# dev merge: origin/dev tip (SAM-169 IR schema) adds 0 bytes here —
-# same-size IR-hash header lines, tools/ outside the closure — so the
-# merged tree re-measures 10581349; resolve the dev-side pin hunk by
-# keeping this file.
+# bridge_def.hpp, abi_autogen.hpp). Total 10563295 -> 10571119 (+7824).
+# Merged SAM-169 tree re-measures exactly 10571119 at 76 files (only
+# same-size IR-hash lines, headers outside the lion closure); merged
+# SAM-171 tree likewise re-measures 10571119 at 76 files: neither adds
+# bytes here (dev-side history, kept).
+# SAM-174 (B2-8) growth on top of the 10571119 base, measured as union
+# 10578555 at 78 files (no header removed): bridge_def.hpp grows by the
+# 10 trailing [Group:Memory] verbs, abi_autogen.hpp by version/pin
+# history, plus 2 new headers entering the closure via bridge_def.hpp
+# (dota/mem_abi.hpp + fn/mem_class_id.hpp), plus dev-side
+# pool_stats/JobsPoolStats verbs.
+# 10578555 -> 10581197 -> 10581349: SAM-174 review fix 2 (+152 B at
+# 78 files): dev guard-page routing in fn/mem_class.hpp (BasicHeap<Plugin>)
+# + Coroutine-frame comment in fn/mem.hpp.
+# Merged tree (this merge) re-measures 10581349 at 78 files via this
+# tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
+# (same-size IR-hash header lines, tools/ outside the closure).
 CLOSURE_BYTES_PIN = 10581349
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
