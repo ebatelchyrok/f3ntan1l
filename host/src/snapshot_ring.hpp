@@ -33,6 +33,7 @@
 // Host-only: std::mutex/shared_ptr/deque/thread здесь можно (это хост,
 // не COFF-плагин). Исключений не бросаем, аллокации — как везде в хосте.
 
+#include "dota/columns.hpp"
 #include "dota/types.hpp"
 #include "fn/rand.hpp"
 
@@ -56,6 +57,18 @@ inline constexpr size_t kSnapChunkBytes = 4096;
 // Колонок в SoA-виде: handles, positions, healths, max_healths, manas,
 // teams, flags — тот же порядок, что в dota::MeasureSnapshotColumns.
 inline constexpr size_t kSnapColumns = 7;
+// SAM-173: порядок обязан совпадать с dota::ColumnId (типизированные колонки
+// строятся поверх этого же SoA-вида, per-cell тики — их достройка).
+static_assert(kSnapColumns == dota::kColumnCount,
+              "SAM-173: ring column count drifted from dota::ColumnId");
+static_assert(static_cast<uint32_t>(dota::ColumnId::Handles) == 0 &&
+                  static_cast<uint32_t>(dota::ColumnId::Positions) == 1 &&
+                  static_cast<uint32_t>(dota::ColumnId::Healths) == 2 &&
+                  static_cast<uint32_t>(dota::ColumnId::MaxHealths) == 3 &&
+                  static_cast<uint32_t>(dota::ColumnId::Manas) == 4 &&
+                  static_cast<uint32_t>(dota::ColumnId::Teams) == 5 &&
+                  static_cast<uint32_t>(dota::ColumnId::Flags) == 6,
+              "SAM-173: ring column order drifted from dota::ColumnId");
 // Опубликованных версий в кольце. Пины сверх кольца держат версии живыми.
 inline constexpr size_t kSnapRingCap = 8;
 // R-05: закрепление дольше этого — «вечное», только счётчик в профиль.

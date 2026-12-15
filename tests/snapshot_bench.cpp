@@ -10,6 +10,8 @@
 //   snapshot_bench --host-dll <path> --out bench/snapshot_current.json [--config bench/snapshot_match.json] [--quick]
 // Печатает профиль (строка на колонку + итоги) в stdout и пишет JSON с
 // версией формата (schema 1) для шлюза производительности В0-8.
+// SAM-173: накладные расходы тиков изменений колонок (UpdateColumnTicks
+// поверх пары A/B, медиана/p99) — секция change_ticks того же JSON.
 // Плагинный ABI не меняется: только чтение CoreApiTable + FentanylMock*.
 //
 // Детерминизм: сцена полностью выводится из сида (fn::Pcg32 + целочисленные
@@ -638,6 +640,33 @@ int main(int argc, char **argv) {
   CheckExpected("ring_head_bytes", ring.head_version_bytes,
                 bench_cfg.expected.ring_head_bytes);
 
+  // --- SAM-173: накладные расходы тиков изменений колонок (шлюз B0-8). ---
+  // Та же пара A/B: per-cell тики поверх готовых видов, caller-буферы.
+  // Повторы независимы без сброса таблицы: сравнение идёт вид-против-вида,
+  // состояние таблицы на объём работы не влияет.
+  std::vector<uint32_t> tick_cells(
+      kRows * dota::kColumnCount, 0u);
+  uint32_t tick_cols[dota::kColumnCount]{};
+  std::vector<double> tick_us;
+  tick_us.reserve(static_cast<size_t>(kReps));
+  size_t tick_changed = 0;
+  for (int r = 0; r < kWarmup + kReps; ++r) {
+    const auto t0 = Clock::now();
+    tick_changed = dota::UpdateColumnTicks(
+        owned_a.view.cols, owned_b.view.cols, dota::kAllSnapshotColumns,
+        static_cast<uint32_t>(1000 + r), std::span<uint32_t>(tick_cells),
+        tick_cols);
+    sink += tick_changed + tick_cols[2];
+    const auto t1 = Clock::now();
+    if (r >= kWarmup)
+      tick_us.push_back(
+          std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  const Stats st_tick = Summarize(tick_us);
+  if (tick_changed != ch.changed_cells)
+    Fail("change-tick count disagrees with the diff");
+  const size_t tick_bytes = tick_cells.size() * sizeof(uint32_t);
+
   // --- Детерминизм: та же сцена с тем же сидом — те же байты. ---
   // Чистая пересборка (MockReset сбрасывает хэндлы) обязана дать diff 0/0
   // против копии тика A, а не diff мутированного тика B (64/64).
@@ -745,6 +774,10 @@ int main(int argc, char **argv) {
   std::printf("[snapshot] changed cells=%zu/%zu rows=%zu frac=%.6f\n",
               ch.changed_cells, ch.total_cells, ch.changed_rows,
               ch.changed_fraction());
+  std::printf("[snapshot] change_ticks cells=%zu tick_bytes=%zu "
+              "median_us=%.3f p99_us=%.3f reps=%d\n",
+              tick_changed, tick_bytes, st_tick.median_us, st_tick.p99_us,
+              kReps);
   CheckExpected("grid_cells", bounds.cells, bench_cfg.expected.grid_cells);
   CheckExpected("bytes_grid", cost.bytes_grid, bench_cfg.expected.bytes_grid);
   CheckExpected("bytes_total", cost.bytes_total,
@@ -813,6 +846,10 @@ int main(int argc, char **argv) {
                "\"changed_rows\": %zu, \"fraction\": %.6f},\n",
                ch.changed_cells, ch.total_cells, ch.changed_rows,
                ch.changed_fraction());
+  std::fprintf(f,
+               "  \"change_ticks\": {\"cells\": %zu, \"tick_bytes\": %zu, "
+               "\"median_us\": %.3f, \"p99_us\": %.3f},\n",
+               tick_changed, tick_bytes, st_tick.median_us, st_tick.p99_us);
   std::fprintf(f, "  \"copy_full_us\": %.3f,\n", copy_full_us);
   std::fprintf(f,
                "  \"ring\": {\"chunk_bytes\": %zu, \"ring_cap\": %zu, "

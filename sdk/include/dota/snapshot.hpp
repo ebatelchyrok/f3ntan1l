@@ -11,6 +11,7 @@
 //   uint32_t tick = ::dota::detail::g_Api->GameRules_GetTick();
 //   // читать только cols.*, только пока тик хоста <= tick + 1.
 
+#include "dota/columns.hpp"
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/types.hpp"
 #include "fn/crt.hpp"

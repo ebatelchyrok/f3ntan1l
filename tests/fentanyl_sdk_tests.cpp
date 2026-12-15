@@ -20576,6 +20576,143 @@ bool RunSuiteSam171() {
   return true;
 }
 
+// SAM-173 [plan v3 B1-6]: typed snapshot columns over synthetic SoA views
+// (no host): per-cell change ticks, Changed true exactly one tick,
+// Added/Removed by handle identity, Until guard re-evaluates only on
+// subscribed-column moves.
+bool RunSuiteSam173() {
+  std::printf("[Suite Sam173] dota::Column change ticks...\\n");
+
+  // 1. Column descriptors: value type, unit, column number, schema hash,
+  // stream. The IR static_asserts live in columns.hpp; here the pins.
+  {
+    static_assert(std::is_same_v<Column<&Unit::Hp>::Value, float>);
+    static_assert(std::is_same_v<Column<&Unit::Hp>::Units, Health>);
+    static_assert(Column<&Unit::Hp>::kColumn == ColumnId::Healths);
+    static_assert(Column<&Unit::Hp>::kInSnapshot);
+    static_assert(Column<&Unit::Hp>::kStream == Stream::Any);
+    static_assert(CheckColumnValue<Column<&Unit::Hp>, float>::kOk);
+    static_assert(std::is_same_v<Column<&Unit::Armor>::Value, float>);
+    static_assert(!Column<&Unit::Armor>::kInSnapshot);
+    static_assert(Column<&Unit::Armor>::kColumn == kNoColumn);
+    static_assert(Column<&Unit::Armor>::kStream == Stream::Game);
+    static_assert(Column<&Unit::Armor>::kSchemaHash ==
+                  static_cast<Hash32>(
+                      schema::FieldId::m_flPhysicalArmorValue));
+    static_assert(sizeof(Unit) == 8);
+    static_assert(std::is_trivially_copyable_v<Unit>);
+    CHECK(static_cast<uint32_t>(ColumnId::Flags) == 6);
+    CHECK(kColumnCount == 7);
+  }
+
+  // 2. Change ticks: 3 rows, hp[1] moves at tick 11, manas untouched.
+  Handle h[3]{{11}, {22}, {33}};
+  Vec3 p[3]{{0, 0, 0}, {10, 0, 0}, {20, 0, 0}};
+  float hp[3]{100.0f, 200.0f, 300.0f};
+  float mhp[3]{100.0f, 200.0f, 300.0f};
+  float mp[3]{50.0f, 75.0f, 100.0f};
+  uint8_t tm[3]{2, 2, 3};
+  uint32_t fl[3]{1, 1, 1};
+  float hp11[3]{100.0f, 150.0f, 300.0f}; // tick-11 state: row 1 wounded
+  SoAEntityView prev{};
+  prev.count = 3;
+  prev.handles = h;
+  prev.positions = p;
+  prev.healths = hp;
+  prev.max_healths = mhp;
+  prev.manas = mp;
+  prev.teams = tm;
+  prev.flags = fl;
+  SoAEntityView cur = prev;
+  cur.healths = hp11;
+  uint32_t cells[3 * kColumnCount]{};
+  uint32_t colt[kColumnCount]{};
+  CHECK(UpdateColumnTicks(prev, prev, kAllSnapshotColumns, 10,
+                          std::span<uint32_t>(cells, 21), colt) == 0);
+  CHECK(UpdateColumnTicks(prev, cur, kAllSnapshotColumns, 11,
+                          std::span<uint32_t>(cells, 21), colt) == 1);
+  CHECK(IsChanged(ColumnId::Healths, 1, 10,
+                  std::span<const uint32_t>(cells, 21), 3));
+  CHECK(!IsChanged(ColumnId::Healths, 1, 11,
+                   std::span<const uint32_t>(cells, 21), 3));
+  CHECK(!IsChanged(ColumnId::Healths, 0, 10,
+                   std::span<const uint32_t>(cells, 21), 3));
+  CHECK(!IsChanged(ColumnId::Manas, 1, 10,
+                   std::span<const uint32_t>(cells, 21), 3));
+  CHECK(colt[2] == 11); // healths lane moved
+  CHECK(colt[4] == 0);  // manas lane untouched
+  uint32_t rows[3]{};
+  CHECK(ChangedRows(ColumnId::Healths, 10,
+                    std::span<const uint32_t>(cells, 21), 3,
+                    std::span<uint32_t>(rows, 3)) == 1 &&
+        rows[0] == 1);
+  CHECK(ChangedRows(ColumnId::Healths, 11,
+                    std::span<const uint32_t>(cells, 21), 3,
+                    std::span<uint32_t>(rows, 3)) == 0);
+
+  // 3. Only subscribed columns are compared and written.
+  uint32_t cells2[3 * kColumnCount]{};
+  uint32_t colt2[kColumnCount]{};
+  CHECK(UpdateColumnTicks(prev, cur, 1u << 5, 12,
+                          std::span<uint32_t>(cells2, 21), colt2) == 0);
+  CHECK(colt2[2] == 0 && colt2[5] == 0);
+
+  // 4. No-change tick: identical content, Changed since the tick is false.
+  CHECK(UpdateColumnTicks(cur, cur, kAllSnapshotColumns, 12,
+                          std::span<uint32_t>(cells, 21), colt) == 0);
+  CHECK(!IsChanged(ColumnId::Healths, 1, 11,
+                   std::span<const uint32_t>(cells, 21), 3));
+
+  // 5. Added/Removed by handle identity.
+  Handle h4[4]{{11}, {22}, {33}, {44}};
+  SoAEntityView grown = cur;
+  grown.count = 4;
+  grown.handles = h4;
+  CHECK(CountAdded(prev, grown, std::span<uint32_t>(rows, 3)) == 1 &&
+        rows[0] == 3);
+  SoAEntityView shrunk = prev;
+  shrunk.count = 2;
+  CHECK(CountRemoved(prev, shrunk, std::span<uint32_t>(rows, 3)) == 1 &&
+        rows[0] == 2);
+  CHECK(CountAdded(prev, cur, std::span<uint32_t>(rows, 3)) == 0);
+  CHECK(CountRemoved(prev, cur, std::span<uint32_t>(rows, 3)) == 0);
+
+  // 6. Until guard: re-evaluates only on subscribed-column moves.
+  {
+    ColumnPollGuard g{1u << 2, {}};
+    uint32_t ct[kColumnCount]{};
+    ct[2] = 11;
+    CHECK(g.ShouldPoll(ct));
+    CHECK(!g.ShouldPoll(ct));
+    ct[4] = 12; // unsubscribed lane moves: still quiet
+    CHECK(!g.ShouldPoll(ct));
+    ct[2] = 12;
+    CHECK(g.ShouldPoll(ct));
+    CHECK(g.ShouldPoll(nullptr)); // no clock: evaluate, never skip blindly
+  }
+  {
+    uint32_t ct[kColumnCount]{};
+    ct[2] = 11;
+    uint32_t evaluations = 0;
+    auto guarded = GuardUntilColumns(
+        [&]() noexcept -> const uint32_t * { return ct; }, 1u << 2,
+        [&]() noexcept {
+          ++evaluations;
+          return true;
+        });
+    CHECK(guarded());
+    CHECK(evaluations == 1);
+    CHECK(!guarded());
+    CHECK(evaluations == 1);
+    ct[2] = 12;
+    CHECK(guarded());
+    CHECK(evaluations == 2);
+  }
+
+  std::printf("[Suite Sam173] PASSED\\n");
+  return true;
+}
+
 // SAM-157: замер снимка полного матча (план v3 R-05 шаг 1). Сцена —
 // tests/snapshot_match_scene.hpp, канон — bench/snapshot_match.json.
 // Литералы ниже (310/11470/900/16310/64/2170) — независимый пин канона:
@@ -22267,6 +22404,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam162(host, api);
   ok = ok && RunSuiteSam166();
   ok = ok && RunSuiteSam171();
+  ok = ok && RunSuiteSam173();
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
