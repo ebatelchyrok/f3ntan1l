@@ -63,12 +63,33 @@ struct UnloadCount {
 };
 
 // SAM-159: plugin-owned service probe — dies with the module on unload,
-// reload and fault (Suite 159f). Never dereferenced by the host/test.
+// reload and fault (Suite 159f). Layout — зеркало ProbeServiceMirror
+// в fentanyl_sdk_tests.cpp (Suite SAM-175), меняются только синхронно.
+// SAM-175: поля подписок доказывают контракт kCapIntercept сьюту:
+// lifecycle-подписка обязана проходить без права, мидлварь — нет.
 struct ProbeService {
     static constexpr dota::Hash64 kServiceId =
         dota::Hash64Str("TestOmniPlugin/ProbeService");
     uint32_t magic = 0x159F;
+    uint64_t lifecycle_sub = 0;   // плагин → тест: id подписки OnUpdate
+    uint64_t middleware_sub = 0;  // плагин → тест: id подписки OnEntityCreate
+    uint32_t consume_flag = 0;    // тест → плагин: lifecycle-колбэк вернёт Consume
 };
+
+// SAM-175: тривиальные колбэки зонда (возвращают Continue, видимого эффекта
+// на игру нет). Lifecycle-зонд идёт приоритетом выше AutoWire (500): с
+// consume_flag он проверяет, что хост режет Consume без права и пропускает
+// с правом.
+inline Enum::Flow ProbeLifecycleThunk(void* ctx, const void*, size_t) noexcept {
+    auto* probe = static_cast<ProbeService*>(ctx);
+    if (probe->consume_flag != 0u)
+        return Enum::Flow::Consume;
+    return Enum::Flow::Continue;
+}
+
+inline Enum::Flow ProbeMiddlewareThunk(void*, const void*, size_t) noexcept {
+    return Enum::Flow::Continue;
+}
 
 // Некооперативная задача: stop-флаг хоста игнорирует (карантин держится до
 // gate=1), пулу помогает через yield_now — воркер не клинит, CPU не жжёт.
@@ -178,6 +199,17 @@ public:
         // attributes the Register to our env); Suite 159f asserts it dies
         // with the module. Best-effort: load must not depend on it.
         (void)dota::SDK::Expose<ProbeService>(&probe_service_);
+        // SAM-175: K-08 contract probes (Suite SAM-175 reads them back
+        // through the service): the lifecycle sub must succeed without
+        // kCapIntercept, the middleware sub only with it. The lifecycle
+        // probe rides above AutoWire (500) so consume_flag starves ticks
+        // only when the module is entitled to middleware.
+        probe_service_.lifecycle_sub = dota::detail::SubscribeTrackedHook(
+            dota::Topic::OnUpdate, &ProbeLifecycleThunk, &probe_service_,
+            1000);
+        probe_service_.middleware_sub = dota::detail::SubscribeTrackedHook(
+            dota::Topic::OnEntityCreate, &ProbeMiddlewareThunk,
+            &probe_service_, 0);
         enabled_.SetCallback([this]() noexcept { ++menu_cb_hits_; }, true);
         net_intercept_id_ = dota::net::InterceptSend<DummyClientPacket>(
             [this](DummyClientPacket& pkt) noexcept -> dota::net::PacketAction {

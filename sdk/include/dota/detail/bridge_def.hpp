@@ -264,10 +264,14 @@ enum class GlobalKind : std::uint8_t;
      bool flag)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Menu_SetWidgetCallback,                                              \
     (uint64_t widget_id, void (*cb)(void *), void *ctx, bool force_call)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  // SAM-175: Hook_Subscribe is ungated (cap 0): every plugin's own ticks/draw
+  // arrive through it, so default loads must keep the verb. Middleware power
+  // (non-lifecycle topics) is denied at subscribe time by the
+  // host (needs kCapIntercept), and injection stays gated below.
   X(uint64_t, Hook_Subscribe,                                                  \
     (dota::TopicId topic,                                                      \
      dota::Enum::Flow(*cb)(void *ctx, const void *payload, size_t size),       \
-     void *ctx, int32_t priority)) DOTA_VERB(Unmarked, kCapIntercept, Normal) \
+     void *ctx, int32_t priority))                                             \
   X(void, Hook_Unsubscribe, (uint64_t sub_id))                                 \
   X(dota::Enum::Flow, Hook_Publish,                                            \
     (dota::TopicId topic, const void *payload, size_t size)) DOTA_VERB(Unmarked, kCapIntercept, Normal) \

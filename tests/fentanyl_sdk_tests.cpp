@@ -2503,16 +2503,14 @@ bool RunSuite2(const HostBindings &host,
 
 // ==================== SUITE 3 & 4 HELPERS ====================
 
-// SAM-175 round-2: тики/отрисовка едут через Hook_Subscribe (гейт kCapIntercept
-// с K-08, вне kCapAll/kCapDefault) — lifecycle-загрузки грантят его явно.
+// SAM-175: тики/отрисовка едут через Hook_Subscribe, но верб открыт, а свои
+// lifecycle-топики хост разрешает без kCapIntercept (IsLifecycleTopic) —
+// обычной загрузки достаточно, права докупают только мидлварь-тесты явно.
 // Отказные пути покрыты Suite 21c/SAM-175. Для Direct DLL маска игнорируется
 // (полная таблица), поведение не меняется.
 inline bool LoadPluginWithLifecycle(const HostBindings &host,
                                     const std::filesystem::path &p) {
-  return host.LoadPluginEx(p.c_str(),
-                           dota::coff::kCapDefault |
-                               dota::coff::kCapIntercept,
-                           0);
+  return host.LoadPlugin(p.c_str());
 }
 
 bool RunTestOmniLifecycle(const HostBindings &host,
@@ -11054,7 +11052,7 @@ bool RunSuite21c_Capabilities(const HostBindings &host,
 
   // Full caps minus Panorama: loads, ticks, and the Panorama group reads null
   // while every other group stays live. kCapIntercept is added explicitly:
-  // middleware verbs are gated on it (K-08) and it is not in kCapAll.
+  // middleware topics and Hook_Publish are gated on it (K-08).
   const uint64_t kNoPano =
       (dota::coff::kCapAll & ~dota::coff::kCapPanorama) | dota::coff::kCapIntercept;
   CHECK(host.LoadPluginEx(test_obj.c_str(), kNoPano, 0));
@@ -11511,9 +11509,8 @@ bool RunSuite159f_FaultAndQuarantine(const HostBindings &host,
   // --- Fault: everything owned dies with the module, image stays mapped. ---
   // kCapServices is explicit (not in kCapAll since K-08 default «Нет»):
   // without it the probe service never registers. kCapIntercept is explicit
-  // too: OnEntityCreate dispatch rides Hook_Subscribe (gated on it since
-  // K-08, not in kCapAll), and without hooks the quarantine gate below
-  // never spawns.
+  // too: OnEntityCreate is a middleware topic (denied without the right),
+  // and without that subscription the quarantine gate below never spawns.
   CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll |
                                                  dota::coff::kCapServices |
                                                  dota::coff::kCapIntercept,
@@ -16382,8 +16379,8 @@ bool RunSuite57_JobsV2(const HostBindings &host,
   // OnUnload, учёт нули (§6.4 Р7, поправка 2026-12-07). 11d-bis ниже —
   // карантин ПОСЛЕ OnUnload (второй Cancel) и флаг однократности
   // on_unload_called: повтор после дренирования пропускает OnUnload.
-  // kCapIntercept: гейт-задача спавнится на OnEntityCreate, диспатч едет
-  // через Hook_Subscribe (гейт K-08, вне kCapAll) — без него started=0.
+  // kCapIntercept: гейт-задача спавнится на OnEntityCreate (мидлварь-топик,
+  // без права подписка отклоняется) — без него started=0.
   {
     host.UnloadAll();
     CHECK(host.LoadPluginEx(test_obj.c_str(),
@@ -22383,7 +22380,10 @@ bool RunSuiteSam175(const HostBindings &host,
     CHECK(cap_of("Net_IssueStructuredOrder") == dota::coff::kCapOrders);
     CHECK(cap_of("Net_GetCurrentUserCmd") == dota::coff::kCapUserOrders);
     CHECK(cap_of("Orders_IsUnderManualOverride") == dota::coff::kCapUserOrders);
-    CHECK(cap_of("Hook_Subscribe") == dota::coff::kCapIntercept);
+    // SAM-175: Hook_Subscribe открыт (cap 0) — тики едут через него, право
+    // проверяется в вербе по топику (IsLifecycleTopic). Hook_Publish
+    // (инъекция чужих событий) остаётся за kCapIntercept.
+    CHECK(cap_of("Hook_Subscribe") == 0);
     CHECK(cap_of("Hook_Publish") == dota::coff::kCapIntercept);
     CHECK(cap_of("Hook_Unsubscribe") == 0);
     CHECK(cap_of("Orders_ClaimUnit") == dota::coff::kCapOverride);
@@ -22431,14 +22431,70 @@ bool RunSuiteSam175(const HostBindings &host,
     CHECK(table_field("Service_Query") != nullptr);
     CHECK(table_field("Order_Submit") != nullptr);
     CHECK(table_field("Ui_BeginWindow") != nullptr);
-    // kCapIntercept не выдан: middleware закрыт и в копии, остальное живо.
-    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Hook_Subscribe") ==
+    // SAM-175: Hook_Subscribe открыт (lifecycle едет через него), а
+    // Hook_Publish (инъекция чужих событий) закрыт без kCapIntercept —
+    // и в копии, и в import gate.
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Hook_Subscribe") !=
           nullptr);
-    CHECK(table_field("Hook_Subscribe") == nullptr);
+    CHECK(table_field("Hook_Subscribe") != nullptr);
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Hook_Publish") ==
+          nullptr);
     CHECK(table_field("Hook_Publish") == nullptr);
-    deny_names("Hook_Subscribe", "kCapIntercept");
+    deny_names("Hook_Publish", "kCapIntercept");
+    // K-08 контракт подписок (зонд test_omni, читается через сервис):
+    // своя lifecycle-подписка проходит без kCapIntercept, чужой
+    // мидлварь-топик отклоняется в вербе (id 0). Layout 1:1 с ProbeService
+    // в test_omni_plugin.cpp, меняются только синхронно.
+    struct ProbeServiceMirror {
+      uint32_t magic = 0;
+      uint64_t lifecycle_sub = 0;
+      uint64_t middleware_sub = 0;
+      uint32_t consume_flag = 0;
+    };
+    const auto query_probe = [&]() {
+      return static_cast<const ProbeServiceMirror *>(
+          api->Service_Query(Hash64Str("TestOmniPlugin/ProbeService")));
+    };
+    {
+      const auto *probe = query_probe();
+      CHECK(probe != nullptr);
+      CHECK(probe->magic == 0x159F);
+      CHECK(probe->lifecycle_sub != 0);
+      CHECK(probe->middleware_sub == 0);
+      // Без права Consume lifecycle-зонда режется хостом в Continue:
+      // чужие тики не голодают, свои ордеры идут.
+      const_cast<ProbeServiceMirror *>(probe)->consume_flag = 1;
+      PopulateOmniMockWorld(host, 200.0f);
+      (void)PopAllOrders(host);
+      host.Tick(1760, 0.033f);
+      host.Draw();
+      const auto orders_degraded = PopAllOrders(host);
+      CHECK(HasOrder(orders_degraded, Enum::UnitOrder::PickupRune));
+      const_cast<ProbeServiceMirror *>(probe)->consume_flag = 0;
+    }
     // Всё необязательное выдано: сокращённого режима нет.
     CHECK(host.CoffReducedCapsForTest(paths.test_obj.c_str()) == 0);
+    host.UnloadAll();
+    // С правом мидлварь-подписка проходит, а Consume lifecycle-зонда
+    // действует (глушит чужие тики): поведение entitled-модуля прежнее.
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                            kFull | dota::coff::kCapIntercept, 0));
+    {
+      const auto *probe = query_probe();
+      CHECK(probe != nullptr);
+      CHECK(probe->lifecycle_sub != 0);
+      CHECK(probe->middleware_sub != 0);
+      const_cast<ProbeServiceMirror *>(probe)->consume_flag = 1;
+      PopulateOmniMockWorld(host, 200.0f);
+      (void)PopAllOrders(host);
+      host.Tick(1761, 0.033f);
+      CHECK(PopAllOrders(host).empty());
+      const_cast<ProbeServiceMirror *>(probe)->consume_flag = 0;
+      (void)PopAllOrders(host);
+      host.Tick(1762, 0.033f);
+      const auto orders_restored = PopAllOrders(host);
+      CHECK(HasOrder(orders_restored, Enum::UnitOrder::PickupRune));
+    }
     host.UnloadAll();
     const uint64_t kNoServices =
         dota::coff::kCapAll & ~dota::coff::kCapServices;
@@ -22478,13 +22534,17 @@ bool RunSuiteSam175(const HostBindings &host,
     CHECK(table_field("Config_SaveProfile") == nullptr);
     CHECK(table_field("Storage_Set") == nullptr);
     host.UnloadAll();
-    // Сокращённый режим: тик и отрисовка идут без сервисов.
+    // Сокращённый режим: тик и отрисовка идут без сервисов, а плагин реально
+    // работает — ордеры после тика есть, а не отброшены.
     CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kNoServices, 0));
     PopulateOmniMockWorld(host, 200.0f);
     (void)PopAllOrders(host);
     host.Tick(1750, 0.033f);
     host.Draw();
-    (void)PopAllOrders(host);
+    const auto orders_reduced = PopAllOrders(host);
+    CHECK(HasOrder(orders_reduced, Enum::UnitOrder::PickupRune));
+    CHECK(HasOrder(orders_reduced, Enum::UnitOrder::CastPosition));
+    CHECK(HasOrder(orders_reduced, Enum::UnitOrder::AttackTarget));
     host.UnloadAll();
     host.Tick(1751, 0.033f);
     host.Draw();
@@ -22511,6 +22571,164 @@ bool RunSuiteSam175(const HostBindings &host,
     CHECK(ValidateManifestCaps(kCapServices, kCapServices) == nullptr);
     CHECK(ValidateManifestCaps(1ULL << 40, 0) != nullptr);
     CHECK(ValidateManifestCaps(kCapDraw, 1ULL << 40) != nullptr);
+  }
+
+  // 4c. E1019 сквозной: объект с чужим битом и с optional вне required
+  // грузиться отказывается (LoadPluginEx false), образа не остаётся
+  // (ModuleStats false, квота 0), хост не отравлен (оригинал грузится
+  // следом). Манифест правится копией test_obj: значения DotaPluginCaps /
+  // DotaPluginCapsOptional ищутся тем же разбором COFF, что и в
+  // tools/f3p.py (_read_image_caps). Тот же предикат, что в 4b, связывает
+  // отказ с кодом E1019 на тех же значениях.
+  {
+    struct CoffManifestLoc {
+      bool has_caps = false;
+      size_t caps_off = 0;
+      uint64_t caps = 0;
+      bool has_opt = false;
+      size_t opt_off = 0;
+      uint64_t opt = 0;
+    };
+    const auto u8at = [](const std::vector<char> &img,
+                         size_t at) -> uint8_t {
+      return static_cast<uint8_t>(img[at]);
+    };
+    const auto find_manifest = [&u8at](const std::vector<char> &img,
+                                       CoffManifestLoc &out) -> bool {
+      if (img.size() < 20)
+        return false;
+      uint16_t machine = 0, nsec = 0;
+      uint32_t symptr = 0, nsyms = 0;
+      std::memcpy(&machine, img.data(), 2);
+      std::memcpy(&nsec, img.data() + 2, 2);
+      std::memcpy(&symptr, img.data() + 8, 4);
+      std::memcpy(&nsyms, img.data() + 12, 4);
+      if (machine != 0x14Cu && machine != 0x8664u && machine != 0xAA64u)
+        return false;
+      if (symptr == 0 || nsyms == 0)
+        return false;
+      const size_t sec_base = 20;
+      if (sec_base + static_cast<size_t>(nsec) * 40 > img.size())
+        return false;
+      const size_t strtab =
+          static_cast<size_t>(symptr) + static_cast<size_t>(nsyms) * 18;
+      if (strtab >= img.size())
+        return false;
+      for (uint32_t i = 0; i < nsyms;) {
+        const size_t base =
+            static_cast<size_t>(symptr) + static_cast<size_t>(i) * 18;
+        if (base + 18 > img.size())
+          return false;
+        uint32_t value = 0;
+        uint16_t secnum = 0;
+        uint8_t cls = 0;
+        const uint8_t aux = u8at(img, base + 17);
+        std::memcpy(&value, img.data() + base + 8, 4);
+        std::memcpy(&secnum, img.data() + base + 12, 2);
+        std::memcpy(&cls, img.data() + base + 16, 1);
+        std::string name;
+        if (u8at(img, base) == 0 && u8at(img, base + 1) == 0 &&
+            u8at(img, base + 2) == 0 && u8at(img, base + 3) == 0) {
+          uint32_t stro = 0;
+          std::memcpy(&stro, img.data() + base + 4, 4);
+          const size_t npos = strtab + stro;
+          if (npos >= img.size())
+            return false;
+          size_t end = npos;
+          while (end < img.size() && u8at(img, end) != 0)
+            ++end;
+          name.assign(img.data() + npos, end - npos);
+        } else {
+          size_t end = 0;
+          while (end < 8 && u8at(img, base + end) != 0)
+            ++end;
+          name.assign(img.data() + base, end);
+        }
+        if (cls == 2 && secnum >= 1 && secnum <= nsec &&
+            (name == "DotaPluginCaps" || name == "DotaPluginCapsOptional")) {
+          const size_t sh = sec_base + static_cast<size_t>(secnum - 1) * 40;
+          uint32_t raw_size = 0, raw_ptr = 0;
+          std::memcpy(&raw_size, img.data() + sh + 16, 4);
+          std::memcpy(&raw_ptr, img.data() + sh + 20, 4);
+          if (static_cast<uint64_t>(value) + 8 > raw_size)
+            return false;
+          const size_t foff = static_cast<size_t>(raw_ptr) + value;
+          if (foff + 8 > img.size())
+            return false;
+          uint64_t v = 0;
+          std::memcpy(&v, img.data() + foff, 8);
+          if (name == "DotaPluginCaps") {
+            out.has_caps = true;
+            out.caps_off = foff;
+            out.caps = v;
+          } else {
+            out.has_opt = true;
+            out.opt_off = foff;
+            out.opt = v;
+          }
+        }
+        i += 1 + aux;
+      }
+      return true;
+    };
+    std::ifstream src(paths.test_obj, std::ios::binary);
+    CHECK(static_cast<bool>(src));
+    const std::vector<char> orig((std::istreambuf_iterator<char>(src)),
+                                 std::istreambuf_iterator<char>());
+    CoffManifestLoc loc{};
+    CHECK(find_manifest(orig, loc));
+    CHECK(loc.has_caps && loc.has_opt);
+    // test_omni не просит kCapIntercept: подмешивание его в optional даёт
+    // именно «optional вне required», а не смену required-набора.
+    CHECK((loc.caps & dota::coff::kCapIntercept) == 0);
+    const uint64_t alien_caps = loc.caps | (1ULL << 40);
+    const uint64_t outside_opt = loc.opt | dota::coff::kCapIntercept;
+    CHECK(dota::coff::ValidateManifestCaps(alien_caps, loc.opt) != nullptr);
+    CHECK(dota::coff::ValidateManifestCaps(loc.caps, outside_opt) != nullptr);
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path dir = fs::temp_directory_path(ec) / "fentanyl_e1019";
+    fs::create_directories(dir, ec);
+    const auto write_patched = [&](const char *stem, size_t off,
+                                   uint64_t v) -> fs::path {
+      std::vector<char> bytes = orig;
+      std::memcpy(bytes.data() + off, &v, 8);
+      const fs::path p = dir / stem;
+      std::ofstream f(p, std::ios::binary | std::ios::trunc);
+      CHECK(static_cast<bool>(f));
+      f.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+      f.close();
+      CHECK(static_cast<bool>(f));
+      return p;
+    };
+    const uint64_t kProbeFull =
+        dota::coff::kCapAll | dota::coff::kCapServices;
+    const auto check_rejected = [&](const fs::path &p) {
+      CHECK(!host.LoadPluginEx(p.c_str(), kProbeFull, 0));
+      uint64_t gen = 0, mid = 0;
+      size_t widgets = 0, hooks = 0, used = 0, limit = 0;
+      CHECK(!host.CoffModuleStats(p.c_str(), &gen, &mid, &widgets, &hooks,
+                                  &used, &limit));
+      CHECK(host.CoffGetApiProc(p.c_str(), "Order_Submit") == nullptr);
+      CHECK(host.CoffReducedCapsForTest(p.c_str()) == 0);
+      CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    };
+    host.UnloadAll();
+    const fs::path bad_alien = write_patched("e1019_alien.obj", loc.caps_off,
+                                             alien_caps);
+    check_rejected(bad_alien);
+    const fs::path bad_outside = write_patched("e1019_outside.obj",
+                                               loc.opt_off, outside_opt);
+    check_rejected(bad_outside);
+    // Хост не отравлен: оригинал с тем же именем-носителем грузится и тикает.
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kProbeFull, 0));
+    PopulateOmniMockWorld(host, 200.0f);
+    (void)PopAllOrders(host);
+    host.Tick(1763, 0.033f);
+    CHECK(!PopAllOrders(host).empty());
+    host.UnloadAll();
+    fs::remove(bad_alien, ec);
+    fs::remove(bad_outside, ec);
   }
 
   // 5. Legacy-объект без манифеста (farmer): гейты по declared его не

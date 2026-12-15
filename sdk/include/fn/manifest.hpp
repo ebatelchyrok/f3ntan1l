@@ -97,6 +97,8 @@ struct ManifestVersion {
 struct Manifest {
   std::string_view name{};
   ManifestVersion version{};
+  // SAM-175: v1 deferred — заявлено автором, хостом пока не фильтруется
+  // (все загрузки ведут себя как kModeAny); вступает в силу волной f3n.
   uint32_t modes = kModeAny;
   // Группы вербов в грамматике DotaPluginAbiRequires ("Net>=29.1,...");
   // пусто — любой хост того же мажора (legacy).
@@ -109,6 +111,8 @@ struct Manifest {
   uint64_t caps_required = 0;
   uint64_t caps_optional = 0;
   // Зависимости: "имя[>=major.minor],..." (пусто — нет зависимостей).
+  // SAM-175: v1 deferred — проверяется только грамматика (CheckManifest),
+  // хост зависимости не разрешает; разрешение — волной f3n.
   std::string_view deps{};
 };
 

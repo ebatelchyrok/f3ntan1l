@@ -64,8 +64,11 @@ inline constexpr uint64_t kCapLegacyGroupMask = kCapCore | kCapUI | kCapPanorama
 // kCapRaw/kCapIntercept/kCapOverride/kCapUserOrders/kCapServices в него
 // НЕ входят (plan_v3 K-08: по умолчанию «Нет») — чувствительные права и
 // сервисы выдаются только явно. Старые вызовы
-// LoadPluginEx(path, kCapAll, ..) поведения не меняют: группы те же,
-// меняются только Service_* (теперь требуют kCapServices явно).
+// LoadPluginEx(path, kCapAll, ..) меняют поведение только там, где K-08
+// вводит права: Service_* требуют kCapServices явно, Net_InterceptPacket —
+// kCapNet (бит уже в kCapAll, см. ниже), а мидлварь-подписки отклоняются
+// в Hook_Subscribe без kCapIntercept. Тики/отрисовка едут через
+// lifecycle-топики и на kCapAll-загрузках работают, как раньше.
 inline constexpr uint64_t kCapAll = kCapCore | kCapUI | kCapPanorama | kCapNet |
                                     kCapJobs | kCapConfig | kCapDebug |
                                     ::fn::caps::kCapOrders | ::fn::caps::kCapDraw |
@@ -105,7 +108,9 @@ inline constexpr char kManifestOptionalSymbol[] = "DotaPluginCapsOptional";
 //     напрямую по дескриптору (nulling в LoadInto + import gate):
 //     Order_Submit/Orders_SubmitTagged/Net_IssueStructuredOrder — kCapOrders;
 //     Net_GetCurrentUserCmd/Orders_IsUnderManualOverride — kCapUserOrders;
-//     Hook_Subscribe/Hook_Publish — kCapIntercept;
+//     Hook_Publish — kCapIntercept (инъекция чужих событий);
+//     Hook_Subscribe открыт (cap 0): свои lifecycle-топики разрешены всем,
+//       чужие отклоняются в вербе без kCapIntercept (IsLifecycleTopic);
 //     Orders_ClaimUnit/Orders_IsUnitClaimedByOther — kCapOverride;
 //     Service_Register*/Service_Query* — kCapServices (плюс declared);
 //     Net_InterceptPacket — kCapNet (своя группа).

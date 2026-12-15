@@ -358,6 +358,10 @@ struct EventSubscription {
   dota::EventCallback cb = nullptr;
   void *ctx = nullptr;
   int32_t priority = 0;
+  // SAM-175: false when the subscriber's module lacks kCapIntercept.
+  // Publish downgrades such a subscriber's Consume on lifecycle topics to
+  // Continue, so a default-load plugin cannot starve others' ticks.
+  bool intercept_entitled = true;
 };
 
 class EventBus {
@@ -367,7 +371,7 @@ class EventBus {
 
 public:
   uint64_t Subscribe(dota::TopicId topic, dota::EventCallback cb, void *ctx,
-                     int32_t priority);
+                     int32_t priority, bool intercept_entitled = true);
   void Unsubscribe(uint64_t sub_id);
   // Drop every subscriber whose callback lives inside [begin,end). Used on
   // plugin unload so an untracked/failed-unsubscribe hook cannot fire into a

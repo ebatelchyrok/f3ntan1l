@@ -104,6 +104,20 @@ DEFERRED_CRYPTO_NOTE = (
 )
 
 
+def _is_unsafe_name(n: str) -> bool:
+    # Fail closed on names that do not survive unpack the same way they
+    # hash: `..` escapes the package dir (a future signature over loaded
+    # bytes would then diverge from the pinned hash), absolute/drive names
+    # and backslashes mean different files per OS.
+    if not n or "\\" in n:
+        return True
+    if n.startswith("/"):
+        return True
+    if len(n) >= 2 and n[1] == ":":
+        return True
+    return any(seg == ".." for seg in n.split("/"))
+
+
 class F3PError(Exception):
     """Package failure with a stable code (F3P_01..F3P_05) plus text."""
 
@@ -435,6 +449,8 @@ def verify(
         raise F3PError("F3P_02", "corrupt package: meta/ missing or has no files")
     allowed = set(REQUIRED_FILES) | set(OPTIONAL_FILES)
     for n in entries:
+        if _is_unsafe_name(n):
+            raise F3PError("F3P_02", f"corrupt package: unsafe entry name {n!r}")
         if n in allowed or n.endswith("/"):
             continue
         if any(n == d[:-1] or n.startswith(d) for d in REQUIRED_DIRS + OPTIONAL_DIRS):
@@ -814,6 +830,24 @@ def self_test() -> int:
         _write_author_dir(stray)
         (stray / "notes.txt").write_text("hi", encoding="utf-8")
         expect_code(lambda: pack(stray, t / "stray.f3p"), "F3P_02", "stray root file")
+        # Traversal: meta/../plugin.obj passes the dir allowlist but escapes
+        # on unpack, so loaded bytes could diverge from the pinned hash.
+        # Verify refuses the name itself (F3P_02), before any hash check.
+        trav = t / "trav.f3p"
+        pack(src, trav)
+        entries = _read_entries(trav)
+        entries["meta/../plugin.obj"] = entries["plugin.obj"]
+        _rezip_with(_resign(entries), trav)
+        expect_code(lambda: verify(trav), "F3P_02", "dotdot entry name")
+        for bad_name in ("/abs.obj", "C:/win.obj", "meta\\back.obj"):
+            ab = t / "ab.f3p"
+            pack(src, ab)
+            entries = _read_entries(ab)
+            entries[bad_name] = b"x"
+            _rezip_with(_resign(entries), ab)
+            expect_code(
+                lambda v=ab: verify(v), "F3P_02", f"unsafe name {bad_name!r}"
+            )
         # Stale sig in the author dir is ignored, not duplicated.
         (src / "sig").write_bytes(b"stale")
         repack = t / "repack.f3p"

@@ -1081,7 +1081,8 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   // ModuleApiProcByName: без выданного права — null; kCapRaw/kCapServices —
   // только с объявлением в манифесте. Групповые вербы (cap=0) гейтятся только
   // блоками выше; cleanup-парники (cap=0) остаются живы. Тики едут через
-  // Hook_Subscribe, поэтому lifecycle-загрузки грантят kCapIntercept явно.
+  // Hook_Subscribe, но верб открыт (cap 0): свои lifecycle-топики хост
+  // разрешает без kCapIntercept, чужие — отклоняет в самом вербе.
 #define DOTA_COFF_NULL_BY_DESC(ret, name, args)                                 \
   do {                                                                          \
     if (const dota::abi::ApiVerbDesc *d = dota::abi::FindVerbDesc(#name);       \

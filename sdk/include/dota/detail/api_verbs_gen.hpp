@@ -5,7 +5,7 @@
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
 // file is the descriptor snapshot: 573 verbs,
-// 185 annotated, the rest defaults
+// 184 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
 #include "dota/detail/abi_autogen.hpp"
@@ -164,7 +164,7 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Menu_SetColor", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapDraw, 30, 0, ApiVerbCost::Normal},
     {"Menu_SetWidgetMeta", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapDraw, 30, 0, ApiVerbCost::Normal},
     {"Menu_SetWidgetCallback", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapDraw, 30, 0, ApiVerbCost::Normal},
-    {"Hook_Subscribe", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapIntercept, 30, 0, ApiVerbCost::Normal},
+    {"Hook_Subscribe", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Hook_Unsubscribe", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Hook_Publish", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapIntercept, 30, 0, ApiVerbCost::Normal},
     {"Service_Register", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 0, ApiVerbCost::Normal},
