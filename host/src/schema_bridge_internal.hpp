@@ -2901,9 +2901,11 @@ private:
       DetachCounted(n);
       return SubmitResult::kRefused;
     }
-    // Внешний submit — всегда в laneq_ (allow_deque=false): дек воркера —
-    // только сплитам Range, иначе обходятся admission и DRR-справедливость.
-    if (!RouteNode(n, false)) {
+    // Воркер-порождённые задачи Default-полосы — в свой дек (LIFO-локальность
+    // Chase–Lev, SAM-158 §R-01); внешние submit (tl_WorkerIndex < 0) и
+    // не-Default полосы RouteNode всё равно уводит в laneq_. Admission-резерв
+    // взят выше и покрывает оба пути, Critical остаётся первым в опросах.
+    if (!RouteNode(n, true)) {
       ReleaseQueueSlot(n);
       DetachCounted(n);
       return SubmitResult::kRefused;
