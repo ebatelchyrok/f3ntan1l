@@ -188,7 +188,7 @@ enum class GlobalKind : std::uint8_t;
   X(dota::Handle, Modifier_GetParent, (dota::Handle mod))                      \
   X(dota::Handle, Modifier_GetAuraOwner, (dota::Handle mod))                   \
   X(void, Order_Submit,                                                        \
-    (const dota::OrderEvent &order, int32_t priority, uint32_t ttl_ms))        \
+    (const dota::OrderEvent &order, int32_t priority, uint32_t ttl_ms)) DOTA_VERB(Game, None, Normal) \
   X(void, Order_SetHumanizerMode, (dota::HumanizerMode mode))                  \
                                                                                \
   /* [Group:Spatial] Spatial, SimWorld, GridNav, Jobs */                                       \
@@ -958,30 +958,30 @@ enum class GlobalKind : std::uint8_t;
    * Только append. */                                                         \
   X(bool, Mem_ReadGuarded,                                                     \
     (uint64_t addr, void *out, size_t n, std::string_view reason,              \
-     dota::UnsafeFault *fault))                                                \
+     dota::UnsafeFault *fault)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(bool, Mem_WriteGuarded,                                                    \
     (uint64_t addr, const void *in, size_t n, std::string_view reason,         \
-     dota::UnsafeFault *fault))                                                \
+     dota::UnsafeFault *fault)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(bool, Unsafe_Guard,                                                        \
     (void (*thunk)(void *ctx), void *ctx, uint64_t addr_hint,                  \
-     std::string_view reason, dota::UnsafeFault *fault))                       \
+     std::string_view reason, dota::UnsafeFault *fault)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(bool, Pattern_Resolve,                                                     \
     (dota::Hash32 module_hash, std::string_view signature, uint32_t flags,     \
      std::string_view reason, dota::UnsafePatternResult *out,                  \
-     dota::UnsafeFault *fault))                                                \
+     dota::UnsafeFault *fault)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(bool, Module_Info,                                                         \
     (dota::Hash32 module_hash, std::string_view reason,                        \
-     dota::UnsafeModuleInfo *out))                                             \
+     dota::UnsafeModuleInfo *out)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(uint64_t, Detour_Install,                                                  \
     (uint64_t target, void *destination, void **out_original,                  \
-     std::string_view reason, dota::UnsafeFault *fault))                       \
-  X(bool, Detour_Remove, (uint64_t id))                                        \
+     std::string_view reason, dota::UnsafeFault *fault)) DOTA_VERB(Raw, kCapRaw, Heavy) \
+  X(bool, Detour_Remove, (uint64_t id)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(uint64_t, VmtHook_Install,                                                 \
     (uint64_t object, uint32_t slot, void *destination, void **out_original,   \
-     std::string_view reason, dota::UnsafeFault *fault))                       \
-  X(bool, VmtHook_Remove, (uint64_t id))                                       \
-  X(size_t, Unsafe_LedgerCount, ())                                            \
-  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))       \
+     std::string_view reason, dota::UnsafeFault *fault)) DOTA_VERB(Raw, kCapRaw, Heavy) \
+  X(bool, VmtHook_Remove, (uint64_t id)) DOTA_VERB(Raw, kCapRaw, Heavy) \
+  X(size_t, Unsafe_LedgerCount, ()) DOTA_VERB(Any, kCapRaw, Heavy) \
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out)) DOTA_VERB(Any, kCapRaw, Heavy) \
   /* Appendix [Group:Jobs] SAM-158 (R-01): счётчики исполнителя в профиль.    \
    * Верб логически группы Jobs, физически ПОСЛЕДНИЙ в таблице: append-only   \
    * ради legacy-плагинов той же мажоры без манифеста (DecideTableLoad ниже:  \
@@ -989,6 +989,17 @@ enum class GlobalKind : std::uint8_t;
    * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
    * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
   X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))
+
+// SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
+// trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
+// bind, import lookup expand X only), so unannotated rows keep working with
+// defaults (level=Unmarked, cap=None, cost=Normal). The real table is merged
+// by tools/gen_api_verbs.py into sdk/include/dota/detail/api_verbs_gen.hpp
+// (single generated table: name, group, level, cap, since, cost). The macro
+// stays empty here because the frozen production pin gate requires X rows to
+// remain exact (ret, name, args) triples. Part of the ABI X-macro registry
+// (AGENTS.md section 5).
+#define DOTA_VERB(...) /* per-verb metadata, see tools/gen_api_verbs.py */
 
 // SAM-160 (plan_v3 V-02, Q-05): per-group ABI versions. One row per
 // Group-tagged banner section of DOTA_SDK_API_TABLE above, in table
@@ -1010,44 +1021,44 @@ enum class GlobalKind : std::uint8_t;
 // attribution follows the tag, physical order stays append-only; the gate
 // counts appendix verbs toward the group.
 #define DOTA_ABI_GROUPS(G)                                                     \
-  G(Memory, 29, 0, 0)                                                          \
-  G(Engine, 29, 0, 0)                                                          \
-  G(Schema, 29, 0, 0)                                                          \
-  G(VData, 29, 0, 0)                                                           \
-  G(Units, 29, 0, 0)                                                           \
-  G(Actions, 29, 0, 0)                                                         \
-  G(Spatial, 29, 0, 0)                                                         \
-  G(Stage, 29, 0, 0)                                                           \
-  G(Traits, 29, 0, 0)                                                          \
-  G(Monitors, 29, 0, 0)                                                        \
-  G(Net, 29, 0, 0)                                                             \
-  G(Scene, 29, 0, 0)                                                           \
-  G(NavAnim, 29, 0, 0)                                                         \
-  G(DevTools, 29, 0, 0)                                                        \
-  G(Arch, 29, 0, 0)                                                            \
-  G(MicroCrt, 29, 0, 0)                                                        \
-  G(HashLookup, 29, 0, 0)                                                      \
-  G(RulesExt, 29, 0, 0)                                                        \
-  G(World, 29, 0, 0)                                                           \
-  G(Economy, 29, 0, 0)                                                         \
-  G(Projectiles, 29, 0, 0)                                                     \
-  G(Input, 29, 0, 0)                                                           \
-  G(Runtime, 29, 0, 0)                                                         \
-  G(Umbrella, 29, 0, 0)                                                        \
-  G(Gates, 29, 0, 0)                                                           \
-  G(Jobs, 29, 1, 0)                                                            \
-  G(Reload, 29, 0, 0)                                                          \
-  G(Inspector, 29, 0, 0)                                                       \
-  G(Snapshot, 29, 0, 0)                                                        \
-  G(Data, 29, 0, 0)                                                            \
-  G(Unsafe, 29, 0, 0)
+  G(Memory, 30, 0, 0)                                                          \
+  G(Engine, 30, 0, 0)                                                          \
+  G(Schema, 30, 0, 0)                                                          \
+  G(VData, 30, 0, 0)                                                           \
+  G(Units, 30, 0, 0)                                                           \
+  G(Actions, 30, 0, 0)                                                         \
+  G(Spatial, 30, 0, 0)                                                         \
+  G(Stage, 30, 0, 0)                                                           \
+  G(Traits, 30, 0, 0)                                                          \
+  G(Monitors, 30, 0, 0)                                                        \
+  G(Net, 30, 0, 0)                                                             \
+  G(Scene, 30, 0, 0)                                                           \
+  G(NavAnim, 30, 0, 0)                                                         \
+  G(DevTools, 30, 0, 0)                                                        \
+  G(Arch, 30, 0, 0)                                                            \
+  G(MicroCrt, 30, 0, 0)                                                        \
+  G(HashLookup, 30, 0, 0)                                                      \
+  G(RulesExt, 30, 0, 0)                                                        \
+  G(World, 30, 0, 0)                                                           \
+  G(Economy, 30, 0, 0)                                                         \
+  G(Projectiles, 30, 0, 0)                                                     \
+  G(Input, 30, 0, 0)                                                           \
+  G(Runtime, 30, 0, 0)                                                         \
+  G(Umbrella, 30, 0, 0)                                                        \
+  G(Gates, 30, 0, 0)                                                           \
+  G(Jobs, 30, 1, 0)                                                            \
+  G(Reload, 30, 0, 0)                                                          \
+  G(Inspector, 30, 0, 0)                                                       \
+  G(Snapshot, 30, 0, 0)                                                        \
+  G(Data, 30, 0, 0)                                                            \
+  G(Unsafe, 30, 0, 0)
 
 namespace dota::abi {
 
 // Release major every group shares: must equal kCurrentApiVersion >> 16
 // (checked in abi_autogen.hpp). kCurrentApiVersion itself stays the release
 // major marker; evolution rides group minors.
-inline constexpr std::uint16_t kAbiReleaseMajor = 29;
+inline constexpr std::uint16_t kAbiReleaseMajor = 30;
 
 struct GroupVersion {
   std::uint16_t major = kAbiReleaseMajor;

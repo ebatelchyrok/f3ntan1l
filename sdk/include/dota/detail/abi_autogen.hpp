@@ -30,11 +30,11 @@ namespace dota::detail {
 // SAM-136 + SAM-U + dev: union (549 + 12 Data_* + 11 unsafe = 572) -> 0x001D.
 // Порядок: Data_* (SAM-136), затем unsafe (SAM-U), оба append-only.
 // SAM-158: +Jobs_PoolStats (счётчики исполнителя в профиль) в конец таблицы
-// (572 + 1 = 573) -> 0x001E. Индексы существующих вербов не сдвинуты.
+// (572 + 1 = 573) -> 0x001D0001. Индексы существующих вербов не сдвинуты.
 // Merge с dev (SAM-160, per-group ABI): верб переехал под баннер [Group:Jobs]
 // (это его логическая группа), эволюция едет минором Jobs 29.1; слово версии
 // таблицы — снова маркер релиз-мажора 29, рост внутри мажора — в младшем
-// слове -> 0x001D0001 (static_assert ниже требует major == kAbiReleaseMajor,
+// слове (static_assert ниже требует major == kAbiReleaseMajor,
 // пин-гейт — отличие от версии базы).
 // SAM-158 round-2 (ревью): вставка под баннером Jobs сдвигала 36 вербов
 // Reload/Inspector/Snapshot/Data/Unsafe и ломала legacy-плагины той же
@@ -42,7 +42,12 @@ namespace dota::detail {
 // последний (Appendix [Group:Jobs]: порядок отдельно, атрибуция группе по
 // баннеру, гейт — tools/check_abi_groups.py); индексы существующих вербов
 // снова не сдвинуты, версия и minor Jobs неизменны.
-inline constexpr uint32_t kCurrentApiVersion = 0x001D'0001u;
+// SAM-164 (plan_v3 K-05): import-time cap gate + verb descriptors + dev
+// thread-level checks (no signature change) -> 0x001E.
+// Merge SAM-158 + SAM-164: релиз-мажор 30 из dev, верб-приложение SAM-158
+// едет минором Jobs (30,1,0); слово версии — 0x001E0001 (мажор 30 +
+// ревизия таблицы за один добавленный верб).
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0001u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

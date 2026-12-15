@@ -1,7 +1,15 @@
 #include "coff_env.hpp"
+#include "dota/detail/api_verbs_gen.hpp"
 #include "host_core.hpp"
 #include "pool_trace.hpp"
 #include "unsafe_ops.hpp"
+
+namespace host {
+// SAM-164: last import-denial reason, readable by headless tests via
+// FentanylCoffGetApiProcDenyForTest.
+std::mutex g_ImportDenyMtx;
+char g_ImportDenyLast[256]{};
+} // namespace host
 
 #include <algorithm>
 #include <climits>
@@ -10,6 +18,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -1052,10 +1061,61 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   }
 }
 
+// SAM-164 round-1: noexcept-safe import-denial record. The diagnostics
+// (std::string, mutex) are best-effort: any failure still denies the
+// address, so this function never throws.
+static void NoteApiProcDeny(const char *proc_name, const char *detail) noexcept {
+  try {
+    char buf[192]{};
+    std::snprintf(buf, sizeof(buf), "verb '%s' %s", proc_name ? proc_name : "?",
+                  detail ? detail : "denied");
+    const std::string full = WithLoadCode(LoadError::DeniedExternal, buf);
+    SetLastErrorStr(full);
+    std::lock_guard<std::mutex> lock(g_ImportDenyMtx);
+    std::snprintf(g_ImportDenyLast, sizeof(g_ImportDenyLast), "%s",
+                  full.c_str());
+  } catch (...) {
+    // Best-effort diagnostics only; the denial itself still holds.
+  }
+}
+
 const void *ModuleApiProcByName(const CoffEnvironment &env,
                                 const char *proc_name) noexcept {
   if (!env.api || !proc_name)
     return nullptr;
+  // SAM-164 (plan_v3 K-05/K-08): import-time capability gate. The verb is
+  // looked up in the single descriptor table; a missing capability denies the
+  // address with an E1007 reason naming the verb (no stub: calling a denied
+  // verb must fail loudly at the plugin's null check, not run host code).
+  // The refusal code travels via the last-error channel (and the
+  // FentanylCoffGetApiProcDenyForTest accessor); the plugin itself gets no
+  // address, per the task scope.
+  if (const dota::abi::ApiVerbDesc *d =
+          dota::abi::FindVerbDesc(proc_name)) {
+    const uint64_t need = d->cap;
+    if (need != 0) {
+      const bool granted = (env.capabilities & need) == need;
+      const bool declared = (env.declared_caps & need) == need;
+      const bool raw_needs_manifest =
+          need == dota::coff::kCapRaw && !declared;
+      if (!granted || raw_needs_manifest) {
+        NoteApiProcDeny(proc_name,
+                         !granted
+                             ? "requires kCapRaw (host did not grant it to "
+                               "this module)"
+                             : "requires kCapRaw (plugin did not declare "
+                               "DotaPluginCaps)");
+        return nullptr;
+      }
+    }
+  } else {
+    // SAM-164 round-1: fail closed on descriptor drift. Every X-table name
+    // has a generated descriptor (api-verbs-check enforces it); a missing
+    // one means the snapshot is stale, so deny instead of handing out the
+    // address without a capability check.
+    NoteApiProcDeny(proc_name, "has no descriptor (snapshot drift), denied");
+    return nullptr;
+  }
   const auto *t = env.api.get();
 #define DOTA_COFF_PROC_LOOKUP(ret, name, args)                                 \
   if (std::strcmp(proc_name, #name) == 0)                                      \

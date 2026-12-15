@@ -11,6 +11,7 @@
 #endif
 
 #include "cpu_topology.hpp"
+#include "dota/detail/api_verbs.hpp"
 #include "dota/detail/bridge_def.hpp"
 #include "dota/jobs_abi.hpp"
 #include "host_core.hpp"
@@ -1356,6 +1357,13 @@ extern thread_local uint8_t *tl_WorkerScratchPtr;
 extern thread_local size_t tl_WorkerOffset;
 extern thread_local bool tl_InWorkerThread;
 extern thread_local uint64_t tl_CurrentOwner;
+// SAM-164: last worker-thread level-guard trip (observe-only diagnostics).
+extern std::mutex g_WorkerMutationMtx;
+extern char g_WorkerMutationLast[192];
+extern std::uint64_t g_WorkerMutationTrips;
+// SAM-164: last import-denial reason (ModuleApiProcByName E1007).
+extern std::mutex g_ImportDenyMtx;
+extern char g_ImportDenyLast[256];
 // SAM-57: индекс воркера пула (-1 вне пула) и исполняемый узел (YieldNow).
 extern thread_local int tl_WorkerIndex;
 extern thread_local JobNode *tl_CurrentNode;
@@ -5010,6 +5018,44 @@ inline void NoteWorkerThreadMutation(const char *op) noexcept {
                 "[Fentanyl] %s from worker thread: mutation guard tripped\n",
                 op ? op : "?");
   OutputDebugStringA(msg);
+  dota::FlightRecordEntry rec{};
+  rec.tick = host::g_Runtime.tick_count;
+  rec.game_time = host::g_Runtime.game_time;
+  rec.category = 3; // Anomaly
+  rec.tag_hash = 0xBADC0DE1u;
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  host::RecordInternalLocked(rec);
+}
+
+// SAM-164 (plan_v3 K-05, R-08): level-aware overload for inventoried verbs.
+// Same observe-only contract as above (log + flight record, never trap; the
+// pool keeps running, see docs/ida_contracts/orders_projectiles_plan.md F3).
+// Additionally stashes the last trip for headless tests
+// (FentanylWorkerMutationLastForTest). Release/dev behave the same: one
+// thread-local check on an already cold path.
+inline void NoteWorkerThreadMutation(const char *op,
+                                     dota::abi::ApiVerbLevel level) noexcept {
+  if (!host::tl_InWorkerThread)
+    return;
+  // SAM-164 round-1: Any verbs are callable from any thread, pool workers
+  // included, so they never trip. Unmarked falls through to the game-only
+  // message (R-08 default: an uninventoried verb runs on the game thread).
+  if (level == dota::abi::ApiVerbLevel::Any)
+    return;
+  const bool game_only = level != dota::abi::ApiVerbLevel::Any &&
+                         level != dota::abi::ApiVerbLevel::Draw;
+  const std::string_view lv = dota::abi::LevelName(level);
+  char msg[160]{};
+  std::snprintf(msg, sizeof(msg),
+                "[Fentanyl] %s from worker thread: requires %s (level %.*s)\n",
+                op ? op : "?", game_only ? "game thread" : "non-worker thread",
+                static_cast<int>(lv.size()), lv.data());
+  OutputDebugStringA(msg);
+  {
+    std::lock_guard<std::mutex> lock(host::g_WorkerMutationMtx);
+    std::memcpy(host::g_WorkerMutationLast, msg, sizeof(msg));
+    ++host::g_WorkerMutationTrips;
+  }
   dota::FlightRecordEntry rec{};
   rec.tick = host::g_Runtime.tick_count;
   rec.game_time = host::g_Runtime.game_time;
