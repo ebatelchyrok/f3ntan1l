@@ -101,29 +101,39 @@ ScanAllRtti(const std::vector<fenv::worker::LoadedModule> &modules) {
   return records;
 }
 
+// Reads the PE identity of a LOADED image: `e_lfanew`, then the COFF
+// `TimeDateStamp` and the optional-header `SizeOfImage`. These are file facts
+// (the loader does not rewrite them), so they equal what the offline
+// `scan` reads from the same binaries on disk and feed the same
+// `meta.build_id`. Returns false when any read fails; the caller logs.
+bool ReadLoadedPeFacts(const fenv::worker::LoadedModule &module,
+                       std::uint32_t &timestamp, std::uint32_t &size_of_image) {
+  timestamp = 0;
+  size_of_image = 0;
+  std::uint32_t pe_offset = 0;
+  if (!fenv::worker::ReadBytes(module.base + 0x3C, &pe_offset,
+                               sizeof(pe_offset)) ||
+      pe_offset > 0x1000) {
+    return false;
+  }
+  std::uint32_t signature = 0;
+  return fenv::worker::ReadBytes(module.base + pe_offset, &signature,
+                                 sizeof(signature)) &&
+         fenv::worker::ReadBytes(module.base + pe_offset + 8, &timestamp,
+                                 sizeof(timestamp)) &&
+         fenv::worker::ReadBytes(module.base + pe_offset + 24 + 56,
+                                 &size_of_image, sizeof(size_of_image));
+}
+
 // Logs the PE fingerprint of an image a probe relies on. Layout facts are
 // build-specific, and the probes never use absolute addresses, but correlating
 // a dump with the exact image it came from is what makes a later offset
 // mismatch diagnosable instead of mysterious.
 void LogModuleFingerprint(const fenv::worker::LoadedModule &module) {
-  std::uint32_t pe_offset = 0;
-  if (!fenv::worker::ReadBytes(module.base + 0x3C, &pe_offset,
-                               sizeof(pe_offset)) ||
-      pe_offset > 0x1000) {
-    fenv::worker::LogLine("build %s: PE header unreadable",
-                          module.name.c_str());
-    return;
-  }
   std::uint32_t timestamp = 0;
   std::uint32_t size_of_image = 0;
-  std::uint32_t signature = 0;
-  if (!fenv::worker::ReadBytes(module.base + pe_offset, &signature,
-                               sizeof(signature)) ||
-      !fenv::worker::ReadBytes(module.base + pe_offset + 8, &timestamp,
-                               sizeof(timestamp)) ||
-      !fenv::worker::ReadBytes(module.base + pe_offset + 24 + 56,
-                               &size_of_image, sizeof(size_of_image))) {
-    fenv::worker::LogLine("build %s: PE header fields unreadable",
+  if (!ReadLoadedPeFacts(module, timestamp, size_of_image)) {
+    fenv::worker::LogLine("build %s: PE header unreadable",
                           module.name.c_str());
     return;
   }
@@ -181,6 +191,28 @@ DWORD WINAPI WorkerThread(void *parameter) {
 
   fenv::DumpIR ir;
   fenv::worker::BuildDumpIR(walker, rtti, ir);
+
+  // The IR modules carry only names out of `BuildDumpIR`; fill the PE facts
+  // from the loaded images in this process so `meta.build_id` (computed by
+  // `Canonicalize` at serialization) equals the offline `scan` of the same
+  // binaries. A module whose headers are unreadable keeps zeros and is
+  // logged: its `build_id` will then differ from the offline one on purpose.
+  for (fenv::ModuleIR &row : ir.modules) {
+    const fenv::worker::LoadedModule *loaded =
+        fenv::worker::FindLoadedModule(modules, row.name.c_str());
+    if (loaded == nullptr) {
+      continue;
+    }
+    std::uint32_t timestamp = 0;
+    std::uint32_t size_of_image = 0;
+    if (ReadLoadedPeFacts(*loaded, timestamp, size_of_image)) {
+      row.pe_timestamp = timestamp;
+      row.size_of_image = size_of_image;
+    } else {
+      fenv::worker::LogLine("build %s: PE facts unreadable, kept zero",
+                            row.name.c_str());
+    }
+  }
 
   // Engine globals are resolved by documented interface name only (never an
   // RVA). A module that is absent, a name that is not registered or a pointer
