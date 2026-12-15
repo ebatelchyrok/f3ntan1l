@@ -4728,7 +4728,7 @@ bool RunSuite6d(const HostBindings& host,
 
     auto r_terr = DomainSyncOffMain(
         fn::exec::JustError(fn::exec::CastError::BadCast) |
-        fn::exec::Then([] noexcept { return 1; }));
+        fn::exec::Then([]() noexcept { return 1; }));
     CHECK(r_terr.IsErr() &&
           r_terr.Error() == fn::exec::CastError::BadCast);
 
@@ -5600,8 +5600,8 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
           ord1[1] == ItemId::ForceStaff && ord1[2] == ItemId::Cyclone);
 
     // Persistence key derivation must be stable and profile-scoped.
-    CHECK(Config::StorageKey("test_prof") == Hash("test_prof") ^
-          Config::kConfigProfileStorageSalt);
+    CHECK(Config::StorageKey("test_prof") ==
+          (Hash("test_prof") ^ Config::kConfigProfileStorageSalt));
     CHECK(Config::StorageKey("test_prof") != Config::StorageKey("other_prof"));
     CHECK(!Config::Load("profile_that_was_never_saved"));
 
@@ -23133,10 +23133,16 @@ bool RunSuiteSam175(const HostBindings &host,
       std::memcpy(bytes.data() + off, &v, 8);
       const fs::path p = dir / stem;
       std::ofstream f(p, std::ios::binary | std::ios::trunc);
-      CHECK(static_cast<bool>(f));
+      if (!static_cast<bool>(f)) {
+        ReportFailure("write_patched: open failed", __LINE__);
+        return fs::path{};
+      }
       f.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
       f.close();
-      CHECK(static_cast<bool>(f));
+      if (!static_cast<bool>(f)) {
+        ReportFailure("write_patched: write failed", __LINE__);
+        return fs::path{};
+      }
       return p;
     };
     const uint64_t kProbeFull =
@@ -23154,9 +23160,11 @@ bool RunSuiteSam175(const HostBindings &host,
     host.UnloadAll();
     const fs::path bad_alien = write_patched("e1019_alien.obj", loc.caps_off,
                                              alien_caps);
+    CHECK(!bad_alien.empty());
     check_rejected(bad_alien);
     const fs::path bad_outside = write_patched("e1019_outside.obj",
                                                loc.opt_off, outside_opt);
+    CHECK(!bad_outside.empty());
     check_rejected(bad_outside);
     // Хост не отравлен: оригинал с тем же именем-носителем грузится и тикает.
     CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kProbeFull, 0));
