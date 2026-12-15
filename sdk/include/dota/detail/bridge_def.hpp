@@ -876,9 +876,6 @@ enum class GlobalKind : std::uint8_t;
   X(void, Trace_ZoneBegin,                                                    \
     (const char *name, const char *file, uint32_t line))                       \
   X(void, Trace_ZoneEnd, ())                                                   \
-  /* SAM-158 (R-01): счётчики исполнителя в профиль — верб группы Jobs,      \
-   * поэтому append под её баннером (SAM-160: + minor bump Jobs). */          \
-  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))                          \
                                                                                \
   /* [Group:Reload] SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
    * unload; the new version restores fields whose name and type match. */    \
@@ -984,7 +981,14 @@ enum class GlobalKind : std::uint8_t;
      std::string_view reason, dota::UnsafeFault *fault))                       \
   X(bool, VmtHook_Remove, (uint64_t id))                                       \
   X(size_t, Unsafe_LedgerCount, ())                                            \
-  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))       \
+  /* Appendix [Group:Jobs] SAM-158 (R-01): счётчики исполнителя в профиль.    \
+   * Верб логически группы Jobs, физически ПОСЛЕДНИЙ в таблице: append-only   \
+   * ради legacy-плагинов той же мажоры без манифеста (DecideTableLoad ниже:  \
+   * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
+   * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
+   * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))
 
 // SAM-160 (plan_v3 V-02, Q-05): per-group ABI versions. One row per
 // Group-tagged banner section of DOTA_SDK_API_TABLE above, in table
@@ -998,7 +1002,11 @@ enum class GlobalKind : std::uint8_t;
 // one ABI major). Adding a verb therefore means: append under its tagged
 // banner + bump that group's minor here + refresh the pin in abi_autogen.hpp
 // (its static_assert forces the pin refresh; tools/check_abi_groups.py
-// forces the group minor bump against the base revision).
+// forces the group minor bump against the base revision). Physical
+// append-only is the table END (legacy same-major plugins index by offset):
+// a verb whose group banner is not last goes last as `Appendix [Group:X]`
+// (SAM-158 round-2) — group attribution follows the tag, physical order
+// stays append-only; the gate counts appendix verbs toward the group.
 #define DOTA_ABI_GROUPS(G)                                                     \
   G(Memory, 29, 0, 0)                                                          \
   G(Engine, 29, 0, 0)                                                          \

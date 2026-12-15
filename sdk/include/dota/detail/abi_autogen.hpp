@@ -36,6 +36,12 @@ namespace dota::detail {
 // таблицы — снова маркер релиз-мажора 29, рост внутри мажора — в младшем
 // слове -> 0x001D0001 (static_assert ниже требует major == kAbiReleaseMajor,
 // пин-гейт — отличие от версии базы).
+// SAM-158 round-2 (ревью): вставка под баннером Jobs сдвигала 36 вербов
+// Reload/Inspector/Snapshot/Data/Unsafe и ломала legacy-плагины той же
+// мажоры (DecideTableLoad: older indices stay valid). Верб физически снова
+// последний (Appendix [Group:Jobs]: порядок отдельно, атрибуция группе по
+// баннеру, гейт — tools/check_abi_groups.py); индексы существующих вербов
+// снова не сдвинуты, версия и minor Jobs неизменны.
 inline constexpr uint32_t kCurrentApiVersion = 0x001D'0001u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
@@ -77,9 +83,11 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-136 round-2 (+6 вербов Data_* в конце таблицы) → 0x85EAC6E4 при 561.
 // SAM-158 (+Jobs_PoolStats в конец таблицы) → 0x81D59FAB при 573.
 // Merge с dev (SAM-160): верб под баннером [Group:Jobs] (порядок сменился) → 0x73D7F017 при 573.
-inline constexpr uint32_t kPinnedApiPin = 0x73D7F017;
+// SAM-158 round-2 (ревью): верб физически снова последний через
+// Appendix [Group:Jobs] (тот же порядок, что до merge) → 0x81D59FAB при 573.
+inline constexpr uint32_t kPinnedApiPin = 0x81D59FAB;
 inline constexpr uint32_t kPinnedApiCount = 573u;
-static_assert(kApiPin == 0x73D7F017,
+static_assert(kApiPin == 0x81D59FAB,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 static_assert(kApiCount == 573u,

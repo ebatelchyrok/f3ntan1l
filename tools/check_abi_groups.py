@@ -13,6 +13,10 @@ Parses sdk/include/dota/detail/bridge_def.hpp and checks:
     refs as verify_sdk_production.py): a group whose verb count grew must
     have bumped its minor, and no group may lose verbs (removal = major,
     which is frozen). Without a readable base only the in-tree checks run.
+  * SAM-158 round-2: trailing `Appendix [Group:X]` lines attribute
+    physically-last verbs to their logical group without opening an
+    ordered section (physical append-only for legacy same-major plugins
+    vs group attribution for minor bumps are tracked separately).
 
 Usage:
   python tools/check_abi_groups.py              # gate over the tree
@@ -38,9 +42,20 @@ BASE_REFS = ("origin/master", "origin/dev", "master", "dev")
 
 
 def parse_table(text: str) -> tuple[list[tuple[str, int, int, int]],
-                                     list[tuple[str, int]]]:
-    """Return (group rows, sections) where sections are (group, verb_count)
-    in table order. Only the DOTA_SDK_API_TABLE region is scanned."""
+                                     list[tuple[str, int]],
+                                     dict[str, int]]:
+    """Return (group rows, sections, appendix) where sections are
+    (group, verb_count) in table order and appendix maps a group to the
+    verbs attributed by trailing `Appendix [Group:X]` lines. Only the
+    DOTA_SDK_API_TABLE region is scanned.
+
+    An Appendix line closes the current ordered section without opening a
+    new one: the following verbs count toward the named group (bump
+    accounting) but take no position in the group order (they are
+    physically last, so legacy same-major indices stay valid). Once an
+    Appendix line was seen, a regular banner is an error — appendix verbs
+    must stay physically last.
+    """
     start = text.find("#define DOTA_SDK_API_TABLE")
     end = text.find("#define DOTA_ABI_GROUPS")
     if start < 0 or end < 0 or end < start:
@@ -49,27 +64,44 @@ def parse_table(text: str) -> tuple[list[tuple[str, int, int, int]],
     groups = [(m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)))
               for m in GROUP_RE.finditer(text[end:])]
     sections: list[tuple[str, int]] = []
+    appendix: dict[str, int] = {}
     cur: str | None = None
     count = 0
+    app_group: str | None = None
     for line in region.splitlines():
         tag = TAG_RE.search(line)
         if tag:
+            if "Appendix" in line:
+                if cur is not None:
+                    sections.append((cur, count))
+                    cur, count = None, 0
+                app_group = tag.group(1)
+                appendix.setdefault(app_group, 0)
+                continue
+            if app_group is not None:
+                raise ValueError("bridge_def.hpp: [Group:X] banner after an "
+                                 "Appendix line (appendix verbs must stay "
+                                 "physically last)")
             if cur is not None:
                 sections.append((cur, count))
             cur, count = tag.group(1), 0
             continue
         if VERB_RE.match(line):
-            if cur is None:
+            if app_group is not None:
+                appendix[app_group] += 1
+            elif cur is None:
                 raise ValueError("bridge_def.hpp: verb before first "
                                  "[Group:X] banner")
-            count += 1
+            else:
+                count += 1
     if cur is not None:
         sections.append((cur, count))
-    return groups, sections
+    return groups, sections, appendix
 
 
 def check_mapping(groups: list[tuple[str, int, int, int]],
-                  sections: list[tuple[str, int]]) -> list[str]:
+                  sections: list[tuple[str, int]],
+                  appendix: dict[str, int] | None = None) -> list[str]:
     errors = []
     order = [g[0] for g in groups]
     pos = {name: i for i, name in enumerate(order)}
@@ -81,6 +113,10 @@ def check_mapping(groups: list[tuple[str, int, int, int]],
         if not any(tag == name for tag, _ in sections):
             errors.append(f"group {name} has no [Group:{name}] banner "
                           f"section (one row per banner)")
+    for name in (appendix or {}):
+        if name not in pos:
+            errors.append(f"Appendix [Group:{name}] names no DOTA_ABI_GROUPS "
+                          f"row (add the row or fix the appendix tag)")
     last = -1
     for tag, _ in sections:
         if tag not in pos:
@@ -108,9 +144,12 @@ def check_major(groups: list[tuple[str, int, int, int]],
     return errors
 
 
-def group_counts(sections: list[tuple[str, int]]) -> dict[str, int]:
+def group_counts(sections: list[tuple[str, int]],
+                 appendix: dict[str, int] | None = None) -> dict[str, int]:
     out: dict[str, int] = {}
     for tag, count in sections:
+        out[tag] = out.get(tag, 0) + count
+    for tag, count in (appendix or {}).items():
         out[tag] = out.get(tag, 0) + count
     return out
 
@@ -118,12 +157,15 @@ def group_counts(sections: list[tuple[str, int]]) -> dict[str, int]:
 def check_bump(base_groups: list[tuple[str, int, int, int]],
                base_sections: list[tuple[str, int]],
                groups: list[tuple[str, int, int, int]],
-               sections: list[tuple[str, int]]) -> list[str]:
+               sections: list[tuple[str, int]],
+               base_appendix: dict[str, int] | None = None,
+               appendix: dict[str, int] | None = None) -> list[str]:
     """A group that gained verbs must have bumped its minor; no group may
-    lose verbs (removal = major change, and the release major is frozen)."""
+    lose verbs (removal = major change, and the release major is frozen).
+    Appendix verbs count toward their logical group on both sides."""
     errors = []
-    base_count = group_counts(base_sections)
-    cur_count = group_counts(sections)
+    base_count = group_counts(base_sections, base_appendix)
+    cur_count = group_counts(sections, appendix)
     base_minor = {g[0]: g[2] for g in base_groups}
     cur_minor = {g[0]: g[2] for g in groups}
     for name, now in sorted(cur_count.items()):
@@ -168,19 +210,21 @@ def base_text() -> str | None:
 def run_gate() -> int:
     text = BRIDGE.read_text(encoding="utf-8")
     try:
-        groups, sections = parse_table(text)
+        groups, sections, appendix = parse_table(text)
     except ValueError as e:
         print(f"check-abi-groups FAILED: {e}")
         return 1
-    errors = check_mapping(groups, sections) + check_major(groups, text)
+    errors = check_mapping(groups, sections, appendix) + check_major(groups,
+                                                                     text)
     base = base_text()
     if base is None:
         print("check-abi-groups: no base revision readable, "
               "minor-bump check skipped")
     else:
         try:
-            base_groups, base_sections = parse_table(base)
-            errors += check_bump(base_groups, base_sections, groups, sections)
+            base_groups, base_sections, base_appendix = parse_table(base)
+            errors += check_bump(base_groups, base_sections, groups, sections,
+                                 base_appendix, appendix)
         except ValueError as e:
             errors.append(f"base revision unparseable: {e}")
     if errors:
@@ -188,9 +232,10 @@ def run_gate() -> int:
         for e in errors:
             print("  " + e)
         return 1
-    verbs = sum(c for _, c in sections)
+    verbs = sum(c for _, c in sections) + sum(appendix.values())
+    extra = f", appendix {appendix}" if appendix else ""
     print(f"check-abi-groups OK ({len(groups)} groups, {len(sections)} "
-          f"tagged sections, {verbs} verbs)")
+          f"tagged sections, {verbs} verbs{extra})")
     return 0
 
 
@@ -216,20 +261,20 @@ def self_test() -> int:
                  "  X(void *, Mem_Alloc, (size_t n)) \\\n"
                  "  /* [Group:Units] units */ \\\n"
                  "  X(void, Heroes_Foo, ()) \\\n")
-    g, s = rows(good)
-    check(check_mapping(g, s) == [], "mapping-good", f"{g} {s}")
+    g, s, a = rows(good)
+    check(check_mapping(g, s, a) == [], "mapping-good", f"{(g, s, a)}")
 
     unknown = table("  /* [Group:Nope] x */ \\\n"
                     "  X(void, Foo, ()) \\\n")
-    g, s = rows(unknown)
-    check(any("no DOTA_ABI_GROUPS row" in e for e in check_mapping(g, s)),
-          "unknown-tag", f"{check_mapping(g, s)}")
+    g, s, a = rows(unknown)
+    check(any("no DOTA_ABI_GROUPS row" in e for e in check_mapping(g, s, a)),
+          "unknown-tag", f"{check_mapping(g, s, a)}")
 
     missing = table("  /* [Group:Memory] mem */ \\\n"
                     "  X(void *, Mem_Alloc, (size_t n)) \\\n")
-    g, s = rows(missing)
-    check(any("no [Group:Units]" in e for e in check_mapping(g, s)),
-          "missing-section", f"{check_mapping(g, s)}")
+    g, s, a = rows(missing)
+    check(any("no [Group:Units]" in e for e in check_mapping(g, s, a)),
+          "missing-section", f"{check_mapping(g, s, a)}")
 
     interleaved = table(
         "  /* [Group:Units] u1 */ \\\n"
@@ -238,9 +283,55 @@ def self_test() -> int:
         "  X(void *, Mem_Alloc, (size_t n)) \\\n"
         "  /* [Group:Units] u2 */ \\\n"
         "  X(void, Heroes_Bar, ()) \\\n")
-    g, s = rows(interleaved)
-    check(any("interleaves" in e for e in check_mapping(g, s)),
-          "order", f"{check_mapping(g, s)}")
+    g, s, a = rows(interleaved)
+    check(any("interleaves" in e for e in check_mapping(g, s, a)),
+          "order", f"{check_mapping(g, s, a)}")
+
+    appendix_ok = table(
+        "  /* [Group:Memory] mem */ \\\n"
+        "  X(void *, Mem_Alloc, (size_t n)) \\\n"
+        "  /* [Group:Units] units */ \\\n"
+        "  X(void, Heroes_Foo, ()) \\\n"
+        "  /* Appendix [Group:Memory] late verb, physically last */ \\\n"
+        "  X(void, Mem_Bar, ()) \\\n")
+    g, s, a = rows(appendix_ok)
+    check(check_mapping(g, s, a) == [], "appendix-good",
+          f"{(g, s, a)} {check_mapping(g, s, a)}")
+    check(a == {"Memory": 1}, "appendix-attribution", f"{a}")
+    check(group_counts(s, a) == {"Memory": 2, "Units": 1},
+          "appendix-counts", f"{group_counts(s, a)}")
+
+    g2, s2, _ = rows(good)
+    check(any("no DOTA_ABI_GROUPS row" in e
+              for e in check_mapping(g2, s2, {"Nope": 1})),
+          "appendix-unknown-tag",
+          f"{check_mapping(g2, s2, {'Nope': 1})}")
+
+    banner_after_appendix = table(
+        "  /* [Group:Memory] m */ \\\n"
+        "  X(void *, Mem_Alloc, (size_t n)) \\\n"
+        "  /* Appendix [Group:Memory] late */ \\\n"
+        "  X(void, Mem_Bar, ()) \\\n"
+        "  /* [Group:Units] units */ \\\n"
+        "  X(void, Heroes_Foo, ()) \\\n")
+    try:
+        rows(banner_after_appendix)
+        check(False, "banner-after-appendix", "no error raised")
+    except ValueError:
+        check(True, "banner-after-appendix")
+
+    app_base = ([("Units", 29, 2, 0)], [("Units", 1)])
+    app_cur = ([("Units", 29, 2, 0)], [("Units", 1)])
+    check(any("without a minor bump" in e
+              for e in check_bump(app_base[0], app_base[1], app_cur[0],
+                                  app_cur[1], None, {"Units": 1})),
+          "appendix-bump-required",
+          f"{check_bump(app_base[0], app_base[1], app_cur[0], app_cur[1], None, {'Units': 1})}")
+    app_cur_bumped = ([("Units", 29, 3, 0)], [("Units", 1)])
+    check(check_bump(app_base[0], app_base[1], app_cur_bumped[0],
+                      app_cur_bumped[1], None, {"Units": 1}) == [],
+          "appendix-bump-done",
+          f"{check_bump(app_base[0], app_base[1], app_cur_bumped[0], app_cur_bumped[1], None, {'Units': 1})}")
 
     base = ([("Units", 29, 2, 0)], [("Units", 1)])
     grown_same = ([("Units", 29, 2, 0)], [("Units", 2)])

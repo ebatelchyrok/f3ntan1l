@@ -13959,6 +13959,34 @@ bool RunSuite41(const HostBindings &host,
     // мок не доказывает — см. проверку посещённых батчей ниже).
     CHECK(fn::par::detail::ComputeBatches(256, 1u << 30) == 1);
     CHECK(fn::par::detail::ComputeBatches(256, 26) == 10);
+    // fn::par::Grain (SAM-158, §R-01): именованная подсказка пола разреза —
+    // неявная конверсия в min_batch, Grain{0} — авто-ветка хоста. Покрытие
+    // через публичный API: конверсия — compile-time, маршрутизация —
+    // runtime через тот же мок-верб, что выше.
+    static_assert(fn::par::Grain{}.value == fn::par::kDefaultMinBatch);
+    static_assert(fn::par::Grain{0}.value == 0);
+    static_assert(static_cast<size_t>(fn::par::Grain{4}) == 4);
+    static_assert(static_cast<size_t>(fn::par::Grain{0}) == 0);
+    {
+      // Grain{n} через ForIndex: каждый индекс посещён ровно раз.
+      std::array<int, 32> seen{};
+      fn::par::ForIndex(seen.size(), fn::par::Grain{4},
+                        [&](size_t i) noexcept { ++seen[i]; });
+      for (int v : seen) CHECK(v == 1);
+      // Grain{0} — авто-ветка: тот же контракт полноты через публичный API.
+      seen.fill(0);
+      fn::par::ForIndex(seen.size(), fn::par::Grain{0},
+                        [&](size_t i) noexcept { ++seen[i]; });
+      for (int v : seen) CHECK(v == 1);
+      // Grain через ForEach-фасад поверх спана.
+      std::array<int, 16> items{};
+      for (size_t i = 0; i < items.size(); ++i)
+        items[i] = static_cast<int>(i);
+      int sum = 0;
+      fn::par::ForEach(std::span<int>(items.data(), items.size()),
+                       [&](int &x) noexcept { sum += x; }, fn::par::Grain{4});
+      CHECK(sum == 120);
+    }
     std::array<int, 256> data{};
     for (size_t i = 0; i < data.size(); ++i)
       data[i] = static_cast<int>(i);
