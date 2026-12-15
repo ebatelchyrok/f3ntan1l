@@ -9,14 +9,18 @@
 #include <dota/proto_wire.hpp>
 #include <dota/units.hpp>
 #include <dota/unsafe.hpp>
+#include <fn/clock.hpp>
+#include <fn/estimate.hpp>
 #include <fn/flags.hpp>
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
+#include <fn/hash.hpp>
 #include <fn/lru_cache.hpp>
 #include <fn/math.hpp>
 #include <fn/rand.hpp>
 #include <fn/slot_map.hpp>
 #include <fn/small_string.hpp>
+#include <fn/strbuf.hpp>
 #include <fn/reflect.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
@@ -17956,7 +17960,9 @@ bool RunSuite147Counters(const HostBindings &host,
   // выход строго парные, других источников у счётчиков нет). Без этого
   // финальный Spawn может подобрать ещё крутящийся в спине воркер без
   // выхода из парковки — и wakes не вырастет (флаппи s2.wakes > s1.wakes
-  // на CI: verify прошёл, test упал тем же бинарником).
+  // на CI: verify прошёл, test упал тем же бинарником). WakeSingle шлётся
+  // лишь когда нет ищущего (ищущий подбирает узел в спине без цикла
+  // Park/Wake), поэтому одиночная задача может не двинуть wakes.
   for (int i = 0; i < 100; ++i) {
     host.PoolTraceCountersForTest(&s1);
     if (s1.parks - s1.wakes == 4)
@@ -17969,7 +17975,7 @@ bool RunSuite147Counters(const HostBindings &host,
   // спин-воркер без выхода из ParkWorker (без RecordWake) — на CI гонялось.
   // Повторяем bounded-цикл с паузой под парковку спина, утверждение то же.
   host::PoolTraceCountersSnapshot s2{};
-  for (int i = 0; i < 50; ++i) {
+  for (int i = 0; i < 100; ++i) {
     dota::JobsTaskDesc d{};
     d.fn = &suite147::NopThunk;
     d.owner_token = 0x4700ULL;
@@ -17982,6 +17988,7 @@ bool RunSuite147Counters(const HostBindings &host,
       break;
     Sleep(20); // дать спиннерам запарковаться перед следующей попыткой
   }
+  host.PoolTraceCountersForTest(&s2);
   CHECK(s2.wakes > s1.wakes);
   api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
   host::PoolTraceCountersSnapshot s3{};
@@ -20442,6 +20449,133 @@ bool RunSuiteSam166() {
   return true;
 }
 
+// ==================== SUITE SAM-171: часы, Estimate, Distribution =======
+// plan_v3 F-14/K-13/A-09 (часть)/F-13: три несмешиваемых часа fn::GameTime /
+// fn::Tick / fn::WallTime над общим fn::Duration, концепт GameClockSource
+// (контракт g.Now()/g.Tick() для волны 2), значение с доверием
+// fn::Estimate и минимальная выборка fn::Distribution под Eta/ветви.
+bool RunSuiteSam171() {
+  std::printf("[Suite Sam171] fn:: clocks/Estimate/Distribution...\\n");
+
+  // Три часа: точки, арифметика внутри своих часов, размеры.
+  {
+    static_assert(sizeof(fn::GameTime) == 4);
+    static_assert(sizeof(fn::Tick) == 4);
+    static_assert(sizeof(fn::WallTime) == 8);
+    constexpr fn::GameTime g0{};
+    CHECK(g0.Seconds() == 0.0f);
+    constexpr fn::GameTime g3 = fn::GameTime::FromSeconds(3.0f);
+    CHECK(g3.Seconds() == 3.0f);
+    CHECK((g3 - fn::GameTime::FromSeconds(1.0f)) == fn::Duration{2.0f});
+    CHECK((g3 + fn::Duration{1.0f}).Seconds() == 4.0f);
+    constexpr fn::Tick k90{90};
+    CHECK(k90.Count() == 90);
+    CHECK_NEAR(k90.ToDuration().Raw(), 3.0f, 1e-6f);
+    CHECK(fn::Tick::FromDuration(fn::Duration{3.0f}).Count() == 90);
+    CHECK((k90 - fn::Tick{30}) == fn::Duration{2.0f});
+    CHECK((k90 + 3).Count() == 93);
+    CHECK(g3.ToTick().Count() == 90);
+    CHECK(fn::GameTime::FromTick(k90).Seconds() == 3.0f);
+    constexpr fn::WallTime w0 = fn::WallTime::FromSeconds(10.0);
+    CHECK(w0.Seconds() == 10.0);
+    CHECK((w0 - fn::WallTime::FromSeconds(7.0)) == fn::Duration{3.0f});
+    CHECK((w0 + fn::Duration{1.5f}).Seconds() == 11.5);
+  }
+
+  // Литералы s/ms/ticks согласованы с Tick (один kDefaultTickHz, B1-12).
+  {
+    constexpr fn::Tick k90{90};
+    CHECK(fn::TicksToDuration(90) == k90.ToDuration());
+    CHECK(fn::literals::operator""_s(3ULL) == k90.ToDuration());
+    CHECK(fn::literals::operator""_ticks(90.0L) == k90.ToDuration());
+    CHECK(fn::literals::operator""_ms(3000ULL) == k90.ToDuration());
+  }
+
+  // Концепт источника часов: Now() -> GameTime, Tick() -> Tick (волна 2).
+  {
+    struct StubCtx {
+      fn::GameTime Now() const { return fn::GameTime::FromSeconds(1.0f); }
+      fn::Tick Tick() const { return fn::Tick{30}; }
+    };
+    static_assert(fn::GameClockSource<StubCtx>);
+    CHECK(StubCtx{}.Now().Seconds() == 1.0f);
+    CHECK(StubCtx{}.Tick().Count() == 30);
+  }
+
+  // Estimate: значение + доверие + модель, порог, арифметика, слияние.
+  {
+    using E = fn::Estimate<float>;
+    static_assert(sizeof(E) == 12);
+    constexpr E e{2.0f, 0.7f, fn::Fnv1a32("eta")};
+    CHECK(e.Raw() == 2.0f);
+    CHECK(e.Confidence() == 0.7f);
+    CHECK(e.Model() == fn::Fnv1a32("eta"));
+    const auto ok = e.Value(0.5f);
+    CHECK(ok.HasValue() && ok.Value() == 2.0f);
+    CHECK(!e.Value(0.9f).HasValue());
+    CHECK((E{1.0f, 5.0f}.Confidence() == 1.0f));
+    CHECK((e + 1.0f).Confidence() == 0.7f);
+    CHECK((e * 2.0f).Raw() == 4.0f);
+    CHECK((E{1.0f, 0.5f, 7u} + E{2.0f, 0.8f, 7u}).Confidence() == 0.5f);
+    CHECK((E{1.0f, 0.5f, 7u} + E{2.0f, 0.8f, 9u}).Model() == 0u);
+    constexpr E c = E::Combine(E{1.0f, 0.5f}, E{3.0f, 0.5f});
+    CHECK(c.Raw() == 2.0f);
+    CHECK_NEAR(c.Confidence(), 0.75f, 1e-6f);
+    constexpr fn::Estimate<fn::Duration> ed{fn::Duration{2.0f}, 0.6f, 1u};
+    const auto od = ed.Value(0.5f);
+    CHECK(od.HasValue() && od.Value() == fn::Duration{2.0f});
+  }
+
+  // Estimate: сериализация в JSON-совместимый вид.
+  {
+    constexpr fn::Estimate<fn::Duration> ed{fn::Duration{2.0f}, 0.6f, 1u};
+    fn::StrBuf<128> sb;
+    fn::JsonWriter<fn::StrBuf<128>> jw(sb);
+    ed.WriteJson(jw);
+    CHECK(sb.View() == "{\"v\":2.000,\"c\":0.600,\"m\":1}");
+    fn::Estimate<float> ef{2.0f, 0.7f, 5u};
+    sb.Clear();
+    fn::JsonWriter<fn::StrBuf<128>> jw2(sb);
+    ef.WriteJson(jw2);
+    CHECK(sb.View() == "{\"v\":2.000,\"c\":0.700,\"m\":5}");
+  }
+
+  // Distribution: среднее, квантиль, выборка, кольцо последних Cap.
+  {
+    fn::Distribution<float, 8> d;
+    CHECK(d.Size() == 0);
+    CHECK(!d.Mean().HasValue());
+    CHECK(!d.Quantile(0.5f).HasValue());
+    fn::Pcg32 rng{42u, 1u};
+    CHECK(!d.Sample(rng).HasValue());
+    d.Push(1.0f);
+    d.Push(3.0f);
+    d.Push(2.0f);
+    CHECK(d.Size() == 3);
+    const auto m = d.Mean();
+    CHECK(m.HasValue() && m.Value() == 2.0f);
+    CHECK(d.Quantile(0.0f).Value() == 1.0f);
+    CHECK(d.Quantile(1.0f).Value() == 3.0f);
+    CHECK(d.Quantile(0.5f).Value() == 2.0f);
+    const auto s = d.Sample(rng);
+    CHECK(s.HasValue() && s.Value() >= 1.0f && s.Value() <= 3.0f);
+    fn::Distribution<float, 2> r;
+    r.Push(10.0f);
+    r.Push(20.0f);
+    r.Push(30.0f);
+    CHECK(r.Size() == 2);
+    CHECK(r.Mean().Value() == 25.0f);
+    fn::Distribution<fn::Duration, 4> dd;
+    dd.Push(fn::Duration{1.0f});
+    dd.Push(fn::Duration{3.0f});
+    CHECK(dd.Mean().Value() == fn::Duration{2.0f});
+    CHECK(dd.Quantile(1.0f).Value() == fn::Duration{3.0f});
+  }
+
+  std::printf("[Suite Sam171] PASSED\\n");
+  return true;
+}
+
 // SAM-157: замер снимка полного матча (план v3 R-05 шаг 1). Сцена —
 // tests/snapshot_match_scene.hpp, канон — bench/snapshot_match.json.
 // Литералы ниже (310/11470/900/16310/64/2170) — независимый пин канона:
@@ -22132,6 +22266,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam157(host, api);
   ok = ok && RunSuiteSam162(host, api);
   ok = ok && RunSuiteSam166();
+  ok = ok && RunSuiteSam171();
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),

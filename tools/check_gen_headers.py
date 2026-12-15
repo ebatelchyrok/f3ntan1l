@@ -51,18 +51,21 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (SAM-158 CI fix 1 + SAM-168 CI fix 2, confirmed SAM-169 merge;
-# measured 2026-12-15): one-hero quoted-include closure in bytes, keyed
-# by resolved path (per-edge resolution). Re-pin from this tool's output
-# when red, with the task/PR that justified it.
+# R3 pin (SAM-158 CI fix 1 + SAM-168 CI fix 2, confirmed SAM-169 + SAM-171/dev merges;
+# measured 2026-12-15): one-hero quoted-include closure in bytes, keyed by
+# resolved path (per-edge resolution). Re-pin from this tool's output when
+# red, with the task/PR that justified it.
 # 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
 # drift already present on origin/dev (SAM-166 fn:: growth, SAM-170
-# layout; SAM-168 touches no sdk/include or third_party files).
+# layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no sdk/include
+# or third_party files).
 # 10564134 -> 10571119 (+6985): SAM-158 task headers (R-01 pool metrics:
 # pool_stats/JobsPoolStats/PoolStats verb in jobs.hpp, jobs_abi.hpp,
 # bridge_def.hpp, abi_autogen.hpp). Total 10563295 -> 10571119 (+7824).
-# SAM-169 merge adds 0 bytes here (verified in merged tree: 76 files;
-# only same-size IR-hash lines, headers outside the lion closure).
+# Merged SAM-169 tree re-measures exactly 10571119 at 76 files (only
+# same-size IR-hash lines, headers outside the lion closure); merged
+# SAM-171 tree likewise re-measures 10571119 at 76 files: neither adds
+# bytes here.
 CLOSURE_BYTES_PIN = 10571119
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
