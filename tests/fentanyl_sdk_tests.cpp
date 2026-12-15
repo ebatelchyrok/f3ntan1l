@@ -1664,24 +1664,29 @@ bool RunSuite180(const dota::detail::CoreApiTable *api) {
   }
 
   // --- Light bench vs raw/std equivalents (prints ns/op, generous bound) ---
+  // NOTE: values depend on the outer iteration and every element is sunk,
+  // so neither side folds to a constant (a loop-invariant raw baseline
+  // times at ~0 ns/op and makes the ratio check flaky on noisy runners).
   {
     constexpr int kIters = 200000;
-    volatile int sink = 0;
+    volatile unsigned sink = 0u;
     fn::InplaceVec<int, 64> v;
     auto t0 = std::chrono::steady_clock::now();
     for (int i = 0; i < kIters; ++i) {
       v.Clear();
       for (int j = 0; j < 64; ++j) {
-        auto r = v.Push(j);
+        auto r = v.Push(i + j);
         (void)r;
+        sink += static_cast<unsigned>(v[j]);
       }
-      sink += v[0];
     }
     auto t1 = std::chrono::steady_clock::now();
     int raw[64] = {};
     for (int i = 0; i < kIters; ++i) {
-      for (int j = 0; j < 64; ++j) raw[j] = j;
-      sink += raw[0];
+      for (int j = 0; j < 64; ++j) {
+        raw[j] = i + j;
+        sink += static_cast<unsigned>(raw[j]);
+      }
     }
     auto t2 = std::chrono::steady_clock::now();
     const double fn_ns =
