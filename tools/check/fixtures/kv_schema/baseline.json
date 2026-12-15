@@ -1,0 +1,23 @@
+{
+  "lion_voodoo": {
+    "AbilityBehavior": "flags",
+    "AbilityCastPoint": "numrun",
+    "AbilityCastRange": "numrun",
+    "AbilityCooldown": "numrun",
+    "AbilityManaCost": "numrun",
+    "AbilityUnitTargetTeam": "str",
+    "AbilityUnitTargetType": "flags",
+    "AbilityValues": "table",
+    "MaxLevel": "int"
+  },
+  "item_blink": {
+    "AbilityBehavior": "flags",
+    "AbilityCastRange": "numrun",
+    "ID": "int",
+    "ItemCost": "int",
+    "ItemPurchasable": "bool01",
+    "ItemQuality": "str",
+    "ItemSellable": "bool01",
+    "Model": "str"
+  }
+}
