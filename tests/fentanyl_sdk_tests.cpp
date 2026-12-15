@@ -8,6 +8,7 @@
 #include <dota/proto_wire.hpp>
 #include <dota/units.hpp>
 #include <dota/unsafe.hpp>
+#include <fn/flags.hpp>
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
 #include <fn/lru_cache.hpp>
@@ -19,6 +20,7 @@
 #include <fn/reflect.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
+#include <fn/units.hpp>
 #include <fn/views.hpp>
 #include "scenario_dsl.hpp"
 #include "snapshot_match_scene.hpp"
@@ -20293,6 +20295,114 @@ bool RunSuite117Sam117(const HostBindings &host,
   return true;
 }
 
+// SAM-166: базовые типы fn:: — Quantity/литералы, Opaque, Refined, Flags.
+// Чистые типы без хоста: арифметика единиц, округление литералов,
+// Make/MakeChecked, маски своего enum, размер как у голого значения.
+bool RunSuiteSam166() {
+  std::printf("[Suite Sam166] fn:: Quantity/Opaque/Refined/Flags...\\n");
+  // NOTE: файл уже видит dota::literals через file-scope using, поэтому
+  // `using namespace fn::literals` делал суффиксы _u/_s/_ms/_deg/_pct/_hp/_gold
+  // неоднозначными (MSVC C2668). Те же fn-операторы вызываются
+  // квалифицированно — смысл теста не меняется.
+
+  // Quantity: арифметика и сравнение внутри одной размерности.
+  {
+    fn::Distance d = fn::literals::operator""_u(600ULL);
+    CHECK(d.Raw() == 600.0f);
+    CHECK((d + fn::literals::operator""_u(100ULL)).Raw() == 700.0f);
+    CHECK((d - fn::literals::operator""_u(600ULL)) == fn::Distance{0.0f});
+    CHECK((d * 2.0f).Raw() == 1200.0f);
+    CHECK((d / 2.0f).Raw() == 300.0f);
+    d += fn::literals::operator""_u(50ULL);
+    CHECK(d == fn::literals::operator""_u(650ULL));
+    CHECK(fn::literals::operator""_u(650ULL) > fn::literals::operator""_u(600ULL) &&
+          fn::literals::operator""_u(600ULL) <= fn::literals::operator""_u(600ULL) &&
+          fn::literals::operator""_u(600ULL) != fn::literals::operator""_u(650ULL));
+    static_assert(sizeof(fn::Distance) == sizeof(float));
+    static_assert(std::is_trivially_copyable_v<fn::Distance>);
+  }
+
+  // Скорость * время = расстояние; расстояние / скорость = время.
+  {
+    const fn::Speed s{300.0f};
+    const fn::Duration t = fn::literals::operator""_s(2ULL);
+    CHECK((s * t) == fn::literals::operator""_u(600ULL));
+    CHECK((t * s) == fn::literals::operator""_u(600ULL));
+    CHECK((fn::literals::operator""_u(600ULL) / s) == fn::literals::operator""_s(2ULL));
+  }
+
+  // Литералы и их округление.
+  {
+    CHECK_NEAR((fn::literals::operator""_ms(150ULL)).Raw(), 0.15f, 1e-6f);
+    CHECK_NEAR((fn::literals::operator""_ticks(3ULL)).Raw(), 0.1f, 1e-6f);
+    CHECK((fn::literals::operator""_deg(90ULL)).Raw() == 90.0f);
+    CHECK((fn::literals::operator""_pct(25ULL)).Raw() == 25.0f);
+    // _hp/_gold — только template<char...> (проверка диапазона [SAM166-E32],
+    // ULL-перегрузки нет сознательно): явный вызов — с символами-аргументами.
+    CHECK((fn::literals::operator""_hp<'3', '0', '0'>()).Raw() == 300);
+    CHECK((fn::literals::operator""_mana(120ULL)).Raw() == 120.0f);
+    CHECK((fn::literals::operator""_gold<'5', '0', '0'>()).Raw() == 500);
+    CHECK_NEAR(fn::TicksToDuration(30).Raw(), 1.0f, 1e-6f);
+    CHECK_NEAR((fn::literals::operator""_s(2ULL) + fn::literals::operator""_ms(500ULL)).Raw(), 2.5f, 1e-6f);
+  }
+
+  // Opaque: разные теги несовместимы, размер как у голого значения.
+  {
+    using SlotA = fn::Opaque<int32_t, struct Sam166ATag>;
+    using SlotB = fn::Opaque<int32_t, struct Sam166BTag>;
+    static_assert(sizeof(SlotA) == 4);
+    static_assert(std::is_trivially_copyable_v<SlotA>);
+    static_assert(!std::is_same_v<SlotA, SlotB>);
+    static_assert(!std::is_convertible_v<SlotA, int32_t>);
+    CHECK(SlotA{7}.Raw() == 7);
+    CHECK(SlotA{7} == SlotA{7});
+    CHECK(dota::PlayerSlot{3}.Raw() == 3);
+    CHECK(dota::EntIndex{9}.Raw() == 9);
+  }
+
+  // Refined: Make возвращает Result, MakeChecked проверяет при компиляции.
+  {
+    using Level = fn::Level;
+    const auto ok = Level::Make(25);
+    CHECK(ok.IsOk() && ok.Value().Value() == 25);
+    const auto err = Level::Make(99);
+    CHECK(err.IsErr() && err.Error() == fn::RefineFault::OutOfRange);
+    CHECK(err.ValueOr(Level::MakeChecked<1>()).Value() == 1);
+    constexpr Level kLvl = Level::MakeChecked<30>();
+    static_assert(kLvl.Value() == 30);
+    CHECK(kLvl.Value() == 30);
+    using HpPct = fn::Refined<float, fn::Range<0, 100>>;
+    CHECK(HpPct::Make(62.5f).IsOk());
+    CHECK(HpPct::Make(101.0f).IsErr());
+  }
+
+  // Flags: операции только для своего enum.
+  {
+    enum class Sam166Mask : uint32_t { Read = 1u, Write = 2u, Exec = 4u };
+    fn::Flags<Sam166Mask> f(Sam166Mask::Read);
+    f |= Sam166Mask::Write;
+    CHECK(f.Has(Sam166Mask::Read) && f.Has(Sam166Mask::Write));
+    CHECK(!f.Has(Sam166Mask::Exec));
+    CHECK(f.HasAny(fn::Flags<Sam166Mask>(Sam166Mask::Write) |
+                   Sam166Mask::Exec));
+    f.Toggle(Sam166Mask::Exec);
+    CHECK(f.Has(Sam166Mask::Exec));
+    f.Remove(Sam166Mask::Write);
+    CHECK(!f.Has(Sam166Mask::Write));
+    CHECK(f.Raw() == (1u | 4u));
+    // Операторы возвращают Flags<E>: результат сразу присваивается и комбинируется.
+    fn::Flags<Sam166Mask> combined =
+        fn::Flags<Sam166Mask>(Sam166Mask::Read) | Sam166Mask::Write;
+    CHECK(combined.Has(Sam166Mask::Read) && combined.Has(Sam166Mask::Write));
+    CHECK(combined.Raw() == (1u | 2u));
+    CHECK((~combined).Has(Sam166Mask::Exec));
+    CHECK(!(combined & Sam166Mask::Exec));
+  }
+
+  std::printf("[Suite Sam166] PASSED\\n");
+  return true;
+}
+
 // SAM-157: замер снимка полного матча (план v3 R-05 шаг 1). Сцена —
 // tests/snapshot_match_scene.hpp, канон — bench/snapshot_match.json.
 // Литералы ниже (310/11470/900/16310/64/2170) — независимый пин канона:
@@ -21862,6 +21972,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite41(host, api);
   ok = ok && RunSuiteSam157(host, api);
   ok = ok && RunSuiteSam162(host, api);
+  ok = ok && RunSuiteSam166();
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
