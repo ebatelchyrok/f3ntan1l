@@ -518,6 +518,8 @@ verify:
     just reflect-tie-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just compile-fail
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gen-pipeline-check
     exit $LASTEXITCODE
 
 
@@ -1458,6 +1460,33 @@ gameir-diff old new:
     if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
     if (-not $py) { Write-Error 'gameir-diff FAIL: need python3 (or python) on PATH'; exit 1 }
     & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --out build/ir-diff.md
+    exit $LASTEXITCODE
+
+# SAM-165: 11-stage dumper/codegen pipeline (docs/codegen_pipeline.md).
+# JSON per stage under build/pipeline, cache by input hash, stop anywhere.
+# Hermetic stages need cue (+ built codegen-rs for emit/verify); game/CI
+# stages skip loudly without their oracle. Exit: 0 all ok/cached, 2 skipped
+# (INCOMPLETE, not green), 1 failed. Hermetic slice on Linux:
+# `just gen-pipeline --from normalize --stop-after verify`.
+# Stdlib-only self-test: `python3 tools/codegen_pipeline.py --self-test`.
+# just gen-pipeline [--stop-after <stage>] [--from <stage>] [--only <stage>]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-pipeline *args="":
+    $ErrorActionPreference = 'Stop'
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gen-pipeline FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/codegen_pipeline.py gen {{args}}
+    exit $LASTEXITCODE
+
+# SAM-165: конвейер дампера/кодогена без игры: stdlib-only self-test кэша,
+# детерминизма и fail-closed сверки (секунды, без cue/игры). Входит в just
+# verify и в Linux-job CI.
+# just gen-pipeline-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-pipeline-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codegen_pipeline.py --self-test
     exit $LASTEXITCODE
 
 # GameIR artifact gate (SAM-62 §2.4): the exported gameIR JSON is the single
