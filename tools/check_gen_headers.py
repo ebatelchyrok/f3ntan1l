@@ -57,7 +57,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
 # drift already present on origin/dev (SAM-166 fn:: growth, SAM-170 layout):
 # SAM-168 touches no sdk/include or third_party files.
-CLOSURE_BYTES_PIN = 10564134
+# 10564134 -> 10570889 (+6755 B, 76 -> 78 files) is SAM-174 (B2-8) growth:
+# bridge_def.hpp +2302 (10 trailing [Group:Memory] verbs), abi_autogen.hpp
+# +2074 (version/pin history), plus 2 new headers in the closure via
+# bridge_def.hpp (dota/mem_abi.hpp 1116 B + fn/mem_class_id.hpp 1263 B).
+CLOSURE_BYTES_PIN = 10570889
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
