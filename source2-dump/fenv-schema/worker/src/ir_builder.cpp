@@ -23,6 +23,8 @@ void BuildDumpIR(const SchemaWalker &walker,
     entry.module = walked.module;
     entry.name = walked.name;
     entry.size = walked.size > 0 ? static_cast<std::uint32_t>(walked.size) : 0;
+    entry.alignment =
+        walked.align > 0 ? static_cast<std::uint32_t>(walked.align) : 0;
     entry.layout = walked.layout;
     if (!walked.bases.empty())
       entry.parent = walked.bases.front().name;

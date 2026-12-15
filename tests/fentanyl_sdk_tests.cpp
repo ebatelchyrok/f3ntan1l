@@ -18097,7 +18097,11 @@ bool RunSuite147Counters(const HostBindings &host,
   }
   host.PoolTraceCountersForTest(&s1);
   CHECK(s1.parks > base.parks);
-  { // пробуждение спящего пула одной задачей
+  // Пробуждение спящего пула: задачу может забрать ещё не запарковавшийся
+  // спин-воркер без выхода из ParkWorker (без RecordWake) — на CI гонялось.
+  // Повторяем bounded-цикл с паузой под парковку спина, утверждение то же.
+  host::PoolTraceCountersSnapshot s2{};
+  for (int i = 0; i < 50; ++i) {
     dota::JobsTaskDesc d{};
     d.fn = &suite147::NopThunk;
     d.owner_token = 0x4700ULL;
@@ -18105,9 +18109,11 @@ bool RunSuite147Counters(const HostBindings &host,
     CHECK(h != 0);
     api->Jobs_Join2(h, 0);
     api->Jobs_CancelByOwner(0x4700ULL);
+    host.PoolTraceCountersForTest(&s2);
+    if (s2.wakes > s1.wakes)
+      break;
+    Sleep(20); // дать спиннерам запарковаться перед следующей попыткой
   }
-  host::PoolTraceCountersSnapshot s2{};
-  host.PoolTraceCountersForTest(&s2);
   CHECK(s2.wakes > s1.wakes);
   api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
   host::PoolTraceCountersSnapshot s3{};
