@@ -148,6 +148,21 @@ jobs:
           name: coverage-${{ github.run_id }}-${{ github.sha }}
           path: build/coverage.json
           retention-days: 14
+      # SAM-170 (plan_v3 B1-7): provenance/assert/closure gates (fail) +
+      # header API-surface diff vs merge-base (report, warnings only).
+      - name: generated header gates
+        if: ${{ !cancelled() }}
+        run: just gen-headers-check
+      - name: API surface diff vs base
+        if: ${{ !cancelled() }}
+        run: just api-diff-base
+      - name: Upload API surface diff
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: api-diff-${{ github.run_id }}-${{ github.sha }}
+          path: build/api-diff.md
+          retention-days: 14
       # SAM-176 (plan_v3 V-07/V-09/V-11/V-12): decay gates warn-first, the
       # breaking-without-codemod check warns; --enforce is the owner flip.
       - name: decay gates + changelog
