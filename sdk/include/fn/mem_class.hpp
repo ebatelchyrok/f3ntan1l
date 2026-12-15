@@ -353,14 +353,14 @@ private:
   // Cost: free.
   // Thread: owning thread only.
   T *At(size_t i) noexcept {
-    return reinterpret_cast<T *>(slots_ + i * sizeof(Slot));
+    return reinterpret_cast<T *>(slots_[i].mem);
   }
   // What: slot address without any validity check (callers check first).
   // Low-level: raw reinterpret of inline storage.
   // Cost: free.
   // Thread: owning thread only.
   const T *At(size_t i) const noexcept {
-    return reinterpret_cast<const T *>(slots_ + i * sizeof(Slot));
+    return reinterpret_cast<const T *>(slots_[i].mem);
   }
   // What: true when the handle is dead (bad index, free slot, old gen).
   // Low-level: three integer compares.
