@@ -538,6 +538,28 @@ struct IndustrialState {
   // Mem_ClassStats Frame/Tick split is real, not a constant zero.
   size_t arena_half_class_bytes[2][kMemClassCount] = {};
   size_t arena_half_class_count[2][kMemClassCount] = {};
+  // SAM-174 review round 1: per-half LIFO log of tagged bump allocs.
+  // Arena_RestoreWatermark frees the tail [watermark, cur), whose class mix
+  // the aggregate counters above cannot attribute — so each tagged alloc
+  // appends one entry (owner, end offset, class, bytes). Restore pops every
+  // entry above the watermark, debiting the global half counters AND the
+  // owner's per-module class slot; without this the Frame/Tick split stays
+  // overstated until the next flip and a later sweep subtracts a stale
+  // slot from live global bytes. Adjacent same-(owner, class) entries
+  // coalesce (the save/alloc/restore discipline is usually one class, so
+  // one entry covers the window). Fixed capacity: on overflow the oldest
+  // entry is dropped and a far-back restore degrades to today's safe
+  // direction (global over-counts until flip, the sweep saturates).
+  struct ArenaTagEntry {
+    CoffEnvironment *env = nullptr;
+    size_t end_off = 0; // end offset of a contiguous same-class range
+    uint8_t mem_class = 0;
+    size_t bytes = 0; // == end_off - start_off, the charged delta
+    size_t count = 0; // tagged allocs merged into this entry
+  };
+  static constexpr size_t kArenaTagLogCap = 256;
+  ArenaTagEntry arena_half_taglog[2][kArenaTagLogCap]{};
+  size_t arena_half_taglog_n[2] = {0, 0};
 
   size_t quota_limit_bytes = 16 * 1024 * 1024;
   size_t quota_used_bytes = 0;
@@ -568,12 +590,15 @@ struct IndustrialState {
     uint32_t line = 0;
   };
   std::unordered_map<uintptr_t, QuotaAllocRecord> quota_alloc_sizes;
-  // SAM-174: dev guard-page blocks (Mem_AllocGuarded). Bypass the quota
-  // (dev instrument), but join the leak ledger and the sweep below.
+  // SAM-174: dev guard-page blocks (Mem_AllocGuarded). Join the leak
+  // ledger and the sweep below, and the quota too (the sz the release heap
+  // would charge — a dev over-quota alloc refuses exactly where release
+  // would, instead of overrunning invisibly).
   struct GuardedAllocRecord {
     void *base = nullptr; // VirtualAlloc base (page aligned)
     size_t total_bytes = 0;
     size_t user_bytes = 0; // aligned user size (for the 0xDD wipe on free)
+    size_t charged_bytes = 0; // quota charge (sz = size ? size : 1)
     CoffEnvironment *env = nullptr;
     // SAM-174 round 2 (review): module_id snapshotted at alloc time, like
     // the quota ledger above (never dereference env after unlock).

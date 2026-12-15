@@ -1011,6 +1011,8 @@ void FrameTickArm() noexcept {
     g_Ind.arena_half_class_bytes[incoming][c] = 0;
     g_Ind.arena_half_class_count[incoming][c] = 0;
   }
+  // SAM-174 review round 1: the tag log names the same dead bytes.
+  g_Ind.arena_half_taglog_n[incoming] = 0;
   g_Ind.arena_active = incoming;
   g_Ind.tick_alloc_count.store(0, std::memory_order_relaxed);
   g_Ind.tick_alloc_armed.store(true, std::memory_order_relaxed);
@@ -1043,6 +1045,8 @@ bool FreeGuardedIfPresent(void *ptr) noexcept {
     return false;
   void *base = nullptr;
   size_t user_bytes = 0;
+  size_t charged = 0;
+  CoffEnvironment *owner = nullptr;
   {
     std::lock_guard<std::mutex> lock(g_Ind.mtx);
     auto it = g_Ind.guarded_allocs.find(reinterpret_cast<uintptr_t>(ptr));
@@ -1050,9 +1054,26 @@ bool FreeGuardedIfPresent(void *ptr) noexcept {
       return false;
     base = it->second.base;
     user_bytes = it->second.user_bytes;
+    charged = it->second.charged_bytes;
+    owner = it->second.env;
     constexpr uint8_t kClass = static_cast<uint8_t>(dota::MemClass::Plugin);
     g_Ind.RemoveClassUsage(it->second.env, kClass, user_bytes);
+    g_Ind.quota_used_bytes =
+        g_Ind.quota_used_bytes >= charged
+            ? g_Ind.quota_used_bytes - charged
+            : 0;
     g_Ind.guarded_allocs.erase(it);
+  }
+  // Module-side credit mirrors QuotaFreeForEnv (saturating CAS: a racing
+  // sweep may have zeroed the env already).
+  if (owner != nullptr && charged > 0) {
+    size_t prev = owner->quota_used.load(std::memory_order_relaxed);
+    while (prev < charged && !owner->quota_used.compare_exchange_weak(
+                                 prev, size_t{0}, std::memory_order_relaxed,
+                                 std::memory_order_relaxed)) {
+    }
+    if (prev >= charged)
+      owner->quota_used.fetch_sub(charged, std::memory_order_relaxed);
   }
 #ifndef NDEBUG
   // Debug-only use-after-free trap over the user range (F-23); release pays
@@ -1169,8 +1190,8 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
         g_Ind.quota_alloc_sizes.erase(it);
       }
     }
-    // SAM-174: same sweep for dev guard-page blocks (quota-exempt, but the
-    // unload must not leave reserved address space behind either).
+    // SAM-174: same sweep for dev guard-page blocks (the unload must not
+    // leave reserved address space behind either).
     for (const auto &[key, grec] : g_Ind.guarded_allocs) {
       if (grec.env != env)
         continue;
@@ -1184,6 +1205,12 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
       g_Ind.RemoveClassUsage(
           grec.env, static_cast<uint8_t>(dota::MemClass::Plugin),
           grec.user_bytes);
+      // SAM-174 review round 1: guarded blocks joined the quota on alloc,
+      // so the sweep credits it back (the module side is zeroed below).
+      g_Ind.quota_used_bytes =
+          g_Ind.quota_used_bytes >= grec.charged_bytes
+              ? g_Ind.quota_used_bytes - grec.charged_bytes
+              : 0;
     }
     for (const auto &li : leaked) {
       if (li.guarded)
@@ -1215,6 +1242,20 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
           ++i;
         }
       }
+      // SAM-174 review round 1: drop the swept module's tag-log entries
+      // (counter-neutral: the slot path above already drained the bytes).
+      // Order-preserving compact — the log's LIFO order must survive.
+      auto &taglog = g_Ind.arena_half_taglog[h];
+      size_t &tag_n = g_Ind.arena_half_taglog_n[h];
+      size_t w = 0;
+      for (size_t r = 0; r < tag_n; ++r) {
+        if (taglog[r].env == env)
+          continue;
+        if (w != r)
+          taglog[w] = taglog[r];
+        ++w;
+      }
+      tag_n = w;
     }
     env->quota_used.store(0, std::memory_order_relaxed);
   }
@@ -1231,13 +1272,13 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
       _aligned_free(d.ptr);
   }
   // SAM-174: dev leak report — every block the plugin never returned, with
-  // its class and allocation site. Silent when nothing leaked.
+  // its address, class and allocation site. Silent when nothing leaked.
   for (const auto &li : leaked) {
     char msg[256]{};
     std::snprintf(msg, sizeof(msg),
-                  "[Fentanyl] MemLeak: module=%llu %llu bytes class=%u "
+                  "[Fentanyl] MemLeak: module=%llu ptr=%p %llu bytes class=%u "
                   "file_hash=0x%08X line=%u%s\n",
-                  static_cast<unsigned long long>(env->module_id),
+                  static_cast<unsigned long long>(env->module_id), li.ptr,
                   static_cast<unsigned long long>(li.size), li.mem_class,
                   li.file_hash, li.line, li.guarded ? " guarded" : "");
     OutputDebugStringA(msg);

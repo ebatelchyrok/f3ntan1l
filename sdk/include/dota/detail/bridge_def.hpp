@@ -40,9 +40,9 @@ enum class GlobalKind : std::uint8_t;
 
 #define DOTA_SDK_API_TABLE(X)                                                  \
   /* [Group:Memory] Memory (COFF isolated heap + safe copy). Base verbs only:  \
-   * every later Memory verb lives in the trailing [Group:Memory] tail       \
-   * section at the end of the table (append-only: mid-table inserts would   \
-   * shift all subsequent indices for plugins built against the base). */     \
+   * every later Memory verb lives in the trailing Memory appendix section   \
+   * at the end of the table (append-only: mid-table inserts would shift     \
+   * all subsequent indices for plugins built against the base). */           \
   X(void *, Mem_Alloc, (size_t size, size_t align))                            \
   X(void, Mem_Free, (void *ptr))                                               \
   X(void *, Mem_Cpy,                                                           \
@@ -986,16 +986,22 @@ enum class GlobalKind : std::uint8_t;
   X(bool, VmtHook_Remove, (uint64_t id)) DOTA_VERB(Raw, kCapRaw, Heavy) \
   X(size_t, Unsafe_LedgerCount, ()) DOTA_VERB(Any, kCapRaw, Heavy) \
   X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out)) DOTA_VERB(Any, kCapRaw, Heavy) \
-  /* [Group:Memory] SAM-174 (B2-8) tail: per-plugin heap with class           \
+  /* Appendix [Group:Jobs] SAM-158 (R-01): счётчики исполнителя в профиль.    \
+   * Верб логически группы Jobs, физически в хвосте таблицы: append-only     \
+   * ради legacy-плагинов той же мажоры без манифеста (DecideTableLoad ниже:  \
+   * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
+   * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
+   * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))                         \
+  /* Appendix [Group:Memory] SAM-174 (B2-8): per-plugin heap with class       \
    * accounting (Mem_AllocTagged), leak ledger with owning module             \
-   * (Mem_LeakCount/At), per-module split (Mem_ModuleClassStats), dev guard   \
-   * pages (Mem_AllocGuarded/FreeGuarded), tagged bump arenas                 \
+   * (Mem_LeakCount/At), per-module split (Mem_ModuleClassStats), dev guard  \
+   * pages (Mem_AllocGuarded/At + FreeGuarded), tagged bump arenas            \
    * (Arena_AllocTagged) and the per-tick handle->pointer cache counters     \
-   * (Entity_CacheStats/Arm). Trailing append-only section: table order is   \
-   * the ABI, so new verbs land here, never mid-table; tools/                \
-   * check_abi_groups.py allows exactly one such trailing repeat of a group. \
-   * Merge SAM-174 + SAM-158: Memory tail stays first, the Jobs appendix    \
-   * below stays physically last (append-only: older indices stay valid). */  \
+   * (Entity_CacheStats/Arm). Physically last (append-only: table order is   \
+   * the ABI — Jobs_PoolStats above keeps its base index, so legacy plugins  \
+   * of the same major without a manifest keep working; group attribution    \
+   * follows the appendix tag, same rule as Jobs_PoolStats above). */        \
   X(void *, Mem_AllocTagged,                                                   \
     (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
      uint32_t line))                                                           \
@@ -1013,18 +1019,6 @@ enum class GlobalKind : std::uint8_t;
   X(void, Entity_CacheStats,                                                   \
     (uint64_t *out_hits, uint64_t *out_misses))                               \
   X(void, Entity_CacheStatsArm, (bool enable))                                 \
-  /* Appendix [Group:Jobs] SAM-158 (R-01): счётчики исполнителя в профиль.    \
-   * Верб логически группы Jobs, физически ПОСЛЕДНИЙ в таблице: append-only   \
-   * ради legacy-плагинов той же мажоры без манифеста (DecideTableLoad ниже:  \
-   * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
-   * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
-   * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
-  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))                         \
-  /* Appendix [Group:Memory] SAM-174 round-1 (review): Mem_AllocGuardedAt —   \
-   * the site-tagged guarded alloc, so the dev leak ledger prints the        \
-   * allocation site like the tagged heap path does. Physically last         \
-   * (append-only: older indices stay valid), group attribution follows      \
-   * the tag — same appendix rule as Jobs_PoolStats above. */                \
   X(void *, Mem_AllocGuardedAt, (size_t size, size_t align,                   \
      uint32_t file_hash, uint32_t line))
 

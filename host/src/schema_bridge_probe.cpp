@@ -1115,7 +1115,7 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial,
 }
 
 void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
-                          uint32_t tick);
+                          uint32_t tick, bool skip_stale_erase = false);
 void EraseMockBundleLocked(dota::Handle h);
 
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
@@ -1411,7 +1411,7 @@ void EraseMockActionRowsLocked(const CachedUnitBundle &b) {
 // sync holds both; the serve path takes g_Mock.mtx via try_to_lock).
 // hraw must exist in g_Mock.units.
 void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
-                          uint32_t tick) {
+                          uint32_t tick, bool skip_stale_erase) {
   CachedUnitBundle b{};
   b.tick = tick;
   b.info = mu.info;
@@ -1443,7 +1443,10 @@ void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
   if (auto oit = g_Runtime.unit_cache.find(hraw);
       oit != g_Runtime.unit_cache.end())
     EraseMockActionRowsLocked(oit->second);
-  EraseMockBuffRowsLocked(h);
+  // SAM-174 review round 1: the full sync cleared buff_cache wholesale, so
+  // the per-unit erase would scan other units' fresh rows (O(UxB) dead work).
+  if (!skip_stale_erase)
+    EraseMockBuffRowsLocked(h);
 
   for (dota::Handle ah : mu.abilities) {
     if (auto ait = g_Mock.actions.find(ah.raw); ait != g_Mock.actions.end()) {
@@ -1547,7 +1550,9 @@ void SyncRuntimeFromMockLocked(bool publish_ring) {
     dota::Handle h = mu.info.id;
     g_Runtime.all_live_entities.push_back(h);
 
-    FillMockBundleLocked(hraw, h, mu, g_Runtime.tick_count);
+    // Caches were cleared wholesale above: no stale rows exist for this
+    // unit yet, skip the per-unit erase (O(UxB) dead scans otherwise).
+    FillMockBundleLocked(hraw, h, mu, g_Runtime.tick_count, true);
 
     switch (mu.info.kind) {
     case dota::EntityKind::Hero:

@@ -101,27 +101,32 @@ size_t Mem_LeakCount() {
 bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out) {
   if (out == nullptr)
     return false;
-  // SAM-174 round 1 (review): one locked snapshot, sorted by address. The
-  // Count/At pair stays a best-effort enumeration under concurrent
-  // alloc/free, but a single At call can no longer skip or repeat entries:
-  // the order is deterministic for a fixed ledger content.
-  std::vector<std::pair<uintptr_t, host::IndustrialState::QuotaAllocRecord>>
-      heap;
-  std::vector<std::pair<uintptr_t, host::IndustrialState::GuardedAllocRecord>>
-      guarded;
+  // SAM-174 review round 1: one locked snapshot of the side holding the
+  // index, nth_element to the i-th address. The Count/At pair stays a
+  // best-effort enumeration under concurrent alloc/free, but a single At
+  // call can no longer skip or repeat entries: the order is deterministic
+  // for a fixed ledger content. Full enumeration via Count+At is O(N^2),
+  // acceptable for this small-N debug/test path (bulk dumps go through
+  // the unload sweep report instead).
+  size_t heap_n = 0;
   {
     std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-    heap.assign(host::g_Ind.quota_alloc_sizes.begin(),
-                host::g_Ind.quota_alloc_sizes.end());
-    guarded.assign(host::g_Ind.guarded_allocs.begin(),
-                   host::g_Ind.guarded_allocs.end());
+    heap_n = host::g_Ind.quota_alloc_sizes.size();
   }
   const auto by_key = [](const auto &a, const auto &b) {
     return a.first < b.first;
   };
-  std::sort(heap.begin(), heap.end(), by_key);
-  std::sort(guarded.begin(), guarded.end(), by_key);
-  if (index < heap.size()) {
+  if (index < heap_n) {
+    std::vector<std::pair<uintptr_t, host::IndustrialState::QuotaAllocRecord>>
+        heap;
+    {
+      std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+      heap.assign(host::g_Ind.quota_alloc_sizes.begin(),
+                  host::g_Ind.quota_alloc_sizes.end());
+    }
+    if (index >= heap.size())
+      return false;
+    std::nth_element(heap.begin(), heap.begin() + index, heap.end(), by_key);
     const auto &rec = heap[index].second;
     out->size_bytes = rec.size;
     // SAM-174 round 2: the owning module travels with the record, so
@@ -134,17 +139,25 @@ bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out) {
     out->line = rec.line;
     return true;
   }
-  const size_t gi = index - heap.size();
-  if (gi < guarded.size()) {
-    const auto &grec = guarded[gi].second;
-    out->size_bytes = grec.user_bytes;
-    out->owner_module = grec.owner_module;
-    out->mem_class = static_cast<uint8_t>(dota::MemClass::Plugin);
-    out->file_hash = grec.file_hash;
-    out->line = grec.line;
-    return true;
+  const size_t gi = index - heap_n;
+  std::vector<std::pair<uintptr_t, host::IndustrialState::GuardedAllocRecord>>
+      guarded;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    guarded.assign(host::g_Ind.guarded_allocs.begin(),
+                   host::g_Ind.guarded_allocs.end());
   }
-  return false;
+  if (gi >= guarded.size())
+    return false;
+  std::nth_element(guarded.begin(), guarded.begin() + gi, guarded.end(),
+                   by_key);
+  const auto &grec = guarded[gi].second;
+  out->size_bytes = grec.user_bytes;
+  out->owner_module = grec.owner_module;
+  out->mem_class = static_cast<uint8_t>(dota::MemClass::Plugin);
+  out->file_hash = grec.file_hash;
+  out->line = grec.line;
+  return true;
 }
 
 bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count) {
@@ -215,9 +228,35 @@ void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
   constexpr uint8_t kClass = static_cast<uint8_t>(dota::MemClass::Plugin);
   const size_t al = host::NormalizePowerOfTwoAlign(align);
   if (al > kPage || size >= (SIZE_MAX >> 1))
-    return host::QuotaAllocTaggedForEnv(env, size, align, kClass, file_hash,
+    return host::QuotaAllocTaggedForEnv(env, size, al, kClass, file_hash,
                                        line);
   const size_t sz = size ? size : 1;
+  // SAM-174 review round 1: guard pages join the quota (the same sz the
+  // release heap charges), so a dev over-quota alloc refuses exactly where
+  // release would. The page overhead stays uncharged (dev-only cost).
+  if (env) {
+    size_t eused = env->quota_used.load(std::memory_order_relaxed);
+    for (;;) {
+      const size_t elim = env->quota_limit.load(std::memory_order_relaxed);
+      if (eused + sz > elim)
+        return nullptr;
+      if (env->quota_used.compare_exchange_weak(eused, eused + sz,
+                                                std::memory_order_relaxed,
+                                                std::memory_order_relaxed))
+        break;
+    }
+  }
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    if (host::g_Ind.quota_used_bytes + sz > host::g_Ind.quota_limit_bytes) {
+      if (env)
+        env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
+      return nullptr;
+    }
+    host::g_Ind.quota_used_bytes += sz;
+    if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)
+      host::g_Ind.quota_peak_bytes = host::g_Ind.quota_used_bytes;
+  }
   // Round the user size up to the normalized align; guard is page-aligned
   // and al divides the page, so guard - user_size stays al-aligned: the
   // user range hugs the guard page with no mask and no slack.
@@ -226,12 +265,27 @@ void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
   const size_t total = pages * kPage + kPage;
   uint8_t *base = static_cast<uint8_t *>(
       VirtualAlloc(nullptr, total, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-  if (base == nullptr)
+  if (base == nullptr) {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::g_Ind.quota_used_bytes =
+        host::g_Ind.quota_used_bytes >= sz
+            ? host::g_Ind.quota_used_bytes - sz
+            : 0;
+    if (env)
+      env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
     return nullptr;
+  }
   uint8_t *guard = base + pages * kPage;
   DWORD old = 0;
   if (!VirtualProtect(guard, kPage, PAGE_NOACCESS, &old)) {
     VirtualFree(base, 0, MEM_RELEASE);
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::g_Ind.quota_used_bytes =
+        host::g_Ind.quota_used_bytes >= sz
+            ? host::g_Ind.quota_used_bytes - sz
+            : 0;
+    if (env)
+      env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
     return nullptr;
   }
   void *user = guard - user_size;
@@ -241,6 +295,7 @@ void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
     grec.base = base;
     grec.total_bytes = total;
     grec.user_bytes = user_size;
+    grec.charged_bytes = sz;
     grec.env = env;
     grec.owner_module = env != nullptr ? env->module_id : 0;
     grec.file_hash = file_hash;

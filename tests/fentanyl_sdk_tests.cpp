@@ -11618,6 +11618,66 @@ bool RunSuite174(const HostBindings &host,
     CHECK(api->Mem_LeakCount() == 0);
   }
 
+  // 7b. A COFF plugin leak is reported with class + allocation site and
+  // swept at unload (SweepQuotaForModule emits the same site + owner per
+  // block via OutputDebugString): the armed test_obj OnLoad leaks one
+  // tagged + one guarded block with a consteval site; the ledger shows
+  // both under the module before unload and zeros after.
+  {
+    CHECK(!paths.test_obj.empty());
+    host.UnloadAll();
+    host.MockReset();
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+    // Mirror of TestOmniPlugin::Sam174LeakCtl (layout 1:1, same tag).
+    struct LeakArm {
+      uint32_t arm = 0;
+    };
+    auto arm_tag = [](size_t sz, size_t al) {
+      return static_cast<uint32_t>((sz * 2654435761ULL) ^ al);
+    };
+    bool existed = false;
+    auto *arm = static_cast<LeakArm *>(api->HotState_GetOrCreate(
+        Hash64Str("TestOmniPlugin/Sam174Leak"), sizeof(LeakArm),
+        alignof(LeakArm), arm_tag(sizeof(LeakArm), alignof(LeakArm)),
+        &existed));
+    CHECK(arm != nullptr);
+    arm->arm = 1;
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    uint64_t mid = 0;
+    CHECK(host.CoffModuleStats(paths.test_obj.c_str(), nullptr, &mid,
+                               nullptr, nullptr, nullptr, nullptr));
+    CHECK(mid != 0);
+    constexpr uint32_t kSite = dota::Hash("sam174-leak");
+    constexpr uint8_t kPlugin = static_cast<uint8_t>(dota::MemClass::Plugin);
+    bool saw_tagged = false, saw_guarded = false;
+    const size_t leaks = api->Mem_LeakCount();
+    for (size_t i = 0; i < leaks; ++i) {
+      dota::MemLeakInfo li{};
+      if (!api->Mem_LeakAt(i, &li))
+        continue;
+      if (li.owner_module != mid || li.file_hash != kSite)
+        continue;
+      if (li.line == 174 && li.mem_class == kPlugin && li.size_bytes >= 64)
+        saw_tagged = true;
+      if (li.line == 175 && li.mem_class == kPlugin && li.size_bytes >= 32)
+        saw_guarded = true;
+    }
+    CHECK(saw_tagged && saw_guarded);
+    size_t pb = 0, pc = 0;
+    CHECK(api->Mem_ModuleClassStats(mid, kPlugin, &pb, &pc));
+    CHECK(pc >= 2 && pb >= 96);
+    host.UnloadAll();
+    for (uint8_t c = 0;
+         c < static_cast<uint8_t>(dota::MemClass::Count); ++c) {
+      size_t b = 0, n = 0;
+      CHECK(api->Mem_ModuleClassStats(mid, c, &b, &n));
+      CHECK(b == 0 && n == 0);
+    }
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+  }
+
   host.MockReset();
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   CHECK(api->Mem_LeakCount() == 0);
@@ -21318,6 +21378,40 @@ bool RunSuiteSam118(const HostBindings &host,
   api->Arena_Reset();
   CHECK(api->Arena_GetUsedBytes() == 0);
 
+  // 4b. Tagged watermark (SAM-174 review round 1): tagged allocs move the
+  // Frame/Tick class split; restore returns it to baseline — no drift
+  // until the next flip, and the per-module slot of the test caller stays
+  // empty (host/test bump traffic is global-only by design).
+  {
+    constexpr uint8_t kFrame = static_cast<uint8_t>(dota::MemClass::Frame);
+    constexpr uint8_t kTick = static_cast<uint8_t>(dota::MemClass::Tick);
+    host.Tick(122, 0.033f);
+    size_t f0b = 0, f0c = 0, t0b = 0, t0c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f0b, &f0c));
+    CHECK(api->Mem_ClassStats(kTick, &t0b, &t0c));
+    const size_t q1 = api->Crt_GetQuotaUsedBytes();
+    const size_t used0 = api->Arena_GetUsedBytes();
+    const size_t wm2 = api->Arena_SaveWatermark();
+    CHECK(api->Arena_AllocTagged(64, 8, kFrame) != nullptr);
+    CHECK(api->Arena_AllocTagged(32, 8, kTick) != nullptr);
+    size_t f1b = 0, f1c = 0, t1b = 0, t1c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f1b, &f1c));
+    CHECK(api->Mem_ClassStats(kTick, &t1b, &t1c));
+    CHECK(f1b >= f0b + 64 && f1c == f0c + 1);
+    CHECK(t1b >= t0b + 32 && t1c == t0c + 1);
+    size_t mb = 0, mc = 0;
+    CHECK(api->Mem_ModuleClassStats(0, kFrame, &mb, &mc));
+    CHECK(mb == 0 && mc == 0);
+    api->Arena_RestoreWatermark(wm2);
+    size_t f2b = 0, f2c = 0, t2b = 0, t2c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f2b, &f2c));
+    CHECK(api->Mem_ClassStats(kTick, &t2b, &t2c));
+    CHECK(f2b == f0b && f2c == f0c);
+    CHECK(t2b == t0b && t2c == t0c);
+    CHECK(api->Arena_GetUsedBytes() == used0);
+    CHECK(api->Crt_GetQuotaUsedBytes() == q1);
+  }
+
   // 5. Quota: arena charged by delta, tracked by peak, credited on recycle.
   host.Tick(130, 0.033f);
   const size_t q0 = api->Crt_GetQuotaUsedBytes();
@@ -22388,9 +22482,9 @@ bool RunSuiteSam164(const HostBindings &host,
   using namespace dota::abi;
 
   // 1. Descriptor table: one row per X entry, same order as the pin.
-  // Merge SAM-174 + SAM-158 + SAM-164: 572 dev verbs + 10 SAM-174 Memory
-  // tail + Jobs_PoolStats appendix = 583; round-1 review +Mem_AllocGuardedAt
-  // (Appendix Memory) = 584.
+  // Merge SAM-174 + SAM-158 + SAM-164: 572 dev verbs + Jobs_PoolStats
+  // appendix + 11 SAM-174 Memory appendix (review round 1: the Memory tail
+  // moved behind Jobs_PoolStats, so Jobs keeps its base index 572) = 584.
   CHECK(kApiVerbCount == 584u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {

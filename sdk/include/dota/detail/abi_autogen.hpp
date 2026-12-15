@@ -124,9 +124,12 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // appendix (порядок: Memory tail, затем Jobs последним) → 0x35E3D189 при 583.
 // SAM-174 round-1 (review): +Mem_AllocGuardedAt как Appendix [Group:Memory]
 // (физически последний) → 0xD2E4181E при 584.
-inline constexpr uint32_t kPinnedApiPin = 0xD2E4181Eu;
+// SAM-174 review раунд 1 (append-only): 10 вербов Memory tail переехали за
+// Jobs_PoolStats единым Appendix [Group:Memory] (Jobs_PoolStats снова 572,
+// как на базе; порядок записей — часть ABI) → 0xCF39A55A при 584.
+inline constexpr uint32_t kPinnedApiPin = 0xCF39A55Au;
 inline constexpr uint32_t kPinnedApiCount = 584u;
-static_assert(kApiPin == 0xD2E4181Eu,
+static_assert(kApiPin == 0xCF39A55Au,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 static_assert(kApiCount == 584u,

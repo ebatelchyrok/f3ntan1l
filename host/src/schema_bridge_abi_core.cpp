@@ -221,6 +221,38 @@ void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
   if (mem_class != kArenaUntagged) {
     host::g_Ind.arena_half_class_bytes[ac][mem_class] += delta;
     host::g_Ind.arena_half_class_count[ac][mem_class] += 1;
+    // SAM-174 review round 1: append to the LIFO tag log, so
+    // Arena_RestoreWatermark can roll the freed tail out of the class
+    // ledgers (global half + owner slot) exactly. Adjacent entries merge
+    // only when contiguous (same owner, class, no gap): an untagged alloc
+    // in between breaks the range, keeping every entry one class.
+    auto &taglog = host::g_Ind.arena_half_taglog[ac];
+    size_t &tag_n = host::g_Ind.arena_half_taglog_n[ac];
+    constexpr size_t kTagCap = host::IndustrialState::kArenaTagLogCap;
+    const size_t new_end = aligned + bytes;
+    bool merged = false;
+    if (tag_n > 0) {
+      auto &top = taglog[tag_n - 1];
+      if (top.env == env && top.mem_class == mem_class &&
+          top.end_off == cur) {
+        top.bytes += delta;
+        top.end_off = new_end;
+        top.count += 1;
+        merged = true;
+      }
+    }
+    if (!merged) {
+      if (tag_n >= kTagCap) {
+        // Overflow: drop the oldest entry. A restore reaching past the
+        // dropped prefix under-debits (today's safe over-count), never
+        // fabricates attribution.
+        for (size_t i = 1; i < kTagCap; ++i)
+          taglog[i - 1] = taglog[i];
+        tag_n = kTagCap - 1;
+      }
+      taglog[tag_n] = {env, new_end, mem_class, delta, 1};
+      ++tag_n;
+    }
   }
   void *ptr = base + aligned;
   host::g_Ind.arena_half_offset[ac] = aligned + bytes;
@@ -264,6 +296,8 @@ void Arena_Reset() {
     host::g_Ind.arena_half_class_bytes[ac][c] = 0;
     host::g_Ind.arena_half_class_count[ac][c] = 0;
   }
+  // SAM-174 review round 1: the tag log names the same dead bytes.
+  host::g_Ind.arena_half_taglog_n[ac] = 0;
 }
 
 size_t Arena_GetUsedBytes() {
@@ -350,6 +384,55 @@ void Arena_RestoreWatermark(size_t watermark) {
           --n;
         }
         break;
+      }
+    }
+    // SAM-174 review round 1: roll the freed tail out of the class ledgers
+    // (global half counters + the owners' per-module slots), exactly per
+    // the LIFO tag log. Untagged traffic never joined either ledger, so a
+    // pure-untagged window pops nothing here.
+    {
+      auto &taglog = host::g_Ind.arena_half_taglog[ac];
+      size_t &tag_n = host::g_Ind.arena_half_taglog_n[ac];
+      auto &uses = host::g_Ind.arena_half_env[ac];
+      const size_t n = host::g_Ind.arena_half_env_n[ac];
+      while (tag_n > 0) {
+        auto &top = taglog[tag_n - 1];
+        if (top.end_off <= raw_wm)
+          break;
+        const size_t start =
+            top.end_off >= top.bytes ? top.end_off - top.bytes : 0;
+        const bool full = start >= raw_wm;
+        const size_t debit = full ? top.bytes : top.end_off - raw_wm;
+        size_t &gb = host::g_Ind.arena_half_class_bytes[ac][top.mem_class];
+        gb = gb >= debit ? gb - debit : 0;
+        if (top.env != nullptr) {
+          for (size_t i = 0; i < n; ++i) {
+            if (uses[i].env == top.env) {
+              size_t &sb = uses[i].class_bytes[top.mem_class];
+              sb = sb >= debit ? sb - debit : 0;
+              break;
+            }
+          }
+        }
+        if (full) {
+          size_t &gc = host::g_Ind.arena_half_class_count[ac][top.mem_class];
+          gc = gc >= top.count ? gc - top.count : 0;
+          if (top.env != nullptr) {
+            for (size_t i = 0; i < n; ++i) {
+              if (uses[i].env == top.env) {
+                size_t &sc = uses[i].class_count[top.mem_class];
+                sc = sc >= top.count ? sc - top.count : 0;
+                break;
+              }
+            }
+          }
+          --tag_n;
+        } else {
+          // Restore into the middle of one entry (not a save point): debit
+          // only the freed suffix, keep the live prefix for later pops.
+          top.bytes -= debit;
+          top.end_off = raw_wm;
+        }
       }
     }
     host::g_Ind.arena_half_offset[ac] = raw_wm;

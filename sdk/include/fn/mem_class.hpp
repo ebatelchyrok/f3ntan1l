@@ -204,15 +204,17 @@ using UiHeap = BasicHeap<MemClass::Ui>;
 // Low-level: Mem_AllocGuardedAt (page-edge user block + NOACCESS guard) with
 // the caller site; Mem_Free drains guarded spans through their own release,
 // so Free rides the same PluginFree path as every other heap.
-// Cost: one VirtualAlloc span per block — dev only, never in release paths.
+// Cost: one VirtualAlloc span per block — dev only; release falls back to
+// the tagged heap (no VirtualAlloc in release paths).
 // Thread: any plugin thread.
 struct GuardedHeap {
   static constexpr MemClass kClass = MemClass::Plugin;
   // What: allocate `size` bytes hugging a guard page, site from the caller.
-  // Low-level: Mem_AllocGuardedAt; the source_location default argument is
-  // evaluated at the caller, so file/line name this call, no macro.
-  // Cost: one VirtualAlloc span + ledger record; counted in the module quota
-  // only on the over-aligned/quota fallback path.
+  // Low-level: Mem_AllocGuardedAt in dev; tagged heap in release.
+  // The source_location default argument is evaluated at the caller, so
+  // file/line name this call, no macro.
+  // Cost: one VirtualAlloc span + ledger record (dev); one bridge call
+  // (release). Counted in the module quota on every path.
   // Thread: any plugin thread.
   static void *Alloc(size_t size, size_t align,
                      const std::source_location &loc =
@@ -220,31 +222,45 @@ struct GuardedHeap {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
     if (api == nullptr)
       return nullptr;
+#ifndef NDEBUG
     if (api->Mem_AllocGuardedAt != nullptr) {
       return api->Mem_AllocGuardedAt(size, align, SiteHash(loc), loc.line());
     }
     if (api->Mem_AllocGuarded != nullptr) {
       return api->Mem_AllocGuarded(size, align);
     }
-    return nullptr;
+#endif
+    return api->Mem_AllocTagged != nullptr
+               ? api->Mem_AllocTagged(size, align,
+                                      static_cast<uint8_t>(MemClass::Plugin),
+                                      SiteHash(loc), loc.line())
+               : nullptr;
   }
   // What: allocate with a compile-time allocation site for the leak report.
-  // Low-level: Mem_AllocGuardedAt; call as AllocAt<dota::Hash(__FILE__),
-  // __LINE__>: the hash is consteval, zero runtime hashing on hot paths.
-  // Cost: one VirtualAlloc span + ledger record.
+  // Low-level: Mem_AllocGuardedAt in dev; tagged heap in release. Call as
+  // AllocAt<dota::Hash(__FILE__), __LINE__>: the hash is consteval, zero
+  // runtime hashing on hot paths.
+  // Cost: one VirtualAlloc span + ledger record (dev); one bridge call
+  // (release).
   // Thread: any plugin thread.
   template <uint32_t FileHash, uint32_t Line>
   static void *AllocAt(size_t size, size_t align) noexcept {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
     if (api == nullptr)
       return nullptr;
+#ifndef NDEBUG
     if (api->Mem_AllocGuardedAt != nullptr) {
       return api->Mem_AllocGuardedAt(size, align, FileHash, Line);
     }
     if (api->Mem_AllocGuarded != nullptr) {
       return api->Mem_AllocGuarded(size, align);
     }
-    return nullptr;
+#endif
+    return api->Mem_AllocTagged != nullptr
+               ? api->Mem_AllocTagged(size, align,
+                                      static_cast<uint8_t>(MemClass::Plugin),
+                                      FileHash, Line)
+               : nullptr;
   }
   // What: free a guarded block (size re-read from the ledger).
   // Low-level: Mem_Free (cross-guarded: the ledger owns the span release).
@@ -306,19 +322,8 @@ static_assert(AllocatorConcept<BranchHeap>, "BranchHeap must be an fn allocator"
 static_assert(AllocatorConcept<UiHeap>, "UiHeap must be an fn allocator");
 static_assert(AllocatorConcept<GuardedHeap>, "GuardedHeap must be an fn allocator");
 
-// What: overwrite `n` bytes with a debug pattern (use-after-free trap).
-// Low-level: plain byte loop, no CRT, no bridge call.
-// Cost: one pass over the block; called only on debug free paths.
-// Thread: any thread holding the block.
-inline void *Wipe(void *dst, uint8_t pattern, size_t n) noexcept {
-  auto *b = static_cast<uint8_t *>(dst);
-  for (size_t i = 0; i < n; ++i) {
-    b[i] = pattern;
-  }
-  return dst;
-}
-
 // Freed-slot pattern: reading a wiped slot traps on uninitialized use.
+// (The wipe loops live in fn::SlotMap; no shared helper is used anywhere.)
 inline constexpr uint8_t kFreedPattern = 0xDD;
 
 // What: generation-checked fixed-size pool for plugin objects.

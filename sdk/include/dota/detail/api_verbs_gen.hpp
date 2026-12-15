@@ -587,6 +587,7 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"VmtHook_Remove", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"Unsafe_LedgerCount", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"Unsafe_LedgerAt", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
+    {"Jobs_PoolStats", "Jobs", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Mem_AllocTagged", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Mem_LeakCount", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Mem_LeakAt", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
@@ -597,7 +598,6 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Arena_AllocTagged", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Entity_CacheStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Entity_CacheStatsArm", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
-    {"Jobs_PoolStats", "Jobs", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Mem_AllocGuardedAt", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
 };
 
