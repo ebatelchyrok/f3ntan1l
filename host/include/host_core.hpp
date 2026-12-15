@@ -790,6 +790,16 @@ FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt);
 // SAM-118: host-only QA inspection, no CoreApiTable change, no version bump.
 FENTANYL_HOST_API uint64_t FentanylTickAllocCountForTest();
 FENTANYL_HOST_API size_t FentanylQuotaPeakForTest();
+// SAM-164 (plan_v3 K-05): last ModuleApiProcByName denial (E1007) for
+// headless tests (host-only, no CoreApiTable change, no ABI bump). Returns
+// bytes written; 0 with empty out means no denial was recorded yet.
+FENTANYL_HOST_API size_t FentanylCoffGetApiProcDenyForTest(char *out,
+                                                          size_t cap);
+// SAM-164 (plan_v3 K-05/R-08): last worker-thread level-guard trip text for
+// headless tests (host-only, no CoreApiTable change, no ABI bump). Returns
+// the trip count; fills out with the last message (empty = no trip yet).
+FENTANYL_HOST_API uint64_t FentanylWorkerMutationLastForTest(char *out,
+                                                             size_t cap);
 FENTANYL_HOST_API void FentanylDraw();
 FENTANYL_HOST_API uint64_t FentanylGetRenderCallCount();
 FENTANYL_HOST_API void FentanylResetRenderTelemetry();
