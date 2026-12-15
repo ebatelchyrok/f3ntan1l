@@ -1,3 +1,5 @@
+#include <dota/ability_traits.hpp>
+#include <dota/ability_values.hpp>
 #include <dota/coff_caps.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
@@ -20576,6 +20578,82 @@ bool RunSuiteSam171() {
   return true;
 }
 
+// SAM-172 (plan_v3 D-06, O-20): constexpr KV formulas and ability traits.
+// Runtime mirror of the static_assert proofs in dota/ability_values.hpp:
+// same (ability, special) name references, same expected numbers.
+bool RunSuiteSam172() {
+  std::printf("[Suite Sam172] KV formulas + ability traits...\\n");
+
+  // Formulas: five abilities, one per behavior kind (unit nuke,
+  // point-or-unit, unit disable, channel, no-target item).
+  {
+    using dota::values::At;
+    using dota::values::AtGains;
+    CHECK(At("lion_finger_of_death", "damage", 3) == 800.0f);
+    CHECK(AtGains("lion_finger_of_death", "damage", 3, {.scepter = true}) ==
+          900.0f);
+    CHECK(At("lion_impale", "damage", 2) == 170.0f);
+    CHECK(At("lion_voodoo", "duration", 4) == 3.2f);
+    CHECK(AtGains("lion_voodoo", "AbilityCooldown", 4, {.talent = true}) ==
+          10.0f);
+    CHECK(AtGains("lion_mana_drain", "mana_per_second", 4,
+                  {.talent = true}) == 165.0f);
+    CHECK(At("item_black_king_bar", "duration", 1) == 9.0f);
+    // Unknown names resolve to zero, never to garbage.
+    CHECK(At("no_such_ability", "damage", 1) == 0.0f);
+    CHECK(At("lion_impale", "no_such_special", 1) == 0.0f);
+  }
+
+  // Traits: target, damage, immunity, channel, upgrades, dispel of items.
+  {
+    using dota::traits::AcceptsPointTarget;
+    using dota::traits::AcceptsUnitTarget;
+    using dota::traits::DamageTypeOf;
+    using dota::traits::HasScepterUpgradeOf;
+    using dota::traits::HasShardUpgradeOf;
+    using dota::traits::IsChannelledAbility;
+    using dota::traits::ItemSavesAs;
+    using dota::traits::PiercesImmunityOf;
+    using dota::traits::TargetOfAbility;
+    using dota::AbilityId;
+    using dota::ItemId;
+    using dota::Target;
+    CHECK(TargetOfAbility(AbilityId::LionImpale) == Target::PointOrUnit);
+    CHECK(TargetOfAbility(AbilityId::LionFingerOfDeath) == Target::Unit);
+    CHECK(DamageTypeOf(AbilityId::LionImpale) ==
+          dota::Enum::DamageType::Magical);
+    CHECK(PiercesImmunityOf(AbilityId::BatriderFlamingLasso));
+    CHECK(!PiercesImmunityOf(AbilityId::LionImpale));
+    CHECK(IsChannelledAbility(AbilityId::LionManaDrain));
+    CHECK(!IsChannelledAbility(AbilityId::LionVoodoo));
+    CHECK(HasScepterUpgradeOf(AbilityId::LionFingerOfDeath));
+    CHECK(HasShardUpgradeOf(AbilityId::LionManaDrain));
+    CHECK(AcceptsUnitTarget(dota::Enum::AbilityBehavior::UnitTarget));
+    CHECK(!AcceptsPointTarget(dota::Enum::AbilityBehavior::UnitTarget));
+    CHECK(ItemSavesAs(ItemId::EulsScepter, dota::Enum::SaveKind::DispelBasic));
+    CHECK(!ItemSavesAs(ItemId::EulsScepter, dota::Enum::SaveKind::DispelStrong));
+  }
+
+  // CastableBy-style filters: concepts over A::kId against the same tables.
+  {
+    struct FakeUnit {
+      static constexpr dota::AbilityId kId = dota::AbilityId::LionVoodoo;
+    };
+    struct FakePointUnit {
+      static constexpr dota::AbilityId kId = dota::AbilityId::LionImpale;
+    };
+    static_assert(dota::traits::UnitTargetAbility<FakeUnit>);
+    static_assert(!dota::traits::PointTargetAbility<FakeUnit>);
+    static_assert(!dota::traits::NoTargetAbility<FakeUnit>);
+    static_assert(dota::traits::UnitTargetAbility<FakePointUnit>);
+    static_assert(dota::traits::PointTargetAbility<FakePointUnit>);
+    CHECK(true);
+  }
+
+  std::printf("[Suite Sam172] PASSED\\n");
+  return true;
+}
+
 // SAM-157: замер снимка полного матча (план v3 R-05 шаг 1). Сцена —
 // tests/snapshot_match_scene.hpp, канон — bench/snapshot_match.json.
 // Литералы ниже (310/11470/900/16310/64/2170) — независимый пин канона:
@@ -22267,6 +22345,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam162(host, api);
   ok = ok && RunSuiteSam166();
   ok = ok && RunSuiteSam171();
+  ok = ok && RunSuiteSam172();
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),
