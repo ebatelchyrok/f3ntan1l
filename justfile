@@ -1460,6 +1460,21 @@ gameir-diff old new:
     & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --out build/ir-diff.md
     exit $LASTEXITCODE
 
+# SAM-165: 11-stage dumper/codegen pipeline (docs/codegen_pipeline.md).
+# JSON per stage under build/pipeline, cache by input hash, stop anywhere.
+# Hermetic stages need cue (+ built codegen-rs for emit/verify); game/CI
+# stages skip loudly without their oracle. Stdlib-only self-test:
+# `python3 tools/codegen_pipeline.py --self-test`.
+# just gen-pipeline [--stop-after <stage>] [--from <stage>] [--only <stage>]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+gen-pipeline *args="":
+    $ErrorActionPreference = 'Stop'
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'gen-pipeline FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/codegen_pipeline.py gen {{args}}
+    exit $LASTEXITCODE
+
 # GameIR artifact gate (SAM-62 §2.4): the exported gameIR JSON is the single
 # versioned codegen artifact. Fails when the export drifts: wrong version, a
 # source missing kind/origin/ref/note, or an empty table (an empty table would
