@@ -912,8 +912,12 @@ struct RangeBatch {
 // store(release) после копирования занятого отрезка; старые кольца живут в
 // retired_ до разрушения дека (воркеры уже остановлены — висячих читателей
 // нет). Копируются только значения указателей [top, bottom): гонка с вором,
-// выигравшим CAS по top на копируемый слот, безопасна — исключение дубликата
-// держится на самом top_/bottom_-протоколе, как в фиксированной версии.
+// выигравшим CAS по top на копируемый слот, безопасна, пока вор читает слот
+// из того же кольца, что покрывает его снимок индексов. Смена кольца между
+// загрузками вора этому протоколу не покрывается (индекс за пределами
+// скопированного окна алиасится по старой маске на исполненный слот) —
+// поэтому Steal перечитывает published_ после снимка top_/bottom_ и при смене
+// кольца повторяет попытку со свежим видом, а не читает по устаревшей маске.
 // Порядки: слоты — relaxed (упорядочены парой top_/bottom_), публикация
 // кольца/индексов — release/acquire, гонка последнего элемента — seq_cst
 // (классика Chase-Lev: Dekker-пара PopBottom/Steal).
@@ -1062,19 +1066,37 @@ public:
   JobNode *Steal() {
     // acquire кольца: слоты, записанные владельцем до bottom-store(release)
     // и до publish-store(release) при росте, видны через эту загрузку.
-    Ring *r = published_.load(std::memory_order_acquire);
-    if (!r || !r->slots)
-      return nullptr;
-    int64_t t = top_.load(std::memory_order_acquire);
-    const int64_t b = bottom_.load(std::memory_order_acquire);
-    if (t >= b)
-      return nullptr;
-    JobNode *n = r->slots[static_cast<size_t>(t & r->mask)].load(std::memory_order_relaxed);
-    if (!top_.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst,
-                                      std::memory_order_relaxed)) {
-      return nullptr;
+    // Кольцо перечитывается после снимка индексов: Grow между загрузками
+    // делает маску/слоты r устаревшими — индекс t за пределами скопированного
+    // окна алиасился бы по старой маске на уже исполненный (и, возможно,
+    // переиспользованный slab-пулом) слот, CAS по живому top_ прошёл бы, а
+    // задача нового кольца под индексом t потерялась бы. При смене кольца
+    // попытка повторяется со свежим видом (ростов за жизнь дека — не более
+    // пяти удвоений 2048→65536, цикл практически одноходовой); вызывающие
+    // циклы опроса (TryStealFiltered/HelpOnce/дренаж) nullptr переносят.
+    for (;;) {
+      Ring *r = published_.load(std::memory_order_acquire);
+      if (!r || !r->slots)
+        return nullptr;
+      const int64_t t = top_.load(std::memory_order_acquire);
+      const int64_t b = bottom_.load(std::memory_order_acquire);
+      if (t >= b)
+        return nullptr;
+      // Ревалидация: кольцо должно быть тем же, что покрывает снимок [t, b).
+      // Grow после этой точки безопасен: слот t либо скопирован в новое
+      // кольцо (дубликат исключается самим CAS по top_), либо t устарел и
+      // CAS проиграет.
+      if (published_.load(std::memory_order_acquire) != r)
+        continue;
+      JobNode *n =
+          r->slots[static_cast<size_t>(t & r->mask)].load(std::memory_order_relaxed);
+      int64_t expect = t;
+      if (!top_.compare_exchange_strong(expect, t + 1, std::memory_order_seq_cst,
+                                        std::memory_order_relaxed)) {
+        return nullptr;
+      }
+      return n;
     }
-    return n;
   }
   // Диагностический gauge (может врать под гонкой; точен в покое).
   // Тот же парковочный предикат, что кольца выше: acquire, а не relaxed.
