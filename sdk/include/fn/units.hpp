@@ -29,6 +29,7 @@
 #include "fn/refined.hpp"
 
 #include <compare>
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
@@ -69,6 +70,10 @@ struct Quantity {
   constexpr Quantity operator+(Quantity o) const noexcept { return Quantity{static_cast<Rep>(rep_ + o.rep_)}; }
   constexpr Quantity operator-(Quantity o) const noexcept { return Quantity{static_cast<Rep>(rep_ - o.rep_)}; }
   constexpr Quantity operator-() const noexcept { return Quantity{static_cast<Rep>(-rep_)}; }
+  // Скалярные * и /: для целочисленного Rep арифметика идёт через float,
+  // поэтому точна целая часть лишь до 2^24; деление на ноль молча возвращает
+  // нулевую единицу (как в dota::units: Distance{}/Duration{}/Speed{}),
+  // а не NaN/inf — тихий ноль задокументирован здесь намеренно.
   constexpr Quantity operator*(float k) const noexcept {
     if constexpr (std::is_floating_point_v<Rep>)
       return Quantity{rep_ * static_cast<Rep>(k)};
@@ -155,6 +160,57 @@ constexpr Quantity<TimeDim, R> operator/(Quantity<LengthDim, R> d, Quantity<Spee
                          : Quantity<TimeDim, R>{static_cast<R>(d.Raw() / s.Raw())};
 }
 
+// Недопустимые пары размерностей в * и / (например Distance*Duration,
+// Distance/Duration): короткий текст [SAM166-E01] вместо каскада (формат
+// SAM-114). Валидные перегрузки выше точнее и выигрывают разрешение
+// перегрузки через partial ordering; сюда попадают только пары без смысла.
+template <typename D1, typename D2, typename R>
+constexpr Quantity<D1, R> operator*(Quantity<D1, R> a, Quantity<D2, R> b) noexcept {
+  static_assert(std::is_same_v<D1, SpeedDim> && std::is_same_v<D2, TimeDim>,
+                "[SAM166-E01] Нельзя перемножать эти единицы (например Distance "
+                "с Duration): у результата нет размерности. Осмысленно только "
+                "Speed * Duration = Distance (и Duration * Speed).");
+  return Quantity<D1, R>{static_cast<R>(a.Raw() * b.Raw())};
+}
+template <typename D1, typename D2, typename R>
+constexpr Quantity<D2, R> operator/(Quantity<D1, R> a, Quantity<D2, R> b) noexcept {
+  static_assert(std::is_same_v<D1, LengthDim> && std::is_same_v<D2, SpeedDim>,
+                "[SAM166-E01] Нельзя делить эти единицы (например Distance "
+                "на Duration): у результата нет размерности. Осмысленно только "
+                "Distance / Speed = Duration; скаляр получается через .Raw().");
+  return Quantity<D2, R>{};
+}
+
+namespace literals_detail {
+// What: значение десятичной строки на компиляции (движок int-литералов
+// _ticks/_hp/_gold); переполнение глушится в kCap + 1, не-цифры — в 0.
+// Low-level: чистый consteval-цикл без исключений (AGENTS.md §3).
+// Cost: только время компиляции; в .obj попадает готовое число.
+// Thread: any; constant-evaluated.
+consteval unsigned long long ParseIntLiteral(const char* s, std::size_t n) noexcept {
+  constexpr unsigned long long kCap = static_cast<unsigned long long>(INT32_MAX);
+  unsigned long long v = 0;
+  for (std::size_t i = 0; i < n; ++i) {
+    const unsigned d =
+        (s[i] >= '0' && s[i] <= '9') ? static_cast<unsigned>(s[i] - '0') : 0u;
+    if (v > (kCap - d) / 10u) return kCap + 1u;
+    v = v * 10u + d;
+  }
+  return v;
+}
+// What: проверка «строка — непустые десятичные цифры» для int-литералов
+// (шестнадцатеричные/разделители отклоняются с [SAM166-E32]).
+// Low-level: чистый consteval-цикл, ни во что не lowers.
+// Cost: только время компиляции.
+// Thread: any; constant-evaluated.
+consteval bool AllDec(const char* s, std::size_t n) noexcept {
+  if (n == 0) return false;
+  for (std::size_t i = 0; i < n; ++i)
+    if (s[i] < '0' || s[i] > '9') return false;
+  return true;
+}
+} // namespace literals_detail
+
 namespace literals {
 
 consteval Distance operator""_u(long double v) noexcept { return Distance{static_cast<float>(v)}; }
@@ -168,17 +224,54 @@ consteval Duration operator""_ms(unsigned long long v) noexcept {
 consteval Duration operator""_ticks(long double v) noexcept {
   return Duration{static_cast<float>(v) * (1.0f / 30.0f)};
 }
-consteval Duration operator""_ticks(unsigned long long v) noexcept {
-  return TicksToDuration(static_cast<int32_t>(v));
+// Целочисленные _ticks/_hp/_gold — через посимвольный шаблон: значение вне
+// int32 (например 9999999999_ticks) не усекается молча, а даёт [SAM166-E32]
+// при компиляции. ULL-перегрузка здесь запрещена: вместе с шаблоном она бы
+// всегда выигрывала разрешение перегрузки и гасила проверку. Шестнадцатеричные
+// (0x10_ticks) и дробные для int-литералов не поддерживаются — только десятичные.
+template <char... Cs>
+consteval Duration operator""_ticks() noexcept {
+  constexpr char kBuf[] = {Cs..., '\0'};
+  static_assert(literals_detail::AllDec(kBuf, sizeof...(Cs)),
+                "[SAM166-E32] Литерал _ticks принимает только десятичные цифры "
+                "(0x10_ticks запрещён): напишите значение десятичным числом.");
+  static_assert(literals_detail::ParseIntLiteral(kBuf, sizeof...(Cs)) <=
+                    static_cast<unsigned long long>(INT32_MAX),
+                "[SAM166-E32] Литерал _ticks вне диапазона int32: значение "
+                "усекалось бы молча. Используйте меньшее число тиков.");
+  return TicksToDuration(
+      static_cast<int32_t>(literals_detail::ParseIntLiteral(kBuf, sizeof...(Cs))));
 }
 consteval Angle operator""_deg(long double v) noexcept { return Angle{static_cast<float>(v)}; }
 consteval Angle operator""_deg(unsigned long long v) noexcept { return Angle{static_cast<float>(v)}; }
 consteval Percent operator""_pct(long double v) noexcept { return Percent{static_cast<float>(v)}; }
 consteval Percent operator""_pct(unsigned long long v) noexcept { return Percent{static_cast<float>(v)}; }
-consteval Hp operator""_hp(unsigned long long v) noexcept { return Hp{static_cast<int32_t>(v)}; }
+template <char... Cs>
+consteval Hp operator""_hp() noexcept {
+  constexpr char kBuf[] = {Cs..., '\0'};
+  static_assert(literals_detail::AllDec(kBuf, sizeof...(Cs)),
+                "[SAM166-E32] Литерал _hp принимает только десятичные цифры: "
+                "напишите значение десятичным числом.");
+  static_assert(literals_detail::ParseIntLiteral(kBuf, sizeof...(Cs)) <=
+                    static_cast<unsigned long long>(INT32_MAX),
+                "[SAM166-E32] Литерал _hp вне диапазона int32: значение "
+                "усекалось бы молча. Используйте меньшее число.");
+  return Hp{static_cast<int32_t>(literals_detail::ParseIntLiteral(kBuf, sizeof...(Cs)))};
+}
 consteval Mana operator""_mana(long double v) noexcept { return Mana{static_cast<float>(v)}; }
 consteval Mana operator""_mana(unsigned long long v) noexcept { return Mana{static_cast<float>(v)}; }
-consteval Gold operator""_gold(unsigned long long v) noexcept { return Gold{static_cast<int32_t>(v)}; }
+template <char... Cs>
+consteval Gold operator""_gold() noexcept {
+  constexpr char kBuf[] = {Cs..., '\0'};
+  static_assert(literals_detail::AllDec(kBuf, sizeof...(Cs)),
+                "[SAM166-E32] Литерал _gold принимает только десятичные цифры: "
+                "напишите значение десятичным числом.");
+  static_assert(literals_detail::ParseIntLiteral(kBuf, sizeof...(Cs)) <=
+                    static_cast<unsigned long long>(INT32_MAX),
+                "[SAM166-E32] Литерал _gold вне диапазона int32: значение "
+                "усекалось бы молча. Используйте меньшее число.");
+  return Gold{static_cast<int32_t>(literals_detail::ParseIntLiteral(kBuf, sizeof...(Cs)))};
+}
 
 } // namespace literals
 

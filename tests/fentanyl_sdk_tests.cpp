@@ -20205,7 +20205,7 @@ bool RunSuiteSam166() {
     CHECK(ok.IsOk() && ok.Value().Value() == 25);
     const auto err = Level::Make(99);
     CHECK(err.IsErr() && err.Error() == fn::RefineFault::OutOfRange);
-    CHECK(err.ValueOr(Level{1}).Value() == 1);
+    CHECK(err.ValueOr(Level::MakeChecked<1>()).Value() == 1);
     constexpr Level kLvl = Level::MakeChecked<30>();
     static_assert(kLvl.Value() == 30);
     CHECK(kLvl.Value() == 30);
@@ -20228,6 +20228,13 @@ bool RunSuiteSam166() {
     f.Remove(Sam166Mask::Write);
     CHECK(!f.Has(Sam166Mask::Write));
     CHECK(f.Raw() == (1u | 4u));
+    // Операторы возвращают Flags<E>: результат сразу присваивается и комбинируется.
+    fn::Flags<Sam166Mask> combined =
+        fn::Flags<Sam166Mask>(Sam166Mask::Read) | Sam166Mask::Write;
+    CHECK(combined.Has(Sam166Mask::Read) && combined.Has(Sam166Mask::Write));
+    CHECK(combined.Raw() == (1u | 2u));
+    CHECK((~combined).Has(Sam166Mask::Exec));
+    CHECK(!(combined & Sam166Mask::Exec));
   }
 
   std::printf("[Suite Sam166] PASSED\\n");

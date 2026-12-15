@@ -27,7 +27,9 @@ enum class RefineFault : uint8_t { OutOfRange = 0 };
 
 template <typename T, typename Pred>
 struct Refined {
-  constexpr Refined() noexcept = default;
+  // Дефолтного конструктора нет сознательно: T{} (например 0 для Level
+  // с Range<1, 30>) обычно вне предиката, единственный путь создания —
+  // проверяемые Make (рантайм, Err) и MakeChecked (компиляция, [SAM166-E30]).
 
   // What: проверяемое создание; вне диапазона предиката — Err(OutOfRange).
   // Low-level: чистый предикат + Result, ни во что не lowers.
@@ -57,12 +59,14 @@ struct Refined {
   // Thread: any; constant-evaluated.
   constexpr T Value() const noexcept { return value_; }
 
-  constexpr explicit Refined(T v) noexcept : value_(v) {}
-
   constexpr bool operator==(const Refined&) const = default;
   constexpr auto operator<=>(const Refined&) const = default;
 
 private:
+  // Приватный сознательно: прямая сборка Refined{v} в обход предиката
+  // запрещена; Make/MakeChecked — члены класса и доступ не теряют.
+  constexpr explicit Refined(T v) noexcept : value_(v) {}
+
   T value_{};
 };
 
