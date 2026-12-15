@@ -90,13 +90,78 @@ bool ScanBool(const std::string &text, const char *key, bool fallback) {
   return std::strncmp(v, "true", 4) == 0;
 }
 
-snapshot_match::Config LoadConfig(const char *path) {
-  snapshot_match::Config cfg;
+double ScanDouble(const std::string &text, const char *key, double fallback) {
+  std::string pat = std::string("\"") + key + "\"";
+  const size_t at = text.find(pat);
+  if (at == std::string::npos)
+    return fallback;
+  const size_t colon = text.find(':', at + pat.size());
+  if (colon == std::string::npos)
+    return fallback;
+  return std::strtod(text.c_str() + colon + 1, nullptr);
+}
+
+// Читает JSON-массив чисел после ключа: "key": [a, b, ...]. Пишет до cap
+// чисел, возвращает сколько прочитано. Хватает для drift_xy (2) и
+// chunk_sizes (3); полный JSON-парсер ради двух массивов не нужен.
+size_t ScanNumArray(const std::string &text, const char *key, double *out,
+                    size_t cap) {
+  std::string pat = std::string("\"") + key + "\"";
+  const size_t at = text.find(pat);
+  if (at == std::string::npos || !out || cap == 0)
+    return 0;
+  const size_t colon = text.find(':', at + pat.size());
+  if (colon == std::string::npos)
+    return 0;
+  const size_t open = text.find('[', colon + 1);
+  if (open == std::string::npos)
+    return 0;
+  size_t w = 0;
+  const char *p = text.c_str() + open + 1;
+  while (w < cap) {
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == ',')
+      ++p;
+    if (*p == ']' || *p == '\0')
+      break;
+    char *end = nullptr;
+    const double v = std::strtod(p, &end);
+    if (end == p)
+      break;
+    out[w++] = v;
+    p = end;
+  }
+  return w;
+}
+
+// Ожидаемые цифры из блока "expected" bench/snapshot_match.json (канон).
+// Каждое поле опционально: отсутствие ключа = kMissing (не сверяется).
+// Правка канона без обновления сцены/кода роняет бенч, а не молча дрейфует.
+struct Expected {
+  static constexpr uint64_t kMissing = ~0ULL;
+  uint64_t rows = kMissing;
+  uint64_t bytes_per_row = kMissing;
+  uint64_t bytes_columns = kMissing;
+  uint64_t grid_cells = kMissing;
+  uint64_t bytes_grid = kMissing;
+  uint64_t bytes_total = kMissing;
+  uint64_t changed_cells_tick_b = kMissing;
+  uint64_t total_cells = kMissing;
+};
+
+struct BenchConfig {
+  snapshot_match::Config scene;
+  Expected expected{};
+  bool has_expected = false;
+};
+
+BenchConfig LoadConfig(const char *path) {
+  BenchConfig bc;
+  snapshot_match::Config &cfg = bc.scene;
   if (!path || !*path)
-    return cfg;
+    return bc;
   FILE *f = nullptr;
   if (fopen_s(&f, path, "rb") != 0 || !f)
-    return cfg;  // нет файла — канонические значения из заголовка
+    return bc;  // нет файла — канонические значения из заголовка
   std::string text;
   char buf[1024];
   size_t n = 0;
@@ -116,10 +181,63 @@ snapshot_match::Config LoadConfig(const char *path) {
       static_cast<uint32_t>(ScanU64(text, "couriers", cfg.couriers));
   cfg.tracking_projectiles = static_cast<uint32_t>(
       ScanU64(text, "tracking_projectiles", cfg.tracking_projectiles));
-  cfg.mutate_creeps = static_cast<uint32_t>(
-      ScanU64(text, "mutate_creeps", cfg.mutate_creeps));
-  (void)ScanBool(text, "late_game", true);
-  return cfg;
+  // Канон называет ключ damaged_creep_rows (блок mutate_per_tick); старое
+  // имя mutate_creeps — только фолбэк для ручных конфигов.
+  uint64_t dc = ScanU64(text, "damaged_creep_rows", Expected::kMissing);
+  if (dc == Expected::kMissing)
+    dc = ScanU64(text, "mutate_creeps", cfg.mutate_creeps);
+  cfg.mutate_creeps = static_cast<uint32_t>(dc);
+  cfg.drifting_hero_rows = static_cast<uint32_t>(
+      ScanU64(text, "drifting_hero_rows", cfg.drifting_hero_rows));
+  cfg.hp_damage =
+      static_cast<float>(ScanDouble(text, "hp_damage", cfg.hp_damage));
+  double drift[2] = {cfg.drift_dx, cfg.drift_dy};
+  if (ScanNumArray(text, "drift_xy", drift, 2) == 2) {
+    cfg.drift_dx = static_cast<float>(drift[0]);
+    cfg.drift_dy = static_cast<float>(drift[1]);
+  }
+  double chunks[3] = {static_cast<double>(cfg.chunk_sizes[0]),
+                       static_cast<double>(cfg.chunk_sizes[1]),
+                       static_cast<double>(cfg.chunk_sizes[2])};
+  if (ScanNumArray(text, "chunk_sizes", chunks, 3) == 3) {
+    cfg.chunk_sizes[0] = static_cast<size_t>(chunks[0]);
+    cfg.chunk_sizes[1] = static_cast<size_t>(chunks[1]);
+    cfg.chunk_sizes[2] = static_cast<size_t>(chunks[2]);
+  }
+  cfg.late_game = ScanBool(text, "late_game", cfg.late_game);
+  const size_t exp_at = text.find("\"expected\"");
+  if (exp_at != std::string::npos) {
+    const std::string tail = text.substr(exp_at);
+    bc.has_expected = true;
+    bc.expected.rows = ScanU64(tail, "rows", Expected::kMissing);
+    bc.expected.bytes_per_row =
+        ScanU64(tail, "bytes_per_row", Expected::kMissing);
+    bc.expected.bytes_columns =
+        ScanU64(tail, "bytes_columns", Expected::kMissing);
+    bc.expected.grid_cells =
+        ScanU64(tail, "grid_cells", Expected::kMissing);
+    bc.expected.bytes_grid =
+        ScanU64(tail, "bytes_grid", Expected::kMissing);
+    bc.expected.bytes_total =
+        ScanU64(tail, "bytes_total", Expected::kMissing);
+    bc.expected.changed_cells_tick_b =
+        ScanU64(tail, "changed_cells_tick_b", Expected::kMissing);
+    bc.expected.total_cells =
+        ScanU64(tail, "total_cells", Expected::kMissing);
+  }
+  return bc;
+}
+
+void CheckExpected(const char *name, uint64_t got, uint64_t want) {
+  if (want == Expected::kMissing)
+    return;
+  if (got != want) {
+    std::fprintf(stderr,
+                 "[snapshot_bench ERROR] expected.%s mismatch: got %llu, "
+                 "want %llu (bench/snapshot_match.json)\n",
+                 name, (unsigned long long)got, (unsigned long long)want);
+    std::exit(1);
+  }
 }
 
 struct Stats {
@@ -302,8 +420,12 @@ int main(int argc, char **argv) {
       reinterpret_cast<void (*)(const dota::TrackingProjectileAbi *)>(
           Bind(mod, "FentanylMockAddTrackingProjectile"));
 
-  const snapshot_match::Config cfg = LoadConfig(config_path);
+  const BenchConfig bench_cfg = LoadConfig(config_path);
+  const snapshot_match::Config &cfg = bench_cfg.scene;
   const size_t kRows = snapshot_match::Rows(cfg);
+  CheckExpected("rows", kRows, bench_cfg.expected.rows);
+  CheckExpected("bytes_per_row", snapshot_match::kBytesPerRow,
+                bench_cfg.expected.bytes_per_row);
 
   // --- Тик A: сцена, снимок, грид. Замер полной перестройки. ---
   uint32_t tick_no = 1;
@@ -330,6 +452,11 @@ int main(int argc, char **argv) {
   if (cost.bytes_columns != cols.bytes_columns ||
       cost.bytes_total != cost.bytes_columns + cost.bytes_grid)
     Fail("MeasureSnapshotCost disagrees with MeasureSnapshotColumns");
+
+  // Копия колонок тика A — сразу, до следующего Tick: вид живёт тик + 1
+  // grace, а цикл перестройки ниже двигает тик хоста на сотни вперёд.
+  OwnedView owned_a = CopyView(snap_a);
+  dota::SnapshotRelease(snap_a);
 
   // Перестройка: Tick + Snapshot + грид. Профиль хоста видит зону
   // snapshot.rebuild.full_match; цифры — в таблице и JSON ниже.
@@ -361,9 +488,7 @@ int main(int argc, char **argv) {
   const Stats st_rebuild = Summarize(rebuild_us);
 
   // --- Тик B: мутация, diff, доля изменившихся ячеек. ---
-  // Копия колонок тика A: буферы SoA принадлежат хосту и переживут Tick.
-  OwnedView owned_a = CopyView(snap_a);
-  dota::SnapshotRelease(snap_a);
+  // owned_a снята выше, до цикла перестройки; scene.infos цикл не трогал.
   snapshot_match::MutateFullMatchInfos(scene.infos.data(), scene.infos.size(),
                                        cfg);
   const size_t hero_rows = snapshot_match::kHeroRows(cfg);
@@ -383,8 +508,11 @@ int main(int argc, char **argv) {
   // Независимая сверка SDK-счётчика: тот же предикат, другая реализация —
   // построчный побайтовый memcmp копий A и B (в SDK — поэлементное !=).
   // Данные сцены не содержат NaN/-0.0, поэтому оба предиката совпадают.
+  // Заодно копим линейные смещения грязных ячеек в конкатенации колонок
+  // (базы — из отчёта MeasureSnapshotColumns): по ним ниже считаются
+  // грязные куски текущей SoA-раскладки.
   size_t x_cells = 0, x_rows = 0;
-  std::vector<size_t> dirty_list;
+  std::vector<size_t> dirty_offsets;
   {
     const dota::SoAEntityView &a = owned_a.view.cols;
     const dota::SoAEntityView &b = owned_b.view.cols;
@@ -394,34 +522,55 @@ int main(int argc, char **argv) {
     auto same = [&](const void *x, const void *y, size_t bytes) {
       return std::memcmp(x, y, bytes) == 0;
     };
+    size_t base = 0;
+    size_t col_base[dota::SnapshotColumnReport::kColumns] = {};
+    for (size_t c = 0; c < dota::SnapshotColumnReport::kColumns; ++c) {
+      col_base[c] = base;
+      base += cols.columns[c].bytes;
+    }
+    auto push_dirty = [&](size_t col, size_t row, size_t elem) {
+      dirty_offsets.push_back(col_base[col] + row * elem);
+    };
     for (size_t i = 0; i < n; ++i) {
       size_t row_changed = 0;
       if (a.handles && b.handles &&
-          !same(&a.handles[i], &b.handles[i], sizeof(*a.handles)))
+          !same(&a.handles[i], &b.handles[i], sizeof(*a.handles))) {
         ++row_changed;
-      if (a.positions && b.positions &&
-          !same(&a.positions[i], &b.positions[i], sizeof(*a.positions)))
-        ++row_changed;
-      if (a.healths && b.healths &&
-          !same(&a.healths[i], &b.healths[i], sizeof(*a.healths)))
-        ++row_changed;
-      if (a.max_healths && b.max_healths &&
-          !same(&a.max_healths[i], &b.max_healths[i], sizeof(*a.max_healths)))
-        ++row_changed;
-      if (a.manas && b.manas &&
-          !same(&a.manas[i], &b.manas[i], sizeof(*a.manas)))
-        ++row_changed;
-      if (a.teams && b.teams &&
-          !same(&a.teams[i], &b.teams[i], sizeof(*a.teams)))
-        ++row_changed;
-      if (a.flags && b.flags &&
-          !same(&a.flags[i], &b.flags[i], sizeof(*a.flags)))
-        ++row_changed;
-      x_cells += row_changed;
-      if (row_changed > 0) {
-        ++x_rows;
-        dirty_list.push_back(i);
+        push_dirty(0, i, sizeof(*a.handles));
       }
+      if (a.positions && b.positions &&
+          !same(&a.positions[i], &b.positions[i], sizeof(*a.positions))) {
+        ++row_changed;
+        push_dirty(1, i, sizeof(*a.positions));
+      }
+      if (a.healths && b.healths &&
+          !same(&a.healths[i], &b.healths[i], sizeof(*a.healths))) {
+        ++row_changed;
+        push_dirty(2, i, sizeof(*a.healths));
+      }
+      if (a.max_healths && b.max_healths &&
+          !same(&a.max_healths[i], &b.max_healths[i], sizeof(*a.max_healths))) {
+        ++row_changed;
+        push_dirty(3, i, sizeof(*a.max_healths));
+      }
+      if (a.manas && b.manas &&
+          !same(&a.manas[i], &b.manas[i], sizeof(*a.manas))) {
+        ++row_changed;
+        push_dirty(4, i, sizeof(*a.manas));
+      }
+      if (a.teams && b.teams &&
+          !same(&a.teams[i], &b.teams[i], sizeof(*a.teams))) {
+        ++row_changed;
+        push_dirty(5, i, sizeof(*a.teams));
+      }
+      if (a.flags && b.flags &&
+          !same(&a.flags[i], &b.flags[i], sizeof(*a.flags))) {
+        ++row_changed;
+        push_dirty(6, i, sizeof(*a.flags));
+      }
+      x_cells += row_changed;
+      if (row_changed > 0)
+        ++x_rows;
     }
     const size_t tail = owned_a.view.Size() > owned_b.view.Size()
                             ? owned_a.view.Size() - owned_b.view.Size()
@@ -430,8 +579,13 @@ int main(int argc, char **argv) {
   }
   if (x_cells != ch.changed_cells || x_rows != ch.changed_rows)
     Fail("SDK change counter disagrees with the independent recount");
+  CheckExpected("changed_cells_tick_b", ch.changed_cells,
+                bench_cfg.expected.changed_cells_tick_b);
+  CheckExpected("total_cells", ch.total_cells, bench_cfg.expected.total_cells);
 
   // --- Детерминизм: та же сцена с тем же сидом — те же байты. ---
+  // Чистая пересборка (MockReset сбрасывает хэндлы) обязана дать diff 0/0
+  // против копии тика A, а не diff мутированного тика B (64/64).
   BuiltScene scene2 = BuildScene(h, cfg, ++tick_no);
   (void)scene2;
   dota::SnapshotView snap_c = dota::World::Snapshot();
@@ -439,44 +593,49 @@ int main(int argc, char **argv) {
       dota::CountSnapshotChanges(owned_a.view, snap_c);
   const dota::SnapshotColumnReport cols2 = dota::MeasureSnapshotColumns(snap_c);
   dota::SnapshotRelease(snap_c);
-  const bool deterministic =
-      (ch2.changed_cells == ch.changed_cells) &&
-      (ch2.changed_rows == ch.changed_rows) &&
-      (cols2.bytes_columns == cols.bytes_columns);
+  const bool deterministic = (ch2.changed_cells == 0) &&
+                             (ch2.changed_rows == 0) &&
+                             (cols2.bytes_columns == cols.bytes_columns);
   if (!deterministic)
     Fail("same seed gave different snapshot bytes");
 
-  // --- Куски 4/8/16 КБ: память (точно) и копирование при записи (замер). ---
-  constexpr size_t kChunkSizes[3] = {4096, 8192, 16384};
+  // --- Куски (размеры — из chunk_sizes конфига): память (точно) и ---
+  // --- копирование при записи (замер). Грязные куски — по измеренным ---
+  // --- смещениям грязных ячеек в текущей SoA-раскладке (см. выше). ---
   if (cols.bytes_columns == 0)
     Fail("no snapshot columns to chunk");
   struct ChunkRow {
     dota::SnapshotChunkPlan plan{};
     double copy_one_us = 0.0;
     size_t cow_dirty_bytes = 0;
+    size_t dirty_chunks = 0;
   };
   ChunkRow chunk_rows[3];
+  size_t max_cs = cfg.chunk_sizes[0];
+  for (size_t ci = 1; ci < 3; ++ci)
+    if (cfg.chunk_sizes[ci] > max_cs)
+      max_cs = cfg.chunk_sizes[ci];
   // Буферы — под самый большой кусок: копирование куска никогда не выходит
   // за буфер, даже когда кусок больше всех колонок (канон: 16 КБ > 11470 Б).
-  const size_t kBufBytes = cols.bytes_columns > kChunkSizes[2]
-                               ? cols.bytes_columns
-                               : kChunkSizes[2];
+  const size_t kBufBytes =
+      cols.bytes_columns > max_cs ? cols.bytes_columns : max_cs;
   std::vector<uint8_t> src_buf(kBufBytes, 0x5Au);
   std::vector<uint8_t> dst_buf(kBufBytes, 0u);
   for (size_t ci = 0; ci < 3; ++ci) {
-    const size_t cs = kChunkSizes[ci];
+    const size_t cs = cfg.chunk_sizes[ci];
+    if (cs == 0)
+      Fail("chunk_sizes entry is 0");
     chunk_rows[ci].plan = dota::PlanSnapshotChunks(cols.bytes_columns, cs);
-    // Грязные куски — по измеренному множеству грязных строк (независимый
-    // пересчёт выше): row-major раскладка 37-байтовых строк.
     std::vector<char> dirty(chunk_rows[ci].plan.chunks, 0);
     size_t dirty_n = 0;
-    for (size_t r : dirty_list) {
-      const size_t chunk = (r * snapshot_match::kBytesPerRow) / cs;
+    for (size_t off : dirty_offsets) {
+      const size_t chunk = off / cs;
       if (chunk < dirty.size() && !dirty[chunk]) {
         dirty[chunk] = 1;
         ++dirty_n;
       }
     }
+    chunk_rows[ci].dirty_chunks = dirty_n;
     chunk_rows[ci].cow_dirty_bytes = dirty_n * cs;
     std::vector<double> us;
     us.reserve(static_cast<size_t>(kReps));
@@ -529,12 +688,19 @@ int main(int argc, char **argv) {
   std::printf("[snapshot] changed cells=%zu/%zu rows=%zu frac=%.6f\n",
               ch.changed_cells, ch.total_cells, ch.changed_rows,
               ch.changed_fraction());
+  CheckExpected("grid_cells", bounds.cells, bench_cfg.expected.grid_cells);
+  CheckExpected("bytes_grid", cost.bytes_grid, bench_cfg.expected.bytes_grid);
+  CheckExpected("bytes_total", cost.bytes_total,
+                bench_cfg.expected.bytes_total);
+  CheckExpected("bytes_columns", cols.bytes_columns,
+                bench_cfg.expected.bytes_columns);
   for (size_t ci = 0; ci < 3; ++ci) {
     const auto &p = chunk_rows[ci].plan;
     std::printf("[snapshot] chunk %5zu: chunks=%zu table=%zu waste=%zu "
-                "cow_dirty=%zu copy_one_us=%.3f\n",
+                "dirty=%zu cow_dirty=%zu copy_one_us=%.3f\n",
                 p.chunk_bytes, p.chunks, p.table_bytes, p.waste_bytes,
-                chunk_rows[ci].cow_dirty_bytes, chunk_rows[ci].copy_one_us);
+                chunk_rows[ci].dirty_chunks, chunk_rows[ci].cow_dirty_bytes,
+                chunk_rows[ci].copy_one_us);
   }
   std::printf("[snapshot] copy_full_us=%.3f deterministic=%s sink=%llu\n",
               copy_full_us, deterministic ? "PASS" : "FAIL",
@@ -548,9 +714,15 @@ int main(int argc, char **argv) {
   std::fprintf(f, "  \"status\": \"baseline\",\n  \"commit\": \"%s\",\n", commit);
   std::fprintf(f,
                "  \"config\": {\"seed\": %llu, \"rows\": %zu, "
-               "\"tracking_projectiles\": %u, \"reps\": %d, \"quick\": %s},\n",
+               "\"tracking_projectiles\": %u, \"drifting_hero_rows\": %u, "
+               "\"damaged_creep_rows\": %u, \"hp_damage\": %.1f, "
+               "\"drift_xy\": [%.1f, %.1f], \"chunk_sizes\": [%zu, %zu, %zu], "
+               "\"reps\": %d, \"quick\": %s},\n",
                (unsigned long long)cfg.seed, kRows, cfg.tracking_projectiles,
-               kReps, quick ? "true" : "false");
+               cfg.drifting_hero_rows, cfg.mutate_creeps, cfg.hp_damage,
+               cfg.drift_dx, cfg.drift_dy, cfg.chunk_sizes[0],
+               cfg.chunk_sizes[1], cfg.chunk_sizes[2], kReps,
+               quick ? "true" : "false");
   std::fprintf(f, "  \"columns\": [\n");
   for (size_t i = 0; i < dota::SnapshotColumnReport::kColumns; ++i) {
     const auto &c = cols.columns[i];
@@ -582,11 +754,11 @@ int main(int argc, char **argv) {
     std::fprintf(
         f,
         "    {\"size\": %zu, \"chunks\": %zu, \"table_bytes\": %zu, "
-        "\"waste_bytes\": %zu, \"cow_dirty_bytes\": %zu, "
-        "\"copy_one_us\": %.3f}%s\n",
+        "\"waste_bytes\": %zu, \"dirty_chunks\": %zu, "
+        "\"cow_dirty_bytes\": %zu, \"copy_one_us\": %.3f}%s\n",
         p.chunk_bytes, p.chunks, p.table_bytes, p.waste_bytes,
-        chunk_rows[ci].cow_dirty_bytes, chunk_rows[ci].copy_one_us,
-        ci + 1 < 3 ? "," : "");
+        chunk_rows[ci].dirty_chunks, chunk_rows[ci].cow_dirty_bytes,
+        chunk_rows[ci].copy_one_us, ci + 1 < 3 ? "," : "");
   }
   std::fprintf(f, "  ],\n");
   std::fprintf(f, "  \"deterministic\": %s,\n",

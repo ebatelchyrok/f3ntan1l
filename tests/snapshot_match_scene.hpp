@@ -35,6 +35,14 @@ struct Config {
   uint32_t couriers = 2;
   uint32_t tracking_projectiles = 60;
   uint32_t mutate_creeps = 24;  // первые N крипов получают урон на тике B
+  // Параметры мутации тика B и нарезки — один в один с mutate_per_tick /
+  // chunk_sizes из bench/snapshot_match.json (файл — канон).
+  uint32_t drifting_hero_rows = 40;  // первые N геройских строк дрейфуют
+  float hp_damage = 50.0f;          // урон каждой строке из mutate_creeps
+  float drift_dx = 16.0f;           // drift_xy[0]
+  float drift_dy = -16.0f;          // drift_xy[1]
+  bool late_game = true;            // поздняя игра (уровень 25, разводка)
+  size_t chunk_sizes[3] = {4096, 8192, 16384};
 };
 
 inline constexpr size_t kHeroRows(const Config& c) noexcept {
@@ -226,20 +234,26 @@ inline size_t BuildFullMatchInfos(dota::HeroInfo* out, size_t cap,
   return w;
 }
 
-// Мутация тика B: герои и иллюзии дрейфуют (+16,-16), первые mutate_creeps
-// крипов получают -50 hp. Детерминирована (формулы, без RNG).
+// Мутация тика B: первые drifting_hero_rows геройских строк дрейфуют на
+// (drift_dx, drift_dy), первые mutate_creeps крипов получают -hp_damage hp.
+// Значения — из cfg (канон — mutate_per_tick в bench/snapshot_match.json).
+// Детерминирована (формулы, без RNG).
 inline void MutateFullMatchInfos(dota::HeroInfo* infos, size_t n,
                                 const Config& cfg) noexcept {
   if (!infos)
     return;
   const size_t heroes = kHeroRows(cfg);
-  for (size_t i = 0; i < n && i < heroes; ++i) {
-    infos[i].pos.x += 16.0f;
-    infos[i].pos.y -= 16.0f;
+  size_t drift_n = cfg.drifting_hero_rows;
+  if (drift_n > heroes)
+    drift_n = heroes;
+  for (size_t i = 0; i < n && i < drift_n; ++i) {
+    infos[i].pos.x += cfg.drift_dx;
+    infos[i].pos.y += cfg.drift_dy;
   }
   for (size_t k = 0; k < cfg.mutate_creeps && heroes + k < n; ++k) {
     float& hp = infos[heroes + k].hp;
-    hp = hp > 51.0f ? hp - 50.0f : 1.0f;
+    const float floor = cfg.hp_damage + 1.0f;
+    hp = hp > floor ? hp - cfg.hp_damage : 1.0f;
   }
 }
 
