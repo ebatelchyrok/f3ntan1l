@@ -20677,6 +20677,95 @@ bool RunSuiteSam173() {
   CHECK(CountAdded(prev, cur, std::span<uint32_t>(rows, 3)) == 0);
   CHECK(CountRemoved(prev, cur, std::span<uint32_t>(rows, 3)) == 0);
 
+  // 5b. Mid-list insert: rows match by handle, not by index. Only the
+  // added row's cells stamp; shifted-but-equal rows stay quiet.
+  Handle h4i[4]{{11}, {44}, {22}, {33}};
+  Vec3 p4i[4]{{0, 0, 0}, {99, 0, 0}, {10, 0, 0}, {20, 0, 0}};
+  float hp4i[4]{100.0f, 400.0f, 200.0f, 300.0f};
+  float mhp4i[4]{100.0f, 400.0f, 200.0f, 300.0f};
+  float mp4i[4]{50.0f, 10.0f, 75.0f, 100.0f};
+  uint8_t tm4i[4]{2, 2, 2, 3};
+  uint32_t fl4i[4]{1, 1, 1, 1};
+  SoAEntityView inserted = prev;
+  inserted.count = 4;
+  inserted.handles = h4i;
+  inserted.positions = p4i;
+  inserted.healths = hp4i;
+  inserted.max_healths = mhp4i;
+  inserted.manas = mp4i;
+  inserted.teams = tm4i;
+  inserted.flags = fl4i;
+  uint32_t cells3[4 * kColumnCount]{};
+  uint32_t colt3[kColumnCount]{};
+  CHECK(UpdateColumnTicks(prev, inserted, kAllSnapshotColumns, 20,
+                          std::span<uint32_t>(cells3, 28), colt3) == 7);
+  CHECK(IsChanged(ColumnId::Healths, 1, 19,
+                  std::span<const uint32_t>(cells3, 28), 4));
+  CHECK(!IsChanged(ColumnId::Healths, 2, 19,
+                   std::span<const uint32_t>(cells3, 28), 4));
+  CHECK(!IsChanged(ColumnId::Healths, 3, 19,
+                   std::span<const uint32_t>(cells3, 28), 4));
+  CHECK(ChangedRows(ColumnId::Healths, 19,
+                    std::span<const uint32_t>(cells3, 28), 4,
+                    std::span<uint32_t>(rows, 3)) == 1 &&
+        rows[0] == 1);
+  CHECK(colt3[2] == 20); // membership moved every subscribed lane
+  CHECK(colt3[4] == 20);
+
+  // 5c. NaN stability: a quiet NaN equal by bits is not a change.
+  const float kQuietNaN = std::numeric_limits<float>::quiet_NaN();
+  float hpNaN[3]{100.0f, kQuietNaN, 300.0f};
+  SoAEntityView nan_prev = prev;
+  nan_prev.healths = hpNaN;
+  SoAEntityView nan_cur = nan_prev;
+  uint32_t cellsN[3 * kColumnCount]{};
+  uint32_t coltN[kColumnCount]{};
+  CHECK(UpdateColumnTicks(nan_prev, nan_cur, kAllSnapshotColumns, 30,
+                          std::span<uint32_t>(cellsN, 21), coltN) == 0);
+  CHECK(coltN[2] == 0);
+
+  // 5d. Mid-list remove: matched rows compare equal, no false Changed.
+  Handle h2[2]{{11}, {33}};
+  Vec3 p2[2]{{0, 0, 0}, {20, 0, 0}};
+  float hp2[2]{100.0f, 300.0f};
+  float mhp2[2]{100.0f, 300.0f};
+  float mp2[2]{50.0f, 100.0f};
+  uint8_t tm2[2]{2, 3};
+  uint32_t fl2[2]{1, 1};
+  SoAEntityView dropped = prev;
+  dropped.count = 2;
+  dropped.handles = h2;
+  dropped.positions = p2;
+  dropped.healths = hp2;
+  dropped.max_healths = mhp2;
+  dropped.manas = mp2;
+  dropped.teams = tm2;
+  dropped.flags = fl2;
+  uint32_t cellsD[2 * kColumnCount]{};
+  uint32_t coltD[kColumnCount]{};
+  CHECK(UpdateColumnTicks(prev, dropped, kAllSnapshotColumns, 21,
+                          std::span<uint32_t>(cellsD, 14), coltD) == 0);
+  CHECK(!IsChanged(ColumnId::Healths, 1, 20,
+                   std::span<const uint32_t>(cellsD, 14), 2));
+  CHECK(coltD[2] == 21); // membership moved the lane
+
+  // 5d2. Empty prev (null lanes are legitimate, no assert): every cur row
+  // is added, all subscribed lanes stamp.
+  SoAEntityView empty_prev{};
+  uint32_t cellsE[3 * kColumnCount]{};
+  uint32_t coltE[kColumnCount]{};
+  CHECK(UpdateColumnTicks(empty_prev, prev, kAllSnapshotColumns, 40,
+                          std::span<uint32_t>(cellsE, 21), coltE) ==
+        3 * kColumnCount);
+  CHECK(coltE[2] == 40);
+  CHECK(IsChanged(ColumnId::Healths, 0, 39,
+                  std::span<const uint32_t>(cellsE, 21), 3));
+
+  // 5e. Typed cell reads: the mandatory check point for value types.
+  CHECK(ColumnCell<&Unit::Hp, float>(cur, 1) == 150.0f);
+  CHECK(ColumnCell<&Unit::Team, uint8_t>(cur, 2) == 3u);
+  CHECK(ColumnCell<&Unit::Id, Handle>(cur, 0).raw == 11u);
+
   // 6. Until guard: re-evaluates only on subscribed-column moves.
   {
     ColumnPollGuard g{1u << 2, {}};
@@ -20707,6 +20796,14 @@ bool RunSuiteSam173() {
     ct[2] = 12;
     CHECK(guarded());
     CHECK(evaluations == 2);
+  }
+  // 6b. First poll on a never-moved (all-zero) clock still evaluates once:
+  // an Until without an initial evaluation would never fire.
+  {
+    ColumnPollGuard gz{kAllSnapshotColumns, {}};
+    uint32_t zt[kColumnCount]{};
+    CHECK(gz.ShouldPoll(zt));
+    CHECK(!gz.ShouldPoll(zt));
   }
 
   std::printf("[Suite Sam173] PASSED\\n");

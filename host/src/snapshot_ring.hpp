@@ -33,7 +33,6 @@
 // Host-only: std::mutex/shared_ptr/deque/thread здесь можно (это хост,
 // не COFF-плагин). Исключений не бросаем, аллокации — как везде в хосте.
 
-#include "dota/columns.hpp"
 #include "dota/types.hpp"
 #include "fn/rand.hpp"
 
@@ -59,16 +58,9 @@ inline constexpr size_t kSnapChunkBytes = 4096;
 inline constexpr size_t kSnapColumns = 7;
 // SAM-173: порядок обязан совпадать с dota::ColumnId (типизированные колонки
 // строятся поверх этого же SoA-вида, per-cell тики — их достройка).
-static_assert(kSnapColumns == dota::kColumnCount,
-              "SAM-173: ring column count drifted from dota::ColumnId");
-static_assert(static_cast<uint32_t>(dota::ColumnId::Handles) == 0 &&
-                  static_cast<uint32_t>(dota::ColumnId::Positions) == 1 &&
-                  static_cast<uint32_t>(dota::ColumnId::Healths) == 2 &&
-                  static_cast<uint32_t>(dota::ColumnId::MaxHealths) == 3 &&
-                  static_cast<uint32_t>(dota::ColumnId::Manas) == 4 &&
-                  static_cast<uint32_t>(dota::ColumnId::Teams) == 5 &&
-                  static_cast<uint32_t>(dota::ColumnId::Flags) == 6,
-              "SAM-173: ring column order drifted from dota::ColumnId");
+// Кросс-сверка порядка живёт в schema_bridge.cpp (один TU тянет
+// dota/columns.hpp); сюда гигантский сгенерированный schema-трейт не тянем
+// ради двух static_assert во всех TU кольца.
 // Опубликованных версий в кольце. Пины сверх кольца держат версии живыми.
 inline constexpr size_t kSnapRingCap = 8;
 // R-05: закрепление дольше этого — «вечное», только счётчик в профиль.
@@ -255,6 +247,31 @@ class SnapshotRing {
     if (it == pins_.end())
       return;
     pins_.erase(it); // последний shared_ptr тут же освобождает версию/чанки
+  }
+
+  // Head-версия без пина: вид + тик + per-column тики изменений для
+  // хостового обновления per-cell таблицы (SAM-173: PublishSnapshotLocked
+  // сверяет staging против этого вида через dota::UpdateColumnTicks).
+  // Только под g_Ind.mtx вызывающего (порядок: g_Ind.mtx -> мьютекс
+  // кольца); чанки живы минимум до следующей публикации. Пустое кольцо —
+  // false, вид сброшен. col_tick_out — kSnapColumns записей или null.
+  bool HeadView(dota::SoAEntityView& out, uint32_t* tick_out,
+                uint32_t* col_tick_out) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    out = dota::SoAEntityView{};
+    if (tick_out)
+      *tick_out = 0;
+    if (ring_.empty())
+      return false;
+    const std::shared_ptr<SnapVersion>& head = ring_.back();
+    FillViewLocked(out, head);
+    if (tick_out)
+      *tick_out = head->tick;
+    if (col_tick_out) {
+      for (size_t c = 0; c < kSnapColumns; ++c)
+        col_tick_out[c] = head->col_tick[c];
+    }
+    return true;
   }
 
   // Версия за handle (для проверок читателей). 0/void — nullptr.

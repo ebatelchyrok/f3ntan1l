@@ -152,6 +152,10 @@ struct Expected {
   uint64_t bytes_total = kMissing;
   uint64_t changed_cells_tick_b = kMissing;
   uint64_t total_cells = kMissing;
+  // SAM-173: объём работы тиков изменений (ячейки * 4 Б) — детерминирован
+  // сидом сцены, ловит регресс накладных расходов; время — только в JSON
+  // (машинно-зависимо, см. политику выше).
+  uint64_t tick_bytes = kMissing;
   // SAM-162: кольцо В0-2 на тике B (поколоночные куски 4 КБ): грязные ровно
   // positions и healths — 2 куска, 8192 Б COW, общих 5 из 7.
   uint64_t ring_shared_chunks_tick_b = kMissing;
@@ -236,6 +240,8 @@ BenchConfig LoadConfig(const char *path) {
         ScanU64(tail, "changed_cells_tick_b", Expected::kMissing);
     bc.expected.total_cells =
         ScanU64(tail, "total_cells", Expected::kMissing);
+    bc.expected.tick_bytes =
+        ScanU64(tail, "tick_bytes", Expected::kMissing);
     bc.expected.ring_shared_chunks_tick_b = ScanU64(
         tail, "ring_shared_chunks_tick_b", Expected::kMissing);
     bc.expected.ring_total_chunks =
@@ -666,6 +672,7 @@ int main(int argc, char **argv) {
   if (tick_changed != ch.changed_cells)
     Fail("change-tick count disagrees with the diff");
   const size_t tick_bytes = tick_cells.size() * sizeof(uint32_t);
+  CheckExpected("tick_bytes", tick_bytes, bench_cfg.expected.tick_bytes);
 
   // --- Детерминизм: та же сцена с тем же сидом — те же байты. ---
   // Чистая пересборка (MockReset сбрасывает хэндлы) обязана дать diff 0/0

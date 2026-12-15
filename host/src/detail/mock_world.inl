@@ -114,6 +114,11 @@ void MockReset() {
   {
     std::lock_guard<std::mutex> ilock(g_Ind.mtx);
     g_Ind.snap_ring.Reset();
+    // SAM-173: per-cell/per-column часы привязаны к версиям кольца —
+    // без сброса пережили бы сцену и разошлись бы с col_tick.
+    g_Ind.col_cell_ticks.clear();
+    for (size_t c = 0; c < kSnapColumns; ++c)
+      g_Ind.col_lane_ticks[c] = 0u;
   }
 }
 
