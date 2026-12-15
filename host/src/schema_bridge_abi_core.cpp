@@ -174,7 +174,11 @@ void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
   if (env) {
     // Heap-free footprint record (fixed inline table, linear scan): the
     // tick path must not allocate. Table-full is pathological; roll the
-    // module charge back and keep the bytes global-only (still capped).
+    // module charge back. Untagged legacy traffic keeps the bytes
+    // global-only (still capped); a tagged class that cannot be recorded
+    // per-module fails instead, so the global and per-module class splits
+    // stay exact until the next flip (a sweep could never drain bytes no
+    // slot remembers).
     auto &uses = host::g_Ind.arena_half_env[ac];
     size_t &n = host::g_Ind.arena_half_env_n[ac];
     bool recorded = false;
@@ -205,8 +209,11 @@ void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
       ++n;
       recorded = true;
     }
-    if (!recorded)
+    if (!recorded) {
       env->quota_used.fetch_sub(delta, std::memory_order_relaxed);
+      if (mem_class != kArenaUntagged)
+        return nullptr;
+    }
   }
   host::g_Ind.quota_used_bytes += delta;
   if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)

@@ -917,13 +917,17 @@ vscript-coverage-check:
 # + crt +389 + mem +776; units.hpp keeps dev 18414) = 793341 measured on the
 # merged tree (exact; T0 lean 72590 exact, T1 193589 -> 196131 = +2542
 # slot_map growth); re-pinned to fact.
+# SAM-174 round 2 (review fixes): all 793341 -> 794178 (+837: coroutine-frame
+# scratch-fallback removal in mem.hpp + dev guard-page routing for
+# BasicHeap<Plugin> in mem_class.hpp; T0 lean 72590 -> 72742, T1 unchanged);
+# re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 72590
+    $t0max = 72742
     $t1max = 196131
-    $allmax = 793341
+    $allmax = 794178
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')

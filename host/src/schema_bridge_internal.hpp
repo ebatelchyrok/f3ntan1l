@@ -516,8 +516,10 @@ struct IndustrialState {
   // break the zero-heap-traffic goal (and that traffic would bypass
   // tick_alloc_count). Linear scan under mtx; module count is tiny.
   // Table-full (>kArenaEnvSlots distinct modules in one half-window) is
-  // pathological: the extra bytes stay global-only (the module charge is
-  // rolled back at the alloc site), still bounded by the global cap.
+  // pathological: untagged extra bytes stay global-only (the module charge
+  // is rolled back at the alloc site), still bounded by the global cap,
+  // while a tagged class fails the alloc outright so the global and
+  // per-module class splits cannot diverge.
   struct ArenaEnvUse {
     CoffEnvironment *env = nullptr;
     size_t bytes = 0;
@@ -555,6 +557,10 @@ struct IndustrialState {
   struct QuotaAllocRecord {
     size_t size = 0;
     CoffEnvironment *env = nullptr; // owning module, null = host/test caller
+    // SAM-174 round 2 (review): module_id snapshotted at alloc time, so the
+    // leak enumeration never dereferences env after the lock is released
+    // (a parallel unload may destroy the environment in between).
+    uint64_t owner_module = 0;
     // SAM-174: memory class (dota::MemClass value) + tagged allocation site
     // for the unload leak report. Untagged legacy callers record Plugin/0/0.
     uint8_t mem_class = 4; // dota::MemClass::Plugin
@@ -569,6 +575,9 @@ struct IndustrialState {
     size_t total_bytes = 0;
     size_t user_bytes = 0; // aligned user size (for the 0xDD wipe on free)
     CoffEnvironment *env = nullptr;
+    // SAM-174 round 2 (review): module_id snapshotted at alloc time, like
+    // the quota ledger above (never dereference env after unlock).
+    uint64_t owner_module = 0;
     // SAM-174 round 1 (review): tagged allocation site, like the quota
     // ledger (untagged Mem_AllocGuarded records 0/0).
     uint32_t file_hash = 0;

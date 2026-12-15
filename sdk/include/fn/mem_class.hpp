@@ -116,6 +116,16 @@ template <MemClass C> struct BasicHeap {
                          std::source_location::current()) noexcept {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
     if (api != nullptr && api->Mem_AllocTagged != nullptr) {
+#if !defined(NDEBUG)
+      // Dev: the default plugin heap hugs a guard page (F-02); the tagged
+      // heap stays the fallback (class/site/quota intact on old hosts).
+      if constexpr (C == MemClass::Plugin) {
+        if (api->Mem_AllocGuardedAt != nullptr) {
+          return api->Mem_AllocGuardedAt(size, align, SiteHash(loc),
+                                         loc.line());
+        }
+      }
+#endif
       return api->Mem_AllocTagged(size, align, static_cast<uint8_t>(C),
                                   SiteHash(loc), loc.line());
     }
@@ -130,6 +140,14 @@ template <MemClass C> struct BasicHeap {
   static void *AllocAt(size_t size, size_t align) noexcept {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
     if (api != nullptr && api->Mem_AllocTagged != nullptr) {
+#if !defined(NDEBUG)
+      // Dev: same guard-page routing as Alloc above (F-02).
+      if constexpr (C == MemClass::Plugin) {
+        if (api->Mem_AllocGuardedAt != nullptr) {
+          return api->Mem_AllocGuardedAt(size, align, FileHash, Line);
+        }
+      }
+#endif
       return api->Mem_AllocTagged(size, align, static_cast<uint8_t>(C),
                                   FileHash, Line);
     }

@@ -958,6 +958,7 @@ void *QuotaAllocTaggedForEnv(CoffEnvironment *env, size_t size, size_t align,
     IndustrialState::QuotaAllocRecord rec{};
     rec.size = sz;
     rec.env = env;
+    rec.owner_module = env != nullptr ? env->module_id : 0;
     rec.mem_class = cls;
     rec.file_hash = file_hash;
     rec.line = line;
@@ -1086,6 +1087,14 @@ void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
     } else if (size > 0 && g_Ind.quota_used_bytes >= size) {
       g_Ind.quota_used_bytes -= size;
     }
+  }
+  if (!found && size == 0) {
+    // Unknown pointer with no size proof (a double-freed guarded span, a
+    // foreign block): never feed it to _aligned_free — a released
+    // VirtualAlloc span is not heap memory. Silent no-op, symmetric with
+    // Mem_FreeGuarded. The sized legacy path below is untouched: a caller
+    // that vouches with a size keeps the old contract.
+    return;
   }
   CoffEnvironment *owner = found ? rec.env : env_hint;
   size_t charged = found ? rec.size : size;

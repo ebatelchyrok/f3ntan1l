@@ -1145,10 +1145,13 @@ CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
     }
     if (it == g_Runtime.unit_cache.end())
       return nullptr;
+    // Fresh tag: one load per handle per tick — serve the cached bundle
+    // without touching g_Mock.mtx or rebuilding anything (B0-8).
+    if (hit)
+      return &it->second;
     // Stale tag (tick advanced without a re-sync, or tick 0): revalidate the
     // bundle from the mock store instead of retagging torn data. The Tick
-    // path holds g_Mock.mtx already, so take it only when it is free;
-    // otherwise keep the previous tick's data (still counted as a miss).
+    // path holds g_Mock.mtx already, so take it only when it is free.
     {
       std::unique_lock<std::mutex> mlock(g_Mock.mtx, std::try_to_lock);
       if (mlock.owns_lock()) {
@@ -1163,7 +1166,9 @@ CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
         return nullptr;
       }
     }
-    it->second.tick = tick;
+    // The mock lock is busy (a concurrent mutation holds it): serve the
+    // previous tick's bundle as-is — still a counted miss, never retagged
+    // as fresh without revalidation.
     return &it->second;
   }
 
@@ -1431,6 +1436,15 @@ void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
     }
   }
 
+  // A refresh must not leave rows of removed actions/buffs behind (the full
+  // sync clears the caches wholesale; a single refresh only owns this unit):
+  // erase the previous rows first, the fill loops below rewrite the live
+  // ones (mirrors the buff-row handling).
+  if (auto oit = g_Runtime.unit_cache.find(hraw);
+      oit != g_Runtime.unit_cache.end())
+    EraseMockActionRowsLocked(oit->second);
+  EraseMockBuffRowsLocked(h);
+
   for (dota::Handle ah : mu.abilities) {
     if (auto ait = g_Mock.actions.find(ah.raw); ait != g_Mock.actions.end()) {
       dota::ActionInfo ainfo = ait->second.info;
@@ -1457,9 +1471,6 @@ void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
     }
   }
 
-  // A refresh must not leave rows of removed buffs behind (the full sync
-  // clears buff_cache wholesale; a single refresh only owns this parent).
-  EraseMockBuffRowsLocked(h);
   for (dota::Handle bh : mu.buffs) {
     if (auto bit = g_Mock.buffs.find(bh.raw); bit != g_Mock.buffs.end()) {
       const MockBuff &mb = bit->second;

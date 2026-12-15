@@ -126,7 +126,9 @@ bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out) {
     out->size_bytes = rec.size;
     // SAM-174 round 2: the owning module travels with the record, so
     // leaks of different plugins stay distinguishable through the API.
-    out->owner_module = rec.env != nullptr ? rec.env->module_id : 0;
+    // owner_module is snapshotted at alloc time: this read never touches
+    // env, which a parallel unload may have destroyed after the snapshot.
+    out->owner_module = rec.owner_module;
     out->mem_class = rec.mem_class;
     out->file_hash = rec.file_hash;
     out->line = rec.line;
@@ -136,7 +138,7 @@ bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out) {
   if (gi < guarded.size()) {
     const auto &grec = guarded[gi].second;
     out->size_bytes = grec.user_bytes;
-    out->owner_module = grec.env != nullptr ? grec.env->module_id : 0;
+    out->owner_module = grec.owner_module;
     out->mem_class = static_cast<uint8_t>(dota::MemClass::Plugin);
     out->file_hash = grec.file_hash;
     out->line = grec.line;
@@ -240,6 +242,7 @@ void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
     grec.total_bytes = total;
     grec.user_bytes = user_size;
     grec.env = env;
+    grec.owner_module = env != nullptr ? env->module_id : 0;
     grec.file_hash = file_hash;
     grec.line = line;
     host::g_Ind.guarded_allocs[reinterpret_cast<uintptr_t>(user)] = grec;

@@ -111,8 +111,9 @@ namespace detail {
                     static_cast<uint8_t>(mem::MemClass::Coroutine), 0, 0)) {
                 return finalize(raw, CoroAllocKind::Quota, 0);
             }
-        }
-        if (crt && crt->ScratchAlloc) {
+            // Tagged heap refused (quota/OOM): a coroutine frame outlives the
+            // tick, so it must never spill into tick-scoped scratch below.
+        } else if (crt && crt->ScratchAlloc) {
             if (void* raw = crt->ScratchAlloc(total, al)) {
                 return finalize(raw, CoroAllocKind::Scratch, 0);
             }
