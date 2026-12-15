@@ -20,8 +20,9 @@ using MemClass = ::fn::mem::MemClass;
 // One outstanding (leaked-at-unload) allocation, by value.
 struct MemLeakInfo {
   uint64_t size_bytes = 0;
-  uint8_t mem_class = 0; // dota::MemClass as uint8_t (ABI-stable)
-  uint8_t reserved[3] = {};
+  uint64_t owner_module = 0; // module_id of the leaking plugin, 0 = host/test
+  uint8_t mem_class = 0;     // dota::MemClass as uint8_t (ABI-stable)
+  uint8_t reserved[7] = {};
   uint32_t file_hash = 0; // dota::Hash(__FILE__) at the alloc site, 0 unknown
   uint32_t line = 0;      // __LINE__ at the alloc site, 0 unknown
 };

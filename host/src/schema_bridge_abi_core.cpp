@@ -84,9 +84,12 @@ float Clock_GetRealTime() {
                             static_cast<double>(host::g_Ind.qpc_freq));
 }
 
-namespace {
+} // namespace host_impl
 
-size_t NormalizePowerOfTwoAlign(size_t align) noexcept {
+// SAM-174 round 1: single normalization rule shared by the quota heap, the
+// guard-page allocator and the tagged bump arena (at least pointer-sized,
+// rounded up to a power of two).
+size_t host::NormalizePowerOfTwoAlign(size_t align) noexcept {
   size_t a = align > 0 ? align : 16;
   if ((a & (a - 1)) != 0) {
     size_t p = 1;
@@ -97,12 +100,22 @@ size_t NormalizePowerOfTwoAlign(size_t align) noexcept {
   return a;
 }
 
-} // namespace
+namespace host_impl {
 
-void *Arena_Alloc(size_t bytes, size_t align) {
+namespace {
+
+// SAM-174 round 1: kArenaUntagged = legacy Arena_Alloc (no class ledger,
+// behavior unchanged); any valid class routes the committed delta to the
+// per-half class counters read via Mem_ClassStats.
+constexpr uint8_t kArenaUntagged = 0xFF;
+
+void *ArenaAllocImpl(size_t bytes, size_t align, uint8_t mem_class) {
   if (bytes == 0)
     return nullptr;
-  size_t a = NormalizePowerOfTwoAlign(align);
+  if (mem_class != kArenaUntagged &&
+      mem_class >= host::IndustrialState::kMemClassCount)
+    return nullptr;
+  size_t a = host::NormalizePowerOfTwoAlign(align);
   if (host::tl_InWorkerThread && host::tl_WorkerScratchPtr) {
     size_t cur = host::tl_WorkerOffset;
     size_t aligned = (cur + a - 1) & ~(a - 1);
@@ -178,9 +191,23 @@ void *Arena_Alloc(size_t bytes, size_t align) {
   host::g_Ind.quota_used_bytes += delta;
   if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)
     host::g_Ind.quota_peak_bytes = host::g_Ind.quota_used_bytes;
+  if (mem_class != kArenaUntagged) {
+    host::g_Ind.arena_half_class_bytes[ac][mem_class] += delta;
+    host::g_Ind.arena_half_class_count[ac][mem_class] += 1;
+  }
   void *ptr = base + aligned;
   host::g_Ind.arena_half_offset[ac] = aligned + bytes;
   return ptr;
+}
+
+} // namespace
+
+void *Arena_Alloc(size_t bytes, size_t align) {
+  return ArenaAllocImpl(bytes, align, kArenaUntagged);
+}
+
+void *Arena_AllocTagged(size_t bytes, size_t align, uint8_t mem_class) {
+  return ArenaAllocImpl(bytes, align, mem_class);
 }
 
 void Arena_Reset() {
@@ -200,6 +227,11 @@ void Arena_Reset() {
                                host::g_Ind.arena_half_env[ac][i].bytes);
   host::g_Ind.arena_half_env_n[ac] = 0;
   host::g_Ind.arena_half_offset[ac] = 0;
+  // SAM-174 round 1: the reset half carries no live bump bytes anymore.
+  for (size_t c = 0; c < host::IndustrialState::kMemClassCount; ++c) {
+    host::g_Ind.arena_half_class_bytes[ac][c] = 0;
+    host::g_Ind.arena_half_class_count[ac][c] = 0;
+  }
 }
 
 size_t Arena_GetUsedBytes() {
@@ -609,7 +641,7 @@ void *HotState_GetOrCreate(dota::Hash64 key_hash, size_t size, size_t align,
   if (size == 0)
     return nullptr;
 
-  size_t eff_align = NormalizePowerOfTwoAlign(align);
+  size_t eff_align = host::NormalizePowerOfTwoAlign(align);
   size_t alloc_align = (std::max)(eff_align, sizeof(void *));
 
   std::lock_guard<std::mutex> lock(host::g_HotStateMtx);

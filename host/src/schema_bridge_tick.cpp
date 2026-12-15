@@ -910,16 +910,17 @@ void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
 
 // SAM-174: class- and site-tagged module-heap alloc. Same quota path as
 // QuotaAllocForEnv, plus the class/site record for the leak ledger and the
-// per-class accounting read via Mem_ClassStats.
+// per-class accounting read via Mem_ClassStats. An out-of-range class is a
+// caller bug: fail loudly with nullptr (symmetric with the strict
+// Mem_ClassStats read), never silently re-tag as Plugin.
 void *QuotaAllocTaggedForEnv(CoffEnvironment *env, size_t size, size_t align,
                              uint8_t mem_class, uint32_t file_hash,
                              uint32_t line) noexcept {
+  if (mem_class >= IndustrialState::kMemClassCount)
+    return nullptr;
   size_t sz = size ? size : 1;
   size_t al = align > sizeof(void *) ? align : sizeof(void *);
-  const uint8_t cls =
-      mem_class < IndustrialState::kMemClassCount
-          ? mem_class
-          : static_cast<uint8_t>(dota::MemClass::Plugin);
+  const uint8_t cls = mem_class;
   // Reserve module quota first (lock-free CAS; exact under contention).
   if (env) {
     size_t used = env->quota_used.load(std::memory_order_relaxed);
@@ -961,8 +962,7 @@ void *QuotaAllocTaggedForEnv(CoffEnvironment *env, size_t size, size_t align,
     rec.file_hash = file_hash;
     rec.line = line;
     g_Ind.quota_alloc_sizes[reinterpret_cast<uintptr_t>(ptr)] = rec;
-    g_Ind.mem_class_bytes[cls] += sz;
-    g_Ind.mem_class_count[cls] += 1;
+    g_Ind.AddClassUsage(env, cls, sz);
   }
   // SAM-118: every heap byte committed during a tick bumps the counter.
   if (g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
@@ -1043,14 +1043,8 @@ void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
       g_Ind.quota_used_bytes = (g_Ind.quota_used_bytes >= rec.size)
                                    ? (g_Ind.quota_used_bytes - rec.size)
                                    : 0;
-      // SAM-174: drop the per-class accounting with the ledger record.
-      if (rec.mem_class < IndustrialState::kMemClassCount) {
-        size_t &bytes = g_Ind.mem_class_bytes[rec.mem_class];
-        bytes = bytes >= rec.size ? bytes - rec.size : 0;
-        size_t &count = g_Ind.mem_class_count[rec.mem_class];
-        count = count > 0 ? count - 1 : 0;
-      }
       g_Ind.quota_alloc_sizes.erase(it);
+      g_Ind.RemoveClassUsage(rec.env, rec.mem_class, rec.size);
     } else if (size > 0 && g_Ind.quota_used_bytes >= size) {
       g_Ind.quota_used_bytes -= size;
     }

@@ -46,6 +46,27 @@ enum class GlobalKind : std::uint8_t;
     (void *dst, size_t dst_sz, const void *src, size_t count))                 \
   X(void *, Mem_Set, (void *dst, int val, size_t count))                       \
                                                                                \
+  /* SAM-174 (B2-8): per-plugin heap with class accounting, leak ledger with  \
+   * owning module, dev guard pages, tagged bump arenas and the per-tick     \
+   * handle->pointer cache counters. Only append. */                           \
+  X(void *, Mem_AllocTagged,                                                   \
+    (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
+     uint32_t line))                                                           \
+  X(size_t, Mem_LeakCount, ())                                                 \
+  X(bool, Mem_LeakAt, (size_t index, dota::MemLeakInfo *out))                 \
+  X(bool, Mem_ClassStats,                                                      \
+    (uint8_t mem_class, size_t *out_bytes, size_t *out_count))                \
+  X(bool, Mem_ModuleClassStats,                                                \
+    (uint64_t module_id, uint8_t mem_class, size_t *out_bytes,               \
+     size_t *out_count))                                                       \
+  X(void *, Mem_AllocGuarded, (size_t size, size_t align))                    \
+  X(void, Mem_FreeGuarded, (void *ptr))                                        \
+  X(void *, Arena_AllocTagged,                                                \
+    (size_t bytes, size_t align, uint8_t mem_class))                          \
+  X(void, Entity_CacheStats,                                                   \
+    (uint64_t *out_hits, uint64_t *out_misses))                               \
+  X(void, Entity_CacheStatsArm, (bool enable))                                 \
+                                                                               \
   /* [Group:Engine] Engine & GameRules */                                                     \
   X(bool, Engine_IsInGame, ())                                                 \
   X(void, Engine_ExecuteCommand, (std::string_view cmd))                       \
@@ -982,22 +1003,7 @@ enum class GlobalKind : std::uint8_t;
      std::string_view reason, dota::UnsafeFault *fault))                       \
   X(bool, VmtHook_Remove, (uint64_t id))                                       \
   X(size_t, Unsafe_LedgerCount, ())                                            \
-  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))   \
-                                                                               \
-  /* [Group:Unsafe] SAM-174 (B2-8): per-plugin heap with class accounting,   \
-   * leak ledger, dev guard pages and the per-tick handle->pointer cache       \
-   * counters. Only append. */                                                 \
-  X(void *, Mem_AllocTagged,                                                   \
-    (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
-     uint32_t line))                                                           \
-  X(size_t, Mem_LeakCount, ())                                                 \
-  X(bool, Mem_LeakAt, (size_t index, dota::MemLeakInfo *out))                 \
-  X(bool, Mem_ClassStats,                                                      \
-    (uint8_t mem_class, size_t *out_bytes, size_t *out_count))                \
-  X(void *, Mem_AllocGuarded, (size_t size, size_t align))                    \
-  X(void, Mem_FreeGuarded, (void *ptr))                                        \
-  X(void, Entity_CacheStats,                                                   \
-    (uint64_t *out_hits, uint64_t *out_misses))
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
 
 // SAM-160 (plan_v3 V-02, Q-05): per-group ABI versions. One row per
 // Group-tagged banner section of DOTA_SDK_API_TABLE above, in table
@@ -1013,7 +1019,7 @@ enum class GlobalKind : std::uint8_t;
 // (its static_assert forces the pin refresh; tools/check_abi_groups.py
 // forces the group minor bump against the base revision).
 #define DOTA_ABI_GROUPS(G)                                                     \
-  G(Memory, 29, 0, 0)                                                          \
+  G(Memory, 29, 1, 0)                                                          \
   G(Engine, 29, 0, 0)                                                          \
   G(Schema, 29, 0, 0)                                                          \
   G(VData, 29, 0, 0)                                                           \
@@ -1043,7 +1049,7 @@ enum class GlobalKind : std::uint8_t;
   G(Inspector, 29, 0, 0)                                                       \
   G(Snapshot, 29, 0, 0)                                                        \
   G(Data, 29, 0, 0)                                                            \
-  G(Unsafe, 29, 1, 0)
+  G(Unsafe, 29, 0, 0)
 
 namespace dota::abi {
 
