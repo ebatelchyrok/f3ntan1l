@@ -5029,6 +5029,52 @@ public:
     // Таблицы больше нет: узел переиспользуется сам, stale-handle безопасны.
   }
 
+  // SAM-163 (R-03): явные вербы наследования приоритета (ABI Jobs_CurrentTask /
+  // Jobs_BoostTask / Jobs_UnboostTask). Тонкие: вся механика — в MaybeBoost /
+  // laneq_ выше, здесь только декодирование handle и границы no-op.
+  // CurrentTask — handle задачи текущего воркера (wait_id узла), 0 вне пула.
+  // Чтение wait_id своего узла во время исполнения: узел принадлежит воркеру
+  // до Complete, гонки нет.
+  uint64_t CurrentTask() const noexcept {
+    const JobNode *n = tl_CurrentNode;
+    return n ? n->wait_id : 0;
+  }
+
+  // BoostTask — отдать свой эффективный приоритет цели: та же донация, что в
+  // Join2 (липкая min-wins; queued-цель поднимается, бегущей — только донация
+  // для транзитивных join). Вне пула — no-op (MaybeBoost требует донора).
+  void BoostTask(uint64_t target) { MaybeBoost(target); }
+
+  // UnboostTask — снять донацию и вернуть queued-цель на исходную полосу
+  // (orig_lane на submit). Stale/невалидный handle — no-op. Цель в деке вора
+  // (lane там не менялась) или уже взята воркером — только сброс флага;
+  // RequeueBoosted со сброшенным флагом — no-op.
+  void UnboostTask(uint64_t h) {
+    if (h == 0)
+      return;
+    JobNode *target = DecodeHandle(h);
+    if (!target)
+      return;
+    const uint32_t hg = static_cast<uint32_t>(h >> 32);
+    if (target->generation.load(std::memory_order_relaxed) != hg)
+      return; // stale handle
+    target->boost_lane.store(0xFF, std::memory_order_relaxed);
+    const uint8_t orig = ClampLane(target->orig_lane);
+    const uint8_t cur =
+        ClampLane(target->lane.load(std::memory_order_relaxed));
+    if (cur == orig)
+      return;
+    if (target->state.load(std::memory_order_acquire) != JobNode::kQueued)
+      return; // исполняется/завершена: полоса уже не важна
+    if (laneq_[cur].Remove(target, h)) {
+      TransferQueueSlot(target, orig);
+      target->lane.store(orig, std::memory_order_relaxed);
+      laneq_[orig].Push(target, owner_weights_, orig <= 1);
+    }
+    // Remove мимо (дек вора / гонка взятия): донации уже нет, узел исполнится
+    // как есть — быстрее любой перекладки (как в MaybeBoost).
+  }
+
   // Кооперативная уступка внутри длинной задачи: исполняет один чужой узел
   // (если есть) и проверяет stop/дедлайн. Возвращает true, когда плагину пора
   // сворачиваться. Вне задачи пула — false.
