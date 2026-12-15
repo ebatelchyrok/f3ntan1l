@@ -20419,6 +20419,9 @@ void Wait163Thunk(void* ctx) noexcept {
 
 bool RunSuite163Sam163(const HostBindings& host,
                        const dota::detail::CoreApiTable* api) {
+  using suite120::FakeHomogeneous8;
+  using suite120::FakeHybrid8P16E;
+  using suite121::WaitDone;
   std::printf("[Suite 163] SAM-163 priorities, EDF, inheritance, topology...\\n");
   CHECK(api->Jobs_Spawn != nullptr);
   CHECK(api->Jobs_Join2 != nullptr);
