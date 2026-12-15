@@ -60,16 +60,23 @@ namespace dota::detail {
 // снова не сдвинуты, версия и minor Jobs неизменны.
 // SAM-164 (plan_v3 K-05): import-time cap gate + verb descriptors + dev
 // thread-level checks (no signature change) -> 0x001E.
+// SAM-175 (plan_v3 K-08): Service_* verbs gated on kCapServices (descriptor
+// cap only, no signature change) -> 0x001E.1.
 // Merge SAM-158 + SAM-164: релиз-мажор 30 из dev, верб-приложение SAM-158
 // едет минором Jobs (30,1,0); слово версии — 0x001E0001 (мажор 30 +
 // ревизия таблицы за один добавленный верб).
-// Merge SAM-174 + SAM-158 (оба на 0x001E0001): 582 верба HEAD + Jobs_PoolStats
-// appendix из dev = 583, обе добавки append-only (индексы базы стабильны) ->
+// SAM-175 K-08: per-verb caps (~170 rows, cap only, no signature) -> 0x001E0002.
+// Merge SAM-174 + SAM-158 (оба на 0x001E0001): 582 верба + Jobs_PoolStats
+// appendix = 583, обе добавки append-only (индексы базы стабильны) ->
 // 0x001E'0002; группы Memory 30.1 + Jobs 30.1.
 // SAM-174 round-1 (review): +Mem_AllocGuardedAt как Appendix [Group:Memory]
 // (физически последний, индексы базы стабильны) -> 0x001E'0003;
 // группа Memory 30.1 -> 30.2.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0003u;
+// Merge SAM-175 + SAM-174: union обеих сторон (584 верба: dev-хвост Memory +
+// Jobs_PoolStats, HEAD-аннотации ~170 DOTA_VERB caps поверх общих строк;
+// дескрипторы изменились относительно ОБЕИХ баз, сигнатуры хвоста + caps) ->
+// 0x001E'0004; группы Memory 30.2 + Jobs 30.1.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0004u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

@@ -51,24 +51,35 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (merge SAM-174 + SAM-171/dev, measured 2026-12-15):
-# one-hero quoted-include closure in bytes, keyed by resolved path
-# (per-edge resolution). Re-pin from this tool's output when red, with
-# the task/PR that justified it.
-# 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
-# drift already present on origin/dev (SAM-166 fn:: growth, SAM-170
-# layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no sdk/include
-# or third_party files).
-# 10564134 -> 10571119 (+6985): SAM-158 task headers (R-01 pool metrics:
-# pool_stats/JobsPoolStats/PoolStats verb in jobs.hpp, jobs_abi.hpp,
-# bridge_def.hpp, abi_autogen.hpp). Total 10563295 -> 10571119 (+7824).
-# Merged SAM-169 tree re-measures exactly 10571119 at 76 files (only
-# same-size IR-hash lines, headers outside the lion closure); merged
-# SAM-171 tree likewise re-measures 10571119 at 76 files: neither adds
-# bytes here (dev-side history, kept).
-# SAM-174 (B2-8) growth on top of the 10571119 base, measured as union
-# 10578555 at 78 files (no header removed): bridge_def.hpp grows by the
-# 10 trailing [Group:Memory] verbs, abi_autogen.hpp by version/pin
+# R3 pin (measured 2026-12-15): one-hero quoted-include closure in bytes,
+# keyed by resolved path (per-edge resolution). Re-pin from this tool's
+# output when red, with the task/PR that justified it.
+# Baseline 10563295 -> 10564134 (+839 B, file count unchanged at 76):
+# upstream drift already present on origin/dev (SAM-166 fn:: growth,
+# SAM-170 layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no
+# sdk/include or third_party files).
+# Dev side 10564134 -> 10571119 (+6985): SAM-158 task headers (R-01 pool
+# metrics: pool_stats/JobsPoolStats/PoolStats verb in jobs.hpp,
+# jobs_abi.hpp, bridge_def.hpp, abi_autogen.hpp). Total 10563295 ->
+# 10571119 (+7824). Merged SAM-169 tree re-measures exactly 10571119 at
+# 76 files (only same-size IR-hash lines, headers outside the lion
+# closure); merged SAM-171 tree likewise re-measures 10571119 at 76
+# files: neither adds bytes here.
+# SAM-175 side: +223 B (abi_autogen.hpp 0x001E.1 bump +124, bridge_def.hpp
+# Service_* verbs +99) then round-1 10564357 -> 10566123 (+1766 B):
+# review-mandated per-verb K-08 caps (DOTA_VERB annotations on ~170
+# bridge_def rows) + coff_caps kCapLegacyGroupMask/kCapAll narrowing +
+# fn::caps doc tweaks.
+# SAM-175/dev merge: re-pin 10566123/10571119 -> 10573108 to fact (union of
+# both sides' headers, file count unchanged at 76) -> 10573190 (+82 B,
+# SAM-175 CI fix 4: dota::coff::kCapBenign alias that unbreaks the MSVC
+# build + kCurrentApiVersion 0x001E0002 bump comment for the api-verbs
+# gate). Merged tree re-measures exactly 10573190 at 76 files (SAM-171
+# clock/estimate/units add nothing to this closure; re-measured
+# 2026-12-15 on the SAM-175/dev merge).
+# Dev-side SAM-174 (B2-8) growth on top of the 10571119 base, measured as
+# union 10578555 at 78 files (no header removed): bridge_def.hpp grows by
+# the 10 trailing [Group:Memory] verbs, abi_autogen.hpp by version/pin
 # history, plus 2 new headers entering the closure via bridge_def.hpp
 # (dota/mem_abi.hpp + fn/mem_class_id.hpp), plus dev-side
 # pool_stats/JobsPoolStats verbs.
@@ -90,7 +101,32 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # fn/enum_info.hpp stays outside the lion closure). On the 10581442 dev
 # line the union re-measures 10584644 at 78 files (+3202 over 10581442,
 # i.e. 10584356 + 288 B SAM-173 kNoField sentinel in field_traits.hpp).
-CLOSURE_BYTES_PIN = 10584644
+# Merge SAM-175 + SAM-174 (attempt 2): union of both sides, re-pinned to
+# fact 10581349 -> 10583884 (+2535 B at 78 files: SAM-175 DOTA_VERB caps
+# annotations on the shared bridge_def rows + 0x001E0004 bump comment +
+# coff_caps kCapBenign alias; SAM-174 headers already in the closure).
+# Semantic fix on the merged tree: the SAM-175 Hook_Subscribe `//` note sat
+# inside DOTA_SDK_API_TABLE and cut the macro (a `//` line carries no `\`),
+# hiding Traits..Unsafe + appendix from check_abi_groups (23 missing
+# sections) and truncating the compiled table; reworded as a `\`-continued
+# `/* */` note with identical meaning -> 10583924 (+40 B, still 78 files).
+# Dev side (this merge): merged tree re-measured 10581349 at 78 files —
+# origin/dev tip (SAM-169 IR schema) adds 0 bytes here (same-size IR-hash
+# header lines, tools/ outside the closure); then 10581349 -> 10581442
+# (+93, still 78 files): SAM-173 [plan v3 B1-6] typed columns add the
+# kNoField sentinel to field_traits.hpp (in the lion closure via the
+# generated schema headers; the only closure-member delta vs origin/dev,
+# +288 B). The new columns.hpp / column_ids.hpp / snapshot.hpp deltas
+# stay outside this closure (file count unchanged).
+# Merge SAM-175 (10583924) + dev SAM-173: 10583924 -> 10584212 (+288 B,
+# still 78 files), re-pinned to fact via this tool's output on the merged
+# tree.
+# Merge SAM-177 + SAM-175/dev (this merge): union of both sides' deltas
+# above re-measures 10587414 at 78 files via this tool's output
+# (10584644 HEAD line + 2770 dev SAM-175 caps carried over; 78 files:
+# manifest.hpp and enum_info.hpp stay outside this closure); re-pinned
+# to fact.
+CLOSURE_BYTES_PIN = 10587414
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

@@ -830,12 +830,13 @@ void PanelSeedHud() {
 // ==================== EventBus ====================
 
 uint64_t EventBus::Subscribe(dota::TopicId topic, dota::EventCallback cb,
-                             void *ctx, int32_t priority) {
+                             void *ctx, int32_t priority,
+                             bool intercept_entitled) {
   if (!cb)
     return 0;
   std::lock_guard<std::mutex> lock(mtx_);
   uint64_t id = next_id_++;
-  subs_.push_back({id, topic, cb, ctx, priority});
+  subs_.push_back({id, topic, cb, ctx, priority, intercept_entitled});
   std::stable_sort(subs_.begin(), subs_.end(),
                    [](const EventSubscription &a, const EventSubscription &b) {
                      return a.priority > b.priority;
@@ -965,7 +966,12 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
         }
       }
     }
+    // SAM-175: an unentitled subscriber's Consume on a lifecycle topic is not
+    // middleware, it is tick starvation — degrade to Continue. Entitled
+    // subscribers and non-lifecycle topics keep Consume semantics.
     if (flow == dota::Enum::Flow::Consume) {
+      if (!s.intercept_entitled && dota::Topic::IsLifecycleTopic(topic))
+        continue;
       return dota::Enum::Flow::Consume;
     }
   }
