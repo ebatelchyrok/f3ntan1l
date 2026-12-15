@@ -20140,19 +20140,24 @@ bool RunSuite117Sam117(const HostBindings &host,
 // Make/MakeChecked, маски своего enum, размер как у голого значения.
 bool RunSuiteSam166() {
   std::printf("[Suite Sam166] fn:: Quantity/Opaque/Refined/Flags...\\n");
-  using namespace fn::literals;
+  // NOTE: файл уже видит dota::literals через file-scope using, поэтому
+  // `using namespace fn::literals` делал суффиксы _u/_s/_ms/_deg/_pct/_hp/_gold
+  // неоднозначными (MSVC C2668). Те же fn-операторы вызываются
+  // квалифицированно — смысл теста не меняется.
 
   // Quantity: арифметика и сравнение внутри одной размерности.
   {
-    fn::Distance d = 600_u;
+    fn::Distance d = fn::literals::operator""_u(600ULL);
     CHECK(d.Raw() == 600.0f);
-    CHECK((d + 100_u).Raw() == 700.0f);
-    CHECK((d - 600_u) == fn::Distance{0.0f});
+    CHECK((d + fn::literals::operator""_u(100ULL)).Raw() == 700.0f);
+    CHECK((d - fn::literals::operator""_u(600ULL)) == fn::Distance{0.0f});
     CHECK((d * 2.0f).Raw() == 1200.0f);
     CHECK((d / 2.0f).Raw() == 300.0f);
-    d += 50_u;
-    CHECK(d == 650_u);
-    CHECK(650_u > 600_u && 600_u <= 600_u && 600_u != 650_u);
+    d += fn::literals::operator""_u(50ULL);
+    CHECK(d == fn::literals::operator""_u(650ULL));
+    CHECK(fn::literals::operator""_u(650ULL) > fn::literals::operator""_u(600ULL) &&
+          fn::literals::operator""_u(600ULL) <= fn::literals::operator""_u(600ULL) &&
+          fn::literals::operator""_u(600ULL) != fn::literals::operator""_u(650ULL));
     static_assert(sizeof(fn::Distance) == sizeof(float));
     static_assert(std::is_trivially_copyable_v<fn::Distance>);
   }
@@ -20160,23 +20165,23 @@ bool RunSuiteSam166() {
   // Скорость * время = расстояние; расстояние / скорость = время.
   {
     const fn::Speed s{300.0f};
-    const fn::Duration t = 2_s;
-    CHECK((s * t) == 600_u);
-    CHECK((t * s) == 600_u);
-    CHECK((600_u / s) == 2_s);
+    const fn::Duration t = fn::literals::operator""_s(2ULL);
+    CHECK((s * t) == fn::literals::operator""_u(600ULL));
+    CHECK((t * s) == fn::literals::operator""_u(600ULL));
+    CHECK((fn::literals::operator""_u(600ULL) / s) == fn::literals::operator""_s(2ULL));
   }
 
   // Литералы и их округление.
   {
-    CHECK_NEAR((150_ms).Raw(), 0.15f, 1e-6f);
-    CHECK_NEAR((3_ticks).Raw(), 0.1f, 1e-6f);
-    CHECK((90_deg).Raw() == 90.0f);
-    CHECK((25_pct).Raw() == 25.0f);
-    CHECK((300_hp).Raw() == 300);
-    CHECK((120_mana).Raw() == 120.0f);
-    CHECK((500_gold).Raw() == 500);
+    CHECK_NEAR((fn::literals::operator""_ms(150ULL)).Raw(), 0.15f, 1e-6f);
+    CHECK_NEAR((fn::literals::operator""_ticks(3ULL)).Raw(), 0.1f, 1e-6f);
+    CHECK((fn::literals::operator""_deg(90ULL)).Raw() == 90.0f);
+    CHECK((fn::literals::operator""_pct(25ULL)).Raw() == 25.0f);
+    CHECK((fn::literals::operator""_hp(300ULL)).Raw() == 300);
+    CHECK((fn::literals::operator""_mana(120ULL)).Raw() == 120.0f);
+    CHECK((fn::literals::operator""_gold(500ULL)).Raw() == 500);
     CHECK_NEAR(fn::TicksToDuration(30).Raw(), 1.0f, 1e-6f);
-    CHECK_NEAR((2_s + 500_ms).Raw(), 1.5f, 1e-6f);
+    CHECK_NEAR((fn::literals::operator""_s(2ULL) + fn::literals::operator""_ms(500ULL)).Raw(), 2.5f, 1e-6f);
   }
 
   // Opaque: разные теги несовместимы, размер как у голого значения.
