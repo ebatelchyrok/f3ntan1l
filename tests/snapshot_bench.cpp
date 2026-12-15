@@ -509,6 +509,22 @@ int main(int argc, char **argv) {
   }
   const Stats st_rebuild = Summarize(rebuild_us);
 
+  // SAM-162: время публикации кольца — Tick без Snapshot/грида (внутри тика
+  // staging rebuild + Publish). Цифры — в секции ring JSON ниже, вход шлюза
+  // производительности В0-8 (сравнение до/после на этом же сценарии).
+  std::vector<double> publish_us;
+  publish_us.reserve(static_cast<size_t>(kReps));
+  for (int r = 0; r < kWarmup + kReps; ++r) {
+    const auto t0 = Clock::now();
+    h.tick(++tick_no, 1.0f / 30.0f);
+    sink += tick_no;
+    const auto t1 = Clock::now();
+    if (r >= kWarmup)
+      publish_us.push_back(
+          std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  const Stats st_publish = Summarize(publish_us);
+
   // --- Тик B: мутация, diff, доля изменившихся ячеек. ---
   // owned_a снята выше, до цикла перестройки; scene.infos цикл не трогал.
   snapshot_match::MutateFullMatchInfos(scene.infos.data(), scene.infos.size(),
@@ -724,6 +740,8 @@ int main(int argc, char **argv) {
               cost.bytes_grid, cost.bytes_total);
   std::printf("[snapshot] rebuild_us median=%.3f p99=%.3f reps=%d\n",
               st_rebuild.median_us, st_rebuild.p99_us, kReps);
+  std::printf("[snapshot] publish_us median=%.3f p99=%.3f reps=%d\n",
+              st_publish.median_us, st_publish.p99_us, kReps);
   std::printf("[snapshot] changed cells=%zu/%zu rows=%zu frac=%.6f\n",
               ch.changed_cells, ch.total_cells, ch.changed_rows,
               ch.changed_fraction());
@@ -800,13 +818,15 @@ int main(int argc, char **argv) {
                "  \"ring\": {\"chunk_bytes\": %zu, \"ring_cap\": %zu, "
                "\"head_bytes\": %llu, \"shared_chunks_tick_b\": %llu, "
                "\"total_chunks\": %llu, \"cow_dirty_bytes_tick_b\": %llu, "
-               "\"pinned_epochs\": %llu},\n",
+               "\"pinned_epochs\": %llu, \"publish_median_us\": %.3f, "
+               "\"publish_p99_us\": %.3f},\n",
                host::kSnapChunkBytes, host::kSnapRingCap,
                (unsigned long long)ring.head_version_bytes,
                (unsigned long long)ring.head_shared_chunks,
                (unsigned long long)ring.head_total_chunks,
                (unsigned long long)ring_cow_dirty,
-               (unsigned long long)ring.pinned_epochs);
+               (unsigned long long)ring.pinned_epochs, st_publish.median_us,
+               st_publish.p99_us);
   std::fprintf(f, "  \"chunks\": [\n");
   for (size_t ci = 0; ci < 3; ++ci) {
     const auto &p = chunk_rows[ci].plan;

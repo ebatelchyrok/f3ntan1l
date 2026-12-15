@@ -13,11 +13,16 @@
 // куска. Цена — таблица из 7 ссылок на версию (56 Б) вместо 24 Б
 // конкатенации; байты COW за кластерный тик B совпадают с отчётом: 2 грязные
 // колонки = 2 куска = 8192 Б, доля общих 5/7.
+// shortcut: колонка больше 16 КБ копируется целиком, а не режется на куски
+// 4–16 КБ, — иначе вид потерял бы непрерывность; нарезать — когда канон
+// превысит 16 КБ на колонку (сейчас максимум 3720 Б).
 //
 // Потоки: публикует только игровой тик (один писатель), читатели закрепляют
-// эпоху через Acquire/Release из любого потока. Все методы сериализуются
-// внутренним мьютексом кольца (порядок: g_Ind.mtx -> мьютекс кольца;
-// методы кольца других локов не берут, цикла нет).
+// эпоху через Acquire/Release из любого потока. Вид и пин берутся только
+// вместе через FillViewAndPin (иначе публикация между ними разводила бы вид
+// и пин по разным версиям); все методы сериализуются внутренним мьютексом
+// кольца (порядок: g_Ind.mtx -> мьютекс кольца; методы кольца других локов
+// не берут, цикла нет).
 //
 // Счётчик ссылок куска — shared_ptr (ручной refs не нужен): кусок жив, пока
 // его держит хоть одна версия в кольце или хоть один закреплённый пин.
@@ -73,7 +78,7 @@ struct SnapVersion {
   size_t rows = 0;
   std::array<std::shared_ptr<SnapChunk>, kSnapColumns> cols{};
   std::array<uint32_t, kSnapColumns> col_tick{};
-  uint32_t pins = 0; // явные Acquire-пины (кольцо — отдельно, через shared_ptr)
+  // Пины живут в SnapshotRing::pins_ (handle -> версия); счётчик здесь не нужен.
 };
 
 // Вход Publish: сырые байты колонок в порядке kSnapColumns.
@@ -127,9 +132,13 @@ class SnapshotRing {
     for (size_t c = 0; c < kSnapColumns; ++c) {
       const uint8_t* src = static_cast<const uint8_t*>(cols[c].data);
       const size_t n = (src == nullptr) ? 0 : cols[c].bytes;
+      if (n == 0) {
+        ver->cols[c] = nullptr; // пустая колонка — нулевой кусок, без фантомных 4 КБ
+        ver->col_tick[c] = (head && !head->cols[c]) ? head->col_tick[c] : tick;
+        continue;
+      }
       const std::shared_ptr<SnapChunk>& hc = head ? head->cols[c] : nullptr;
-      if (hc && hc->bytes == n &&
-          (n == 0 || std::memcmp(hc->data.get(), src, n) == 0)) {
+      if (hc && hc->bytes == n && std::memcmp(hc->data.get(), src, n) == 0) {
         ver->cols[c] = hc; // чистый кусок — делим, не копируем
         ver->col_tick[c] = head->col_tick[c];
       } else {
@@ -152,37 +161,58 @@ class SnapshotRing {
     return ver->id;
   }
 
-  // Указатели head-версии для SoAEntityView. Пустое кольцо — нули
-  // (как старый вид при count == 0).
-  void FillView(dota::SoAEntityView& out) const {
+  // Вид head-версии + пин именно этой версии за вызывающим потоком, атомарно
+  // под одним локом. Убирает гонку «вид раньше, пин позже»: следующий Acquire
+  // того же потока с тем же тиком забирает этот пин (см. Acquire). Незабранный
+  // пин (SnapshotNow/SoA без Acquire) держит версию до следующего среза этого
+  // потока; сброс чистит все. Возвращает handle пина (0 — кольцо пусто).
+  uint64_t FillViewAndPin(dota::SoAEntityView& out, uint32_t* tick_out) {
     std::lock_guard<std::mutex> lock(mtx_);
     out = dota::SoAEntityView{};
+    if (tick_out)
+      *tick_out = 0;
     if (ring_.empty())
-      return;
+      return 0;
     const std::shared_ptr<SnapVersion>& head = ring_.back();
-    out.count = head->rows;
-    if (head->rows == 0)
-      return;
-    const uint8_t* p[kSnapColumns] = {};
-    for (size_t c = 0; c < kSnapColumns; ++c)
-      p[c] = head->cols[c] ? head->cols[c]->data.get() : nullptr;
-    // Порядок колонок фиксирован (см. kSnapColumns выше).
-    out.handles = reinterpret_cast<const dota::Handle*>(p[0]);
-    out.positions = reinterpret_cast<const dota::Vec3*>(p[1]);
-    out.healths = reinterpret_cast<const float*>(p[2]);
-    out.max_healths = reinterpret_cast<const float*>(p[3]);
-    out.manas = reinterpret_cast<const float*>(p[4]);
-    out.teams = p[5];
-    out.flags = reinterpret_cast<const uint32_t*>(p[6]);
+    FillViewLocked(out, head);
+    // Защищён только последний срез потока: предыдущий незабранный пин снять.
+    const std::thread::id self = std::this_thread::get_id();
+    auto pit = pending_pins_.find(self);
+    if (pit != pending_pins_.end()) {
+      pins_.erase(pit->second);
+      pending_pins_.erase(pit);
+    }
+    const uint64_t id = ++next_pin_;
+    pins_[id] = head;
+    pending_pins_[self] = id;
+    if (tick_out)
+      *tick_out = head->tick;
+    return id;
   }
 
   // Закрепить эпоху по тику: 0 — head; нет такой — head + счётчик промахов
-  // (читатель получает новую согласованную версию, никогда разорванную).
-  // Пустое кольцо — 0. Каждый вызов — новый handle (пины считаются).
+  // (читатель получает новую согласованную версию, никогда разорванную;
+  // контракт держит Suite 57 §7). Пустое кольцо — 0.
+  // Сначала — хэндовер вида: FillViewAndPin уже закрепил версию, чей вид
+  // лежит у этого потока; точное совпадение тика забирает тот же handle,
+  // а не второй пин. Несовпадение — обычный пин ниже, вид всё равно защищён.
   uint64_t Acquire(uint32_t tick) {
     std::lock_guard<std::mutex> lock(mtx_);
     if (ring_.empty())
       return 0;
+    auto pit = pending_pins_.find(std::this_thread::get_id());
+    if (pit != pending_pins_.end()) {
+      auto pin_it = pins_.find(pit->second);
+      // Точный тик — та же версия, что лежит в виде потока; 0 — только пока
+      // она ещё head (иначе честно пиним новый head ниже, вид хранит свой пин).
+      if (pin_it != pins_.end() && pin_it->second &&
+          (pin_it->second->tick == tick ||
+           (tick == 0 && pin_it->second == ring_.back()))) {
+        const uint64_t id = pit->second;
+        pending_pins_.erase(pit); // пин переходит вызывающему
+        return id;
+      }
+    }
     std::shared_ptr<SnapVersion> ver = ring_.back();
     if (tick != 0) {
       std::shared_ptr<SnapVersion> found;
@@ -200,7 +230,6 @@ class SnapshotRing {
     }
     const uint64_t id = ++next_pin_;
     pins_[id] = ver;
-    ++ver->pins;
     return id;
   }
 
@@ -212,8 +241,6 @@ class SnapshotRing {
     auto it = pins_.find(handle);
     if (it == pins_.end())
       return;
-    if (it->second && it->second->pins > 0)
-      --it->second->pins;
     pins_.erase(it); // последний shared_ptr тут же освобождает версию/чанки
   }
 
@@ -286,7 +313,11 @@ class SnapshotRing {
     for (const auto& kv : pins_) {
       if (!kv.second)
         continue;
-      const uint64_t age = last_tick_ - kv.second->tick; // wraparound-safe
+      // Знаковый дельта: переживает оборот 2^32 при шаге < 2^31 тиков;
+      // откат тика без Reset даёт 0, а не ложный огромный возраст.
+      const int64_t raw =
+          static_cast<int64_t>(last_tick_) - static_cast<int64_t>(kv.second->tick);
+      const uint64_t age = raw < 0 ? 0 : static_cast<uint64_t>(raw);
       if (age > oldest)
         oldest = age;
       if (age > kSnapEternalPinTicks)
@@ -299,14 +330,15 @@ class SnapshotRing {
 
   // Полный сброс (MockReset / рестарт пула). Пины снимаются, версии и чанки
   // освобождаются, счётчики обнуляются — детерминированная база для тестов.
+  // next_pin_/next_version_ монотонны сквозь сброс: старый handle после сброса
+  // не совпадёт с новым пином, устаревший Release — безопасный no-op.
   void Reset() {
     std::lock_guard<std::mutex> lock(mtx_);
     ring_.clear();
     pins_.clear();
+    pending_pins_.clear();
     last_tick_ = 0;
     published_ = 0;
-    next_version_ = 0;
-    next_pin_ = 0;
     acquire_miss_ = 0;
   }
 
@@ -360,29 +392,31 @@ class SnapshotRing {
     SnapshotRingStressStats out{};
     out.writer_ticks = writer_ticks;
     SnapshotRing ring;
+    const uint32_t base = 1000;
     const size_t rows = 37;
     std::vector<uint8_t> b[kSnapColumns];
     for (size_t c = 0; c < kSnapColumns; ++c)
       b[c].assign(kStressColBytes[c], 0);
-    // Тик 0 — базовая версия: все колонки «грязные», дальше только диффы.
+    // Базовая версия тика base: все колонки «грязные», дальше только диффы.
+    // Паттерн сеется тем же тиком, что публикуется: иначе col_tick=base не
+    // совпадёт с байтами и VerifyVersion насчитает разрывы на shared-колонках.
     {
       uint8_t* outs[kSnapColumns];
       for (size_t c = 0; c < kSnapColumns; ++c)
         outs[c] = b[c].data();
-      FillPatternPartial(0, rows, outs, 0, 1);
-      FillPatternPartial(0, rows, outs, 2, 3);
-      FillPatternPartial(0, rows, outs, 4, 5);
-      FillPatternPartial(0, rows, outs, 6, 6);
+      FillPatternPartial(base, rows, outs, 0, 1);
+      FillPatternPartial(base, rows, outs, 2, 3);
+      FillPatternPartial(base, rows, outs, 4, 5);
+      FillPatternPartial(base, rows, outs, 6, 6);
       SnapColumnBytes cols[kSnapColumns];
       for (size_t c = 0; c < kSnapColumns; ++c) {
         cols[c].data = b[c].data();
         cols[c].bytes = rows * kStressColElem[c];
       }
-      ring.Publish(1000, rows, cols);
+      ring.Publish(base, rows, cols);
     }
     auto w = std::make_unique<fn::Pcg32>(seed ^ 0x9E3779B97F4A7C15ULL);
     uint32_t (fn::Pcg32::*next)() = &fn::Pcg32::NextU32;
-    const uint32_t base = 1000;
     std::atomic<uint32_t> latest{base};
     std::atomic<uint64_t> tears{0};
     std::atomic<uint64_t> reads{0};
@@ -446,6 +480,28 @@ class SnapshotRing {
   }
 
  private:
+  // Заполнение вида из версии; вызывающий держит mtx_.
+  static void FillViewLocked(dota::SoAEntityView& out,
+                             const std::shared_ptr<SnapVersion>& ver) {
+    out = dota::SoAEntityView{};
+    if (!ver)
+      return;
+    out.count = ver->rows;
+    if (ver->rows == 0)
+      return;
+    const uint8_t* p[kSnapColumns] = {};
+    for (size_t c = 0; c < kSnapColumns; ++c)
+      p[c] = ver->cols[c] ? ver->cols[c]->data.get() : nullptr;
+    // Порядок колонок фиксирован (см. kSnapColumns выше).
+    out.handles = reinterpret_cast<const dota::Handle*>(p[0]);
+    out.positions = reinterpret_cast<const dota::Vec3*>(p[1]);
+    out.healths = reinterpret_cast<const float*>(p[2]);
+    out.max_healths = reinterpret_cast<const float*>(p[3]);
+    out.manas = reinterpret_cast<const float*>(p[4]);
+    out.teams = p[5];
+    out.flags = reinterpret_cast<const uint32_t*>(p[6]);
+  }
+
   // Синтетика стресса: строки и байт/элемент на колонку (все < 4 КБ).
   static constexpr size_t kStressColElem[kSnapColumns] = {8, 12, 4, 4,
                                                           4, 1,  4};
@@ -455,6 +511,11 @@ class SnapshotRing {
   mutable std::mutex mtx_;
   std::deque<std::shared_ptr<SnapVersion>> ring_;
   std::unordered_map<uint64_t, std::shared_ptr<SnapVersion>> pins_;
+  // Незабранные пины FillViewAndPin: поток -> handle в pins_. Защищён только
+  // последний срез потока; id потоков мёртвых воркеров затираются при
+  // переиспользовании id новым потоком, число записей ограничено числом живых
+  // потоков (пул хоста долгоживущий).
+  std::unordered_map<std::thread::id, uint64_t> pending_pins_;
   uint32_t last_tick_ = 0;
   uint64_t published_ = 0;
   uint64_t next_version_ = 0;
