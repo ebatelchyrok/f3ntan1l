@@ -18,6 +18,16 @@ namespace fn::par {
 inline constexpr size_t kDefaultMinBatch = 16;
 inline constexpr size_t kMaxBatches      = 64;
 
+// Именованная подсказка пола разреза (§R-01 «.Grain(n) для редких случаев»):
+// Grain{n} везде взаимозаменяем с min_batch (неявная конверсия, новых
+// перегрузок нет); Grain{0} — авто-эвристика хоста (старт крупными чанками
+// по числу воркеров, дальше деление пополам при краже).
+struct Grain {
+    size_t value = kDefaultMinBatch;
+    constexpr Grain(size_t v = kDefaultMinBatch) noexcept : value(v) {}
+    constexpr operator size_t() const noexcept { return value; }
+};
+
 namespace detail {
 
 template <typename T>
@@ -189,15 +199,52 @@ constexpr size_t ComputeBatches(size_t count, size_t min_batch) noexcept {
     return raw < kMaxBatches ? (raw > 0 ? raw : 1) : kMaxBatches;
 }
 
+// Поэлементный thunk для Jobs_ParallelForEx: хост сам режет [0, count)
+// пополам при краже (см. HostJobSystem::RunRange), хвост выполняется целиком
+// в одном узле, пол разреза — grain (подсказка min_batch плагина, §R-01).
+template <typename BodyFn>
+struct ForEachElemCtx {
+    BodyFn& body;
+
+    static void Run(void* raw_ctx, uint32_t idx) noexcept {
+        (*static_cast<ForEachElemCtx*>(raw_ctx)).body(static_cast<size_t>(idx));
+    }
+};
+
 } // namespace detail
 
 template <typename BodyFn>
 requires std::invocable<BodyFn&, size_t>
 inline void ForIndex(size_t count, size_t min_batch, BodyFn&& body) noexcept {
     if (count == 0) return;
-    const size_t eff_min = min_batch > 0 ? min_batch : 1;
-    if (count <= eff_min || count <= 1 ||
-        !::dota::detail::g_Api || !::dota::detail::g_Api->Jobs_ParallelFor) {
+    // Grain{0} — авто: инлайн-порог минимальный, пол разреза выбирает хост.
+    const bool auto_grain = (min_batch == 0);
+    const size_t eff_min = auto_grain ? 1 : min_batch;
+    if (count <= eff_min || count <= 1 || !::dota::detail::g_Api) {
+        for (size_t i = 0; i < count; ++i) {
+            body(i);
+        }
+        return;
+    }
+
+    // Адаптивный путь (SAM-158, §R-01): весь диапазон уходит хосту через
+    // ParallelForEx — деление пополам при краже, хвост целиком, пол — grain
+    // (min_batch; Grain{n} — та же подсказка в именованной форме, Grain{0} —
+    // авто-эвристика хоста).
+    // Диапазон шире верба (uint32_t) — через статическую нарезку ниже.
+    if (::dota::detail::g_Api->Jobs_ParallelForEx &&
+        count <= static_cast<size_t>(0xFFFFFFFFu)) {
+        using CtxT = detail::ForEachElemCtx<std::remove_reference_t<BodyFn>>;
+        CtxT ctx{body};
+        const uint32_t grain = auto_grain ? 0u
+            : eff_min > static_cast<size_t>(0xFFFFFFFFu)
+            ? 0xFFFFFFFFu
+            : static_cast<uint32_t>(eff_min);
+        ::dota::detail::g_Api->Jobs_ParallelForEx(static_cast<uint32_t>(count),
+                                                  &CtxT::Run, &ctx, grain);
+        return;
+    }
+    if (!::dota::detail::g_Api->Jobs_ParallelFor) {
         for (size_t i = 0; i < count; ++i) {
             body(i);
         }
