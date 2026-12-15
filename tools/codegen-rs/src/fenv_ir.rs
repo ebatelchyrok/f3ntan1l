@@ -461,9 +461,9 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
     // up front because the class loop consumes `by_class` via `remove`.
     let mut field_set: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
     for f in &ir.fields {
-        let key = (&f.module, &f.class_name);
+        let key = (f.module.as_str(), f.class_name.as_str());
         by_class.entry(key).or_default().push(f);
-        field_set.insert((&f.module, &f.class_name, &f.name));
+        field_set.insert((f.module.as_str(), f.class_name.as_str(), f.name.as_str()));
         if let Some(&prev) = last_offset.get(&key) {
             if f.offset < prev && monotonic_reported.insert(key) {
                 diag(
@@ -489,7 +489,7 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
         .map(|c| ((c.module.as_str(), c.name.as_str()), c.size))
         .collect();
     for c in &ir.classes {
-        if !seen.insert((&c.module, &c.name)) {
+        if !seen.insert((c.module.as_str(), c.name.as_str())) {
             diag(
                 &mut out,
                 Severity::Error,
@@ -642,7 +642,7 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
     // live `--strict` run red. Only the names are checked.
     let mut seen_enums: BTreeSet<(&str, &str)> = BTreeSet::new();
     for e in &ir.enums {
-        if !seen_enums.insert((&e.module, &e.name)) {
+        if !seen_enums.insert((e.module.as_str(), e.name.as_str())) {
             diag(
                 &mut out,
                 Severity::Error,
@@ -796,14 +796,14 @@ pub fn render(banner: &str, ir: &FenvIr) -> Rendered {
     for n in &ir.netprops {
         if !n.change_callback.is_empty() {
             callbacks
-                .entry((&n.table, &n.name))
-                .or_insert((&n.change_callback, n.change_tag));
+                .entry((n.table.as_str(), n.name.as_str()))
+                .or_insert((n.change_callback.as_str(), n.change_tag));
         }
     }
     let mut fields_by: HashMap<(&str, &str), Vec<&Field>> = HashMap::new();
     for f in &ir.fields {
         fields_by
-            .entry((&f.module, &f.class_name))
+            .entry((f.module.as_str(), f.class_name.as_str()))
             .or_default()
             .push(f);
     }
@@ -1240,8 +1240,7 @@ mod tests {
         assert!(verify_layout(&fwd).is_empty());
         assert!(verify_layout(&rev)
             .iter()
-            .any(|d| d.severity == Severity::Error
-                && d.text.contains("breaks monotonic order")));
+            .any(|d| d.severity == Severity::Error && d.text.contains("breaks monotonic order")));
         let a = render("// b", &fwd);
         let b = render("// b", &rev);
         assert_eq!(a.files, b.files);
