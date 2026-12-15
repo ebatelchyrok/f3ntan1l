@@ -51,11 +51,14 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (SAM-170 round 1; measured 2026-12-15; SAM-171 fix 3 re-pin to fact
-# 10564134: clean origin/dev already measures 10564134, SAM-171 adds no files
-# to the lion closure — stale pin, base drift). One-hero quoted-include
-# closure in bytes, keyed by resolved path (per-edge resolution). Re-pin
-# from this tool's output when red, with the task/PR that justified it.
+# R3 pin (SAM-168 CI fix 2 + SAM-170 round 1, confirmed SAM-171 fix 3;
+# measured 2026-12-15): one-hero quoted-include closure in bytes, keyed by
+# resolved path (per-edge resolution). Re-pin from this tool's output when
+# red, with the task/PR that justified it.
+# 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
+# drift already present on origin/dev (SAM-166 fn:: growth, SAM-170 layout):
+# SAM-168 touches no sdk/include or third_party files, and SAM-171 adds no
+# files to the lion closure — clean origin/dev already measures 10564134.
 CLOSURE_BYTES_PIN = 10564134
 
 # R2: frozen families without per-wrapper asserts. Value = migration that

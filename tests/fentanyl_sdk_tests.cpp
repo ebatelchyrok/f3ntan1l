@@ -17804,7 +17804,9 @@ bool RunSuite147Counters(const HostBindings &host,
   // Пробуждение спящего пула: WakeSingle шлётся лишь когда нет ищущего
   // (ищущий подбирает узел в спине без цикла Park/Wake), поэтому одиночная
   // задача может не двинуть wakes — будим опросом до роста счётчика, как выше
-  // ждём перепарковки для parks.
+  // ждём перепарковки для parks. Задачу также может забрать ещё не
+  // запарковавшийся спин-воркер без выхода из ParkWorker (без RecordWake) —
+  // на CI гонялось. Повторяем bounded-цикл с паузой под парковку спина.
   host::PoolTraceCountersSnapshot s2{};
   for (int i = 0; i < 100; ++i) {
     dota::JobsTaskDesc d{};
@@ -17817,7 +17819,7 @@ bool RunSuite147Counters(const HostBindings &host,
     host.PoolTraceCountersForTest(&s2);
     if (s2.wakes > s1.wakes)
       break;
-    Sleep(20);
+    Sleep(20); // дать спиннерам запарковаться перед следующей попыткой
   }
   host.PoolTraceCountersForTest(&s2);
   CHECK(s2.wakes > s1.wakes);

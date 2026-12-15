@@ -53,6 +53,8 @@ struct WalkClass {
   std::string module;
   std::string name;
   std::int32_t size = 0;
+  // Engine `m_nAlign` (SchemaClassInfoData_t +0x28); 0 when unreadable.
+  std::int32_t align = 0;
   // The verified ABI has exactly one class-info layout (§4.4); the label is
   // kept because IR v1 serialises it and is always `Current` for live rows.
   ClassLayout layout = ClassLayout::Unknown;

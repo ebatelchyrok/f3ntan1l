@@ -15,7 +15,7 @@ SAM-165. Реализация §D-01 из `plan_v3.md`. Askama-миграция 
 |---|---|---|---|---|
 | 1 | `offline-dump` | Каталог бинарей (`FENTANYL_DOTA2_BIN_DIR`, алиас `FENTANYL_BIN_DIR`) + пин `source2-dump/EXPECTED_REVISION` | `01-offline-dump/fenv-ir.json` | `source2-dump/fenv-schema` `scan --bin-dir <dir> --out` (сборка только MSVC) [owner-check] |
 | 2 | `online-dump` | Живой процесс (Menu/Demo) + пин | `02-online-dump/fenv-ir.json` | `source2-dump/fenv-schema` `dump --out` [owner-check] |
-| 3 | `reconcile` | IR-A + IR-B | `03-ir/fenv-ir.json`, `reconcile.json` | `fenv-schema` двухпроходная сверка `schema_hash` (D-01); отсутствие или расхождение хэша = ошибка дампера, прогон останавливается |
+| 3 | `reconcile` | IR-A + IR-B | `03-ir/fenv-ir.json`, `reconcile.json` | Сверка достижимого (D-01): онлайн-дамп обязан нести `schema_hash` (иначе он пуст = ошибка), офлайн-хэш сравнивается только когда есть (пробник схемных строк не несёт по построению), `build_id` обязаны нести и совпадать обе стороны; канонический `03-ir/fenv-ir.json` — онлайн-документ |
 | 4 | `kv-load` | Каталог игры с `pak01_dir.vpk` (`FENTANYL_VPK_DIR`) | `04-kv/kv-model.json` (`{build, vpk_manifest, files, missing}`) | `codegen-rs --emit vpk-kv` по пяти корневым таблицам (`scripts/npc/items.txt`, `npc_abilities.txt`, `npc_heroes.txt`, `npc_ability_ids.txt`, `npc_units.txt`); per-hero файлы `scripts/npc/heroes/` живые эмиттеры читают из VPK напрямую |
 | 5 | `normalize` | `cue vet` + экспорт `gameIR`, привязка к IR/KV | `05-normalized/model.json` (`{gameIR, provenance: {ir, kv, cue, build}}`) | `tools/codegen-cue` (`game_ir.cue`); `ir`/`kv` — sha256 слепков или `"absent"` без оракулов (hermetic-прогон) |
 | 6 | `enrich` | Нормализованная модель + пины видов | `06-enriched/enriched.json` (`{tables, kind_tables, special_keys, provenance}`) | `cue export specialKindTables`, `canonicalSpecialKeys` — те же входы, что потребляет `codegen-rs` (`kinds.rs`/`report.rs`) |
@@ -39,9 +39,11 @@ exit-код прогона 2 (`INCOMPLETE`), при провале — 1, при
   `meta.build_id`, `meta.schema_hash`, классы/поля/enum/RTTI/netprops).
 - Эталон нормализованной модели — `tools/codegen-cue/game_ir.cue`
   (`gameIR`) и `schema.cue` (`#IR` — гейт перед кодогеном).
-- `reconcile.json`: `{offline_hash, online_hash, verdict}` —
-  `verdict` это `match` (D-01: расхождение или отсутствие хэша = ошибка дампера,
-  Fail останавливает прогон).
+- `reconcile.json`: `{offline_hash, online_hash, offline_build,
+  online_build, verdict}` — `verdict` это `match` (D-01: отсутствие
+  онлайн-хэша, расхождение хэшей при непустом офлайн-хэше или несовпадение
+  `build_id` = ошибка дампера, Fail останавливает прогон; канонический IR —
+  онлайн-документ).
 - `emit.json`: `{files: [{path, sha256}], seeds: {name: sha256}, ir_hash,
   dota_build, skipped_live}` — пути относительно репозитория (при
   переопределённом дереве — относительно него), `seeds` — снепшот сидов
