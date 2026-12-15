@@ -1114,6 +1114,10 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial,
   return h;
 }
 
+void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
+                          uint32_t tick);
+void EraseMockBundleLocked(dota::Handle h);
+
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
   // SAM-174 round 2: per-tick handle->pointer cache. The tick tag is the
   // single freshness gate in both modes (the mock only substitutes the fill
