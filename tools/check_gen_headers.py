@@ -61,7 +61,14 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on origin/dev (SAM-166 fn:: growth, SAM-170 layout; re-pinned as
 # 10564134 by SAM-168, file count unchanged at 76). Merged SAM-171 tree
 # re-measures exactly 10571119 at 76 files: SAM-171 adds nothing here.
-CLOSURE_BYTES_PIN = 10571119
+# 10571119 -> 10577989 (+6870): SAM-163 task priorities/EDF/inheritance
+# (TaskPriority, Lane::Inherit, LaneOf/WithPriority in jobs_abi.hpp and
+# jobs.hpp; +3 Jobs verbs in bridge_def.hpp/api_verbs_gen.hpp/abi_autogen.hpp),
+# file count unchanged at 76 (rule R3: growth justified by plan_v3 R-02/R-03).
+# CI-fix-1: LaneOf moved before TaskDesc (MSVC C3861) + What/Low-level/Cost/
+# Thread doc blocks on TaskDesc builders required by tools/api_docs.py --check
+# (docs-check parses struct members once the namespace-reopen quirk is gone).
+CLOSURE_BYTES_PIN = 10577989
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
