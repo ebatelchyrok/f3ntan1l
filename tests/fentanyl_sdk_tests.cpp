@@ -20589,19 +20589,24 @@ bool RunSuiteSam172() {
   {
     using dota::values::At;
     using dota::values::AtGains;
-    CHECK(At("lion_finger_of_death", "damage", 3) == 800.0f);
-    CHECK(AtGains("lion_finger_of_death", "damage", 3, {.scepter = true}) ==
-          900.0f);
-    CHECK(At("lion_impale", "damage", 2) == 170.0f);
-    CHECK(At("lion_voodoo", "duration", 4) == 3.2f);
-    CHECK(AtGains("lion_voodoo", "AbilityCooldown", 4, {.talent = true}) ==
-          10.0f);
-    CHECK(AtGains("lion_mana_drain", "mana_per_second", 4,
+    using dota::AbilityId;
+    using dota::ItemId;
+    using dota::SpecialKey;
+    CHECK(At(AbilityId::LionFingerOfDeath, SpecialKey::Damage, 3) == 800.0f);
+    CHECK(AtGains(AbilityId::LionFingerOfDeath, SpecialKey::Damage, 3,
+                  {.scepter = true}) == 900.0f);
+    CHECK(At(AbilityId::LionImpale, SpecialKey::Damage, 2) == 170.0f);
+    CHECK(At(AbilityId::LionVoodoo, SpecialKey::Duration, 4) == 3.2f);
+    CHECK(AtGains(AbilityId::LionVoodoo, SpecialKey::AbilityCooldown, 4,
+                  {.talent = true}) == 10.0f);
+    CHECK(AtGains(AbilityId::LionManaDrain, SpecialKey::ManaPerSecond, 4,
                   {.talent = true}) == 165.0f);
-    CHECK(At("item_black_king_bar", "duration", 1) == 9.0f);
-    // Unknown names resolve to zero, never to garbage.
-    CHECK(At("no_such_ability", "damage", 1) == 0.0f);
-    CHECK(At("lion_impale", "no_such_special", 1) == 0.0f);
+    CHECK(At(ItemId::BlackKingBar, SpecialKey::Duration, 1) == 9.0f);
+    // Unknown ids resolve to zero, never to garbage.
+    CHECK(At(static_cast<AbilityId>(0xDEADBEEFu), SpecialKey::Damage, 1) ==
+          0.0f);
+    CHECK(At(AbilityId::LionImpale, static_cast<SpecialKey>(0xDEADBEEFu), 1) ==
+          0.0f);
   }
 
   // Traits: target, damage, immunity, channel, upgrades, dispel of items.
@@ -20635,18 +20640,19 @@ bool RunSuiteSam172() {
   }
 
   // CastableBy-style filters: concepts over A::kId against the same tables.
+  // Uses the generated ability classes directly: local classes cannot carry
+  // the static kId member (MSVC C2246), and the generated wrappers already
+  // expose the compile-time ids the concepts constrain on.
   {
-    struct FakeUnit {
-      static constexpr dota::AbilityId kId = dota::AbilityId::LionVoodoo;
-    };
-    struct FakePointUnit {
-      static constexpr dota::AbilityId kId = dota::AbilityId::LionImpale;
-    };
-    static_assert(dota::traits::UnitTargetAbility<FakeUnit>);
-    static_assert(!dota::traits::PointTargetAbility<FakeUnit>);
-    static_assert(!dota::traits::NoTargetAbility<FakeUnit>);
-    static_assert(dota::traits::UnitTargetAbility<FakePointUnit>);
-    static_assert(dota::traits::PointTargetAbility<FakePointUnit>);
+    static_assert(
+        dota::traits::UnitTargetAbility<abilities::LionVoodoo>);
+    static_assert(
+        !dota::traits::PointTargetAbility<abilities::LionVoodoo>);
+    static_assert(!dota::traits::NoTargetAbility<abilities::LionVoodoo>);
+    static_assert(
+        dota::traits::UnitTargetAbility<abilities::LionImpale>);
+    static_assert(
+        dota::traits::PointTargetAbility<abilities::LionImpale>);
     CHECK(true);
   }
 

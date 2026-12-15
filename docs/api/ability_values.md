@@ -3,10 +3,28 @@
 ## `dota::values::FindRow`
 
 ```cpp
-constexpr const ability_specials::AbilitySpecialRow* FindRow( std::string_view ability, std::string_view key) noexcept {
+constexpr const ability_specials::AbilitySpecialRow* FindRow( uint32_t ability_hash, uint32_t key_hash) noexcept {
 ```
 
-- **What:** What: find the generated specials row for (ability, special) KV names.
+- **What:** What: find the generated specials row for a pre-hashed (ability, key) pair.
+- **Low-level:** Low-level: none (pure over generated constexpr tables).
+- **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
+- **Thread:** Thread: any (no shared state).
+
+```cpp
+constexpr const ability_specials::AbilitySpecialRow* FindRow( AbilityId ability, SpecialKey key) noexcept {
+```
+
+- **What:** What: find the generated specials row for an ability and special key.
+- **Low-level:** Low-level: none (pure over generated constexpr tables).
+- **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
+- **Thread:** Thread: any (no shared state).
+
+```cpp
+constexpr const ability_specials::AbilitySpecialRow* FindRow( ItemId item, SpecialKey key) noexcept {
+```
+
+- **What:** What: find the generated specials row for an item and special key.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
@@ -36,10 +54,19 @@ constexpr float Resolve(const ability_specials::AbilitySpecialRow* row, uint32_t
 ## `dota::values::At`
 
 ```cpp
-constexpr float At(std::string_view ability, std::string_view key, uint32_t level) noexcept {
+constexpr float At(AbilityId ability, SpecialKey key, uint32_t level) noexcept {
 ```
 
-- **What:** What: resolve (ability, special) KV names at a level, no upgrades.
+- **What:** What: resolve an ability special at a level, no upgrades.
+- **Low-level:** Low-level: none (pure over generated constexpr tables).
+- **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
+- **Thread:** Thread: any (no shared state).
+
+```cpp
+constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
+```
+
+- **What:** What: resolve an item special at a level, no upgrades.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
@@ -47,10 +74,19 @@ constexpr float At(std::string_view ability, std::string_view key, uint32_t leve
 ## `dota::values::AtGains`
 
 ```cpp
-constexpr float AtGains(std::string_view ability, std::string_view key, uint32_t level, Gains gains) noexcept {
+constexpr float AtGains(AbilityId ability, SpecialKey key, uint32_t level, Gains gains) noexcept {
 ```
 
-- **What:** What: resolve (ability, special) KV names at a level with upgrade gains.
+- **What:** What: resolve an ability special at a level with upgrade gains.
+- **Low-level:** Low-level: none (pure over generated constexpr tables).
+- **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
+- **Thread:** Thread: any (no shared state).
+
+```cpp
+constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level, Gains gains) noexcept {
+```
+
+- **What:** What: resolve an item special at a level with upgrade gains.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).

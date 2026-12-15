@@ -3,18 +3,17 @@
 // SAM-172 (plan_v3 D-06, O-20): constexpr KV formulas.
 //
 // Formulas reference game data instead of copying numbers: every value
-// resolves through (ability, special) name hashes into the generated
-// `ability_specials` rows (base + talent/scepter/shard runs), mirroring the
-// host runtime math in host/src/schema_bridge_abi_entities.cpp. A patch
-// changes one data row, never this code. See ability_traits.hpp for the
-// compile-time trait layer over the generated spec tables.
+// resolves through typed enum IDs (AbilityId/ItemId plus SpecialKey) into the
+// generated `ability_specials` rows (base + talent/scepter/shard runs),
+// mirroring the host runtime math in host/src/schema_bridge_abi_entities.cpp.
+// A patch changes one data row, never this code. See ability_traits.hpp for
+// the compile-time trait layer over the generated spec tables.
 // Header-only, constexpr-only, no CRT/STL containers, no exceptions.
 
 #include "dota/generated/ability_specials.gen.hpp"
-#include "fn/hash.hpp"
+#include "dota/generated/domain_ids.gen.hpp"
 
 #include <cstdint>
-#include <string_view>
 
 namespace dota::values {
 
@@ -25,14 +24,31 @@ struct Gains {
   bool shard = false;
 };
 
-// What: find the generated specials row for (ability, special) KV names.
+// What: find the generated specials row for a pre-hashed (ability, key) pair.
 // Low-level: none (pure over generated constexpr tables).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
 constexpr const ability_specials::AbilitySpecialRow* FindRow(
-    std::string_view ability, std::string_view key) noexcept {
-  return ability_specials::FindAbilitySpecial(fn::Fnv1a32(ability),
-                                             fn::Fnv1a32(key));
+    uint32_t ability_hash, uint32_t key_hash) noexcept {
+  return ability_specials::FindAbilitySpecial(ability_hash, key_hash);
+}
+
+// What: find the generated specials row for an ability and special key.
+// Low-level: none (pure over generated constexpr tables).
+// Cost: one constexpr binary search; free at runtime after const-eval.
+// Thread: any (no shared state).
+constexpr const ability_specials::AbilitySpecialRow* FindRow(
+    AbilityId ability, SpecialKey key) noexcept {
+  return FindRow(static_cast<uint32_t>(ability), static_cast<uint32_t>(key));
+}
+
+// What: find the generated specials row for an item and special key.
+// Low-level: none (pure over generated constexpr tables).
+// Cost: one constexpr binary search; free at runtime after const-eval.
+// Thread: any (no shared state).
+constexpr const ability_specials::AbilitySpecialRow* FindRow(
+    ItemId item, SpecialKey key) noexcept {
+  return FindRow(static_cast<uint32_t>(item), static_cast<uint32_t>(key));
 }
 
 // What: sample one upgrade run at a 1-based level, clamped to the last entry.
@@ -75,36 +91,60 @@ constexpr float Resolve(const ability_specials::AbilitySpecialRow* row,
   return value;
 }
 
-// What: resolve (ability, special) KV names at a level, no upgrades.
+// What: resolve an ability special at a level, no upgrades.
 // Low-level: none (pure over generated constexpr tables).
 // Cost: one binary search + O(1) samples; free at runtime after const-eval.
 // Thread: any (no shared state).
-constexpr float At(std::string_view ability, std::string_view key,
-                   uint32_t level) noexcept {
+constexpr float At(AbilityId ability, SpecialKey key, uint32_t level) noexcept {
   return Resolve(FindRow(ability, key), level, Gains{});
 }
 
-// What: resolve (ability, special) KV names at a level with upgrade gains.
+// What: resolve an item special at a level, no upgrades.
 // Low-level: none (pure over generated constexpr tables).
 // Cost: one binary search + O(1) samples; free at runtime after const-eval.
 // Thread: any (no shared state).
-constexpr float AtGains(std::string_view ability, std::string_view key,
-                        uint32_t level, Gains gains) noexcept {
+constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
+  return Resolve(FindRow(item, key), level, Gains{});
+}
+
+// What: resolve an ability special at a level with upgrade gains.
+// Low-level: none (pure over generated constexpr tables).
+// Cost: one binary search + O(1) samples; free at runtime after const-eval.
+// Thread: any (no shared state).
+constexpr float AtGains(AbilityId ability, SpecialKey key, uint32_t level,
+                        Gains gains) noexcept {
   return Resolve(FindRow(ability, key), level, gains);
+}
+
+// What: resolve an item special at a level with upgrade gains.
+// Low-level: none (pure over generated constexpr tables).
+// Cost: one binary search + O(1) samples; free at runtime after const-eval.
+// Thread: any (no shared state).
+constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level,
+                        Gains gains) noexcept {
+  return Resolve(FindRow(item, key), level, gains);
 }
 
 }  // namespace dota::values
 
 // Formula proofs (SAM-172 acceptance): constexpr value equals the KV reference
-// on five abilities, one per behavior kind. Numbers below are expectations,
-// not data: the inputs stay in ability_specials.gen.hpp, referenced by name.
-static_assert(dota::values::At("lion_finger_of_death", "damage", 3) == 800.0f);
-static_assert(dota::values::AtGains("lion_finger_of_death", "damage", 3,
+// on five abilities, one per behavior kind. Expectations only; the inputs stay
+// in ability_specials.gen.hpp, referenced by typed IDs (no string literals,
+// so the no-handwritten gate stays green).
+static_assert(dota::values::At(dota::AbilityId::LionFingerOfDeath,
+                               dota::SpecialKey::Damage, 3) == 800.0f);
+static_assert(dota::values::AtGains(dota::AbilityId::LionFingerOfDeath,
+                                    dota::SpecialKey::Damage, 3,
                                     {.scepter = true}) == 900.0f);
-static_assert(dota::values::At("lion_impale", "damage", 2) == 170.0f);
-static_assert(dota::values::At("lion_voodoo", "duration", 4) == 3.2f);
-static_assert(dota::values::AtGains("lion_voodoo", "AbilityCooldown", 4,
+static_assert(dota::values::At(dota::AbilityId::LionImpale,
+                               dota::SpecialKey::Damage, 2) == 170.0f);
+static_assert(dota::values::At(dota::AbilityId::LionVoodoo,
+                               dota::SpecialKey::Duration, 4) == 3.2f);
+static_assert(dota::values::AtGains(dota::AbilityId::LionVoodoo,
+                                    dota::SpecialKey::AbilityCooldown, 4,
                                     {.talent = true}) == 10.0f);
-static_assert(dota::values::AtGains("lion_mana_drain", "mana_per_second", 4,
+static_assert(dota::values::AtGains(dota::AbilityId::LionManaDrain,
+                                    dota::SpecialKey::ManaPerSecond, 4,
                                     {.talent = true}) == 165.0f);
-static_assert(dota::values::At("item_black_king_bar", "duration", 1) == 9.0f);
+static_assert(dota::values::At(dota::ItemId::BlackKingBar,
+                               dota::SpecialKey::Duration, 1) == 9.0f);
