@@ -525,7 +525,8 @@ def stage_outputs(slug: str, work: Path) -> list[Path]:
         "online-dump": [work / "02-online-dump/fenv-ir.json"],
         "reconcile": [work / "03-ir/fenv-ir.json",
                       work / "03-ir/reconcile.json"],
-        "kv-load": [work / "04-kv/kv-model.json"],
+        "kv-load": [work / "04-kv/kv-model.json",
+                    work / "04-kv/resource_names.json"],
         "normalize": [work / "05-normalized/model.json"],
         "enrich": [work / "06-enriched/enriched.json"],
         "api-model": [work / "07-api-model/api.json"],
@@ -706,7 +707,9 @@ def real_run(slug: str, work: Path) -> str:
         # schema hash never exists to compare. The reachable cross-checks
         # are: the online dump really holds a schema, both dumps name the
         # same scanned build, and the hashes agree whenever the offline
-        # side carries one (a future offline schema reader).
+        # side carries one (a future offline schema reader). The canonical
+        # link-3 IR is the ONLINE document: the offline one is schema-empty
+        # by construction, so publishing it would drop every class/field.
         a = read_json(work / "01-offline-dump/fenv-ir.json")
         b = read_json(work / "02-online-dump/fenv-ir.json")
         ha = (a.get("meta") or {}).get("schema_hash") or ""
@@ -723,7 +726,7 @@ def real_run(slug: str, work: Path) -> str:
                        "a dump is broken or stale (D-15)" % (ba, bb))
         if ba != bb:
             raise Fail("IR build mismatch: offline %s != online %s" % (ba, bb))
-        dump_json(work / "03-ir/fenv-ir.json", a)
+        dump_json(work / "03-ir/fenv-ir.json", b)
         dump_json(work / "03-ir/reconcile.json",
                   {"offline_hash": ha, "online_hash": hb,
                    "offline_build": ba, "online_build": bb,
@@ -1454,11 +1457,18 @@ def self_test() -> int:
             (wm_ok / "02-online-dump").mkdir(parents=True)
             dump_json(wm_ok / "01-offline-dump/fenv-ir.json",
                       {"meta": {"build_id": "b1"}, "classes": []})
-            dump_json(wm_ok / "02-online-dump/fenv-ir.json",
-                      {"meta": {"build_id": "b1", "schema_hash": "aa"},
-                       "classes": []})
+            # The online side carries the schema; the offline probe is
+            # schema-empty by construction. The canonical link-3 IR must
+            # be this document, not the empty offline one.
+            online = {"meta": {"build_id": "b1", "schema_hash": "aa"},
+                      "classes": ["C_DOTA_Hero"],
+                      "fields": [{"class": "C_DOTA_Hero",
+                                  "name": "m_iHealth"}]}
+            dump_json(wm_ok / "02-online-dump/fenv-ir.json", online)
             check(run_pipeline(wm_ok, from_="reconcile")[0]["status"] == "ok",
                   "reconcile healthy pair (no offline hash) is ok")
+            check(read_json(wm_ok / "03-ir/fenv-ir.json") == online,
+                  "canonical IR is the online dump (keeps classes/fields)")
             rec = read_json(wm_ok / "03-ir/reconcile.json")
             check(rec["verdict"] == "match"
                   and rec["offline_build"] == "b1"

@@ -146,11 +146,13 @@ pub struct FieldRange {
     pub class_name: String,
     #[serde(default, alias = "field")]
     pub field_name: String,
-    #[serde(default)]
+    // Wire spellings are `"min"`/`"max"`/`"typical"` (`WriteFieldRange`);
+    // the aliases accept both shapes so values never silently default to "".
+    #[serde(default, alias = "min")]
     pub min_value: String,
-    #[serde(default)]
+    #[serde(default, alias = "max")]
     pub max_value: String,
-    #[serde(default)]
+    #[serde(default, alias = "typical")]
     pub typical_value: String,
     #[serde(default)]
     pub samples: u32,
@@ -1206,6 +1208,12 @@ mod tests {
         .unwrap();
         assert_eq!(wire.fields[0].class_name, "A");
         assert_eq!(wire.field_ranges[0].field_name, "x");
+        // Wire `"min"`/`"max"`/`"typical"` keys must land in the values,
+        // not silently default to "" (writer spells them short).
+        assert_eq!(wire.field_ranges[0].min_value, "0");
+        assert_eq!(wire.field_ranges[0].max_value, "9");
+        assert_eq!(wire.field_ranges[0].typical_value, "1");
+        assert_eq!(wire.field_ranges[0].samples, 4);
         assert!(verify_layout(&wire).is_empty());
     }
 
