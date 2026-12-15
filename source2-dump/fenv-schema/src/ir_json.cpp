@@ -691,10 +691,12 @@ void WriteClass(JsonWriter &w, const ClassIR &entry) {
   w.Str(entry.parent);
   w.Key("size");
   w.UInt(entry.size);
-  if (entry.alignment != 0) {
-    w.Key("alignment");
-    w.UInt(entry.alignment);
-  }
+  // Always emitted, even when 0: `alignment` feeds `meta.schema_hash`, so
+  // the hashed bytes must be visible in the JSON for two producers to hash
+  // equal documents equal. (0 = the dump did not carry it: offline probes
+  // and historical live dumps.)
+  w.Key("alignment");
+  w.UInt(entry.alignment);
   if (entry.layout != ClassLayout::Unknown) {
     w.Key("layout");
     w.Str(ToString(entry.layout));

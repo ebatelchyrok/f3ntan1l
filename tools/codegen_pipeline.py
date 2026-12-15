@@ -44,8 +44,8 @@ REPO = Path(__file__).resolve().parents[1]
 STAGE_VERSIONS = {
     "offline-dump": "v2",
     "online-dump": "v2",
-    "reconcile": "v3",
-    "kv-load": "v2",
+    "reconcile": "v4",
+    "kv-load": "v3",
     "normalize": "v2",
     "enrich": "v2",
     "api-model": "v2",
@@ -91,6 +91,110 @@ KV_PATHS = [
     "scripts/npc/npc_ability_ids.txt",
     "scripts/npc/npc_units.txt",
 ]
+
+
+# SAM-168 (plan_v3 §D-02): KV file -> (vpk-kv JSON root, resource kind).
+# `npc_ability_ids.txt` is intentionally absent: its values repeat names the
+# ability/item tables already yield, keyed by number instead of by name.
+RESOURCE_KV_ROOTS = {
+    "npc_abilities.txt": ("DOTAAbilities", "ability"),
+    "items.txt": ("DOTAItems", "item"),
+    "npc_heroes.txt": ("DOTAHeroes", "unit"),
+    "npc_units.txt": ("DOTAUnits", "unit"),
+}
+
+# Ability/item block predicate, mirroring
+# `tools/codegen-rs/src/discover.rs::collect_ability_blocks`: a table that
+# carries behaviour, values, specials or a cost — never the `Version`
+# stamp or the `ability_base` template.
+ABILITY_BLOCK_KEYS = frozenset(
+    ["AbilityBehavior", "AbilityValues", "AbilitySpecial", "ItemCost"])
+
+
+def extract_resource_names(files: dict[str, str]
+                           ) -> tuple[list[dict], dict]:
+    """KV name blocks -> sorted `ResourceNameIR`-shaped rows plus stats.
+
+    `files` maps a VPK path to its `--emit vpk-kv` JSON text (see
+    `tools/codegen-rs/src/kv.rs`). Only shapes stable across patches are
+    read: entity tables by root, `special_bonus_*` talents by convention,
+    nested `Modifiers` tables by exact key. Sounds, particles, facets and
+    game events have no pinned shape in these five files and are not
+    extracted here. Unparseable texts land in `stats["unparsed"]` — never
+    fatal, so observation rows cannot break the schema stages.
+    """
+    rows: dict[tuple[str, str], dict] = {}
+    stats: dict = {"files": 0, "rows": 0, "by_kind": {}, "unparsed": []}
+
+    def add(kind: str, name: str) -> None:
+        if not isinstance(name, str) or not name:
+            return
+        if (kind, name) not in rows:
+            rows[(kind, name)] = {"module": "", "kind": kind, "name": name}
+
+    def walk_modifiers(node) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "Modifiers" and isinstance(value, dict):
+                    for mod in value:
+                        add("modifier", mod)
+                else:
+                    walk_modifiers(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk_modifiers(value)
+
+    def walk_ability_blocks(node, kind: str) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if not isinstance(value, dict):
+                    continue
+                if (key not in ("Version", "ability_base") and
+                        any(k in value for k in ABILITY_BLOCK_KEYS)):
+                    add("talent" if key.startswith("special_bonus_") else kind,
+                        key)
+                else:
+                    walk_ability_blocks(value, kind)
+        elif isinstance(node, list):
+            for value in node:
+                walk_ability_blocks(value, kind)
+
+    for vp, text in files.items():
+        base = vp.rsplit("/", 1)[-1]
+        if base not in RESOURCE_KV_ROOTS:
+            continue
+        root_key, kind = RESOURCE_KV_ROOTS[base]
+        try:
+            doc = json.loads(text)
+        except ValueError:
+            stats["unparsed"].append(vp)
+            continue
+        table = doc.get(root_key) if isinstance(doc, dict) else None
+        if not isinstance(table, dict):
+            stats["unparsed"].append(vp)
+            continue
+        stats["files"] += 1
+        if kind in ("ability", "item"):
+            # Abilities and items recurse: `collect_ability_blocks`
+            # flattens nested blocks the same way.
+            walk_ability_blocks(table, kind)
+        else:
+            # Flat entity tables: verbatim KV identities, minus the
+            # `Version` stamp and `*_base` templates (`npc_dota_hero_base`
+            # is not a real unit, like `ability_base` is not a spell).
+            for name, body in table.items():
+                if (name == "Version" or name.endswith("_base")
+                        or not isinstance(body, dict)):
+                    continue
+                add(kind, name)
+        walk_modifiers(table)
+    ordered = sorted(rows.values(), key=lambda r: (r["kind"], r["name"]))
+    by_kind: dict[str, int] = {}
+    for row in ordered:
+        by_kind[row["kind"]] = by_kind.get(row["kind"], 0) + 1
+    stats["rows"] = len(ordered)
+    stats["by_kind"] = by_kind
+    return ordered, stats
 
 
 class Skip(Exception):
@@ -596,22 +700,28 @@ def real_run(slug: str, work: Path) -> str:
         run_cmd([str(exe), "dump", "--out", str(out)])
         return "ok"
     if slug == "reconcile":
+        # SAM-168 (plan_v3 §D-01, link 3): the offline PE probe never
+        # carries schema rows (its live collections stay empty by
+        # construction, asserted by `fenv-schema self-test`), so an offline
+        # schema hash never exists to compare. The reachable cross-checks
+        # are: the online dump really holds a schema, both dumps name the
+        # same scanned build, and the hashes agree whenever the offline
+        # side carries one (a future offline schema reader).
         a = read_json(work / "01-offline-dump/fenv-ir.json")
         b = read_json(work / "02-online-dump/fenv-ir.json")
         ha = (a.get("meta") or {}).get("schema_hash") or ""
         hb = (b.get("meta") or {}).get("schema_hash") or ""
-        if not ha or not hb:
-            raise Fail("reconcile: schema_hash missing (offline=%r online=%r): "
-                       "a dump is broken (D-01)" % (ha, hb))
-        if ha != hb:
+        if not hb:
+            raise Fail("reconcile: online schema_hash missing: "
+                       "the online dump carries no schema (D-01)")
+        if ha and ha != hb:
             raise Fail("IR mismatch: offline %s != online %s" % (ha, hb))
-        # SAM-168 (plan_v3 §D-01, link 3): the two dumps must also agree on
-        # the scanned build. Either side may legitimately lack a build_id
-        # (live worker modules carry no PE facts), so only a present-but
-        # different pair fails the run.
         ba = (a.get("meta") or {}).get("build_id") or ""
         bb = (b.get("meta") or {}).get("build_id") or ""
-        if ba and bb and ba != bb:
+        if not ba or not bb:
+            raise Fail("reconcile: build_id missing (offline=%r online=%r): "
+                       "a dump is broken or stale (D-15)" % (ba, bb))
+        if ba != bb:
             raise Fail("IR build mismatch: offline %s != online %s" % (ba, bb))
         dump_json(work / "03-ir/fenv-ir.json", a)
         dump_json(work / "03-ir/reconcile.json",
@@ -643,10 +753,18 @@ def real_run(slug: str, work: Path) -> str:
                 missing.append(vp)
             else:
                 files[vp] = dest.read_text(encoding="utf-8", errors="replace")
+        # SAM-168 (plan_v3 §D-02): resource identities the plugins used
+        # to spell as string literals, harvested from the same KV the
+        # engine reads. Hash-exempt observations, like the dumper-side
+        # `resource_names`: they never feed `schema_hash`.
+        res_rows, res_stats = extract_resource_names(files)
+        res_stats["missing"] = sorted(missing)
         dump_json(work / "04-kv/kv-model.json",
                   {"build": banner_dota_build(),
                    "vpk_manifest": dir_manifest(vpk),
                    "files": files, "missing": sorted(missing)})
+        dump_json(work / "04-kv/resource_names.json",
+                  {"rows": res_rows, "stats": res_stats})
         return "ok"
     if slug == "normalize":
         if cue_bin() is None:
@@ -1079,7 +1197,7 @@ EXPECTED_OUTPUTS = {
     "offline-dump": ["01-offline-dump/fenv-ir.json"],
     "online-dump": ["02-online-dump/fenv-ir.json"],
     "reconcile": ["03-ir/fenv-ir.json", "03-ir/reconcile.json"],
-    "kv-load": ["04-kv/kv-model.json"],
+    "kv-load": ["04-kv/kv-model.json", "04-kv/resource_names.json"],
     "normalize": ["05-normalized/model.json"],
     "enrich": ["06-enriched/enriched.json"],
     "api-model": ["07-api-model/api.json"],
@@ -1094,8 +1212,10 @@ REQUIRED_KEYS = {
     "01-offline-dump/fenv-ir.json": ["meta"],
     "02-online-dump/fenv-ir.json": ["meta"],
     "03-ir/fenv-ir.json": ["meta"],
-    "03-ir/reconcile.json": ["offline_hash", "online_hash", "verdict"],
+    "03-ir/reconcile.json": ["offline_hash", "online_hash",
+                             "offline_build", "online_build", "verdict"],
     "04-kv/kv-model.json": ["build", "vpk_manifest", "files"],
+    "04-kv/resource_names.json": ["rows", "stats"],
     "05-normalized/model.json": ["gameIR", "provenance"],
     "06-enriched/enriched.json": ["tables", "kind_tables", "special_keys",
                                   "provenance"],
@@ -1325,14 +1445,43 @@ def self_test() -> int:
                 order_failed = True
             check(order_failed, "--stop-after before --from is a loud error")
 
-            # 6. reconcile holes: missing or mismatched hash is a Fail.
+            # 6. reconcile holes: each broken pair fails the run, and a
+            # healthy pair (online hash present, both builds present and
+            # equal; the offline probe legitimately lacks a schema hash)
+            # writes the verdict with both pairs.
+            wm_ok = t / "wm-ok"
+            (wm_ok / "01-offline-dump").mkdir(parents=True)
+            (wm_ok / "02-online-dump").mkdir(parents=True)
+            dump_json(wm_ok / "01-offline-dump/fenv-ir.json",
+                      {"meta": {"build_id": "b1"}, "classes": []})
+            dump_json(wm_ok / "02-online-dump/fenv-ir.json",
+                      {"meta": {"build_id": "b1", "schema_hash": "aa"},
+                       "classes": []})
+            check(run_pipeline(wm_ok, from_="reconcile")[0]["status"] == "ok",
+                  "reconcile healthy pair (no offline hash) is ok")
+            rec = read_json(wm_ok / "03-ir/reconcile.json")
+            check(rec["verdict"] == "match"
+                  and rec["offline_build"] == "b1"
+                  and rec["online_build"] == "b1"
+                  and rec["online_hash"] == "aa",
+                  "reconcile.json carries both pairs")
             for name, a, b in (
-                    ("missing-hash",
-                     {"meta": {}, "classes": []},
-                     {"meta": {"schema_hash": "aa"}, "classes": []}),
-                    ("mismatch",
+                    ("missing-online-hash",
+                     {"meta": {"build_id": "b1"}, "classes": []},
+                     {"meta": {"build_id": "b1"}, "classes": []}),
+                    ("hash-mismatch",
+                     {"meta": {"build_id": "b1", "schema_hash": "aa"},
+                      "classes": []},
+                     {"meta": {"build_id": "b1", "schema_hash": "bb"},
+                      "classes": []}),
+                    ("build-mismatch",
+                     {"meta": {"build_id": "b1"}, "classes": []},
+                     {"meta": {"build_id": "b2", "schema_hash": "aa"},
+                      "classes": []}),
+                    ("missing-build",
                      {"meta": {"schema_hash": "aa"}, "classes": []},
-                     {"meta": {"schema_hash": "bb"}, "classes": []})):
+                     {"meta": {"build_id": "b1", "schema_hash": "aa"},
+                      "classes": []})):
                 wm = t / ("wm-" + name)
                 (wm / "01-offline-dump").mkdir(parents=True)
                 (wm / "02-online-dump").mkdir(parents=True)
@@ -1344,6 +1493,65 @@ def self_test() -> int:
                 except Fail:
                     failed = True
                 check(failed, "reconcile %s fails the run" % name)
+
+            # 6a. resource names: KV blocks -> rows split by kind, sorted
+            # and deduped; talents and modifiers split out; templates,
+            # stamps and the numeric id table skipped; garbage reported.
+            fixture_files = {
+                "scripts/npc/npc_abilities.txt": json.dumps({
+                    "DOTAAbilities": {
+                        "Version": "1",
+                        "lion_impale": {
+                            "AbilityBehavior": "DOTA_ABILITY_BEHAVIOR_POINT",
+                            "AbilitySpecial": {"01": {"var_type": "x"}},
+                            "Modifiers": {"modifier_lion_impale": {}}},
+                        "special_bonus_unique_lion_8": {
+                            "AbilityBehavior": "DOTA_ABILITY_BEHAVIOR_PASSIVE"},
+                        "ability_base": {"AbilityBehavior": "x"}}}),
+                "scripts/npc/items.txt": json.dumps({
+                    "DOTAItems": {
+                        "Version": "1",
+                        "item_blink": {
+                            "ItemCost": "2250",
+                            "Modifiers": {"modifier_item_blink": {}}}}}),
+                "scripts/npc/npc_heroes.txt": json.dumps({
+                    "DOTAHeroes": {
+                        "Version": "1",
+                        "npc_dota_hero_base": {"Model": "x"},
+                        "npc_dota_hero_lion": {"Model": "lion"}}}),
+                "scripts/npc/npc_units.txt": json.dumps({
+                    "DOTAUnits": {
+                        "Version": "1",
+                        "npc_dota_creep_goodguys_melee": {
+                            "BaseClass": "..."}}}),
+                "scripts/npc/npc_ability_ids.txt": json.dumps(
+                    {"AbilityIDs": {"5000": "lion_impale"}}),
+                "scripts/npc/bogus.txt": "not json",
+            }
+            rows6, stats6 = extract_resource_names(fixture_files)
+            check([(r["kind"], r["name"]) for r in rows6] == [
+                ("ability", "lion_impale"),
+                ("item", "item_blink"),
+                ("modifier", "modifier_item_blink"),
+                ("modifier", "modifier_lion_impale"),
+                ("talent", "special_bonus_unique_lion_8"),
+                ("unit", "npc_dota_creep_goodguys_melee"),
+                ("unit", "npc_dota_hero_lion")],
+                "resource names: blocks split by kind, sorted, deduped")
+            check(stats6["files"] == 4
+                  and stats6["by_kind"] == {"ability": 1, "item": 1,
+                                            "modifier": 2, "talent": 1,
+                                            "unit": 2}
+                  and stats6["unparsed"] == [],
+                  "resource names: four tables read, id/bogus files ignored")
+            check(all(set(r) == {"module", "kind", "name"}
+                      and r["module"] == "" for r in rows6),
+                  "resource names: file rows carry no module")
+            rows6b, stats6b = extract_resource_names(
+                {"scripts/npc/items.txt": "garbage {"})
+            check(rows6b == []
+                  and stats6b["unparsed"] == ["scripts/npc/items.txt"],
+                  "resource names: unparseable file reported, never fatal")
 
             # 7. kv-load without pak01_dir.vpk skips with the reason.
             novpk = t / "novpk"
