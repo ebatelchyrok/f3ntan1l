@@ -2,9 +2,11 @@
 """SAM-170 (plan_v3 B1-7/D-11): generated API-surface diff.
 
 Compares the public surface of sdk/include/dota/generated headers between
-two revisions: classes (name + base) and member accessors (class, name,
-return type, params, deprecated flag). Reports added / removed / changed
-(return type or signature), flagging return-type changes that touch a
+two revisions: classes (qualified name + base) and member accessors plus
+namespace-scope free functions (qualified scope, name, return type,
+params, deprecated flag; overloads share one key and compare as a set).
+Reports added / removed / changed (return type or signature, base-class
+changes separately), flagging return-type changes that touch a
 unit of measurement (Distance/Duration/Damage/...) separately from plain
 type changes.
 
@@ -42,14 +44,27 @@ UNIT_TYPES = {"Distance", "Duration", "Speed", "AngleDeg", "Mana", "Health",
 
 CLASS_RE = re.compile(
     r"^(?:class|struct)\s+(\w+)\s*(?::\s*([A-Za-z_][\w:<>,\s]*?))?\s*[{;]")
+NS_OPEN_RE = re.compile(r"^\s*namespace\s+([A-Za-z_][\w:]*)\s*\{")
 METHOD_RE = re.compile(
     r"^(?:\[\[(?P<depr>[^\]]*)\]\]\s*)?"
     r"(?P<ret>.+?)\s+(?P<name>\w+)\s*\((?P<params>[^;{}]*)\)"
-    r"\s*(?:const\s*)?(?:noexcept\s*)?[{;]")
+    r"\s*(?:const\s*)?(?:noexcept\s*)?(?:=\s*(?:default|delete)\s*)?[{;]")
 SKIP_LEAD = ("using ", "typedef ", "static_assert", "return ", "if ", "if(",
              "for ", "for(", "while ", "switch ", "case ", "catch", "#",
-             "template", "}", "*", "//", "static constexpr")
+             "template", "}", "*", "//", ":",
+             "public:", "private:", "protected:")
+# NOTE: `static constexpr` variables need no SKIP_LEAD entry: without
+# `(...)` they never match METHOD_RE, while `static constexpr View
+# From(...)` factories must parse.
 MAX_WARN = 20
+
+STR_RE = re.compile(r'"(?:\\.|[^"\\])*"')
+
+
+def mask_line(line: str) -> str:
+    """Blank out `"..."` literals so braces/parens inside messages
+    (e.g. ``[[deprecated("f(x)")]]``) do not disturb structure counting."""
+    return STR_RE.sub('""', line)
 
 
 def bare(t: str) -> str:
@@ -59,10 +74,50 @@ def bare(t: str) -> str:
     return t.split("<")[0].split(":")[-1]
 
 
+def logical_lines(text: str) -> list[str]:
+    """Join physical lines while parens are unbalanced, so multi-line
+    signatures form one logical line. A following line starting with `:`
+    (ctor init-list, base clause) continues the declaration too. `//`
+    comments are cut and string literals are blanked on the mask used
+    for balancing; the code part keeps literals (they carry
+    `[[deprecated(...)]]` messages)."""
+    out: list[str] = []
+    buf = ""
+    bdepth = 0
+    physical = text.splitlines()
+    for i, raw in enumerate(physical):
+        code = raw.split("//", 1)[0].rstrip()
+        if not code.strip() and not buf:
+            continue
+        buf = code if not buf else buf + " " + code.strip()
+        bdepth += mask_line(code).count("(") - mask_line(code).count(")")
+        if bdepth > 0:
+            continue
+        nxt = physical[i + 1].strip() if i + 1 < len(physical) else ""
+        if nxt.startswith(":"):
+            # `: raw_(x) {}` / `: public Base {`: declaration continues.
+            continue
+        out.append(buf)
+        buf = ""
+        bdepth = 0
+    if buf:
+        out.append(buf)
+    return out
+
+
 def parse_surface(root: Path) -> tuple[dict[str, str], dict[str, dict], str]:
-    """Return (classes, methods, blob): classes name->base, methods
-    (class, name)->{ret, params, depr, file}. One accessor per line is the
-    generated style; multi-line signatures are out of scope by design."""
+    """Return (classes, methods, depr_blob).
+
+    classes: qualified ``ns::Class`` -> base. methods: qualified
+    ``ns::Class::method`` (or ``ns::func`` for namespace-scope free
+    functions) -> {sigs: [(ret, params, depr)], file, cls, ns}.
+    Overloads share one key; their signature sets are compared as a set.
+
+    Scope is tracked by brace depth (a `}` only closes the construct
+    opened at that depth), so multi-line method bodies cannot truncate
+    the enclosing class, and identical class names in different
+    namespaces/files stay distinct.
+    """
     classes: dict[str, str] = {}
     methods: dict[str, dict] = {}
     depr_blob: list[str] = []
@@ -74,48 +129,71 @@ def parse_surface(root: Path) -> tuple[dict[str, str], dict[str, dict], str]:
             text = f.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        cur: str | None = None
-        for line in text.splitlines():
+        ns_stack: list = []   # [name, body_depth]
+        cls_stack: list = []  # [qualified name, body_depth]
+        depth = 0
+        for line in logical_lines(text):
             s = line.strip()
             if not s:
                 continue
-            if s.startswith("}"):
-                # Class close (`};`), namespace close (`} // namespace`),
-                # or a lone `}`: no accessor below belongs to `cur`.
-                cur = None
-                continue
-            m = CLASS_RE.match(s)
-            if m:
-                cur = m.group(1)
-                base = re.sub(r"\s+", " ", (m.group(2) or "").strip())
-                if cur not in classes:
-                    classes[cur] = base
-                if s.endswith("};"):
-                    # One-liner (`struct Modifier_X : CModifier { ... };`):
-                    # opened and closed on this line.
-                    cur = None
-                continue
-            if cur is None or ("{" not in s and not s.endswith(";")):
-                continue
-            if s.startswith(SKIP_LEAD):
-                continue
-            m = METHOD_RE.match(s)
-            if not m:
-                continue
-            ret = re.sub(r"\s+", " ", m.group("ret").strip())
-            if re.search(r"[()]", ret):
-                continue
-            name = m.group("name")
-            if name in ("if", "for", "while", "switch", "return"):
-                continue
-            params = re.sub(r"\s+", " ", m.group("params").strip())
-            depr = (m.group("depr") or "").strip()
-            if depr:
-                depr_blob.append(depr)
-            key = cur + "::" + name
-            if key not in methods:
-                methods[key] = {"ret": ret, "params": params,
-                                "depr": depr, "file": f.name}
+            masked = mask_line(s.split("//", 1)[0])
+            net = masked.count("{") - masked.count("}")
+            m_ns = NS_OPEN_RE.match(s)
+            if m_ns and net > 0:
+                ns_stack.append([m_ns.group(1), depth + net])
+            else:
+                m = CLASS_RE.match(s)
+                if m and "{" in masked:
+                    ns = "".join(n + "::" for n, _ in ns_stack)
+                    qual = ns + m.group(1)
+                    base = re.sub(r"\s+", " ", (m.group(2) or "").strip())
+                    if qual not in classes:
+                        classes[qual] = base
+                    if net > 0:
+                        # Multi-line body: track scope until its close.
+                        cls_stack.append([qual, depth + net])
+                    # One-liners (`struct M : C { ... };`, net == 0) open
+                    # and close on this line: recorded, no scope pushed.
+                elif not s.startswith(SKIP_LEAD):
+                    scope: str | None = None
+                    cls = ""
+                    if cls_stack and depth == cls_stack[-1][1]:
+                        cls = cls_stack[-1][0]
+                        scope = cls + "::"
+                    elif not cls_stack:
+                        ns = "".join(n + "::" for n, _ in ns_stack)
+                        if (ns_stack and depth == ns_stack[-1][1]
+                                or not ns_stack and depth == 0):
+                            scope = ns
+                    if scope is not None:
+                        mm = METHOD_RE.match(s)
+                        if mm:
+                            ret = re.sub(r"\s+", " ",
+                                         mm.group("ret").strip())
+                            if not re.search(r"[()]", ret):
+                                name = mm.group("name")
+                                if name not in ("if", "for", "while",
+                                                "switch", "return"):
+                                    params = re.sub(
+                                        r"\s+", " ",
+                                        mm.group("params").strip())
+                                    depr = (mm.group("depr")
+                                            or "").strip()
+                                    if depr:
+                                        depr_blob.append(depr)
+                                    key = scope + name
+                                    rec = methods.setdefault(
+                                        key, {"sigs": [], "file": f.name,
+                                              "cls": cls,
+                                              "ns": scope})
+                                    sig = (ret, params, depr)
+                                    if sig not in rec["sigs"]:
+                                        rec["sigs"].append(sig)
+            depth += net
+            while ns_stack and ns_stack[-1][1] > depth:
+                ns_stack.pop()
+            while cls_stack and cls_stack[-1][1] > depth:
+                cls_stack.pop()
     return classes, methods, "\n".join(depr_blob)
 
 
@@ -140,34 +218,62 @@ def to_pascal(key: str) -> str:
                    for p in re.split(r"[^0-9A-Za-z]+", key) if p)
 
 
+def sig_text(sig: tuple) -> str:
+    return "%s(%s)" % (sig[0], sig[1])
+
+
 def diff_surfaces(old_c: dict, old_m: dict, new_c: dict, new_m: dict) -> dict:
     d: dict = {"added_classes": sorted(set(new_c) - set(old_c)),
                "removed_classes": sorted(set(old_c) - set(new_c)),
                "added_methods": sorted(set(new_m) - set(old_m)),
                "removed_methods": sorted(set(old_m) - set(new_m)),
-               "changed": []}
+               "changed": [],
+               "changed_base": []}
+    for n in sorted(set(old_c) & set(new_c)):
+        if old_c[n] != new_c[n]:
+            d["changed_base"].append({"name": n,
+                                     "old": old_c[n], "new": new_c[n]})
     for k in sorted(set(old_m) & set(new_m)):
-        o, n = old_m[k], new_m[k]
-        if o["ret"] == n["ret"] and o["params"] == n["params"]:
+        o = sorted(set(old_m[k]["sigs"]))
+        n = sorted(set(new_m[k]["sigs"]))
+        if o == n:
             continue
         kind = "signature"
-        if o["ret"] != n["ret"]:
-            kind = ("unit" if bare(o["ret"]) in UNIT_TYPES
-                    or bare(n["ret"]) in UNIT_TYPES else "type")
+        o_rets = {s[0] for s in o}
+        n_rets = {s[0] for s in n}
+        if o_rets != n_rets:
+            kind = ("unit" if any(bare(r) in UNIT_TYPES for r in o_rets | n_rets)
+                    else "type")
         d["changed"].append({"key": k, "kind": kind,
-                             "old": "%s(%s)" % (o["ret"], o["params"]),
-                             "new": "%s(%s)" % (n["ret"], n["params"])})
+                             "old": "; ".join(map(sig_text, o)),
+                             "new": "; ".join(map(sig_text, n))})
     d["changed"].sort(key=lambda e: e["key"])
     return d
+
+
+def depr_tokens(blob: str) -> set[str]:
+    """Identifier tokens of the collected `[[deprecated(...)]]` messages.
+    Substring search on the raw blob falsely covers short names (`ag`
+    matches "Tag"); token membership does not."""
+    return set(re.findall(r"[A-Za-z_]\w*", blob))
+
+
+def bare_name(key: str) -> str:
+    return key.split("::")[-1]
 
 
 def codemod_covers(name: str, renames: dict[str, str],
                    new_names: set[str], depr_blob: str) -> str | None:
     for old, new in renames.items():
-        if old == name or to_pascal(old) == name:
-            if new in new_names or to_pascal(new) in new_names:
+        if bare_name(old) == name or to_pascal(bare_name(old)) == name:
+            # tools/changelog.py normalizes renames to the bare
+            # `Class`/`Method` tail; qualified `A::B` entries must match
+            # the bare new-surface name the same way.
+            new_bare = bare_name(new)
+            if (new in new_names or new_bare in new_names
+                    or to_pascal(new_bare) in new_names):
                 return "renames %s -> %s" % (old, new)
-    if name in depr_blob:
+    if name in depr_tokens(depr_blob):
         return "deprecated alias mentions %s" % name
     return None
 
@@ -179,9 +285,13 @@ def breaking(diff: dict, renames: dict[str, str],
              [(m, "method removed") for m in diff["removed_methods"]] +
              [("%s: %s -> %s [%s]" % (c["key"], c["old"], c["new"], c["kind"]),
                 "return/signature changed")
-              for c in diff["changed"]])
+              for c in diff["changed"]] +
+             [("%s: %s -> %s [base]" % (c["name"], c["old"] or "(none)",
+                                       c["new"] or "(none)"),
+                "base class changed")
+              for c in diff["changed_base"]])
     for label, why in items:
-        short = label.split("::")[-1].split(":")[0]
+        short = label.split("::")[-1].split(":")[0].split()[0]
         link = (codemod_covers(short, renames, new_names, depr_blob)
                 or codemod_covers(label, renames, new_names, depr_blob))
         out.append({"item": label, "why": why, "codemod": link})
@@ -215,6 +325,15 @@ def render(old_name: str, new_name: str, diff: dict,
         lines.append("- `%s` [%s]: `%s` -> `%s`"
                      % (c["key"], c["kind"], c["old"], c["new"]))
     lines.append("")
+    lines.append("## Changed base classes (%d)" % len(diff["changed_base"]))
+    lines.append("")
+    if not diff["changed_base"]:
+        lines.append("- none")
+    for c in diff["changed_base"]:
+        lines.append("- `%s`: `%s` -> `%s`"
+                     % (c["name"], c["old"] or "(none)",
+                        c["new"] or "(none)"))
+    lines.append("")
     uncovered = [b for b in broken if not b["codemod"]]
     lines.append("## Breaking without codemod (%d)" % len(uncovered))
     lines.append("")
@@ -226,9 +345,12 @@ def render(old_name: str, new_name: str, diff: dict,
 
 
 def git_show_tree(rev: str, dest: Path) -> bool:
-    r = subprocess.run(["git", "ls-tree", "-r", "--name-only", rev, "--",
-                        GEN_REL.as_posix()], cwd=REPO, capture_output=True,
-                       text=True, timeout=120)
+    try:
+        r = subprocess.run(["git", "ls-tree", "-r", "--name-only", rev, "--",
+                            GEN_REL.as_posix()], cwd=REPO, capture_output=True,
+                           text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return False
     if r.returncode != 0:
         return False
     ok = False
@@ -236,8 +358,11 @@ def git_show_tree(rev: str, dest: Path) -> bool:
         rel = rel.strip()
         if not rel or not rel.endswith((".gen.hpp", "omni_enums.hpp")):
             continue
-        s = subprocess.run(["git", "show", "%s:%s" % (rev, rel)], cwd=REPO,
-                           capture_output=True, timeout=60)
+        try:
+            s = subprocess.run(["git", "show", "%s:%s" % (rev, rel)], cwd=REPO,
+                               capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            continue
         if s.returncode != 0:
             continue
         # Keep the layout under generated/ (shard basenames like
@@ -342,8 +467,111 @@ def self_test() -> int:
         (d / "one").mkdir(exist_ok=True)
         (d / "one" / "o.gen.hpp").write_text(one, encoding="utf-8")
         oc1, om1, _ = parse_surface(d / "one")
-        check("Modifier_X" in oc1 and "After::B" in om1
-              and "Tail::T" in om1, "parse-oneliner-namespace")
+        check("Modifier_X" in oc1 and "ns::After" in oc1
+              and "ns::After::B" in om1 and "Tail::T" in om1,
+              "parse-oneliner-namespace")
+
+        # Multi-line bodies must not truncate the class (round-1 finding:
+        # game_event_payloads.gen.hpp parsed as 1 class / 1 method).
+        ml_old = ("namespace outer {\n"
+                  "struct View {\n"
+                  "int Frozen() const noexcept {\n"
+                  "return 1;\n"
+                  "}\n"
+                  "int First() const noexcept { return 1; }\n"
+                  "int Second() const noexcept {\n"
+                  "return 2;\n"
+                  "}\n"
+                  "int Third() const noexcept { return 3; }\n"
+                  "};\n"
+                  "} // namespace outer\n")
+        ml_new = ml_old.replace("int Second()", "float Second()")
+        (d / "ml_old").mkdir(exist_ok=True)
+        (d / "ml_new").mkdir(exist_ok=True)
+        (d / "ml_old" / "v.gen.hpp").write_text(ml_old, encoding="utf-8")
+        (d / "ml_new" / "v.gen.hpp").write_text(ml_new, encoding="utf-8")
+        oc2, om2, _ = parse_surface(d / "ml_old")
+        nc2, nm2, _ = parse_surface(d / "ml_new")
+        check("outer::View" in oc2, "parse-multiline-class")
+        check(all("outer::View::" + n in om2
+                  for n in ("Frozen", "First", "Second", "Third")),
+              "parse-multiline-survives-bodies")
+        d2 = diff_surfaces(oc2, om2, nc2, nm2)
+        check([c["key"] for c in d2["changed"]]
+              == ["outer::View::Second"], "parse-multiline-diff")
+
+        # Two-line `: init` ctors and `= default` join the surface.
+        ct = ("struct V {\n"
+              "constexpr V() noexcept = default;\n"
+              "constexpr explicit V(int r) noexcept\n"
+              ": r_(r) {}\n"
+              "int r_ = 0;\n"
+              "};\n")
+        (d / "ct").mkdir(exist_ok=True)
+        (d / "ct" / "c.gen.hpp").write_text(ct, encoding="utf-8")
+        _, omct, _ = parse_surface(d / "ct")
+        check(len(omct.get("V::V", {}).get("sigs", [])) == 2,
+              "parse-ctor-forms")
+
+        # Same class name in two namespaces must not collide; a base
+        # change must diff.
+        ns_old = ("namespace a {\n"
+                  "class LionVoodoo : public CTargetedUnitAbility {\n"
+                  "int FX() const noexcept { return 0; }\n"
+                  "};\n"
+                  "} // namespace a\n"
+                  "namespace b {\n"
+                  "struct LionVoodoo : BuffOf<LionVoodoo> {\n"
+                  "int FX() const noexcept { return 0; }\n"
+                  "};\n"
+                  "} // namespace b\n")
+        ns_new = ns_old.replace("public CTargetedUnitAbility",
+                                "public CNoTargetAbility")
+        (d / "ns_old").mkdir(exist_ok=True)
+        (d / "ns_new").mkdir(exist_ok=True)
+        (d / "ns_old" / "n.gen.hpp").write_text(ns_old, encoding="utf-8")
+        (d / "ns_new" / "n.gen.hpp").write_text(ns_new, encoding="utf-8")
+        oc3, om3, _ = parse_surface(d / "ns_old")
+        nc3, nm3, _ = parse_surface(d / "ns_new")
+        check("a::LionVoodoo" in oc3 and "b::LionVoodoo" in oc3,
+              "parse-ns-distinct-classes")
+        check("a::LionVoodoo::FX" in om3 and "b::LionVoodoo::FX" in om3,
+              "parse-ns-distinct-methods")
+        d3 = diff_surfaces(oc3, om3, nc3, nm3)
+        check([c["name"] for c in d3["changed_base"]]
+              == ["a::LionVoodoo"], "diff-base-change")
+        check(not d3["changed"], "diff-base-no-sig-noise")
+
+        # Free functions are surface too (orders_issue.gen.hpp has no
+        # classes); overloads share a key and compare as a set.
+        fn_old = ("namespace ord {\n"
+                  "bool None(int x) noexcept { return true; }\n"
+                  "bool None(int x, int y) noexcept { return true; }\n"
+                  "} // namespace ord\n")
+        fn_new = ("namespace ord {\n"
+                  "bool None(int x) noexcept { return true; }\n"
+                  "bool None(int x, bool y) noexcept { return true; }\n"
+                  "} // namespace ord\n")
+        (d / "fn_old").mkdir(exist_ok=True)
+        (d / "fn_new").mkdir(exist_ok=True)
+        (d / "fn_old" / "f.gen.hpp").write_text(fn_old, encoding="utf-8")
+        (d / "fn_new" / "f.gen.hpp").write_text(fn_new, encoding="utf-8")
+        _, om4, _ = parse_surface(d / "fn_old")
+        _, nm4, _ = parse_surface(d / "fn_new")
+        check(len(om4.get("ord::None", {}).get("sigs", [])) == 2,
+              "parse-free-overloads")
+        d4 = diff_surfaces({}, om4, {}, nm4)
+        check(len(d4["changed"]) == 1
+              and d4["changed"][0]["kind"] == "signature",
+              "diff-overload-change")
+
+        # Coverage: substring matching on the deprecated blob falsely
+        # covers short names; qualified renames must match bare names.
+        check(codemod_covers("ag", {}, {"X"}, "use Tag") is None,
+              "cover-no-substring")
+        check(codemod_covers("Gone", {"gone": "n::Potency"},
+                             {"Potency"}, "") is not None,
+              "cover-qualified-rename")
     print("self-test: " + ("OK" if failures == 0 else "%d FAILED" % failures))
     return 1 if failures else 0
 
@@ -396,7 +624,8 @@ def main(argv: list[str]) -> int:
         return 2
 
     diff = diff_surfaces(old_c, old_m, new_c, new_m)
-    new_names = set(new_c) | {k.split("::")[-1] for k in new_m}
+    new_names = (set(new_c) | {c.split("::")[-1] for c in new_c}
+                 | {k.split("::")[-1] for k in new_m})
     broken = breaking(diff, load_renames(), new_names, depr_blob)
     md = render(old_name, new_name, diff, broken)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
