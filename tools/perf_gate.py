@@ -281,6 +281,19 @@ def render_markdown(rows, fails, notes, baseline_rel, current_rel, time_pct, siz
     return "\n".join(lines) + "\n"
 
 
+def display_path(path):
+    """Путь для отчёта: относительный, если это возможно.
+
+    На Windows self-test кладёт базу во временный каталог на другом диске
+    (C:), чем репозиторий (D:), а os.path.relpath там бросает ValueError.
+    Тогда показываем абсолютный путь — сравнение уже отработало.
+    """
+    try:
+        return os.path.relpath(path, REPO)
+    except ValueError:
+        return os.path.abspath(path)
+
+
 def natural_key(path):
     """Ключ сортировки имён: числа сравниваются как числа (v10 > v2)."""
     return [int(p) if p.isdigit() else p.lower()
@@ -341,7 +354,7 @@ def cmd_compare(args):
             args,
             "perf_gate SKIP: baseline pending-owner-run "
             "(fill it via just bench-baseline on the reference machine)",
-            os.path.relpath(baseline_path, REPO),
+            display_path(baseline_path),
             args.current or "bench/* (live collect)",
         )
     if args.current:
@@ -351,7 +364,7 @@ def cmd_compare(args):
             return emit_skip(
                 args,
                 f"perf_gate SKIP: current unreadable ({e})",
-                os.path.relpath(baseline_path, REPO),
+                display_path(baseline_path),
                 args.current,
             )
     else:
@@ -361,7 +374,7 @@ def cmd_compare(args):
             args,
             "perf_gate SKIP: current pending-owner-run "
             "(benches not measured yet on this machine)",
-            os.path.relpath(baseline_path, REPO),
+            display_path(baseline_path),
             args.current or "bench/* (live collect)",
         )
     time_pct = args.time_pct
@@ -373,7 +386,7 @@ def cmd_compare(args):
     rows, fails, notes = compare_docs(baseline, current, time_pct, size_pct)
     md = render_markdown(
         rows, fails, notes,
-        os.path.relpath(baseline_path, REPO),
+        display_path(baseline_path),
         args.current or "bench/* (live collect)",
         time_pct, size_pct,
     )
@@ -389,7 +402,7 @@ def cmd_compare(args):
             print(f"::warning::perf_gate {note[5:]}")
     if not rows:
         print(f"{tag}perf_gate no common metrics to compare "
-              f"(baseline `{os.path.relpath(baseline_path, REPO)}`)")
+              f"(baseline `{display_path(baseline_path)}`)")
         return 1 if args.enforce else 0
     if fails:
         print(f"perf_gate FAIL: {len(fails)} regression(s)")
