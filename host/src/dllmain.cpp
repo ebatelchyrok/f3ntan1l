@@ -264,6 +264,16 @@ FENTANYL_HOST_API uint64_t FentanylJobsOwnerExpiredForTest(uint64_t owner) {
   return host::g_JobSystem.OwnerExpired(owner);
 }
 
+// SAM-163 (plan_v3 R-03): опоздавшие задачи — число и суммарное опоздание
+// в тиках (выполнены после дедлайна, не сброшены).
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerLateForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerLate(owner);
+}
+
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerLateTicksForTest(uint64_t owner) {
+  return host::g_JobSystem.OwnerLateTicks(owner);
+}
+
 FENTANYL_HOST_API uint64_t FentanylJobsAgedPromotedForTest() {
   return host::g_JobSystem.AgedPromoted();
 }

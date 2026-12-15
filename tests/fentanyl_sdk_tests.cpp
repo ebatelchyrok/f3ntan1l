@@ -121,6 +121,8 @@ struct HostBindings {
   bool (*JobsSetOwnerWeight)(uint64_t owner, uint32_t weight) = nullptr;
   uint64_t (*JobsOwnerCpuNs)(uint64_t owner) = nullptr;
   uint64_t (*JobsOwnerExpired)(uint64_t owner) = nullptr;
+  uint64_t (*JobsOwnerLate)(uint64_t owner) = nullptr;
+  uint64_t (*JobsOwnerLateTicks)(uint64_t owner) = nullptr;
   uint64_t (*JobsAgedPromoted)() = nullptr;
   void (*PoolTraceCountersForTest)(host::PoolTraceCountersSnapshot *out) =
       nullptr;
@@ -352,6 +354,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.JobsOwnerCpuNs) &&
          BindProc(h.module, "FentanylJobsOwnerExpiredForTest",
                   h.JobsOwnerExpired) &&
+         BindProc(h.module, "FentanylJobsOwnerLateForTest",
+                  h.JobsOwnerLate) &&
+         BindProc(h.module, "FentanylJobsOwnerLateTicksForTest",
+                  h.JobsOwnerLateTicks) &&
          BindProc(h.module, "FentanylJobsAgedPromotedForTest",
                   h.JobsAgedPromoted) &&
          BindProc(h.module, "FentanylTickAllocCountForTest",
@@ -19514,6 +19520,8 @@ bool RunSuite121_R6(const HostBindings &host,
   CHECK(host.JobsSetOwnerWeight != nullptr);
   CHECK(host.JobsOwnerCpuNs != nullptr);
   CHECK(host.JobsOwnerExpired != nullptr);
+  CHECK(host.JobsOwnerLate != nullptr);
+  CHECK(host.JobsOwnerLateTicks != nullptr);
   CHECK(host.JobsAgedPromoted != nullptr);
 
   host.JobsRestartPool();
@@ -19578,8 +19586,8 @@ bool RunSuite121_R6(const HostBindings &host,
     api->Jobs_CancelByOwner(0xE003ULL);
   }
 
-  // 2. Просрочка: задача с прошедшим дедлайном не вызывает fn, handle —
-  // cancelled (join возвращается), счётчик просрочек owner растёт; submit с
+  // 2. Просрочка (SAM-163 R-03): задача с прошедшим дедлайном ВЫЗЫВАЕТ fn
+  // (не сбрасывается), owner видит late/late_ticks вместо expired; submit с
   // прошедшим дедлайном — отказ + Expired (и в SDK-обёртках).
   {
     CHECK(host.JobsSetScheduling(8, 1, 4096));
@@ -19607,9 +19615,11 @@ bool RunSuite121_R6(const HostBindings &host,
     host.Tick(200005, 0.033f); // дедлайн прошёл, пока задача в очереди
     gate.store(1, std::memory_order_release);
     api->Jobs_Join2(gh, 0);
-    api->Jobs_Join2(h, 0); // cancelled-handle: возвращается, не висит
-    CHECK(ran.load(std::memory_order_acquire) == 0); // fn не вызван
-    CHECK(host.JobsOwnerExpired(0xE101ULL) >= 1);
+    api->Jobs_Join2(h, 0); // выполнена, не сброшена: возвращается, не висит
+    CHECK(ran.load(std::memory_order_acquire) == 1); // fn вызван несмотря на дедлайн
+    CHECK(host.JobsOwnerExpired(0xE101ULL) == 0); // сброса нет — вместо него пометка late
+    CHECK(host.JobsOwnerLate(0xE101ULL) >= 1);
+    CHECK(host.JobsOwnerLateTicks(0xE101ULL) >= 200005 - 200001);
     // Submit с уже прошедшим дедлайном — честный отказ без очереди.
     dota::JobsTaskDesc d2{};
     d2.fn = &suite121::FlagThunk;
