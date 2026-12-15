@@ -30,6 +30,15 @@ inline CHero Me() noexcept {
     return ::dota::Heroes::GetLocal();
 }
 
+// What: local hero narrowed to a generated hero type (heroes::Lion, ...);
+// empty when there is no local hero or you are on another hero.
+// Low-level: Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>().
+// Cost: one verb per call; no allocation, no locks.
+// Thread: game thread, any tick phase that may read entities.
+template <typename HeroT> inline fn::Option<HeroT> Me() noexcept {
+    return ::dota::World::Me<HeroT>();
+}
+
 inline CHero TempestDouble() noexcept {
     return ::dota::Heroes::GetTempestDouble();
 }
