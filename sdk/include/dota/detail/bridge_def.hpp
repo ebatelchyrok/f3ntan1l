@@ -1004,9 +1004,11 @@ enum class GlobalKind : std::uint8_t;
 // (its static_assert forces the pin refresh; tools/check_abi_groups.py
 // forces the group minor bump against the base revision). Physical
 // append-only is the table END (legacy same-major plugins index by offset):
-// a verb whose group banner is not last goes last as `Appendix [Group:X]`
-// (SAM-158 round-2) — group attribution follows the tag, physical order
-// stays append-only; the gate counts appendix verbs toward the group.
+// a verb whose group banner is not last goes last as an Appendix line
+// (SAM-158 round-2; the placeholder example is written without the bracketed
+// tag form so this comment never parses as a group banner) — group
+// attribution follows the tag, physical order stays append-only; the gate
+// counts appendix verbs toward the group.
 #define DOTA_ABI_GROUPS(G)                                                     \
   G(Memory, 29, 0, 0)                                                          \
   G(Engine, 29, 0, 0)                                                          \

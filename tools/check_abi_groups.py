@@ -47,7 +47,7 @@ def parse_table(text: str) -> tuple[list[tuple[str, int, int, int]],
     """Return (group rows, sections, appendix) where sections are
     (group, verb_count) in table order and appendix maps a group to the
     verbs attributed by trailing `Appendix [Group:X]` lines. Only the
-    DOTA_SDK_API_TABLE region is scanned.
+    DOTA_SDK_API_TABLE macro body is scanned.
 
     An Appendix line closes the current ordered section without opening a
     new one: the following verbs count toward the named group (bump
@@ -56,11 +56,31 @@ def parse_table(text: str) -> tuple[list[tuple[str, int, int, int]],
     Appendix line was seen, a regular banner is an error — appendix verbs
     must stay physically last.
     """
-    start = text.find("#define DOTA_SDK_API_TABLE")
     end = text.find("#define DOTA_ABI_GROUPS")
-    if start < 0 or end < 0 or end < start:
+    if end < 0:
         raise ValueError("bridge_def.hpp: table/group region not found")
-    region = text[start:end]
+    # SAM-158 round-3: scan only the macro body (the #define line plus its
+    # backslash-continuation lines, up to and including the first
+    # non-continuation line). Explanatory `//` comments between the table
+    # end and DOTA_ABI_GROUPS are not table content: a literal `Appendix
+    # [Group:X]` placeholder there must not parse as an appendix group.
+    lines = text.splitlines()
+    start_idx = next(
+        (i for i, ln in enumerate(lines) if "#define DOTA_SDK_API_TABLE" in ln),
+        -1,
+    )
+    end_idx = next(
+        (i for i, ln in enumerate(lines) if "#define DOTA_ABI_GROUPS" in ln),
+        -1,
+    )
+    if start_idx < 0 or end_idx < 0 or end_idx < start_idx:
+        raise ValueError("bridge_def.hpp: table/group region not found")
+    body: list[str] = []
+    for ln in lines[start_idx:end_idx]:
+        body.append(ln)
+        if len(body) > 1 and not ln.rstrip().endswith("\\"):
+            break
+    region = "\n".join(body)
     groups = [(m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)))
               for m in GROUP_RE.finditer(text[end:])]
     sections: list[tuple[str, int]] = []
@@ -332,6 +352,34 @@ def self_test() -> int:
                       app_cur_bumped[1], None, {"Units": 1}) == [],
           "appendix-bump-done",
           f"{check_bump(app_base[0], app_base[1], app_cur_bumped[0], app_cur_bumped[1], None, {'Units': 1})}")
+
+    # SAM-158 round-3: an explanatory `//` comment AFTER the macro body
+    # (no trailing backslash) containing a literal Appendix placeholder
+    # must be ignored — it is not table content.
+    outside_comment = table(
+        "  /* [Group:Memory] mem */ \\\n"
+        "  X(void *, Mem_Alloc, (size_t n)) \\\n"
+        "  /* [Group:Units] units */ \\\n"
+        "  X(void, Heroes_Foo, ())\n"
+        "  // a verb whose group banner is not last goes last as "
+        "`Appendix [Group:X]` (placeholder, not a banner)\n")
+    g, s, a = rows(outside_comment)
+    check("X" not in a, "appendix-placeholder-outside-macro-ignored",
+          f"{(g, s, a)}")
+    check(check_mapping(g, s, a) == [], "outside-comment-mapping-clean",
+          f"{check_mapping(g, s, a)}")
+
+    # SAM-158 round-3: the real bridge_def.hpp must parse without a phantom
+    # `X` appendix group from its explanatory comment.
+    try:
+        real_text = BRIDGE.read_text(encoding="utf-8")
+        rg, rs, ra = parse_table(real_text)
+        check("X" not in ra, "real-file-no-phantom-appendix", f"{ra}")
+        check(not any("[Group:X]" in e for e in check_mapping(rg, rs, ra)),
+              "real-file-no-X-mapping-error",
+              f"{check_mapping(rg, rs, ra)}")
+    except OSError as e:
+        check(False, "real-file-readable", str(e))
 
     base = ([("Units", 29, 2, 0)], [("Units", 1)])
     grown_same = ([("Units", 29, 2, 0)], [("Units", 2)])
