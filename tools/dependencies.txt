@@ -1,0 +1,28 @@
+# SAM-176 (plan_v3 V-12): dependency registry (record of record).
+#
+# Every third-party input and every toolchain the build needs is one row:
+#   <name> <version>  # <why> | owner: <area> | review: <YYYY-MM-DD>
+# `review` is the scheduled revisit date: dependency updates go through the
+# same gates on that schedule, and an expired review fails the gate
+# (tools/decay_gates.py). Rows without owner/review fail too.
+#
+# Coverage rule: every top-level third_party/ entry must have a row here,
+# and every row must name something real (a third_party/ entry or a
+# `toolchain:` input). A new dependency without a row fails the gate.
+# Versions are upstream tags/commits from each directory's UPSTREAM_COMMIT
+# (or a version macro); `in-tree` means maintained inside this repo.
+
+PolyHook_2_0 49a95d4-2026-06-29-no-tags  # detours incl. bundled asmjit/asmtk/zydis/zycore (see UPSTREAM_COMMIT) | owner: host | review: 2027-06-01
+bddisasm v1.37.0  # x86 decoder/emulator backend for kananlib | owner: host | review: 2027-06-01
+imgui 1.93.0  # menu rendering (IMGUI_VERSION) | owner: host | review: 2027-06-01
+internal-sdk in-tree  # engine PE patterns/globals (_patterns.hpp, _globals.hpp); zero hardcoded RVAs live here | owner: sdk | review: 2027-06-01
+kananlib 2fa8346-2026-11-25  # dumper binary analysis (string anchors, pattern scan, RTTI walk) | owner: codegen | review: 2027-06-01
+libhat v0.11.1  # SIMD pattern scanning over mapped game images | owner: host | review: 2027-06-01
+safetyhook v0.7.0  # inline and mid-function hooks, host only | owner: host | review: 2027-06-01
+spdlog 1.17.0  # header-only logging for kananlib/host | owner: host | review: 2027-06-01
+wrapper-master.zip in-tree  # ability-wrapper reference data for codegen coverage checks (just wrapper-coverage-check) | owner: codegen | review: 2027-06-01
+toolchain:msvc 19.51+  # only compiler for the Windows build-test contour (/std:c++23preview needs 14.51+) | owner: infra | review: 2027-06-01
+toolchain:buck2 2026-09-15  # build system, pinned SHA in .github/workflows/ci.yml | owner: infra | review: 2027-06-01
+toolchain:cue v0.18.0  # CUE vet/export for codegen inputs (just cue-check) | owner: codegen | review: 2027-06-01
+toolchain:rustc offline-vendored  # codegen-rs builds --locked --offline from tools/codegen-rs/vendor | owner: codegen | review: 2027-06-01
+toolchain:python3 3.12  # hermetic gates (stdlib only) and CI checks job | owner: infra | review: 2027-06-01
