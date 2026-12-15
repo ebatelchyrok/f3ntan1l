@@ -554,9 +554,7 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                 );
             }
             match values.entry(v.value) {
-                std::collections::btree_map::Entry::Occupied(o)
-                    if *o.get() != v.name.as_str() =>
-                {
+                std::collections::btree_map::Entry::Occupied(o) if *o.get() != v.name.as_str() => {
                     diag(
                         &mut out,
                         Severity::Error,
@@ -992,8 +990,9 @@ mod tests {
             let ir = load(doc).unwrap();
             let diags = verify_layout(&ir);
             assert!(
-                diags.iter().any(|d| d.severity == Severity::Error
-                    && d.text.contains(needle)),
+                diags
+                    .iter()
+                    .any(|d| d.severity == Severity::Error && d.text.contains(needle)),
                 "{name}: no error containing {needle:?}: {diags:?}"
             );
         }
