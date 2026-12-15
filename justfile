@@ -268,6 +268,18 @@ bench-snapshot *args="":
     Write-Host "ok bench-snapshot: JSON valid" -ForegroundColor Green
     exit 0
 
+# SAM-161: perf gate vs previous release (R-20/V-09).
+# bench-baseline: glue fresh JSONs of the three benches into bench/baseline/<release>.json.
+# Order on the reference machine: bench-query, bench-sdk, bench-pool, then this.
+# perf-gate: script self-test + compare vs newest bench/baseline/*.json, before/after table.
+# Without --enforce a regression is only ::warning:: (CI step stays green); --enforce ships in release.
+bench-baseline release="dev":
+    python tools/perf_gate.py --collect --out bench/baseline/{{release}}.json --release {{release}}
+
+perf-gate *args="":
+    python tools/perf_gate.py --self-test
+    python tools/perf_gate.py {{args}}
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Дымовой: just stress-pool --rounds 5.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -863,13 +875,18 @@ vscript-coverage-check:
 # acceptance (owner reviews 2026-12-06/10, PR #13): exact ratchet pins forbid
 # further growth; design-target pins now would fail against measured facts.
 # The check prints actuals: re-pin exact numbers from CI output if red.
+# SAM-146 re-pin (CI fix 3): all 716139 -> 716461 (+322: requires-constrained
+# fn::Match in variant.hpp from CI fix 1, disambiguates hero-dispatch overload).
+# SAM-146 round 1: comment slimming on that hunk, actual 716325 (margin 136 B).
+# Merge SAM-174 + SAM-146: 716461 (dev) + 14588 (mem_class.hpp) = 731049,
+# measured 730913 on the merged tree (margin 136 B, gate green).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 730727
+    $allmax = 731049
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
@@ -1776,4 +1793,17 @@ gameir-changes old new:
     if (-not $py) { Write-Error 'gameir-changes FAIL: need python3 (or python) on PATH'; exit 1 }
     $build = (Get-Content 'source2-dump/EXPECTED_REVISION' -Raw).Trim()
     & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --changes-out "docs/api/CHANGES-$build.md" --renames-out "docs/api/renames-$build.json" --build $build
+    exit $LASTEXITCODE
+
+# SAM-146/K12b: mechanical codemod over deprecated SDK spellings.
+# Map: generator deprecated aliases in sdk/include/dota + docs/api/renames-*.json.
+# Only exact-identifier, namespace-aware text replacements (no smart refactoring).
+# just fix-api [--dry-run] <file|dir> [...]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fix-api *args="":
+    $ErrorActionPreference = 'Stop'
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if (-not $py) { Write-Error 'fix-api FAIL: need python3 (or python) on PATH'; exit 1 }
+    & $py tools/fix_api.py {{args}}
     exit $LASTEXITCODE

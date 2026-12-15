@@ -495,7 +495,11 @@ public:
     }
 };
 
+// Forwards to member Match; constrained so hero dispatch stays viable for CHero.
 template <typename VarT, typename... Fs>
+requires requires(VarT&& v, Fs&&... fns) {
+    std::forward<VarT>(v).Match(std::forward<Fs>(fns)...);
+}
 auto Match(VarT&& v, Fs&&... fns) {
     return std::forward<VarT>(v).Match(std::forward<Fs>(fns)...);
 }

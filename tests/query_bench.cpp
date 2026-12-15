@@ -166,14 +166,13 @@ int main(int argc, char **argv) {
   spec.forbidden_flags = dota::SoAEntityView::kFlagDormant |
                          dota::SoAEntityView::kFlagIllusion;
 
+  // heads/next живут до конца main: грид хранит их как span'ы.
+  const auto grid_bounds = dota::SpatialGrid::Measure(view);
+  std::vector<uint32_t> grid_heads(grid_bounds.cells), grid_next(kN);
   dota::SpatialGrid grid;
-  {
-    const auto bounds = dota::SpatialGrid::Measure(view);
-    std::vector<uint32_t> heads(bounds.cells), next(kN);
-    if (!grid.Build(view, std::span<uint32_t>(heads),
-                    std::span<uint32_t>(next)))
-      Fail("grid Build failed");
-  }
+  if (!grid.Build(view, std::span<uint32_t>(grid_heads),
+                  std::span<uint32_t>(grid_next)))
+    Fail("grid Build failed");
 
   std::vector<uint32_t> out_scalar(kN), out_sse2(kN), out_verb(kN),
       out_grid(kN);
