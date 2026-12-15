@@ -136,6 +136,24 @@ jobs:
           name: coverage-${{ github.run_id }}-${{ github.sha }}
           path: build/coverage.json
           retention-days: 14
+      # SAM-176 (plan_v3 V-07/V-09/V-11/V-12): decay gates warn-first, the
+      # breaking-without-codemod check warns; --enforce is the owner flip.
+      - name: decay gates + changelog
+        if: ${{ !cancelled() }}
+        run: just decay-gates
+      # SAM-176 (plan_v3 V-16): health metrics JSON for the release report.
+      - name: health metrics
+        if: ${{ !cancelled() }}
+        run: just health-check
+      - name: Upload health + changelog
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: health-${{ github.run_id }}-${{ github.sha }}
+          path: |
+            build/health.json
+            build/CHANGES.md
+          retention-days: 14
 
   # Неблокирующий пробный контур C++23 (docs/sdk_next_steps.md §9.4 п.5, §9.5 п.3).
   # /std:c++23preview нужен MSVC Build Tools 14.51+ (VS 2026); windows-2022 несёт

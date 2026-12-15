@@ -1,0 +1,18 @@
+# SAM-176 (plan_v3 V-07): host capability-flag registry.
+#
+# New host subsystems land behind a flag in one of three states:
+#   off  - code present, disabled for everyone;
+#   dev  - enabled for developer builds only;
+#   all  - enabled for everyone; the old code path is removed in the NEXT
+#          release and the flag row is deleted with it.
+#
+# One row per flag:
+#   <name> <off|dev|all>  # <why> | owner: <area> | until: <YYYY-MM-DD>
+# `until` is the date the flag must be resolved (promoted or deleted) by.
+# Expired rows fail the gate (tools/decay_gates.py): stale flags rot, so the
+# gate finds them instead of reviewers. Rows without owner/until fail too.
+#
+# No flags today: every host subsystem currently ships enabled without a
+# staged rollout, so the registry is intentionally empty. Add a row here the
+# moment a subsystem needs one (this file is the V-07 registry of record).
+
