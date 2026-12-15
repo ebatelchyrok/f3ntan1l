@@ -51,10 +51,10 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (SAM-158 CI fix 1 + SAM-168 CI fix 2, confirmed SAM-169 + SAM-171/dev merges;
-# measured 2026-12-15): one-hero quoted-include closure in bytes, keyed by
-# resolved path (per-edge resolution). Re-pin from this tool's output when
-# red, with the task/PR that justified it.
+# R3 pin (merge SAM-174 + SAM-171/dev, measured 2026-12-15):
+# one-hero quoted-include closure in bytes, keyed by resolved path
+# (per-edge resolution). Re-pin from this tool's output when red, with
+# the task/PR that justified it.
 # 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
 # drift already present on origin/dev (SAM-166 fn:: growth, SAM-170
 # layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no sdk/include
@@ -65,8 +65,20 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merged SAM-169 tree re-measures exactly 10571119 at 76 files (only
 # same-size IR-hash lines, headers outside the lion closure); merged
 # SAM-171 tree likewise re-measures 10571119 at 76 files: neither adds
-# bytes here.
-CLOSURE_BYTES_PIN = 10571119
+# bytes here (dev-side history, kept).
+# SAM-174 (B2-8) growth on top of the 10571119 base, measured as union
+# 10578555 at 78 files (no header removed): bridge_def.hpp grows by the
+# 10 trailing [Group:Memory] verbs, abi_autogen.hpp by version/pin
+# history, plus 2 new headers entering the closure via bridge_def.hpp
+# (dota/mem_abi.hpp + fn/mem_class_id.hpp), plus dev-side
+# pool_stats/JobsPoolStats verbs.
+# 10578555 -> 10581197 -> 10581349: SAM-174 review fix 2 (+152 B at
+# 78 files): dev guard-page routing in fn/mem_class.hpp (BasicHeap<Plugin>)
+# + Coroutine-frame comment in fn/mem.hpp.
+# Merged tree (this merge) re-measures 10581349 at 78 files via this
+# tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
+# (same-size IR-hash header lines, tools/ outside the closure).
+CLOSURE_BYTES_PIN = 10581349
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

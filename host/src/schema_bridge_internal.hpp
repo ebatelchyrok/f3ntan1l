@@ -493,6 +493,9 @@ struct IndustrialState {
   uint64_t start_qpc = 0;
   uint64_t qpc_freq = 1;
 
+  // SAM-174: class count shared by the heap ledger, the per-module map and
+  // the transient per-half arena counters (MemClass values are ABI-stable).
+  static constexpr size_t kMemClassCount = 8;
   static constexpr size_t kArenaCap = 4 * 1024 * 1024; // bytes per half
   // SAM-118: double-buffered frame arena. Tick N allocates in the active
   // half; the previous half stays readable through the end of tick N+1
@@ -513,15 +516,50 @@ struct IndustrialState {
   // break the zero-heap-traffic goal (and that traffic would bypass
   // tick_alloc_count). Linear scan under mtx; module count is tiny.
   // Table-full (>kArenaEnvSlots distinct modules in one half-window) is
-  // pathological: the extra bytes stay global-only (the module charge is
-  // rolled back at the alloc site), still bounded by the global cap.
+  // pathological: untagged extra bytes stay global-only (the module charge
+  // is rolled back at the alloc site), still bounded by the global cap,
+  // while a tagged class fails the alloc outright so the global and
+  // per-module class splits cannot diverge.
   struct ArenaEnvUse {
     CoffEnvironment *env = nullptr;
     size_t bytes = 0;
+    // SAM-174 round 3: per-class split of the footprint above, so
+    // Mem_ModuleClassStats covers bump classes (Frame/Tick) per module.
+    // env-null (host/test) traffic is never recorded and stays global-only.
+    size_t class_bytes[kMemClassCount] = {};
+    size_t class_count[kMemClassCount] = {};
   };
   static constexpr size_t kArenaEnvSlots = 32;
   ArenaEnvUse arena_half_env[2][kArenaEnvSlots]{};
   size_t arena_half_env_n[2] = {0, 0};
+  // SAM-174 round 1: transient bump bytes per half per class (tagged arenas
+  // only; legacy Arena_Alloc stays unattributed). Live bytes at any moment
+  // are active + grace halves; the flip zeroes the recycled half, so the
+  // Mem_ClassStats Frame/Tick split is real, not a constant zero.
+  size_t arena_half_class_bytes[2][kMemClassCount] = {};
+  size_t arena_half_class_count[2][kMemClassCount] = {};
+  // SAM-174 review round 1: per-half LIFO log of tagged bump allocs.
+  // Arena_RestoreWatermark frees the tail [watermark, cur), whose class mix
+  // the aggregate counters above cannot attribute — so each tagged alloc
+  // appends one entry (owner, end offset, class, bytes). Restore pops every
+  // entry above the watermark, debiting the global half counters AND the
+  // owner's per-module class slot; without this the Frame/Tick split stays
+  // overstated until the next flip and a later sweep subtracts a stale
+  // slot from live global bytes. Adjacent same-(owner, class) entries
+  // coalesce (the save/alloc/restore discipline is usually one class, so
+  // one entry covers the window). Fixed capacity: on overflow the oldest
+  // entry is dropped and a far-back restore degrades to today's safe
+  // direction (global over-counts until flip, the sweep saturates).
+  struct ArenaTagEntry {
+    CoffEnvironment *env = nullptr;
+    size_t end_off = 0; // end offset of a contiguous same-class range
+    uint8_t mem_class = 0;
+    size_t bytes = 0; // == end_off - start_off, the charged delta
+    size_t count = 0; // tagged allocs merged into this entry
+  };
+  static constexpr size_t kArenaTagLogCap = 256;
+  ArenaTagEntry arena_half_taglog[2][kArenaTagLogCap]{};
+  size_t arena_half_taglog_n[2] = {0, 0};
 
   size_t quota_limit_bytes = 16 * 1024 * 1024;
   size_t quota_used_bytes = 0;
@@ -541,8 +579,93 @@ struct IndustrialState {
   struct QuotaAllocRecord {
     size_t size = 0;
     CoffEnvironment *env = nullptr; // owning module, null = host/test caller
+    // SAM-174 round 2 (review): module_id snapshotted at alloc time, so the
+    // leak enumeration never dereferences env after the lock is released
+    // (a parallel unload may destroy the environment in between).
+    uint64_t owner_module = 0;
+    // SAM-174: memory class (dota::MemClass value) + tagged allocation site
+    // for the unload leak report. Untagged legacy callers record Plugin/0/0.
+    uint8_t mem_class = 4; // dota::MemClass::Plugin
+    uint32_t file_hash = 0;
+    uint32_t line = 0;
   };
   std::unordered_map<uintptr_t, QuotaAllocRecord> quota_alloc_sizes;
+  // SAM-174: dev guard-page blocks (Mem_AllocGuarded). Join the leak
+  // ledger and the sweep below, and the quota too (the sz the release heap
+  // would charge — a dev over-quota alloc refuses exactly where release
+  // would, instead of overrunning invisibly).
+  struct GuardedAllocRecord {
+    void *base = nullptr; // VirtualAlloc base (page aligned)
+    size_t total_bytes = 0;
+    size_t user_bytes = 0; // aligned user size (for the 0xDD wipe on free)
+    size_t charged_bytes = 0; // quota charge (sz = size ? size : 1)
+    CoffEnvironment *env = nullptr;
+    // SAM-174 round 2 (review): module_id snapshotted at alloc time, like
+    // the quota ledger above (never dereference env after unlock).
+    uint64_t owner_module = 0;
+    // SAM-174 round 1 (review): tagged allocation site, like the quota
+    // ledger (untagged Mem_AllocGuarded records 0/0).
+    uint32_t file_hash = 0;
+    uint32_t line = 0;
+  };
+  std::unordered_map<uintptr_t, GuardedAllocRecord> guarded_allocs;
+  // Global heap bytes/live-block counts per dota::MemClass value.
+  // Updated under mtx next to quota_alloc_sizes; read via Mem_ClassStats.
+  // Arena classes (Frame/Tick) do NOT accumulate here: bump bytes live in
+  // arena_half_class_* above and are summed at read time.
+  size_t mem_class_bytes[kMemClassCount] = {};
+  size_t mem_class_count[kMemClassCount] = {};
+  // SAM-174 round 1 (+round 3 bump split): the same split per owning
+  // module (key = module_id, 0 = host/test caller). Heap (quota + guarded)
+  // bytes are attributed here; live bump-arena bytes per module live in the
+  // ArenaEnvUse::class_* slots of both halves (active + grace, the same
+  // window as the global read) and die with the slot on flip/reset/sweep.
+  // env-null (host/test) bump traffic is never recorded and stays
+  // global-only. Read via Mem_ModuleClassStats; drained on free/sweep next
+  // to the global arrays.
+  struct ModuleClassUsage {
+    size_t bytes[kMemClassCount] = {};
+    size_t count[kMemClassCount] = {};
+  };
+  std::unordered_map<uint64_t, ModuleClassUsage> mem_class_by_module;
+  // What: add one heap allocation to the global + per-module class ledgers.
+  // Caller holds g_Ind.mtx (both maps live under it).
+  void AddClassUsage(CoffEnvironment *env, uint8_t cls, size_t bytes) {
+    if (cls >= kMemClassCount)
+      return;
+    mem_class_bytes[cls] += bytes;
+    mem_class_count[cls] += 1;
+    const uint64_t owner = env != nullptr ? env->module_id : 0;
+    ModuleClassUsage &u = mem_class_by_module[owner];
+    u.bytes[cls] += bytes;
+    u.count[cls] += 1;
+  }
+  // What: drop one heap allocation from the global + per-module ledgers.
+  // Caller holds g_Ind.mtx; saturates instead of underflowing on drift.
+  void RemoveClassUsage(CoffEnvironment *env, uint8_t cls, size_t bytes) {
+    if (cls >= kMemClassCount)
+      return;
+    size_t &b = mem_class_bytes[cls];
+    b = b >= bytes ? b - bytes : 0;
+    size_t &c = mem_class_count[cls];
+    c = c > 0 ? c - 1 : 0;
+    const uint64_t owner = env != nullptr ? env->module_id : 0;
+    auto it = mem_class_by_module.find(owner);
+    if (it == mem_class_by_module.end())
+      return;
+    size_t &mb = it->second.bytes[cls];
+    mb = mb >= bytes ? mb - bytes : 0;
+    size_t &mc = it->second.count[cls];
+    mc = mc > 0 ? mc - 1 : 0;
+  }
+  // SAM-174 round 2: per-tick handle->pointer cache counters for the B0-8
+  // gate (repeat access within a tick costs one load). The hot path loads
+  // this flag once per access and counts only while armed via
+  // Entity_CacheStatsArm, so the release hot path pays one predictable
+  // branch instead of atomic RMWs. Read via Entity_CacheStats.
+  std::atomic<bool> entity_cache_stats_armed{false};
+  std::atomic<uint64_t> entity_cache_hits{0};
+  std::atomic<uint64_t> entity_cache_misses{0};
 
   // SAM-162: staging-черновик колонок (заполняет RebuildSoACacheLocked).
   // Публикуемым хранилищем больше не является: читатели видят только чанки
@@ -1608,8 +1731,20 @@ ModuleManager &GetModuleManager();                                     // L5509
 SchemaBridge &GetSchemaBridge();                                       // L5510
 void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
                        size_t align) noexcept; // L5518
+void *QuotaAllocTaggedForEnv(CoffEnvironment *env, size_t size, size_t align,
+                             uint8_t mem_class, uint32_t file_hash,
+                             uint32_t line) noexcept; // SAM-174
+// SAM-174 round 1: power-of-two align normalization shared by the quota
+// heap, the guard-page allocator and the tagged bump arena (single rule:
+// at least pointer-sized, rounded up to a power of two).
+size_t NormalizePowerOfTwoAlign(size_t align) noexcept;
 void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
                      size_t /*align*/) noexcept;         // L5559
+// SAM-174 round 2: single guarded-span drain shared by Mem_FreeGuarded,
+// QuotaFreeForEnv (cross-guard) and Mem_Free. Erases the ledger record with
+// its per-module accounting, debug-wipes the user range and releases the
+// VirtualAlloc span. True when ptr was a live guarded block.
+bool FreeGuardedIfPresent(void *ptr) noexcept;
 size_t QuotaAllocSize(const void *ptr) noexcept;         // L5593
 void SweepQuotaForModule(CoffEnvironment *env) noexcept; // L5603
 // SAM-118: saturating credit of a module's arena footprint. Caller holds
@@ -5119,6 +5254,21 @@ bool Http_Get(const char *url, char *out, size_t out_len,
               size_t *out_used);                                        // L196
 void *Mem_Alloc(size_t size, size_t align);                             // L5720
 void Mem_Free(void *ptr);                                               // L5725
+// SAM-174: tagged alloc (class + site), leak ledger, class stats, dev
+// guard pages. All append-only; see the Mem_* block in bridge_def.hpp.
+void *Mem_AllocTagged(size_t size, size_t align, uint8_t mem_class,
+                      uint32_t file_hash, uint32_t line);
+size_t Mem_LeakCount();
+bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out);
+bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count);
+bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
+                          size_t *out_bytes, size_t *out_count);
+void *Mem_AllocGuarded(size_t size, size_t align);
+void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
+                             size_t align, uint32_t file_hash, uint32_t line);
+void *Mem_AllocGuardedAt(size_t size, size_t align, uint32_t file_hash,
+                         uint32_t line);
+void Mem_FreeGuarded(void *ptr);
 void *Mem_Cpy(void *dst, size_t dst_sz, const void *src, size_t count); // L5727
 void *Mem_Set(void *dst, int val, size_t count);                        // L5734
 bool Engine_IsInGame();                                                 // L5740
@@ -5193,6 +5343,8 @@ size_t Heroes_InRadius(dota::Vec3 center, float radius,
 size_t Control_GetUnits(dota::Enum::UnitRole /*role_mask*/,
                         dota::Handle *out_buf, size_t max_count);      // L6278
 const dota::HeroInfo *Entity_GetSnapshot(dota::Handle ent);            // L6289
+void Entity_CacheStats(uint64_t *out_hits, uint64_t *out_misses); // SAM-174
+void Entity_CacheStatsArm(bool enable); // SAM-174 round 1: arm the counter
 int32_t Entity_GetIndex(dota::Handle ent);                             // L6295
 dota::EntityKind Entity_GetKind(dota::Handle ent);                     // L6299
 dota::Handle Entity_FromIndex(int32_t index);                          // L6304
@@ -5426,6 +5578,8 @@ void Log_Write(uint8_t /*level*/, std::string_view msg);               // L8605
 float Clock_GetEngineTime();                                           // L8620
 float Clock_GetRealTime();                                             // L8626
 void *Arena_Alloc(size_t bytes, size_t align);                         // L8651
+void *Arena_AllocTagged(size_t bytes, size_t align,                    // SAM-174
+                        uint8_t mem_class); // class travels to Mem_ClassStats
 void Arena_Reset();                                                    // L8681
 size_t Arena_GetUsedBytes();                                           // L8690
 size_t Arena_SaveWatermark();                                          // L8698

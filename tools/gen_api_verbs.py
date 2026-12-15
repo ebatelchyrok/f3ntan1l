@@ -272,7 +272,9 @@ def self_test() -> int:
         print(f"FAIL self-test parse: {e}")
         return 1
     by_name = {r[0]: r for r in rows}
-    check(len(rows) == 573, "count", f"{len(rows)}")
+    # Merge SAM-174 + SAM-158: 572 (dev, SAM-164) + 10 хвостовых
+    # [Group:Memory] вербов SAM-174 + Jobs_PoolStats appendix SAM-158 = 584.
+    check(len(rows) == 584, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"

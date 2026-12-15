@@ -54,6 +54,16 @@ inline void* BoundScratchAlloc(size_t sz, size_t align) noexcept {
     return g_Api->Arena_Alloc ? g_Api->Arena_Alloc(sz, align) : BoundQuotaAlloc(sz, align);
 }
 
+// Tagged heap alloc for class-aware callers (coroutine frames). Site travels
+// with the block into the host leak ledger; Mem_Free/Crt_QuotaFree drain it.
+inline void* BoundQuotaAllocTagged(size_t sz, size_t align, uint8_t mem_class,
+                                   uint32_t file_hash, uint32_t line) noexcept {
+    if (!g_Api) return nullptr;
+    if (g_Api->Mem_AllocTagged)
+        return g_Api->Mem_AllocTagged(sz, align, mem_class, file_hash, line);
+    return BoundQuotaAlloc(sz, align);
+}
+
 inline void BoundLogEmit(uint8_t level, const char* msg, size_t len) noexcept {
     if (!g_Api || !g_Api->Log_Write) return;
     g_Api->Log_Write(level, (msg && len > 0) ? std::string_view(msg, len) : std::string_view{});
@@ -84,6 +94,7 @@ inline void InitControlledRuntimes(const CoreApiTable* api) noexcept {
     g_BoundFnCrt.QuotaAlloc   = &BoundQuotaAlloc;
     g_BoundFnCrt.QuotaFree    = &BoundQuotaFree;
     g_BoundFnCrt.ScratchAlloc = &BoundScratchAlloc;
+    g_BoundFnCrt.QuotaAllocTagged = &BoundQuotaAllocTagged;
     g_BoundFnCrt.NanoTime     = &BoundNanoTime;
     g_BoundFnCrt.GameTime     = &BoundGameTime;
     g_BoundFnCrt.FormatStr    = api->Crt_FormatStr;
