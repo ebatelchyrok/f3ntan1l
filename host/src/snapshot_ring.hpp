@@ -463,4 +463,3 @@ class SnapshotRing {
 };
 
 } // namespace host
-...[truncated 5604 chars]
