@@ -19,6 +19,8 @@
 #include <fn/frame_arena.hpp>
 #include <fn/hash.hpp>
 #include <fn/lru_cache.hpp>
+#include <fn/mem.hpp>
+#include <fn/mem_class.hpp>
 #include <fn/math.hpp>
 #include <fn/rand.hpp>
 #include <fn/slot_map.hpp>
@@ -11286,6 +11288,406 @@ bool RunSuite21(const HostBindings &host, const dota::detail::CoreApiTable *api,
   return ok;
 }
 
+// ==================== SUITE 174: plugin heap (B2-8) ====================
+//
+// Covers SAM-174 (plan v3 R-19/F-02/F-23/R-20): the per-plugin heap with
+// class accounting, the leak ledger with allocation sites, dev guard pages,
+// the per-tick handle->pointer cache counters, and fn::mem::Pool with
+// generations + wiped frees.
+
+struct Sam174Item {
+  uint32_t v = 0;
+};
+
+bool Sam174GuardCrashChild(const dota::detail::CoreApiTable *api) {
+  ::SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+  void *p = api->Mem_AllocGuarded(64, 16);
+  if (p == nullptr)
+    return false;
+  volatile char *c = static_cast<volatile char *>(p);
+  for (size_t i = 0; i < 128; ++i)
+    c[i] = 0; // overrun: past the user block sits a PROT_NONE page
+  return true; // unreachable while the guard page is in place
+}
+
+DWORD Sam174RunChild(const std::filesystem::path &host_dll,
+                      const wchar_t *flag) {
+  wchar_t exe_buf[MAX_PATH]{};
+  ::GetModuleFileNameW(nullptr, exe_buf, MAX_PATH);
+  std::wstring cmd = L"\"" + std::wstring(exe_buf) + L"\" --host-dll \"" +
+                     host_dll.wstring() + L"\" " + flag;
+  std::vector<wchar_t> buf(cmd.begin(), cmd.end());
+  buf.push_back(L'\0');
+  STARTUPINFOW si{};
+  si.cb = sizeof(si);
+  PROCESS_INFORMATION pi{};
+  if (!::CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE, 0,
+                        nullptr, nullptr, &si, &pi))
+    return static_cast<DWORD>(-1);
+  ::WaitForSingleObject(pi.hProcess, 30000);
+  DWORD code = 0;
+  ::GetExitCodeProcess(pi.hProcess, &code);
+  ::CloseHandle(pi.hProcess);
+  ::CloseHandle(pi.hThread);
+  return code;
+}
+
+bool Sam174GuardOverrunCrashes(const std::filesystem::path &host_dll) {
+  return Sam174RunChild(host_dll, L"--sam174-guard-crash") ==
+         0xC0000005u; // STATUS_ACCESS_VIOLATION
+}
+
+// Fresh-process probe: the mock is never enabled here, so Entity_GetSnapshot
+// walks the production branch (tick tag + raw resolve) with no game
+// attached. Every resolver is null-safe without a client (GetClientBase /
+// patterns / safe_read), so each access must be one clean counted miss.
+bool Sam174ProdCacheChild(const dota::detail::CoreApiTable *api) {
+  api->Entity_CacheStatsArm(true);
+  const dota::Handle h{(1ULL << 32) | 0x1u}; // serial=1, index=1
+  if (api->Entity_GetSnapshot(h) != nullptr)
+    return false;
+  uint64_t hits = 0, misses = 0;
+  api->Entity_CacheStats(&hits, &misses);
+  if (hits != 0 || misses != 1)
+    return false;
+  // No fill without raw: the repeat is a second resolve attempt, not a hit.
+  if (api->Entity_GetSnapshot(h) != nullptr)
+    return false;
+  api->Entity_CacheStats(&hits, &misses);
+  return hits == 0 && misses == 2;
+}
+
+bool Sam174ProdCacheMisses(const std::filesystem::path &host_dll) {
+  return Sam174RunChild(host_dll, L"--sam174-prod-cache") == 0u;
+}
+
+bool RunSuite174(const HostBindings &host,
+                 const dota::detail::CoreApiTable *api,
+                 const TestPaths &paths) {
+  std::printf(
+      "[Suite 174] SAM-174 plugin heap, guard pages, handle cache...\n");
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  CHECK(api->Mem_LeakCount() == 0);
+
+  constexpr uint32_t kFile = dota::Hash(__FILE__);
+  constexpr uint8_t kPlugin = static_cast<uint8_t>(dota::MemClass::Plugin);
+
+  // 1. Tagged alloc lands in the ledger with class + allocation site.
+  const uint32_t kLine = static_cast<uint32_t>(__LINE__ + 1);
+  void *p = api->Mem_AllocTagged(64, 8, kPlugin, kFile, kLine);
+  CHECK(p != nullptr);
+  CHECK(api->Mem_LeakCount() == 1);
+  dota::MemLeakInfo leak{};
+  CHECK(api->Mem_LeakAt(0, &leak));
+  CHECK(leak.size_bytes >= 64);
+  CHECK(leak.mem_class == kPlugin);
+  CHECK(leak.file_hash == kFile);
+  CHECK(leak.line == kLine);
+  CHECK(!api->Mem_LeakAt(1, &leak));
+  CHECK(!api->Mem_LeakAt(0, nullptr));
+  size_t cls_bytes = 0, cls_count = 0;
+  CHECK(api->Mem_ClassStats(kPlugin, &cls_bytes, &cls_count));
+  CHECK(cls_bytes >= 64 && cls_count == 1);
+  CHECK(!api->Mem_ClassStats(99, nullptr, nullptr));
+  api->Mem_Free(p);
+  CHECK(api->Mem_LeakCount() == 0);
+  CHECK(api->Mem_ClassStats(kPlugin, &cls_bytes, &cls_count));
+  CHECK(cls_bytes == 0 && cls_count == 0);
+
+  // 2. fn::mem allocators ride the same ledger (consteval site, no hashing).
+  void *q = fn::mem::PluginHeap::AllocAt<kFile, 41>(32, 8);
+  CHECK(q != nullptr);
+  CHECK(api->Mem_LeakCount() == 1);
+  CHECK(api->Mem_LeakAt(0, &leak) && leak.file_hash == kFile &&
+        leak.line == 41);
+  fn::mem::PluginHeap::Free(q, 32, 8);
+  void *m = fn::mem::MatchArena::Alloc(48, 8);
+  CHECK(m != nullptr);
+  size_t m_bytes = 0, m_count = 0;
+  CHECK(api->Mem_ClassStats(static_cast<uint8_t>(dota::MemClass::Match),
+                            &m_bytes, &m_count));
+  CHECK(m_bytes >= 48 && m_count == 1);
+  fn::mem::MatchArena::Free(m, 48, 8);
+  CHECK(api->Mem_LeakCount() == 0);
+
+  // 2c. Every declared class has an emitter (review round 1): Task/Branch/Ui
+  // heaps tag the ledger, coroutine frames ride the tagged heap as Coroutine.
+  {
+    constexpr uint8_t kTask = static_cast<uint8_t>(dota::MemClass::Task);
+    constexpr uint8_t kBranch = static_cast<uint8_t>(dota::MemClass::Branch);
+    constexpr uint8_t kUi = static_cast<uint8_t>(dota::MemClass::Ui);
+    constexpr uint8_t kCoro =
+        static_cast<uint8_t>(dota::MemClass::Coroutine);
+    void *t = fn::mem::TaskHeap::Alloc(24, 8);
+    CHECK(t != nullptr);
+    size_t tb = 0, tc = 0;
+    CHECK(api->Mem_ClassStats(kTask, &tb, &tc) && tb >= 24 && tc == 1);
+    fn::mem::TaskHeap::Free(t, 24, 8);
+    void *br = fn::mem::BranchHeap::Alloc(24, 8);
+    CHECK(br != nullptr);
+    size_t brb = 0, brc = 0;
+    CHECK(api->Mem_ClassStats(kBranch, &brb, &brc) && brb >= 24 && brc == 1);
+    fn::mem::BranchHeap::Free(br, 24, 8);
+    void *u = fn::mem::UiHeap::Alloc(24, 8);
+    CHECK(u != nullptr);
+    size_t ub = 0, uc = 0;
+    CHECK(api->Mem_ClassStats(kUi, &ub, &uc) && ub >= 24 && uc == 1);
+    fn::mem::UiHeap::Free(u, 24, 8);
+    void *cf = fn::detail::CoroFrameAlloc(64, 16);
+    CHECK(cf != nullptr);
+    size_t cb = 0, cc = 0;
+    CHECK(api->Mem_ClassStats(kCoro, &cb, &cc) && cc == 1);
+    fn::detail::CoroFrameFree(cf, 64, 16);
+    CHECK(api->Mem_ClassStats(kCoro, &cb, &cc) && cb == 0 && cc == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+  }
+
+  // 2d. Strict arena classes (review round 1): out-of-range classes fail,
+  // the untagged legacy path stays reachable only via Arena_Alloc.
+  {
+    CHECK(api->Arena_AllocTagged(16, 8, 0xFF) == nullptr);
+    CHECK(api->Arena_AllocTagged(16, 8, 99) == nullptr);
+    void *a = api->Arena_Alloc(16, 8);
+    CHECK(a != nullptr);
+  }
+
+  // 2b. Bump classes ride the per-half ledger: tagged allocs move
+  // Frame/Tick ClassStats (not constant zero) and Arena_Reset reclaims the
+  // active half. Delta-based: independent of earlier suites' leftovers.
+  {
+    constexpr uint8_t kFrame = static_cast<uint8_t>(dota::MemClass::Frame);
+    constexpr uint8_t kTick = static_cast<uint8_t>(dota::MemClass::Tick);
+    size_t f0b = 0, f0c = 0, t0b = 0, t0c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f0b, &f0c));
+    CHECK(api->Mem_ClassStats(kTick, &t0b, &t0c));
+    const size_t q0 = api->Crt_GetQuotaUsedBytes();
+    void *fa = fn::mem::FrameArena::Alloc(64, 8);
+    CHECK(fa != nullptr);
+    void *ta = fn::mem::TickArena::Alloc(32, 8);
+    CHECK(ta != nullptr);
+    size_t f1b = 0, f1c = 0, t1b = 0, t1c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f1b, &f1c));
+    CHECK(api->Mem_ClassStats(kTick, &t1b, &t1c));
+    CHECK(f1b >= f0b + 64 && f1c == f0c + 1);
+    CHECK(t1b >= t0b + 32 && t1c == t0c + 1);
+    // Test-side (env-null) bump traffic stays global-only by design.
+    size_t m_bytes0 = 0, m_count0 = 0;
+    CHECK(api->Mem_ModuleClassStats(0, kFrame, &m_bytes0, &m_count0));
+    CHECK(m_bytes0 == 0 && m_count0 == 0);
+    api->Arena_Reset();
+    size_t f2b = 0, f2c = 0, t2b = 0, t2c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f2b, &f2c));
+    CHECK(api->Mem_ClassStats(kTick, &t2b, &t2c));
+    CHECK(f1b >= f2b + 64 && f1c >= f2c + 1);
+    CHECK(t1b >= t2b + 32 && t1c >= t2c + 1);
+    CHECK(api->Crt_GetQuotaUsedBytes() <= q0);
+  }
+
+  // 3. Dev guard page: in-bounds writes land, the block hugs the page edge.
+  void *g = api->Mem_AllocGuarded(64, 16);
+  CHECK(g != nullptr);
+  CHECK((reinterpret_cast<uintptr_t>(g) & 15u) == 0);
+  static_cast<char *>(g)[0] = 1;
+  static_cast<char *>(g)[63] = 2;
+  const uintptr_t gend = reinterpret_cast<uintptr_t>(g) + 64;
+  CHECK((gend & 4095u) == 0); // user block ends exactly at the NOACCESS page
+  CHECK(api->Mem_LeakCount() == 1);
+  api->Mem_FreeGuarded(g);
+  CHECK(api->Mem_LeakCount() == 0);
+
+  // 4. Overrun past the edge faults immediately (child process).
+  CHECK(Sam174GuardOverrunCrashes(paths.host_dll));
+
+  // 5. fn::mem::Pool: generations + wiped frees.
+  {
+    fn::mem::Pool<Sam174Item, 4> pool;
+    CHECK(pool.Empty() && !pool.Full() && pool.Size() == 0);
+    auto h0 = pool.Emplace(Sam174Item{11});
+    auto h1 = pool.Emplace(Sam174Item{22});
+    CHECK(h0.HasValue() && h1.HasValue());
+    CHECK(pool.Size() == 2);
+    fn::mem::Pool<Sam174Item, 4>::WeakRef w0 = *h0;
+    CHECK(pool.Contains(w0));
+    CHECK(pool.Get(w0).Value()->v == 11);
+    Sam174Item *raw1 = pool.Get(*h1).Value();
+    CHECK(pool.Erase(*h1));
+    CHECK(!pool.Get(*h1).HasValue());
+    CHECK(!pool.Contains(*h1));
+    CHECK(!pool.Erase(*h1)); // double erase is a no-op false
+    // Practical read of the just-freed slot (no reuse happened in between).
+    // The wipe itself is debug-only (F-23), so the pattern holds only there.
+#ifndef NDEBUG
+    const auto *wiped = reinterpret_cast<const uint8_t *>(raw1);
+    for (size_t i = 0; i < sizeof(Sam174Item); ++i)
+      CHECK(wiped[i] == fn::mem::kFreedPattern);
+#else
+    (void)raw1;
+#endif
+    auto h1b = pool.Emplace(Sam174Item{33});
+    CHECK(h1b.HasValue());
+    CHECK(!pool.Get(*h1).HasValue()); // old generation stays dead
+    CHECK(pool.Get(*h1b).Value()->v == 33);
+    pool.Clear();
+    CHECK(pool.Empty() && pool.Size() == 0);
+  }
+
+  // 6. Handle->pointer cache: repeat access within one tick is one load
+  // (the B0-8 gate instrument: hits/misses counted only while armed).
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    host.Tick(6210, 0.033f);
+    const dota::Handle hero_h{s.hero};
+    api->Entity_CacheStatsArm(true);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits0 = 0, misses0 = 0;
+    api->Entity_CacheStats(&hits0, &misses0);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits1 = 0, misses1 = 0;
+    api->Entity_CacheStats(&hits1, &misses1);
+    CHECK(hits1 == hits0 + 2);
+    CHECK(misses1 == misses0);
+    // B0-8 proxy: 16 more repeats in the same tick add 16 hits and no
+    // misses — the single per-tick fill served the whole window.
+    for (int i = 0; i < 16; ++i)
+      CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits2 = 0, misses2 = 0;
+    api->Entity_CacheStats(&hits2, &misses2);
+    CHECK(hits2 == hits1 + 16);
+    CHECK(misses2 == misses1);
+    // Next tick re-syncs once (one fill): repeats stay hits, no new miss.
+    host.Tick(6211, 0.033f);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits3 = 0, misses3 = 0;
+    api->Entity_CacheStats(&hits3, &misses3);
+    CHECK(hits3 == hits2 + 2);
+    CHECK(misses3 == misses2);
+    // Invalid handles take the miss path exactly once per access.
+    CHECK(api->Entity_GetSnapshot(dota::Handle{}) == nullptr);
+    uint64_t hits4 = 0, misses4 = 0;
+    api->Entity_CacheStats(&hits4, &misses4);
+    CHECK(hits4 == hits3);
+    CHECK(misses4 == misses3 + 1);
+    // Disarm freezes the window: further accesses change nothing.
+    api->Entity_CacheStatsArm(false);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits5 = 0, misses5 = 0;
+    api->Entity_CacheStats(&hits5, &misses5);
+    CHECK(hits5 == hits4 && misses5 == misses4);
+  }
+
+  // 6b. Production branch (mock never enabled, no game): the raw resolve
+  // fails cleanly and every access is one counted miss — the same tick-tag
+  // gate the mock branch shares, counted by the B0-8 instrument.
+  // Runs in a fresh child: the parent process has the mock enabled.
+  CHECK(Sam174ProdCacheMisses(paths.host_dll));
+
+  // 7. Unload sweep drains the per-module ledger (SweepQuotaForModule):
+  // a real module loads, ticks, and unloads; every per-module class
+  // bucket — heap and bump — returns to zero with the global aggregate.
+  {
+    CHECK(!paths.test_obj.empty());
+    CHECK(host.LoadPluginEx != nullptr && host.CoffModuleStats != nullptr);
+    host.UnloadAll();
+    host.MockReset();
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    uint64_t gen = 0, mid = 0;
+    size_t widgets = 0, hooks = 0, used = 0, limit = 0;
+    CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen, &mid, &widgets,
+                               &hooks, &used, &limit));
+    CHECK(mid != 0);
+    // The per-module read path is live while the module is loaded.
+    for (uint8_t c = 0;
+         c < static_cast<uint8_t>(dota::MemClass::Count); ++c) {
+      size_t b = 0, n = 0;
+      CHECK(api->Mem_ModuleClassStats(mid, c, &b, &n));
+    }
+    CHECK(!api->Mem_ModuleClassStats(mid, 99, nullptr, nullptr));
+    PopulateOmniMockWorld(host, 200.0f);
+    host.Tick(6220, 0.033f);
+    host.Tick(6221, 0.033f);
+    host.UnloadAll();
+    for (uint8_t c = 0;
+         c < static_cast<uint8_t>(dota::MemClass::Count); ++c) {
+      size_t b = 0, n = 0;
+      CHECK(api->Mem_ModuleClassStats(mid, c, &b, &n));
+      CHECK(b == 0 && n == 0);
+    }
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+  }
+
+  // 7b. A COFF plugin leak is reported with class + allocation site and
+  // swept at unload (SweepQuotaForModule emits the same site + owner per
+  // block via OutputDebugString): the armed test_obj OnLoad leaks one
+  // tagged + one guarded block with a consteval site; the ledger shows
+  // both under the module before unload and zeros after.
+  {
+    CHECK(!paths.test_obj.empty());
+    host.UnloadAll();
+    host.MockReset();
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+    // Mirror of TestOmniPlugin::Sam174LeakCtl (layout 1:1, same tag).
+    struct LeakArm {
+      uint32_t arm = 0;
+    };
+    auto arm_tag = [](size_t sz, size_t al) {
+      return static_cast<uint32_t>((sz * 2654435761ULL) ^ al);
+    };
+    bool existed = false;
+    auto *arm = static_cast<LeakArm *>(api->HotState_GetOrCreate(
+        Hash64Str("TestOmniPlugin/Sam174Leak"), sizeof(LeakArm),
+        alignof(LeakArm), arm_tag(sizeof(LeakArm), alignof(LeakArm)),
+        &existed));
+    CHECK(arm != nullptr);
+    arm->arm = 1;
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    uint64_t mid = 0;
+    CHECK(host.CoffModuleStats(paths.test_obj.c_str(), nullptr, &mid,
+                               nullptr, nullptr, nullptr, nullptr));
+    CHECK(mid != 0);
+    constexpr uint32_t kSite = dota::Hash("sam174-leak");
+    constexpr uint8_t kPlugin = static_cast<uint8_t>(dota::MemClass::Plugin);
+    bool saw_tagged = false, saw_guarded = false;
+    const size_t leaks = api->Mem_LeakCount();
+    for (size_t i = 0; i < leaks; ++i) {
+      dota::MemLeakInfo li{};
+      if (!api->Mem_LeakAt(i, &li))
+        continue;
+      if (li.owner_module != mid || li.file_hash != kSite)
+        continue;
+      if (li.line == 174 && li.mem_class == kPlugin && li.size_bytes >= 64)
+        saw_tagged = true;
+      if (li.line == 175 && li.mem_class == kPlugin && li.size_bytes >= 32)
+        saw_guarded = true;
+    }
+    CHECK(saw_tagged && saw_guarded);
+    size_t pb = 0, pc = 0;
+    CHECK(api->Mem_ModuleClassStats(mid, kPlugin, &pb, &pc));
+    CHECK(pc >= 2 && pb >= 96);
+    host.UnloadAll();
+    for (uint8_t c = 0;
+         c < static_cast<uint8_t>(dota::MemClass::Count); ++c) {
+      size_t b = 0, n = 0;
+      CHECK(api->Mem_ModuleClassStats(mid, c, &b, &n));
+      CHECK(b == 0 && n == 0);
+    }
+    CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+    CHECK(api->Mem_LeakCount() == 0);
+  }
+
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  CHECK(api->Mem_LeakCount() == 0);
+  std::printf("[Suite 174] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 159: COFF loader as the kernel core ===
 //
 // Covers SAM-159 (plan v3 K-02/K-04/K-06): the PluginProcess state machine,
@@ -21384,6 +21786,40 @@ bool RunSuiteSam118(const HostBindings &host,
   api->Arena_Reset();
   CHECK(api->Arena_GetUsedBytes() == 0);
 
+  // 4b. Tagged watermark (SAM-174 review round 1): tagged allocs move the
+  // Frame/Tick class split; restore returns it to baseline — no drift
+  // until the next flip, and the per-module slot of the test caller stays
+  // empty (host/test bump traffic is global-only by design).
+  {
+    constexpr uint8_t kFrame = static_cast<uint8_t>(dota::MemClass::Frame);
+    constexpr uint8_t kTick = static_cast<uint8_t>(dota::MemClass::Tick);
+    host.Tick(122, 0.033f);
+    size_t f0b = 0, f0c = 0, t0b = 0, t0c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f0b, &f0c));
+    CHECK(api->Mem_ClassStats(kTick, &t0b, &t0c));
+    const size_t q1 = api->Crt_GetQuotaUsedBytes();
+    const size_t used0 = api->Arena_GetUsedBytes();
+    const size_t wm2 = api->Arena_SaveWatermark();
+    CHECK(api->Arena_AllocTagged(64, 8, kFrame) != nullptr);
+    CHECK(api->Arena_AllocTagged(32, 8, kTick) != nullptr);
+    size_t f1b = 0, f1c = 0, t1b = 0, t1c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f1b, &f1c));
+    CHECK(api->Mem_ClassStats(kTick, &t1b, &t1c));
+    CHECK(f1b >= f0b + 64 && f1c == f0c + 1);
+    CHECK(t1b >= t0b + 32 && t1c == t0c + 1);
+    size_t mb = 0, mc = 0;
+    CHECK(api->Mem_ModuleClassStats(0, kFrame, &mb, &mc));
+    CHECK(mb == 0 && mc == 0);
+    api->Arena_RestoreWatermark(wm2);
+    size_t f2b = 0, f2c = 0, t2b = 0, t2c = 0;
+    CHECK(api->Mem_ClassStats(kFrame, &f2b, &f2c));
+    CHECK(api->Mem_ClassStats(kTick, &t2b, &t2c));
+    CHECK(f2b == f0b && f2c == f0c);
+    CHECK(t2b == t0b && t2c == t0c);
+    CHECK(api->Arena_GetUsedBytes() == used0);
+    CHECK(api->Crt_GetQuotaUsedBytes() == q1);
+  }
+
   // 5. Quota: arena charged by delta, tracked by peak, credited on recycle.
   host.Tick(130, 0.033f);
   const size_t q0 = api->Crt_GetQuotaUsedBytes();
@@ -22454,8 +22890,10 @@ bool RunSuiteSam164(const HostBindings &host,
   using namespace dota::abi;
 
   // 1. Descriptor table: one row per X entry, same order as the pin.
-  // Merge SAM-158 + SAM-164: 572 dev verbs + Jobs_PoolStats appendix = 573.
-  CHECK(kApiVerbCount == 573u);
+  // Merge SAM-174 + SAM-158 + SAM-164: 572 dev verbs + Jobs_PoolStats
+  // appendix + 11 SAM-174 Memory appendix (review round 1: the Memory tail
+  // moved behind Jobs_PoolStats, so Jobs keeps its base index 572) = 584.
+  CHECK(kApiVerbCount == 584u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -22589,6 +23027,15 @@ int main(int argc, char **argv) {
   dota::detail::InitCompatHost(api);
   dota::detail::InitControlledRuntimes(api);
 
+  // SAM-174: guard-page overrun probe runs in a child process (an overrun
+  // must fault, and a fault must not take the harness down with it).
+  for (int i = 1; i < argc; ++i) {
+    if (std::string_view(argv[i]) == "--sam174-guard-crash")
+      return Sam174GuardCrashChild(api) ? 0 : 1;
+    if (std::string_view(argv[i]) == "--sam174-prod-cache")
+      return Sam174ProdCacheChild(api) ? 0 : 1;
+  }
+
   bool ok = true;
   ok = ok && RunSuite1(api);
   ok = ok && RunSuite83(api);
@@ -22656,6 +23103,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite28(host, api);
   ok = ok && RunSuite29(host, api);
   ok = ok && RunSuite21(host, api, paths);
+  ok = ok && RunSuite174(host, api, paths);
   ok = ok && RunSuite159(host, api, paths);
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);

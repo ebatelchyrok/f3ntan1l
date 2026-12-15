@@ -1114,18 +1114,72 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial,
   return h;
 }
 
+void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
+                          uint32_t tick, bool skip_stale_erase = false);
+void EraseMockBundleLocked(dota::Handle h);
+
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
-  if (!h.IsValid())
+  // SAM-174 round 2: per-tick handle->pointer cache. The tick tag is the
+  // single freshness gate in both modes (the mock only substitutes the fill
+  // source); repeats within a tick are tag hits — one cached load per
+  // handle per tick (see Entity_CacheStats / B0-8). Counting runs only while
+  // armed via Entity_CacheStatsArm, so the release hot path pays one
+  // predictable branch instead of atomic RMWs.
+  const bool armed =
+      g_Ind.entity_cache_stats_armed.load(std::memory_order_relaxed);
+  if (!h.IsValid()) {
+    if (armed)
+      g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
     return nullptr;
+  }
+  const uint32_t tick = g_Runtime.tick_count;
   if (g_Mock.enabled) {
     auto it = g_Runtime.unit_cache.find(h.raw);
-    return it != g_Runtime.unit_cache.end() ? &it->second : nullptr;
+    const bool hit = it != g_Runtime.unit_cache.end() &&
+                     it->second.tick == tick && tick != 0;
+    if (armed) {
+      if (hit)
+        g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
+      else
+        g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (it == g_Runtime.unit_cache.end())
+      return nullptr;
+    // Fresh tag: one load per handle per tick — serve the cached bundle
+    // without touching g_Mock.mtx or rebuilding anything (B0-8).
+    if (hit)
+      return &it->second;
+    // Stale tag (tick advanced without a re-sync, or tick 0): revalidate the
+    // bundle from the mock store instead of retagging torn data. The Tick
+    // path holds g_Mock.mtx already, so take it only when it is free.
+    {
+      std::unique_lock<std::mutex> mlock(g_Mock.mtx, std::try_to_lock);
+      if (mlock.owns_lock()) {
+        if (auto uit = g_Mock.units.find(h.raw); uit != g_Mock.units.end()) {
+          FillMockBundleLocked(h.raw, h, uit->second, tick);
+          auto fresh = g_Runtime.unit_cache.find(h.raw);
+          return fresh != g_Runtime.unit_cache.end() ? &fresh->second
+                                                    : nullptr;
+        }
+        // The unit left the mock store: drop the stale bundle and its rows.
+        EraseMockBundleLocked(h);
+        return nullptr;
+      }
+    }
+    // The mock lock is busy (a concurrent mutation holds it): serve the
+    // previous tick's bundle as-is — still a counted miss, never retagged
+    // as fresh without revalidation.
+    return &it->second;
   }
 
   auto &b = g_Runtime.unit_cache[h.raw];
-  if (b.tick == g_Runtime.tick_count && g_Runtime.tick_count != 0) {
+  if (b.tick == tick && tick != 0) {
+    if (armed)
+      g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
     return &b;
   }
+  if (armed)
+    g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
   void *raw = ResolveEntityFromHandleRaw(h);
   if (!raw)
     return nullptr;
@@ -1321,6 +1375,137 @@ dota::Handle AllocateMockHandle() noexcept {
 // exercises the same bounded table.
 void RecordCensusClassLocked(dota::Hash32 class_hash, dota::Handle h);
 
+// Drops this parent's buff rows (a single-unit refresh owns its parent only;
+// the full sync below clears buff_cache wholesale instead).
+void EraseMockBuffRowsLocked(dota::Handle h) {
+  for (auto it = g_Runtime.buff_cache.begin();
+       it != g_Runtime.buff_cache.end();) {
+    if (it->second.parent == h)
+      it = g_Runtime.buff_cache.erase(it);
+    else
+      ++it;
+  }
+}
+
+// Drops one mock unit's action rows (abilities + items listed on its bundle).
+void EraseMockActionRowsLocked(const CachedUnitBundle &b) {
+  for (dota::Handle ah : b.abilities) {
+    g_Runtime.action_cache.erase(ah.raw);
+    g_Runtime.action_names.erase(ah.raw);
+    g_Runtime.action_costs.erase(ah.raw);
+    g_Runtime.action_charges.erase(ah.raw);
+  }
+  for (dota::Handle ih : b.items) {
+    g_Runtime.action_cache.erase(ih.raw);
+    g_Runtime.action_names.erase(ih.raw);
+    g_Runtime.action_costs.erase(ih.raw);
+    g_Runtime.action_charges.erase(ih.raw);
+  }
+}
+
+// Fills one mock unit's bundle + its action/buff cache rows in place. The
+// per-tick sync calls this for every unit (fill at tick start); the
+// stale-tick path in GetOrBuildUnitBundle reuses it for a single unit, so a
+// bundle whose tick lagged is revalidated from the mock store instead of
+// being retagged blind. Caller must hold g_Runtime.mtx and g_Mock.mtx (the
+// sync holds both; the serve path takes g_Mock.mtx via try_to_lock).
+// hraw must exist in g_Mock.units.
+void FillMockBundleLocked(uint64_t hraw, dota::Handle h, const MockUnit &mu,
+                          uint32_t tick, bool skip_stale_erase) {
+  CachedUnitBundle b{};
+  b.tick = tick;
+  b.info = mu.info;
+  b.unit_name = mu.unit_name;
+  b.class_name = mu.class_name;
+  b.class_hash = mu.class_hash;
+  b.abilities = mu.abilities;
+  b.items = mu.items;
+  b.buffs = mu.buffs;
+  if (mu.is_local_hero || h == g_Mock.local_hero) {
+    b.player_id = g_Mock.local_player_id;
+  }
+  if (auto sit = g_Mock.schema_fields.find(hraw);
+      sit != g_Mock.schema_fields.end()) {
+    if (auto fit = sit->second.find(dota::Hash("m_iHeroFacetKey"));
+        fit != sit->second.end() && fit->second.size() >= sizeof(int32_t)) {
+      std::memcpy(&b.facet_id, fit->second.data(), sizeof(int32_t));
+    }
+    if (auto pit = sit->second.find(dota::Hash("m_nPlayerOwnerID"));
+        pit != sit->second.end() && pit->second.size() >= sizeof(int32_t)) {
+      std::memcpy(&b.player_id, pit->second.data(), sizeof(int32_t));
+    }
+  }
+
+  // A refresh must not leave rows of removed actions/buffs behind (the full
+  // sync clears the caches wholesale; a single refresh only owns this unit):
+  // erase the previous rows first, the fill loops below rewrite the live
+  // ones (mirrors the buff-row handling).
+  if (auto oit = g_Runtime.unit_cache.find(hraw);
+      oit != g_Runtime.unit_cache.end())
+    EraseMockActionRowsLocked(oit->second);
+  // SAM-174 review round 1: the full sync cleared buff_cache wholesale, so
+  // the per-unit erase would scan other units' fresh rows (O(UxB) dead work).
+  if (!skip_stale_erase)
+    EraseMockBuffRowsLocked(h);
+
+  for (dota::Handle ah : mu.abilities) {
+    if (auto ait = g_Mock.actions.find(ah.raw); ait != g_Mock.actions.end()) {
+      dota::ActionInfo ainfo = ait->second.info;
+      ainfo.id = ah;
+      ainfo.owner = h;
+      b.actions.push_back(ainfo);
+      g_Runtime.action_cache[ah.raw] = ainfo;
+      g_Runtime.action_names[ah.raw] = ait->second.name;
+      g_Runtime.action_costs[ah.raw] = ait->second.cost;
+      g_Runtime.action_charges[ah.raw] = ait->second.charges;
+    }
+  }
+  for (dota::Handle ih : mu.items) {
+    if (auto ait = g_Mock.actions.find(ih.raw); ait != g_Mock.actions.end()) {
+      dota::ActionInfo ainfo = ait->second.info;
+      ainfo.id = ih;
+      ainfo.owner = h;
+      ainfo.behavior = ainfo.behavior | dota::AbilityBehavior::Item;
+      b.actions.push_back(ainfo);
+      g_Runtime.action_cache[ih.raw] = ainfo;
+      g_Runtime.action_names[ih.raw] = ait->second.name;
+      g_Runtime.action_costs[ih.raw] = ait->second.cost;
+      g_Runtime.action_charges[ih.raw] = ait->second.charges;
+    }
+  }
+
+  for (dota::Handle bh : mu.buffs) {
+    if (auto bit = g_Mock.buffs.find(bh.raw); bit != g_Mock.buffs.end()) {
+      const MockBuff &mb = bit->second;
+      CachedBuffInfo bi{};
+      bi.id = mb.id;
+      bi.parent = h;
+      bi.caster = mb.caster;
+      bi.ability = mb.ability;
+      bi.name = mb.name;
+      bi.name_hash = mb.name_hash;
+      bi.duration = mb.duration;
+      bi.die_time = mb.die_time;
+      bi.stacks = mb.stacks;
+      bi.is_debuff = mb.is_debuff;
+      g_Runtime.buff_cache[bh.raw] = std::move(bi);
+    }
+  }
+
+  g_Runtime.unit_cache[hraw] = std::move(b);
+}
+
+// Drops a stale bundle whose unit left the mock store, with that unit's
+// action and buff rows (mirrors the sync's clear-then-fill for one unit).
+void EraseMockBundleLocked(dota::Handle h) {
+  if (auto it = g_Runtime.unit_cache.find(h.raw);
+      it != g_Runtime.unit_cache.end()) {
+    EraseMockActionRowsLocked(it->second);
+    g_Runtime.unit_cache.erase(it);
+  }
+  EraseMockBuffRowsLocked(h);
+}
+
 // Rebuilds g_Runtime views cleanly from g_Mock (caller must hold g_Mock.mtx and
 // g_Runtime.mtx)
 void SyncRuntimeFromMockLocked(bool publish_ring) {
@@ -1365,75 +1550,9 @@ void SyncRuntimeFromMockLocked(bool publish_ring) {
     dota::Handle h = mu.info.id;
     g_Runtime.all_live_entities.push_back(h);
 
-    CachedUnitBundle b{};
-    b.tick = g_Runtime.tick_count;
-    b.info = mu.info;
-    b.unit_name = mu.unit_name;
-    b.class_name = mu.class_name;
-    b.class_hash = mu.class_hash;
-    b.abilities = mu.abilities;
-    b.items = mu.items;
-    b.buffs = mu.buffs;
-    if (mu.is_local_hero || h == g_Mock.local_hero) {
-      b.player_id = g_Mock.local_player_id;
-    }
-    if (auto sit = g_Mock.schema_fields.find(hraw);
-        sit != g_Mock.schema_fields.end()) {
-      if (auto fit = sit->second.find(dota::Hash("m_iHeroFacetKey"));
-          fit != sit->second.end() && fit->second.size() >= sizeof(int32_t)) {
-        std::memcpy(&b.facet_id, fit->second.data(), sizeof(int32_t));
-      }
-      if (auto pit = sit->second.find(dota::Hash("m_nPlayerOwnerID"));
-          pit != sit->second.end() && pit->second.size() >= sizeof(int32_t)) {
-        std::memcpy(&b.player_id, pit->second.data(), sizeof(int32_t));
-      }
-    }
-
-    for (dota::Handle ah : mu.abilities) {
-      if (auto ait = g_Mock.actions.find(ah.raw); ait != g_Mock.actions.end()) {
-        dota::ActionInfo ainfo = ait->second.info;
-        ainfo.id = ah;
-        ainfo.owner = h;
-        b.actions.push_back(ainfo);
-        g_Runtime.action_cache[ah.raw] = ainfo;
-        g_Runtime.action_names[ah.raw] = ait->second.name;
-        g_Runtime.action_costs[ah.raw] = ait->second.cost;
-        g_Runtime.action_charges[ah.raw] = ait->second.charges;
-      }
-    }
-    for (dota::Handle ih : mu.items) {
-      if (auto ait = g_Mock.actions.find(ih.raw); ait != g_Mock.actions.end()) {
-        dota::ActionInfo ainfo = ait->second.info;
-        ainfo.id = ih;
-        ainfo.owner = h;
-        ainfo.behavior = ainfo.behavior | dota::AbilityBehavior::Item;
-        b.actions.push_back(ainfo);
-        g_Runtime.action_cache[ih.raw] = ainfo;
-        g_Runtime.action_names[ih.raw] = ait->second.name;
-        g_Runtime.action_costs[ih.raw] = ait->second.cost;
-        g_Runtime.action_charges[ih.raw] = ait->second.charges;
-      }
-    }
-
-    for (dota::Handle bh : mu.buffs) {
-      if (auto bit = g_Mock.buffs.find(bh.raw); bit != g_Mock.buffs.end()) {
-        const MockBuff &mb = bit->second;
-        CachedBuffInfo bi{};
-        bi.id = mb.id;
-        bi.parent = h;
-        bi.caster = mb.caster;
-        bi.ability = mb.ability;
-        bi.name = mb.name;
-        bi.name_hash = mb.name_hash;
-        bi.duration = mb.duration;
-        bi.die_time = mb.die_time;
-        bi.stacks = mb.stacks;
-        bi.is_debuff = mb.is_debuff;
-        g_Runtime.buff_cache[bh.raw] = std::move(bi);
-      }
-    }
-
-    g_Runtime.unit_cache[hraw] = std::move(b);
+    // Caches were cleared wholesale above: no stale rows exist for this
+    // unit yet, skip the per-unit erase (O(UxB) dead scans otherwise).
+    FillMockBundleLocked(hraw, h, mu, g_Runtime.tick_count, true);
 
     switch (mu.info.kind) {
     case dota::EntityKind::Hero:

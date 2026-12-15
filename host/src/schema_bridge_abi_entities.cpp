@@ -70,14 +70,267 @@ namespace host_impl {
 
 
 void *Mem_Alloc(size_t size, size_t align) {
-  // SAM-118: plugin-driven heap; counted when a tick is armed (QA/overlay).
-  if (host::g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
-    host::g_Ind.tick_alloc_count.fetch_add(1, std::memory_order_relaxed);
-  return _aligned_malloc(size ? size : 1,
-                         align > sizeof(void *) ? align : sizeof(void *));
+  // SAM-174: the plugin heap is one per module (quota heap, freed on unload).
+  // Untagged legacy entry: class Plugin, unknown allocation site.
+  return host::QuotaAllocTaggedForEnv(
+      host::ResolveCallerCoffEnv(), size, align,
+      static_cast<uint8_t>(dota::MemClass::Plugin), 0, 0);
 }
 
-void Mem_Free(void *ptr) { _aligned_free(ptr); }
+void Mem_Free(void *ptr) {
+  // SAM-174 round 2: cross-guard included — a guarded pointer handed here
+  // is drained from its VirtualAlloc span inside QuotaFreeForEnv, never
+  // through _aligned_free, so the layer stays total over both allocators.
+  host::QuotaFreeForEnv(host::ResolveCallerCoffEnv(), ptr, 0, 0);
+}
+
+// SAM-174: class- and site-tagged plugin-heap alloc (R-19: no limits, only
+// accounting; the sweep frees whatever is outstanding on unload).
+void *Mem_AllocTagged(size_t size, size_t align, uint8_t mem_class,
+                      uint32_t file_hash, uint32_t line) {
+  return host::QuotaAllocTaggedForEnv(host::ResolveCallerCoffEnv(), size,
+                                      align, mem_class, file_hash, line);
+}
+
+size_t Mem_LeakCount() {
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  return host::g_Ind.quota_alloc_sizes.size() +
+         host::g_Ind.guarded_allocs.size();
+}
+
+bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out) {
+  if (out == nullptr)
+    return false;
+  // SAM-174 review round 1: one locked snapshot of the side holding the
+  // index, nth_element to the i-th address. The Count/At pair stays a
+  // best-effort enumeration under concurrent alloc/free, but a single At
+  // call can no longer skip or repeat entries: the order is deterministic
+  // for a fixed ledger content. Full enumeration via Count+At is O(N^2),
+  // acceptable for this small-N debug/test path (bulk dumps go through
+  // the unload sweep report instead).
+  size_t heap_n = 0;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    heap_n = host::g_Ind.quota_alloc_sizes.size();
+  }
+  const auto by_key = [](const auto &a, const auto &b) {
+    return a.first < b.first;
+  };
+  if (index < heap_n) {
+    std::vector<std::pair<uintptr_t, host::IndustrialState::QuotaAllocRecord>>
+        heap;
+    {
+      std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+      heap.assign(host::g_Ind.quota_alloc_sizes.begin(),
+                  host::g_Ind.quota_alloc_sizes.end());
+    }
+    if (index >= heap.size())
+      return false;
+    std::nth_element(heap.begin(), heap.begin() + index, heap.end(), by_key);
+    const auto &rec = heap[index].second;
+    out->size_bytes = rec.size;
+    // SAM-174 round 2: the owning module travels with the record, so
+    // leaks of different plugins stay distinguishable through the API.
+    // owner_module is snapshotted at alloc time: this read never touches
+    // env, which a parallel unload may have destroyed after the snapshot.
+    out->owner_module = rec.owner_module;
+    out->mem_class = rec.mem_class;
+    out->file_hash = rec.file_hash;
+    out->line = rec.line;
+    return true;
+  }
+  const size_t gi = index - heap_n;
+  std::vector<std::pair<uintptr_t, host::IndustrialState::GuardedAllocRecord>>
+      guarded;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    guarded.assign(host::g_Ind.guarded_allocs.begin(),
+                   host::g_Ind.guarded_allocs.end());
+  }
+  if (gi >= guarded.size())
+    return false;
+  std::nth_element(guarded.begin(), guarded.begin() + gi, guarded.end(),
+                   by_key);
+  const auto &grec = guarded[gi].second;
+  out->size_bytes = grec.user_bytes;
+  out->owner_module = grec.owner_module;
+  out->mem_class = static_cast<uint8_t>(dota::MemClass::Plugin);
+  out->file_hash = grec.file_hash;
+  out->line = grec.line;
+  return true;
+}
+
+bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count) {
+  if (mem_class >= host::IndustrialState::kMemClassCount)
+    return false;
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  // SAM-174 round 2: heap bytes plus both transient bump halves (live arena
+  // bytes at any moment are active + grace, as promised in
+  // schema_bridge_internal.hpp), so Frame/Tick split reads are real.
+  const size_t arena_bytes =
+      host::g_Ind.arena_half_class_bytes[0][mem_class] +
+      host::g_Ind.arena_half_class_bytes[1][mem_class];
+  const size_t arena_count =
+      host::g_Ind.arena_half_class_count[0][mem_class] +
+      host::g_Ind.arena_half_class_count[1][mem_class];
+  if (out_bytes != nullptr)
+    *out_bytes = host::g_Ind.mem_class_bytes[mem_class] + arena_bytes;
+  if (out_count != nullptr)
+    *out_count = host::g_Ind.mem_class_count[mem_class] + arena_count;
+  return true;
+}
+
+// SAM-174 (+round 3 bump split): per-module split of the class ledger
+// (key = module_id, 0 = host/test caller). Heap bytes come from the ledger;
+// live bump-arena bytes per module come from the env slots of both halves
+// (active + grace, the same window as the global read). env-null (host/test)
+// bump traffic is never recorded and stays global-only by design.
+bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
+                          size_t *out_bytes, size_t *out_count) {
+  if (mem_class >= host::IndustrialState::kMemClassCount)
+    return false;
+  size_t bytes = 0, count = 0;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    auto it = host::g_Ind.mem_class_by_module.find(module_id);
+    if (it != host::g_Ind.mem_class_by_module.end()) {
+      bytes = it->second.bytes[mem_class];
+      count = it->second.count[mem_class];
+    }
+    for (uint32_t h = 0; h < 2; ++h) {
+      const size_t n = host::g_Ind.arena_half_env_n[h];
+      for (size_t i = 0; i < n; ++i) {
+        const auto &slot = host::g_Ind.arena_half_env[h][i];
+        if (slot.env == nullptr || slot.env->module_id != module_id)
+          continue;
+        bytes += slot.class_bytes[mem_class];
+        count += slot.class_count[mem_class];
+      }
+    }
+  }
+  if (out_bytes != nullptr)
+    *out_bytes = bytes;
+  if (out_count != nullptr)
+    *out_count = count;
+  return true;
+}
+
+// SAM-174 round 2: env-parameterized dev guard-page alloc. The user block
+// ends exactly at the NOACCESS page (user == guard - user_size): both are
+// multiples of the normalized power-of-two align, so any overrun faults
+// immediately instead of landing in slack. Over-aligned (> page) or absurd
+// sizes fall back to the tagged quota heap, still ledger-tracked, so the
+// paired Mem_FreeGuarded drains them instead of leaking to unload.
+void *Mem_AllocGuardedForEnv(host::CoffEnvironment *env, size_t size,
+                             size_t align, uint32_t file_hash,
+                             uint32_t line) {
+  constexpr size_t kPage = 4096;
+  constexpr uint8_t kClass = static_cast<uint8_t>(dota::MemClass::Plugin);
+  const size_t al = host::NormalizePowerOfTwoAlign(align);
+  if (al > kPage || size >= (SIZE_MAX >> 1))
+    return host::QuotaAllocTaggedForEnv(env, size, al, kClass, file_hash,
+                                       line);
+  const size_t sz = size ? size : 1;
+  // SAM-174 review round 1: guard pages join the quota (the same sz the
+  // release heap charges), so a dev over-quota alloc refuses exactly where
+  // release would. The page overhead stays uncharged (dev-only cost).
+  if (env) {
+    size_t eused = env->quota_used.load(std::memory_order_relaxed);
+    for (;;) {
+      const size_t elim = env->quota_limit.load(std::memory_order_relaxed);
+      if (eused + sz > elim)
+        return nullptr;
+      if (env->quota_used.compare_exchange_weak(eused, eused + sz,
+                                                std::memory_order_relaxed,
+                                                std::memory_order_relaxed))
+        break;
+    }
+  }
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    if (host::g_Ind.quota_used_bytes + sz > host::g_Ind.quota_limit_bytes) {
+      if (env)
+        env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
+      return nullptr;
+    }
+    host::g_Ind.quota_used_bytes += sz;
+    if (host::g_Ind.quota_used_bytes > host::g_Ind.quota_peak_bytes)
+      host::g_Ind.quota_peak_bytes = host::g_Ind.quota_used_bytes;
+  }
+  // Round the user size up to the normalized align; guard is page-aligned
+  // and al divides the page, so guard - user_size stays al-aligned: the
+  // user range hugs the guard page with no mask and no slack.
+  const size_t user_size = (sz + al - 1) / al * al;
+  const size_t pages = (user_size + kPage - 1) / kPage;
+  const size_t total = pages * kPage + kPage;
+  uint8_t *base = static_cast<uint8_t *>(
+      VirtualAlloc(nullptr, total, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+  if (base == nullptr) {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::g_Ind.quota_used_bytes =
+        host::g_Ind.quota_used_bytes >= sz
+            ? host::g_Ind.quota_used_bytes - sz
+            : 0;
+    if (env)
+      env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
+    return nullptr;
+  }
+  uint8_t *guard = base + pages * kPage;
+  DWORD old = 0;
+  if (!VirtualProtect(guard, kPage, PAGE_NOACCESS, &old)) {
+    VirtualFree(base, 0, MEM_RELEASE);
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::g_Ind.quota_used_bytes =
+        host::g_Ind.quota_used_bytes >= sz
+            ? host::g_Ind.quota_used_bytes - sz
+            : 0;
+    if (env)
+      env->quota_used.fetch_sub(sz, std::memory_order_relaxed);
+    return nullptr;
+  }
+  void *user = guard - user_size;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::IndustrialState::GuardedAllocRecord grec{};
+    grec.base = base;
+    grec.total_bytes = total;
+    grec.user_bytes = user_size;
+    grec.charged_bytes = sz;
+    grec.env = env;
+    grec.owner_module = env != nullptr ? env->module_id : 0;
+    grec.file_hash = file_hash;
+    grec.line = line;
+    host::g_Ind.guarded_allocs[reinterpret_cast<uintptr_t>(user)] = grec;
+    host::g_Ind.AddClassUsage(env, kClass, user_size);
+  }
+  if (host::g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
+    host::g_Ind.tick_alloc_count.fetch_add(1, std::memory_order_relaxed);
+  return user;
+}
+
+void *Mem_AllocGuarded(size_t size, size_t align) {
+  return Mem_AllocGuardedForEnv(host::ResolveCallerCoffEnv(), size, align, 0,
+                                0);
+}
+
+// SAM-174 round 1 (review): site-tagged guarded alloc — the dev leak ledger
+// prints the allocation site like the tagged heap path does.
+void *Mem_AllocGuardedAt(size_t size, size_t align, uint32_t file_hash,
+                         uint32_t line) {
+  return Mem_AllocGuardedForEnv(host::ResolveCallerCoffEnv(), size, align,
+                                file_hash, line);
+}
+
+void Mem_FreeGuarded(void *ptr) {
+  if (ptr == nullptr)
+    return;
+  if (host::FreeGuardedIfPresent(ptr))
+    return;
+  // Quota fallback of an over-aligned Mem_AllocGuarded (or any plain heap
+  // block): drain through the ledger when known, silent no-op otherwise.
+  if (host::QuotaAllocSize(ptr) > 0)
+    host::QuotaFreeForEnv(host::ResolveCallerCoffEnv(), ptr, 0, 0);
+}
 
 void *Mem_Cpy(void *dst, size_t dst_sz, const void *src, size_t count) {
   if (!dst || !src || count == 0)
@@ -660,6 +913,29 @@ const dota::HeroInfo *Entity_GetSnapshot(dota::Handle ent) {
   std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
   auto *b = host::GetOrBuildUnitBundle(ent);
   return b ? &b->info : nullptr;
+}
+
+// SAM-174: per-tick handle->pointer cache counters for the profiler overlay
+// (repeat access within a tick costs one load — the B0-8 gate).
+void Entity_CacheStats(uint64_t *out_hits, uint64_t *out_misses) {
+  if (out_hits != nullptr)
+    *out_hits = host::g_Ind.entity_cache_hits.load(std::memory_order_relaxed);
+  if (out_misses != nullptr)
+    *out_misses =
+        host::g_Ind.entity_cache_misses.load(std::memory_order_relaxed);
+}
+
+// SAM-174 round 2: arm (and zero) the cache counters for a profiling window;
+// disarm freezes them for the read. The hot path reads the flag once and
+// counts only while armed, so the release hot path pays one predictable
+// branch instead of atomic RMWs.
+void Entity_CacheStatsArm(bool enable) {
+  if (enable) {
+    host::g_Ind.entity_cache_hits.store(0, std::memory_order_relaxed);
+    host::g_Ind.entity_cache_misses.store(0, std::memory_order_relaxed);
+  }
+  host::g_Ind.entity_cache_stats_armed.store(enable,
+                                             std::memory_order_relaxed);
 }
 
 int32_t Entity_GetIndex(dota::Handle ent) {
