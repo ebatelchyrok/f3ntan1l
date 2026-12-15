@@ -333,12 +333,28 @@ jobs:
           retention-days: 14
 
       # gen-check needs cue; the module proxy verifies the pinned version
-      # against the Go checksum database.
+      # against the Go checksum database. go install must fail the step on
+      # error (a trailing Add-Content used to mask its exit code and leave
+      # gen-check without cue); transient proxy stream errors are retried,
+      # late attempts fall back to GOPROXY=direct (version stays pinned,
+      # checksum DB verification still applies).
       - name: Install cue (pinned)
         shell: pwsh
         run: |
-          go install cuelang.org/go/cmd/cue@v0.18.0
-          Add-Content $env:GITHUB_PATH (Join-Path (go env GOPATH) 'bin')
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path (go env GOPATH) 'bin'
+          $ok = $false
+          for ($i = 1; $i -le 5; $i++) {
+            if ($i -ge 3) { $env:GOPROXY = 'direct' }
+            & go install cuelang.org/go/cmd/cue@v0.18.0
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "cue install attempt $i failed, retrying..."
+            Start-Sleep -Seconds ($i * 15)
+          }
+          if (-not $ok) { Write-Error 'cue install failed after 5 attempts'; exit 1 }
+          & (Join-Path $bin 'cue.exe') version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content $env:GITHUB_PATH $bin
 
       - name: Generated headers match the generator
         run: just gen-check

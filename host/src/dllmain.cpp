@@ -68,6 +68,20 @@ FENTANYL_HOST_API const void *FentanylCoffGetApiProc(const wchar_t *path,
   return host::GetModuleManager().ModuleApiProc(path, proc_name);
 }
 
+FENTANYL_HOST_API const void *FentanylCoffGetApiTableFieldForTest(
+    const wchar_t *path, const char *proc_name) {
+  if (!path || !proc_name)
+    return nullptr;
+  return host::GetModuleManager().ModuleApiTableField(path, proc_name);
+}
+
+FENTANYL_HOST_API uint64_t
+FentanylCoffReducedCapsForTest(const wchar_t *path) {
+  if (!path)
+    return 0;
+  return host::GetModuleManager().ModuleReducedCaps(path);
+}
+
 FENTANYL_HOST_API bool
 FentanylCoffModuleStats(const wchar_t *path, uint64_t *out_generation,
                         uint64_t *out_module_id, size_t *out_widgets,

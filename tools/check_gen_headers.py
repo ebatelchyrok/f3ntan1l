@@ -51,10 +51,10 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (merge SAM-174 + SAM-171/dev, measured 2026-12-15):
-# one-hero quoted-include closure in bytes, keyed by resolved path
-# (per-edge resolution). Re-pin from this tool's output when red, with
-# the task/PR that justified it.
+# R3 pin (merge SAM-163 + dev, measured 2026-12-15): one-hero
+# quoted-include closure in bytes, keyed by resolved path (per-edge
+# resolution). Re-pin from this tool's output when red, with the task/PR
+# that justified it.
 # 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
 # drift already present on origin/dev (SAM-166 fn:: growth, SAM-170
 # layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no sdk/include
@@ -66,6 +66,18 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # same-size IR-hash lines, headers outside the lion closure); merged
 # SAM-171 tree likewise re-measures 10571119 at 76 files: neither adds
 # bytes here (both histories kept).
+# SAM-175 side: +223 B (abi_autogen.hpp 0x001E.1 bump +124, bridge_def.hpp
+# Service_* verbs +99) then round-1 10564357 -> 10566123 (+1766 B):
+# review-mandated per-verb K-08 caps (DOTA_VERB annotations on ~170
+# bridge_def rows) + coff_caps kCapLegacyGroupMask/kCapAll narrowing +
+# fn::caps doc tweaks.
+# SAM-175/dev merge: re-pin 10566123/10571119 -> 10573108 to fact (union of
+# both sides' headers, file count unchanged at 76) -> 10573190 (+82 B,
+# SAM-175 CI fix 4: dota::coff::kCapBenign alias that unbreaks the MSVC
+# build + kCurrentApiVersion 0x001E0002 bump comment for the api-verbs
+# gate). Merged tree re-measures exactly 10573190 at 76 files (SAM-171
+# clock/estimate/units add nothing to this closure; re-measured
+# 2026-12-15 on the SAM-175/dev merge).
 # 10571119 -> 10577989 (+6870): SAM-163 task priorities/EDF/inheritance
 # (TaskPriority, Lane::Inherit, LaneOf/WithPriority in jobs_abi.hpp and
 # jobs.hpp; +3 Jobs verbs in bridge_def.hpp/api_verbs_gen.hpp/abi_autogen.hpp),
@@ -85,19 +97,27 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merge SAM-163 + SAM-174: union of both growths above, re-measured
 # via this tool's output on the merged tree: 10581349 -> 10588582 (+7233,
 # SAM-163 headers + merged bridge/api_verbs/abi history) at 78 files.
-# Merged tree (this merge) re-measures 10581349 at 78 files via this
-# tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
-# (same-size IR-hash header lines, tools/ outside the closure).
-# 10581349 -> 10581442 (+93, still 78 files): SAM-173 [plan v3 B1-6]
-# typed columns add the kNoField sentinel to field_traits.hpp (in the
-# lion closure via the generated schema headers; verified the only
-# closure-member delta vs origin/dev, +288 B). The new columns.hpp /
+# Merge SAM-175 + SAM-174 (attempt 2): union of both sides, re-pinned to
+# fact 10581349 -> 10583884 (+2535 B at 78 files: SAM-175 DOTA_VERB caps
+# annotations on the shared bridge_def rows + 0x001E0004 bump comment +
+# coff_caps kCapBenign alias; SAM-174 headers already in the closure).
+# Semantic fix on the merged tree: the SAM-175 Hook_Subscribe `//` note sat
+# inside DOTA_SDK_API_TABLE and cut the macro (a `//` line carries no `\`),
+# hiding Traits..Unsafe + appendix from check_abi_groups (23 missing
+# sections) and truncating the compiled table; reworded as a `\`-continued
+# `/* */` note with identical meaning -> 10583924 (+40 B, still 78 files).
+# SAM-173 [plan v3 B1-6] typed columns add the kNoField sentinel to
+# field_traits.hpp (in the lion closure via the generated schema headers;
+# 10581349 -> 10581442 (+93, still 78 files) at first measure, +288 B final:
+# the only closure-member delta vs origin/dev). The new columns.hpp /
 # column_ids.hpp / snapshot.hpp deltas stay outside this closure
-# (file count unchanged), so this re-pins the task's own growth.
-# Union of both sides (this merge): 10588582 + 288 (SAM-173 kNoField
-# sentinel as merged into field_traits.hpp) = 10588870 at 78 files,
-# re-measured via this tool's output on the merged tree.
-CLOSURE_BYTES_PIN = 10588870
+# (file count unchanged).
+# Merge SAM-163 + dev (attempt 2): union of both growths above (SAM-163
+# headers + SAM-175 DOTA_VERB caps + 0x001E0006 bump comment), re-pinned
+# to fact via this tool's output on the merged tree: 10588870 -> 10592023
+# (+3153 B at 78 files: SAM-175 DOTA_VERB caps annotations + kCapBenign +
+# 0x001E0006 merge comment; SAM-174/SAM-173 growth already in both pins).
+CLOSURE_BYTES_PIN = 10592023
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
