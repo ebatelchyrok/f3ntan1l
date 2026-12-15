@@ -1,0 +1,15 @@
+# SAM-176 (plan_v3 V-09): per-module size caps, hand-written code only.
+#
+# One row per subtree:
+#   <glob> <max-lines>  # <why> | owner: <area>
+# Generated headers (generated/) are machine output governed by just
+# gen-check, not by line caps, so they are excluded from every glob.
+# A file over its cap fails the gate (tools/decay_gates.py): split the
+# module instead of growing it. Caps sit ~20% above the current maximum so
+# normal work fits and only real growth trips the wire.
+
+sdk/include/** 4200  # hand-written dota::/fn:: facades (current max 3526 entities.hpp) | owner: sdk
+host/** 7000  # host + schema bridge (current max 5844 schema_bridge_internal.hpp) | owner: host
+plugins/** 1200  # example/corpus plugins stay small (current max 937 tinker_brain.cpp) | owner: sdk
+tools/*.py 1000  # hermetic gate scripts (current max 773 perf_gate.py) | owner: infra
+tools/*/*.py 1000  # gate helpers in subdirs (current max 643 refgate.py) | owner: infra
