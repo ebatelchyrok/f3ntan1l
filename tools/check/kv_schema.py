@@ -327,7 +327,11 @@ def check_value_kind(declared: str, raw: str) -> bool:
         return bool(INT_RE.match(raw.strip()))
     if declared == "float":
         return bool(FLOAT_RE.match(raw.strip()))
-    return True  # str accepts anything
+    if declared == "str":
+        # Enum/string keys must read as text: a purely numeric value
+        # ("AbilityUnitTargetTeam" "123") is a type change, not a string.
+        return infer_kind(raw) in ("str", "flags")
+    return True
 
 
 # --- Validation --------------------------------------------------------------
@@ -367,13 +371,30 @@ def validate_block(name: str, block: dict, baseline_kinds: dict,
                                     f"в AbilityValues '{sub}'"))
                                 raw[ek_where] = ev if isinstance(ev, str) else dict(ev)
                             elif dk in ("delta", "ref"):
-                                continue  # talent/scepter/shard/facet runs, refs
+                                # Talent/facet deltas ("special_bonus_*") are
+                                # numeric runs ("+250"): prose here is a type
+                                # change, not a talent reference.
+                                if not isinstance(ev, str) or not check_value_kind(
+                                        "numrun", ev):
+                                    findings.append(Finding(
+                                        "error", ek_where,
+                                        f"смена типа ключа: '{ek}' не читается "
+                                        f"как числовой ряд"))
                             elif not isinstance(ev, str) or not check_value_kind(dk, ev):
                                 findings.append(Finding(
                                     "error", ek_where,
                                     f"смена типа ключа: '{ek}' не читается как {dk}"))
                     elif isinstance(node, str):
-                        known[f"{sub}"] = "numrun"
+                        # Scalar AbilityValues entry ("duration" "2.0 2.4"):
+                        # prose here breaks the same contract as a bad "value".
+                        if not check_value_kind("numrun", node):
+                            findings.append(Finding(
+                                "error", sub_where,
+                                f"смена типа ключа: '{sub}' не читается "
+                                f"как числовой ряд"))
+                            known[f"{sub}"] = infer_kind(node)
+                        else:
+                            known[f"{sub}"] = "numrun"
                 known[key] = "table"
                 continue
             if key in schema and schema[key][0] == "table":
@@ -510,7 +531,7 @@ def main(argv: list) -> int:
         if not files:
             print(f"kv_schema: no KV files under {vpk_dir} (loud skip, not green)",
                   file=sys.stderr)
-            return 0
+            return 2
     if not files:
         files = sorted(str(p) for p in FIXTURES.glob("clean_*.txt"))
     if not files:
@@ -614,6 +635,43 @@ def self_test() -> int:
               "report lists the new field")
         check("Красное звено" in report and "AbilityCooldown" in report,
               "report lists the red link")
+
+    # Talent/facet deltas and scalar specials are numeric, enum strings are
+    # text: prose or digits in the wrong place is a red link, not a skip.
+    def doc_with(sub_node, extra_top=None):
+        top = {"AbilityBehavior": "DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"}
+        if extra_top:
+            top.update(extra_top)
+        top["AbilityValues"] = {"duration": sub_node}
+        return {"probe": top}
+
+    f_delta, _ = validate_doc(
+        doc_with({"value": "2.0", "special_bonus_unique_x": "soon"}), {})
+    check(any(f.severity == "error" and "special_bonus_unique_x" in f.where
+              for f in f_delta),
+          "talent delta prose is a red link")
+    f_facet, _ = validate_doc(
+        doc_with({"value": "2.0", "special_bonus_facet_x": "soon"}), {})
+    check(any(f.severity == "error" and "special_bonus_facet_x" in f.where
+              for f in f_facet),
+          "facet delta prose is a red link")
+    f_scalar, _ = validate_doc(doc_with("soon"), {})
+    check(any(f.severity == "error" and "duration" in f.where
+              for f in f_scalar),
+          "scalar special prose is a red link")
+    f_enum, _ = validate_doc(
+        doc_with("2.0", {"AbilityUnitTargetTeam": "123"}), {})
+    check(any(f.severity == "error" and "AbilityUnitTargetTeam" in f.where
+              for f in f_enum),
+          "numeric enum string is a red link")
+    f_ok, _ = validate_doc(
+        doc_with({"value": "2.0", "special_bonus_unique_x": "+250"}), {})
+    check(not [f for f in f_ok if f.severity == "error"],
+          "numeric talent delta stays green")
+
+    # Empty --vpk-dir is a loud skip, not a green pass.
+    check(main(["--vpk-dir", "/definitely/missing-kv-dir"]) == 2,
+          "empty vpk dir exits nonzero")
 
     # Clean fixture: no red links, exit path stays 0.
     clean = sorted(FIXTURES.glob("clean_*.txt"))

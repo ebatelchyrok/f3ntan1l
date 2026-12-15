@@ -20584,8 +20584,11 @@ bool RunSuiteSam171() {
 bool RunSuiteSam172() {
   std::printf("[Suite Sam172] KV formulas + ability traits...\\n");
 
-  // Formulas: five abilities, one per behavior kind (unit nuke,
-  // point-or-unit, unit disable, channel, no-target item).
+  // Formulas: five KV references (four abilities plus one item): unit
+  // nuke, point-or-unit, unit disable, channel drain, no-target item.
+  // The formulas read specials rows, not behavior flags, so behavior-kind
+  // coverage lives in the TargetOf mapping proofs below (pure Point,
+  // Toggle, NoTarget, Channel, Passive flags need no game data).
   {
     using dota::values::At;
     using dota::values::AtGains;
@@ -20619,12 +20622,20 @@ bool RunSuiteSam172() {
     using dota::traits::IsChannelledAbility;
     using dota::traits::ItemSavesAs;
     using dota::traits::PiercesImmunityOf;
+    using dota::traits::TargetOf;
     using dota::traits::TargetOfAbility;
     using dota::AbilityId;
     using dota::ItemId;
     using dota::Target;
     CHECK(TargetOfAbility(AbilityId::LionImpale) == Target::PointOrUnit);
     CHECK(TargetOfAbility(AbilityId::LionFingerOfDeath) == Target::Unit);
+    // Pure behavior kinds, no game data: every TargetOf branch is pinned.
+    CHECK(TargetOf(Enum::AbilityBehavior::Point) == Target::Point);
+    CHECK(TargetOf(Enum::AbilityBehavior::UnitTarget) == Target::Unit);
+    CHECK(TargetOf(Enum::AbilityBehavior::Toggle) == Target::Toggle);
+    CHECK(TargetOf(Enum::AbilityBehavior::NoTarget) == Target::NoTarget);
+    CHECK(TargetOf(Enum::AbilityBehavior::Channelled) == Target::Channel);
+    CHECK(TargetOf(Enum::AbilityBehavior::None) == Target::Passive);
     CHECK(DamageTypeOf(AbilityId::LionImpale) ==
           dota::Enum::DamageType::Magical);
     CHECK(PiercesImmunityOf(AbilityId::BatriderFlamingLasso));

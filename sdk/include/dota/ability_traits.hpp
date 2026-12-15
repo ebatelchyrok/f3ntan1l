@@ -195,6 +195,19 @@ concept NoTargetAbility =
 }  // namespace dota::traits
 
 // Trait proofs: behavior mapping, damage types, immunity, channel, upgrades.
+// Pure behavior kinds (no game data): every TargetOf branch is pinned.
+static_assert(dota::traits::TargetOf(dota::Enum::AbilityBehavior::Point) ==
+              dota::Target::Point);
+static_assert(dota::traits::TargetOf(dota::Enum::AbilityBehavior::UnitTarget) ==
+              dota::Target::Unit);
+static_assert(dota::traits::TargetOf(dota::Enum::AbilityBehavior::Toggle) ==
+              dota::Target::Toggle);
+static_assert(dota::traits::TargetOf(dota::Enum::AbilityBehavior::NoTarget) ==
+              dota::Target::NoTarget);
+static_assert(dota::traits::TargetOf(dota::Enum::AbilityBehavior::Channelled) ==
+              dota::Target::Channel);
+static_assert(dota::traits::TargetOf(dota::Enum::AbilityBehavior::None) ==
+              dota::Target::Passive);
 static_assert(dota::traits::TargetOfAbility(dota::AbilityId::LionImpale) ==
               dota::Target::PointOrUnit);
 static_assert(dota::traits::TargetOfAbility(dota::AbilityId::LionFingerOfDeath) ==

@@ -128,9 +128,10 @@ constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level,
 }  // namespace dota::values
 
 // Formula proofs (SAM-172 acceptance): constexpr value equals the KV reference
-// on five abilities, one per behavior kind. Expectations only; the inputs stay
-// in ability_specials.gen.hpp, referenced by typed IDs (no string literals,
-// so the no-handwritten gate stays green).
+// on five KV references (four abilities plus one item). Expectations only;
+// the inputs stay in ability_specials.gen.hpp, referenced by typed IDs
+// (no string literals, so the no-handwritten gate stays green). Behavior-kind
+// coverage lives in ability_traits.hpp (TargetOf mapping over raw flags).
 static_assert(dota::values::At(dota::AbilityId::LionFingerOfDeath,
                                dota::SpecialKey::Damage, 3) == 800.0f);
 static_assert(dota::values::AtGains(dota::AbilityId::LionFingerOfDeath,
