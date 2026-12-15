@@ -17809,10 +17809,23 @@ bool RunSuite147Counters(const HostBindings &host,
   host::PoolTraceCountersSnapshot s2{};
   host.PoolTraceCountersForTest(&s2);
   CHECK(s2.wakes > s1.wakes);
-  api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
+  // Дележ → кражи: один прогон ParallelFor может пройти без межворкерных
+  // краж (равные чанки разбираются локально через сплиты RunRange, а кражи
+  // helping-вызывающего идут мимо счётчика steals), поэтому замер повторяем
+  // ограниченно — тем же опросом, что и парковка выше. Сломанный счётчик так
+  // не спрятать: без прироста за все попытки CHECK всё равно упадёт.
   host::PoolTraceCountersSnapshot s3{};
-  host.PoolTraceCountersForTest(&s3);
-  CHECK(s3.steals > s2.steals);
+  bool stole = false;
+  for (int attempt = 0; attempt < 25 && !stole; ++attempt) {
+    if (attempt > 0)
+      Sleep(20); // дать воркерам запарковаться: следующий прогон стартует
+                 // цепной побудкой вразнобой — окно для кражи шире.
+    host.PoolTraceCountersForTest(&s2);
+    api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr);
+    host.PoolTraceCountersForTest(&s3);
+    stole = (s3.steals > s2.steals);
+  }
+  CHECK(stole);
   { // переполнение: гейты держат 4 воркеров, флуд при max_queued=32
     CHECK(host.JobsSetScheduling(8, 1, 32));
     std::atomic<int> gate{0}, started{0}, done{0};
