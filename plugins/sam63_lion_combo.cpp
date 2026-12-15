@@ -44,12 +44,10 @@ public:
   void OnUnload() {}
 
   void OnUpdate() {
-    CHero me = World::LocalHero();
-    if (!me || !me.IsAlive())
+    auto lion = World::Me<heroes::Lion>();
+    if (!lion || !lion->IsAlive())
       return;
-    heroes::Lion lion = me.As<heroes::Lion>().ValueOr(heroes::Lion{});
-    if (!lion)
-      return;
+    CHero me = *lion;
 
     // Параллельный сбор кандидатов (.par) в caller-буфер; выбор ближайшей —
     // серийно по индексному порядку (детерминирован, бит-в-бит с ClosestTo).
@@ -78,7 +76,7 @@ public:
       }
       if (!found)
         return;
-      StepCombo(lion, nearest);
+      StepCombo(*lion, nearest);
       return;
     }
     size_t best = 0;
@@ -94,7 +92,7 @@ public:
 
     // Шаг комбо — напрямую: Sequencer уже шагает по тикам, ордера уходят
     // с игрового потока (affinity-закон, см. шапку).
-    StepCombo(lion, target);
+    StepCombo(*lion, target);
   }
 };
 
