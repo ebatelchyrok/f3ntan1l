@@ -31,7 +31,18 @@ OUT = REPO / "sdk" / "include" / "dota" / "detail" / "api_verbs_gen.hpp"
 
 LEVELS = ("Unmarked", "Any", "ReadPhase", "Game", "Draw", "Raw")
 COSTS = ("Trivial", "Cheap", "Normal", "Heavy")
-CAPS = {"None": "0", "kCapRaw": "dota::coff::kCapRaw"}
+CAPS = {
+    "None": "0",
+    "kCapRaw": "dota::coff::kCapRaw",
+    "kCapNet": "dota::coff::kCapNet",
+    "kCapServices": "dota::coff::kCapServices",
+    "kCapOrders": "dota::coff::kCapOrders",
+    "kCapUserOrders": "dota::coff::kCapUserOrders",
+    "kCapIntercept": "dota::coff::kCapIntercept",
+    "kCapOverride": "dota::coff::kCapOverride",
+    "kCapDraw": "dota::coff::kCapDraw",
+    "kCapFiles": "dota::coff::kCapFiles",
+}
 
 TAG_RE = re.compile(r"\[Group:([A-Za-z_]\w*)\]")
 GROUP_RE = re.compile(
@@ -280,7 +291,19 @@ def self_test() -> int:
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"
           and r[4] == "Heavy", "unsafe-meta", f"{r}")
     r = by_name.get("Order_Submit", ("", "", "", "", ""))
-    check(r[2] == "Game" and r[3] == "None", "order-meta", f"{r}")
+    # SAM-175 round-1: Order_Submit is gated on kCapOrders (user refusal
+    # must deny the import); Game level unchanged.
+    check(r[2] == "Game" and r[3] == "kCapOrders", "order-meta", f"{r}")
+    r = by_name.get("Service_Query", ("", "", "", "", ""))
+    check(r[3] == "kCapServices", "service-meta", f"{r}")
+    r = by_name.get("Net_InterceptPacket", ("", "", "", "", ""))
+    check(r[3] == "kCapNet", "intercept-meta", f"{r}")
+    r = by_name.get("Hook_Subscribe", ("", "", "", "", ""))
+    # SAM-175: Hook_Subscribe is ungated (cap None) — every plugin's own
+    # ticks/draw arrive through it; middleware power is denied at subscribe
+    # time by topic (IsLifecycleTopic), injection stays gated on
+    # Hook_Publish/kCapIntercept. Suite SAM-175 asserts cap_of == 0.
+    check(r[3] == "None", "hook-meta", f"{r}")
     r = by_name.get("Engine_IsInGame", ("", "", "", "", ""))
     check(r[2] == "Unmarked" and r[3] == "None" and r[4] == "Normal",
           "defaults", f"{r}")

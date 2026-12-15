@@ -32,6 +32,7 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 | `fn/opaque.hpp` | непрозрачные индексы без смешивания | `Opaque<T,Tag>` |
 | `fn/refined.hpp` | значения с предикатом и проверкой | `Refined<T,Pred>`, `Range<Lo,Hi>`, `RefineFault` |
 | `fn/flags.hpp` | битовые флаги только своего enum | `Flags<E>`, `EnumMask` |
+| `fn/manifest.hpp` | манифест плагина и права K-08 | `Manifest`, `CheckManifest`, `caps::kCap*`, `CapName` |
 
 ## T1 контейнеры и текст — аллокации только через политику в типе
 

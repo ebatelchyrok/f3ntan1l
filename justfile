@@ -486,6 +486,10 @@ test:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     & (Output '//tests:test_timer_wheel')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    # SAM-175: package round-trip: pack(test_obj) -> verify -> unpack -> LoadPluginEx -> tick/draw -> unload.
+    python tools/f3p.py --roundtrip --obj (Output '//tests:test_omni_plugin_obj') --host-dll (Output '//host:fentanyl_host')
     exit $LASTEXITCODE
 
 
@@ -895,15 +899,26 @@ vscript-coverage-check:
 # SAM-166 round 1 (review fixes): all 734000 -> 743186 (+9186: Flags<E>-valued
 # operators + scoped EnumMask, int-literal range parser [SAM166-E32] + docs,
 # E01 catch-alls for Quantity * and /, new compile_fail e32-e36); re-pinned to fact.
-# Merge SAM-174 + SAM-166 (dev-merge 3): 743186 (dev) + 18540 (untiered
-# mem_class.hpp 17277 + mem_class_id.hpp 1263) = 761726, measured 761726
-# on the merged tree (exact, gate green; T0/T1 unchanged, T1 exactly at max).
+# SAM-175: all 743186 -> 753800 (+10614: fn/manifest.hpp - kanon prav K-08,
+# fn::Manifest/CheckManifest/CapName + include iz fn/fn.hpp); re-pinned to fact.
+# SAM-175 CI-fix-1: all 753800 -> 753957 (+157: Manifest::requires -> abi_requires,
+# C++20 keyword C2059 + NOTE); re-pinned to fact.
 # SAM-158/dev merge (attempt 3): re-pin all 743186/718883 -> 745744 to fact
 # (merged tree: dev SAM-166 headers units/opaque/refined/flags + SAM-158
 # parallel.hpp Grain path; tier/dota edges unchanged, closure checked).
+# SAM-175/dev merge: re-pin all 753957/745744 -> 756373 to fact
+# (merged tree: SAM-175 fn/manifest.hpp + dev SAM-166 headers
+# units/opaque/refined/flags + SAM-158 parallel.hpp Grain path;
+# tier/dota edges unchanged, s0/s1 within pins).
+# Merge SAM-174 + SAM-166 (dev-merge 3): 743186 (dev) + 18540 (untiered
+# mem_class.hpp 17277 + mem_class_id.hpp 1263) = 761726, measured 761726
+# on the merged tree (exact, gate green; T0/T1 unchanged, T1 exactly at max).
 # Merge SAM-174 + SAM-158: 761726 (HEAD: +18540 untiered mem_class*) + 2558
 # (dev: parallel.hpp Grain path) = 764284 measured on the merged tree
 # (exact; T0/T1 unchanged, T1 exactly at max).
+# (both merge-base histories kept: the SAM-158/dev 745744 line above is
+# shared; the SAM-175 756373 line and the SAM-174 761726/764284 lines are
+# the two sides of this merge.)
 # SAM-171: t1 180054 -> 193589 (+13535: fn/estimate.hpp Estimate/Distribution),
 # all 743186 -> 770400 (+clock 13520 + estimate 13535 + units kDefaultTickHz 250);
 # re-pinned to fact.
@@ -912,6 +927,9 @@ vscript-coverage-check:
 # SAM-171/dev merge: re-pin all 770817/745744 -> 773375 to fact (merged tree
 # carries both sides: dev drift +2558 atop the SAM-171 pin; measured T1 193589
 # exact, tier/dota edges unchanged).
+# SAM-175/dev merge (attempt 3): re-pin all 756373/773375 -> 784004 to fact
+# (union: dev clock.hpp + estimate.hpp + units.hpp + SAM-175 manifest.hpp 10602
+# + fn.hpp include line 27; t1 193589 exact, s0 71452 within pin).
 # Merge SAM-174 + SAM-171/dev (attempt 3): all 773375 (dev) + 19966
 # (HEAD-side: mem_class.hpp 14996 + mem_class_id.hpp 1263 + slot_map +2542
 # + crt +389 + mem +776; units.hpp keeps dev 18414) = 793341 measured on the
@@ -929,14 +947,24 @@ vscript-coverage-check:
 # Len/At contract), t1 196131 -> 234103 (+37972: deque/utf8 new + Vec/FlatMap/Ring
 # contract: Len/At/Mutation/checked iterators), all 794518 -> 859423 (+64905: inplace_vec
 # + deque + utf8 + UniqueFunction/InplaceFunction/fn_ref docs); re-pinned to fact.
+# Merge SAM-175 + SAM-174 (attempt 2): all 794518 (dev) + 11066
+# (SAM-175 side: manifest.hpp 11039 + fn.hpp include line 27) = 805584
+# measured on the merged tree (exact; T0 lean 72742 -> 72769 = +27 fn.hpp
+# line, T1 193589 -> 196131 carried from dev = +2542 slot_map growth exact);
+# re-pinned to fact.
+# Merge SAM-180 + dev SAM-175/SAM-174 (this merge): all 859423 (HEAD: fn
+# containers/strings/functions + inplace_vec) + 11066 (dev: manifest.hpp
+# 11039 + fn.hpp include line 27) = 870489 measured on the merged tree
+# (exact; T0 lean 74513 + 27 fn.hpp line = 74540, T1 234119 exact);
+# re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 74513
+    $t0max = 74540
     $t1max = 234119
-    $allmax = 859423
-    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec')
+    $allmax = 870489
+    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')

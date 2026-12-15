@@ -1482,7 +1482,18 @@ uint64_t Hook_Subscribe(dota::TopicId topic,
                         dota::Enum::Flow (*cb)(void *ctx, const void *payload,
                                                size_t size),
                         void *ctx, int32_t priority) {
-  uint64_t id = host::GetEventBus().Subscribe(topic, cb, ctx, priority);
+  // SAM-175: the verb itself is ungated (lifecycle rides it), the right is
+  // enforced per topic. A module without kCapIntercept may only take its own
+  // lifecycle broadcasts; anything else is middleware and refused with 0
+  // (same refusal shape as a null callback). Host/test callers (no module
+  // env) stay entitled, as before.
+  bool entitled = true;
+  if (auto *env = host::ResolveCallerCoffEnv())
+    entitled = (env->capabilities & dota::coff::kCapIntercept) != 0;
+  if (!entitled && !dota::Topic::IsLifecycleTopic(topic))
+    return 0;
+  uint64_t id =
+      host::GetEventBus().Subscribe(topic, cb, ctx, priority, entitled);
   if (id != 0) {
     if (auto *env = host::ResolveCallerCoffEnv())
       host::TrackHookSub(env, id);
