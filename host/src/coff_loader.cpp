@@ -826,21 +826,6 @@ PluginDispatchGuard::~PluginDispatchGuard() {
   }
 }
 
-// SAM-175 round-1 (plan_v3 K-08): null one verb slot by descriptor name.
-// Lets BuildModuleApiCopy enforce descriptor caps without a hand-kept list.
-static void NullVerbSlotByName(dota::detail::CoreApiTable *api,
-                               const char *name) noexcept {
-  if (!api || !name)
-    return;
-#define DOTA_COFF_NULL_BY_NAME(ret, n, args)                                   \
-  if (std::strcmp(name, #n) == 0) {                                            \
-    api->n = nullptr;                                                          \
-    return;                                                                    \
-  }
-  DOTA_SDK_API_TABLE(DOTA_COFF_NULL_BY_NAME)
-#undef DOTA_COFF_NULL_BY_NAME
-}
-
 void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   using dota::coff::kCapConfig;
   using dota::coff::kCapCore;
@@ -1061,15 +1046,12 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Service_RegisterVersioned = nullptr;
     api->Service_QueryVersioned = nullptr;
   }
-  // SAM-175 round-1 (plan_v3 K-08): отказ в праве действует и при
-  // legacy-маске с группами. Каждый глагол, чей дескриптор требует права,
-  // которого нет в маске, — null; import gate ниже отказывает по тем же
-  // дескрипторам, так что копия таблицы и гейт расходятся только при
-  // дрейфе снапшота (он запрещён гейтом api-verbs-check).
-  for (const dota::abi::ApiVerbDesc &d : dota::abi::kApiVerbs) {
-    if (d.cap != 0 && (caps & d.cap) != d.cap)
-      NullVerbSlotByName(api, d.name);
-  }
+  // SAM-175 fix-5: без поголовного nulling по дескрипторам. Hook_Subscribe
+  // (kCapIntercept) — универсальный жизненный цикл: AutoWireCallbacks молча
+  // не регистрирует OnUpdate при null, а kCapIntercept вне kCapDefault, так
+  // что strict-nulling гасит все COFF-плагины под дефолтной маской (SAM-68a
+  // COFF: нет CastPosition). Поголовные запреты живут в import gate
+  // (ModuleApiProcByName, E1007); копия таблицы — групповая + Raw/Services.
   // SAM-U: сырые вербы — только при выданном хостом И объявленном плагином
   // kCapRaw (LoadInto обнуляет бит, если манифест его не просит).
   if ((caps & kCapRaw) == 0 || (env.declared_caps & kCapRaw) == 0) {
