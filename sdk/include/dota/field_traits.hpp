@@ -30,6 +30,11 @@ namespace dota::schema {
 // so this forward declaration is complete enough for the NTTP below).
 enum class FieldId : uint32_t;
 
+// Sentinel for synthetic snapshot columns (flags/handle lanes): no IR
+// netvar, so no FieldId to name. Value 0 never collides: FieldId values are
+// FNV-1a hashes of field names (the generated dump has no zero enumerator).
+inline constexpr FieldId kNoField = static_cast<FieldId>(0u);
+
 template <FieldId Id> struct FieldTrait {
   static constexpr bool kKnown = false;
   using Raw = void;
