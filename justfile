@@ -880,13 +880,15 @@ vscript-coverage-check:
 # SAM-158 + dev merge: re-pin all 717780/716461 -> 717966 to fact
 # (merged tree: +186 vs SAM-158 pin from dev parallel.hpp ForEachElemCtx/
 # ParallelForEx adaptive path; no new includes, tier/dota edges unchanged).
+# SAM-158 round 1: re-pin all 717966 -> 718883 to fact (+917: fn::par::Grain
+# named hint + Grain{0} auto wiring in parallel.hpp; no new includes).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 717966
+    $allmax = 718883
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')

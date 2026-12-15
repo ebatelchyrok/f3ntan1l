@@ -920,6 +920,12 @@ class ChaseLevDeque {
   static constexpr int64_t kMaxCap = 65536;
   // Текущее кольцо (только владелец) + опубликованный вид для воров.
   std::unique_ptr<Ring> owner_;
+  // Отставшие кольца: живут до разрушения дека (воркеры к этому моменту уже
+  // остановлены — висячих читателей нет). Верхняя граница памяти на дек:
+  // живое кольцо ≤ kMaxCap слотов + сумма retired_ (геометрический ряд
+  // удвоений ≤ kMaxCap) — итого ≤ 2×65536×8 Б ≈ 1 МБ на воркер в пике.
+  // Ужимание не делаем сознательно: shrink потребовал бы эпох/хазардов на
+  // горячем пути воров; пик держится до рестарта пула.
   std::vector<std::unique_ptr<Ring>> retired_;
   std::atomic<Ring *> published_{nullptr};
   alignas(64) std::atomic<int64_t> top_{0};
@@ -928,11 +934,24 @@ class ChaseLevDeque {
   // Удвоение кольца под владельца. Копирование — только занятый отрезок
   // [t, b): индексы монотонны, маска нового кольца уже применена.
   // Возвращает false на предельной ёмкости или отказе аллокации (nothrow —
-  // без исключений на горячем пути): вызывающий идёт в laneq_.
-  bool Grow(int64_t t, int64_t b) {
+  // без исключений на горячем пути, иначе throw улетел бы через плагинный
+  // /EHs-c- кадр в terminate): вызывающий идёт в laneq_.
+  // Порядок — строго: сначала nothrow-резерв retired_ (единственная операция,
+  // способная бросить), затем сборка нового кольца в локалах, публикация —
+  // последней. Инвариант: published_ всегда указывает на живое кольцо
+  // (владелец либо retired_), висячих указателей нет.
+  // Рост — холодный путь (аллокация); steady-state остаётся lock-free.
+  bool Grow(int64_t t, int64_t b) noexcept {
     Ring *old = owner_.get();
     if (!old || old->cap >= kMaxCap)
       return false;
+    // Резерв места под старое кольцо до любых видимых изменений: успех =
+    // push_back ниже не переаллоцирует и не бросит. Неудача — тихий false.
+    try {
+      retired_.reserve(retired_.size() + 1);
+    } catch (...) {
+      return false;
+    }
     int64_t fresh_cap = old->cap * 2;
     if (fresh_cap > kMaxCap)
       fresh_cap = kMaxCap;
@@ -946,29 +965,50 @@ class ChaseLevDeque {
           old->slots[static_cast<size_t>(i & old->mask)].load(
               std::memory_order_relaxed),
           std::memory_order_relaxed);
-    auto fresh = std::make_unique<Ring>();
+    auto *fresh = new (std::nothrow) Ring();
+    if (!fresh) {
+      delete[] fresh_slots;
+      return false;
+    }
     fresh->slots = fresh_slots;
     fresh->cap = fresh_cap;
     fresh->mask = fresh_mask;
-    // release: воры, подхватившие новое кольцо через acquire, видят и слоты,
-    // и (cap, mask) — всё записано до этой точки (sequenced-before).
-    published_.store(fresh.get(), std::memory_order_release);
-    retired_.push_back(std::move(owner_));
-    owner_ = std::move(fresh);
+    // Всё готово и зарезервировано: увозим старое кольцо в retired_, затем
+    // публикация release — последней операцией. push_back не бросает
+    // (ёмкость зарезервирована, move unique_ptr noexcept); страховка ниже
+    // порядок не меняет — published_ ещё старое. Воры, подхватившие новое
+    // кольцо через acquire, видят и слоты, и (cap, mask) — всё записано до
+    // этой точки (sequenced-before).
+    try {
+      retired_.push_back(std::move(owner_));
+    } catch (...) {
+      delete fresh;
+      return false;
+    }
+    owner_.reset(fresh);
+    published_.store(fresh, std::memory_order_release);
     return true;
   }
 
 public:
-  ChaseLevDeque() {
-    owner_ = std::make_unique<Ring>();
-    owner_->slots =
-        new (std::nothrow) std::atomic<JobNode *>[static_cast<size_t>(kInitCap)]();
-    if (owner_->slots) {
-      owner_->cap = kInitCap;
-      owner_->mask = kInitCap - 1;
+  ChaseLevDeque() noexcept {
+    Ring *r = new (std::nothrow) Ring();
+    if (r) {
+      r->slots =
+          new (std::nothrow) std::atomic<JobNode *>[static_cast<size_t>(kInitCap)]();
+      if (r->slots) {
+        r->cap = kInitCap;
+        r->mask = kInitCap - 1;
+      }
+      // Частичная конструкция без слотов (OOM) — тоже публикуем: PushBottom /
+      // Steal / PopBottom проверяют slots на null и честно отказывают
+      // (потерь нет — вызывающий уходит в laneq_).
+      owner_.reset(r);
+      // Публикация до старта воркеров (конкуренции ещё нет): relaxed достаточно.
+      published_.store(r, std::memory_order_relaxed);
     }
-    // Публикация до старта воркеров (конкуренции ещё нет): relaxed достаточно.
-    published_.store(owner_.get(), std::memory_order_relaxed);
+    // r == nullptr (OOM в конструкторе): все операции — честный отказ,
+    // как OOM в Grow.
   }
 
   bool PushBottom(JobNode *n) {
@@ -4266,8 +4306,11 @@ public:
   // переложенный по boost узел НЕ возвращается (снова подберётся опросом).
   // Выбор жертвы кражи — детерминированный ГПСЧ потока (SAM-158, §R-01): сид —
   // фиксированная функция индекса воркера (та же формула, что в WorkerLoop)
-  // либо хэша thread_id для внешних потоков. Без SteadyNs: один и тот же
-  // поток при том же порядке вызовов даёт ту же последовательность жертв.
+  // либо порядковый номер первого helping-обращения внешнего потока.
+  // Детерминизм: воркерный путь — полный (тот же прогон — та же
+  // последовательность жертв); внешний — только при том же порядке первых
+  // обращений (порядок прихода потоков — гонка, межпрогонной
+  // воспроизводимости для внешних потоков нет по построению). Без SteadyNs.
   // Сид фиксируется при первом обращении на потоке (thread_local): воркер к
   // этому моменту уже выставил tl_WorkerIndex.
   static std::mt19937 &HelpVictimRng() {
@@ -4277,8 +4320,11 @@ public:
                                 2654435761u +
                             0x9E3779B9u);
       }
-      return std::mt19937(static_cast<uint32_t>(
-          std::hash<std::thread::id>{}(std::this_thread::get_id())));
+      // Атомарный счётчик вместо hash<thread::id>: сид не зависит от
+      // непрозрачного хэша реализации и воспроизводим внутри прогона.
+      static std::atomic<uint32_t> ext_seq{1};
+      const uint32_t idx = ext_seq.fetch_add(1u, std::memory_order_relaxed);
+      return std::mt19937(idx * 2654435761u + 0x9E3779B9u);
     }();
     return rng;
   }
@@ -4315,6 +4361,7 @@ public:
           RecordPoolTrace(static_cast<uint32_t>(PoolTraceKind::Steal),
                           n->owner_token, TraceJobKey(n),
                           static_cast<uint32_t>(tl_WorkerIndex));
+          pool_counters_.RecordSteal(); // счётчик, как в TryStealFiltered
           if (RequeueBoosted(n))
             return nullptr;
           ReleaseQueueSlot(n);

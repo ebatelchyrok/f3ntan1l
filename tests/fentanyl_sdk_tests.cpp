@@ -15807,6 +15807,7 @@ void NestedParOuterThunk(void *ctx, uint32_t idx) noexcept {
 struct BurstCtx {
   const dota::detail::CoreApiTable *api = nullptr;
   std::atomic<int> *done = nullptr;
+  std::atomic<uint32_t> *depth_at_fan = nullptr; // снимок глубины после веера
 };
 
 void BurstOuterThunk(void *ctx) noexcept {
@@ -15819,6 +15820,15 @@ void BurstOuterThunk(void *ctx) noexcept {
   uint64_t hs[3000];
   for (int i = 0; i < 3000; ++i)
     hs[i] = c->api->Jobs_Spawn(&d);
+  // Факт роста дека: веер шёл в собственный дек воркера (пул из 1 воркера,
+  // игровой поток в Join2 не помогает — красть некому), глубина обязана
+  // превышать старый кап 2048. Без Grow остаток ушёл бы в laneq_ и глубина
+  // встала бы на 2048 — итог 3000 этого бы не заметил.
+  if (c->api->Jobs_PoolStats) {
+    dota::JobsPoolStats s{};
+    c->api->Jobs_PoolStats(&s);
+    c->depth_at_fan->store(s.deque_depth_max, std::memory_order_relaxed);
+  }
   for (int i = 0; i < 3000; ++i)
     c->api->Jobs_Join2(hs[i], 0);
 }
@@ -16139,7 +16149,8 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     }
     {
       std::atomic<int> burst{0};
-      BurstCtx bctx{api, &burst};
+      std::atomic<uint32_t> depth_at_fan{0};
+      BurstCtx bctx{api, &burst, &depth_at_fan};
       dota::JobsTaskDesc d{};
       d.fn = &BurstOuterThunk;
       d.ctx = &bctx;
@@ -16148,6 +16159,9 @@ bool RunSuite57_JobsV2(const HostBindings &host,
       CHECK(h != 0);
       api->Jobs_Join2(h, 0);
       CHECK(burst.load(std::memory_order_acquire) == 3000);
+      // Рост доказан глубиной в момент веера, а не итогом: без Grow дек
+      // встал бы на 2048 (остаток — в laneq_).
+      CHECK(depth_at_fan.load(std::memory_order_acquire) > 2048);
     }
     host.JobsRestartPool();
     CHECK(host.JobsSetWorkerCountForTest(saved_workers));
