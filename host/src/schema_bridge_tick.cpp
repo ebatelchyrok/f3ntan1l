@@ -899,8 +899,24 @@ SchemaBridge &GetSchemaBridge() { return g_SchemaBridge; }
 
 void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
                        size_t align) noexcept {
+  // Untagged legacy entry: class Plugin, unknown allocation site.
+  return QuotaAllocTaggedForEnv(env, size, align,
+                                static_cast<uint8_t>(dota::MemClass::Plugin),
+                                0, 0);
+}
+
+// SAM-174: class- and site-tagged module-heap alloc. Same quota path as
+// QuotaAllocForEnv, plus the class/site record for the leak ledger and the
+// per-class accounting read via Mem_ClassStats.
+void *QuotaAllocTaggedForEnv(CoffEnvironment *env, size_t size, size_t align,
+                             uint8_t mem_class, uint32_t file_hash,
+                             uint32_t line) noexcept {
   size_t sz = size ? size : 1;
   size_t al = align > sizeof(void *) ? align : sizeof(void *);
+  const uint8_t cls =
+      mem_class < IndustrialState::kMemClassCount
+          ? mem_class
+          : static_cast<uint8_t>(dota::MemClass::Plugin);
   // Reserve module quota first (lock-free CAS; exact under contention).
   if (env) {
     size_t used = env->quota_used.load(std::memory_order_relaxed);
@@ -935,7 +951,15 @@ void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
   }
   {
     std::lock_guard<std::mutex> lock(g_Ind.mtx);
-    g_Ind.quota_alloc_sizes[reinterpret_cast<uintptr_t>(ptr)] = {sz, env};
+    IndustrialState::QuotaAllocRecord rec{};
+    rec.size = sz;
+    rec.env = env;
+    rec.mem_class = cls;
+    rec.file_hash = file_hash;
+    rec.line = line;
+    g_Ind.quota_alloc_sizes[reinterpret_cast<uintptr_t>(ptr)] = rec;
+    g_Ind.mem_class_bytes[cls] += sz;
+    g_Ind.mem_class_count[cls] += 1;
   }
   // SAM-118: every heap byte committed during a tick bumps the counter.
   if (g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
@@ -1016,6 +1040,13 @@ void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
       g_Ind.quota_used_bytes = (g_Ind.quota_used_bytes >= rec.size)
                                    ? (g_Ind.quota_used_bytes - rec.size)
                                    : 0;
+      // SAM-174: drop the per-class accounting with the ledger record.
+      if (rec.mem_class < IndustrialState::kMemClassCount) {
+        size_t &bytes = g_Ind.mem_class_bytes[rec.mem_class];
+        bytes = bytes >= rec.size ? bytes - rec.size : 0;
+        size_t &count = g_Ind.mem_class_count[rec.mem_class];
+        count = count > 0 ? count - 1 : 0;
+      }
       g_Ind.quota_alloc_sizes.erase(it);
     } else if (size > 0 && g_Ind.quota_used_bytes >= size) {
       g_Ind.quota_used_bytes -= size;
@@ -1049,6 +1080,16 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
   if (!env)
     return;
   std::vector<void *> dead;
+  std::vector<void *> dead_guarded_bases;
+  struct LeakedInfo {
+    void *ptr = nullptr;
+    size_t size = 0;
+    uint8_t mem_class = 0;
+    uint32_t file_hash = 0;
+    uint32_t line = 0;
+    bool guarded = false;
+  };
+  std::vector<LeakedInfo> leaked;
   {
     std::lock_guard<std::mutex> lock(g_Ind.mtx);
     for (const auto &[key, rec] : g_Ind.quota_alloc_sizes) {
@@ -1058,12 +1099,45 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
     for (void *p : dead) {
       auto it = g_Ind.quota_alloc_sizes.find(reinterpret_cast<uintptr_t>(p));
       if (it != g_Ind.quota_alloc_sizes.end()) {
+        const auto &rec = it->second;
+        leaked.push_back({p, rec.size, rec.mem_class, rec.file_hash, rec.line,
+                          false});
         g_Ind.quota_used_bytes =
-            (g_Ind.quota_used_bytes >= it->second.size)
-                ? (g_Ind.quota_used_bytes - it->second.size)
+            (g_Ind.quota_used_bytes >= rec.size)
+                ? (g_Ind.quota_used_bytes - rec.size)
                 : 0;
+        // SAM-174: drop the per-class accounting with the ledger record.
+        if (rec.mem_class < IndustrialState::kMemClassCount) {
+          size_t &bytes = g_Ind.mem_class_bytes[rec.mem_class];
+          bytes = bytes >= rec.size ? bytes - rec.size : 0;
+          size_t &count = g_Ind.mem_class_count[rec.mem_class];
+          count = count > 0 ? count - 1 : 0;
+        }
         g_Ind.quota_alloc_sizes.erase(it);
       }
+    }
+    // SAM-174: same sweep for dev guard-page blocks (quota-exempt, but the
+    // unload must not leave reserved address space behind either).
+    for (const auto &[key, grec] : g_Ind.guarded_allocs) {
+      if (grec.env != env)
+        continue;
+      leaked.push_back({reinterpret_cast<void *>(key), grec.user_bytes,
+                        static_cast<uint8_t>(dota::MemClass::Plugin), 0, 0,
+                        true});
+      const uint8_t gc = static_cast<uint8_t>(dota::MemClass::Plugin);
+      size_t &bytes = g_Ind.mem_class_bytes[gc];
+      bytes = bytes >= grec.user_bytes ? bytes - grec.user_bytes : 0;
+      size_t &count = g_Ind.mem_class_count[gc];
+      count = count > 0 ? count - 1 : 0;
+    }
+    for (const auto &[key, grec] : g_Ind.guarded_allocs) {
+      if (grec.env != env)
+        continue;
+      dead_guarded_bases.push_back(grec.base);
+    }
+    for (const auto &li : leaked) {
+      if (li.guarded)
+        g_Ind.guarded_allocs.erase(reinterpret_cast<uintptr_t>(li.ptr));
     }
     // SAM-118: drop the module's arena footprint records (its quota_used is
     // zeroed below; live arena bytes stay in the global aggregate until the
@@ -1084,6 +1158,20 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
   }
   for (void *p : dead)
     _aligned_free(p);
+  for (void *b : dead_guarded_bases)
+    VirtualFree(b, 0, MEM_RELEASE);
+  // SAM-174: dev leak report — every block the plugin never returned, with
+  // its class and allocation site. Silent when nothing leaked.
+  for (const auto &li : leaked) {
+    char msg[256]{};
+    std::snprintf(msg, sizeof(msg),
+                  "[Fentanyl] MemLeak: module=%llu %llu bytes class=%u "
+                  "file_hash=0x%08X line=%u%s\n",
+                  static_cast<unsigned long long>(env->module_id),
+                  static_cast<unsigned long long>(li.size), li.mem_class,
+                  li.file_hash, li.line, li.guarded ? " guarded" : "");
+    OutputDebugStringA(msg);
+  }
 }
 
 // true = owner дренирован, модуль можно выгружать; false = карантин

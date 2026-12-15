@@ -2,6 +2,7 @@
 
 #include "dota/inspector_abi.hpp"
 #include "dota/jobs_abi.hpp"
+#include "dota/mem_abi.hpp"
 #include "dota/player_resource_abi.hpp"
 #include "dota/unsafe_abi.hpp"
 
@@ -979,4 +980,19 @@ enum class GlobalKind : std::uint8_t;
      std::string_view reason, dota::UnsafeFault *fault))                       \
   X(bool, VmtHook_Remove, (uint64_t id))                                       \
   X(size_t, Unsafe_LedgerCount, ())                                            \
-  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))   \
+                                                                               \
+  /* SAM-174 (B2-8): per-plugin heap with class accounting, leak ledger,       \
+   * dev guard pages and the per-tick handle->pointer cache counters.          \
+   * Only append. */                                                           \
+  X(void *, Mem_AllocTagged,                                                   \
+    (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
+     uint32_t line))                                                           \
+  X(size_t, Mem_LeakCount, ())                                                 \
+  X(bool, Mem_LeakAt, (size_t index, dota::MemLeakInfo *out))                 \
+  X(bool, Mem_ClassStats,                                                      \
+    (uint8_t mem_class, size_t *out_bytes, size_t *out_count))                \
+  X(void *, Mem_AllocGuarded, (size_t size, size_t align))                    \
+  X(void, Mem_FreeGuarded, (void *ptr))                                        \
+  X(void, Entity_CacheStats,                                                   \
+    (uint64_t *out_hits, uint64_t *out_misses))

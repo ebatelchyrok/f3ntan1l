@@ -70,14 +70,143 @@ namespace host_impl {
 
 
 void *Mem_Alloc(size_t size, size_t align) {
-  // SAM-118: plugin-driven heap; counted when a tick is armed (QA/overlay).
-  if (host::g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
-    host::g_Ind.tick_alloc_count.fetch_add(1, std::memory_order_relaxed);
-  return _aligned_malloc(size ? size : 1,
-                         align > sizeof(void *) ? align : sizeof(void *));
+  // SAM-174: the plugin heap is one per module (quota heap, freed on unload).
+  // Untagged legacy entry: class Plugin, unknown allocation site.
+  return host::QuotaAllocTaggedForEnv(
+      host::ResolveCallerCoffEnv(), size, align,
+      static_cast<uint8_t>(dota::MemClass::Plugin), 0, 0);
 }
 
-void Mem_Free(void *ptr) { _aligned_free(ptr); }
+void Mem_Free(void *ptr) {
+  host::QuotaFreeForEnv(host::ResolveCallerCoffEnv(), ptr, 0, 0);
+}
+
+// SAM-174: class- and site-tagged plugin-heap alloc (R-19: no limits, only
+// accounting; the sweep frees whatever is outstanding on unload).
+void *Mem_AllocTagged(size_t size, size_t align, uint8_t mem_class,
+                      uint32_t file_hash, uint32_t line) {
+  return host::QuotaAllocTaggedForEnv(host::ResolveCallerCoffEnv(), size,
+                                      align, mem_class, file_hash, line);
+}
+
+size_t Mem_LeakCount() {
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  return host::g_Ind.quota_alloc_sizes.size() +
+         host::g_Ind.guarded_allocs.size();
+}
+
+bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out) {
+  if (out == nullptr)
+    return false;
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  if (index < host::g_Ind.quota_alloc_sizes.size()) {
+    size_t i = 0;
+    for (const auto &[key, rec] : host::g_Ind.quota_alloc_sizes) {
+      if (i++ != index)
+        continue;
+      out->size_bytes = rec.size;
+      out->mem_class = rec.mem_class;
+      out->file_hash = rec.file_hash;
+      out->line = rec.line;
+      return true;
+    }
+    return false;
+  }
+  size_t i = host::g_Ind.quota_alloc_sizes.size();
+  for (const auto &[key, grec] : host::g_Ind.guarded_allocs) {
+    if (i++ != index)
+      continue;
+    out->size_bytes = grec.user_bytes;
+    out->mem_class = static_cast<uint8_t>(dota::MemClass::Plugin);
+    out->file_hash = 0;
+    out->line = 0;
+    return true;
+  }
+  return false;
+}
+
+bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count) {
+  if (mem_class >= host::IndustrialState::kMemClassCount)
+    return false;
+  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+  if (out_bytes != nullptr)
+    *out_bytes = host::g_Ind.mem_class_bytes[mem_class];
+  if (out_count != nullptr)
+    *out_count = host::g_Ind.mem_class_count[mem_class];
+  return true;
+}
+
+// SAM-174: dev guard-page alloc. The user block ends `align` bytes before a
+// PROT_NONE page, so any overrun faults immediately instead of corrupting
+// the heap three ticks later. Quota-exempt (dev instrument), but present in
+// the leak ledger and the unload sweep.
+void *Mem_AllocGuarded(size_t size, size_t align) {
+  constexpr size_t kPage = 4096;
+  constexpr uint8_t kClass =
+      static_cast<uint8_t>(dota::MemClass::Plugin);
+  size_t al = align < sizeof(void *) ? sizeof(void *) : align;
+  if (al > kPage || size >= (SIZE_MAX >> 1))
+    return Mem_AllocTagged(size, align, kClass, 0, 0); // over-aligned: heap
+  size_t sz = size ? size : 1;
+  const size_t user_size = (sz + al - 1) & ~(al - 1);
+  if (user_size < sz)
+    return nullptr;
+  const size_t pages = (user_size + al + kPage - 1) / kPage;
+  const size_t total = pages * kPage + kPage;
+  uint8_t *base = static_cast<uint8_t *>(
+      VirtualAlloc(nullptr, total, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+  if (base == nullptr)
+    return nullptr;
+  uint8_t *guard = base + pages * kPage;
+  DWORD old = 0;
+  if (!VirtualProtect(guard, kPage, PAGE_NOACCESS, &old)) {
+    VirtualFree(base, 0, MEM_RELEASE);
+    return nullptr;
+  }
+  const uintptr_t user =
+      (reinterpret_cast<uintptr_t>(guard - user_size - al) + (al - 1)) &
+      ~(static_cast<uintptr_t>(al) - 1);
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::IndustrialState::GuardedAllocRecord grec{};
+    grec.base = base;
+    grec.total_bytes = total;
+    grec.user_bytes = user_size;
+    grec.env = host::ResolveCallerCoffEnv();
+    host::g_Ind.guarded_allocs[user] = grec;
+    host::g_Ind.mem_class_bytes[kClass] += user_size;
+    host::g_Ind.mem_class_count[kClass] += 1;
+  }
+  if (host::g_Ind.tick_alloc_armed.load(std::memory_order_relaxed))
+    host::g_Ind.tick_alloc_count.fetch_add(1, std::memory_order_relaxed);
+  return reinterpret_cast<void *>(user);
+}
+
+void Mem_FreeGuarded(void *ptr) {
+  if (ptr == nullptr)
+    return;
+  void *base = nullptr;
+  size_t user_bytes = 0;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    auto it = host::g_Ind.guarded_allocs.find(
+        reinterpret_cast<uintptr_t>(ptr));
+    if (it == host::g_Ind.guarded_allocs.end())
+      return; // not a guarded block: silent no-op, like Mem_Free(nullptr)
+    base = it->second.base;
+    user_bytes = it->second.user_bytes;
+    constexpr uint8_t kClass =
+        static_cast<uint8_t>(dota::MemClass::Plugin);
+    size_t &bytes = host::g_Ind.mem_class_bytes[kClass];
+    bytes = bytes >= user_bytes ? bytes - user_bytes : 0;
+    size_t &count = host::g_Ind.mem_class_count[kClass];
+    count = count > 0 ? count - 1 : 0;
+    host::g_Ind.guarded_allocs.erase(it);
+  }
+  // Use-after-free trap for the next reader: 0xDD over the user range.
+  std::memset(ptr, 0xDD, user_bytes);
+  VirtualFree(base, 0, MEM_RELEASE);
+}
 
 void *Mem_Cpy(void *dst, size_t dst_sz, const void *src, size_t count) {
   if (!dst || !src || count == 0)
@@ -660,6 +789,16 @@ const dota::HeroInfo *Entity_GetSnapshot(dota::Handle ent) {
   std::lock_guard<std::recursive_mutex> lock(host::g_Runtime.mtx);
   auto *b = host::GetOrBuildUnitBundle(ent);
   return b ? &b->info : nullptr;
+}
+
+// SAM-174: per-tick handle->pointer cache counters for the profiler overlay
+// (repeat access within a tick costs one load — the B0-8 gate).
+void Entity_CacheStats(uint64_t *out_hits, uint64_t *out_misses) {
+  if (out_hits != nullptr)
+    *out_hits = host::g_Ind.entity_cache_hits.load(std::memory_order_relaxed);
+  if (out_misses != nullptr)
+    *out_misses =
+        host::g_Ind.entity_cache_misses.load(std::memory_order_relaxed);
 }
 
 int32_t Entity_GetIndex(dota::Handle ent) {

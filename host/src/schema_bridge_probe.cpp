@@ -1115,17 +1115,28 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial,
 }
 
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
-  if (!h.IsValid())
+  // SAM-174: per-tick handle->pointer cache. A fresh tick tag means one load
+  // per handle per tick; repeats are hits (see Entity_CacheStats / B0-8).
+  if (!h.IsValid()) {
+    g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
     return nullptr;
+  }
   if (g_Mock.enabled) {
     auto it = g_Runtime.unit_cache.find(h.raw);
-    return it != g_Runtime.unit_cache.end() ? &it->second : nullptr;
+    const bool hit = it != g_Runtime.unit_cache.end();
+    if (hit)
+      g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
+    else
+      g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
+    return hit ? &it->second : nullptr;
   }
 
   auto &b = g_Runtime.unit_cache[h.raw];
   if (b.tick == g_Runtime.tick_count && g_Runtime.tick_count != 0) {
+    g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
     return &b;
   }
+  g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
   void *raw = ResolveEntityFromHandleRaw(h);
   if (!raw)
     return nullptr;

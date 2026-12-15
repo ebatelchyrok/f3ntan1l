@@ -11,6 +11,7 @@
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
 #include <fn/lru_cache.hpp>
+#include <fn/mem_class.hpp>
 #include <fn/math.hpp>
 #include <fn/rand.hpp>
 #include <fn/slot_map.hpp>
@@ -11257,6 +11258,165 @@ bool RunSuite21(const HostBindings &host, const dota::detail::CoreApiTable *api,
   return ok;
 }
 
+// ==================== SUITE 174: plugin heap (B2-8) ====================
+//
+// Covers SAM-174 (plan v3 R-19/F-02/F-23/R-20): the per-plugin heap with
+// class accounting, the leak ledger with allocation sites, dev guard pages,
+// the per-tick handle->pointer cache counters, and fn::mem::Pool with
+// generations + wiped frees.
+
+struct Sam174Item {
+  uint32_t v = 0;
+};
+
+bool Sam174GuardCrashChild(const dota::detail::CoreApiTable *api) {
+  ::SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+  void *p = api->Mem_AllocGuarded(64, 16);
+  if (p == nullptr)
+    return false;
+  volatile char *c = static_cast<volatile char *>(p);
+  for (size_t i = 0; i < 128; ++i)
+    c[i] = 0; // overrun: past the user block sits a PROT_NONE page
+  return true; // unreachable while the guard page is in place
+}
+
+bool Sam174GuardOverrunCrashes(const std::filesystem::path &host_dll) {
+  wchar_t exe_buf[MAX_PATH]{};
+  ::GetModuleFileNameW(nullptr, exe_buf, MAX_PATH);
+  std::wstring cmd = L"\"" + std::wstring(exe_buf) + L"\" --host-dll \"" +
+                     host_dll.wstring() + L"\" --sam174-guard-crash";
+  std::vector<wchar_t> buf(cmd.begin(), cmd.end());
+  buf.push_back(L'\0');
+  STARTUPINFOW si{};
+  si.cb = sizeof(si);
+  PROCESS_INFORMATION pi{};
+  if (!::CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE, 0,
+                        nullptr, nullptr, &si, &pi))
+    return false;
+  ::WaitForSingleObject(pi.hProcess, 30000);
+  DWORD code = 0;
+  ::GetExitCodeProcess(pi.hProcess, &code);
+  ::CloseHandle(pi.hProcess);
+  ::CloseHandle(pi.hThread);
+  return code == 0xC0000005u; // STATUS_ACCESS_VIOLATION
+}
+
+bool RunSuite174(const HostBindings &host,
+                 const dota::detail::CoreApiTable *api,
+                 const TestPaths &paths) {
+  std::printf(
+      "[Suite 174] SAM-174 plugin heap, guard pages, handle cache...\n");
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  CHECK(api->Mem_LeakCount() == 0);
+
+  constexpr uint32_t kFile = dota::Hash(__FILE__);
+  constexpr uint8_t kPlugin = static_cast<uint8_t>(dota::MemClass::Plugin);
+
+  // 1. Tagged alloc lands in the ledger with class + allocation site.
+  const uint32_t kLine = static_cast<uint32_t>(__LINE__ + 1);
+  void *p = api->Mem_AllocTagged(64, 8, kPlugin, kFile, kLine);
+  CHECK(p != nullptr);
+  CHECK(api->Mem_LeakCount() == 1);
+  dota::MemLeakInfo leak{};
+  CHECK(api->Mem_LeakAt(0, &leak));
+  CHECK(leak.size_bytes >= 64);
+  CHECK(leak.mem_class == kPlugin);
+  CHECK(leak.file_hash == kFile);
+  CHECK(leak.line == kLine);
+  CHECK(!api->Mem_LeakAt(1, &leak));
+  CHECK(!api->Mem_LeakAt(0, nullptr));
+  size_t cls_bytes = 0, cls_count = 0;
+  CHECK(api->Mem_ClassStats(kPlugin, &cls_bytes, &cls_count));
+  CHECK(cls_bytes >= 64 && cls_count == 1);
+  CHECK(!api->Mem_ClassStats(99, nullptr, nullptr));
+  api->Mem_Free(p);
+  CHECK(api->Mem_LeakCount() == 0);
+  CHECK(api->Mem_ClassStats(kPlugin, &cls_bytes, &cls_count));
+  CHECK(cls_bytes == 0 && cls_count == 0);
+
+  // 2. fn::mem allocators ride the same ledger (consteval site, no hashing).
+  void *q = fn::mem::PluginHeap::AllocAt<kFile, 41>(32, 8);
+  CHECK(q != nullptr);
+  CHECK(api->Mem_LeakCount() == 1);
+  CHECK(api->Mem_LeakAt(0, &leak) && leak.file_hash == kFile &&
+        leak.line == 41);
+  fn::mem::PluginHeap::Free(q, 32, 8);
+  void *m = fn::mem::MatchArena::Alloc(48, 8);
+  CHECK(m != nullptr);
+  size_t m_bytes = 0, m_count = 0;
+  CHECK(api->Mem_ClassStats(static_cast<uint8_t>(dota::MemClass::Match),
+                            &m_bytes, &m_count));
+  CHECK(m_bytes >= 48 && m_count == 1);
+  fn::mem::MatchArena::Free(m, 48, 8);
+  CHECK(api->Mem_LeakCount() == 0);
+
+  // 3. Dev guard page: in-bounds writes land, the block hugs the page edge.
+  void *g = api->Mem_AllocGuarded(64, 16);
+  CHECK(g != nullptr);
+  CHECK((reinterpret_cast<uintptr_t>(g) & 15u) == 0);
+  static_cast<char *>(g)[0] = 1;
+  static_cast<char *>(g)[63] = 2;
+  const uintptr_t gend = reinterpret_cast<uintptr_t>(g) + 64;
+  CHECK((gend & 4095u) + 256u >= 4096u); // user end near the page edge
+  CHECK(api->Mem_LeakCount() == 1);
+  api->Mem_FreeGuarded(g);
+  CHECK(api->Mem_LeakCount() == 0);
+
+  // 4. Overrun past the edge faults immediately (child process).
+  CHECK(Sam174GuardOverrunCrashes(paths.host_dll));
+
+  // 5. fn::mem::Pool: generations + wiped frees.
+  {
+    fn::mem::Pool<Sam174Item, 4> pool;
+    CHECK(pool.Empty() && !pool.Full() && pool.Size() == 0);
+    auto h0 = pool.Emplace(Sam174Item{11});
+    auto h1 = pool.Emplace(Sam174Item{22});
+    CHECK(h0.HasValue() && h1.HasValue());
+    CHECK(pool.Size() == 2);
+    fn::mem::Pool<Sam174Item, 4>::WeakRef w0 = *h0;
+    CHECK(pool.Contains(w0));
+    CHECK(pool.Get(w0)->v == 11);
+    Sam174Item *raw1 = &pool.Get(*h1).Value();
+    CHECK(pool.Erase(*h1));
+    CHECK(!pool.Get(*h1).HasValue());
+    CHECK(!pool.Contains(*h1));
+    CHECK(!pool.Erase(*h1)); // double erase is a no-op false
+    // Practical read of the just-freed slot (no reuse happened in between).
+    const auto *wiped = reinterpret_cast<const uint8_t *>(raw1);
+    for (size_t i = 0; i < sizeof(Sam174Item); ++i)
+      CHECK(wiped[i] == fn::mem::kFreedPattern);
+    auto h1b = pool.Emplace(Sam174Item{33});
+    CHECK(h1b.HasValue());
+    CHECK(!pool.Get(*h1).HasValue()); // old generation stays dead
+    CHECK(pool.Get(*h1b)->v == 33);
+    pool.Clear();
+    CHECK(pool.Empty() && pool.Size() == 0);
+  }
+
+  // 6. Handle->pointer cache: repeat access within one tick is one load.
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    host.Tick(6210, 0.033f);
+    const dota::Handle hero_h{s.hero};
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits0 = 0, misses0 = 0;
+    api->Entity_CacheStats(&hits0, &misses0);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    CHECK(api->Entity_GetSnapshot(hero_h) != nullptr);
+    uint64_t hits1 = 0, misses1 = 0;
+    api->Entity_CacheStats(&hits1, &misses1);
+    CHECK(hits1 == hits0 + 2);
+    CHECK(misses1 == misses0);
+  }
+
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  CHECK(api->Mem_LeakCount() == 0);
+  std::printf("[Suite 174] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 159: COFF loader as the kernel core ===
 //
 // Covers SAM-159 (plan v3 K-02/K-04/K-06): the PluginProcess state machine,
@@ -21263,6 +21423,13 @@ int main(int argc, char **argv) {
   dota::detail::InitCompatHost(api);
   dota::detail::InitControlledRuntimes(api);
 
+  // SAM-174: guard-page overrun probe runs in a child process (an overrun
+  // must fault, and a fault must not take the harness down with it).
+  for (int i = 1; i < argc; ++i) {
+    if (std::string_view(argv[i]) == "--sam174-guard-crash")
+      return Sam174GuardCrashChild(api) ? 0 : 1;
+  }
+
   bool ok = true;
   ok = ok && RunSuite1(api);
   ok = ok && RunSuite83(api);
@@ -21330,6 +21497,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite28(host, api);
   ok = ok && RunSuite29(host, api);
   ok = ok && RunSuite21(host, api, paths);
+  ok = ok && RunSuite174(host, api, paths);
   ok = ok && RunSuite159(host, api, paths);
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);

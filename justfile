@@ -849,6 +849,7 @@ vscript-coverage-check:
 # +166 vs pre-merge; margins ~180/~170 B, gate green);
 # review (+6388 to all: TryCallOnce/docs) re-pinned to fact; SAM-124
 # simd.hpp (T2 f32x4/f32x8, +8668 to all) re-pinned to fact; SAM-101 MSVC compat (+961 to all) re-pinned to fact);
+# SAM-174 mem_class.hpp (untiered fn:: allocators + Pool, +14588 to all) re-pinned to fact;
 # exec split into exec_core/exec_sched/exec_algo with a thin
 # exec.hpp, Option/Result split into *_core.hpp (lean) + *_ops.hpp (monadic
 # and co_await, auto-included by the full headers). T0 is the LEAN path:
@@ -868,7 +869,7 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 716139
+    $allmax = 730727
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')

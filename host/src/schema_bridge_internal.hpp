@@ -539,8 +539,32 @@ struct IndustrialState {
   struct QuotaAllocRecord {
     size_t size = 0;
     CoffEnvironment *env = nullptr; // owning module, null = host/test caller
+    // SAM-174: memory class (dota::MemClass value) + tagged allocation site
+    // for the unload leak report. Untagged legacy callers record Plugin/0/0.
+    uint8_t mem_class = 4; // dota::MemClass::Plugin
+    uint32_t file_hash = 0;
+    uint32_t line = 0;
   };
   std::unordered_map<uintptr_t, QuotaAllocRecord> quota_alloc_sizes;
+  // SAM-174: dev guard-page blocks (Mem_AllocGuarded). Bypass the quota
+  // (dev instrument), but join the leak ledger and the sweep below.
+  struct GuardedAllocRecord {
+    void *base = nullptr; // VirtualAlloc base (page aligned)
+    size_t total_bytes = 0;
+    size_t user_bytes = 0; // aligned user size (for the 0xDD wipe on free)
+    CoffEnvironment *env = nullptr;
+  };
+  std::unordered_map<uintptr_t, GuardedAllocRecord> guarded_allocs;
+  // SAM-174: accounted bytes/live-block counts per dota::MemClass value.
+  // Updated under mtx next to quota_alloc_sizes; read via Mem_ClassStats.
+  static constexpr size_t kMemClassCount = 8;
+  size_t mem_class_bytes[kMemClassCount] = {};
+  size_t mem_class_count[kMemClassCount] = {};
+  // SAM-174: per-tick handle->pointer cache counters for the B0-8 gate
+  // (repeat access within a tick costs one load). Lock-free, read via
+  // Entity_CacheStats for the profiler overlay.
+  std::atomic<uint64_t> entity_cache_hits{0};
+  std::atomic<uint64_t> entity_cache_misses{0};
 
   std::vector<dota::Handle> soa_handles;
   std::vector<dota::Vec3> soa_positions;
@@ -1452,6 +1476,9 @@ ModuleManager &GetModuleManager();                                     // L5509
 SchemaBridge &GetSchemaBridge();                                       // L5510
 void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
                        size_t align) noexcept; // L5518
+void *QuotaAllocTaggedForEnv(CoffEnvironment *env, size_t size, size_t align,
+                             uint8_t mem_class, uint32_t file_hash,
+                             uint32_t line) noexcept; // SAM-174
 void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
                      size_t /*align*/) noexcept;         // L5559
 size_t QuotaAllocSize(const void *ptr) noexcept;         // L5593
@@ -4880,6 +4907,15 @@ bool Http_Get(const char *url, char *out, size_t out_len,
               size_t *out_used);                                        // L196
 void *Mem_Alloc(size_t size, size_t align);                             // L5720
 void Mem_Free(void *ptr);                                               // L5725
+// SAM-174: tagged alloc (class + site), leak ledger, class stats, dev
+// guard pages. All append-only; see the Mem_* block in bridge_def.hpp.
+void *Mem_AllocTagged(size_t size, size_t align, uint8_t mem_class,
+                      uint32_t file_hash, uint32_t line);
+size_t Mem_LeakCount();
+bool Mem_LeakAt(size_t index, dota::MemLeakInfo *out);
+bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count);
+void *Mem_AllocGuarded(size_t size, size_t align);
+void Mem_FreeGuarded(void *ptr);
 void *Mem_Cpy(void *dst, size_t dst_sz, const void *src, size_t count); // L5727
 void *Mem_Set(void *dst, int val, size_t count);                        // L5734
 bool Engine_IsInGame();                                                 // L5740
@@ -4954,6 +4990,7 @@ size_t Heroes_InRadius(dota::Vec3 center, float radius,
 size_t Control_GetUnits(dota::Enum::UnitRole /*role_mask*/,
                         dota::Handle *out_buf, size_t max_count);      // L6278
 const dota::HeroInfo *Entity_GetSnapshot(dota::Handle ent);            // L6289
+void Entity_CacheStats(uint64_t *out_hits, uint64_t *out_misses); // SAM-174
 int32_t Entity_GetIndex(dota::Handle ent);                             // L6295
 dota::EntityKind Entity_GetKind(dota::Handle ent);                     // L6299
 dota::Handle Entity_FromIndex(int32_t index);                          // L6304
