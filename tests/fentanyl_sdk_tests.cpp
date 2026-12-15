@@ -20323,10 +20323,10 @@ bool RunSuiteSam162(const HostBindings &host,
   }
 
   // Тик A: первая боевая версия — 7 новых кусков по 4 КБ, общих ноль.
-  // (MockSetTime выше публикует пустую версию со старым тиком — она не
-  // мешает: ищем точный тик 11, а не head.)
+  // (Мок-сетап выше лишь перестраивает staging, версий не публикует:
+  // публикация — строго на границе тика. Ищем точный тик 11, а не head.)
   host.SnapshotRingStats(&st);
-  const uint64_t ring_before = st.ring_used; // 1: пустая версия из SetTime
+  const uint64_t ring_before = st.ring_used; // 0: версий ещё нет, только staging
   host.Tick(11, 1.0f / 30.0f);
   host.SnapshotRingStats(&st);
   CHECK(st.ring_used == ring_before + 1);

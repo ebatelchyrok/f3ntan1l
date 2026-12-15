@@ -554,8 +554,8 @@ struct IndustrialState {
   std::vector<uint8_t> soa_teams;
   std::vector<uint32_t> soa_flags;
   // SAM-162 [R-05 шаг 2]: COW-кольцо версий снимка. Публикует игровой тик
-  // в конце RebuildSoACacheLocked; читатели закрепляют эпохи через
-  // Jobs_SnapshotAcquire/Release (пины по тику).
+  // через PublishSnapshotLocked (строго граница тика); читатели закрепляют
+  // эпохи через Jobs_SnapshotAcquire/Release (пины по тику).
   SnapshotRing snap_ring;
 
   uint32_t planner_tick = 0;
@@ -1268,6 +1268,7 @@ void InvokeJobParItemInner(void (*fn)(void *, uint32_t), void *ctx,
 void EnsureClockInitLocked() noexcept;                                // L1409
 void RecordInternalLocked(const dota::FlightRecordEntry &e) noexcept; // L1420
 void RebuildSoACacheLocked();                                         // L1429
+void PublishSnapshotLocked(); // staging -> COW-кольцо, только граница тика
 bool SafeCopyBytesSEH(uintptr_t src_addr, void *dst,
                       size_t size) noexcept; // L1488
 bool SafeWriteBytesSEH(uintptr_t dst_addr, const void *src,
@@ -1339,7 +1340,9 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial,
                                        dota::Hash32 name_hash); // L2559
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h);         // L2574
 dota::Handle AllocateMockHandle() noexcept;                     // L2765
-void SyncRuntimeFromMockLocked();                               // L2781
+// publish_ring=true — только с границы тика (BeginTick). Мок-мутации сцены
+// перестраивают лишь staging; иначе каждый спавн клал бы версию в кольцо.
+void SyncRuntimeFromMockLocked(bool publish_ring = false); // L2781
 // M3 read-poll hardening: stamp generations + last-seen for the live
 // projectile stores, expire entries past TTL, recycle-bump reused
 // handle_ids, and truncate stores to ProjectileTrackState::kStoreCap.
