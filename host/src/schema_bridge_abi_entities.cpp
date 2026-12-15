@@ -136,6 +136,28 @@ bool Mem_ClassStats(uint8_t mem_class, size_t *out_bytes, size_t *out_count) {
   return true;
 }
 
+// SAM-174: per-module split of the heap class ledger (key = module_id,
+// 0 = host/test caller). Bump-arena bytes stay global-only by design.
+bool Mem_ModuleClassStats(uint64_t module_id, uint8_t mem_class,
+                          size_t *out_bytes, size_t *out_count) {
+  if (mem_class >= host::IndustrialState::kMemClassCount)
+    return false;
+  size_t bytes = 0, count = 0;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    auto it = host::g_Ind.mem_class_by_module.find(module_id);
+    if (it != host::g_Ind.mem_class_by_module.end()) {
+      bytes = it->second.bytes[mem_class];
+      count = it->second.count[mem_class];
+    }
+  }
+  if (out_bytes != nullptr)
+    *out_bytes = bytes;
+  if (out_count != nullptr)
+    *out_count = count;
+  return true;
+}
+
 // SAM-174: dev guard-page alloc. The user block ends `align` bytes before a
 // PROT_NONE page, so any overrun faults immediately instead of corrupting
 // the heap three ticks later. Quota-exempt (dev instrument), but present in
@@ -799,6 +821,18 @@ void Entity_CacheStats(uint64_t *out_hits, uint64_t *out_misses) {
   if (out_misses != nullptr)
     *out_misses =
         host::g_Ind.entity_cache_misses.load(std::memory_order_relaxed);
+}
+
+// SAM-174 round 1: arm (and zero) the cache counters for a profiling window;
+// disarm freezes them for the read. Counting itself stays unconditional so
+// the release hot path keeps a single predictable shape.
+void Entity_CacheStatsArm(bool enable) {
+  if (enable) {
+    host::g_Ind.entity_cache_hits.store(0, std::memory_order_relaxed);
+    host::g_Ind.entity_cache_misses.store(0, std::memory_order_relaxed);
+  }
+  host::g_Ind.entity_cache_stats_armed.store(enable,
+                                             std::memory_order_relaxed);
 }
 
 int32_t Entity_GetIndex(dota::Handle ent) {
