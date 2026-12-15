@@ -253,12 +253,20 @@ def render(all_enums) -> str:
     lines.append("namespace literals {")
     lines.append("")
     for suffix, fqn, kind in ID_FAMILIES:
-        lines.append(f"consteval {fqn} operator\"\"_{suffix}(const char *s, size_t n) {{")
-        lines.append("    const uint32_t h = ::fn::Fnv1a32(std::string_view(s, n));")
+        # Template literal operator (SAM-166 _ticks/_hp/_gold precedent):
+        # MSVC 19.44 cannot constant-evaluate the array-bound check
+        # `int x[KnownHash(h) ? 1 : 0]` inside a non-template consteval
+        # operator (C2131, read of `h` outside its lifetime). The template
+        # form defers evaluation to instantiation, where a constexpr hash
+        # plus static_assert is accepted by MSVC, GCC and Clang alike.
+        lines.append("template <char... Cs>")
+        lines.append(f"consteval {fqn} operator\"\"_{suffix}() noexcept {{")
+        lines.append("    constexpr char kBuf[] = {Cs..., '\\0'};")
+        lines.append("    constexpr uint32_t h = ::fn::Fnv1a32(std::string_view(kBuf, sizeof...(Cs)));")
         lines.append(f"    // [SAM177-E01] unknown {kind} literal: the script name is not in")
         lines.append("    // the dumped table (see docs/naming_map.md); fix the spelling.")
-        lines.append(f"    int not_in_dump_table_must_be_nonzero[detail::Known{kind}Hash(h) ? 1 : 0]{{}};")
-        lines.append("    (void)not_in_dump_table_must_be_nonzero;")
+        lines.append(f"    static_assert(detail::Known{kind}Hash(h),")
+        lines.append(f"                  \"[SAM177-E01] unknown {kind} literal: the script name is not in the dumped table (see docs/naming_map.md).\");")
         lines.append(f"    return {fqn}{{h}};")
         lines.append("}")
     lines.append("")

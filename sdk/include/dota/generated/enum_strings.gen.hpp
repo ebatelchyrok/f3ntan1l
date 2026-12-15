@@ -5787,44 +5787,54 @@ inline ::fn::Result<::dota::UnitClassId, IdParseError> ParseUnitClassId(std::str
 
 namespace literals {
 
-consteval ::dota::AbilityId operator""_ability(const char *s, size_t n) {
-    const uint32_t h = ::fn::Fnv1a32(std::string_view(s, n));
+template <char... Cs>
+consteval ::dota::AbilityId operator""_ability() noexcept {
+    constexpr char kBuf[] = {Cs..., '\0'};
+    constexpr uint32_t h = ::fn::Fnv1a32(std::string_view(kBuf, sizeof...(Cs)));
     // [SAM177-E01] unknown AbilityId literal: the script name is not in
     // the dumped table (see docs/naming_map.md); fix the spelling.
-    int not_in_dump_table_must_be_nonzero[detail::KnownAbilityIdHash(h) ? 1 : 0]{};
-    (void)not_in_dump_table_must_be_nonzero;
+    static_assert(detail::KnownAbilityIdHash(h),
+                  "[SAM177-E01] unknown AbilityId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::AbilityId{h};
 }
-consteval ::dota::ItemId operator""_item(const char *s, size_t n) {
-    const uint32_t h = ::fn::Fnv1a32(std::string_view(s, n));
+template <char... Cs>
+consteval ::dota::ItemId operator""_item() noexcept {
+    constexpr char kBuf[] = {Cs..., '\0'};
+    constexpr uint32_t h = ::fn::Fnv1a32(std::string_view(kBuf, sizeof...(Cs)));
     // [SAM177-E01] unknown ItemId literal: the script name is not in
     // the dumped table (see docs/naming_map.md); fix the spelling.
-    int not_in_dump_table_must_be_nonzero[detail::KnownItemIdHash(h) ? 1 : 0]{};
-    (void)not_in_dump_table_must_be_nonzero;
+    static_assert(detail::KnownItemIdHash(h),
+                  "[SAM177-E01] unknown ItemId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::ItemId{h};
 }
-consteval ::dota::BuffId operator""_mod(const char *s, size_t n) {
-    const uint32_t h = ::fn::Fnv1a32(std::string_view(s, n));
+template <char... Cs>
+consteval ::dota::BuffId operator""_mod() noexcept {
+    constexpr char kBuf[] = {Cs..., '\0'};
+    constexpr uint32_t h = ::fn::Fnv1a32(std::string_view(kBuf, sizeof...(Cs)));
     // [SAM177-E01] unknown BuffId literal: the script name is not in
     // the dumped table (see docs/naming_map.md); fix the spelling.
-    int not_in_dump_table_must_be_nonzero[detail::KnownBuffIdHash(h) ? 1 : 0]{};
-    (void)not_in_dump_table_must_be_nonzero;
+    static_assert(detail::KnownBuffIdHash(h),
+                  "[SAM177-E01] unknown BuffId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::BuffId{h};
 }
-consteval ::dota::HeroId operator""_hero(const char *s, size_t n) {
-    const uint32_t h = ::fn::Fnv1a32(std::string_view(s, n));
+template <char... Cs>
+consteval ::dota::HeroId operator""_hero() noexcept {
+    constexpr char kBuf[] = {Cs..., '\0'};
+    constexpr uint32_t h = ::fn::Fnv1a32(std::string_view(kBuf, sizeof...(Cs)));
     // [SAM177-E01] unknown HeroId literal: the script name is not in
     // the dumped table (see docs/naming_map.md); fix the spelling.
-    int not_in_dump_table_must_be_nonzero[detail::KnownHeroIdHash(h) ? 1 : 0]{};
-    (void)not_in_dump_table_must_be_nonzero;
+    static_assert(detail::KnownHeroIdHash(h),
+                  "[SAM177-E01] unknown HeroId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::HeroId{h};
 }
-consteval ::dota::UnitClassId operator""_unit(const char *s, size_t n) {
-    const uint32_t h = ::fn::Fnv1a32(std::string_view(s, n));
+template <char... Cs>
+consteval ::dota::UnitClassId operator""_unit() noexcept {
+    constexpr char kBuf[] = {Cs..., '\0'};
+    constexpr uint32_t h = ::fn::Fnv1a32(std::string_view(kBuf, sizeof...(Cs)));
     // [SAM177-E01] unknown UnitClassId literal: the script name is not in
     // the dumped table (see docs/naming_map.md); fix the spelling.
-    int not_in_dump_table_must_be_nonzero[detail::KnownUnitClassIdHash(h) ? 1 : 0]{};
-    (void)not_in_dump_table_must_be_nonzero;
+    static_assert(detail::KnownUnitClassIdHash(h),
+                  "[SAM177-E01] unknown UnitClassId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::UnitClassId{h};
 }
 
