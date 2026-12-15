@@ -396,6 +396,9 @@ void Net_UninterceptPacket(uint64_t intercept_id) {
     v.erase(std::remove_if(v.begin(), v.end(),
                            [intercept_id](const host::PacketInterceptEntry& e) { return e.id == intercept_id; }),
             v.end());
+    // SAM-159: single-unintercept drops the kernel handle too (K-06).
+    host::KernelObjects().ReleaseByPayload(host::KernelObjectType::NetIntercept,
+                                           intercept_id);
 }
 
 bool Net_GetChannelStats(dota::NetChannelStatsAbi* out_stats) {

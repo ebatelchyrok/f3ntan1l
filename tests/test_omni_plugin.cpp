@@ -1,6 +1,7 @@
 #include <dota/coff_caps.hpp>
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
+#include <dota/services.hpp>
 #include <dota/shapes.hpp>
 #include <fn/persist.hpp>
 #include <fn/reflect.hpp>
@@ -59,6 +60,14 @@ struct QuarantineCtl {
 };
 struct UnloadCount {
     uint32_t n = 0; // сколько раз вызван OnUnload (карантин — 0 до успеха)
+};
+
+// SAM-159: plugin-owned service probe — dies with the module on unload,
+// reload and fault (Suite 159f). Never dereferenced by the host/test.
+struct ProbeService {
+    static constexpr dota::Hash64 kServiceId =
+        dota::Hash64Str("TestOmniPlugin/ProbeService");
+    uint32_t magic = 0x159F;
 };
 
 // Некооперативная задача: stop-флаг хоста игнорирует (карантин держится до
@@ -161,8 +170,14 @@ class TestOmniPlugin {
     int32_t              last_advice_code_   = 0;
 
 public:
+    ProbeService probe_service_{};
+
     bool OnLoad() {
         ++reload_stats_->reload_count;
+        // SAM-159: the probe service is owned by this module (ResolveCaller
+        // attributes the Register to our env); Suite 159f asserts it dies
+        // with the module. Best-effort: load must not depend on it.
+        (void)dota::SDK::Expose<ProbeService>(&probe_service_);
         enabled_.SetCallback([this]() noexcept { ++menu_cb_hits_; }, true);
         net_intercept_id_ = dota::net::InterceptSend<DummyClientPacket>(
             [this](DummyClientPacket& pkt) noexcept -> dota::net::PacketAction {

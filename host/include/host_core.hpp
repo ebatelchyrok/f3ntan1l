@@ -1,6 +1,7 @@
 #pragma once
 
 #include "coff_env.hpp"
+#include "kernel_process.hpp"
 #include "dota/fentanyl.hpp"
 #include "dota/player_resource_abi.hpp"
 #include "manual_map.hpp"
@@ -212,6 +213,10 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept;
 void ClearMenuWidgetsForModule(uint64_t module_id,
                                const std::vector<uint64_t> &ids) noexcept;
 void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept;
+// SAM-159: plugin services die with their PluginProcess; host defaults
+// (owner 0) are never removed. Runs on the unload path and on the fault path
+// (both after the manager table is already updated).
+void Service_UnregisterByOwner(uint64_t owner_module_id);
 void SetDllDetachState(bool in_detach, bool process_terminating) noexcept;
 uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
@@ -400,6 +405,9 @@ public:
     UnresolvedReloc = 8,
     MissingEntry = 9,
     OverflowRelocs = 10,
+    // SAM-159: W+X section. Appended last: numeric values 0..10 are pinned
+    // by Suite 21 + the fuzz harness, never renumber.
+    WritableExecutable = 11,
   };
 
   static bool Load(const std::wstring &path,
@@ -422,6 +430,9 @@ struct CoffModule {
   CoffEnvironment env;
   CoffLoader::LoadedCoff image;
   bool loaded = false;
+  // SAM-159: PluginProcess state (K-02). Transitions run only in the kernel
+  // (ModuleManager via PluginStateTryEnter); user code never writes this.
+  PluginState state = PluginState::Loading;
   // SAM-57 §6.4 Р7: OnUnload вызывается ровно один раз за выгрузку. Второй
   // CancelJobsByOwner после OnUnload может вернуть карантин (OnUnload сам
   // спавнит задачу owner'а или гонка спавна) — повторный UnloadCoffAt обязан
@@ -556,6 +567,9 @@ class ModuleManager {
   std::unordered_map<uint64_t, uint64_t> quarantine_retry_ms_;
 
 public:
+  // SAM-159: first tick after load moves Ready modules to Running.
+  // Kernel-only transition (K-02); called from FentanylTick.
+  void MarkTicked() noexcept;
   bool LoadPlugin(const std::wstring &path);
   // Explicit capability + quota control for COFF modules. caps is a
   // dota::coff:: capability bitmask (kCapAll = legacy behavior);
@@ -620,6 +634,9 @@ public:
   bool MarkFaultedByEnv(const CoffEnvironment *env, uint32_t code,
                         const void *fault_addr,
                         CrashReportSnapshot *out_snap);
+  // Test hook (Suite 159f): crash containment for the loaded module at path
+  // without a real crash. False when the module is missing or already faulted.
+  bool FaultModuleByPathForTest(const std::wstring &path);
   // SAM-125: путь готового отчёта (пишет фоновый поток после записи файла).
   void SetFaultReport(uint64_t module_id, const std::string &path);
   // SAM-125: отметить DLL-крэш (per-callback containment) для статуса в меню.
@@ -756,6 +773,11 @@ FentanylCoffModuleStats(const wchar_t *path, uint64_t *out_generation,
                         size_t *out_quota_limit);
 FENTANYL_HOST_API bool FentanylCoffSetModuleQuota(const wchar_t *path,
                                                   size_t max_bytes);
+// SAM-159: kernel object accounting for the 100-cycle QA test (host-only,
+// no CoreApiTable change, no ABI bump). Absolute counters since host start.
+FENTANYL_HOST_API void FentanylCoffKernelStats(uint64_t *out_live,
+                                              uint64_t *out_created,
+                                              uint64_t *out_closed);
 FENTANYL_HOST_API void FentanylShutdownHost();
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt);
 // SAM-118: host-only QA inspection, no CoreApiTable change, no version bump.
