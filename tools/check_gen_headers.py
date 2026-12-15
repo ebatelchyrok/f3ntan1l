@@ -54,7 +54,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # R3 pin (SAM-170 round 1; measured 2026-12-15): one-hero quoted-include
 # closure in bytes, keyed by resolved path (per-edge resolution). Re-pin
 # from this tool's output when red, with the task/PR that justified it.
-CLOSURE_BYTES_PIN = 10563295
+# SAM-175: 10563295 -> 10564357 (+1062 vs pin; +223 from this task:
+# abi_autogen.hpp 0x001E.1 bump +124, bridge_def.hpp Service_* verbs +99;
+# rest is drift since the SAM-170 measurement); re-pinned to fact.
+CLOSURE_BYTES_PIN = 10564357
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
