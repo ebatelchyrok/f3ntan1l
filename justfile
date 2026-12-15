@@ -921,13 +921,17 @@ vscript-coverage-check:
 # scratch-fallback removal in mem.hpp + dev guard-page routing for
 # BasicHeap<Plugin> in mem_class.hpp; T0 lean 72590 -> 72742, T1 unchanged);
 # re-pinned to fact.
+# SAM-174 review fix 1 (CI fix 1): all 794178 -> 794518 (+340: GuardedHeap
+# release fallback to the tagged heap in mem_class.hpp; T0/T1 unchanged,
+# the stray blank line in crt.hpp reverted so T0 stays at pin);
+# re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72742
     $t1max = 196131
-    $allmax = 794178
+    $allmax = 794518
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
