@@ -7,7 +7,9 @@ Parses sdk/include/dota/detail/bridge_def.hpp and checks:
     DOTA_SDK_API_TABLE, and every tag names a known row ("one row per
     banner", machine-checked);
   * tagged sections follow the group order (a group may own several
-    consecutive sections; interleaving is an error);
+    consecutive sections; interleaving is an error), except that the final
+    section may repeat an earlier group as the append-only tail (new verbs
+    land at the table end so base-built plugins keep their indices);
   * every group major equals kAbiReleaseMajor (one ABI major);
   * against the base revision (merge-base with origin/master etc., same
     refs as verify_sdk_production.py): a group whose verb count grew must
@@ -81,14 +83,26 @@ def check_mapping(groups: list[tuple[str, int, int, int]],
         if not any(tag == name for tag, _ in sections):
             errors.append(f"group {name} has no [Group:{name}] banner "
                           f"section (one row per banner)")
+    # SAM-174 round 2: exactly one trailing append-only repeat is allowed:
+    # the final section may repeat an earlier group (new verbs land at the
+    # table end so base-built plugins keep their indices; the repeat still
+    # names a known group and still grows that group's count, so the
+    # minor-bump rule below keeps applying). Anything before the tail must
+    # stay consecutive in group order.
+    tail_repeat = (
+        len(sections) > 1
+        and sections[-1][0] in {tag for tag, _ in sections[:-1]}
+    )
+    checked = sections[:-1] if tail_repeat else sections
     last = -1
-    for tag, _ in sections:
+    for tag, _ in checked:
         if tag not in pos:
             continue
         if pos[tag] < last:
             errors.append(f"[Group:{tag}] section interleaves earlier "
                           f"groups (keep each group's sections consecutive "
-                          f"in table order)")
+                          f"in table order; only the final section may "
+                          f"repeat an earlier group as the append-only tail)")
             break
         last = pos[tag]
     return errors
@@ -241,6 +255,30 @@ def self_test() -> int:
     g, s = rows(interleaved)
     check(any("interleaves" in e for e in check_mapping(g, s)),
           "order", f"{check_mapping(g, s)}")
+
+    tail_repeat = table(
+        "  /* [Group:Memory] mem */\n"
+        "  X(void *, Mem_Alloc, (size_t n))\n"
+        "  /* [Group:Units] units */\n"
+        "  X(void, Heroes_Foo, ())\n"
+        "  /* [Group:Memory] tail */\n"
+        "  X(void *, Mem_AllocTagged, (size_t n))")
+    g, s = rows(tail_repeat)
+    check(check_mapping(g, s) == [], "tail-repeat-ok",
+          f"{check_mapping(g, s)}")
+
+    double_tail = table(
+        "  /* [Group:Memory] mem */\n"
+        "  X(void *, Mem_Alloc, (size_t n))\n"
+        "  /* [Group:Units] units */\n"
+        "  X(void, Heroes_Foo, ())\n"
+        "  /* [Group:Memory] tail1 */\n"
+        "  X(void *, Mem_AllocTagged, (size_t n))\n"
+        "  /* [Group:Memory] tail2 */\n"
+        "  X(void, Mem_FreeGuarded, (void *p))")
+    g, s = rows(double_tail)
+    check(any("interleaves" in e for e in check_mapping(g, s)),
+          "double-tail", f"{check_mapping(g, s)}")
 
     base = ([("Units", 29, 2, 0)], [("Units", 1)])
     grown_same = ([("Units", 29, 2, 0)], [("Units", 2)])

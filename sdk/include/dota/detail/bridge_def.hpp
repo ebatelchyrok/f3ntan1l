@@ -39,33 +39,15 @@ enum class GlobalKind : std::uint8_t;
 // plugins (.dll / .obj COFF).
 
 #define DOTA_SDK_API_TABLE(X)                                                  \
-  /* [Group:Memory] Memory (COFF isolated heap + safe copy) */                                \
+  /* [Group:Memory] Memory (COFF isolated heap + safe copy). Base verbs only:  \
+   * every later Memory verb lives in the trailing [Group:Memory] tail       \
+   * section at the end of the table (append-only: mid-table inserts would   \
+   * shift all subsequent indices for plugins built against the base). */     \
   X(void *, Mem_Alloc, (size_t size, size_t align))                            \
   X(void, Mem_Free, (void *ptr))                                               \
   X(void *, Mem_Cpy,                                                           \
     (void *dst, size_t dst_sz, const void *src, size_t count))                 \
   X(void *, Mem_Set, (void *dst, int val, size_t count))                       \
-                                                                               \
-  /* SAM-174 (B2-8): per-plugin heap with class accounting, leak ledger with  \
-   * owning module, dev guard pages, tagged bump arenas and the per-tick     \
-   * handle->pointer cache counters. Only append. */                           \
-  X(void *, Mem_AllocTagged,                                                   \
-    (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
-     uint32_t line))                                                           \
-  X(size_t, Mem_LeakCount, ())                                                 \
-  X(bool, Mem_LeakAt, (size_t index, dota::MemLeakInfo *out))                 \
-  X(bool, Mem_ClassStats,                                                      \
-    (uint8_t mem_class, size_t *out_bytes, size_t *out_count))                \
-  X(bool, Mem_ModuleClassStats,                                                \
-    (uint64_t module_id, uint8_t mem_class, size_t *out_bytes,               \
-     size_t *out_count))                                                       \
-  X(void *, Mem_AllocGuarded, (size_t size, size_t align))                    \
-  X(void, Mem_FreeGuarded, (void *ptr))                                        \
-  X(void *, Arena_AllocTagged,                                                \
-    (size_t bytes, size_t align, uint8_t mem_class))                          \
-  X(void, Entity_CacheStats,                                                   \
-    (uint64_t *out_hits, uint64_t *out_misses))                               \
-  X(void, Entity_CacheStatsArm, (bool enable))                                 \
                                                                                \
   /* [Group:Engine] Engine & GameRules */                                                     \
   X(bool, Engine_IsInGame, ())                                                 \
@@ -1003,7 +985,34 @@ enum class GlobalKind : std::uint8_t;
      std::string_view reason, dota::UnsafeFault *fault))                       \
   X(bool, VmtHook_Remove, (uint64_t id))                                       \
   X(size_t, Unsafe_LedgerCount, ())                                            \
-  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
+  X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))      \
+                                                                               \
+  /* [Group:Memory] SAM-174 (B2-8) tail: per-plugin heap with class           \
+   * accounting (Mem_AllocTagged), leak ledger with owning module             \
+   * (Mem_LeakCount/At), per-module split (Mem_ModuleClassStats), dev guard   \
+   * pages (Mem_AllocGuarded/FreeGuarded), tagged bump arenas                 \
+   * (Arena_AllocTagged) and the per-tick handle->pointer cache counters     \
+   * (Entity_CacheStats/Arm). Trailing append-only section: table order is   \
+   * the ABI, so new verbs land here, never mid-table; tools/                \
+   * check_abi_groups.py allows exactly one such trailing repeat of a group. \
+   * Only append below this line. */                                          \
+  X(void *, Mem_AllocTagged,                                                   \
+    (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
+     uint32_t line))                                                           \
+  X(size_t, Mem_LeakCount, ())                                                 \
+  X(bool, Mem_LeakAt, (size_t index, dota::MemLeakInfo *out))                 \
+  X(bool, Mem_ClassStats,                                                      \
+    (uint8_t mem_class, size_t *out_bytes, size_t *out_count))                \
+  X(bool, Mem_ModuleClassStats,                                                \
+    (uint64_t module_id, uint8_t mem_class, size_t *out_bytes,               \
+     size_t *out_count))                                                       \
+  X(void *, Mem_AllocGuarded, (size_t size, size_t align))                    \
+  X(void, Mem_FreeGuarded, (void *ptr))                                        \
+  X(void *, Arena_AllocTagged,                                                \
+    (size_t bytes, size_t align, uint8_t mem_class))                          \
+  X(void, Entity_CacheStats,                                                   \
+    (uint64_t *out_hits, uint64_t *out_misses))                               \
+  X(void, Entity_CacheStatsArm, (bool enable))
 
 // SAM-160 (plan_v3 V-02, Q-05): per-group ABI versions. One row per
 // Group-tagged banner section of DOTA_SDK_API_TABLE above, in table

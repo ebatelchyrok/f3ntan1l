@@ -1003,6 +1003,13 @@ void FrameTickArm() noexcept {
                          g_Ind.arena_half_env[incoming][i].bytes);
   g_Ind.arena_half_env_n[incoming] = 0;
   g_Ind.arena_half_offset[incoming] = 0;
+  // SAM-174 round 2: the recycled half carries no live bump bytes anymore,
+  // so its per-class counters reset on the flip (Arena_Reset already does
+  // the same for the active half) — Mem_ClassStats stays exact.
+  for (size_t c = 0; c < host::IndustrialState::kMemClassCount; ++c) {
+    g_Ind.arena_half_class_bytes[incoming][c] = 0;
+    g_Ind.arena_half_class_count[incoming][c] = 0;
+  }
   g_Ind.arena_active = incoming;
   g_Ind.tick_alloc_count.store(0, std::memory_order_relaxed);
   g_Ind.tick_alloc_armed.store(true, std::memory_order_relaxed);
@@ -1028,9 +1035,40 @@ void FrameTickDisarm() noexcept {
       std::memory_order_relaxed);
 }
 
+// SAM-174 round 2: single guarded-span drain shared by Mem_FreeGuarded,
+// QuotaFreeForEnv (cross-guard) and Mem_Free. True when ptr was live.
+bool FreeGuardedIfPresent(void *ptr) noexcept {
+  if (ptr == nullptr)
+    return false;
+  void *base = nullptr;
+  size_t user_bytes = 0;
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    auto it = g_Ind.guarded_allocs.find(reinterpret_cast<uintptr_t>(ptr));
+    if (it == g_Ind.guarded_allocs.end())
+      return false;
+    base = it->second.base;
+    user_bytes = it->second.user_bytes;
+    constexpr uint8_t kClass = static_cast<uint8_t>(dota::MemClass::Plugin);
+    g_Ind.RemoveClassUsage(it->second.env, kClass, user_bytes);
+    g_Ind.guarded_allocs.erase(it);
+  }
+#ifndef NDEBUG
+  // Debug-only use-after-free trap over the user range (F-23); release pays
+  // no memset here, the span is released right below.
+  std::memset(ptr, 0xDD, user_bytes);
+#endif
+  VirtualFree(base, 0, MEM_RELEASE);
+  return true;
+}
+
 void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
                      size_t /*align*/) noexcept {
   if (!ptr)
+    return;
+  // Cross-guard first: a guarded pointer never reaches _aligned_free (that
+  // would corrupt the heap); the span drain above owns its accounting.
+  if (FreeGuardedIfPresent(ptr))
     return;
   IndustrialState::QuotaAllocRecord rec{};
   bool found = false;
@@ -1060,6 +1098,13 @@ void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
     if (prev >= charged)
       owner->quota_used.fetch_sub(charged, std::memory_order_relaxed);
   }
+#ifndef NDEBUG
+  // SAM-174 round 2 (F-23): the freed heap range traps the next reader in
+  // debug; release frees without the wipe. Sized legacy frees without a
+  // ledger record wipe the caller-provided size.
+  if (charged > 0)
+    std::memset(ptr, 0xDD, charged);
+#endif
   _aligned_free(ptr);
 }
 
@@ -1076,8 +1121,13 @@ size_t QuotaAllocSize(const void *ptr) noexcept {
 void SweepQuotaForModule(CoffEnvironment *env) noexcept {
   if (!env)
     return;
-  std::vector<void *> dead;
-  std::vector<void *> dead_guarded_bases;
+  struct DeadBlock {
+    void *ptr = nullptr;  // heap pointer (_aligned_free) or span base
+    void *user = nullptr; // debug-wipe range start (user block)
+    size_t size = 0;      // debug-wipe range length
+    bool guarded = false;
+  };
+  std::vector<DeadBlock> dead;
   struct LeakedInfo {
     void *ptr = nullptr;
     size_t size = 0;
@@ -1091,25 +1141,22 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
     std::lock_guard<std::mutex> lock(g_Ind.mtx);
     for (const auto &[key, rec] : g_Ind.quota_alloc_sizes) {
       if (rec.env == env)
-        dead.push_back(reinterpret_cast<void *>(key));
+        dead.push_back({reinterpret_cast<void *>(key),
+                        reinterpret_cast<void *>(key), rec.size, false});
     }
-    for (void *p : dead) {
-      auto it = g_Ind.quota_alloc_sizes.find(reinterpret_cast<uintptr_t>(p));
+    for (const DeadBlock &d : dead) {
+      auto it = g_Ind.quota_alloc_sizes.find(reinterpret_cast<uintptr_t>(d.ptr));
       if (it != g_Ind.quota_alloc_sizes.end()) {
         const auto &rec = it->second;
-        leaked.push_back({p, rec.size, rec.mem_class, rec.file_hash, rec.line,
-                          false});
+        leaked.push_back({d.ptr, rec.size, rec.mem_class, rec.file_hash,
+                          rec.line, false});
         g_Ind.quota_used_bytes =
             (g_Ind.quota_used_bytes >= rec.size)
                 ? (g_Ind.quota_used_bytes - rec.size)
                 : 0;
-        // SAM-174: drop the per-class accounting with the ledger record.
-        if (rec.mem_class < IndustrialState::kMemClassCount) {
-          size_t &bytes = g_Ind.mem_class_bytes[rec.mem_class];
-          bytes = bytes >= rec.size ? bytes - rec.size : 0;
-          size_t &count = g_Ind.mem_class_count[rec.mem_class];
-          count = count > 0 ? count - 1 : 0;
-        }
+        // SAM-174 round 2: the per-module split drains with the ledger
+        // record (RemoveClassUsage drops global + per-module together).
+        g_Ind.RemoveClassUsage(rec.env, rec.mem_class, rec.size);
         g_Ind.quota_alloc_sizes.erase(it);
       }
     }
@@ -1118,19 +1165,16 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
     for (const auto &[key, grec] : g_Ind.guarded_allocs) {
       if (grec.env != env)
         continue;
+      dead.push_back({grec.base, reinterpret_cast<void *>(key),
+                      grec.user_bytes, true});
       leaked.push_back({reinterpret_cast<void *>(key), grec.user_bytes,
                         static_cast<uint8_t>(dota::MemClass::Plugin), 0, 0,
                         true});
-      const uint8_t gc = static_cast<uint8_t>(dota::MemClass::Plugin);
-      size_t &bytes = g_Ind.mem_class_bytes[gc];
-      bytes = bytes >= grec.user_bytes ? bytes - grec.user_bytes : 0;
-      size_t &count = g_Ind.mem_class_count[gc];
-      count = count > 0 ? count - 1 : 0;
-    }
-    for (const auto &[key, grec] : g_Ind.guarded_allocs) {
-      if (grec.env != env)
-        continue;
-      dead_guarded_bases.push_back(grec.base);
+      // SAM-174 round 2: guarded bytes live in the per-module ledger too
+      // (AddClassUsage on alloc), so the sweep drains both sides here.
+      g_Ind.RemoveClassUsage(
+          grec.env, static_cast<uint8_t>(dota::MemClass::Plugin),
+          grec.user_bytes);
     }
     for (const auto &li : leaked) {
       if (li.guarded)
@@ -1153,10 +1197,18 @@ void SweepQuotaForModule(CoffEnvironment *env) noexcept {
     }
     env->quota_used.store(0, std::memory_order_relaxed);
   }
-  for (void *p : dead)
-    _aligned_free(p);
-  for (void *b : dead_guarded_bases)
-    VirtualFree(b, 0, MEM_RELEASE);
+  for (const DeadBlock &d : dead) {
+#ifndef NDEBUG
+    // SAM-174 round 2 (F-23): swept ranges trap the next reader in debug;
+    // release releases without the wipe.
+    if (d.user != nullptr && d.size > 0)
+      std::memset(d.user, 0xDD, d.size);
+#endif
+    if (d.guarded)
+      VirtualFree(d.ptr, 0, MEM_RELEASE);
+    else
+      _aligned_free(d.ptr);
+  }
   // SAM-174: dev leak report — every block the plugin never returned, with
   // its class and allocation site. Silent when nothing leaked.
   for (const auto &li : leaked) {

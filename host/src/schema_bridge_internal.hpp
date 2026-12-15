@@ -611,11 +611,11 @@ struct IndustrialState {
     size_t &mc = it->second.count[cls];
     mc = mc > 0 ? mc - 1 : 0;
   }
-  // SAM-174: per-tick handle->pointer cache counters for the B0-8 gate
-  // (repeat access within a tick costs one load). Counted only while the
-  // profiler overlay (or a test) arms them via Entity_CacheStatsArm, so the
-  // release hot path pays one predictable branch instead of two atomic RMWs.
-  // Read via Entity_CacheStats for the profiler overlay.
+  // SAM-174 round 2: per-tick handle->pointer cache counters for the B0-8
+  // gate (repeat access within a tick costs one load). The hot path loads
+  // this flag once per access and counts only while armed via
+  // Entity_CacheStatsArm, so the release hot path pays one predictable
+  // branch instead of atomic RMWs. Read via Entity_CacheStats.
   std::atomic<bool> entity_cache_stats_armed{false};
   std::atomic<uint64_t> entity_cache_hits{0};
   std::atomic<uint64_t> entity_cache_misses{0};
@@ -1544,6 +1544,11 @@ void *QuotaAllocTaggedForEnv(CoffEnvironment *env, size_t size, size_t align,
 size_t NormalizePowerOfTwoAlign(size_t align) noexcept;
 void QuotaFreeForEnv(CoffEnvironment *env_hint, void *ptr, size_t size,
                      size_t /*align*/) noexcept;         // L5559
+// SAM-174 round 2: single guarded-span drain shared by Mem_FreeGuarded,
+// QuotaFreeForEnv (cross-guard) and Mem_Free. Erases the ledger record with
+// its per-module accounting, debug-wipes the user range and releases the
+// VirtualAlloc span. True when ptr was a live guarded block.
+bool FreeGuardedIfPresent(void *ptr) noexcept;
 size_t QuotaAllocSize(const void *ptr) noexcept;         // L5593
 void SweepQuotaForModule(CoffEnvironment *env) noexcept; // L5603
 // SAM-118: saturating credit of a module's arena footprint. Caller holds

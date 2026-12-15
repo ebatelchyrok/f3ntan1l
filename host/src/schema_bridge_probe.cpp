@@ -1115,28 +1115,46 @@ dota::Handle AllocLiveBuffHandleLocked(dota::Handle parent, int32_t serial,
 }
 
 CachedUnitBundle *GetOrBuildUnitBundle(dota::Handle h) {
-  // SAM-174: per-tick handle->pointer cache. A fresh tick tag means one load
-  // per handle per tick; repeats are hits (see Entity_CacheStats / B0-8).
+  // SAM-174 round 2: per-tick handle->pointer cache. The tick tag is the
+  // single freshness gate in both modes (the mock only substitutes the fill
+  // source); repeats within a tick are tag hits — one cached load per
+  // handle per tick (see Entity_CacheStats / B0-8). Counting runs only while
+  // armed via Entity_CacheStatsArm, so the release hot path pays one
+  // predictable branch instead of atomic RMWs.
+  const bool armed =
+      g_Ind.entity_cache_stats_armed.load(std::memory_order_relaxed);
   if (!h.IsValid()) {
-    g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
+    if (armed)
+      g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
     return nullptr;
   }
+  const uint32_t tick = g_Runtime.tick_count;
   if (g_Mock.enabled) {
     auto it = g_Runtime.unit_cache.find(h.raw);
-    const bool hit = it != g_Runtime.unit_cache.end();
-    if (hit)
-      g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
-    else
-      g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
-    return hit ? &it->second : nullptr;
+    const bool hit = it != g_Runtime.unit_cache.end() &&
+                     it->second.tick == tick && tick != 0;
+    if (armed) {
+      if (hit)
+        g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
+      else
+        g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (it == g_Runtime.unit_cache.end())
+      return nullptr;
+    // Stale tag (tick advanced without a re-sync, or tick 0): revalidate in
+    // place from the mock store, no raw load.
+    it->second.tick = tick;
+    return &it->second;
   }
 
   auto &b = g_Runtime.unit_cache[h.raw];
-  if (b.tick == g_Runtime.tick_count && g_Runtime.tick_count != 0) {
-    g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
+  if (b.tick == tick && tick != 0) {
+    if (armed)
+      g_Ind.entity_cache_hits.fetch_add(1, std::memory_order_relaxed);
     return &b;
   }
-  g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
+  if (armed)
+    g_Ind.entity_cache_misses.fetch_add(1, std::memory_order_relaxed);
   void *raw = ResolveEntityFromHandleRaw(h);
   if (!raw)
     return nullptr;

@@ -38,7 +38,9 @@ namespace dota::detail {
 // а режим SAM-160 держит слово таблицы маркером мажора 29: закрыто явно —
 // мажор заморожен (AbiMajor им же и проверяется), растёт младшее слово
 // (ревизия 0x0000 -> 0x0001); эволюция групп по-прежнему едет их минорами.
-inline constexpr uint32_t kCurrentApiVersion = 0x001D'0001u;
+// SAM-174 раунд 2: хвост [Group:Memory] (переезд вербов в конец таблицы,
+// порядок — часть ABI) → ревизия 0x0002.
+inline constexpr uint32_t kCurrentApiVersion = 0x001D'0002u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -72,6 +74,9 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-174 (B2-8, +7 вербов памяти в конце таблицы) → 0x1D51B5FB при 579.
 // SAM-174 раунд 1: вербы под [Group:Memory], +Mem_ModuleClassStats/
 // Arena_AllocTagged/Entity_CacheStatsArm → 0x19222298 при 582.
+// SAM-174 раунд 2: те же 10 вербов памяти переехали в хвостовой
+// [Group:Memory] tail (append-only, индексы базы стабильны) → 0xD2E39A08
+// при 582 (порядок записей — часть ABI, смена порядка меняет пин).
 // История пинов: 0x2DC326E8 при 536 (SAM-119 Trace_ZoneBegin/End) +
 // 0x5E3A71A1 при 536 (SAM-129 Reload_StashState/TakeState) → 0x18D941EA
 // при 538 (merge SAM-119 + SAM-129; порядок в конце таблицы: сначала Trace,
@@ -80,9 +85,9 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // (SAM-124 + SAM-127) → 0x4955B07B при 549 (SAM-127 round 2,
 // +Inspector_GetPluginCount/At); merge обеих веток → 0x7A1C53E9 при 555;
 // SAM-136 round-2 (+6 вербов Data_* в конце таблицы) → 0x85EAC6E4 при 561.
-inline constexpr uint32_t kPinnedApiPin = 0x19222298u;
+inline constexpr uint32_t kPinnedApiPin = 0xD2E39A08u;
 inline constexpr uint32_t kPinnedApiCount = 582u;
-static_assert(kApiPin == 0x19222298u,
+static_assert(kApiPin == 0xD2E39A08u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 static_assert(kApiCount == 582u,
