@@ -51,9 +51,10 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (SAM-168 CI fix 2; measured 2026-12-15): one-hero quoted-include
-# closure in bytes, keyed by resolved path (per-edge resolution). Re-pin
-# from this tool's output when red, with the task/PR that justified it.
+# R3 pin (Merge SAM-174 + SAM-158, measured 2026-12-15): one-hero
+# quoted-include closure in bytes, keyed by resolved path (per-edge
+# resolution). Re-pin from this tool's output when red, with the task/PR
+# that justified it.
 # 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
 # drift already present on origin/dev (SAM-166 fn:: growth, SAM-170 layout):
 # SAM-168 touches no sdk/include or third_party files.
@@ -61,7 +62,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # bridge_def.hpp +2302 (10 trailing [Group:Memory] verbs), abi_autogen.hpp
 # +2074 (version/pin history), plus 2 new headers in the closure via
 # bridge_def.hpp (dota/mem_abi.hpp 1116 B + fn/mem_class_id.hpp 1263 B).
-CLOSURE_BYTES_PIN = 10570889
+# 10571119 is the dev-side pin for the same base (SAM-158 R-01 pool metrics:
+# pool_stats/JobsPoolStats/PoolStats verb in jobs.hpp, jobs_abi.hpp,
+# bridge_def.hpp, abi_autogen.hpp, +6985 task headers + 839 upstream drift).
+# Merge SAM-174 + SAM-158: 10570889 (HEAD) + 10571119 (dev) union measured
+# 10578555 at 78 files (both growths additive, no header removed; pinned
+# from this tool's output on the merged tree).
+CLOSURE_BYTES_PIN = 10578555
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

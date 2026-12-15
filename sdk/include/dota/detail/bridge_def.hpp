@@ -994,7 +994,8 @@ enum class GlobalKind : std::uint8_t;
    * (Entity_CacheStats/Arm). Trailing append-only section: table order is   \
    * the ABI, so new verbs land here, never mid-table; tools/                \
    * check_abi_groups.py allows exactly one such trailing repeat of a group. \
-   * Only append below this line. */                                          \
+   * Merge SAM-174 + SAM-158: Memory tail stays first, the Jobs appendix    \
+   * below stays physically last (append-only: older indices stay valid). */  \
   X(void *, Mem_AllocTagged,                                                   \
     (size_t size, size_t align, uint8_t mem_class, uint32_t file_hash,       \
      uint32_t line))                                                           \
@@ -1011,7 +1012,14 @@ enum class GlobalKind : std::uint8_t;
     (size_t bytes, size_t align, uint8_t mem_class))                          \
   X(void, Entity_CacheStats,                                                   \
     (uint64_t *out_hits, uint64_t *out_misses))                               \
-  X(void, Entity_CacheStatsArm, (bool enable))
+  X(void, Entity_CacheStatsArm, (bool enable))                                 \
+  /* Appendix [Group:Jobs] SAM-158 (R-01): счётчики исполнителя в профиль.    \
+   * Верб логически группы Jobs, физически ПОСЛЕДНИЙ в таблице: append-only   \
+   * ради legacy-плагинов той же мажоры без манифеста (DecideTableLoad ниже:  \
+   * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
+   * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
+   * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1036,7 +1044,13 @@ enum class GlobalKind : std::uint8_t;
 // one ABI major). Adding a verb therefore means: append under its tagged
 // banner + bump that group's minor here + refresh the pin in abi_autogen.hpp
 // (its static_assert forces the pin refresh; tools/check_abi_groups.py
-// forces the group minor bump against the base revision).
+// forces the group minor bump against the base revision). Physical
+// append-only is the table END (legacy same-major plugins index by offset):
+// a verb whose group banner is not last goes last as an Appendix line
+// (SAM-158 round-2; the placeholder example is written without the bracketed
+// tag form so this comment never parses as a group banner) — group
+// attribution follows the tag, physical order stays append-only; the gate
+// counts appendix verbs toward the group.
 #define DOTA_ABI_GROUPS(G)                                                     \
   G(Memory, 30, 1, 0)                                                          \
   G(Engine, 30, 0, 0)                                                          \
@@ -1063,7 +1077,7 @@ enum class GlobalKind : std::uint8_t;
   G(Runtime, 30, 0, 0)                                                         \
   G(Umbrella, 30, 0, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
-  G(Jobs, 30, 0, 0)                                                            \
+  G(Jobs, 30, 1, 0)                                                            \
   G(Reload, 30, 0, 0)                                                          \
   G(Inspector, 30, 0, 0)                                                       \
   G(Snapshot, 30, 0, 0)                                                        \

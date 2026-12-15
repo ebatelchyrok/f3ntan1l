@@ -36,10 +36,26 @@ inline void assert_main_thread(const char* op) noexcept {
 }
 
 // Тонкая 1:1 обёртка: верб есть — вызываем, нет — честный fallback (false/0).
+// What: снимок состояния пула (число воркеров, очереди, флаги потоков).
+// Low-level: прямое чтение CoreApiTable->Jobs_PoolInfo с проверкой на nullptr.
+// Cost: один верб + старт пула при первом вызове; O(воркеры).
+// Thread: любой поток; вне пула worker_index = kNoWorker.
 inline bool pool_info(JobsPoolInfo* out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_PoolInfo || !out)
         return false;
     detail::g_Api->Jobs_PoolInfo(out);
+    return true;
+}
+
+// Тонкая 1:1 обёртка: верб есть — вызываем, нет — честный fallback (false).
+// What: счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек.
+// Low-level: прямое чтение CoreApiTable->Jobs_PoolStats с проверкой на nullptr.
+// Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Thread: любой поток; под гонкой приблизительно, в покое точно.
+inline bool pool_stats(JobsPoolStats* out) noexcept {
+    if (!detail::g_Api || !detail::g_Api->Jobs_PoolStats || !out)
+        return false;
+    detail::g_Api->Jobs_PoolStats(out);
     return true;
 }
 
@@ -222,8 +238,29 @@ struct Scope {
 // эталонный скрипт пишется целиком на core без спуска в low-level.
 // Развёртка каждой — прямой вызов одноимённого ll-верба, ноль скрытого
 // состояния (видно, во что разворачивается).
+// What: снимок состояния пула (число воркеров, очереди, флаги потоков).
+// Low-level: прямой вызов ll::pool_info, ноль скрытого состояния.
+// Cost: один верб + старт пула при первом вызове; O(воркеры).
+// Thread: любой поток; вне пула worker_index = kNoWorker.
 inline bool pool_info(JobsPoolInfo& out) noexcept {
     return ll::pool_info(&out);
+}
+
+// What: счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек.
+// Low-level: прямой вызов ll::pool_stats, ноль скрытого состояния.
+// Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Thread: любой поток; под гонкой приблизительно, в покое точно.
+inline bool pool_stats(JobsPoolStats& out) noexcept {
+    return ll::pool_stats(&out);
+}
+
+// What: постановка задачи в пул (фасад Spawn: разовая работа с результатом
+// через JoinHandle или fire-and-forget с последующим wait/scope).
+// Low-level: прямой вызов ll::spawn над CoreApiTable->Jobs_Spawn.
+// Cost: lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
+// Thread: любой поток; полоса читается из TaskDesc::lane.
+inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
+    return ll::spawn(desc);
 }
 
 inline bool yield_now() noexcept {

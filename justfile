@@ -887,19 +887,30 @@ vscript-coverage-check:
 # (+1263 B: MemClass vocabulary, R-19 table) and trimmed mem_class.hpp by
 # 93 B vs the +14588 assumption (14588 -> 14495); net +1034 over the pin,
 # all = 732083 re-pinned to fact (T0/T1 unchanged, T1 exactly at max).
+# SAM-158 + dev merge: re-pin all 717780/716461 -> 717966 to fact
+# (merged tree: +186 vs SAM-158 pin from dev parallel.hpp ForEachElemCtx/
+# ParallelForEx adaptive path; no new includes, tier/dota edges unchanged).
+# SAM-158 round 1: re-pin all 717966 -> 718883 to fact (+917: fn::par::Grain
+# named hint + Grain{0} auto wiring in parallel.hpp; no new includes).
 # SAM-166 round 1 (review fixes): all 734000 -> 743186 (+9186: Flags<E>-valued
 # operators + scoped EnumMask, int-literal range parser [SAM166-E32] + docs,
 # E01 catch-alls for Quantity * and /, new compile_fail e32-e36); re-pinned to fact.
 # Merge SAM-174 + SAM-166 (dev-merge 3): 743186 (dev) + 18540 (untiered
 # mem_class.hpp 17277 + mem_class_id.hpp 1263) = 761726, measured 761726
 # on the merged tree (exact, gate green; T0/T1 unchanged, T1 exactly at max).
+# SAM-158/dev merge (attempt 3): re-pin all 743186/718883 -> 745744 to fact
+# (merged tree: dev SAM-166 headers units/opaque/refined/flags + SAM-158
+# parallel.hpp Grain path; tier/dota edges unchanged, closure checked).
+# Merge SAM-174 + SAM-158: 761726 (HEAD: +18540 untiered mem_class*) + 2558
+# (dev: parallel.hpp Grain path) = 764284 measured on the merged tree
+# (exact; T0/T1 unchanged, T1 exactly at max).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 180054
-    $allmax = 761726
+    $allmax = 764284
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache')
