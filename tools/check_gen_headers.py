@@ -78,7 +78,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merged tree (this merge) re-measures 10581349 at 78 files via this
 # tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
 # (same-size IR-hash header lines, tools/ outside the closure).
-CLOSURE_BYTES_PIN = 10581349
+# SAM-180 (B3-18 fn containers/strings/functions): 10581349 -> 10610236
+# (+28887 at 79 files): vec.hpp now includes the new inplace_vec.hpp
+# (task-required Len/At/Mutation/checked-iterator contract) plus Len/At
+# contract additions on span/flat_map/ring/enum_map/bitset/slot_map/str;
+# the other new headers (deque.hpp, utf8.hpp) stay outside the lion
+# closure. Re-pinned to fact.
+CLOSURE_BYTES_PIN = 10610236
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

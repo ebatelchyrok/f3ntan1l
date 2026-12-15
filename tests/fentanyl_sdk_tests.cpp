@@ -13,6 +13,7 @@
 #include <dota/unsafe.hpp>
 #include <fn/clock.hpp>
 #include <fn/deque.hpp>
+#include <fn/enum_map.hpp>
 #include <fn/estimate.hpp>
 #include <fn/flags.hpp>
 #include <fn/fn_ref.hpp>
