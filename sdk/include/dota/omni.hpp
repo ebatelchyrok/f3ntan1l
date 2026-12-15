@@ -25,7 +25,6 @@
 #include "dota/generated/engine_interfaces.gen.hpp"
 #include "dota/generated/heroes/all_heroes.gen.hpp"
 #include "dota/generated/items.gen.hpp"
-#include "dota/item_aliases.hpp"
 #include "dota/generated/game_event_fire.gen.hpp"
 // SAM-136: omni is the pay-for-everything entry point, so the host-canonical
 // tables stay directly visible here (thin headers read them via host verbs).

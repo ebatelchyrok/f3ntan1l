@@ -66,7 +66,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # same-size IR-hash lines, headers outside the lion closure); merged
 # SAM-171 tree likewise re-measures 10571119 at 76 files: neither adds
 # bytes here.
-CLOSURE_BYTES_PIN = 10571119
+# 10571119 -> 10574321 (+3202): SAM-177 canonical names in entities.hpp
+# (Hp/MaxHp/Facing, CEntity FnFormat, wrapper static_asserts); byte-for-byte
+# the entities.hpp growth, all inside the lion closure.
+CLOSURE_BYTES_PIN = 10574321
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
