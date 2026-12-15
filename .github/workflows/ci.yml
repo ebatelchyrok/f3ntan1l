@@ -238,6 +238,14 @@ jobs:
           path: bench/sdk_current.json
           retention-days: 14
 
+      # SAM-124: SoA/SIMD-пространственный индекс (головной сюит шлюза).
+      - name: Query SoA/SIMD benchmarks (smoke)
+        run: just bench-query --quick
+
+      # SAM-111: бенчмарки пула (сюит pool шлюза).
+      - name: Job pool benchmarks (smoke)
+        run: just bench-pool --quick
+
       # SAM-161: шлюз производительности против прошлого выпуска (R-20/V-09).
       # Отчётный шаг: без --enforce регрессия — только ::warning::, шаг зелёный;
       # таблица «было/стало» — в summary PR, единый bench-result.json — в артефактах.
@@ -246,8 +254,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python tools/perf_gate.py --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/perf_gate.py --collect --out "$env:RUNNER_TEMP/bench-result.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/perf_gate.py --current "$env:RUNNER_TEMP/bench-result.json" --markdown-out "$env:RUNNER_TEMP/perf_gate.md"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Content "$env:RUNNER_TEMP/perf_gate.md" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload unified bench result

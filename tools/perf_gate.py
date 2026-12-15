@@ -27,6 +27,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -50,12 +51,27 @@ def load(path):
 
 
 def flatten_time_metrics(node, prefix=""):
-    """(имя, значение, единица) для каждого числового листа *_{ns,us}."""
+    """(имя, значение, единица) для каждого числового листа *_{ns,us}.
+
+    Единица наследуется от словаря-родителя вида ``trace_record_cost_ns``:
+    его листья ``enabled``/``disabled`` — тоже наносекунды, хотя суффикса
+    в их именах нет.
+    """
     out = []
     if isinstance(node, dict):
+        inherited = None
+        for suffix, unit in TIME_SUFFIXES:
+            if prefix.endswith(suffix):
+                inherited = unit
+                break
         for key, value in node.items():
             name = f"{prefix}.{key}" if prefix else str(key)
-            out.extend(flatten_time_metrics(value, name))
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, (int, float)) and inherited is not None:
+                out.append((name, float(value), inherited))
+            else:
+                out.extend(flatten_time_metrics(value, name))
     elif isinstance(node, bool):
         pass
     elif isinstance(node, (int, float)):
@@ -111,6 +127,31 @@ def suite_alloc_warnings(suite_name, suite):
     return warns
 
 
+def is_reference_metric(name):
+    """raw_* — якорь внутри одного прогона SAM-100, а не цель гейта."""
+    return any(part.startswith("raw_") for part in name.split("."))
+
+
+def scenario_overhead(scen):
+    """Налог абстракции fn/raw одного сценария (метрика SAM-100), None если нет пары."""
+    fn = raw = None
+    if not isinstance(scen, dict):
+        return None
+    for key, value in scen.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        for suffix, _unit in TIME_SUFFIXES:
+            if not key.endswith(suffix):
+                continue
+            if key.startswith("fn_"):
+                fn = float(value)
+            elif key.startswith("raw_"):
+                raw = float(value)
+    if fn is None or raw is None or raw <= 0 or fn < 0:
+        return None
+    return fn / raw
+
+
 def compare_docs(baseline, current, time_pct, size_pct):
     """Чистое сравнение двух unified-документов. Возвращает (rows, fails, notes).
 
@@ -137,10 +178,23 @@ def compare_docs(baseline, current, time_pct, size_pct):
             if b["time"] <= 0:
                 notes.append(f"metric '{suite_name}.{name}': baseline is 0 (stub), skipped")
                 continue
+            if c["time"] <= 0:
+                rows.append((suite_name, name, b["time"], c["time"], c["unit"],
+                             -100.0, "FAIL"))
+                fails.append(
+                    f"broken measurement '{suite_name}.{name}': "
+                    f"current is 0 (want > 0), baseline "
+                    f"{b['time']:.3f}{b['unit']}"
+                )
+                continue
             delta = (c["time"] - b["time"]) / b["time"] * 100.0
             if "p99" in name:
                 verdict = "spread"  # разброс виден в таблице, гейт по нему не решает
                 rows.append((suite_name, name, b["time"], c["time"], c["unit"], delta, verdict))
+                continue
+            if is_reference_metric(name):
+                rows.append((suite_name, name, b["time"], c["time"], c["unit"],
+                             delta, "reference"))
                 continue
             verdict = "FAIL" if delta > time_pct else "ok"
             rows.append(
@@ -153,6 +207,27 @@ def compare_docs(baseline, current, time_pct, size_pct):
                     f"{b['time']:.3f}{b['unit']} "
                     f"(+{delta:.1f}% > +{time_pct:g}%)"
                 )
+        cur_scen = cur.get("scenarios") or {}
+        base_scen = base.get("scenarios") or {}
+        for scen_name in sorted(set(cur_scen) & set(base_scen)):
+            b_ov = scenario_overhead(base_scen[scen_name])
+            c_ov = scenario_overhead(cur_scen[scen_name])
+            if b_ov is None or c_ov is None:
+                continue
+            if b_ov <= 0:
+                notes.append(f"metric '{suite_name}.{scen_name}.overhead_fn_over_raw': "
+                             f"baseline is 0 (stub), skipped")
+                continue
+            name = f"{scen_name}.overhead_fn_over_raw"
+            delta = (c_ov - b_ov) / b_ov * 100.0
+            verdict = "FAIL" if delta > time_pct else "ok"
+            rows.append((suite_name, name, b_ov, c_ov, "x", delta, verdict))
+            if verdict == "FAIL":
+                fails.append(
+                    f"abstraction-tax regression '{suite_name}.{name}': "
+                    f"{c_ov:.3f}x vs baseline {b_ov:.3f}x "
+                    f"(+{delta:.1f}% > +{time_pct:g}%)"
+                )
         for name in sorted(set(suite_sizes(cur)) | set(suite_sizes(base))):
             b = suite_sizes(base).get(name)
             c = suite_sizes(cur).get(name)
@@ -160,6 +235,13 @@ def compare_docs(baseline, current, time_pct, size_pct):
                 continue
             if b <= 0:
                 notes.append(f"size '{suite_name}.{name}': baseline is 0 (stub), skipped")
+                continue
+            if c <= 0:
+                rows.append((suite_name, name, b, c, "B", -100.0, "FAIL"))
+                fails.append(
+                    f"broken measurement '{suite_name}.{name}': "
+                    f"current size is 0 (want > 0), baseline {b:.0f}B"
+                )
                 continue
             delta = (c - b) / b * 100.0
             verdict = "FAIL" if delta > size_pct else "ok"
@@ -199,9 +281,15 @@ def render_markdown(rows, fails, notes, baseline_rel, current_rel, time_pct, siz
     return "\n".join(lines) + "\n"
 
 
+def natural_key(path):
+    """Ключ сортировки имён: числа сравниваются как числа (v10 > v2)."""
+    return [int(p) if p.isdigit() else p.lower()
+            for p in re.split(r"(\d+)", os.path.basename(path))]
+
+
 def newest_baseline():
-    cands = sorted(glob.glob(os.path.join(BASELINE_DIR, "*.json")))
-    return cands[-1] if cands else None
+    cands = glob.glob(os.path.join(BASELINE_DIR, "*.json"))
+    return max(cands, key=natural_key) if cands else None
 
 
 def skip_markdown(reason, baseline_rel, current_rel):
@@ -299,6 +387,10 @@ def cmd_compare(args):
     for note in notes:
         if note.startswith("WARN "):
             print(f"::warning::perf_gate {note[5:]}")
+    if not rows:
+        print(f"{tag}perf_gate no common metrics to compare "
+              f"(baseline `{os.path.relpath(baseline_path, REPO)}`)")
+        return 1 if args.enforce else 0
     if fails:
         print(f"perf_gate FAIL: {len(fails)} regression(s)")
         return 1 if args.enforce else 0
@@ -321,43 +413,51 @@ def collect_current(sdk_path=None, pool_path=None, query_path=None):
     pool_path = pool_path or os.path.join(BENCH_DIR, "pool_baseline.json")
     query_path = query_path or os.path.join(BENCH_DIR, "query_baseline.json")
     sdk = read_optional(sdk_path)
-    if sdk is None:  # свежий прогон ещё не записан — fallback на старый эталон
-        sdk = read_optional(os.path.join(BENCH_DIR, "sdk_baseline.json"))
     pool = read_optional(pool_path)
     query = read_optional(query_path)
+
+    def fresh(doc):
+        return isinstance(doc, dict) and doc.get("status") != "pending-owner-run"
+
     suites = {}
-    if query is not None:
+    if fresh(query):
         suites["query"] = {
             "label": "SAM-124 SoA/SIMD InRadius300",
-            "scenarios": query.get("scenarios", {}),
-            "config": query.get("config", {}),
+            "scenarios": query.get("scenarios") or {},
+            "config": query.get("config") or {},
+            "tiers": query.get("tiers") or {},
         }
-    if sdk is not None:
+    if fresh(sdk):
         suites["sdk"] = {
             "label": "SAM-100 zero-cost abstractions",
-            "scenarios": sdk.get("scenarios", {}),
-            "config": sdk.get("config", {}),
-            "obj": sdk.get("obj", {}),
+            "scenarios": sdk.get("scenarios") or {},
+            "config": sdk.get("config") or {},
+            "obj": sdk.get("obj") or {},
+            "tiers": sdk.get("tiers") or {},
         }
-    if pool is not None:
+    if fresh(pool):
         suites["pool"] = {
             "label": "executor HostJobSystem",
-            "scenarios": pool.get("scenarios", {}),
-            "config": pool.get("config", {}),
+            "scenarios": pool.get("scenarios") or {},
+            "config": pool.get("config") or {},
+            "tiers": pool.get("tiers") or {},
         }
     provenance = {}
     for src in (sdk, pool, query):
         if isinstance(src, dict):
             for key, value in (src.get("provenance") or {}).items():
                 provenance.setdefault(key, value)
-    pending = [s for s in (sdk, pool, query)
-               if isinstance(s, dict) and s.get("status") == "pending-owner-run"]
-    missing = [n for n, s in (("sdk", sdk), ("pool", pool), ("query", query)) if s is None]
+    missing = [n for n, s in (("sdk", sdk), ("pool", pool), ("query", query))
+               if s is None]
+    stale = [n for n, s in (("sdk", sdk), ("pool", pool), ("query", query))
+             if s is not None and not fresh(s)]
     if missing:
         provenance["missing_inputs"] = missing
+    if stale:
+        provenance["stale_inputs"] = stale
     doc = {
         "schema": SCHEMA,
-        "status": "pending-owner-run" if pending or missing else "current",
+        "status": "current" if suites else "pending-owner-run",
         "release": None,
         "provenance": provenance,
         "thresholds": {"time_pct": DEFAULT_TIME_PCT, "size_pct": DEFAULT_SIZE_PCT},
@@ -368,13 +468,28 @@ def collect_current(sdk_path=None, pool_path=None, query_path=None):
 
 def cmd_collect(args):
     doc = collect_current(args.sdk, args.pool, args.query)
-    if doc["status"] == "current":
-        doc["status"] = "baseline"
-    doc["release"] = args.release
-    if not doc["suites"]:
-        print("perf_gate collect FAIL: no bench JSON found "
-              "(run just bench-sdk / bench-pool / bench-query first)")
+    problems = ([f"missing: {', '.join(doc['provenance'].get('missing_inputs', []))}"]
+                if doc["provenance"].get("missing_inputs") else [])
+    if doc["provenance"].get("stale_inputs"):
+        problems.append(f"stale(pending-owner-run): "
+                        f"{', '.join(doc['provenance']['stale_inputs'])}")
+    if problems or doc["status"] != "current":
+        print("perf_gate collect FAIL: not all benches measured fresh "
+              f"({'; '.join(problems) if problems else 'no suites'}) "
+              "(run just bench-query / bench-sdk / bench-pool first, "
+              "then just bench-baseline)")
         return 1
+    doc["status"] = "baseline"
+    doc["release"] = args.release
+    # Пороги уже поднятые вручную в существующем файле базы не стираем:
+    # файл важнее дефолтов скрипта, аргументы важнее файла (docs/perf_gate.md).
+    eth = (read_optional(args.out) or {}).get("thresholds") or {}
+    doc["thresholds"] = {
+        "time_pct": (args.time_pct if args.time_pct is not None
+                     else float(eth.get("time_pct", DEFAULT_TIME_PCT))),
+        "size_pct": (args.size_pct if args.size_pct is not None
+                     else float(eth.get("size_pct", DEFAULT_SIZE_PCT))),
+    }
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=2, ensure_ascii=False)
         f.write("\n")
@@ -414,7 +529,9 @@ def self_test():
             json.dump(doc_with(106.0), f)
         rows, fails, _ = compare_docs(load(base_p), load(cur_p), 5.0, 2.0)
         check("regression-detected",
-              len(fails) == 2 and all("sdk.vec" in f for f in fails), str(fails))
+              len(fails) == 1 and "sdk.vec.fn_ns" in fails[0]
+              and any(r[1].endswith("raw_ns") and r[6] == "reference" for r in rows),
+              str((fails, rows)))
         # 2. Та же регрессия без --enforce: fails есть, но exit решает флаг.
         check("regression-flagged", any("vec" in r[1] and r[6] == "FAIL" for r in rows))
         # 3. Улучшение -10% -> fails пуст.
@@ -422,6 +539,30 @@ def self_test():
             json.dump(doc_with(90.0), f)
         _, fails, _ = compare_docs(load(base_p), load(cur_p), 5.0, 2.0)
         check("improvement-ok", fails == [], str(fails))
+        # 3b. Сдвиг только raw (+20% при неизменном fn) -> не FAIL: raw — якорь.
+        with open(base_p, "w", encoding="utf-8") as f:
+            json.dump(doc_with(100.0), f)
+        with open(cur_p, "w", encoding="utf-8") as f:
+            cur_doc = doc_with(100.0)
+            cur_doc["suites"]["sdk"]["scenarios"]["vec"]["raw_ns"] = 120.0
+            json.dump(cur_doc, f)
+        rows, fails, _ = compare_docs(load(base_p), load(cur_p), 5.0, 2.0)
+        check("raw-shift-not-gating", fails == [], str(fails))
+        # 3c. Рост налога fn/raw (+6% при неизменном raw) -> FAIL по overhead.
+        with open(cur_p, "w", encoding="utf-8") as f:
+            cur_doc = doc_with(100.0)
+            cur_doc["suites"]["sdk"]["scenarios"]["vec"]["fn_ns"] = 106.0
+            json.dump(cur_doc, f)
+        _, fails, _ = compare_docs(load(base_p), load(cur_p), 5.0, 2.0)
+        check("overhead-regression",
+              len(fails) == 2 and any("abstraction-tax" in f for f in fails),
+              str(fails))
+        # 3d. Нулевой current (сломанный бенч) -> FAIL, а не «улучшение −100%».
+        with open(cur_p, "w", encoding="utf-8") as f:
+            json.dump(doc_with(0.0), f)
+        _, fails, _ = compare_docs(load(base_p), load(cur_p), 5.0, 2.0)
+        check("zero-current-broken",
+              any("broken measurement" in f for f in fails), str(fails))
         # 4. Нулевая база (стаб) -> пропуск, не FAIL.
         with open(base_p, "w", encoding="utf-8") as f:
             json.dump(doc_with(0.0), f)
@@ -461,6 +602,78 @@ def self_test():
         check("p99-spike-not-gating", fails == [] and
               any(r[1].endswith("p99_ns") and r[6] == "spread" for r in rows),
               str((fails, rows)))
+        # 6c. Вложенные trace_record_cost_ns.enabled/disabled — метрики, гейтятся.
+        with open(base_p, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "status": "baseline", "suites": {
+                "pool": {"scenarios": {"trace_record_cost_ns":
+                         {"enabled": 100.0, "disabled": 50.0}}},
+            }}, f)
+        with open(cur_p, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "status": "current", "suites": {
+                "pool": {"scenarios": {"trace_record_cost_ns":
+                         {"enabled": 110.0, "disabled": 50.0}}},
+            }}, f)
+        rows, fails, _ = compare_docs(load(base_p), load(cur_p), 5.0, 2.0)
+        check("nested-trace-metrics",
+              len(fails) == 1 and "trace_record_cost_ns.enabled" in fails[0],
+              str((fails, rows)))
+        # 6d. Натуральный порядок баз: v10 новее v2, версии новее dev.
+        names = ["bench/baseline/v2.json", "bench/baseline/v10.json",
+                 "bench/baseline/dev.json"]
+        check("newest-baseline-natural",
+              max(names, key=natural_key).endswith("v10.json"), str(names))
+        # 6e. Нет общих метрик: без --enforce предупреждение и 0, с ним — 1.
+        with open(base_p, "w", encoding="utf-8") as f:
+            json.dump(doc_with(100.0), f)
+        with open(cur_p, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "status": "current", "suites": {
+                "pool": {"scenarios": {"other": {"median_ns": 100.0}}},
+            }}, f)
+        ns = argparse.Namespace(baseline=base_p, current=cur_p,
+                                sdk=None, pool=None, query=None, time_pct=None,
+                                size_pct=None, enforce=False, markdown_out=None)
+        check("empty-compare-no-enforce", cmd_compare(ns) == 0)
+        ns = argparse.Namespace(baseline=base_p, current=cur_p,
+                                sdk=None, pool=None, query=None, time_pct=None,
+                                size_pct=None, enforce=True, markdown_out=None)
+        check("empty-compare-enforce", cmd_compare(ns) == 1)
+        # 6f. collect без свежих входов: exit 1, файл не пишется.
+        def fresh_input(scenarios):
+            return {"schema": 1, "status": "current", "scenarios": scenarios,
+                    "config": {}, "provenance": {}}
+        sdk_p = os.path.join(tmp, "sdk.json")
+        pool_p = os.path.join(tmp, "pool.json")
+        query_p = os.path.join(tmp, "query.json")
+        with open(sdk_p, "w", encoding="utf-8") as f:
+            json.dump(fresh_input({"vec": {"tasks": 1, "fn_ns": 100.0,
+                                           "raw_ns": 100.0}}), f)
+        with open(pool_p, "w", encoding="utf-8") as f:
+            json.dump(fresh_input({"spawn": {"tasks": 1, "median_ns": 100.0}}), f)
+        out_p = os.path.join(tmp, "collected.json")
+        ns = argparse.Namespace(sdk=sdk_p, pool=pool_p,
+                                query=os.path.join(tmp, "absent.json"),
+                                out=out_p, release="t", time_pct=None,
+                                size_pct=None)
+        check("collect-missing-input",
+              cmd_collect(ns) == 1 and not os.path.isfile(out_p))
+        # 6g. Полный свежий collect пишет базу и хранит поднятые пороги файла.
+        with open(query_p, "w", encoding="utf-8") as f:
+            json.dump(fresh_input({"scalar": {"rows": 1, "median_us": 1.0}}), f)
+        with open(out_p, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "status": "baseline",
+                       "thresholds": {"time_pct": 9.0, "size_pct": 3.0},
+                       "suites": {}}, f)
+        ns = argparse.Namespace(sdk=sdk_p, pool=pool_p, query=query_p,
+                                out=out_p, release="t", time_pct=None,
+                                size_pct=None)
+        kept = {}
+        rc = cmd_collect(ns)
+        if os.path.isfile(out_p):
+            with open(out_p, encoding="utf-8") as f:
+                kept = json.load(f).get("thresholds", {})
+        check("collect-keeps-thresholds",
+              rc == 0 and kept == {"time_pct": 9.0, "size_pct": 3.0},
+              f"rc={rc} thresholds={kept}")
         # 7. pending-база -> SKIP через cmd_compare, exit 0 даже с --enforce.
         with open(base_p, "w", encoding="utf-8") as f:
             json.dump(doc_with(100.0, status="pending-owner-run"), f)
