@@ -252,3 +252,71 @@ manifests: [string]: #ScriptManifest
 }
 
 schemaViews: [...#SchemaView]
+
+// SAM-169: enriched class-member IR vocabulary (plan D-04/D-26). This is
+// the single schema: the offline JSON-Schema copy is
+// tools/ir/ir.schema.json, parity-checked by `python3 tools/ir/ir.py
+// --self-test`. Member readers ignore unknown keys and refuse unknown
+// ir_version majors; manual fixes live in ir-overrides/*.json (D-26),
+// never in generated code.
+
+// D-04 unit vocabulary for one member.
+#IrUnit: "float" | "bool" | "Duration" | "Distance" | "Damage" | "Mana" | "Health" | "Percent" | "Speed" | "Angle" | "int32_t"
+
+// Member read level, R-08 verb levels reused.
+#IrThreadLevel: "Any" | "ReadPhase" | "Game" | "Draw" | "Raw"
+
+// One enriched class member: base (name/type/offset/size) + D-04 fields.
+#IrMember: {
+	name: string
+	type: string
+	offset: int & >=0
+	size: int & >=0
+	unit?: #IrUnit
+	range?: {
+		min: number
+		max: number
+	}
+	networked?: bool
+	thread_level?: #IrThreadLevel
+	snapshot_column?: bool
+	confidence?: number & >=0 & <=1
+	source?: "offline" | "online" | "kv" | "manual"
+	scaling?: {
+		stacks?: bool
+		aghanim?: bool
+	}
+	stability?: string
+	doc?: string
+	game_ref?: string
+	since_patch?: string
+}
+
+// One manual override (D-26): every entry carries a reason and a
+// review_by patch; entries matching no IR field warn as unused.
+#IrOverride: {
+	class: string & !=""
+	field: string & !=""
+	patch: {
+		unit?: #IrUnit
+		range?: {
+			min: number
+			max: number
+		}
+		networked?: bool
+		thread_level?: #IrThreadLevel
+		snapshot_column?: bool
+		confidence?: number & >=0 & <=1
+		source?: "offline" | "online" | "kv" | "manual"
+		scaling?: {
+			stacks?: bool
+			aghanim?: bool
+		}
+		stability?: string
+		doc?: string
+		game_ref?: string
+		since_patch?: string
+	}
+	reason: string & !=""
+	review_by: string & !=""
+}
