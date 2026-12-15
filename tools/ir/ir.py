@@ -5,25 +5,37 @@ One small stdlib-only link: read a member IR document, apply manual
 overrides, search it, diff two of them. The IR carries the D-04 member
 fields (type, unit, range, thread level, networked, scaling, source);
 manual unit/level/range fixes live in ir-overrides/*.json (D-26), never
-in generated code.
+in generated code. The pipeline applies them at its enrich stage
+(`tools/codegen_pipeline.py`, D-26: raw dump -> member IR -> overrides).
 
-Document shape (see ir.schema.json next to this file):
-  {"ir_version": "1.0.0", "classes": [
+One model, two wire encodings (see ir.schema.json next to this file;
+CUE #IrMember in tools/codegen-cue/schema.cue is the authoritative
+vocabulary, --self-test checks parity Python <-> CUE <-> JSON Schema):
+  canonical: {"ir_version": "1.0.0", "classes": [
     {"name": ..., "module": ..., "size": ...,
      "fields": [{"name": ..., "type": ..., "offset": ..., "size": ...,
                  "unit": ..., "range": {"min":..,"max":..}, ...}]}]}
-
-Versioning is semver: an unknown major is refused, unknown minor/patch
-and unknown keys are tolerated (a newer patch may add fields).
+  raw dumper: {"meta": {"format_version": 1, "mode": "live", ...},
+    "classes": [{"module":..., "name":..., ...}],
+    "fields": [{"module":..., "class_name":..., "name":...,
+                "type":..., "offset":..., "size":...}, ...]}
+`load_ir` accepts both and normalizes the raw dumper encoding to the
+canonical model (`ir from-fenv` materializes it to a file). The version
+gate is one: raw `format_version: N` means semver `N.x.y`, so an unknown
+major is refused in either encoding; unknown minor/patch and unknown
+keys are tolerated (a newer patch may add fields). A `{tables, ...}`
+gameIR/api-model document is a different artifact: it is refused with
+a pointer to `tools/ir_diff/ir_diff.py` (game tables) instead.
 
 Usage:
   python3 tools/ir/ir.py check <ir.json>
   python3 tools/ir/ir.py find <ir.json> <substr>
   python3 tools/ir/ir.py diff <old.json> <new.json> [--out report.md]
+  python3 tools/ir/ir.py from-fenv <fenv-ir.json> [--out members.json]
   python3 tools/ir/ir.py apply-overrides <ir.json> --overrides-dir DIR
       [--out patched.json] [--report report.json]
   python3 tools/ir/ir.py --self-test   # QA: major gate, leniency,
-      # overrides + stale warning, golden member diff, CUE parity
+      # overrides + stale warning, golden member diff, schema parity
 """
 
 from __future__ import annotations
@@ -68,16 +80,131 @@ def parse_version(text: str) -> tuple[int, int, int]:
     return int(m.group(1)), int(m.group(2)), int(m.group(3))
 
 
+def _is_int(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_num(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 def check_member(member: dict, where: str) -> None:
     for key in REQUIRED_MEMBER_KEYS:
         if key not in member:
             raise IrError("%s: member misses %r" % (where, key))
+    for key in ("name", "type"):
+        if not isinstance(member[key], str) or not member[key]:
+            raise IrError("%s: member %r must be a non-empty string" % (where, key))
+    for key in ("offset", "size"):
+        if not _is_int(member[key]) or member[key] < 0:
+            raise IrError("%s: member %r must be an int >= 0" % (where, key))
     if "unit" in member and member["unit"] not in IR_UNITS:
         raise IrError("%s: bad unit %r" % (where, member["unit"]))
+    if "range" in member:
+        rng = member["range"]
+        if (not isinstance(rng, dict) or not _is_num(rng.get("min"))
+                or not _is_num(rng.get("max"))):
+            raise IrError("%s: range needs numeric min and max" % where)
+        if rng["min"] > rng["max"]:
+            raise IrError("%s: range min exceeds max" % where)
+    if "networked" in member and not isinstance(member["networked"], bool):
+        raise IrError("%s: networked must be a bool" % where)
     if "thread_level" in member and member["thread_level"] not in IR_THREAD_LEVELS:
         raise IrError("%s: bad thread_level %r" % (where, member["thread_level"]))
+    if "snapshot_column" in member and not isinstance(member["snapshot_column"], bool):
+        raise IrError("%s: snapshot_column must be a bool" % where)
+    if "confidence" in member and (
+            not _is_num(member["confidence"])
+            or not 0 <= member["confidence"] <= 1):
+        raise IrError("%s: confidence must be a number in [0, 1]" % where)
     if "source" in member and member["source"] not in IR_SOURCES:
         raise IrError("%s: bad source %r" % (where, member["source"]))
+    if "scaling" in member:
+        sc = member["scaling"]
+        if not isinstance(sc, dict):
+            raise IrError("%s: scaling must be an object" % where)
+        for key in ("stacks", "aghanim"):
+            if key in sc and not isinstance(sc[key], bool):
+                raise IrError("%s: scaling.%s must be a bool" % (where, key))
+
+
+def check_classes(doc: dict, where: object) -> None:
+    """Validate the canonical classes[].fields[] model (no tracebacks)."""
+    classes = doc.get("classes", [])
+    if not isinstance(classes, list):
+        raise IrError("%s: classes must be a list" % where)
+    for cls in classes:
+        if not isinstance(cls, dict):
+            raise IrError("%s: class must be an object" % where)
+        fields = cls.get("fields", [])
+        if not isinstance(fields, list):
+            raise IrError("%s: %s fields must be a list"
+                          % (where, cls.get("name", "?")))
+        for f in fields:
+            if not isinstance(f, dict):
+                raise IrError("%s: %s field must be an object"
+                              % (where, cls.get("name", "?")))
+            check_member(f, "%s::%s" % (cls.get("name", "?"), f.get("name", "?")))
+
+
+def normalize_fenv(doc: dict, where: object) -> dict:
+    """Raw dumper encoding -> canonical model (same gate, same checks).
+
+    `meta.format_version: N` means semver `N.x.y`; a static probe dump
+    (mode != live) carries no schema and is refused like in codegen-rs.
+    Flat `fields[]` rows regroup under their `class_name`; per-class
+    meta (module/parent/size) is reattached from `classes[]`.
+    """
+    meta = doc.get("meta")
+    if not isinstance(meta, dict):
+        raise IrError("%s: fenv doc needs a meta object" % where)
+    fv = meta.get("format_version")
+    if not _is_int(fv):
+        raise IrError("%s: meta.format_version must be an int" % where)
+    if fv != SUPPORTED_MAJOR:
+        raise IrError("%s: format_version major %d unsupported (want %d)"
+                      % (where, fv, SUPPORTED_MAJOR))
+    if meta.get("mode", "live") != "live":
+        raise IrError("%s: fenv mode is %r; need a live dump (a static "
+                      "probe has no schema)" % (where, meta.get("mode")))
+    raw_classes = doc.get("classes", [])
+    if not isinstance(raw_classes, list):
+        raise IrError("%s: classes must be a list" % where)
+    info: dict[str, dict] = {}
+    for c in raw_classes:
+        if not isinstance(c, dict):
+            raise IrError("%s: class must be an object" % where)
+        if c.get("name"):
+            info[c["name"]] = c
+    raw_fields = doc.get("fields", [])
+    if not isinstance(raw_fields, list):
+        raise IrError("%s: fields must be a list" % where)
+    grouped: dict[str, list] = {}
+    order: list[str] = []
+    for f in raw_fields:
+        if not isinstance(f, dict):
+            raise IrError("%s: field must be an object" % where)
+        for key in REQUIRED_MEMBER_KEYS:
+            if key not in f:
+                raise IrError("%s: field misses %r" % (where, key))
+        cn = f.get("class_name", "")
+        if not isinstance(cn, str) or not cn:
+            raise IrError("%s: field needs a class_name" % where)
+        row = {k: f[k] for k in REQUIRED_MEMBER_KEYS}
+        for k in ENRICHMENT_KEYS:
+            if k in f:
+                row[k] = f[k]
+        grouped.setdefault(cn, []).append(row)
+        if cn not in order:
+            order.append(cn)
+    classes = []
+    for cn in order:
+        c = dict(info.get(cn, {}))
+        c["name"] = cn
+        c["fields"] = grouped[cn]
+        classes.append({k: c[k] for k in c
+                        if k in ("name", "module", "parent", "size", "fields")})
+    return {"ir_version": "%d.0.0" % SUPPORTED_MAJOR, "classes": classes}
 
 
 def load_ir(path: str | Path) -> dict:
@@ -90,19 +217,26 @@ def load_ir(path: str | Path) -> dict:
         raise IrError("cannot parse %s: %s" % (path, e))
     if not isinstance(doc, dict):
         raise IrError("%s: top level must be an object" % path)
-    major, _, _ = parse_version(doc.get("ir_version", ""))
-    if major != SUPPORTED_MAJOR:
-        raise IrError("%s: ir_version major %d unsupported (want %d)"
-                      % (path, major, SUPPORTED_MAJOR))
-    classes = doc.get("classes", [])
-    if not isinstance(classes, list):
-        raise IrError("%s: classes must be a list" % path)
-    for cls in classes:
-        if not isinstance(cls, dict):
-            raise IrError("%s: class must be an object" % path)
-        for f in cls.get("fields", []):
-            check_member(f, "%s::%s" % (cls.get("name", "?"), f.get("name", "?")))
-    return doc
+    if "ir_version" in doc:
+        if not isinstance(doc.get("ir_version"), str):
+            raise IrError("%s: bad ir_version %r (want MAJOR.MINOR.PATCH)"
+                          % (path, doc.get("ir_version")))
+        major, _, _ = parse_version(doc["ir_version"])
+        if major != SUPPORTED_MAJOR:
+            raise IrError("%s: ir_version major %d unsupported (want %d)"
+                          % (path, major, SUPPORTED_MAJOR))
+        check_classes(doc, path)
+        return doc
+    if "meta" in doc:
+        doc = normalize_fenv(doc, path)
+        check_classes(doc, path)
+        return doc
+    if "tables" in doc:
+        raise IrError("%s: this is a gameIR/api-model document ({tables}), "
+                      "not member IR: diff it with "
+                      "python3 tools/ir_diff/ir_diff.py" % path)
+    raise IrError("%s: bad ir_version %r (want MAJOR.MINOR.PATCH) "
+                  "or meta.format_version" % (path, doc.get("ir_version", "")))
 
 
 def index_members(doc: dict) -> dict[tuple[str, str], dict]:
@@ -142,6 +276,15 @@ def check_override(e: dict) -> None:
         if key not in ENRICHMENT_KEYS:
             raise IrError("%s: patch key %r is not an enrichment field"
                           % (where, key))
+    # Values carry the same vocabulary as the member itself: a typo'd
+    # patch (unit "Banana", range without max) must fail closed here,
+    # never silently ship a patched doc that check_member rejects.
+    probe = {"name": e["field"], "type": "patched", "offset": 0, "size": 1}
+    probe.update(e["patch"])
+    try:
+        check_member(probe, where)
+    except IrError as err:
+        raise IrError("%s: bad patch value: %s" % (where, err))
 
 
 def apply_overrides(doc: dict, entries: list[dict]) -> tuple[dict, dict]:
@@ -154,6 +297,13 @@ def apply_overrides(doc: dict, entries: list[dict]) -> tuple[dict, dict]:
         if key not in members:
             unused.append({"class": e["class"], "field": e["field"],
                            "reason": e["reason"], "file": e["_file"]})
+            continue
+        if all(members[key].get(k) == v for k, v in e["patch"].items()):
+            # D-26 stale: enrichment already yields the same result, so
+            # the manual fix is obsolete even though the field exists.
+            unused.append({"class": e["class"], "field": e["field"],
+                           "reason": "stale: " + e["reason"],
+                           "file": e["_file"]})
             continue
         members[key].update(e["patch"])
         members[key]["source"] = "manual"
@@ -338,7 +488,163 @@ def self_test() -> int:
         check(find(load_ir(d / "a.json"), "health") == ["C_DOTA_Unit::m_iHealth"],
               "find matches Class::field")
 
-    # CUE parity: schema.cue #IrMember/#IrUnit stay the single vocabulary.
+        # Raw dumper encoding: a real fenv-ir.json shape is accepted and
+        # normalized (one model, one gate), not refused as bad ir_version.
+        fenv = {"meta": {"format_version": 1, "mode": "live",
+                         "build_id": "9", "schema_hash": "aa"},
+                "classes": [{"module": "server", "name": "C_DOTA_Unit",
+                             "parent": "", "size": 16}],
+                "fields": [
+                    {"module": "server", "class_name": "C_DOTA_Unit",
+                     "name": "m_iHealth", "type": "int32_t", "offset": 8,
+                     "size": 4, "metadata": ["MNetworkEnable"]},
+                    {"module": "server", "class_name": "C_DOTA_Unit",
+                     "name": "m_flMana", "type": "float", "offset": 12,
+                     "size": 4, "metadata": []}]}
+        (d / "fenv.json").write_text(json.dumps(fenv), encoding="utf-8")
+        try:
+            fdoc = load_ir(d / "fenv.json")
+            fenv_ok = (fdoc["ir_version"] == "1.0.0"
+                       and index_members(fdoc)[("C_DOTA_Unit", "m_iHealth")]["offset"] == 8
+                       and fdoc["classes"][0]["module"] == "server"
+                       and find(fdoc, "mana") == ["C_DOTA_Unit::m_flMana"])
+        except IrError:
+            fenv_ok = False
+        check(fenv_ok, "raw fenv encoding loads as member IR")
+
+        # Raw encoding honors the same gate: bad major, static probe,
+        # and missing version are refused, never silently read.
+        for tag, bad in (
+                ("major", {"meta": {"format_version": 2, "mode": "live"},
+                           "classes": [], "fields": []}),
+                ("static", {"meta": {"format_version": 1, "mode": "static"},
+                            "classes": [{"name": "A"}], "fields": []}),
+                ("nover", {"meta": {"mode": "live"},
+                           "classes": [], "fields": []})):
+            (d / ("fenv-%s.json" % tag)).write_text(json.dumps(bad),
+                                                    encoding="utf-8")
+            try:
+                load_ir(d / ("fenv-%s.json" % tag))
+                refused = False
+            except IrError:
+                refused = True
+            check(refused, "raw fenv with %s is refused" % tag)
+
+        # A {tables, ...} gameIR/api-model document is a different
+        # artifact: clean IrError pointing at ir_diff, no traceback.
+        (d / "tables.json").write_text(
+            json.dumps({"version": 1, "tables": {"abilities": {}}}),
+            encoding="utf-8")
+        try:
+            load_ir(d / "tables.json")
+            tables_refused = False
+        except IrError as err:
+            tables_refused = "ir_diff" in str(err)
+        check(tables_refused, "tables document refused (points at ir_diff)")
+
+        # Malformed shapes fail closed with IrError, never a traceback.
+        for tag, bad in (
+                ("fields-str", {"ir_version": "1.0.0",
+                                "classes": [{"name": "C", "fields": {}}]}),
+                ("field-str", {"ir_version": "1.0.0",
+                               "classes": [{"name": "C",
+                                            "fields": ["m_iHealth"]}]}),
+                ("neg-off", {"ir_version": "1.0.0",
+                             "classes": [{"name": "C", "fields": [
+                                 {"name": "f", "type": "t",
+                                  "offset": -1, "size": 4}]}]}),
+                ("range-min", {"ir_version": "1.0.0",
+                               "classes": [{"name": "C", "fields": [
+                                   {"name": "f", "type": "t", "offset": 0,
+                                    "size": 4, "range": {"min": 1}}]}]}),
+                ("conf", {"ir_version": "1.0.0",
+                          "classes": [{"name": "C", "fields": [
+                              {"name": "f", "type": "t", "offset": 0,
+                               "size": 4, "confidence": 1.5}]}]})):
+            (d / ("bad-%s.json" % tag)).write_text(json.dumps(bad),
+                                                   encoding="utf-8")
+            try:
+                load_ir(d / ("bad-%s.json" % tag))
+                bad_refused = False
+            except IrError:
+                bad_refused = True
+            except Exception:
+                bad_refused = False
+            check(bad_refused, "malformed member %s is an IrError" % tag)
+
+        # Override values use the member vocabulary: a typo'd value
+        # fails closed instead of shipping an invalid patched doc.
+        ovd2 = d / "ov2"
+        ovd2.mkdir()
+        for tag, patch in (
+                ("unit", {"unit": "Banana"}),
+                ("range", {"range": {"min": 0}}),
+                ("conf", {"confidence": 2})):
+            (ovd2 / ("%s.json" % tag)).write_text(json.dumps({"overrides": [
+                {"class": "C_DOTA_Unit", "field": "m_iHealth", "patch": patch,
+                 "reason": "typo", "review_by": "7.39"}]}), encoding="utf-8")
+            try:
+                apply_overrides(load_ir(d / "a.json"),
+                                load_overrides(ovd2))
+                val_refused = False
+            except IrError:
+                val_refused = True
+            check(val_refused, "override with bad %s value is refused" % tag)
+            (ovd2 / ("%s.json" % tag)).unlink()
+
+        # D-26 stale: a patch enrichment already yields is unused.
+        (ovd2 / "stale.json").write_text(json.dumps({"overrides": [
+            {"class": "C_DOTA_Unit", "field": "m_iHealth",
+             "patch": {"unit": "Health"}, "reason": "already enriched",
+             "review_by": "7.39"}]}), encoding="utf-8")
+        _, rep2 = apply_overrides(load_ir(d / "a.json"),
+                                  load_overrides(ovd2))
+        check(len(rep2["applied"]) == 0 and len(rep2["unused"]) == 1
+              and rep2["unused"][0]["field"] == "m_iHealth",
+              "already-equal patch is unused (stale)")
+
+    # JSON Schema parity: both schema files speak the same vocabulary
+    # as this reader (Python <-> CUE <-> JSON Schema, no duplicates).
+    try:
+        schemadef = json.loads(
+            (REPO / "tools/ir/ir.schema.json").read_text(encoding="utf-8"))
+        ovdef = json.loads((REPO / "tools/ir/ir-overrides.schema.json")
+                           .read_text(encoding="utf-8"))
+        memberdef = schemadef["$defs"]["member"]
+        ovitem = ovdef["properties"]["overrides"]["items"]
+        patchdef = ovitem["properties"]["patch"]["properties"]
+    except (ValueError, KeyError, TypeError) as e:
+        check(False, "schema files parse with the expected layout (%s)" % e)
+        memberdef = ovitem = patchdef = None
+    if memberdef is not None:
+        check(set(memberdef["required"]) == set(REQUIRED_MEMBER_KEYS),
+              "ir.schema.json member requires base keys")
+        check(set(memberdef["properties"]["unit"]["enum"]) == set(IR_UNITS),
+              "ir.schema.json unit matches IR_UNITS")
+        check(set(memberdef["properties"]["thread_level"]["enum"])
+              == set(IR_THREAD_LEVELS),
+              "ir.schema.json thread_level matches IR_THREAD_LEVELS")
+        check(set(memberdef["properties"]["source"]["enum"]) == set(IR_SOURCES),
+              "ir.schema.json source matches IR_SOURCES")
+        check(set(memberdef["properties"]["range"]["required"])
+              == {"min", "max"},
+              "ir.schema.json range needs min+max")
+    if ovitem is not None and patchdef is not None:
+        check(set(ovitem["required"])
+              == {"class", "field", "patch", "reason", "review_by"},
+              "overrides schema requires class/field/patch/reason/review_by")
+        check(set(patchdef) == set(ENRICHMENT_KEYS),
+              "overrides patch keys are exactly the enrichment keys")
+        check(set(patchdef["unit"]["enum"]) == set(IR_UNITS),
+              "overrides schema unit matches IR_UNITS")
+        check(set(patchdef["thread_level"]["enum"]) == set(IR_THREAD_LEVELS),
+              "overrides schema thread_level matches IR_THREAD_LEVELS")
+        check(set(patchdef["source"]["enum"]) == set(IR_SOURCES),
+              "overrides schema source matches IR_SOURCES")
+        check(set(patchdef["range"]["required"]) == {"min", "max"},
+              "overrides schema range needs min+max")
+        check(set(patchdef["scaling"]["properties"]) == {"stacks", "aghanim"},
+              "overrides schema scaling matches the member shape")
     cue = (REPO / "tools/codegen-cue/schema.cue").read_text(encoding="utf-8")
     m = re.search(r"#IrMember: \{(.*?)\n\}", cue, re.S)
     cue_fields = set(re.findall(r"^\s*([A-Za-z_]+)\??:", m.group(1), re.M)) \
@@ -352,6 +658,11 @@ def self_test() -> int:
     cue_levels = set(re.findall(r'"([^"]+)"', mt.group(1))) if mt else set()
     check(set(IR_THREAD_LEVELS) == cue_levels,
           "CUE #IrThreadLevel matches IR_THREAD_LEVELS")
+    mo = re.search(r"#IrOverride: \{(.*?)\n\}", cue, re.S)
+    ms = re.search(r"source\?:\s*(.*?)\n", mo.group(1)) if mo else None
+    cue_ovr_src = set(re.findall(r'"([^"]+)"', ms.group(1))) if ms else set()
+    check(cue_ovr_src == set(IR_SOURCES),
+          "CUE #IrOverride patch source matches IR_SOURCES")
 
     if failures:
         print("ir self-test FAIL")
@@ -380,6 +691,25 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             doc = load_ir(args.a)
             print("ir: %s ok (%d classes)" % (args.a, len(doc.get("classes", []))))
+        elif args.cmd == "from-fenv":
+            if not args.a:
+                print("ir ERROR: need <fenv-ir.json> [--out members.json]",
+                      file=sys.stderr)
+                return 2
+            doc = load_ir(args.a)
+            if args.out:
+                Path(args.out).write_text(
+                    json.dumps(doc, ensure_ascii=False, sort_keys=True,
+                               indent=2) + "\n", encoding="utf-8")
+                print("ir: wrote %s" % args.out)
+            elif args.report:
+                Path(args.report).write_text(
+                    json.dumps(doc, ensure_ascii=False, sort_keys=True,
+                               indent=2) + "\n", encoding="utf-8")
+                print("ir: wrote %s" % args.report)
+            else:
+                print(json.dumps(doc, ensure_ascii=False, sort_keys=True,
+                                 indent=2))
         elif args.cmd == "find":
             if not args.a or not args.b:
                 print("ir ERROR: need <ir.json> <substr>", file=sys.stderr)

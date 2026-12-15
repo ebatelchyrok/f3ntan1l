@@ -1,6 +1,6 @@
 #pragma once
 
-// Сгенерировано: just gen (IR 74f1c4d2e502c9f8, Dota build 11300839). Не править.
+// Сгенерировано: just gen (IR a93965bede3a3790, Dota build 11300839). Не править.
 
 #include <array>
 #include <cstdint>

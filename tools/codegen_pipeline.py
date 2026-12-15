@@ -26,8 +26,11 @@ Usage:
   python3 tools/codegen_pipeline.py ir find <ir.json> <substr>
   python3 tools/codegen_pipeline.py ir diff <old.json> <new.json>
   python3 tools/codegen_pipeline.py ir check <ir.json>
+  python3 tools/codegen_pipeline.py ir from-fenv <fenv-ir.json>
+      [--out 06-enriched/members.json]
   python3 tools/codegen_pipeline.py ir apply-overrides <ir.json>
       --overrides-dir tools/codegen-cue/ir-overrides [...]
+      # (the enrich stage runs from-fenv + apply-overrides itself, D-26)
   python3 tools/codegen_pipeline.py --self-test   # real bodies, fake oracles
 """
 from __future__ import annotations
@@ -52,7 +55,7 @@ STAGE_VERSIONS = {
     "reconcile": "v2",
     "kv-load": "v2",
     "normalize": "v2",
-    "enrich": "v2",
+    "enrich": "v3",
     "api-model": "v2",
     "emit": "v3",
     "verify": "v3",
@@ -383,6 +386,12 @@ def stage_extras(slug: str, work: Path) -> list[str]:
         if slug == "normalize":
             extra += ["ir=" + prov_hash(work / "03-ir/fenv-ir.json"),
                       "kv=" + prov_hash(work / "04-kv/kv-model.json")]
+        if slug == "enrich":
+            # SAM-169/D-26 member sidecar: a new dump or a new manual
+            # fix must recompute enrich (never serve a stale members.json).
+            extra += ["members=" + prov_hash(work / "03-ir/fenv-ir.json"),
+                      "overrides=" + dir_manifest(
+                          str(REPO / "tools/codegen-cue/ir-overrides"))]
         return extra
     if slug in ("emit", "verify"):
         # Both stages shell out with oracle paths (real_emit reads
@@ -668,6 +677,30 @@ def real_run(slug: str, work: Path) -> str:
                    "kind_tables": read_json(work / "_cue/specialKindTables.json"),
                    "special_keys": read_json(work / "_cue/canonicalSpecialKeys.json"),
                    "provenance": provenance(work)})
+        # SAM-169/D-26: member sidecar on the enrich link. The raw dump
+        # becomes member IR (tools/ir/ir.py from-fenv) and manual
+        # ir-overrides/*.json apply here, never in generated code. No
+        # dump on this machine (hermetic slice) means no member sidecar.
+        fenv = work / "03-ir/fenv-ir.json"
+        if fenv.is_file():
+            members = work / "06-enriched/members.json"
+            run_cmd([sys.executable, str(REPO / "tools/ir/ir.py"),
+                     "from-fenv", str(fenv), "--out", str(members)])
+            ovdir = REPO / "tools/codegen-cue/ir-overrides"
+            if any(ovdir.glob("*.json")):
+                report = work / "06-enriched/overrides-report.json"
+                run_cmd([sys.executable, str(REPO / "tools/ir/ir.py"),
+                         "apply-overrides", str(members),
+                         "--overrides-dir", str(ovdir),
+                         "--out", str(members), "--report", str(report)])
+                rep = read_json(report)
+                print("enrich: overrides %d applied, %d unused"
+                      % (len(rep.get("applied", [])),
+                         len(rep.get("unused", []))))
+                for u in rep.get("unused", []):
+                    print("enrich: unused override %s::%s (%s: %s)"
+                          % (u.get("class"), u.get("field"),
+                             u.get("file"), u.get("reason")))
         return "ok"
     if slug == "api-model":
         if cue_bin() is None:
@@ -1064,8 +1097,14 @@ h = "aa"
 if cmd == "dump" and os.environ.get("FENV_FAKE_DIVERGE") == "1":
     h = "bb"
 with open(out, "w", encoding="utf-8") as f:
-    json.dump({"meta": {"build_id": "fake-1", "schema_hash": h},
-               "classes": ["C_DOTA_Hero"]}, f, sort_keys=True, indent=2)
+    json.dump({"meta": {"build_id": "fake-1", "schema_hash": h,
+                         "format_version": 1, "mode": "live"},
+               "classes": [{"module": "server", "name": "C_DOTA_Hero",
+                            "size": 8}],
+               "fields": [{"module": "server", "class_name": "C_DOTA_Hero",
+                           "name": "m_iHealth", "type": "int32",
+                           "offset": 8, "size": 4, "metadata": []}]},
+              f, sort_keys=True, indent=2)
     f.write("\\n")
 """
 
@@ -1206,6 +1245,12 @@ def self_test() -> int:
                   "every stage writes a valid *.stage.json")
             check(all(valid_outputs(w, s) for s in STAGES[:9]),
                   "ok stages write valid outputs with required keys")
+            members = read_json(w / "06-enriched/members.json")
+            check(members.get("ir_version") == "1.0.0"
+                  and members["classes"][0]["name"] == "C_DOTA_Hero"
+                  and members["classes"][0]["fields"][0]["name"]
+                  == "m_iHealth",
+                  "enrich writes the member IR sidecar from the dump")
             check(all(no_leak(w, s) for s in STAGES),
                   "no absolute paths / elapsed_s in outputs")
             emit = read_json(w / "08-emit/emit.json")
@@ -1243,14 +1288,15 @@ def self_test() -> int:
 
             # 3a. externally edited output invalidates the cache (content check).
             ir3 = read_json(w / "03-ir/fenv-ir.json")
-            ir3["classes"] = ir3.get("classes", []) + ["C_DOTA_Unit"]
+            ir3["classes"] = ir3.get("classes", []) + [{"name": "C_DOTA_Unit"}]
             dump_json(w / "03-ir/fenv-ir.json", ir3)
             res3 = run_pipeline(w)
             by3 = {r["stage"]: r["status"] for r in res3}
             check(by3["reconcile"] == "ok",
                   "tampered output recomputes (not cached)")
             check(read_json(w / "03-ir/fenv-ir.json")["classes"]
-                  == ["C_DOTA_Hero"], "recompute restores the true output")
+                  == [{"module": "server", "name": "C_DOTA_Hero", "size": 8}],
+                  "recompute restores the true output")
 
             # 3b. input change of one stage recomputes it + dependents only.
             (vpk / "extra.dll").write_bytes(b"fake")
@@ -1454,7 +1500,7 @@ def self_test() -> int:
 
 
 def cmd_ir(rest: list[str]) -> int:
-    """SAM-169: `ir` link (find/diff/check/apply-overrides), own process."""
+    """SAM-169: `ir` link (find/diff/check/from-fenv/apply-overrides)."""
     r = subprocess.run([sys.executable, str(REPO / "tools/ir/ir.py")] + rest)
     return r.returncode
 

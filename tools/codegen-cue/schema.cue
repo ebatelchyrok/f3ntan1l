@@ -307,7 +307,7 @@ schemaViews: [...#SchemaView]
 		thread_level?: #IrThreadLevel
 		snapshot_column?: bool
 		confidence?: number & >=0 & <=1
-		source?: string
+		source?: "offline" | "online" | "kv" | "manual"
 		scaling?: {
 			stacks?: bool
 			aghanim?: bool
