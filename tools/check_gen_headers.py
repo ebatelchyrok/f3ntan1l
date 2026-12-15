@@ -74,7 +74,15 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # dev-side pool_stats/JobsPoolStats verbs (+2642) = 10581197 at 78 files
 # (both growths additive, no header removed; pinned from this tool's
 # output on the merged tree).
-CLOSURE_BYTES_PIN = 10581197
+# SAM-174 review fix 2 (+152 B at 78 files): dev guard-page routing in
+# fn/mem_class.hpp (BasicHeap<Plugin>) + Coroutine-frame comment in
+# fn/mem.hpp; re-pinned 10581197 -> 10581349 from this tool's output
+# on HEAD. Merged-tree note for the
+# dev merge: origin/dev tip (SAM-169 IR schema) adds 0 bytes here —
+# same-size IR-hash header lines, tools/ outside the closure — so the
+# merged tree re-measures 10581349; resolve the dev-side pin hunk by
+# keeping this file.
+CLOSURE_BYTES_PIN = 10581349
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
