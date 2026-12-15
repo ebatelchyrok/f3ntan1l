@@ -17799,12 +17799,14 @@ bool RunSuite147Counters(const HostBindings &host,
   host.PoolTraceCountersForTest(&s1);
   CHECK(s1.parks > base.parks);
   // Побуждение спящего пула: submit при живом ищущем (searching_>0) wake
-  // пропускает по дизайну (узел подбирает спин поисковика без парковки).
-  // Поэтому повторяем spawn+join, пока wakes не сдвинется; между попытками
-  // воркеры успевают запарковаться (тот же приём, что опрос parks выше).
+  // пропускает по дизайну (узел подбирает спин поисковика без парковки);
+  // задачу также может забрать ещё не запарковавшийся спин-воркер без
+  // выхода из ParkWorker (без RecordWake) — на CI гонялось. Поэтому
+  // повторяем bounded-цикл spawn+join, пока wakes не сдвинется; между
+  // попытками воркеры успевают запарковаться (тот же приём, что опрос
+  // parks выше).
   host::PoolTraceCountersSnapshot s2{};
-  host.PoolTraceCountersForTest(&s2);
-  for (int i = 0; i < 100 && !(s2.wakes > s1.wakes); ++i) {
+  for (int i = 0; i < 100; ++i) {
     dota::JobsTaskDesc d{};
     d.fn = &suite147::NopThunk;
     d.owner_token = 0x4700ULL;
@@ -17813,8 +17815,9 @@ bool RunSuite147Counters(const HostBindings &host,
     api->Jobs_Join2(h, 0);
     api->Jobs_CancelByOwner(0x4700ULL);
     host.PoolTraceCountersForTest(&s2);
-    if (!(s2.wakes > s1.wakes))
-      Sleep(20);
+    if (s2.wakes > s1.wakes)
+      break;
+    Sleep(20); // дать спиннерам запарковаться перед следующей попыткой
   }
   CHECK(s2.wakes > s1.wakes);
   api->Jobs_ParallelFor(400, &suite147::SpinThunk, nullptr); // дележ → кражи
