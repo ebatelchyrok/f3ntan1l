@@ -9,6 +9,8 @@
 
 #include <cstdint>
 
+#include "fn/manifest.hpp"
+
 namespace dota::coff {
 
 // Per-module API capability groups. A module receives a private copy of
@@ -34,10 +36,36 @@ inline constexpr uint64_t kCapDebug =
 // Самоповышение невозможно: бит нельзя запросить вербом, только объявить.
 inline constexpr uint64_t kCapRaw = 1ULL << 7;
 
-// Легаси-набор «всё безопасное». kCapRaw в него НЕ входит: старые вызовы
-// LoadPluginEx(path, kCapAll, ..) не получают сырых вербов молча.
+// SAM-175: единый список прав пользователя (plan_v3 K-08) — канон в
+// fn::caps, здесь тонкие алиасы тех же битов. kCapNet/kCapRaw делят биты с
+// одноимёнными группами API: право открывает свою группу.
+inline constexpr uint64_t kCapOrders = ::fn::caps::kCapOrders;
+inline constexpr uint64_t kCapUserOrders = ::fn::caps::kCapUserOrders;
+inline constexpr uint64_t kCapIntercept = ::fn::caps::kCapIntercept;
+inline constexpr uint64_t kCapOverride = ::fn::caps::kCapOverride;
+inline constexpr uint64_t kCapDraw = ::fn::caps::kCapDraw;
+inline constexpr uint64_t kCapFiles = ::fn::caps::kCapFiles;
+inline constexpr uint64_t kCapServices = ::fn::caps::kCapServices;
+// Маска всех известных прав: чужой бит в манифесте — ошибка загрузки, не игнор.
+inline constexpr uint64_t kCapKnownMask = ::fn::caps::kKnownMask;
+static_assert(kCapNet == ::fn::caps::kCapNet, "kCapNet must share the bit");
+static_assert(kCapRaw == ::fn::caps::kCapRaw, "kCapRaw must share the bit");
+
+// Легаси-набор «всё безопасное» + безопасные права (fn::caps::kBenign):
+// kCapRaw/kCapIntercept/kCapOverride/kCapUserOrders в него НЕ входят —
+// чувствительные права выдаются только явно. Старые вызовы
+// LoadPluginEx(path, kCapAll, ..) поведения не меняют: группы те же.
 inline constexpr uint64_t kCapAll = kCapCore | kCapUI | kCapPanorama | kCapNet |
-                                    kCapJobs | kCapConfig | kCapDebug;
+                                    kCapJobs | kCapConfig | kCapDebug |
+                                    ::fn::caps::kCapOrders | ::fn::caps::kCapDraw |
+                                    ::fn::caps::kCapFiles |
+                                    ::fn::caps::kCapServices;
+static_assert((kCapAll & kCapRaw) == 0, "kCapAll must not grant kCapRaw");
+static_assert((kCapAll & kCapIntercept) == 0, "kCapAll must not grant kCapIntercept");
+static_assert((kCapAll & kCapOverride) == 0, "kCapAll must not grant kCapOverride");
+static_assert((kCapAll & kCapUserOrders) == 0, "kCapAll must not grant kCapUserOrders");
+static_assert((kCapAll & ::fn::caps::kBenign) == ::fn::caps::kBenign,
+              "kCapAll must carry every benign right");
 
 // Все биты, включая kCapRaw (локальная разработка, подписанные владельцем).
 inline constexpr uint64_t kCapAllRaw = kCapAll | kCapRaw;
@@ -53,6 +81,38 @@ inline constexpr uint64_t kCapDefault = kCapAllRaw;
 // Имя экспортируемого символа манифеста: `const uint64_t DotaPluginCaps`.
 // Ноль/отсутствие = плагин сырых вербов не просит.
 inline constexpr char kManifestSymbol[] = "DotaPluginCaps";
+
+// SAM-175: `const uint64_t DotaPluginCapsOptional` — подмножество
+// DotaPluginCaps, без которого плагин работает в сокращённом режиме
+// (пользователь вправе его не выдавать, K-08). Отсутствие = всё required.
+inline constexpr char kManifestOptionalSymbol[] = "DotaPluginCapsOptional";
+
+// SAM-175: право -> группы API (проверка при загрузке модуля).
+//   kCapDraw -> kCapUI, kCapFiles -> kCapConfig (группы уже есть);
+//   kCapNet/kCapRaw -> сами себе (общий бит);
+//   kCapServices -> 0: у сервисов своей группы нет, их глаголы
+//     Service_Register*/Service_Query* гейтятся битом напрямую
+//     (nulling в LoadInto + import gate по дескриптору);
+//   kCapOrders/kCapUserOrders/kCapIntercept/kCapOverride -> 0: уровень согласия
+//     пользователя и карточка прав; глаголы едут существующими группами
+//     (Order_Submit — Core, перехват пакетов — Net) либо их ещё нет
+//     (мидлвари вербов, переопределение чужих действий).
+// What: группы API, которые открывает набор прав.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
+  uint64_t groups = 0;
+  if ((rights & kCapDraw) != 0)
+    groups |= kCapUI;
+  if ((rights & kCapFiles) != 0)
+    groups |= kCapConfig;
+  if ((rights & kCapNet) != 0)
+    groups |= kCapNet;
+  if ((rights & kCapRaw) != 0)
+    groups |= kCapRaw;
+  return groups;
+}
 
 // Default quota for a freshly loaded COFF module (16 MiB, matches the
 // historical global quota heap default in the host).

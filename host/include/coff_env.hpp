@@ -74,6 +74,7 @@ struct CoffEnvironment {
     capabilities = o.capabilities;
     declared_caps = o.declared_caps;
     declared_caps_found = o.declared_caps_found;
+    declared_caps_optional = o.declared_caps_optional;
     abi_requires = o.abi_requires;
     quota_used.store(o.quota_used.load(std::memory_order_relaxed),
                      std::memory_order_relaxed);
@@ -99,6 +100,9 @@ struct CoffEnvironment {
   // только если выдан хостом (capabilities) И объявлен здесь.
   uint64_t declared_caps = 0;
   bool declared_caps_found = false;
+  // SAM-175: необязательные права (экспорт DotaPluginCapsOptional,
+  // подмножество declared_caps). Отсутствие экспорта = всё required.
+  uint64_t declared_caps_optional = 0;
   // SAM-160: групповой манифест (экспорт DotaPluginAbiRequires, текст
   // "Group>=MAJOR.MINOR,..."). Указатель в образ модуля, читается через
   // AbiRequiresImageView; nullptr — плагин без манифеста (legacy).

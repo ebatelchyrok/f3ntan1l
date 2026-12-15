@@ -1,0 +1,244 @@
+#pragma once
+
+// fn::Manifest — общий манифест плагина для всех форм (Direct DLL, COFF .obj).
+//
+// plan_v3 K-03/K-08: манифест `constexpr fn::Manifest kManifest{...}` описывает
+// имя, версию, режимы, нужные группы вербов (текст грамматики
+// DotaPluginAbiRequires), права и зависимости. Хост читает два uint64-экспорта
+// без выполнения кода плагина (см. dota/coff_caps.hpp):
+//   DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = kManifest.caps_required;
+//   DOTA_EXPORT_ATTR const uint64_t DotaPluginCapsOptional = kManifest.caps_optional;
+// Пакет .f3p несёт тот же манифест в секции `.f3n.manifest` (tools/f3p.py).
+//
+// Канон прав — один список: fn::caps::kCap* (K-08). dota::coff держит только
+// тонкие алиасы тех же битов. Здесь нет зависимости от dota/ (слои: fn/
+// видит только abi_autogen.hpp и units.hpp, этот заголовок — ни того).
+
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+
+namespace fn::caps {
+
+// Один список прав плагина (plan_v3 K-08, таблица «Возможности и права»).
+// kCapNet и kCapRaw делят биты с одноимёнными группами API (dota::coff):
+// право открывает свою группу. Остальные права реализуются группами
+// (см. RightsToGroups в dota/coff_caps.hpp) или согласием пользователя.
+inline constexpr uint64_t kCapNet = 1ULL << 3; // сеть (уже в kCapAll)
+inline constexpr uint64_t kCapRaw = 1ULL << 7; // сырые вербы unsafe (вне kCapAll)
+inline constexpr uint64_t kCapOrders = 1ULL << 8; // ордеры своему герою/юнитам
+inline constexpr uint64_t kCapUserOrders = 1ULL << 9; // видеть/менять ордеры пользователя
+inline constexpr uint64_t kCapIntercept = 1ULL << 10; // мидлвари на глаголы/события
+inline constexpr uint64_t kCapOverride = 1ULL << 11; // перебивать действия других плагинов
+inline constexpr uint64_t kCapDraw = 1ULL << 12; // рисовать в оверлее
+inline constexpr uint64_t kCapFiles = 1ULL << 13; // свои файлы в папке плагина
+inline constexpr uint64_t kCapServices = 1ULL << 14; // экспортировать сервисы
+
+// Все известные биты прав: чужой бит в манифесте — ошибка (не игнор).
+inline constexpr uint64_t kKnownMask =
+    kCapNet | kCapRaw | kCapOrders | kCapUserOrders | kCapIntercept |
+    kCapOverride | kCapDraw | kCapFiles | kCapServices;
+
+// Права, безопасные по умолчанию: входят в dota::coff::kCapAll, старые
+// вызовы LoadPluginEx(path) их не замечают. Остальные (Raw, Intercept,
+// Override, UserOrders) выдаются только явно — см. dota/coff_caps.hpp.
+inline constexpr uint64_t kBenign =
+    kCapNet | kCapOrders | kCapDraw | kCapFiles | kCapServices;
+
+// What: короткое имя одного бита права для текстов ошибок и журнала.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view CapName(uint64_t cap) noexcept {
+  switch (cap) {
+  case kCapNet:
+    return "kCapNet";
+  case kCapRaw:
+    return "kCapRaw";
+  case kCapOrders:
+    return "kCapOrders";
+  case kCapUserOrders:
+    return "kCapUserOrders";
+  case kCapIntercept:
+    return "kCapIntercept";
+  case kCapOverride:
+    return "kCapOverride";
+  case kCapDraw:
+    return "kCapDraw";
+  case kCapFiles:
+    return "kCapFiles";
+  case kCapServices:
+    return "kCapServices";
+  default:
+    break;
+  }
+  return "unknown-cap";
+}
+
+} // namespace fn::caps
+
+namespace fn {
+
+// Режимы игры, в которых работает плагин; kModeAny — в любых.
+inline constexpr uint32_t kModeAny = 0xFFFFFFFFu;
+
+// What: версия манифеста плагина (major.minor.patch, сравнение покомпонентно).
+// Low-level: чистый value-тип, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+struct ManifestVersion {
+  uint16_t major = 0;
+  uint16_t minor = 0;
+  uint16_t patch = 0;
+};
+
+// What: общий манифест плагина; автор объявляет один `constexpr kManifest`.
+// Low-level: чистый value-тип (string_view на .rdata плагина), без вербов.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+struct Manifest {
+  std::string_view name{};
+  ManifestVersion version{};
+  uint32_t modes = kModeAny;
+  // Группы вербов в грамматике DotaPluginAbiRequires ("Net>=29.1,...");
+  // пусто — любой хост того же мажора (legacy).
+  std::string_view requires{};
+  // Права: required нужны всегда, optional — те, без которых плагин работает
+  // в сокращённом режиме (пользователь вправе их не выдавать, K-08).
+  // Инвариант: optional — подмножество required.
+  uint64_t caps_required = 0;
+  uint64_t caps_optional = 0;
+  // Зависимости: "имя[>=major.minor],..." (пусто — нет зависимостей).
+  std::string_view deps{};
+};
+
+// What: код проверки манифеста (машина + текст, без исключений).
+// Low-level: чистое enum, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+enum class ManifestError : uint8_t {
+  Ok = 0,
+  EmptyName,        // name пусто
+  BadVersion,       // версия 0.0.0 (не задана)
+  UnknownCaps,      // бит вне fn::caps::kKnownMask
+  OptionalNotSubset, // optional вне required
+  BadDeps,          // deps не в грамматике "имя[>=версия],..."
+};
+
+// What: текст кода проверки манифеста для ошибок и журнала.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
+  switch (e) {
+  case ManifestError::Ok:
+    return "ok";
+  case ManifestError::EmptyName:
+    return "empty plugin name";
+  case ManifestError::BadVersion:
+    return "version 0.0.0 (unset)";
+  case ManifestError::UnknownCaps:
+    return "unknown capability bit (outside fn::caps::kKnownMask)";
+  case ManifestError::OptionalNotSubset:
+    return "caps_optional is not a subset of caps_required";
+  case ManifestError::BadDeps:
+    return "malformed deps entry (want name[>=major.minor[.patch]],...)";
+  }
+  return "unknown manifest error";
+}
+
+namespace detail_manifest {
+
+constexpr bool IsDepNameChar(char c) noexcept {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+         (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' ||
+         c == '+';
+}
+
+constexpr bool IsDigits(std::string_view s) noexcept {
+  if (s.empty())
+    return false;
+  for (char c : s)
+    if (c < '0' || c > '9')
+      return false;
+  return true;
+}
+
+// Одна запись версии: N[.N[.N]], всё цифры.
+constexpr bool IsDepVersion(std::string_view s) noexcept {
+  size_t dots = 0;
+  size_t start = 0;
+  for (size_t i = 0; i <= s.size(); ++i) {
+    if (i == s.size() || s[i] == '.') {
+      if (!IsDigits(s.substr(start, i - start)))
+        return false;
+      if (i != s.size()) {
+        ++dots;
+        if (dots > 2)
+          return false;
+        start = i + 1;
+      }
+    }
+  }
+  return true;
+}
+
+constexpr std::string_view Trim(std::string_view s) noexcept {
+  while (!s.empty() && (s.front() == ' ' || s.front() == '\t'))
+    s.remove_prefix(1);
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t'))
+    s.remove_suffix(1);
+  return s;
+}
+
+// Одна зависимость: имя[>=версия].
+constexpr bool IsDepEntry(std::string_view s) noexcept {
+  s = Trim(s);
+  if (s.empty())
+    return false;
+  const size_t ge = s.find(">=");
+  std::string_view name = Trim(ge == std::string_view::npos ? s : s.substr(0, ge));
+  if (name.empty())
+    return false;
+  for (char c : name)
+    if (!IsDepNameChar(c))
+      return false;
+  if (ge != std::string_view::npos && !IsDepVersion(Trim(s.substr(ge + 2))))
+    return false;
+  return true;
+}
+
+} // namespace detail_manifest
+
+// What: проверить манифест плагина (имя, версия, биты прав, зависимости).
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
+  if (m.name.empty())
+    return ManifestError::EmptyName;
+  if (m.version.major == 0 && m.version.minor == 0 && m.version.patch == 0)
+    return ManifestError::BadVersion;
+  if (((m.caps_required | m.caps_optional) & ~caps::kKnownMask) != 0)
+    return ManifestError::UnknownCaps;
+  if ((m.caps_optional & ~m.caps_required) != 0)
+    return ManifestError::OptionalNotSubset;
+  if (!m.deps.empty()) {
+    size_t pos = 0;
+    while (pos <= m.deps.size()) {
+      size_t comma = m.deps.find(',', pos);
+      if (comma == std::string_view::npos)
+        comma = m.deps.size();
+      // Пустые сегменты пропускаются, как в CheckRequires (bridge_def):
+      // висячая запятая — не ошибка.
+      const std::string_view seg =
+          detail_manifest::Trim(m.deps.substr(pos, comma - pos));
+      if (!seg.empty() && !detail_manifest::IsDepEntry(seg))
+        return ManifestError::BadDeps;
+      pos = comma + 1;
+    }
+  }
+  return ManifestError::Ok;
+}
+
+} // namespace fn

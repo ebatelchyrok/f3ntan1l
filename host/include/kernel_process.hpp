@@ -139,6 +139,7 @@ enum class LoadError : uint16_t {
   AbiMismatch = 1016,     // CoreApiTable version/pin mismatch (E1016)
   QuotaExhausted = 1017,  // instance alloc failed under module quota (E1017)
   ProtectFailed = 1018,   // VirtualProtect/HeapCreate/image commit failed (E1018)
+  BadManifest = 1019,    // unknown cap bit / optional outside required (E1019)
 };
 
 inline const char *LoadErrorCodeText(LoadError e) noexcept {
@@ -181,6 +182,8 @@ inline const char *LoadErrorCodeText(LoadError e) noexcept {
     return "E1017";
   case LoadError::ProtectFailed:
     return "E1018";
+  case LoadError::BadManifest:
+    return "E1019";
   }
   return "E1???";
 }
@@ -231,6 +234,9 @@ inline const char *LoadErrorText(LoadError e) noexcept {
     return "plugin instance allocation failed (E1017): module quota exhausted";
   case LoadError::ProtectFailed:
     return "cannot protect the mapped image (E1018): VirtualProtect/heap failure";
+  case LoadError::BadManifest:
+    return "bad plugin manifest (E1019): unknown capability bit or "
+           "DotaPluginCapsOptional outside DotaPluginCaps";
   }
   return "unknown load error";
 }

@@ -31,7 +31,9 @@ namespace dota::detail {
 // Порядок: Data_* (SAM-136), затем unsafe (SAM-U), оба append-only.
 // SAM-164 (plan_v3 K-05): import-time cap gate + verb descriptors + dev
 // thread-level checks (no signature change) -> 0x001E.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0000u;
+// SAM-175 (plan_v3 K-08): Service_* verbs gated on kCapServices (descriptor
+// cap only, no signature change) -> 0x001E.1.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0001u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

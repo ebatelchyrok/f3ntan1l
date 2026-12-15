@@ -102,6 +102,15 @@ inline constexpr auto k{Name} = Plugin<{Name}>{{
     .lane_weight = 1,
 }};
 
+// Манифест плагина (SAM-175, plan_v3 K-03/K-08): имя, версия, права.
+// Хост читает DotaPluginCaps/DotaPluginCapsOptional без выполнения кода;
+// caps_optional — права, без которых плагин работает в сокращённом режиме.
+inline constexpr fn::Manifest kPluginManifest{{
+    "{name}", {{1, 0, 0}}, fn::kModeAny, "", 0, 0, ""}};
+DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = kPluginManifest.caps_required;
+DOTA_EXPORT_ATTR const uint64_t DotaPluginCapsOptional =
+    kPluginManifest.caps_optional;
+
 DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable *api,
                                       dota::PluginCallbacks *out_cb) {{
   return dota::PluginEntry(api, out_cb, k{Name});

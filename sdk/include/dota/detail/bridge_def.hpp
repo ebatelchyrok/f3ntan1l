@@ -271,8 +271,8 @@ enum class GlobalKind : std::uint8_t;
   X(void, Hook_Unsubscribe, (uint64_t sub_id))                                 \
   X(dota::Enum::Flow, Hook_Publish,                                            \
     (dota::TopicId topic, const void *payload, size_t size))                   \
-  X(bool, Service_Register, (dota::Hash64 service_id, const void *api_table))  \
-  X(const void *, Service_Query, (dota::Hash64 service_id))                    \
+  X(bool, Service_Register, (dota::Hash64 service_id, const void *api_table)) DOTA_VERB(Unmarked, kCapServices, Normal) \
+  X(const void *, Service_Query, (dota::Hash64 service_id)) DOTA_VERB(Unmarked, kCapServices, Normal) \
   X(void, Log_Write, (uint8_t level, std::string_view msg))                    \
                                                                                \
   /* [Group:Traits] Omni-SDK Pillar 1 & Extended Unit Stats (dota::traits) */                 \
@@ -399,10 +399,10 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Planner_IsScopePreempted, (uint64_t scope_id))                       \
   X(void, Planner_ReleaseScope, (uint64_t scope_id))                           \
   X(bool, Service_RegisterVersioned,                                           \
-    (dota::Hash64 service_id, dota::SemVer ver, const void *api_table))        \
+    (dota::Hash64 service_id, dota::SemVer ver, const void *api_table)) DOTA_VERB(Unmarked, kCapServices, Normal) \
   X(const void *, Service_QueryVersioned,                                      \
     (dota::Hash64 service_id, dota::SemVer min_ver,                            \
-     dota::SemVer * out_actual_ver))                                           \
+     dota::SemVer * out_actual_ver)) DOTA_VERB(Unmarked, kCapServices, Normal) \
   X(void, Watchdog_SetBudgetUs, (uint32_t max_microseconds))                   \
   X(uint32_t, Watchdog_GetLastElapsedUs, ())                                   \
   X(void, Recorder_Log, (const dota::FlightRecordEntry &entry))                \

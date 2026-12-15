@@ -5,7 +5,7 @@
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
 // file is the descriptor snapshot: 572 verbs,
-// 12 annotated, the rest defaults
+// 16 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
 #include "dota/detail/abi_autogen.hpp"
@@ -167,8 +167,8 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Hook_Subscribe", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Hook_Unsubscribe", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Hook_Publish", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Service_Register", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Service_Query", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
+    {"Service_Register", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 0, ApiVerbCost::Normal},
+    {"Service_Query", "Stage", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 0, ApiVerbCost::Normal},
     {"Log_Write", "Stage", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Hero_GetPlayerID", "Traits", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"NPC_GetPhysicalArmor", "Traits", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
@@ -236,8 +236,8 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Planner_SubmitIntent", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Planner_IsScopePreempted", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Planner_ReleaseScope", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Service_RegisterVersioned", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Service_QueryVersioned", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
+    {"Service_RegisterVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 0, ApiVerbCost::Normal},
+    {"Service_QueryVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 0, ApiVerbCost::Normal},
     {"Watchdog_SetBudgetUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Watchdog_GetLastElapsedUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Recorder_Log", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},

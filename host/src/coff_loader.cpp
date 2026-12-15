@@ -834,11 +834,15 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   using dota::coff::kCapNet;
   using dota::coff::kCapPanorama;
   using dota::coff::kCapRaw;
+  using dota::coff::kCapServices;
   using dota::coff::kCapUI;
   env.api = std::make_unique<dota::detail::CoreApiTable>(
       *host_impl::GetHostApiTable());
   auto *api = env.api.get();
-  const uint64_t caps = env.capabilities | kCapCore;
+  // SAM-175: права открывают свои группы (kCapFiles -> Config, ...), поэтому
+  // маска только из прав тоже работает без явных групп.
+  const uint64_t caps =
+      env.capabilities | kCapCore | dota::coff::RightsToGroups(env.capabilities);
   if ((caps & kCapUI) == 0) {
     api->Menu_CreateTab = nullptr;
     api->Menu_CreateSubTab = nullptr;
@@ -1029,6 +1033,15 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Storage_Get = nullptr;
     api->Storage_Set = nullptr;
   }
+  // SAM-175 (plan_v3 K-08/K-11): открытие и выдача handle сервисов — только
+  // с правом kCapServices. Без права глаголы null (import gate в
+  // ModuleApiProcByName отказывает с тем же битом и кодом E1007).
+  if ((caps & kCapServices) == 0) {
+    api->Service_Register = nullptr;
+    api->Service_Query = nullptr;
+    api->Service_RegisterVersioned = nullptr;
+    api->Service_QueryVersioned = nullptr;
+  }
   // SAM-U: сырые вербы — только при выданном хостом И объявленном плагином
   // kCapRaw (LoadInto обнуляет бит, если манифест его не просит).
   if ((caps & kCapRaw) == 0 || (env.declared_caps & kCapRaw) == 0) {
@@ -1098,12 +1111,23 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
       const bool raw_needs_manifest =
           need == dota::coff::kCapRaw && !declared;
       if (!granted || raw_needs_manifest) {
-        NoteApiProcDeny(proc_name,
-                         !granted
-                             ? "requires kCapRaw (host did not grant it to "
-                               "this module)"
-                             : "requires kCapRaw (plugin did not declare "
-                               "DotaPluginCaps)");
+        // SAM-175: текст отказа называет нужное право (одноимённо с битом),
+        // ветка kCapRaw — дословно как раньше (на неё завязаны тесты).
+        if (need == dota::coff::kCapRaw) {
+          NoteApiProcDeny(proc_name,
+                           !granted
+                               ? "requires kCapRaw (host did not grant it to "
+                                 "this module)"
+                               : "requires kCapRaw (plugin did not declare "
+                                 "DotaPluginCaps)");
+        } else {
+          char capped[128]{};
+          const std::string_view cap_name = fn::caps::CapName(need);
+          std::snprintf(capped, sizeof(capped),
+                        "requires %.*s (host did not grant it to this module)",
+                        static_cast<int>(cap_name.size()), cap_name.data());
+          NoteApiProcDeny(proc_name, capped);
+        }
         return nullptr;
       }
     }
@@ -1619,6 +1643,40 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
                   sizeof(v));
       env.declared_caps = v;
       env.declared_caps_found = true;
+    }
+  }
+  // SAM-175: необязательные права (`const uint64_t DotaPluginCapsOptional`,
+  // подмножество DotaPluginCaps). Отсутствие экспорта = всё required.
+  env.declared_caps_optional = 0;
+  {
+    auto it_opt =
+        global_defined_syms.find(dota::coff::kManifestOptionalSymbol);
+    if (it_opt != global_defined_syms.end()) {
+      uint64_t v = 0;
+      std::memcpy(&v, reinterpret_cast<const void *>(it_opt->second),
+                  sizeof(v));
+      env.declared_caps_optional = v;
+    }
+  }
+  // SAM-175: чужой бит в манифесте или optional вне required — ошибка
+  // загрузки E1019 с текстом, а не тихий игнор (план K-08: «лишний cap»).
+  {
+    const uint64_t declared_all =
+        env.declared_caps | env.declared_caps_optional;
+    if ((declared_all & ~dota::coff::kCapKnownMask) != 0) {
+      HeapDestroy(heap);
+      VirtualFree(image, 0, MEM_RELEASE);
+      err = "unknown capability bit in plugin manifest "
+            "(DotaPluginCaps/DotaPluginCapsOptional)";
+      set_code(LoadError::BadManifest);
+      return false;
+    }
+    if ((env.declared_caps_optional & ~env.declared_caps) != 0) {
+      HeapDestroy(heap);
+      VirtualFree(image, 0, MEM_RELEASE);
+      err = "DotaPluginCapsOptional has bits outside DotaPluginCaps";
+      set_code(LoadError::BadManifest);
+      return false;
     }
   }
   // SAM-160: групповой манифест (`const char DotaPluginAbiRequires[]`).

@@ -13,6 +13,7 @@
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
 #include <fn/lru_cache.hpp>
+#include <fn/manifest.hpp>
 #include <fn/math.hpp>
 #include <fn/rand.hpp>
 #include <fn/slot_map.hpp>
@@ -21842,6 +21843,129 @@ bool RunSuiteSam164(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-175: пакет .f3p, манифест, caps, доверие ==
+// plan_v3 K-03 (формат пакета — в tools/f3p.py, здесь контракт манифеста),
+// K-08 (один список прав, проверка при импорте и открытии handle,
+// сокращённый режим при отказе в необязательном праве), K-18 (доверие:
+// подпись проверяет установщик/верификатор пакета, хост проверяет хеш
+// образа и биты манифеста; честная граница — в docs/plugin-authoring.md).
+bool RunSuiteSam175(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api,
+                    const TestPaths &paths) {
+  std::printf("[Suite SAM-175] fn::Manifest, K-08 rights, Service_* gate...\n");
+  namespace caps = fn::caps;
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+
+  // 1. Один список прав: 9 непересекающихся битов, алиасы dota::coff —
+  // те же биты, benign-набор в kCapAll, чувствительные — вне его.
+  static_assert(caps::kKnownMask ==
+                (caps::kCapNet + caps::kCapRaw + caps::kCapOrders +
+                 caps::kCapUserOrders + caps::kCapIntercept +
+                 caps::kCapOverride + caps::kCapDraw + caps::kCapFiles +
+                 caps::kCapServices));
+  static_assert(dota::coff::kCapServices == caps::kCapServices);
+  static_assert(dota::coff::kCapDraw == caps::kCapDraw);
+  static_assert(dota::coff::kCapFiles == caps::kCapFiles);
+  static_assert(dota::coff::kCapKnownMask == caps::kKnownMask);
+  static_assert((dota::coff::kCapAll & caps::kBenign) == caps::kBenign);
+  CHECK(dota::coff::RightsToGroups(caps::kCapDraw) == dota::coff::kCapUI);
+  CHECK(dota::coff::RightsToGroups(caps::kCapFiles) == dota::coff::kCapConfig);
+  CHECK(dota::coff::RightsToGroups(caps::kCapNet) == dota::coff::kCapNet);
+  CHECK(dota::coff::RightsToGroups(caps::kCapRaw) == dota::coff::kCapRaw);
+  CHECK(dota::coff::RightsToGroups(caps::kCapServices) == 0);
+  CHECK(dota::coff::RightsToGroups(caps::kCapOrders) == 0);
+  CHECK(dota::coff::RightsToGroups(caps::kCapIntercept) == 0);
+  CHECK(dota::coff::RightsToGroups(0) == 0);
+  CHECK(caps::CapName(caps::kCapServices) == "kCapServices");
+  CHECK(caps::CapName(caps::kCapUserOrders) == "kCapUserOrders");
+  CHECK(caps::CapName(caps::kCapIntercept) == "kCapIntercept");
+  CHECK(caps::CapName(caps::kCapOverride) == "kCapOverride");
+  CHECK(caps::CapName(0) == "unknown-cap");
+  CHECK(caps::CapName(caps::kCapDraw | caps::kCapFiles) == "unknown-cap");
+
+  // 2. Манифест: валидный принимается, каждый дефект — свой код.
+  constexpr fn::Manifest kGood{
+      "probe", {1, 0, 0}, fn::kModeAny, "Net>=29.1",
+      caps::kCapDraw | caps::kCapServices, caps::kCapServices, "base>=1.2"};
+  static_assert(fn::CheckManifest(kGood) == fn::ManifestError::Ok);
+  CHECK(fn::CheckManifest(kGood) == fn::ManifestError::Ok);
+  constexpr fn::Manifest kNoName{
+      "", {1, 0, 0}, fn::kModeAny, "", caps::kCapDraw, 0, ""};
+  static_assert(fn::CheckManifest(kNoName) == fn::ManifestError::EmptyName);
+  constexpr fn::Manifest kNoVer{
+      "probe", {0, 0, 0}, fn::kModeAny, "", 0, 0, ""};
+  static_assert(fn::CheckManifest(kNoVer) == fn::ManifestError::BadVersion);
+  constexpr fn::Manifest kBadBit{
+      "probe", {1, 0, 0}, fn::kModeAny, "", (1ULL << 40), 0, ""};
+  static_assert(fn::CheckManifest(kBadBit) == fn::ManifestError::UnknownCaps);
+  constexpr fn::Manifest kBadOpt{
+      "probe", {1, 0, 0}, fn::kModeAny, "", caps::kCapDraw, caps::kCapRaw, ""};
+  static_assert(fn::CheckManifest(kBadOpt) ==
+                fn::ManifestError::OptionalNotSubset);
+  constexpr fn::Manifest kBadDep{
+      "probe", {1, 0, 0}, fn::kModeAny, "", 0, 0, "bad name>=1"};
+  static_assert(fn::CheckManifest(kBadDep) == fn::ManifestError::BadDeps);
+  constexpr fn::Manifest kBadDepVer{
+      "probe", {1, 0, 0}, fn::kModeAny, "", 0, 0, "base>=x"};
+  static_assert(fn::CheckManifest(kBadDepVer) == fn::ManifestError::BadDeps);
+  constexpr fn::Manifest kTrailingComma{
+      "probe", {0, 1, 0}, fn::kModeAny, "", 0, 0, "base>=1.2,"};
+  static_assert(fn::CheckManifest(kTrailingComma) == fn::ManifestError::Ok);
+  CHECK(fn::ManifestErrorName(fn::ManifestError::Ok) == "ok");
+  CHECK(!fn::ManifestErrorName(fn::ManifestError::UnknownCaps).empty());
+  CHECK(!fn::ManifestErrorName(fn::ManifestError::OptionalNotSubset).empty());
+
+  // 3. Дескрипторы: Service_* гейтятся kCapServices, остальное не тронуто.
+  {
+    const dota::abi::ApiVerbDesc *q =
+        dota::abi::FindVerbDesc("Service_Query");
+    CHECK(q != nullptr && q->cap == dota::coff::kCapServices);
+    const dota::abi::ApiVerbDesc *r =
+        dota::abi::FindVerbDesc("Service_Register");
+    CHECK(r != nullptr && r->cap == dota::coff::kCapServices);
+    const dota::abi::ApiVerbDesc *qv =
+        dota::abi::FindVerbDesc("Service_QueryVersioned");
+    CHECK(qv != nullptr && qv->cap == dota::coff::kCapServices);
+    const dota::abi::ApiVerbDesc *ord = dota::abi::FindVerbDesc("Order_Submit");
+    CHECK(ord != nullptr && ord->cap == 0);
+  }
+
+  // 4. Хост: с правом handle сервиса открывается, без права — адрес не
+  // выдаётся (E1007 с именем права), а плагин работает в сокращённом режиме
+  // (test_omni регистрирует сервис best-effort, OnLoad требует только Net).
+  {
+    host.UnloadAll();
+    host.MockReset();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Service_Query") !=
+          nullptr);
+    host.UnloadAll();
+    const uint64_t kNoServices =
+        dota::coff::kCapAll & ~dota::coff::kCapServices;
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kNoServices, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Service_Query") ==
+          nullptr);
+    char deny[256]{};
+    CHECK(host.CoffGetApiProcDenyForTest(deny, sizeof(deny)) > 0);
+    CHECK(std::strstr(deny, "E1007") != nullptr &&
+          std::strstr(deny, "Service_Query") != nullptr &&
+          std::strstr(deny, "kCapServices") != nullptr);
+    PopulateOmniMockWorld(host, 200.0f);
+    (void)PopAllOrders(host);
+    host.Tick(1750, 0.033f);
+    host.Draw();
+    (void)PopAllOrders(host);
+    host.UnloadAll();
+    host.Tick(1751, 0.033f);
+    host.Draw();
+  }
+
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-175] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -21995,6 +22119,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite127Sam127(host, api);
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
+  ok = ok && RunSuiteSam175(host, api, paths);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

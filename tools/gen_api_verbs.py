@@ -31,7 +31,11 @@ OUT = REPO / "sdk" / "include" / "dota" / "detail" / "api_verbs_gen.hpp"
 
 LEVELS = ("Unmarked", "Any", "ReadPhase", "Game", "Draw", "Raw")
 COSTS = ("Trivial", "Cheap", "Normal", "Heavy")
-CAPS = {"None": "0", "kCapRaw": "dota::coff::kCapRaw"}
+CAPS = {
+    "None": "0",
+    "kCapRaw": "dota::coff::kCapRaw",
+    "kCapServices": "dota::coff::kCapServices",
+}
 
 TAG_RE = re.compile(r"\[Group:([A-Za-z_]\w*)\]")
 GROUP_RE = re.compile(
