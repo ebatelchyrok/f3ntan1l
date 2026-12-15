@@ -1408,6 +1408,24 @@ namespace World {
 
 inline CHero LocalHero() noexcept { return ::dota::Heroes::GetLocal(); }
 
+// What: Local hero as an untyped handle (short sugar over LocalHero()).
+// Low-level: Heroes::GetLocal, same verb as LocalHero().
+// Cost: one verb per call; no allocation, no locks.
+// Thread: game thread, any tick phase that may read entities.
+inline CHero Me() noexcept { return LocalHero(); }
+
+// What: Local hero narrowed to a generated hero type (heroes::Lion, ...);
+// empty when there is no local hero or you are on another hero.
+// Low-level: LocalHero() plus the runtime-name-hash check of As<HeroT>().
+// Cost: one verb per call; no allocation, no locks.
+// Thread: game thread, any tick phase that may read entities.
+template <typename HeroT> inline fn::Option<HeroT> Me() noexcept {
+  CHero me = LocalHero();
+  if (!me)
+    return {};
+  return me.As<HeroT>();
+}
+
 inline UnitStream<CHero, 32> Heroes() noexcept {
   return ::dota::Entities::Heroes();
 }
