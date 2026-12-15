@@ -899,13 +899,16 @@ vscript-coverage-check:
 # SAM-171/dev merge: re-pin all 770817/745744 -> 773375 to fact (merged tree
 # carries both sides: dev drift +2558 atop the SAM-171 pin; measured T1 193589
 # exact, tier/dota edges unchanged).
+# SAM-177 (B1-8/D-20): re-pin all 773375 -> 774717 to fact (+1342: untiered
+# fn/enum_info.hpp EnumInfo<E> descriptor for generated enum ToString/FromString;
+# T0/T1 unchanged, tier/dota edges unchanged).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72024
     $t1max = 193589
-    $allmax = 773375
+    $allmax = 774717
     $t0 = @('crt','mem','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
@@ -1033,7 +1036,9 @@ gen-budget:
     # Achieved fact: 23344265 at the dev merge + 98 B restoring the merge-dropped
     # HeroRoleSpec fields/FindHeroRoles close (generator-faithful bytes, CI run 49246653588).
     # +2734 B: consteval self-check of the convar/concommand registries (#122).
-    $genMax = 23347097
+    # SAM-177 (B1-8/D-20): +1380331 B new dota/generated/enum_strings.gen.hpp
+    # (enum ToString/FromString tables) -> 24727428 re-pinned to fact.
+    $genMax = 24727428
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
