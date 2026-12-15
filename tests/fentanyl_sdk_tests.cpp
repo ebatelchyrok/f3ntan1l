@@ -11508,9 +11508,14 @@ bool RunSuite159f_FaultAndQuarantine(const HostBindings &host,
 
   // --- Fault: everything owned dies with the module, image stays mapped. ---
   // kCapServices is explicit (not in kCapAll since K-08 default «Нет»):
-  // without it the probe service never registers.
-  CHECK(host.LoadPluginEx(
-      test_obj.c_str(), dota::coff::kCapAll | dota::coff::kCapServices, 0));
+  // without it the probe service never registers. kCapIntercept is explicit
+  // too: OnEntityCreate dispatch rides Hook_Subscribe (gated on it since
+  // K-08, not in kCapAll), and without hooks the quarantine gate below
+  // never spawns.
+  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll |
+                                                 dota::coff::kCapServices |
+                                                 dota::coff::kCapIntercept,
+                                          0));
   host.Tick(7000, 0.033f); // Ready -> Running (fault hops from either)
   CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
   uint64_t live_loaded = 0, created0 = 0, closed0 = 0;
@@ -11541,8 +11546,11 @@ bool RunSuite159f_FaultAndQuarantine(const HostBindings &host,
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
 
   // --- Reload quarantine: the old generation keeps working, retry wins. ---
-  CHECK(host.LoadPluginEx(
-      test_obj.c_str(), dota::coff::kCapAll | dota::coff::kCapServices, 0));
+  // kCapIntercept: the quarantine gate spawns on OnEntityCreate (hooks).
+  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll |
+                                                 dota::coff::kCapServices |
+                                                 dota::coff::kCapIntercept,
+                                          0));
   std::atomic_ref<uint32_t>{ctl->request}.store(1, std::memory_order_release);
   HeroInfo qinfo{};
   qinfo.kind = EntityKind::Creep;
@@ -16372,9 +16380,13 @@ bool RunSuite57_JobsV2(const HostBindings &host,
   // OnUnload, учёт нули (§6.4 Р7, поправка 2026-12-07). 11d-bis ниже —
   // карантин ПОСЛЕ OnUnload (второй Cancel) и флаг однократности
   // on_unload_called: повтор после дренирования пропускает OnUnload.
+  // kCapIntercept: гейт-задача спавнится на OnEntityCreate, диспатч едет
+  // через Hook_Subscribe (гейт K-08, вне kCapAll) — без него started=0.
   {
     host.UnloadAll();
-    CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+    CHECK(host.LoadPluginEx(test_obj.c_str(),
+                            dota::coff::kCapAll | dota::coff::kCapIntercept,
+                            0));
 
     // Зеркало TestOmniPlugin::QuarantineCtl: layout 1:1 (HotState-тег — та же
     // формула от sizeof/alignof, меняются только синхронно). Поля остаются
