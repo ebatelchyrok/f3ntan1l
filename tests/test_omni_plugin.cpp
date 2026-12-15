@@ -555,6 +555,11 @@ public:
 
 // SAM-U: манифест kCapRaw (Suite UNSAFE проверяет, что вербы доходят до
 // модуля только при выданном хостом И объявленном здесь бите).
-DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = dota::coff::kCapRaw;
+// SAM-175 round-1: честный набор (ордеры, сервисы, сеть, отрисовка — всё,
+// что плагин реально использует; kCapServices объявлен, иначе гейт
+// по declared отберёт Service_* даже при выданной хостом маске).
+DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps =
+    dota::coff::kCapRaw | dota::coff::kCapServices | dota::coff::kCapOrders |
+    dota::coff::kCapDraw | dota::coff::kCapNet;
 
 DOTA_SCRIPT(TestOmniPlugin)

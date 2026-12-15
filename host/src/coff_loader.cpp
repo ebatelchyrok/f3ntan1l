@@ -826,6 +826,21 @@ PluginDispatchGuard::~PluginDispatchGuard() {
   }
 }
 
+// SAM-175 round-1 (plan_v3 K-08): null one verb slot by descriptor name.
+// Lets BuildModuleApiCopy enforce descriptor caps without a hand-kept list.
+static void NullVerbSlotByName(dota::detail::CoreApiTable *api,
+                               const char *name) noexcept {
+  if (!api || !name)
+    return;
+#define DOTA_COFF_NULL_BY_NAME(ret, n, args)                                   \
+  if (std::strcmp(name, #n) == 0) {                                            \
+    api->n = nullptr;                                                          \
+    return;                                                                    \
+  }
+  DOTA_SDK_API_TABLE(DOTA_COFF_NULL_BY_NAME)
+#undef DOTA_COFF_NULL_BY_NAME
+}
+
 void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   using dota::coff::kCapConfig;
   using dota::coff::kCapCore;
@@ -1034,13 +1049,25 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Storage_Set = nullptr;
   }
   // SAM-175 (plan_v3 K-08/K-11): открытие и выдача handle сервисов — только
-  // с правом kCapServices. Без права глаголы null (import gate в
-  // ModuleApiProcByName отказывает с тем же битом и кодом E1007).
-  if ((caps & kCapServices) == 0) {
+  // с правом kCapServices, выданным хостом И объявленным плагином
+  // (как kCapRaw: сам манифест права не выдаёт, но без него права нет).
+  // Без права глаголы null (import gate в ModuleApiProcByName отказывает
+  // с тем же битом и кодом E1007).
+  if ((caps & kCapServices) == 0 ||
+      (env.declared_caps & kCapServices) == 0) {
     api->Service_Register = nullptr;
     api->Service_Query = nullptr;
     api->Service_RegisterVersioned = nullptr;
     api->Service_QueryVersioned = nullptr;
+  }
+  // SAM-175 round-1 (plan_v3 K-08): отказ в праве действует и при
+  // legacy-маске с группами. Каждый глагол, чей дескриптор требует права,
+  // которого нет в маске, — null; import gate ниже отказывает по тем же
+  // дескрипторам, так что копия таблицы и гейт расходятся только при
+  // дрейфе снапшота (он запрещён гейтом api-verbs-check).
+  for (const dota::abi::ApiVerbDesc &d : dota::abi::kApiVerbs) {
+    if (d.cap != 0 && (caps & d.cap) != d.cap)
+      NullVerbSlotByName(api, d.name);
   }
   // SAM-U: сырые вербы — только при выданном хостом И объявленном плагином
   // kCapRaw (LoadInto обнуляет бит, если манифест его не просит).
@@ -1108,9 +1135,12 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
     if (need != 0) {
       const bool granted = (env.capabilities & need) == need;
       const bool declared = (env.declared_caps & need) == need;
-      const bool raw_needs_manifest =
-          need == dota::coff::kCapRaw && !declared;
-      if (!granted || raw_needs_manifest) {
+      // kCapRaw и kCapServices действуют только при объявлении в манифесте
+      // (сам манифест права не выдаёт, но без него права нет): хост выдал,
+      // но плагин не просил — отказ, как раньше было только для kCapRaw.
+      const bool needs_manifest = need == dota::coff::kCapRaw ||
+                                  need == dota::coff::kCapServices;
+      if (!granted || (needs_manifest && !declared)) {
         // SAM-175: текст отказа называет нужное право (одноимённо с битом),
         // ветка kCapRaw — дословно как раньше (на неё завязаны тесты).
         if (need == dota::coff::kCapRaw) {
@@ -1121,11 +1151,18 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
                                : "requires kCapRaw (plugin did not declare "
                                  "DotaPluginCaps)");
         } else {
-          char capped[128]{};
+          char capped[192]{};
           const std::string_view cap_name = fn::caps::CapName(need);
+          // Необязательное право (declared_caps_optional) потребитель
+          // видит в тексте: отказ — это сокращённый режим, а не поломка.
+          const bool is_optional =
+              (env.declared_caps_optional & need) != 0;
           std::snprintf(capped, sizeof(capped),
-                        "requires %.*s (host did not grant it to this module)",
-                        static_cast<int>(cap_name.size()), cap_name.data());
+                        "requires %.*s (%s)%s",
+                        static_cast<int>(cap_name.size()), cap_name.data(),
+                        !granted ? "host did not grant it to this module"
+                                 : "plugin did not declare DotaPluginCaps",
+                        is_optional ? "; optional right, reduced mode" : "");
           NoteApiProcDeny(proc_name, capped);
         }
         return nullptr;
@@ -1658,12 +1695,23 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       env.declared_caps_optional = v;
     }
   }
+  // SAM-175 round-1: манифеста нет (legacy-объект до K-08) — считаем, что
+  // плагин просит все права, кроме kCapRaw (сырость остаётся opt-in, как
+  // раньше): поведение старых загрузок не меняется, гейты по declared для
+  // них не срабатывают. Манифест есть — действует как написан.
+  if (!env.declared_caps_found) {
+    env.declared_caps =
+        dota::coff::kCapKnownMask & ~dota::coff::kCapRaw;
+  }
   // SAM-175: чужой бит в манифесте или optional вне required — ошибка
   // загрузки E1019 с текстом, а не тихий игнор (план K-08: «лишний cap»).
+  // Легаси групповые биты (kCapCore/kCapUI/...) терпят и маскируют: группы
+  // выдаёт только маска хоста, в правах они ничего не значат.
   {
     const uint64_t declared_all =
         env.declared_caps | env.declared_caps_optional;
-    if ((declared_all & ~dota::coff::kCapKnownMask) != 0) {
+    if ((declared_all &
+         ~(dota::coff::kCapKnownMask | dota::coff::kCapLegacyGroupMask)) != 0) {
       HeapDestroy(heap);
       VirtualFree(image, 0, MEM_RELEASE);
       err = "unknown capability bit in plugin manifest "
@@ -1671,6 +1719,8 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       set_code(LoadError::BadManifest);
       return false;
     }
+    env.declared_caps &= dota::coff::kCapKnownMask;
+    env.declared_caps_optional &= dota::coff::kCapKnownMask;
     if ((env.declared_caps_optional & ~env.declared_caps) != 0) {
       HeapDestroy(heap);
       VirtualFree(image, 0, MEM_RELEASE);
@@ -1884,10 +1934,11 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
                     env.path.c_str());
       OutputDebugStringA(note);
     }
-    // До отображения образа манифест неизвестен (Raw был обнулён):
-    // пересобираем копию таблицы с учётом объявленных возможностей.
-    if (granted)
-      BuildModuleApiCopy(env);
+    // До отображения образа манифест неизвестен (Raw и Services были
+    // обнулены): пересобираем копию таблицы с учётом объявленных
+    // возможностей. Пересборка идемпотентна (таблица строится из хостовой
+    // заново), поэтому делаем её всегда, а не только при выданном Raw.
+    BuildModuleApiCopy(env);
     LARGE_INTEGER t1{};
     QueryPerformanceCounter(&t1);
     env.load_journal.Record(LoadStep::BuildApi, QpcDeltaUs(t0, t1, qpc_freq));

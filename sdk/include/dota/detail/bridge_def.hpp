@@ -188,7 +188,7 @@ enum class GlobalKind : std::uint8_t;
   X(dota::Handle, Modifier_GetParent, (dota::Handle mod))                      \
   X(dota::Handle, Modifier_GetAuraOwner, (dota::Handle mod))                   \
   X(void, Order_Submit,                                                        \
-    (const dota::OrderEvent &order, int32_t priority, uint32_t ttl_ms)) DOTA_VERB(Game, None, Normal) \
+    (const dota::OrderEvent &order, int32_t priority, uint32_t ttl_ms)) DOTA_VERB(Game, kCapOrders, Normal) \
   X(void, Order_SetHumanizerMode, (dota::HumanizerMode mode))                  \
                                                                                \
   /* [Group:Spatial] Spatial, SimWorld, GridNav, Jobs */                                       \
@@ -219,58 +219,58 @@ enum class GlobalKind : std::uint8_t;
                                                                                \
   /* [Group:Stage] Render, Particles, Menu, Hooks, Services */                               \
   X(int32_t, Render_LoadFont,                                                  \
-    (std::string_view name, uint32_t flags, int32_t weight))                   \
-  X(dota::ScreenPoint, Render_WorldToScreen, (dota::Vec3 pos))                 \
-  X(dota::Vec2, Render_ScreenSize, ())                                         \
+    (std::string_view name, uint32_t flags, int32_t weight)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::ScreenPoint, Render_WorldToScreen, (dota::Vec3 pos)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Vec2, Render_ScreenSize, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::Vec2, Render_TextSize,                                               \
-    (int32_t font, float size, std::string_view text))                         \
+    (int32_t font, float size, std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_Text,                                                         \
     (int32_t font, float size, std::string_view text, dota::Vec2 pos,          \
-     dota::Color col))                                                         \
+     dota::Color col)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_FilledRect,                                                   \
-    (dota::Vec2 start, dota::Vec2 end, dota::Color col, float rounding))       \
+    (dota::Vec2 start, dota::Vec2 end, dota::Color col, float rounding)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_Circle2D,                                                     \
-    (dota::Vec2 center, float radius, dota::Color col, float thickness))       \
+    (dota::Vec2 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_Circle3D,                                                     \
-    (dota::Vec3 center, float radius, dota::Color col, float thickness))       \
+    (dota::Vec3 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_Line3D,                                                       \
-    (dota::Vec3 p1, dota::Vec3 p2, dota::Color col, float thickness))          \
+    (dota::Vec3 p1, dota::Vec3 p2, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(int32_t, Particle_Create,                                                  \
     (std::string_view path, dota::Enum::ParticleAttachment attach,             \
-     dota::Handle ent))                                                        \
+     dota::Handle ent)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Particle_SetControlPoint,                                            \
-    (int32_t index, int32_t cp, dota::Vec3 val))                               \
-  X(void, Particle_Destroy, (int32_t index))                                   \
+    (int32_t index, int32_t cp, dota::Vec3 val)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Particle_Destroy, (int32_t index)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateTab,                                                  \
     (std::string_view first, std::string_view section,                         \
-     std::string_view second))                                                 \
+     std::string_view second)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateSubTab,                                               \
-    (uint64_t parent_tab, std::string_view sub_tab))                           \
+    (uint64_t parent_tab, std::string_view sub_tab)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateGroup,                                                \
-    (uint64_t tab_id, std::string_view group_name))                            \
+    (uint64_t tab_id, std::string_view group_name)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateWidget,                                               \
     (uint64_t group_id, uint8_t kind, std::string_view name,                   \
-     const void *init_data))                                                   \
-  X(bool, Menu_GetBool, (uint64_t widget_id))                                  \
-  X(void, Menu_SetBool, (uint64_t widget_id, bool v))                          \
-  X(int32_t, Menu_GetInt, (uint64_t widget_id))                                \
-  X(void, Menu_SetInt, (uint64_t widget_id, int32_t v))                        \
-  X(float, Menu_GetFloat, (uint64_t widget_id))                                \
-  X(void, Menu_SetFloat, (uint64_t widget_id, float v))                        \
-  X(dota::Color, Menu_GetColor, (uint64_t widget_id))                          \
-  X(void, Menu_SetColor, (uint64_t widget_id, dota::Color v))                  \
+     const void *init_data)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Menu_GetBool, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetBool, (uint64_t widget_id, bool v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(int32_t, Menu_GetInt, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetInt, (uint64_t widget_id, int32_t v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(float, Menu_GetFloat, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetFloat, (uint64_t widget_id, float v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Color, Menu_GetColor, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetColor, (uint64_t widget_id, dota::Color v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Menu_SetWidgetMeta,                                                  \
     (uint64_t widget_or_tab_id, uint8_t meta_kind, std::string_view str,       \
-     bool flag))                                                               \
+     bool flag)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Menu_SetWidgetCallback,                                              \
-    (uint64_t widget_id, void (*cb)(void *), void *ctx, bool force_call))      \
+    (uint64_t widget_id, void (*cb)(void *), void *ctx, bool force_call)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(uint64_t, Hook_Subscribe,                                                  \
     (dota::TopicId topic,                                                      \
      dota::Enum::Flow(*cb)(void *ctx, const void *payload, size_t size),       \
-     void *ctx, int32_t priority))                                             \
+     void *ctx, int32_t priority)) DOTA_VERB(Unmarked, kCapIntercept, Normal) \
   X(void, Hook_Unsubscribe, (uint64_t sub_id))                                 \
   X(dota::Enum::Flow, Hook_Publish,                                            \
-    (dota::TopicId topic, const void *payload, size_t size))                   \
+    (dota::TopicId topic, const void *payload, size_t size)) DOTA_VERB(Unmarked, kCapIntercept, Normal) \
   X(bool, Service_Register, (dota::Hash64 service_id, const void *api_table)) DOTA_VERB(Unmarked, kCapServices, Normal) \
   X(const void *, Service_Query, (dota::Hash64 service_id)) DOTA_VERB(Unmarked, kCapServices, Normal) \
   X(void, Log_Write, (uint8_t level, std::string_view msg))                    \
@@ -310,51 +310,51 @@ enum class GlobalKind : std::uint8_t;
   X(uint64_t, Net_InterceptPacket,                                             \
     (bool is_recv, uint32_t msg_id,                                            \
      uint8_t (*cb)(void *ctx, void *payload, size_t size), void *ctx,          \
-     int32_t priority))                                                        \
+     int32_t priority)) DOTA_VERB(Unmarked, kCapNet, Normal) \
   X(bool, Net_RequestGC,                                                       \
     (uint32_t emsg_id, const void *req, size_t req_size, void *resp,           \
      size_t *resp_size))                                                       \
   X(void, Net_IssueStructuredOrder,                                            \
-    (const dota::StructuredOrderAbi &ord, int32_t priority))                   \
-  X(dota::CUserCmd *, Net_GetCurrentUserCmd, ())                               \
+    (const dota::StructuredOrderAbi &ord, int32_t priority)) DOTA_VERB(Unmarked, kCapOrders, Normal) \
+  X(dota::CUserCmd *, Net_GetCurrentUserCmd, ()) DOTA_VERB(Unmarked, kCapUserOrders, Normal) \
                                                                                \
   /* [Group:Scene] Omni-SDK Pillar 4: Scene, Shaders, BakedSurface, WorldPolygon, GUI        \
    * (dota::scene / gfx / gui) */                                              \
   X(void, Scene_SetWorldLighting,                                              \
-    (dota::Color ambient, dota::Color shadow, float specular_power))           \
-  X(void, Scene_SetWeatherMode, (int32_t weather_id))                          \
-  X(void, Scene_SetRiverPaint, (int32_t river_type))                           \
-  X(void, Scene_ReplaceTreeModels, (std::string_view vmdl_path, float scale))  \
+    (dota::Color ambient, dota::Color shadow, float specular_power)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Scene_SetWeatherMode, (int32_t weather_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Scene_SetRiverPaint, (int32_t river_type)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Scene_ReplaceTreeModels, (std::string_view vmdl_path, float scale)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Scene_SetFogClip,                                                    \
-    (bool disable_white_fog, bool render_particles_in_fow, float far_z))       \
+    (bool disable_white_fog, bool render_particles_in_fow, float far_z)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Scene_SetEntityModel,                                                \
-    (dota::Handle ent, std::string_view vmdl_path))                            \
-  X(void, Scene_SetMeshGroupMask, (dota::Handle ent, uint64_t mask))           \
-  X(void, Scene_SetArcanaColorGem, (dota::Handle ent, dota::Color gem_color))  \
+    (dota::Handle ent, std::string_view vmdl_path)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Scene_SetMeshGroupMask, (dota::Handle ent, uint64_t mask)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Scene_SetArcanaColorGem, (dota::Handle ent, dota::Color gem_color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Scene_SetEntityGlow,                                                 \
-    (dota::Handle ent, bool enable, dota::Color glow_color))                   \
-  X(uint64_t, Gfx_CompileShader, (uint8_t stage, std::string_view hlsl_code))  \
+    (dota::Handle ent, bool enable, dota::Color glow_color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(uint64_t, Gfx_CompileShader, (uint8_t stage, std::string_view hlsl_code)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Gfx_SetShaderUniform,                                                \
     (uint64_t shader_id, std::string_view name, const void *data,              \
-     size_t bytes))                                                            \
-  X(uint64_t, Gfx_CreateBakedSurface, (std::string_view id, dota::Vec2 size))  \
-  X(void, Gfx_InvalidateBakedSurface, (uint64_t surf_id))                      \
+     size_t bytes)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(uint64_t, Gfx_CreateBakedSurface, (std::string_view id, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Gfx_InvalidateBakedSurface, (uint64_t surf_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Gfx_RenderBakedSurface,                                              \
     (uint64_t surf_id, dota::Vec2 pos, bool (*bake_cb)(void *ctx), void *ctx,  \
-     float opacity))                                                           \
-  X(void, Gfx_BlurBakedSurface, (uint64_t surf_id, float radius))              \
+     float opacity)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Gfx_BlurBakedSurface, (uint64_t surf_id, float radius)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Gfx_BlurScreenRect,                                                  \
-    (dota::Vec2 min_pt, dota::Vec2 max_pt, float strength))                    \
+    (dota::Vec2 min_pt, dota::Vec2 max_pt, float strength)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Gfx_DrawPolygon3D,                                                   \
     (std::span<const dota::Vec3> pts, dota::Color border, dota::Color fill,    \
-     float thickness))                                                         \
-  X(dota::Rect, Gui_TopBarHeroPortrait, (int32_t player_id))                   \
-  X(dota::Rect, Gui_TopBarUltimateIndicator, (int32_t player_id))              \
-  X(dota::Rect, Gui_LowerHudAbilitySlot, (uint32_t slot_idx))                  \
-  X(dota::Rect, Gui_LowerHudInventorySlot, (uint32_t slot_idx))                \
-  X(dota::Rect, Gui_MinimapBounds, ())                                         \
-  X(dota::Vec3, Gui_MinimapToWorld, (dota::Vec2 screen_pt))                    \
-  X(dota::Vec2, Gui_WorldToMinimap, (dota::Vec3 world_pt))                     \
+     float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Rect, Gui_TopBarHeroPortrait, (int32_t player_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Rect, Gui_TopBarUltimateIndicator, (int32_t player_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Rect, Gui_LowerHudAbilitySlot, (uint32_t slot_idx)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Rect, Gui_LowerHudInventorySlot, (uint32_t slot_idx)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Rect, Gui_MinimapBounds, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Vec3, Gui_MinimapToWorld, (dota::Vec2 screen_pt)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Vec2, Gui_WorldToMinimap, (dota::Vec3 world_pt)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
                                                                                \
   /* [Group:NavAnim] Omni-SDK Pillar 5: Dynamic NavMesh & Subtick Attachment Emulation         \
    * (dota::nav / dota::anim) */                                               \
@@ -532,42 +532,42 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Jobs_IsMainThread, ())                                               \
   X(uint64_t, Menu_CreateCombo,                                                \
     (uint64_t group_id, std::string_view name,                                 \
-     std::span<const std::string_view> items, int32_t default_idx))            \
+     std::span<const std::string_view> items, int32_t default_idx)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateMultiSelect,                                          \
     (uint64_t group_id, std::string_view name,                                 \
-     std::span<const dota::Hash32> item_ids, uint64_t default_mask))           \
-  X(uint64_t, Menu_GetMultiSelectMask, (uint64_t widget_id))                   \
-  X(void, Menu_SetMultiSelectMask, (uint64_t widget_id, uint64_t mask))        \
+     std::span<const dota::Hash32> item_ids, uint64_t default_mask)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(uint64_t, Menu_GetMultiSelectMask, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetMultiSelectMask, (uint64_t widget_id, uint64_t mask)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(uint64_t, Menu_CreatePriorityList,                                         \
     (uint64_t group_id, std::string_view name,                                 \
-     std::span<const dota::Hash32> default_order))                             \
+     std::span<const dota::Hash32> default_order)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(size_t, Menu_GetPriorityOrder,                                             \
-    (uint64_t widget_id, dota::Hash32 *out_ids, size_t max_count))             \
+    (uint64_t widget_id, dota::Hash32 *out_ids, size_t max_count)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Menu_SetPriorityOrder,                                               \
-    (uint64_t widget_id, std::span<const dota::Hash32> order))                 \
-  X(uint64_t, Menu_CreateButton, (uint64_t group_id, std::string_view name))   \
-  X(bool, Config_SaveProfile, (std::string_view profile_name))                 \
-  X(bool, Config_LoadProfile, (std::string_view profile_name))                 \
+    (uint64_t widget_id, std::span<const dota::Hash32> order)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(uint64_t, Menu_CreateButton, (uint64_t group_id, std::string_view name)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Config_SaveProfile, (std::string_view profile_name)) DOTA_VERB(Unmarked, kCapFiles, Normal) \
+  X(bool, Config_LoadProfile, (std::string_view profile_name)) DOTA_VERB(Unmarked, kCapFiles, Normal) \
   X(void, Render_Line2D,                                                       \
-    (dota::Vec2 p1, dota::Vec2 p2, dota::Color col, float thickness))          \
+    (dota::Vec2 p1, dota::Vec2 p2, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_RectOutline,                                                  \
     (dota::Vec2 min_pt, dota::Vec2 max_pt, dota::Color col, float rounding,    \
-     float thickness))                                                         \
+     float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_GradientRect,                                                 \
     (dota::Vec2 min_pt, dota::Vec2 max_pt, dota::Color c_tl, dota::Color c_tr, \
-     dota::Color c_br, dota::Color c_bl))                                      \
+     dota::Color c_br, dota::Color c_bl)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_Arc2D,                                                        \
     (dota::Vec2 center, float radius, float start_deg, float sweep_deg,        \
-     dota::Color col, float thickness))                                        \
+     dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_Polyline2D,                                                   \
     (std::span<const dota::Vec2> pts, dota::Color col, float thickness,        \
-     bool closed))                                                             \
+     bool closed)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_Polyline3D,                                                   \
     (std::span<const dota::Vec3> pts, dota::Color col, float thickness,        \
-     bool closed))                                                             \
+     bool closed)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_DrawIcon,                                                     \
     (dota::Enum::IconKind kind, dota::Hash32 id_hash, dota::Rect bounds,       \
-     float rounding, float opacity))                                           \
+     float rounding, float opacity)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(bool, Awareness_GetLastSeen,                                               \
     (dota::Handle hero, dota::LastSeenInfoAbi * out_info))                     \
   X(float, Awareness_GetEstimatedCooldown, (dota::Handle ability))             \
@@ -587,14 +587,14 @@ enum class GlobalKind : std::uint8_t;
     (dota::Handle target, float window_sec, dota::Handle attacker_filter))     \
   X(bool, Trackers_GetUnitAnimation,                                           \
     (dota::Handle unit, dota::UnitAnimationStateAbi * out_state))              \
-  X(bool, Orders_SubmitTagged, (const dota::TaggedOrderAbi &ord))              \
-  X(bool, Orders_IsUnderManualOverride, (dota::Handle unit, float window_sec)) \
+  X(bool, Orders_SubmitTagged, (const dota::TaggedOrderAbi &ord)) DOTA_VERB(Unmarked, kCapOrders, Normal) \
+  X(bool, Orders_IsUnderManualOverride, (dota::Handle unit, float window_sec)) DOTA_VERB(Unmarked, kCapUserOrders, Normal) \
   X(bool, Orders_ClaimUnit,                                                    \
     (dota::Handle unit, uint64_t owner_token, int32_t priority,                \
-     float duration_sec))                                                      \
+     float duration_sec)) DOTA_VERB(Unmarked, kCapOverride, Normal) \
   X(void, Orders_ReleaseUnit, (dota::Handle unit, uint64_t owner_token))       \
   X(bool, Orders_IsUnitClaimedByOther,                                         \
-    (dota::Handle unit, uint64_t owner_token))                                 \
+    (dota::Handle unit, uint64_t owner_token)) DOTA_VERB(Unmarked, kCapOverride, Normal) \
   X(bool, Humanizer_IsInServerCameraBounds, (dota::Vec3 pos))                  \
   X(dota::Vec3, Humanizer_GetServerCameraPos, ())                              \
   X(dota::Vec3, Humanizer_GetServerCursorPos, ())                              \
@@ -641,30 +641,30 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Hero_TalentIsLearned, (dota::Handle hero, int32_t talent_idx))       \
   X(void, Render_RoundedProgressRect,                                          \
     (dota::Vec2 start, dota::Vec2 end, dota::Color col, float pct,             \
-     float rounding, float thickness))                                         \
+     float rounding, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_ShadowRect,                                                   \
     (dota::Vec2 start, dota::Vec2 end, dota::Color col, float thickness,       \
-     float rounding))                                                          \
+     float rounding)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_ShadowCircle,                                                 \
-    (dota::Vec2 center, float radius, dota::Color col, float thickness))       \
-  X(void, Render_PushClip, (dota::Vec2 start, dota::Vec2 end, bool intersect)) \
-  X(void, Render_PopClip, ())                                                  \
-  X(void, Render_SetGlobalAlpha, (float alpha))                                \
-  X(void, Render_ResetGlobalAlpha, ())                                         \
+    (dota::Vec2 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Render_PushClip, (dota::Vec2 start, dota::Vec2 end, bool intersect)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Render_PopClip, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Render_SetGlobalAlpha, (float alpha)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Render_ResetGlobalAlpha, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Render_CenteredNotification,                                         \
-    (std::string_view text, float duration))                                   \
-  X(void, MiniMap_Ping, (dota::Vec3 world_pos, dota::Enum::PingType type))     \
+    (std::string_view text, float duration)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, MiniMap_Ping, (dota::Vec3 world_pos, dota::Enum::PingType type)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, MiniMap_DrawCircle,                                                  \
-    (dota::Vec3 world_pos, dota::Color col, float size))                       \
+    (dota::Vec3 world_pos, dota::Color col, float size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, MiniMap_DrawHeroIcon,                                                \
     (dota::Hash32 hero_id_hash, dota::Vec3 world_pos, dota::Color col,         \
-     float size))                                                              \
-  X(bool, MiniMap_IsCursorOnMinimap, ())                                       \
+     float size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, MiniMap_IsCursorOnMinimap, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Particle_SetControlPointEnt,                                         \
     (int32_t index, int32_t cp, dota::Handle ent,                              \
      dota::Enum::ParticleAttachment attach, dota::Hash32 attach_hash,          \
-     dota::Vec3 offset, bool lock_orient))                                     \
-  X(void, Particle_SetShouldDraw, (int32_t index, bool should_draw))           \
+     dota::Vec3 offset, bool lock_orient)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Particle_SetShouldDraw, (int32_t index, bool should_draw)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(std::string_view, Localizer_FindToken, (dota::Hash32 token_hash))          \
   X(std::string_view, Localizer_FindAbilityName, (dota::Hash32 ability_hash))  \
   X(std::string_view, Localizer_FindItemName, (dota::Hash32 item_hash))        \
@@ -673,11 +673,11 @@ enum class GlobalKind : std::uint8_t;
   X(void, Chat_Say, (std::string_view channel, std::string_view text))         \
   X(void, Chat_Roll, (int32_t min_val, int32_t max_val))                       \
   X(void, Chat_Flip, ())                                                       \
-  X(bool, Storage_SetRoot, (const char *root))                                 \
-  X(const char *, Storage_GetRoot, ())                                         \
+  X(bool, Storage_SetRoot, (const char *root)) DOTA_VERB(Unmarked, kCapFiles, Normal) \
+  X(const char *, Storage_GetRoot, ()) DOTA_VERB(Unmarked, kCapFiles, Normal) \
   X(bool, Storage_Get,                                                         \
-    (uint32_t key, void *out, size_t size, size_t *out_size))                  \
-  X(bool, Storage_Set, (uint32_t key, const void *data, size_t size))          \
+    (uint32_t key, void *out, size_t size, size_t *out_size)) DOTA_VERB(Unmarked, kCapFiles, Normal) \
+  X(bool, Storage_Set, (uint32_t key, const void *data, size_t size)) DOTA_VERB(Unmarked, kCapFiles, Normal) \
   X(bool, Http_Get,                                                            \
     (const char *url, char *out, size_t out_len, size_t *out_used))            \
   X(bool, Http_Request,                                                        \
@@ -689,7 +689,7 @@ enum class GlobalKind : std::uint8_t;
   X(float, GameRules_GetFrameTime, ())                                         \
   X(bool, Input_IsCaptured, ())                                                \
   X(void, MiniMap_DrawLine,                                                    \
-    (dota::Vec3 from, dota::Vec3 to, dota::Color col, float thickness))        \
+    (dota::Vec3 from, dota::Vec3 to, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(bool, ConVar_FindVar, (dota::Hash32 name_hash))                            \
   X(bool, ConVar_SetVarFloat, (dota::Hash32 name_hash, float value))           \
   X(bool, ConVar_SetVarInt, (dota::Hash32 name_hash, int32_t value))           \
@@ -714,13 +714,13 @@ enum class GlobalKind : std::uint8_t;
   X(size_t, Panorama_GetText, (uint64_t panel, char *out, size_t out_len))     \
   X(void, Panorama_SetText, (uint64_t panel, std::string_view text))           \
   X(uint64_t, Menu_CreateText,                                                 \
-    (uint64_t group_id, std::string_view name, std::string_view initial))      \
-  X(size_t, Menu_GetText, (uint64_t widget_id, char *out, size_t out_len))     \
-  X(void, Menu_SetText, (uint64_t widget_id, std::string_view text))           \
-  X(void, Menu_SetSearch, (uint64_t scope_id, std::string_view query))         \
-  X(bool, Menu_WidgetMatches, (uint64_t widget_id))                            \
-  X(void, Menu_SetThemeColor, (uint8_t slot, dota::Color color))               \
-  X(dota::Color, Menu_GetThemeColor, (uint8_t slot))                           \
+    (uint64_t group_id, std::string_view name, std::string_view initial)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(size_t, Menu_GetText, (uint64_t widget_id, char *out, size_t out_len)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetText, (uint64_t widget_id, std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetSearch, (uint64_t scope_id, std::string_view query)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Menu_WidgetMatches, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetThemeColor, (uint8_t slot, dota::Color color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Color, Menu_GetThemeColor, (uint8_t slot)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Events_PostChat,                                                     \
     (dota::Hash32 channel, dota::Handle sender, std::string_view text))        \
   X(void, Events_PostOverhead,                                                 \
@@ -743,88 +743,88 @@ enum class GlobalKind : std::uint8_t;
   X(size_t, Events_CopySpawned, (dota::Handle * out, size_t max_count))        \
   X(size_t, Events_CopyDying, (dota::Handle * out, size_t max_count))          \
   X(bool, Ui_BeginWindow,                                                      \
-    (std::string_view label, bool *p_open, uint32_t flags))                    \
-  X(void, Ui_EndWindow, ())                                                    \
-  X(bool, Ui_BeginChild, (std::string_view id, dota::Vec2 size))               \
-  X(void, Ui_EndChild, ())                                                     \
-  X(bool, Ui_TreeNode, (std::string_view label))                               \
-  X(void, Ui_TreePop, ())                                                      \
-  X(bool, Ui_CollapsingHeader, (std::string_view label))                       \
-  X(void, Ui_Text, (std::string_view text))                                    \
-  X(void, Ui_TextColored, (dota::Color color, std::string_view text))          \
-  X(void, Ui_Separator, ())                                                    \
-  X(void, Ui_SameLine, (float offset_x))                                       \
-  X(void, Ui_NewLine, ())                                                      \
-  X(void, Ui_Spacing, ())                                                      \
-  X(dota::UiResponse, Ui_Button, (std::string_view label, dota::Vec2 size))    \
-  X(dota::UiResponse, Ui_Checkbox, (std::string_view label, bool *value))      \
+    (std::string_view label, bool *p_open, uint32_t flags)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndWindow, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_BeginChild, (std::string_view id, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndChild, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_TreeNode, (std::string_view label)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_TreePop, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_CollapsingHeader, (std::string_view label)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_Text, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_TextColored, (dota::Color color, std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_Separator, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_SameLine, (float offset_x)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_NewLine, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_Spacing, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_Button, (std::string_view label, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_Checkbox, (std::string_view label, bool *value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_SliderInt,                                            \
-    (std::string_view label, int32_t *value, int32_t min_v, int32_t max_v))    \
+    (std::string_view label, int32_t *value, int32_t min_v, int32_t max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_SliderFloat,                                          \
-    (std::string_view label, float *value, float min_v, float max_v))          \
+    (std::string_view label, float *value, float min_v, float max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_Combo,                                                \
     (std::string_view label, int32_t *current,                                 \
-     std::span<const std::string_view> items))                                 \
+     std::span<const std::string_view> items)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_InputText,                                            \
-    (std::string_view label, char *out, size_t cap, size_t *out_used))         \
+    (std::string_view label, char *out, size_t cap, size_t *out_used)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_ColorEdit,                                            \
-    (std::string_view label, dota::Color * color))                             \
-  X(void, Ui_ProgressBar, (float fraction, dota::Vec2 size))                   \
+    (std::string_view label, dota::Color * color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_ProgressBar, (float fraction, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Ui_PlotLines,                                                        \
-    (std::string_view label, std::span<const float> values))                   \
-  X(void, Ui_PushStyleVar, (uint8_t kind, float value))                        \
-  X(void, Ui_PopStyleVar, ())                                                  \
-  X(void, Ui_PushStyleColor, (uint8_t kind, dota::Color color))                \
-  X(void, Ui_PopStyleColor, ())                                                \
-  X(void, Ui_SetNextWindowPos, (dota::Vec2 pos))                               \
-  X(void, Ui_SetNextWindowSize, (dota::Vec2 size))                             \
-  X(bool, Ui_IsItemHovered, ())                                                \
-  X(bool, Ui_IsItemClicked, ())                                                \
-  X(dota::Rect, Ui_GetItemRect, ())                                            \
-  X(dota::Vec2, Ui_GetCursorScreenPos, ())                                     \
-  X(bool, Ui_WantCaptureMouse, ())                                             \
-  X(bool, Ui_WantCaptureKeyboard, ())                                          \
-  X(void, Ui_PushId, (std::string_view id))                                    \
-  X(void, Ui_PopId, ())                                                        \
-  X(bool, Ui_BeginMenuBar, ())                                                 \
-  X(void, Ui_EndMenuBar, ())                                                   \
-  X(bool, Ui_BeginMenu, (std::string_view label, bool enabled))                \
-  X(void, Ui_EndMenu, ())                                                      \
+    (std::string_view label, std::span<const float> values)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_PushStyleVar, (uint8_t kind, float value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_PopStyleVar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_PushStyleColor, (uint8_t kind, dota::Color color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_PopStyleColor, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_SetNextWindowPos, (dota::Vec2 pos)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_SetNextWindowSize, (dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_IsItemHovered, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_IsItemClicked, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Rect, Ui_GetItemRect, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::Vec2, Ui_GetCursorScreenPos, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_WantCaptureMouse, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_WantCaptureKeyboard, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_PushId, (std::string_view id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_PopId, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_BeginMenuBar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndMenuBar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_BeginMenu, (std::string_view label, bool enabled)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndMenu, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_MenuItem,                                             \
     (std::string_view label, std::string_view shortcut, bool selected,         \
-     bool enabled))                                                            \
-  X(dota::UiResponse, Ui_Selectable, (std::string_view label, bool *selected)) \
-  X(dota::UiResponse, Ui_RadioButton, (std::string_view label, bool active))   \
+     bool enabled)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_Selectable, (std::string_view label, bool *selected)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_RadioButton, (std::string_view label, bool active)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_DragInt,                                              \
     (std::string_view label, int32_t *value, float speed, int32_t min_v,       \
-     int32_t max_v))                                                           \
+     int32_t max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_DragFloat,                                            \
     (std::string_view label, float *value, float speed, float min_v,           \
-     float max_v))                                                             \
-  X(dota::UiResponse, Ui_InputInt, (std::string_view label, int32_t *value))   \
-  X(dota::UiResponse, Ui_InputFloat, (std::string_view label, float *value))   \
-  X(bool, Ui_BeginListBox, (std::string_view label, dota::Vec2 size))          \
-  X(void, Ui_EndListBox, ())                                                   \
-  X(bool, Ui_BeginTabBar, (std::string_view id))                               \
-  X(void, Ui_EndTabBar, ())                                                    \
-  X(bool, Ui_BeginTabItem, (std::string_view label, bool *p_open))             \
-  X(void, Ui_EndTabItem, ())                                                   \
-  X(void, Ui_TextWrapped, (std::string_view text))                             \
-  X(void, Ui_BulletText, (std::string_view text))                              \
-  X(void, Ui_LabelText, (std::string_view label, std::string_view value))      \
-  X(bool, Ui_BeginTooltip, ())                                                 \
-  X(void, Ui_EndTooltip, ())                                                   \
-  X(void, Ui_SetTooltip, (std::string_view text))                              \
+     float max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_InputInt, (std::string_view label, int32_t *value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_InputFloat, (std::string_view label, float *value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_BeginListBox, (std::string_view label, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndListBox, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_BeginTabBar, (std::string_view id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndTabBar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_BeginTabItem, (std::string_view label, bool *p_open)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndTabItem, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_TextWrapped, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_BulletText, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_LabelText, (std::string_view label, std::string_view value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(bool, Ui_BeginTooltip, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndTooltip, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_SetTooltip, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_InputTextMultiline,                                   \
-    (std::string_view label, char *out, size_t cap, size_t *out_used))         \
-  X(void, Ui_SeparatorText, (std::string_view label))                          \
+    (std::string_view label, char *out, size_t cap, size_t *out_used)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_SeparatorText, (std::string_view label)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(bool, Ui_BeginTable,                                                       \
-    (std::string_view label, int32_t columns, uint32_t flags))                 \
-  X(void, Ui_EndTable, ())                                                     \
-  X(void, Ui_TableNextRow, ())                                                 \
-  X(void, Ui_TableNextColumn, ())                                              \
+    (std::string_view label, int32_t columns, uint32_t flags)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_EndTable, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_TableNextRow, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Ui_TableNextColumn, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
   X(void, Ui_TableSetupColumn,                                                 \
-    (std::string_view label, uint32_t flags, float width))                     \
+    (std::string_view label, uint32_t flags, float width)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
                                                                                \
   /* [Group:Gates] Hash-gated schema / interface / global / resource gates.                  \
      Every address, vtable slot and module fact lives in the host; the SDK     \
@@ -844,7 +844,7 @@ enum class GlobalKind : std::uint8_t;
   X(void *, Resource_Acquire, (dota::Hash32 resource_hash))                    \
   X(int32_t, Particle_CreateByHash,                                            \
     (dota::Hash32 path_hash, dota::Enum::ParticleAttachment attach,            \
-     dota::Handle ent))                                                       \
+     dota::Handle ent)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
                                                                               \
   /* [Group:Jobs] Jobs ABI v2 (SAM-57, §6.1/§6.7-М4; R6 добавляет LastRejectReason):      \
    * 5 существующих + 8 новых групп (13 логических вербов, 16 указателей;     \

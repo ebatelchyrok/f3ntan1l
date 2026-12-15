@@ -39,11 +39,9 @@ inline constexpr uint64_t kKnownMask =
     kCapNet | kCapRaw | kCapOrders | kCapUserOrders | kCapIntercept |
     kCapOverride | kCapDraw | kCapFiles | kCapServices;
 
-// Права, безопасные по умолчанию: входят в dota::coff::kCapAll, старые
-// вызовы LoadPluginEx(path) их не замечают. Остальные (Raw, Intercept,
-// Override, UserOrders) выдаются только явно — см. dota/coff_caps.hpp.
-inline constexpr uint64_t kBenign =
-    kCapNet | kCapOrders | kCapDraw | kCapFiles | kCapServices;
+// Безопасные по умолчанию (в kCapAll); остальные (Raw, Intercept,
+// Override, UserOrders, Services — K-08: «Нет») — только явно.
+inline constexpr uint64_t kBenign = kCapNet | kCapOrders | kCapDraw | kCapFiles;
 
 // What: короткое имя одного бита права для текстов ошибок и журнала.
 // Low-level: чистый constexpr, без вербов хоста.

@@ -51,19 +51,28 @@ inline constexpr uint64_t kCapKnownMask = ::fn::caps::kKnownMask;
 static_assert(kCapNet == ::fn::caps::kCapNet, "kCapNet must share the bit");
 static_assert(kCapRaw == ::fn::caps::kCapRaw, "kCapRaw must share the bit");
 
+// Легаси групповые биты манифеста (до K-08 права и группы делили одно поле):
+// в DotaPluginCaps их терпят и маскируют (эффективные права — только
+// kCapKnownMask), группы по-прежнему выдаёт только маска хоста.
+inline constexpr uint64_t kCapLegacyGroupMask = kCapCore | kCapUI | kCapPanorama |
+                                                kCapNet | kCapJobs | kCapConfig |
+                                                kCapDebug;
+
 // Легаси-набор «всё безопасное» + безопасные права (fn::caps::kBenign):
-// kCapRaw/kCapIntercept/kCapOverride/kCapUserOrders в него НЕ входят —
-// чувствительные права выдаются только явно. Старые вызовы
-// LoadPluginEx(path, kCapAll, ..) поведения не меняют: группы те же.
+// kCapRaw/kCapIntercept/kCapOverride/kCapUserOrders/kCapServices в него
+// НЕ входят (plan_v3 K-08: по умолчанию «Нет») — чувствительные права и
+// сервисы выдаются только явно. Старые вызовы
+// LoadPluginEx(path, kCapAll, ..) поведения не меняют: группы те же,
+// меняются только Service_* (теперь требуют kCapServices явно).
 inline constexpr uint64_t kCapAll = kCapCore | kCapUI | kCapPanorama | kCapNet |
                                     kCapJobs | kCapConfig | kCapDebug |
                                     ::fn::caps::kCapOrders | ::fn::caps::kCapDraw |
-                                    ::fn::caps::kCapFiles |
-                                    ::fn::caps::kCapServices;
+                                    ::fn::caps::kCapFiles;
 static_assert((kCapAll & kCapRaw) == 0, "kCapAll must not grant kCapRaw");
 static_assert((kCapAll & kCapIntercept) == 0, "kCapAll must not grant kCapIntercept");
 static_assert((kCapAll & kCapOverride) == 0, "kCapAll must not grant kCapOverride");
 static_assert((kCapAll & kCapUserOrders) == 0, "kCapAll must not grant kCapUserOrders");
+static_assert((kCapAll & kCapServices) == 0, "kCapAll must not grant kCapServices");
 static_assert((kCapAll & ::fn::caps::kBenign) == ::fn::caps::kBenign,
               "kCapAll must carry every benign right");
 
@@ -90,13 +99,14 @@ inline constexpr char kManifestOptionalSymbol[] = "DotaPluginCapsOptional";
 // SAM-175: право -> группы API (проверка при загрузке модуля).
 //   kCapDraw -> kCapUI, kCapFiles -> kCapConfig (группы уже есть);
 //   kCapNet/kCapRaw -> сами себе (общий бит);
-//   kCapServices -> 0: у сервисов своей группы нет, их глаголы
-//     Service_Register*/Service_Query* гейтятся битом напрямую
-//     (nulling в LoadInto + import gate по дескриптору);
-//   kCapOrders/kCapUserOrders/kCapIntercept/kCapOverride -> 0: уровень согласия
-//     пользователя и карточка прав; глаголы едут существующими группами
-//     (Order_Submit — Core, перехват пакетов — Net) либо их ещё нет
-//     (мидлвари вербов, переопределение чужих действий).
+//   остальные права -> 0: своей группы нет, их глаголы гейтятся битом
+//     напрямую по дескриптору (nulling в LoadInto + import gate):
+//     Order_Submit/Orders_SubmitTagged/Net_IssueStructuredOrder — kCapOrders;
+//     Net_GetCurrentUserCmd/Orders_IsUnderManualOverride — kCapUserOrders;
+//     Hook_Subscribe/Hook_Publish — kCapIntercept;
+//     Orders_ClaimUnit/Orders_IsUnitClaimedByOther — kCapOverride;
+//     Service_Register*/Service_Query* — kCapServices (плюс declared);
+//     Net_InterceptPacket — kCapNet (своя группа).
 // What: группы API, которые открывает набор прав.
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.

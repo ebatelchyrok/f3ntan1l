@@ -59,7 +59,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # growth, SAM-170 layout) +223 B from SAM-175 (abi_autogen.hpp 0x001E.1
 # bump +124, bridge_def.hpp Service_* verbs +99); re-pinned to fact
 # (measured 2026-12-15).
-CLOSURE_BYTES_PIN = 10564357
+# SAM-175 round-1 baseline 10564357 -> 10566123 (+1766 B): review-mandated
+# per-verb K-08 caps (DOTA_VERB annotations on ~170 bridge_def rows) +
+# coff_caps kCapLegacyGroupMask/kCapAll narrowing + fn::caps doc tweaks.
+CLOSURE_BYTES_PIN = 10566123
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

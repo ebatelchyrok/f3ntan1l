@@ -11026,8 +11026,10 @@ bool RunSuite21c_Capabilities(const HostBindings &host,
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
 
   // Full caps minus Panorama: loads, ticks, and the Panorama group reads null
-  // while every other group stays live.
-  const uint64_t kNoPano = dota::coff::kCapAll & ~dota::coff::kCapPanorama;
+  // while every other group stays live. kCapIntercept is added explicitly:
+  // middleware verbs are gated on it (K-08) and it is not in kCapAll.
+  const uint64_t kNoPano =
+      (dota::coff::kCapAll & ~dota::coff::kCapPanorama) | dota::coff::kCapIntercept;
   CHECK(host.LoadPluginEx(test_obj.c_str(), kNoPano, 0));
   CHECK(host.CoffGetApiProc(test_obj.c_str(), "Panorama_Find") == nullptr);
   CHECK(host.CoffGetApiProc(test_obj.c_str(), "Panorama_IsPanelVisible") ==
@@ -11480,7 +11482,10 @@ bool RunSuite159f_FaultAndQuarantine(const HostBindings &host,
   std::atomic_ref<uint64_t>{ctl->handle}.store(0, std::memory_order_release);
 
   // --- Fault: everything owned dies with the module, image stays mapped. ---
-  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+  // kCapServices is explicit (not in kCapAll since K-08 default «Нет»):
+  // without it the probe service never registers.
+  CHECK(host.LoadPluginEx(
+      test_obj.c_str(), dota::coff::kCapAll | dota::coff::kCapServices, 0));
   host.Tick(7000, 0.033f); // Ready -> Running (fault hops from either)
   CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
   uint64_t live_loaded = 0, created0 = 0, closed0 = 0;
@@ -11511,7 +11516,8 @@ bool RunSuite159f_FaultAndQuarantine(const HostBindings &host,
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
 
   // --- Reload quarantine: the old generation keeps working, retry wins. ---
-  CHECK(host.LoadPluginEx(test_obj.c_str(), dota::coff::kCapAll, 0));
+  CHECK(host.LoadPluginEx(
+      test_obj.c_str(), dota::coff::kCapAll | dota::coff::kCapServices, 0));
   std::atomic_ref<uint32_t>{ctl->request}.store(1, std::memory_order_release);
   HeroInfo qinfo{};
   qinfo.kind = EntityKind::Creep;
@@ -21868,6 +21874,7 @@ bool RunSuiteSam175(const HostBindings &host,
 
   // 1. Один список прав: 9 непересекающихся битов, алиасы dota::coff —
   // те же биты, benign-набор в kCapAll, чувствительные — вне его.
+  // kCapServices не входит ни в kCapAll, ни в kCapBenign (K-08: «Нет»).
   static_assert(caps::kKnownMask ==
                 (caps::kCapNet + caps::kCapRaw + caps::kCapOrders +
                  caps::kCapUserOrders + caps::kCapIntercept +
@@ -21878,6 +21885,9 @@ bool RunSuiteSam175(const HostBindings &host,
   static_assert(dota::coff::kCapFiles == caps::kCapFiles);
   static_assert(dota::coff::kCapKnownMask == caps::kKnownMask);
   static_assert((dota::coff::kCapAll & caps::kBenign) == caps::kBenign);
+  static_assert((dota::coff::kCapAll & caps::kCapServices) == 0);
+  static_assert((dota::coff::kCapBenign & caps::kCapServices) == 0);
+  static_assert((dota::coff::kCapAllRaw & caps::kCapServices) == 0);
   CHECK(dota::coff::RightsToGroups(caps::kCapDraw) == dota::coff::kCapUI);
   CHECK(dota::coff::RightsToGroups(caps::kCapFiles) == dota::coff::kCapConfig);
   CHECK(dota::coff::RightsToGroups(caps::kCapNet) == dota::coff::kCapNet);
@@ -21885,6 +21895,8 @@ bool RunSuiteSam175(const HostBindings &host,
   CHECK(dota::coff::RightsToGroups(caps::kCapServices) == 0);
   CHECK(dota::coff::RightsToGroups(caps::kCapOrders) == 0);
   CHECK(dota::coff::RightsToGroups(caps::kCapIntercept) == 0);
+  CHECK(dota::coff::RightsToGroups(caps::kCapOverride) == 0);
+  CHECK(dota::coff::RightsToGroups(caps::kCapUserOrders) == 0);
   CHECK(dota::coff::RightsToGroups(0) == 0);
   CHECK(caps::CapName(caps::kCapServices) == "kCapServices");
   CHECK(caps::CapName(caps::kCapUserOrders) == "kCapUserOrders");
@@ -21925,41 +21937,92 @@ bool RunSuiteSam175(const HostBindings &host,
   CHECK(!fn::ManifestErrorName(fn::ManifestError::UnknownCaps).empty());
   CHECK(!fn::ManifestErrorName(fn::ManifestError::OptionalNotSubset).empty());
 
-  // 3. Дескрипторы: Service_* гейтятся kCapServices, остальное не тронуто.
+  // 3. Дескрипторы: каждое право гейтит свои глаголы (K-08: отказ в праве
+  // закрывает импорт). Cleanup-парники (Unsubscribe/Release/Unintercept)
+  // остаются открытыми, чтобы выгрузка не текла.
   {
-    const dota::abi::ApiVerbDesc *q =
-        dota::abi::FindVerbDesc("Service_Query");
-    CHECK(q != nullptr && q->cap == dota::coff::kCapServices);
-    const dota::abi::ApiVerbDesc *r =
-        dota::abi::FindVerbDesc("Service_Register");
-    CHECK(r != nullptr && r->cap == dota::coff::kCapServices);
-    const dota::abi::ApiVerbDesc *qv =
-        dota::abi::FindVerbDesc("Service_QueryVersioned");
-    CHECK(qv != nullptr && qv->cap == dota::coff::kCapServices);
-    const dota::abi::ApiVerbDesc *ord = dota::abi::FindVerbDesc("Order_Submit");
-    CHECK(ord != nullptr && ord->cap == 0);
+    const auto cap_of = [](const char *verb) -> uint64_t {
+      const dota::abi::ApiVerbDesc *d = dota::abi::FindVerbDesc(verb);
+      // ~0ULL = missing descriptor: never equals a real single-bit cap,
+      // so the CHECK below fails loudly on snapshot drift.
+      return d != nullptr ? d->cap : ~0ULL;
+    };
+    CHECK(cap_of("Service_Query") == dota::coff::kCapServices);
+    CHECK(cap_of("Service_Register") == dota::coff::kCapServices);
+    CHECK(cap_of("Service_QueryVersioned") == dota::coff::kCapServices);
+    CHECK(cap_of("Order_Submit") == dota::coff::kCapOrders);
+    CHECK(cap_of("Orders_SubmitTagged") == dota::coff::kCapOrders);
+    CHECK(cap_of("Net_IssueStructuredOrder") == dota::coff::kCapOrders);
+    CHECK(cap_of("Net_GetCurrentUserCmd") == dota::coff::kCapUserOrders);
+    CHECK(cap_of("Orders_IsUnderManualOverride") == dota::coff::kCapUserOrders);
+    CHECK(cap_of("Hook_Subscribe") == dota::coff::kCapIntercept);
+    CHECK(cap_of("Hook_Publish") == dota::coff::kCapIntercept);
+    CHECK(cap_of("Hook_Unsubscribe") == 0);
+    CHECK(cap_of("Orders_ClaimUnit") == dota::coff::kCapOverride);
+    CHECK(cap_of("Orders_IsUnitClaimedByOther") == dota::coff::kCapOverride);
+    CHECK(cap_of("Orders_ReleaseUnit") == 0);
+    CHECK(cap_of("Net_InterceptPacket") == dota::coff::kCapNet);
+    CHECK(cap_of("Net_UninterceptPacket") == 0);
+    CHECK(cap_of("Ui_BeginWindow") == dota::coff::kCapDraw);
+    CHECK(cap_of("Render_Text") == dota::coff::kCapDraw);
+    CHECK(cap_of("Menu_CreateTab") == dota::coff::kCapDraw);
+    CHECK(cap_of("Config_SaveProfile") == dota::coff::kCapFiles);
+    CHECK(cap_of("Storage_Set") == dota::coff::kCapFiles);
   }
 
   // 4. Хост: с правом handle сервиса открывается, без права — адрес не
   // выдаётся (E1007 с именем права), а плагин работает в сокращённом режиме
   // (test_omni регистрирует сервис best-effort, OnLoad требует только Net).
+  // kCapServices нет в kCapAll (K-08: по умолчанию «Нет») — право даём явно.
   {
+    const auto deny_names = [&](const char *verb, const char *cap) {
+      char deny[256]{};
+      CHECK(host.CoffGetApiProcDenyForTest(deny, sizeof(deny)) > 0);
+      CHECK(std::strstr(deny, "E1007") != nullptr &&
+            std::strstr(deny, verb) != nullptr &&
+            std::strstr(deny, cap) != nullptr);
+    };
     host.UnloadAll();
     host.MockReset();
-    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    const uint64_t kFull =
+        dota::coff::kCapAll | dota::coff::kCapServices;
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kFull, 0));
     CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Service_Query") !=
           nullptr);
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Order_Submit") !=
+          nullptr);
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Net_InterceptPacket") !=
+          nullptr);
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Ui_BeginWindow") !=
+          nullptr);
+    // kCapIntercept не выдан: middleware закрыт, остальное живо.
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Hook_Subscribe") ==
+          nullptr);
+    deny_names("Hook_Subscribe", "kCapIntercept");
     host.UnloadAll();
     const uint64_t kNoServices =
         dota::coff::kCapAll & ~dota::coff::kCapServices;
     CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kNoServices, 0));
     CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Service_Query") ==
           nullptr);
-    char deny[256]{};
-    CHECK(host.CoffGetApiProcDenyForTest(deny, sizeof(deny)) > 0);
-    CHECK(std::strstr(deny, "E1007") != nullptr &&
-          std::strstr(deny, "Service_Query") != nullptr &&
-          std::strstr(deny, "kCapServices") != nullptr);
+    deny_names("Service_Query", "kCapServices");
+    // Отказ в праве на ордеры закрывает импорт Order_Submit.
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                            kFull & ~dota::coff::kCapOrders, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Order_Submit") ==
+          nullptr);
+    deny_names("Order_Submit", "kCapOrders");
+    // Отказ в праве на отрисовку закрывает Ui_* при живой UI-группе.
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                            kFull & ~dota::coff::kCapDraw, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Ui_BeginWindow") ==
+          nullptr);
+    deny_names("Ui_BeginWindow", "kCapDraw");
+    // Сокращённый режим: тик и отрисовка идут без сервисов.
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kNoServices, 0));
     PopulateOmniMockWorld(host, 200.0f);
     (void)PopAllOrders(host);
     host.Tick(1750, 0.033f);
@@ -21968,6 +22031,21 @@ bool RunSuiteSam175(const HostBindings &host,
     host.UnloadAll();
     host.Tick(1751, 0.033f);
     host.Draw();
+  }
+
+  // 5. Legacy-объект без манифеста (farmer): гейты по declared его не
+  // касаются — при выданной маске Service_* доступен, как раньше.
+  {
+    if (!paths.farmer_obj.empty()) {
+      host.UnloadAll();
+      CHECK(host.LoadPluginEx(paths.farmer_obj.c_str(),
+                              dota::coff::kCapAll |
+                                  dota::coff::kCapServices,
+                              0));
+      CHECK(host.CoffGetApiProc(paths.farmer_obj.c_str(), "Service_Query") !=
+            nullptr);
+      host.UnloadAll();
+    }
   }
 
   host.MockReset();
