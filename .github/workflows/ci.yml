@@ -132,6 +132,11 @@ jobs:
       - name: layer dependency gate
         if: ${{ !cancelled() }}
         run: just check-layers
+      # SAM-165: конвейер дампера/кодогена: кэш, детерминизм, fail-closed.
+      # Stdlib-only self-test, секунды, без cue/игры.
+      - name: codegen pipeline self-test
+        if: ${{ !cancelled() }}
+        run: just gen-pipeline-check
       # SAM-95 coverage ratchet: typed-API share only grows, a drop fails.
       - name: coverage ratchet
         if: ${{ !cancelled() }}
