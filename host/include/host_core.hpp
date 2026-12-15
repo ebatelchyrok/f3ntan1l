@@ -458,6 +458,78 @@ struct PluginStatusInfo {
   std::string report_path; // UTF-8, пусто — отчёта нет
 };
 
+// Last load failure for the calling thread (defined in coff_loader.cpp,
+// shared by the DLL and manual-map paths so no refusal is silent).
+void SetLastErrorStr(const std::string &msg);
+
+// Bounded view of a plugin-owned NUL-terminated manifest string: never
+// reads past `cap` bytes, never throws.
+inline std::string_view AbiRequiresView(const char *p,
+                                        std::size_t cap = 2048) noexcept {
+  if (!p)
+    return {};
+  std::size_t n = 0;
+  while (n < cap && p[n] != '\0')
+    ++n;
+  return std::string_view(p, n);
+}
+
+// Same, clamped to a mapped image: never reads past the image end either.
+inline std::string_view AbiRequiresImageView(const char *p, const void *base,
+                                             std::size_t size,
+                                             std::size_t cap = 2048) noexcept {
+  const auto *b = static_cast<const char *>(base);
+  if (!p || !b || p < b || static_cast<std::size_t>(p - b) >= size)
+    return {};
+  const std::size_t left =
+      size - static_cast<std::size_t>(p - b);
+  std::size_t n = 0;
+  while (n < left && n < cap && p[n] != '\0')
+    ++n;
+  return std::string_view(p, n);
+}
+
+// SAM-160 (plan_v3 V-02): single-major table gate shared by the COFF, DLL
+// and manual-map load paths (all three call this). Returns "" when the
+// plugin may load; otherwise the user-facing reason: a foreign major names
+// both majors and the `f3n migrate` path (docs/migrate.md); a manifest that
+// wants a newer group minor (or is malformed / names an unknown group)
+// explains itself and points at docs/layers.md. Same major + absent
+// manifest (legacy plugin) loads: the table is append-only.
+inline std::string AbiGateCheck(uint32_t plugin_version, uint32_t plugin_pin,
+                                std::string_view req_text) {
+  const uint32_t host_version = dota::detail::kCurrentApiVersion;
+  const dota::abi::TableVerdict v = dota::abi::DecideTableLoad(
+      host_version, plugin_version, dota::abi::kAbiGroupIndex(), req_text);
+  if (v.decision == dota::abi::LoadDecision::kLoad)
+    return {};
+  const uint16_t host_major = dota::abi::AbiMajor(host_version);
+  const uint16_t plugin_major = dota::abi::AbiMajor(plugin_version);
+  if (v.decision == dota::abi::LoadDecision::kRejectMajor)
+    return "plugin ABI major " + std::to_string(plugin_major) +
+           " does not match host major " + std::to_string(host_major) +
+           " (host supports exactly one ABI major; run `f3n migrate`, see "
+           "docs/migrate.md)";
+  if (v.req.malformed) {
+    const std::string seen(req_text.substr(0, 120));
+    return "malformed " +
+           std::string(dota::abi::kAbiRequiresSymbol) + " manifest ('" + seen +
+           "'); want \"Group>=MAJOR.MINOR,...\" (see docs/layers.md)";
+  }
+  const std::string group(v.req.group);
+  if (group.empty() || v.req.host.major == 0)
+    return "plugin wants unknown ABI group '" + group +
+           "' (a newer host is required; see docs/layers.md)";
+  return "plugin wants " + group + ">=" +
+         std::to_string(v.req.want.major) + "." +
+         std::to_string(v.req.want.minor) + " but host provides " +
+         std::to_string(v.req.host.major) + "." +
+         std::to_string(v.req.host.minor) +
+         " (a newer host is required; see docs/layers.md; same-major pin " +
+         "drift itself is fine: version " + std::to_string(plugin_version) +
+         " pin " + std::to_string(plugin_pin) + ")";
+}
+
 class ModuleManager {
   struct LoadedDll {
     HMODULE hmod = nullptr;

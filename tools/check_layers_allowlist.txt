@@ -1,0 +1,12 @@
+# SAM-160 layer exceptions (tools/check_layers.py, enforced). One edge per
+# line:
+#   <src fnmatch> -> <dst fnmatch>  # <why> | owner: <who> | until: <YYYY-MM-DD|permanent>
+# Paths are repo-relative (sdk/include/..., host/..., plugins/...).
+# Malformed rows, rows without owner/until, expired rows and rows that match
+# nothing all fail the gate (exceptions must be minimal and live).
+
+# Tier-T2 transport: fn/ headers may only see the ABI table word and the
+# shared unit vocabulary (Distance/Duration/...); the rest of sdk/ stays
+# forbidden (fn/speculate.hpp:29-31 documents the same rule in-code).
+sdk/include/fn/* -> sdk/include/dota/detail/abi_autogen.hpp  # T2 transport: CoreApiTable word only, no game knowledge | owner: sdk | until: permanent
+sdk/include/fn/* -> sdk/include/dota/units.hpp  # T2 unit vocabulary (Distance/Duration/...); units.hpp itself only needs fn/strbuf | owner: sdk | until: permanent
