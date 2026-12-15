@@ -31,7 +31,17 @@ namespace dota::detail {
 // Порядок: Data_* (SAM-136), затем unsafe (SAM-U), оба append-only.
 // SAM-158: +Jobs_PoolStats (счётчики исполнителя в профиль) в конец таблицы
 // (572 + 1 = 573) -> 0x001E. Индексы существующих вербов не сдвинуты.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0000u;
+// Merge с dev (SAM-160, per-group ABI): верб переехал под баннер [Group:Jobs]
+// (это его логическая группа), эволюция едет минором Jobs 29.1; слово версии
+// таблицы — снова маркер релиз-мажора 29, рост внутри мажора — в младшем
+// слове -> 0x001D0001 (static_assert ниже требует major == kAbiReleaseMajor,
+// пин-гейт — отличие от версии базы).
+inline constexpr uint32_t kCurrentApiVersion = 0x001D'0001u;
+
+// SAM-160 (plan_v3 V-02): the table version word stays the release major
+// marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
+static_assert(abi::AbiMajor(kCurrentApiVersion) == abi::kAbiReleaseMajor,
+              "SAM-160 V-02: table major and group release major diverged");
 
 // SAM-87: compile-time ABI-отпечаток: FNV-1a по строкам "ret|name|args"
 // каждого X-записа в порядке таблицы. Покрывает имена, сигнатуры и порядок;
@@ -66,9 +76,10 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // +Inspector_GetPluginCount/At); merge обеих веток → 0x7A1C53E9 при 555;
 // SAM-136 round-2 (+6 вербов Data_* в конце таблицы) → 0x85EAC6E4 при 561.
 // SAM-158 (+Jobs_PoolStats в конец таблицы) → 0x81D59FAB при 573.
-inline constexpr uint32_t kPinnedApiPin = 0x81D59FAB;
+// Merge с dev (SAM-160): верб под баннером [Group:Jobs] (порядок сменился) → 0x73D7F017 при 573.
+inline constexpr uint32_t kPinnedApiPin = 0x73D7F017;
 inline constexpr uint32_t kPinnedApiCount = 573u;
-static_assert(kApiPin == 0x81D59FAB,
+static_assert(kApiPin == 0x73D7F017,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 static_assert(kApiCount == 573u,

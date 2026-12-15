@@ -121,6 +121,10 @@ jobs:
       - name: no syntactic user macros
         if: ${{ !cancelled() }}
         run: just macro-gate
+      # SAM-160 (plan_v3 V-01): слои и правила зависимостей, секунды на linux.
+      - name: layer dependency gate
+        if: ${{ !cancelled() }}
+        run: just check-layers
       # SAM-95 coverage ratchet: typed-API share only grows, a drop fails.
       - name: coverage ratchet
         if: ${{ !cancelled() }}
