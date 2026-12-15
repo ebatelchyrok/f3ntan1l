@@ -153,6 +153,7 @@ std::string ComputeSchemaHash(const DumpIR &ir) {
     h.Str(c.name);
     h.Str(c.parent);
     h.U64(c.size);
+    h.U64(c.alignment);
     for (const BaseClassIR &b : c.bases) {
       h.Str(b.name);
       h.U64(b.offset);
@@ -360,6 +361,22 @@ void Canonicalize(DumpIR &ir) {
             [](const WireBlobIR &a, const WireBlobIR &b) {
               return std::tie(a.module, a.name, a.size, a.sha256, a.rva) <
                      std::tie(b.module, b.name, b.size, b.sha256, b.rva);
+            });
+
+  std::sort(ir.resource_names.begin(), ir.resource_names.end(),
+            [](const ResourceNameIR &a, const ResourceNameIR &b) {
+              return std::tie(a.kind, a.module, a.name) <
+                     std::tie(b.kind, b.module, b.name);
+            });
+
+  std::sort(ir.field_ranges.begin(), ir.field_ranges.end(),
+            [](const FieldRangeIR &a, const FieldRangeIR &b) {
+              return std::tie(a.module, a.class_name, a.field_name,
+                              a.min_value, a.max_value, a.typical_value,
+                              a.samples) <
+                     std::tie(b.module, b.class_name, b.field_name,
+                              b.min_value, b.max_value, b.typical_value,
+                              b.samples);
             });
 
   // Per-module schema counters.
@@ -674,6 +691,10 @@ void WriteClass(JsonWriter &w, const ClassIR &entry) {
   w.Str(entry.parent);
   w.Key("size");
   w.UInt(entry.size);
+  if (entry.alignment != 0) {
+    w.Key("alignment");
+    w.UInt(entry.alignment);
+  }
   if (entry.layout != ClassLayout::Unknown) {
     w.Key("layout");
     w.Str(ToString(entry.layout));
@@ -989,6 +1010,36 @@ void WriteProbe(JsonWriter &w, const ProbeIR &entry) {
   w.EndObject();
 }
 
+void WriteResourceName(JsonWriter &w, const ResourceNameIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("kind");
+  w.Str(entry.kind);
+  w.Key("name");
+  w.Str(entry.name);
+  w.EndObject();
+}
+
+void WriteFieldRange(JsonWriter &w, const FieldRangeIR &entry) {
+  w.BeginObject();
+  w.Key("module");
+  w.Str(entry.module);
+  w.Key("class");
+  w.Str(entry.class_name);
+  w.Key("field");
+  w.Str(entry.field_name);
+  w.Key("min");
+  w.Str(entry.min_value);
+  w.Key("max");
+  w.Str(entry.max_value);
+  w.Key("typical");
+  w.Str(entry.typical_value);
+  w.Key("samples");
+  w.UInt(entry.samples);
+  w.EndObject();
+}
+
 void WriteWireBlob(JsonWriter &w, const WireBlobIR &entry) {
   w.BeginObject();
   w.Key("module");
@@ -1061,6 +1112,8 @@ std::string Serialize(const DumpIR &input, bool pretty) {
   WriteArray(writer, "huds", ir.huds, WriteHud);
   WriteArray(writer, "probes", ir.probes, WriteProbe);
   WriteArray(writer, "wire", ir.wire, WriteWireBlob);
+  WriteArray(writer, "resource_names", ir.resource_names, WriteResourceName);
+  WriteArray(writer, "field_ranges", ir.field_ranges, WriteFieldRange);
   writer.EndObject();
   out.push_back('\n');
   return out;

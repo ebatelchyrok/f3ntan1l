@@ -44,7 +44,7 @@ REPO = Path(__file__).resolve().parents[1]
 STAGE_VERSIONS = {
     "offline-dump": "v2",
     "online-dump": "v2",
-    "reconcile": "v2",
+    "reconcile": "v3",
     "kv-load": "v2",
     "normalize": "v2",
     "enrich": "v2",
@@ -605,9 +605,19 @@ def real_run(slug: str, work: Path) -> str:
                        "a dump is broken (D-01)" % (ha, hb))
         if ha != hb:
             raise Fail("IR mismatch: offline %s != online %s" % (ha, hb))
+        # SAM-168 (plan_v3 §D-01, link 3): the two dumps must also agree on
+        # the scanned build. Either side may legitimately lack a build_id
+        # (live worker modules carry no PE facts), so only a present-but
+        # different pair fails the run.
+        ba = (a.get("meta") or {}).get("build_id") or ""
+        bb = (b.get("meta") or {}).get("build_id") or ""
+        if ba and bb and ba != bb:
+            raise Fail("IR build mismatch: offline %s != online %s" % (ba, bb))
         dump_json(work / "03-ir/fenv-ir.json", a)
         dump_json(work / "03-ir/reconcile.json",
-                  {"offline_hash": ha, "online_hash": hb, "verdict": "match"})
+                  {"offline_hash": ha, "online_hash": hb,
+                   "offline_build": ba, "online_build": bb,
+                   "verdict": "match"})
         return "ok"
     if slug == "kv-load":
         vpk = vpk_dir()

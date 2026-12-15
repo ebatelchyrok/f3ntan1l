@@ -5,8 +5,11 @@
 //!   1. loads and validates the document (`format_version`, `mode == live`,
 //!      non-empty schema, additive keys ignored),
 //!   2. parses field types into a tree instead of keeping strings (D-03),
-//!   3. verifies class layouts (D-02): fields inside the class, no partial
-//!      overlaps, bases inside the class, no duplicate classes,
+//!   3. verifies class layouts (D-02/D-03): every rule below is an `Error`
+//!      (a misread dump must fail, never silently pass): fields inside the
+//!      class, no partial overlaps, bases inside and no larger than the
+//!      class, field-size union within the class size, no duplicate classes
+//!      or fields, no duplicate enums and unique enumerator names/values,
 //!   4. fingerprints `type + size` per field (E-07) so a silent change of a
 //!      field type between builds becomes a compile-time failure,
 //!   5. renders self-contained `schema_layout_<module>.gen.hpp` headers with
@@ -99,6 +102,24 @@ pub struct Netprop {
 }
 
 #[derive(Debug, Default, Deserialize)]
+pub struct EnumValue {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub value: i64,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct GameEnum {
+    #[serde(default)]
+    pub module: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub values: Vec<EnumValue>,
+}
+
+#[derive(Debug, Default, Deserialize)]
 pub struct FenvIr {
     #[serde(default)]
     pub meta: Meta,
@@ -106,6 +127,8 @@ pub struct FenvIr {
     pub classes: Vec<Class>,
     #[serde(default)]
     pub fields: Vec<Field>,
+    #[serde(default)]
+    pub enums: Vec<GameEnum>,
     #[serde(default)]
     pub netprops: Vec<Netprop>,
 }
@@ -364,6 +387,10 @@ fn diag(out: &mut Vec<Diag>, severity: Severity, text: String) {
 }
 
 /// Checks that need no game: everything is derived from the IR itself.
+/// Every rule below reports `Error`: a dump that misreads engine memory must
+/// fail the run (`--emit ir-layout --strict`), never slide through as a
+/// warning. The only warnings are unparsable type spellings (D-03 keeps a
+/// whitespace-stripped fallback fingerprint for those).
 pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
     let mut out = Vec::new();
     let mut seen: BTreeSet<(&str, &str)> = BTreeSet::new();
@@ -378,6 +405,11 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
         .classes
         .iter()
         .map(|c| (c.module.as_str(), c.name.as_str()))
+        .collect();
+    let sizes: HashMap<(&str, &str), u32> = ir
+        .classes
+        .iter()
+        .map(|c| ((c.module.as_str(), c.name.as_str()), c.size))
         .collect();
     for c in &ir.classes {
         if !seen.insert((&c.module, &c.name)) {
@@ -399,12 +431,32 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                     ),
                 );
             }
+            // A base subobject cannot be larger than the class that embeds it.
+            // Only same-module sizes are compared: a base resolved from another
+            // scope may be absent here, and guessing across modules is worse
+            // than skipping the rule for it (its offset is still checked).
+            if let Some(&base_size) = sizes.get(&(c.module.as_str(), b.name.as_str())) {
+                if c.size != 0 && base_size != 0 && base_size > c.size {
+                    diag(
+                        &mut out,
+                        Severity::Error,
+                        format!(
+                            "{}::{}: base {} size {:#X} is larger than derived size {:#X}",
+                            c.module, c.name, b.name, base_size, c.size
+                        ),
+                    );
+                }
+            }
         }
         let mut fields: Vec<&Field> = by_class
             .remove(&(c.module.as_str(), c.name.as_str()))
             .unwrap_or_default();
         fields.sort_by(|a, b| (a.offset, &a.name).cmp(&(b.offset, &b.name)));
         let mut names: BTreeSet<&str> = BTreeSet::new();
+        // Union-aware size union: same-offset fields are one storage slot
+        // (union/alias rows exist in real dumps), so only the widest member of
+        // each offset group counts towards the class size.
+        let mut widest_at: BTreeMap<u32, u32> = BTreeMap::new();
         let mut prev_end: u32 = 0;
         let mut prev: Option<&Field> = None;
         for f in &fields {
@@ -430,14 +482,19 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                     ),
                 );
             }
+            widest_at
+                .entry(f.offset)
+                .and_modify(|w| *w = (*w).max(f.size))
+                .or_insert(f.size);
             // Same offset = union/alias (metadata-only duplicates exist), allowed.
             // A field starting inside the previous field's range at another
-            // offset is a partial overlap: layout is not trustworthy.
+            // offset is a partial overlap: the walker misread the layout, so
+            // the dump is rejected instead of generating overlapping accessors.
             if let Some(p) = prev {
                 if f.offset != p.offset && f.offset < prev_end {
                     diag(
                         &mut out,
-                        Severity::Warn,
+                        Severity::Error,
                         format!(
                             "{}::{}: {} at +{:#X} overlaps {} (+{:#X}..+{:#X})",
                             c.module, c.name, f.name, f.offset, p.name, p.offset, prev_end
@@ -458,6 +515,65 @@ pub fn verify_layout(ir: &FenvIr) -> Vec<Diag> {
                         c.module, c.name, f.name, f.type_
                     ),
                 );
+            }
+        }
+        let union_size: u64 = widest_at.values().map(|&s| s as u64).sum();
+        if c.size != 0 && union_size > c.size as u64 {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!(
+                    "{}::{}: field sizes total {} exceed class size {:#X}",
+                    c.module, c.name, union_size, c.size
+                ),
+            );
+        }
+    }
+    // Enumerator rows come straight from engine memory: a repeated value or a
+    // repeated name means the stride walk drifted, so the dump is rejected.
+    // (Genuine C-style aliases would trip this too; if a game build proves to
+    // carry one, downgrade values to a warning with an allowlist then.)
+    let mut seen_enums: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for e in &ir.enums {
+        if !seen_enums.insert((&e.module, &e.name)) {
+            diag(
+                &mut out,
+                Severity::Error,
+                format!("duplicate enum {}::{}", e.module, e.name),
+            );
+            continue;
+        }
+        let mut names: BTreeSet<&str> = BTreeSet::new();
+        let mut values: BTreeMap<i64, &str> = BTreeMap::new();
+        for v in &e.values {
+            if !names.insert(v.name.as_str()) {
+                diag(
+                    &mut out,
+                    Severity::Error,
+                    format!("{}::{}: duplicate enumerator {}", e.module, e.name, v.name),
+                );
+            }
+            match values.entry(v.value) {
+                std::collections::btree_map::Entry::Occupied(o)
+                    if *o.get() != v.name.as_str() =>
+                {
+                    diag(
+                        &mut out,
+                        Severity::Error,
+                        format!(
+                            "{}::{}: value {} shared by {} and {}",
+                            e.module,
+                            e.name,
+                            v.value,
+                            o.get(),
+                            v.name
+                        ),
+                    );
+                }
+                std::collections::btree_map::Entry::Occupied(_) => {}
+                std::collections::btree_map::Entry::Vacant(slot) => {
+                    slot.insert(v.name.as_str());
+                }
             }
         }
     }
@@ -823,6 +939,107 @@ mod tests {
         assert!(d.iter().any(|d| d.text.contains("duplicate class")));
         assert!(d.iter().any(|d| d.text.contains("runs past class size")));
         assert!(d.iter().any(|d| d.text.contains("unknown class")));
+    }
+
+    // SAM-168 (plan_v3 §D-03): every self-check rule catches its own defect
+    // on a corrupted fixture. Each bad document below trips exactly the rule
+    // under test (plus, where unavoidable, the rules it implies).
+    #[test]
+    fn self_checks_catch_each_defect() {
+        for (name, doc, needle) in [
+            (
+                "field-size sum",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":32}],
+                "fields":[{"module":"m","class_name":"A","name":"x","type":"int32","offset":0,"size":12},
+                          {"module":"m","class_name":"A","name":"y","type":"int32","offset":12,"size":12},
+                          {"module":"m","class_name":"A","name":"z","type":"int32","offset":24,"size":12}]}"#,
+                "field sizes total 36 exceed class size",
+            ),
+            (
+                "partial overlap",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":64}],
+                "fields":[{"module":"m","class_name":"A","name":"a","type":"int32","offset":0,"size":16},
+                          {"module":"m","class_name":"A","name":"b","type":"int32","offset":8,"size":8}]}"#,
+                "overlaps",
+            ),
+            (
+                "base larger than derived",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"Base","size":128},
+                           {"module":"m","name":"Child","size":64,
+                            "bases":[{"name":"Base","offset":0}]}]}"#,
+                "larger than derived size",
+            ),
+            (
+                "duplicate enum values",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":8}],
+                "enums":[{"module":"m","name":"E","values":[
+                    {"name":"ONE","value":1},{"name":"TWO","value":2},{"name":"ALIAS","value":2}]}]}"#,
+                "value 2 shared by TWO and ALIAS",
+            ),
+            (
+                "duplicate enumerator names",
+                r#"{"meta":{"format_version":1,"mode":"live"},
+                "classes":[{"module":"m","name":"A","size":8}],
+                "enums":[{"module":"m","name":"E","values":[
+                    {"name":"DUP","value":3},{"name":"DUP","value":4}]}]}"#,
+                "duplicate enumerator DUP",
+            ),
+        ] {
+            let ir = load(doc).unwrap();
+            let diags = verify_layout(&ir);
+            assert!(
+                diags.iter().any(|d| d.severity == Severity::Error
+                    && d.text.contains(needle)),
+                "{name}: no error containing {needle:?}: {diags:?}"
+            );
+        }
+        // Same-offset union/alias rows must not trip the sum or overlap rules.
+        let union_ok = load(
+            r#"{"meta":{"format_version":1,"mode":"live"},
+            "classes":[{"module":"m","name":"U","size":16}],
+            "fields":[{"module":"m","class_name":"U","name":"wide","type":"int32","offset":0,"size":8},
+                      {"module":"m","class_name":"U","name":"narrow","type":"int16","offset":0,"size":4}]}"#,
+        )
+        .unwrap();
+        assert!(verify_layout(&union_ok).is_empty());
+    }
+
+    // SAM-168 (plan_v3 §D-03): two builds of one logical IR from shuffled
+    // input rows serialize to byte-identical output (the `cmp` fixture).
+    #[test]
+    fn render_is_byte_identical_for_shuffled_input() {
+        let fwd = load(DOC).unwrap();
+        let rev = load(
+            r#"{
+      "meta": {"format_version": 1, "mode": "live", "schema_hash": "00ff", "future_key": 7},
+      "classes": [
+        {"module":"client.dll","name":"C_Hero","parent":"C_Base","size":128,"bases":[{"name":"C_Base","offset":0}]},
+        {"module":"client.dll","name":"C_Base","parent":"","size":64,"metadata":["MNetworkVarNames"]}
+      ],
+      "fields": [
+        {"module":"client.dll","class_name":"C_Hero","name":"m_arr","type":"float32[3]","offset":104,"size":12},
+        {"module":"client.dll","class_name":"C_Hero","name":"m_pNode","type":"CGameSceneNode*","offset":96,"size":8},
+        {"module":"client.dll","class_name":"C_Hero","name":"m_vec","type":"CUtlVector< CHandle< C_Base > >","offset":64,"size":24},
+        {"module":"client.dll","class_name":"C_Base","name":"m_hOwner","type":"CHandle< C_Base >","offset":16,"size":4},
+        {"module":"client.dll","class_name":"C_Base","name":"m_iHealth","type":"int32","offset":8,"size":4,"metadata":["MNetworkEnable","MNetworkChangeCallback"]}
+      ],
+      "netprops": [
+        {"module":"client.dll","table":"C_Base","name":"m_iHealth","change_callback":"OnHealthChanged","change_tag":3}
+      ]
+    }"#,
+        )
+        .unwrap();
+        let a = render("// b", &fwd);
+        let b = render("// b", &rev);
+        assert_eq!(a.files, b.files);
+        assert!(!a.files.is_empty());
+        for (_, body) in &a.files {
+            assert!(!body.contains('\r'));
+        }
     }
 
     #[test]
