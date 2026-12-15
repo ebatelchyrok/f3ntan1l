@@ -378,8 +378,6 @@ static_assert(offsetof(StubSlot, target) == 8,
 // Thread-local last failure for diagnostics.
 thread_local std::string tl_LastError;
 
-void SetLastErrorStr(const std::string &msg) { tl_LastError = msg; }
-
 // SAM-159: every loader failure carries its E1xxx code up front so
 // `f3n explain <code>` (K-16, wave 2) resolves without parsing prose.
 std::string WithLoadCode(LoadError e, const std::string &msg) {
@@ -754,6 +752,11 @@ struct MappedSection {
 };
 
 } // namespace
+
+// Definition of host::SetLastErrorStr (declared in host_core.hpp, shared by
+// the DLL and manual-map paths). Lives at host scope — not in the anonymous
+// namespace above — so unqualified calls below resolve unambiguously.
+void SetLastErrorStr(const std::string &msg) { tl_LastError = msg; }
 
 // --- host:: dispatch + env registry ---
 
