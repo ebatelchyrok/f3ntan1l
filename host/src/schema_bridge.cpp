@@ -602,10 +602,17 @@ void PublishSnapshotLocked() {
   dota::SoAEntityView prev_view{};
   const bool had_head =
       g_Ind.snap_ring.HeadView(prev_view, nullptr, nullptr);
+  // Двойной буфер тиков: cells выравнивается под cur и записывается,
+  // prev_cells хранит тики прошлого тика под prev (перенос carry идёт
+  // оттуда, иначе reorder с тем же count читал бы устаревшие слоты).
   auto &cells = g_Ind.col_cell_ticks;
+  auto &prev_cells = g_Ind.col_prev_cell_ticks;
   const size_t need = cur_view.count * dota::kColumnCount;
+  const size_t prev_need = prev_view.count * dota::kColumnCount;
   if (cells.size() != need)
     cells.assign(need, 0u); // смена числа строк — перебазировка, нули
+  if (prev_cells.size() != prev_need)
+    prev_cells.assign(prev_need, 0u);
   if (!had_head && cur_view.count == 0) {
     // Первая пустая публикация: кольцо ставит col_tick=tick (нет head для
     // наследования) — часы повторяют, иначе разойдутся навсегда.
@@ -613,8 +620,13 @@ void PublishSnapshotLocked() {
       g_Ind.col_lane_ticks[c] = g_Runtime.tick_count;
   } else {
     dota::UpdateColumnTicks(prev_view, cur_view, dota::kAllSnapshotColumns,
-                            g_Runtime.tick_count, std::span<uint32_t>(cells),
+                            g_Runtime.tick_count,
+                            std::span<const uint32_t>(prev_cells),
+                            std::span<uint32_t>(cells),
                             g_Ind.col_lane_ticks);
+    // cells теперь выровнены под cur (= prev следующего тика): меняем
+    // местами без копирования; следующий тик перезапишет всё подписанное.
+    cells.swap(prev_cells);
   }
   const SnapColumnBytes cols[kSnapColumns] = {
       {g_Ind.soa_handles.data(),

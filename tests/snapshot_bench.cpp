@@ -31,6 +31,7 @@
 #error "snapshot_bench is Windows-only: it drives fentanyl_host.dll."
 #endif
 
+#include <dota/columns.hpp>
 #include <dota/detail/abi_autogen.hpp>
 #include <dota/detail/runtime_bind.hpp>
 #include <dota/dota.hpp>
@@ -650,6 +651,9 @@ int main(int argc, char **argv) {
   // Та же пара A/B: per-cell тики поверх готовых видов, caller-буферы.
   // Повторы независимы без сброса таблицы: сравнение идёт вид-против-вида,
   // состояние таблицы на объём работы не влияет.
+  // Double-buffered tick tables (prev-aligned in, cur-aligned out), same
+  // contract as the host publish path; reps carry from the zero prev table.
+  std::vector<uint32_t> tick_prev(kRows * dota::kColumnCount, 0u);
   std::vector<uint32_t> tick_cells(
       kRows * dota::kColumnCount, 0u);
   uint32_t tick_cols[dota::kColumnCount]{};
@@ -660,8 +664,9 @@ int main(int argc, char **argv) {
     const auto t0 = Clock::now();
     tick_changed = dota::UpdateColumnTicks(
         owned_a.view.cols, owned_b.view.cols, dota::kAllSnapshotColumns,
-        static_cast<uint32_t>(1000 + r), std::span<uint32_t>(tick_cells),
-        tick_cols);
+        static_cast<uint32_t>(1000 + r),
+        std::span<const uint32_t>(tick_prev),
+        std::span<uint32_t>(tick_cells), tick_cols);
     sink += tick_changed + tick_cols[2];
     const auto t1 = Clock::now();
     if (r >= kWarmup)
@@ -671,6 +676,46 @@ int main(int argc, char **argv) {
   const Stats st_tick = Summarize(tick_us);
   if (tick_changed != ch.changed_cells)
     Fail("change-tick count disagrees with the diff");
+  // Slow path: the same tick-B content in reverse row order. Same multiset
+  // of (handle, cell) diffs, so the stamped count must still match the
+  // diff — but every subscribed lane takes the handle-probe path. Reported
+  // only (median/p99, no pin): the B0-8 gate watches the fast pair above.
+  OwnedView owned_rev = CopyView(owned_b.view);
+  {
+    const size_t n = owned_rev.view.cols.count;
+    for (size_t i = 0; i < n / 2; ++i) {
+      const size_t j = n - 1u - i;
+      std::swap(owned_rev.handles[i], owned_rev.handles[j]);
+      std::swap(owned_rev.positions[i], owned_rev.positions[j]);
+      std::swap(owned_rev.healths[i], owned_rev.healths[j]);
+      std::swap(owned_rev.max_healths[i], owned_rev.max_healths[j]);
+      std::swap(owned_rev.manas[i], owned_rev.manas[j]);
+      std::swap(owned_rev.teams[i], owned_rev.teams[j]);
+      std::swap(owned_rev.flags[i], owned_rev.flags[j]);
+    }
+  }
+  std::vector<uint32_t> tick_re_prev(kRows * dota::kColumnCount, 0u);
+  std::vector<uint32_t> tick_re_cells(kRows * dota::kColumnCount, 0u);
+  uint32_t tick_re_cols[dota::kColumnCount]{};
+  std::vector<double> tick_re_us;
+  tick_re_us.reserve(static_cast<size_t>(kReps));
+  size_t tick_re_changed = 0;
+  for (int r = 0; r < kWarmup + kReps; ++r) {
+    const auto t0 = Clock::now();
+    tick_re_changed = dota::UpdateColumnTicks(
+        owned_a.view.cols, owned_rev.view.cols, dota::kAllSnapshotColumns,
+        static_cast<uint32_t>(2000 + r),
+        std::span<const uint32_t>(tick_re_prev),
+        std::span<uint32_t>(tick_re_cells), tick_re_cols);
+    sink += tick_re_changed + tick_re_cols[2];
+    const auto t1 = Clock::now();
+    if (r >= kWarmup)
+      tick_re_us.push_back(
+          std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  const Stats st_tick_re = Summarize(tick_re_us);
+  if (tick_re_changed != ch.changed_cells)
+    Fail("reordered change-tick count disagrees with the diff");
   const size_t tick_bytes = tick_cells.size() * sizeof(uint32_t);
   CheckExpected("tick_bytes", tick_bytes, bench_cfg.expected.tick_bytes);
 
@@ -785,6 +830,10 @@ int main(int argc, char **argv) {
               "median_us=%.3f p99_us=%.3f reps=%d\n",
               tick_changed, tick_bytes, st_tick.median_us, st_tick.p99_us,
               kReps);
+  std::printf("[snapshot] change_ticks_reorder cells=%zu median_us=%.3f "
+              "p99_us=%.3f reps=%d\n",
+              tick_re_changed, st_tick_re.median_us, st_tick_re.p99_us,
+              kReps);
   CheckExpected("grid_cells", bounds.cells, bench_cfg.expected.grid_cells);
   CheckExpected("bytes_grid", cost.bytes_grid, bench_cfg.expected.bytes_grid);
   CheckExpected("bytes_total", cost.bytes_total,
@@ -855,8 +904,11 @@ int main(int argc, char **argv) {
                ch.changed_fraction());
   std::fprintf(f,
                "  \"change_ticks\": {\"cells\": %zu, \"tick_bytes\": %zu, "
-               "\"median_us\": %.3f, \"p99_us\": %.3f},\n",
-               tick_changed, tick_bytes, st_tick.median_us, st_tick.p99_us);
+               "\"median_us\": %.3f, \"p99_us\": %.3f, "
+               "\"reorder_cells\": %zu, \"reorder_median_us\": %.3f, "
+               "\"reorder_p99_us\": %.3f},\n",
+               tick_changed, tick_bytes, st_tick.median_us, st_tick.p99_us,
+               tick_re_changed, st_tick_re.median_us, st_tick_re.p99_us);
   std::fprintf(f, "  \"copy_full_us\": %.3f,\n", copy_full_us);
   std::fprintf(f,
                "  \"ring\": {\"chunk_bytes\": %zu, \"ring_cap\": %zu, "

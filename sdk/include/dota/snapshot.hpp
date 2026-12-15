@@ -11,7 +11,7 @@
 //   uint32_t tick = ::dota::detail::g_Api->GameRules_GetTick();
 //   // читать только cols.*, только пока тик хоста <= tick + 1.
 
-#include "dota/columns.hpp"
+#include "dota/column_ids.hpp"
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/types.hpp"
 #include "fn/crt.hpp"
@@ -200,6 +200,8 @@ struct SnapshotColumnStat {
 // handles, positions, healths, max_healths, manas, teams, flags.
 struct SnapshotColumnReport {
     static constexpr size_t kColumns = 7;
+    static_assert(kColumns == dota::kColumnCount,
+                  "snapshot column report drifted from dota::ColumnId");
     SnapshotColumnStat columns[kColumns]{};
     size_t present_columns = 0;
     size_t rows = 0;

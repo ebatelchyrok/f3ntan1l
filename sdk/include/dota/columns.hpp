@@ -5,13 +5,15 @@
 // A Column is compile-time metadata over a snapshot cell: value type, unit,
 // column index, schema hash (IR) and stream level. The `&dota::Unit::Armor`
 // spelling is only a key: at runtime there is a column number known at
-// compile time. Per-cell last-change ticks live in caller-owned buffers and
-// advance in UpdateColumnTicks (one compare + one u32 write per cell, only
-// for subscribed columns); Changed/Added/Removed read them without touching
-// the game. No ABI change (no new X() verbs): this header builds on the
-// SAM-162 COW ring column order (host/src/snapshot_ring.hpp kSnapColumns)
-// without duplicating its storage.
+// compile time. Per-cell last-change ticks live in caller-owned
+// double buffers (prev-aligned in, cur-aligned out) and advance in
+// UpdateColumnTicks (one compare + one u32 write — carry or stamp — per
+// cell, only for subscribed columns); Changed/Added/Removed read them
+// without touching the game. No ABI change (no new X() verbs): this header
+// builds on the SAM-162 COW ring column order
+// (host/src/snapshot_ring.hpp kSnapColumns) without duplicating its storage.
 
+#include "dota/column_ids.hpp"
 #include "dota/field_traits.hpp"
 #include "dota/generated/schema_field_traits.gen.hpp"
 #include "dota/types.hpp"
@@ -32,32 +34,8 @@ namespace dota {
 // (Armor in V1) need the game thread.
 enum class Stream : uint8_t { Any = 0, ReadPhase = 1, Game = 2, Draw = 3 };
 
-// Column index in SoAEntityView. The order MUST match the host COW ring
-// (host/src/snapshot_ring.hpp kSnapColumns: handles, positions, healths,
-// max_healths, manas, teams, flags); pinned by static_assert in
-// host/src/schema_bridge.cpp (the single host TU including this header).
-enum class ColumnId : uint8_t {
-  Handles = 0,
-  Positions = 1,
-  Healths = 2,
-  MaxHealths = 3,
-  Manas = 4,
-  Teams = 5,
-  Flags = 6,
-  Count = 7,
-};
-
-inline constexpr uint32_t kColumnCount =
-    static_cast<uint32_t>(ColumnId::Count);
-// Sentinel "column number" for fields without a snapshot column yet
-// (Armor in V1, lands in wave 2): not a valid cell_ticks index.
-inline constexpr uint32_t kNoColumn = kColumnCount;
-// Subscription mask bit for column c: (1u << c). Only masked columns are
-// compared and written by UpdateColumnTicks (D-07: the subscriber list is
-// owned by codegen in wave 2; V1 callers pass it explicitly).
-using ColumnMask = uint32_t;
-inline constexpr ColumnMask kAllSnapshotColumns =
-    (kColumnCount >= 32u ? ~0u : ((1u << kColumnCount) - 1u));
+// Column numbers live in dota/column_ids.hpp (light header, no schema
+// registry); same namespace, so visible here without re-export.
 
 // Minimal snapshot-row facade. The accessors are NTTP keys for Column<...>
 // (defined constexpr bodies returning neutral defaults: MSVC rejects
@@ -142,6 +120,7 @@ template <> struct Column<&Unit::Hp> {
   static constexpr schema::FieldId kSchemaField = schema::FieldId::m_iHealth;
   static constexpr Hash32 kSchemaHash =
       static_cast<Hash32>(kSchemaField);
+  static constexpr bool kHasSchemaField = true;
   static constexpr Stream kStream = Stream::Any;
   static_assert(schema::FieldTrait<kSchemaField>::kKnown,
                 "[SAM173-IR] m_iHealth left the IR schema dump");
@@ -168,6 +147,7 @@ template <> struct Column<&Unit::MaxHp> {
       schema::FieldId::m_iMaxHealth;
   static constexpr Hash32 kSchemaHash =
       static_cast<Hash32>(kSchemaField);
+  static constexpr bool kHasSchemaField = true;
   static constexpr Stream kStream = Stream::Any;
   static_assert(schema::FieldTrait<kSchemaField>::kKnown,
                 "[SAM173-IR] m_iMaxHealth left the IR schema dump");
@@ -193,6 +173,7 @@ template <> struct Column<&Unit::Mana> {
   static constexpr schema::FieldId kSchemaField = schema::FieldId::m_flMana;
   static constexpr Hash32 kSchemaHash =
       static_cast<Hash32>(kSchemaField);
+  static constexpr bool kHasSchemaField = true;
   static constexpr Stream kStream = Stream::Any;
   static_assert(schema::FieldTrait<kSchemaField>::kKnown,
                 "[SAM173-IR] m_flMana left the IR schema dump");
@@ -216,6 +197,7 @@ template <> struct Column<&Unit::Pos> {
       schema::FieldId::m_vecOrigin;
   static constexpr Hash32 kSchemaHash =
       static_cast<Hash32>(kSchemaField);
+  static constexpr bool kHasSchemaField = true;
   static constexpr Stream kStream = Stream::Any;
   static_assert(schema::FieldTrait<kSchemaField>::kKnown,
                 "[SAM173-IR] m_vecOrigin left the IR schema dump");
@@ -243,6 +225,7 @@ template <> struct Column<&Unit::Team> {
       schema::FieldId::m_iTeamNum;
   static constexpr Hash32 kSchemaHash =
       static_cast<Hash32>(kSchemaField);
+  static constexpr bool kHasSchemaField = true;
   static constexpr Stream kStream = Stream::Any;
   static_assert(
       std::is_same_v<Value,
@@ -260,9 +243,12 @@ template <> struct Column<&Unit::Flags> {
   using Units = uint32_t;
   static constexpr ColumnId kColumn = ColumnId::Flags;
   static constexpr bool kInSnapshot = true;
-  // No kSchemaField/kSchemaHash by design: the flags lane is a host-computed
-  // synthetic (kFlagAlive/Dormant/Illusion/Clone/Hero in SoAEntityView), not
-  // a single IR netvar, so there is no schema field to pin.
+  // Synthetic lane by design: host-computed
+  // (kFlagAlive/Dormant/Illusion/Clone/Hero in SoAEntityView), not a single
+  // IR netvar — kNoField/0 pin that instead of a schema field.
+  static constexpr schema::FieldId kSchemaField = schema::kNoField;
+  static constexpr Hash32 kSchemaHash = 0u;
+  static constexpr bool kHasSchemaField = false;
   static_assert(
       std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
                                 std::declval<SoAEntityView>().flags)>>>,
@@ -276,9 +262,11 @@ template <> struct Column<&Unit::Id> {
   using Units = Handle;
   static constexpr ColumnId kColumn = ColumnId::Handles;
   static constexpr bool kInSnapshot = true;
-  // No kSchemaField/kSchemaHash by design: the id lane is the entity handle
-  // (snapshot row identity), not an IR netvar, so there is no schema field
-  // to pin.
+  // Synthetic lane by design: the entity handle (snapshot row identity),
+  // not an IR netvar — kNoField/0 pin that instead of a schema field.
+  static constexpr schema::FieldId kSchemaField = schema::kNoField;
+  static constexpr Hash32 kSchemaHash = 0u;
+  static constexpr bool kHasSchemaField = false;
   static_assert(
       std::is_same_v<Value, std::remove_cv_t<std::remove_pointer_t<decltype(
                                 std::declval<SoAEntityView>().handles)>>>,
@@ -292,12 +280,15 @@ template <> struct Column<&Unit::Armor> {
   using Units = float;
   // No snapshot column in V1 (SoA carries 7 columns; armor rides the
   // NPC_GetPhysicalArmor verb). Reserved index 7, wave 2 storage.
-  static constexpr uint32_t kColumn = kNoColumn;
+  static constexpr ColumnId kColumn = ColumnId::Count;
+  static_assert(static_cast<uint32_t>(kColumn) == kNoColumn,
+                "[SAM173] Armor kColumn must stay the kNoColumn sentinel");
   static constexpr bool kInSnapshot = false;
   static constexpr schema::FieldId kSchemaField =
       schema::FieldId::m_flPhysicalArmorValue;
   static constexpr Hash32 kSchemaHash =
       static_cast<Hash32>(kSchemaField);
+  static constexpr bool kHasSchemaField = true;
   static constexpr Stream kStream = Stream::Game;
   static_assert(schema::FieldTrait<kSchemaField>::kKnown,
                 "[SAM173-IR] m_flPhysicalArmorValue left the IR dump");
@@ -326,8 +317,7 @@ template <typename Col, typename Expected> struct CheckColumnValue {
 template <typename Col>
 constexpr const typename Col::Value *ColumnLane(
     const SoAEntityView &v) noexcept {
-  // uint32_t compare: kColumn is ColumnId for snapshot columns but a plain
-  // index (kNoColumn) for verb-backed ones.
+  // Verb-backed columns (Armor) sit at kNoColumn: no lane, handled below.
   constexpr uint32_t kCol = static_cast<uint32_t>(Col::kColumn);
   if constexpr (kCol == static_cast<uint32_t>(ColumnId::Handles))
     return v.handles;
@@ -388,25 +378,41 @@ inline bool BitEq(const Vec3 &a, const Vec3 &b) noexcept {
 }
 
 // What: advances per-cell and per-column last-change ticks to cur view.
-// Rows are matched by handle identity, not by index: a mid-list insert or
-// remove shifts indices but matched rows compare equal (no false Changed).
-// Stateless content diff: the caller rotates prev to cur after every tick
-// (comparing the same content twice re-reports it).
-// Removed rows keep their old ticks: no valid Changed query for them.
-// Low-level: direct SoA reads, one compare + one u32 write per cell, only
-// for masked columns; no verbs, no allocations.
-// Cost: O(rows * subscribed columns) on the fast path (same handle order,
-// one linear pre-scan); O(prev.rows * cur.rows) handle probes when the
-// order moved. Caller-owned buffers, zero allocs.
-// Thread: any; both views must outlive the call.
+// Rows are matched by handle identity, not by index: a mid-list insert,
+// remove or reorder shifts indices but matched rows compare by content and
+// carry their tick to the new index (no false Changed, no missed change).
+// Double-buffered content diff: prev_ticks is read-only and aligned to
+// prev, cell_ticks is written and aligned to cur; the caller keeps both
+// (the host swaps its two vectors after each publish) and must never alias
+// them — an in-place carry would corrupt a reorder permutation. Comparing
+// the same content twice re-reports it (second pass sees no difference
+// against the carried ticks only when the buffer already holds them).
+// Removed rows leave the table with their ticks: queries address cur rows.
+// Low-level: direct SoA reads, one compare + one u32 write (carry or stamp)
+// per cell, only for masked columns; no verbs, no allocations.
+// Cost: O(rows * subscribed columns) cell work; one linear order pre-scan
+// on the fast path (same handle order), one handle probe per row when the
+// order moved (O(prev.rows * cur.rows) probes total, shared by all lanes).
+// Caller-owned buffers, zero allocs.
+// Thread: any; both views and prev_ticks must outlive the call.
 inline size_t UpdateColumnTicks(const SoAEntityView &prev,
                                const SoAEntityView &cur, ColumnMask mask,
                                uint32_t cur_tick,
+                               std::span<const uint32_t> prev_ticks,
                                std::span<uint32_t> cell_ticks,
                                uint32_t *col_ticks) noexcept {
   const size_t rows = cur.count;
   if (cell_ticks.size() < rows * kColumnCount) {
     FN_ASSERT(false, "columns: cell_ticks too small");
+    return 0;
+  }
+  if (prev.count != 0 && prev_ticks.size() < prev.count * kColumnCount) {
+    FN_ASSERT(false, "columns: prev_ticks too small");
+    return 0;
+  }
+  if (prev_ticks.data() == cell_ticks.data() && rows != 0 &&
+      prev.count != 0) {
+    FN_ASSERT(false, "columns: prev_ticks must not alias cell_ticks");
     return 0;
   }
   if (col_ticks == nullptr) {
@@ -443,127 +449,121 @@ inline size_t UpdateColumnTicks(const SoAEntityView &prev,
     }
     return rows * per_row;
   }
+  // Per-lane availability: comparable, absent on both sides (skip), or
+  // missing on exactly one side (debug assert, stamp every cur cell —
+  // unknown content is a change, never a silence).
+  enum class Lane : uint8_t { kOk, kSkip, kStamp };
+  auto classify = [](bool prev_null, bool cur_null) noexcept -> Lane {
+    if (!prev_null && !cur_null)
+      return Lane::kOk;
+    if (prev_null && cur_null)
+      return Lane::kSkip;
+    FN_ASSERT(false, "columns: column lane missing on one side");
+    return Lane::kStamp;
+  };
+  Lane lane[kColumnCount] = {
+      classify(prev.handles == nullptr, cur.handles == nullptr),
+      classify(prev.positions == nullptr, cur.positions == nullptr),
+      classify(prev.healths == nullptr, cur.healths == nullptr),
+      classify(prev.max_healths == nullptr, cur.max_healths == nullptr),
+      classify(prev.manas == nullptr, cur.manas == nullptr),
+      classify(prev.teams == nullptr, cur.teams == nullptr),
+      classify(prev.flags == nullptr, cur.flags == nullptr),
+  };
+  // One content compare for cell (c, cur i, prev j); lanes are comparable
+  // here (kSkip/kStamp are handled by the caller).
+  auto cell_equal = [&](uint32_t c, size_t i, size_t j) noexcept -> bool {
+    switch (static_cast<ColumnId>(c)) {
+    case ColumnId::Handles:
+      return prev.handles[j] == cur.handles[i];
+    case ColumnId::Positions:
+      return BitEq(prev.positions[j], cur.positions[i]);
+    case ColumnId::Healths:
+      return BitEq(prev.healths[j], cur.healths[i]);
+    case ColumnId::MaxHealths:
+      return BitEq(prev.max_healths[j], cur.max_healths[i]);
+    case ColumnId::Manas:
+      return BitEq(prev.manas[j], cur.manas[i]);
+    case ColumnId::Teams:
+      return prev.teams[j] == cur.teams[i];
+    case ColumnId::Flags:
+      return prev.flags[j] == cur.flags[i];
+    case ColumnId::Count:
+      break;
+    }
+    return true;
+  };
+  const uint32_t *old_ticks = prev_ticks.data();
+  uint32_t *ticks = cell_ticks.data();
+  size_t changed = 0;
+  bool lane_dirty[kColumnCount]{};
+  // Stamps cell (c, i) as changed at cur_tick.
+  auto stamp = [&](uint32_t c, size_t i) noexcept {
+    ticks[i * kColumnCount + c] = cur_tick;
+    lane_dirty[c] = true;
+    ++changed;
+  };
   // Fast path: identical handle order (the common tick). One linear
-  // pre-scan, then the budgeted one-compare-plus-one-write per cell.
+  // pre-scan, then the budgeted one-compare-plus-one-write per cell; an
+  // unchanged row carries its tick (identity copy of the same slot).
   bool same_order = (prev.count == rows) && (prev.handles != nullptr) &&
                     (cur.handles != nullptr);
   for (size_t i = 0; same_order && i < rows; ++i)
     same_order = (prev.handles[i] == cur.handles[i]);
-  // Resolves the prev row for cur row i: handle match, or the index
-  // fallback when either side has no handle lane. SIZE_MAX: added row.
-  auto prev_row = [&](size_t i) noexcept -> size_t {
-    if (prev.handles != nullptr && cur.handles != nullptr) {
-      for (size_t j = 0; j < prev.count; ++j) {
-        if (prev.handles[j] == cur.handles[i])
-          return j;
+  if (same_order) {
+    for (uint32_t c = 0; c < kColumnCount; ++c) {
+      if ((mask & (1u << c)) == 0)
+        continue;
+      if (lane[c] == Lane::kSkip)
+        continue;
+      if (lane[c] == Lane::kStamp) {
+        for (size_t i = 0; i < rows; ++i)
+          stamp(c, i);
+        continue;
       }
-      return SIZE_MAX;
+      for (size_t i = 0; i < rows; ++i) {
+        if (cell_equal(c, i, i))
+          ticks[i * kColumnCount + c] = old_ticks[i * kColumnCount + c];
+        else
+          stamp(c, i);
+      }
     }
-    return i < prev.count ? i : SIZE_MAX;
-  };
-  size_t changed = 0;
-  // One generic per-cell step: a single compare per cell, one u32 write on
-  // change; an added row stamps every subscribed lane (everything is new).
-  auto step = [&](auto eq, uint32_t col, uint32_t *ticks,
-                  bool &dirty) noexcept {
+  } else {
+    // Slow path: the order moved. Row-major: one handle probe per row,
+    // shared by all subscribed lanes (no 7x re-scan). Added rows (no
+    // handle match, or index past prev when a handle lane is missing)
+    // stamp every subscribed lane; matched-but-changed cells stamp, the
+    // rest carry the matched prev tick to the new index.
+    const bool by_handle =
+        (prev.handles != nullptr) && (cur.handles != nullptr);
     for (size_t i = 0; i < rows; ++i) {
-      const size_t j = same_order ? i : prev_row(i);
-      if (j == SIZE_MAX || !eq(i, j)) {
-        ticks[i * kColumnCount + col] = cur_tick;
-        dirty = true;
-        ++changed;
+      size_t j = SIZE_MAX;
+      if (by_handle) {
+        for (size_t k = 0; k < prev.count; ++k) {
+          if (prev.handles[k] == cur.handles[i]) {
+            j = k;
+            break;
+          }
+        }
+      } else if (i < prev.count) {
+        j = i;
+      }
+      for (uint32_t c = 0; c < kColumnCount; ++c) {
+        if ((mask & (1u << c)) == 0)
+          continue;
+        if (lane[c] == Lane::kSkip)
+          continue;
+        if (j == SIZE_MAX || lane[c] == Lane::kStamp ||
+            !cell_equal(c, i, j)) {
+          stamp(c, i);
+        } else {
+          ticks[i * kColumnCount + c] = old_ticks[j * kColumnCount + c];
+        }
       }
     }
-  };
-  // A lane with a missing side cannot be compared: assert in debug, and
-  // stamp every cur cell (unknown content is a change, never a silence).
-  // Both sides missing means the column is absent in both views: skip.
-  auto missing_lane = [&](bool prev_null, bool cur_null, uint32_t col,
-                          uint32_t *ticks, bool &dirty) noexcept -> bool {
-    if (!prev_null && !cur_null)
-      return false;
-    if (prev_null && cur_null)
-      return true;
-    FN_ASSERT(false, "columns: column lane missing on one side");
-    for (size_t i = 0; i < rows; ++i)
-      ticks[i * kColumnCount + col] = cur_tick;
-    dirty = true;
-    changed += rows;
-    return true;
-  };
-  uint32_t *ticks = cell_ticks.data();
+  }
   for (uint32_t c = 0; c < kColumnCount; ++c) {
-    if ((mask & (1u << c)) == 0)
-      continue;
-    bool dirty = false;
-    switch (static_cast<ColumnId>(c)) {
-    case ColumnId::Handles:
-      if (!missing_lane(prev.handles == nullptr, cur.handles == nullptr, c,
-                        ticks, dirty))
-        step(
-            [&](size_t i, size_t j) noexcept {
-              return prev.handles[j] == cur.handles[i];
-            },
-            c, ticks, dirty);
-      break;
-    case ColumnId::Positions:
-      if (!missing_lane(prev.positions == nullptr, cur.positions == nullptr,
-                        c, ticks, dirty))
-        step(
-            [&](size_t i, size_t j) noexcept {
-              return BitEq(prev.positions[j], cur.positions[i]);
-            },
-            c, ticks, dirty);
-      break;
-    case ColumnId::Healths:
-      if (!missing_lane(prev.healths == nullptr, cur.healths == nullptr, c,
-                        ticks, dirty))
-        step(
-            [&](size_t i, size_t j) noexcept {
-              return BitEq(prev.healths[j], cur.healths[i]);
-            },
-            c, ticks, dirty);
-      break;
-    case ColumnId::MaxHealths:
-      if (!missing_lane(prev.max_healths == nullptr, cur.max_healths == nullptr,
-                        c, ticks, dirty))
-        step(
-            [&](size_t i, size_t j) noexcept {
-              return BitEq(prev.max_healths[j], cur.max_healths[i]);
-            },
-            c, ticks, dirty);
-      break;
-    case ColumnId::Manas:
-      if (!missing_lane(prev.manas == nullptr, cur.manas == nullptr, c,
-                        ticks, dirty))
-        step(
-            [&](size_t i, size_t j) noexcept {
-              return BitEq(prev.manas[j], cur.manas[i]);
-            },
-            c, ticks, dirty);
-      break;
-    case ColumnId::Teams:
-      if (!missing_lane(prev.teams == nullptr, cur.teams == nullptr, c,
-                        ticks, dirty))
-        step(
-            [&](size_t i, size_t j) noexcept {
-              return prev.teams[j] == cur.teams[i];
-            },
-            c, ticks, dirty);
-      break;
-    case ColumnId::Flags:
-      if (!missing_lane(prev.flags == nullptr, cur.flags == nullptr, c,
-                        ticks, dirty))
-        step(
-            [&](size_t i, size_t j) noexcept {
-              return prev.flags[j] == cur.flags[i];
-            },
-            c, ticks, dirty);
-      break;
-    case ColumnId::Count:
-      break;
-    }
-    if (dirty)
+    if (lane_dirty[c])
       col_ticks[c] = cur_tick;
   }
   // Membership is column content too: a count change dirties every

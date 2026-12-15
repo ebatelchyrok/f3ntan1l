@@ -1,6 +1,7 @@
 #include <dota/ability_traits.hpp>
 #include <dota/ability_values.hpp>
 #include <dota/coff_caps.hpp>
+#include <dota/columns.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
@@ -20596,7 +20597,15 @@ bool RunSuiteSam173() {
     static_assert(CheckColumnValue<Column<&Unit::Hp>, float>::kOk);
     static_assert(std::is_same_v<Column<&Unit::Armor>::Value, float>);
     static_assert(!Column<&Unit::Armor>::kInSnapshot);
-    static_assert(Column<&Unit::Armor>::kColumn == kNoColumn);
+    static_assert(static_cast<uint32_t>(Column<&Unit::Armor>::kColumn) ==
+                  kNoColumn);
+    static_assert(Column<&Unit::Flags>::kSchemaField == schema::kNoField);
+    static_assert(Column<&Unit::Flags>::kSchemaHash == 0u);
+    static_assert(!Column<&Unit::Flags>::kHasSchemaField);
+    static_assert(Column<&Unit::Id>::kSchemaField == schema::kNoField);
+    static_assert(Column<&Unit::Id>::kSchemaHash == 0u);
+    static_assert(!Column<&Unit::Id>::kHasSchemaField);
+    static_assert(Column<&Unit::Hp>::kHasSchemaField);
     static_assert(Column<&Unit::Armor>::kStream == Stream::Game);
     static_assert(Column<&Unit::Armor>::kSchemaHash ==
                   static_cast<Hash32>(
@@ -20627,11 +20636,15 @@ bool RunSuiteSam173() {
   prev.flags = fl;
   SoAEntityView cur = prev;
   cur.healths = hp11;
-  uint32_t cells[3 * kColumnCount]{};
+  uint32_t tick9[3 * kColumnCount]{}; // table as of tick 9: never moved
+  uint32_t tick10[3 * kColumnCount]{};
+  uint32_t cells[3 * kColumnCount]{}; // table as of tick 11
   uint32_t colt[kColumnCount]{};
   CHECK(UpdateColumnTicks(prev, prev, kAllSnapshotColumns, 10,
-                          std::span<uint32_t>(cells, 21), colt) == 0);
+                          std::span<const uint32_t>(tick9, 21),
+                          std::span<uint32_t>(tick10, 21), colt) == 0);
   CHECK(UpdateColumnTicks(prev, cur, kAllSnapshotColumns, 11,
+                          std::span<const uint32_t>(tick10, 21),
                           std::span<uint32_t>(cells, 21), colt) == 1);
   CHECK(IsChanged(ColumnId::Healths, 1, 10,
                   std::span<const uint32_t>(cells, 21), 3));
@@ -20653,17 +20666,21 @@ bool RunSuiteSam173() {
                     std::span<uint32_t>(rows, 3)) == 0);
 
   // 3. Only subscribed columns are compared and written.
+  uint32_t prevM[3 * kColumnCount]{};
   uint32_t cells2[3 * kColumnCount]{};
   uint32_t colt2[kColumnCount]{};
   CHECK(UpdateColumnTicks(prev, cur, 1u << 5, 12,
+                          std::span<const uint32_t>(prevM, 21),
                           std::span<uint32_t>(cells2, 21), colt2) == 0);
   CHECK(colt2[2] == 0 && colt2[5] == 0);
 
   // 4. No-change tick: identical content, Changed since the tick is false.
+  uint32_t tick12[3 * kColumnCount]{};
   CHECK(UpdateColumnTicks(cur, cur, kAllSnapshotColumns, 12,
-                          std::span<uint32_t>(cells, 21), colt) == 0);
+                          std::span<const uint32_t>(cells, 21),
+                          std::span<uint32_t>(tick12, 21), colt) == 0);
   CHECK(!IsChanged(ColumnId::Healths, 1, 11,
-                   std::span<const uint32_t>(cells, 21), 3));
+                   std::span<const uint32_t>(tick12, 21), 3));
 
   // 5. Added/Removed by handle identity.
   Handle h4[4]{{11}, {22}, {33}, {44}};
@@ -20697,9 +20714,11 @@ bool RunSuiteSam173() {
   inserted.manas = mp4i;
   inserted.teams = tm4i;
   inserted.flags = fl4i;
+  uint32_t prevB[3 * kColumnCount]{};
   uint32_t cells3[4 * kColumnCount]{};
   uint32_t colt3[kColumnCount]{};
   CHECK(UpdateColumnTicks(prev, inserted, kAllSnapshotColumns, 20,
+                          std::span<const uint32_t>(prevB, 21),
                           std::span<uint32_t>(cells3, 28), colt3) == 7);
   CHECK(IsChanged(ColumnId::Healths, 1, 19,
                   std::span<const uint32_t>(cells3, 28), 4));
@@ -20720,9 +20739,11 @@ bool RunSuiteSam173() {
   SoAEntityView nan_prev = prev;
   nan_prev.healths = hpNaN;
   SoAEntityView nan_cur = nan_prev;
+  uint32_t prevNaN[3 * kColumnCount]{};
   uint32_t cellsN[3 * kColumnCount]{};
   uint32_t coltN[kColumnCount]{};
   CHECK(UpdateColumnTicks(nan_prev, nan_cur, kAllSnapshotColumns, 30,
+                          std::span<const uint32_t>(prevNaN, 21),
                           std::span<uint32_t>(cellsN, 21), coltN) == 0);
   CHECK(coltN[2] == 0);
 
@@ -20743,9 +20764,11 @@ bool RunSuiteSam173() {
   dropped.manas = mp2;
   dropped.teams = tm2;
   dropped.flags = fl2;
+  uint32_t prevDrop[3 * kColumnCount]{};
   uint32_t cellsD[2 * kColumnCount]{};
   uint32_t coltD[kColumnCount]{};
   CHECK(UpdateColumnTicks(prev, dropped, kAllSnapshotColumns, 21,
+                          std::span<const uint32_t>(prevDrop, 21),
                           std::span<uint32_t>(cellsD, 14), coltD) == 0);
   CHECK(!IsChanged(ColumnId::Healths, 1, 20,
                    std::span<const uint32_t>(cellsD, 14), 2));
@@ -20757,11 +20780,67 @@ bool RunSuiteSam173() {
   uint32_t cellsE[3 * kColumnCount]{};
   uint32_t coltE[kColumnCount]{};
   CHECK(UpdateColumnTicks(empty_prev, prev, kAllSnapshotColumns, 40,
+                          std::span<const uint32_t>(),
                           std::span<uint32_t>(cellsE, 21), coltE) ==
         3 * kColumnCount);
   CHECK(coltE[2] == 40);
   CHECK(IsChanged(ColumnId::Healths, 0, 39,
                   std::span<const uint32_t>(cellsE, 21), 3));
+
+  // 5f. Same-count reorder + replace (creep death and spawn in one tick):
+  // carried ticks follow the handle to the new index. Row A (index 0)
+  // moved at tick 10, rows B/C are old (tick 5); a fresh zero table would
+  // hide stale-slot reuse, so the prev table is non-zero by construction.
+  // Cur order [C(changed hp), A, D(added)]: D stamps 7 cells, C stamps
+  // healths, matched-but-equal cells stay quiet.
+  Handle hR[3]{{33}, {11}, {44}};
+  Vec3 pR[3]{{20, 0, 0}, {0, 0, 0}, {99, 0, 0}};
+  float hpR[3]{310.0f, 100.0f, 400.0f};
+  float mhpR[3]{300.0f, 100.0f, 400.0f};
+  float mpR[3]{100.0f, 50.0f, 10.0f};
+  uint8_t tmR[3]{3, 2, 2};
+  uint32_t flR[3]{1, 1, 9};
+  SoAEntityView reordered = prev;
+  reordered.count = 3;
+  reordered.handles = hR;
+  reordered.positions = pR;
+  reordered.healths = hpR;
+  reordered.max_healths = mhpR;
+  reordered.manas = mpR;
+  reordered.teams = tmR;
+  reordered.flags = flR;
+  uint32_t prevR[3 * kColumnCount]{};
+  for (size_t i = 0; i < 3; ++i) {
+    for (uint32_t c = 0; c < kColumnCount; ++c)
+      prevR[i * kColumnCount + c] = (i == 0 ? 10u : 5u);
+  }
+  uint32_t cellsR[3 * kColumnCount]{};
+  uint32_t coltR[kColumnCount]{};
+  CHECK(UpdateColumnTicks(prev, reordered, kAllSnapshotColumns, 11,
+                          std::span<const uint32_t>(prevR, 21),
+                          std::span<uint32_t>(cellsR, 21), coltR) == 8);
+  // Moved-but-changed: C hp 300 -> 310 stamps at the new index 0.
+  CHECK(IsChanged(ColumnId::Healths, 0, 10,
+                  std::span<const uint32_t>(cellsR, 21), 3));
+  // Moved-but-equal: C mana carries tick 5, no false Changed since 9.
+  CHECK(!IsChanged(ColumnId::Manas, 0, 9,
+                   std::span<const uint32_t>(cellsR, 21), 3));
+  // Moved-but-equal: A carries its tick-10 change to index 1 — still
+  // visible since 9, quiet since 10 (a stale slot would miss it or
+  // re-report it).
+  CHECK(IsChanged(ColumnId::Healths, 1, 9,
+                  std::span<const uint32_t>(cellsR, 21), 3));
+  CHECK(!IsChanged(ColumnId::Healths, 1, 10,
+                   std::span<const uint32_t>(cellsR, 21), 3));
+  // Added: D stamps every lane at tick 11.
+  CHECK(IsChanged(ColumnId::Healths, 2, 10,
+                  std::span<const uint32_t>(cellsR, 21), 3));
+  CHECK(ChangedRows(ColumnId::Healths, 10,
+                    std::span<const uint32_t>(cellsR, 21), 3,
+                    std::span<uint32_t>(rows, 3)) == 2 &&
+        rows[0] == 0 && rows[1] == 2);
+  CHECK(coltR[2] == 11);
+  CHECK(coltR[4] == 11);
 
   // 5e. Typed cell reads: the mandatory check point for value types.
   CHECK((ColumnCell<&Unit::Hp, float>(cur, 1) == 150.0f));
