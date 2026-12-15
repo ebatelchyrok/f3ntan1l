@@ -85,10 +85,36 @@ public:
     return Option<Handle<Tag>>{Handle<Tag>{i, gen_[i]}};
   }
 
+  // What: build a T in a free slot and hand out a generational handle.
+  // Low-level: placement new into the free-list head slot.
+  // Cost: O(1); null Option when full or T is not nothrow-constructible.
+  // Thread: owning thread only.
+  template <typename... Args>
+  Option<Handle<Tag>> Emplace(Args &&...args) noexcept(
+      std::is_nothrow_constructible_v<T, Args &&...>) {
+    static_assert(std::is_nothrow_constructible_v<T, Args &&...>,
+                  "fn::SlotMap::Emplace requires a nothrow-constructible T");
+    if (Full())
+      return Option<Handle<Tag>>{};
+    const uint32_t i = free_[--nfree_];
+    ::new (static_cast<void *>(At(i))) T(std::forward<Args>(args)...);
+    live_[i] = true;
+    ++count_;
+    return Option<Handle<Tag>>{Handle<Tag>{i, gen_[i]}};
+  }
+
   bool Erase(Handle<Tag> h) noexcept(std::is_nothrow_destructible_v<T>) {
     if (Stale(h))
       return false;
     At(h.index)->~T();
+#ifndef NDEBUG
+    // F-23: freed-slot trap (0xDD, same pattern as fn::mem::kFreedPattern).
+    {
+      uint8_t *slot = reinterpret_cast<uint8_t *>(At(h.index));
+      for (size_t i = 0; i < sizeof(T); ++i)
+        slot[i] = 0xDD;
+    }
+#endif
     live_[h.index] = false;
     if (++gen_[h.index] == 0)
       ++gen_[h.index];
@@ -110,11 +136,45 @@ public:
 
   bool Contains(Handle<Tag> h) const noexcept { return !Stale(h); }
 
+  // What: weak view of a slot (never frees, only observes).
+  // Low-level: wraps one generational handle; a distinct type so a strong
+  // handle never silently passes where only observation is meant.
+  // Cost: one handle copy.
+  // Thread: owning thread only.
+  struct WeakRef {
+    Handle<Tag> h{};
+    constexpr WeakRef() noexcept = default;
+    // Implicit on purpose: observing a live handle needs no ceremony.
+    constexpr WeakRef(Handle<Tag> v) noexcept : h(v) {}
+  };
+  // What: resolve a weak handle to a live object, empty when stale.
+  // Low-level: index + generation compare on the wrapped handle, no lookup.
+  // Cost: O(1), branch-predictable on live handles.
+  // Thread: owning thread only.
+  Option<T *> Get(WeakRef w) noexcept { return Get(w.h); }
+  // What: resolve a weak handle without mutable access, empty when stale.
+  // Low-level: index + generation compare on the wrapped handle, no lookup.
+  // Cost: O(1), branch-predictable on live handles.
+  // Thread: owning thread only.
+  Option<const T *> Get(WeakRef w) const noexcept { return Get(w.h); }
+  // What: true when the weak handle still names its live object.
+  // Low-level: index + generation compare on the wrapped handle, no lookup.
+  // Cost: O(1).
+  // Thread: owning thread only.
+  bool Contains(WeakRef w) const noexcept { return Contains(w.h); }
+
   void Clear() noexcept(std::is_nothrow_destructible_v<T>) {
     for (size_t i = 0; i < N; ++i) {
       if (!live_[i])
         continue;
       At(i)->~T();
+#ifndef NDEBUG
+      {
+        uint8_t *slot = reinterpret_cast<uint8_t *>(At(i));
+        for (size_t k = 0; k < sizeof(T); ++k)
+          slot[k] = 0xDD;
+      }
+#endif
       live_[i] = false;
       if (++gen_[static_cast<uint32_t>(i)] == 0)
         ++gen_[static_cast<uint32_t>(i)];

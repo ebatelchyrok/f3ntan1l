@@ -29,6 +29,22 @@ namespace dota::detail {
 // Merge SAM-124 + SAM-127: обе группы append-only (539 + 8 = 547) → 0x0019.
 // SAM-136 + SAM-U + dev: union (549 + 12 Data_* + 11 unsafe = 572) -> 0x001D.
 // Порядок: Data_* (SAM-136), затем unsafe (SAM-U), оба append-only.
+// SAM-174 (B2-8): +7 вербов памяти плагина (Mem_AllocTagged/LeakCount/LeakAt/
+// ClassStats/AllocGuarded/FreeGuarded + Entity_CacheStats), 572 + 7 = 579.
+// Раунд 1: вербы переехали под баннер [Group:Memory] (Memory 29.0 -> 29.1,
+// Unsafe назад 29.0) + 3 новых (Mem_ModuleClassStats/Arena_AllocTagged/
+// Entity_CacheStatsArm), 579 + 3 = 582.
+// AGENTS.md §4 требует инкремента kCurrentApiVersion при расширении таблицы,
+// а режим SAM-160 держит слово таблицы маркером мажора 29: закрыто явно —
+// мажор заморожен (AbiMajor им же и проверяется), растёт младшее слово
+// (ревизия 0x0000 -> 0x0001); эволюция групп по-прежнему едет их минорами.
+// SAM-174 раунд 2: хвост [Group:Memory] (переезд вербов в конец таблицы,
+// порядок — часть ABI) → ревизия 0x0002.
+// SAM-164 (plan_v3 K-05): import-time cap gate + verb descriptors + dev
+// thread-level checks (no signature change) -> 0x001E.
+// Merge SAM-164 + SAM-174: мажор dev 0x001E + 10 хвостовых вербов
+// [Group:Memory] (572 + 10 = 582) -> 0x001E'0001; мажор 30 совпадает с
+// kAbiReleaseMajor, эволюция групп — их минорами (Memory 30.1).
 // SAM-158: +Jobs_PoolStats (счётчики исполнителя в профиль) в конец таблицы
 // (572 + 1 = 573) -> 0x001D0001. Индексы существующих вербов не сдвинуты.
 // Merge с dev (SAM-160, per-group ABI): верб переехал под баннер [Group:Jobs]
@@ -47,9 +63,16 @@ namespace dota::detail {
 // Merge SAM-158 + SAM-164: релиз-мажор 30 из dev, верб-приложение SAM-158
 // едет минором Jobs (30,1,0); слово версии — 0x001E0001 (мажор 30 +
 // ревизия таблицы за один добавленный верб).
+// Merge SAM-174 + SAM-158 (оба на 0x001E0001): 582 верба HEAD + Jobs_PoolStats
+// appendix из dev = 583, обе добавки append-only (индексы базы стабильны) ->
+// 0x001E'0002; группы Memory 30.1 + Jobs 30.1.
+// SAM-174 round-1 (review): +Mem_AllocGuardedAt как Appendix [Group:Memory]
+// (физически последний, индексы базы стабильны) -> 0x001E'0003;
+// группа Memory 30.1 -> 30.2.
 // SAM-163: +3 верба наследования (Current/Boost/UnboostTask) в конец таблицы,
 // minor Jobs 1 → 2; слово версии — 0x001E0004 (мажор 30 + ревизия таблицы).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0004u;
+// Merge SAM-163 + SAM-174 (оба поверх релиза 30): dev 0x001E0003 (584) + 3 верба наследования SAM-163 в самый конец (584-586) -> 0x001E0005; группы Jobs 30.2 + Memory 30.2.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0005u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -79,7 +102,15 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // static_assert сравнивает с литералом и ловит дрейф таблицы. При изменении
 // таблицы обновить ОБА литерала, kPinnedApiPin и версию (AGENTS.md п.4);
 // `just verify` печатает пересчитанный pin.
-// SAM-136 round-2 → 0x85EAC6E4 при 561; merge с dev (SAM-U unsafe +11) → 0xEE02C372 при 572.
+// SAM-136 round-2 → 0x85EAC6E4 при 561; merge с dev (SAM-U unsafe +11) → 0xEE02C372 при 572;
+// SAM-174 (B2-8, +7 вербов памяти в конце таблицы) → 0x1D51B5FB при 579.
+// SAM-174 раунд 1: вербы под [Group:Memory], +Mem_ModuleClassStats/
+// Arena_AllocTagged/Entity_CacheStatsArm → 0x19222298 при 582.
+// SAM-174 раунд 2: те же 10 вербов памяти переехали в хвостовой
+// [Group:Memory] tail (append-only, индексы базы стабильны) → 0xD2E39A08
+// при 582 (порядок записей — часть ABI, смена порядка меняет пин).
+// Merge SAM-164: DOTA_VERB-аннотации и мажор 30 пин не меняют (метаданные —
+// вне троек (ret, name, args)) → 0xD2E39A08 при 582.
 // История пинов: 0x2DC326E8 при 536 (SAM-119 Trace_ZoneBegin/End) +
 // 0x5E3A71A1 при 536 (SAM-129 Reload_StashState/TakeState) → 0x18D941EA
 // при 538 (merge SAM-119 + SAM-129; порядок в конце таблицы: сначала Trace,
@@ -94,12 +125,20 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // Merge с dev (SAM-160): верб под баннером [Group:Jobs] (порядок сменился) → 0x73D7F017 при 573.
 // SAM-158 round-2 (ревью): верб физически снова последний через
 // Appendix [Group:Jobs] (тот же порядок, что до merge) → 0x81D59FAB при 573.
-inline constexpr uint32_t kPinnedApiPin = 0xD612C9F6;
-inline constexpr uint32_t kPinnedApiCount = 576u;
-static_assert(kApiPin == 0xD612C9F6,
+// Merge SAM-174 + SAM-158: 10 вербов [Group:Memory] tail + Jobs_PoolStats
+// appendix (порядок: Memory tail, затем Jobs последним) → 0x35E3D189 при 583.
+// SAM-174 round-1 (review): +Mem_AllocGuardedAt как Appendix [Group:Memory]
+// (физически последний) → 0xD2E4181E при 584.
+// SAM-174 review раунд 1 (append-only): 10 вербов Memory tail переехали за
+// Jobs_PoolStats единым Appendix [Group:Memory] (Jobs_PoolStats снова 572,
+// как на базе; порядок записей — часть ABI) → 0xCF39A55A при 584.
+// Merge SAM-163 + SAM-174: Jobs_PoolStats(572) + 11 Memory (573-583) + Jobs_Current/Jobs_Boost/Jobs_Unboost (584-586) -> 0x7D542465 при 587.
+inline constexpr uint32_t kPinnedApiPin = 0x7D542465u;
+inline constexpr uint32_t kPinnedApiCount = 587u;
+static_assert(kApiPin == 0x7D542465u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 576u,
+static_assert(kApiCount == 587u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 
