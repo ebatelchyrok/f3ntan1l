@@ -1755,3 +1755,13 @@ gameir-changes old new:
     $build = (Get-Content 'source2-dump/EXPECTED_REVISION' -Raw).Trim()
     & $py tools/ir_diff/ir_diff.py '{{old}}' '{{new}}' --changes-out "docs/api/CHANGES-$build.md" --renames-out "docs/api/renames-$build.json" --build $build
     exit $LASTEXITCODE
+
+# SAM-160 (plan_v3 V-02): группы ABI <-> баннеры таблицы + bump minor.
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+check-abi-groups:
+    $ErrorActionPreference = 'Stop'
+    python tools/check_abi_groups.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check_abi_groups.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0

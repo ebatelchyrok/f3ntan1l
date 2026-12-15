@@ -5,7 +5,9 @@
 #include "dota/player_resource_abi.hpp"
 #include "dota/unsafe_abi.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace dota {
 // SAM-136: opaque declarations for the host-canonical data-table row types.
@@ -36,14 +38,14 @@ enum class GlobalKind : std::uint8_t;
 // plugins (.dll / .obj COFF).
 
 #define DOTA_SDK_API_TABLE(X)                                                  \
-  /* Memory (COFF isolated heap + safe copy) */                                \
+  /* [Group:Memory] Memory (COFF isolated heap + safe copy) */                                \
   X(void *, Mem_Alloc, (size_t size, size_t align))                            \
   X(void, Mem_Free, (void *ptr))                                               \
   X(void *, Mem_Cpy,                                                           \
     (void *dst, size_t dst_sz, const void *src, size_t count))                 \
   X(void *, Mem_Set, (void *dst, int val, size_t count))                       \
                                                                                \
-  /* Engine & GameRules */                                                     \
+  /* [Group:Engine] Engine & GameRules */                                                     \
   X(bool, Engine_IsInGame, ())                                                 \
   X(void, Engine_ExecuteCommand, (std::string_view cmd))                       \
   X(float, GameRules_GetGameTime, ())                                          \
@@ -52,7 +54,7 @@ enum class GlobalKind : std::uint8_t;
   X(uint32_t, GameRules_GetTick, ())                                           \
   X(dota::Handle, GameRules_GetSingleton, (dota::Hash32 singleton_name_hash))  \
                                                                                \
-  /* Schema & Reflection */                                                    \
+  /* [Group:Schema] Schema & Reflection */                                                    \
   X(int32_t, Schema_ResolveOffset,                                             \
     (const char *module_name, const char *class_name, const char *field_name)) \
   X(bool, Schema_ReadField,                                                    \
@@ -79,14 +81,14 @@ enum class GlobalKind : std::uint8_t;
     (dota::Hash32 mod_hash, dota::Hash32 class_hash,                           \
      std::span<dota::Handle> out_handles))                                     \
                                                                                \
-  /* VData & AbilitySpecial */                                                 \
+  /* [Group:VData] VData & AbilitySpecial */                                                 \
   X(const dota::AbilityVData *, Data_FindAbilityVData,                         \
     (std::string_view ability_name))                                           \
   X(float, Data_EvalAbilitySpecial,                                            \
     (dota::Handle ability, dota::Hash32 key_hash, int32_t level_override))     \
   X(dota::Hash32, Data_GetRuntimeNameHash, (dota::Handle obj))                 \
                                                                                \
-  /* Entity / NPC / Hero */                                                    \
+  /* [Group:Units] Entity / NPC / Hero */                                                    \
   X(dota::Handle, Heroes_GetLocal, ())                                         \
   X(dota::Handle, Heroes_GetTempestDouble, ())                                 \
   X(std::span<const dota::Handle>, Heroes_GetAll, ())                          \
@@ -150,7 +152,7 @@ enum class GlobalKind : std::uint8_t;
   X(int32_t, Hero_GetRecentDamage, (dota::Handle hero))                        \
   X(int32_t, Hero_GetFacetID, (dota::Handle hero))                             \
                                                                                \
-  /* Ability / Item / Modifier / Orders */                                     \
+  /* [Group:Actions] Ability / Item / Modifier / Orders */                                     \
   X(const dota::ActionInfo *, Ability_GetSnapshot, (dota::Handle ab))          \
   X(std::string_view, Ability_GetName, (dota::Handle ab))                      \
   X(int32_t, Ability_GetLevel, (dota::Handle ab))                              \
@@ -189,7 +191,7 @@ enum class GlobalKind : std::uint8_t;
     (const dota::OrderEvent &order, int32_t priority, uint32_t ttl_ms))        \
   X(void, Order_SetHumanizerMode, (dota::HumanizerMode mode))                  \
                                                                                \
-  /* Spatial, SimWorld, GridNav, Jobs */                                       \
+  /* [Group:Spatial] Spatial, SimWorld, GridNav, Jobs */                                       \
   X(dota::SpatialAoEResult, Spatial_BestCircleAoE,                             \
     (dota::Vec3 origin, float cast_range, float radius,                        \
      std::span<const dota::Handle> candidates))                                \
@@ -215,7 +217,7 @@ enum class GlobalKind : std::uint8_t;
   X(void, Jobs_ParallelFor,                                                    \
     (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx))          \
                                                                                \
-  /* Render, Particles, Menu, Hooks, Services */                               \
+  /* [Group:Stage] Render, Particles, Menu, Hooks, Services */                               \
   X(int32_t, Render_LoadFont,                                                  \
     (std::string_view name, uint32_t flags, int32_t weight))                   \
   X(dota::ScreenPoint, Render_WorldToScreen, (dota::Vec3 pos))                 \
@@ -273,7 +275,7 @@ enum class GlobalKind : std::uint8_t;
   X(const void *, Service_Query, (dota::Hash64 service_id))                    \
   X(void, Log_Write, (uint8_t level, std::string_view msg))                    \
                                                                                \
-  /* Omni-SDK Pillar 1 & Extended Unit Stats (dota::traits) */                 \
+  /* [Group:Traits] Omni-SDK Pillar 1 & Extended Unit Stats (dota::traits) */                 \
   X(int32_t, Hero_GetPlayerID, (dota::Handle hero))                            \
   X(float, NPC_GetPhysicalArmor, (dota::Handle npc))                           \
   X(float, NPC_GetMagicalResistance, (dota::Handle npc))                       \
@@ -291,7 +293,7 @@ enum class GlobalKind : std::uint8_t;
   X(float, Traits_CalcEffectiveDuration,                                       \
     (dota::Handle ability, dota::Handle target))                               \
                                                                                \
-  /* Omni-SDK Pillar 2: Monitors & Spatial Escape (dota::monitors) */          \
+  /* [Group:Monitors] Omni-SDK Pillar 2: Monitors & Spatial Escape (dota::monitors) */          \
   X(bool, Monitors_GetRoshanStatus, (dota::RoshanStatusAbi * out_status))      \
   X(size_t, Monitors_GetActiveTeleports,                                       \
     (dota::TeleportInfoAbi * out_buf, size_t max_count))                       \
@@ -300,7 +302,7 @@ enum class GlobalKind : std::uint8_t;
   X(dota::Vec3, Spatial_FindSafestPointInDisc,                                 \
     (dota::Vec3 center, float radius))                                         \
                                                                                \
-  /* Omni-SDK Pillar 3: Bidirectional Net, GC, UserCmd & Orders (dota::net) */ \
+  /* [Group:Net] Omni-SDK Pillar 3: Bidirectional Net, GC, UserCmd & Orders (dota::net) */ \
   X(void, Net_SendPacket,                                                      \
     (uint32_t msg_id, const void *payload, size_t size, bool reliable))        \
   X(void, Net_SpoofRecvPacket,                                                 \
@@ -316,7 +318,7 @@ enum class GlobalKind : std::uint8_t;
     (const dota::StructuredOrderAbi &ord, int32_t priority))                   \
   X(dota::CUserCmd *, Net_GetCurrentUserCmd, ())                               \
                                                                                \
-  /* Omni-SDK Pillar 4: Scene, Shaders, BakedSurface, WorldPolygon, GUI        \
+  /* [Group:Scene] Omni-SDK Pillar 4: Scene, Shaders, BakedSurface, WorldPolygon, GUI        \
    * (dota::scene / gfx / gui) */                                              \
   X(void, Scene_SetWorldLighting,                                              \
     (dota::Color ambient, dota::Color shadow, float specular_power))           \
@@ -354,7 +356,7 @@ enum class GlobalKind : std::uint8_t;
   X(dota::Vec3, Gui_MinimapToWorld, (dota::Vec2 screen_pt))                    \
   X(dota::Vec2, Gui_WorldToMinimap, (dota::Vec3 world_pt))                     \
                                                                                \
-  /* Omni-SDK Pillar 5: Dynamic NavMesh & Subtick Attachment Emulation         \
+  /* [Group:NavAnim] Omni-SDK Pillar 5: Dynamic NavMesh & Subtick Attachment Emulation         \
    * (dota::nav / dota::anim) */                                               \
   X(uint64_t, Nav_AddCircleBlocker,                                            \
     (dota::Vec3 center, float radius, float duration_sec))                     \
@@ -370,7 +372,7 @@ enum class GlobalKind : std::uint8_t;
     (dota::Handle unit, std::string_view attach_name,                          \
      dota::Enum::GameActivity activity, float cycle_0_to_1, int32_t variant))  \
                                                                                \
-  /* Omni-SDK Pillar 6 & 7: CustomNetTables, Profiler, DevTools Inspector */   \
+  /* [Group:DevTools] Omni-SDK Pillar 6 & 7: CustomNetTables, Profiler, DevTools Inspector */   \
   X(std::string_view, Schema_ReadNetTableString,                               \
     (std::string_view table_name, std::string_view key_name))                  \
   X(float, Schema_ReadNetTableFloat,                                           \
@@ -383,7 +385,7 @@ enum class GlobalKind : std::uint8_t;
   X(bool, DevTools_IsInspectorOpen, ())                                        \
   X(void, DevTools_SetInspectorOpen, (bool open))                              \
                                                                                \
-  /* Industrial C++20/23 Architecture: Clocks, FrameArena, SoA, order intents, \
+  /* [Group:Arch] Industrial C++20/23 Architecture: Clocks, FrameArena, SoA, order intents, \
    * SemVer, FlightRecorder */                                                 \
   X(float, Clock_GetEngineTime, ())                                            \
   X(float, Clock_GetRealTime, ())                                              \
@@ -408,7 +410,7 @@ enum class GlobalKind : std::uint8_t;
     (dota::FlightRecordEntry * out_buf, size_t max_count))                     \
   X(bool, Recorder_DumpToFile, (std::string_view file_path))                   \
                                                                                \
-  /* Controlled Micro-CRT & Quota Heap (sdk/foundation.hpp & fn/nx core STL)   \
+  /* [Group:MicroCrt] Controlled Micro-CRT & Quota Heap (sdk/foundation.hpp & fn/nx core STL)   \
    */                                                                          \
   X(void *, Crt_QuotaAlloc, (size_t size, size_t align))                       \
   X(void, Crt_QuotaFree, (void *ptr, size_t size, size_t align))               \
@@ -424,7 +426,7 @@ enum class GlobalKind : std::uint8_t;
   X(float, Crt_Atan2, (float y, float x))                                      \
   X(void, Crt_Panic, (const char *reason, const char *file, int32_t line))     \
                                                                                \
-  /* Domain-Typed Hash32 Lookup (0 strings in COFF modules) */                 \
+  /* [Group:HashLookup] Domain-Typed Hash32 Lookup (0 strings in COFF modules) */                 \
   X(dota::Handle, NPC_GetItemById,                                             \
     (dota::Handle npc, dota::Hash32 item_id_hash, bool only_active_slots))     \
   X(dota::Handle, NPC_GetAbilityById,                                          \
@@ -433,7 +435,7 @@ enum class GlobalKind : std::uint8_t;
   X(dota::Handle, NPC_GetModifierById,                                         \
     (dota::Handle npc, dota::Hash32 buff_id_hash))                             \
                                                                                \
-  /* Extended GameRules & Map State */                                         \
+  /* [Group:RulesExt] Extended GameRules & Map State */                                         \
   X(dota::Enum::GameState, GameRules_GetState, ())                             \
   X(dota::Enum::GameMode, GameRules_GetGameMode, ())                           \
   X(bool, GameRules_IsDaytime, ())                                             \
@@ -443,7 +445,7 @@ enum class GlobalKind : std::uint8_t;
   X(float, GameRules_GetScanCooldown, (dota::Enum::TeamNum team))              \
   X(int32_t, GameRules_GetScanCharges, (dota::Enum::TeamNum team))             \
                                                                                \
-  /* World Queries */                                                          \
+  /* [Group:World] World Queries */                                                          \
   X(size_t, World_GetCreeps, (dota::Handle * out_buf, size_t max_count))       \
   X(size_t, World_GetTowers, (dota::Handle * out_buf, size_t max_count))       \
   X(size_t, World_GetBuildings, (dota::Handle * out_buf, size_t max_count))    \
@@ -461,7 +463,7 @@ enum class GlobalKind : std::uint8_t;
   X(size_t, World_GetClassCensus,                                              \
     (dota::ClassCensusEntryAbi * out_buf, size_t max_count))                   \
                                                                                \
-  /* Player Economy, Shop & Courier */                                         \
+  /* [Group:Economy] Player Economy, Shop & Courier */                                         \
   X(int32_t, Player_GetLocalID, ())                                            \
   X(size_t, Player_GetAllEconomies,                                            \
     (dota::PlayerEconomyAbi * out_buf, size_t max_count))                      \
@@ -487,7 +489,7 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Courier_IsFlying, (dota::Handle courier))                            \
   X(float, Courier_GetRespawnTime, (dota::Handle courier))                     \
                                                                                \
-  /* Projectiles, Attacks & Health Prediction */                               \
+  /* [Group:Projectiles] Projectiles, Attacks & Health Prediction */                               \
   X(size_t, Projectiles_GetTracking,                                           \
     (dota::TrackingProjectileAbi * out_buf, size_t max_count))                 \
   X(size_t, Projectiles_GetLinear,                                             \
@@ -497,7 +499,7 @@ enum class GlobalKind : std::uint8_t;
   X(float, HealthPred_IncomingDamage, (dota::Handle target, float ahead_sec))  \
   X(float, HealthPred_PredictHP, (dota::Handle target, float ahead_sec))       \
                                                                                \
-  /* Input, Camera, ConVar, Panorama, Trace & Net */                           \
+  /* [Group:Input] Input, Camera, ConVar, Panorama, Trace & Net */                           \
   X(dota::Vec2, Input_GetCursorScreenPos, ())                                  \
   X(dota::Vec3, Input_GetCursorWorldPos, ())                                   \
   X(dota::Handle, Input_GetEntityUnderCursor, ())                              \
@@ -518,7 +520,7 @@ enum class GlobalKind : std::uint8_t;
   X(void, Net_UninterceptPacket, (uint64_t intercept_id))                      \
   X(bool, Net_GetChannelStats, (dota::NetChannelStatsAbi * out_stats))         \
                                                                                \
-  /* Arena Watermarks, Async/Main-Tick Jobs, Extended Menu/Config, Render      \
+  /* [Group:Runtime] Arena Watermarks, Async/Main-Tick Jobs, Extended Menu/Config, Render      \
    * Primitives, Awareness & HotState */                                       \
   X(size_t, Arena_SaveWatermark, ())                                           \
   X(void, Arena_RestoreWatermark, (size_t watermark))                          \
@@ -575,7 +577,7 @@ enum class GlobalKind : std::uint8_t;
      bool *out_existed))                                                       \
   X(void, HotState_Remove, (dota::Hash64 key_hash))                            \
                                                                                \
-  /* Phase 3: Stateful Trackers, Order Arbitration, Camp/Lane Intelligence,    \
+  /* [Group:Umbrella] Phase 3: Stateful Trackers, Order Arbitration, Camp/Lane Intelligence,    \
    * Umbrella 100% Parity */                                                   \
   X(size_t, Trackers_GetParticles,                                             \
     (dota::TrackedParticleAbi * out_buf, size_t max_count))                    \
@@ -824,7 +826,7 @@ enum class GlobalKind : std::uint8_t;
   X(void, Ui_TableSetupColumn,                                                 \
     (std::string_view label, uint32_t flags, float width))                     \
                                                                                \
-  /* Hash-gated schema / interface / global / resource gates.                  \
+  /* [Group:Gates] Hash-gated schema / interface / global / resource gates.                  \
      Every address, vtable slot and module fact lives in the host; the SDK     \
      only names hashes. Interface_CallByHash dispatches through a host-only    \
      slot map; unresolved method/interface hashes return false. */             \
@@ -844,7 +846,7 @@ enum class GlobalKind : std::uint8_t;
     (dota::Hash32 path_hash, dota::Enum::ParticleAttachment attach,            \
      dota::Handle ent))                                                       \
                                                                               \
-  /* Jobs ABI v2 (SAM-57, §6.1/§6.7-М4; R6 добавляет LastRejectReason):      \
+  /* [Group:Jobs] Jobs ABI v2 (SAM-57, §6.1/§6.7-М4; R6 добавляет LastRejectReason):      \
    * 5 существующих + 8 новых групп (13 логических вербов, 16 указателей;     \
    * пары через слэш — одна группа) + Jobs_ParallelForEx (14/17; round-1:    \
    * min_batch-подсказка п.5 поверх того же быстрого пути; старый             \
@@ -854,7 +856,7 @@ enum class GlobalKind : std::uint8_t;
    * — одна точка входа плагина, пофункционная фильтрация kCapJobs уже есть, \
    * версия одна (kCurrentApiVersion). Только append: порядок и состав выше   \
    * не менять, новые вербы — в конец Jobs-группы. */                         \
-  /* SAM-119: Trace_ZoneBegin/End — в конце Jobs-группы (append-only). */      \
+  /* [Group:Jobs] SAM-119: Trace_ZoneBegin/End — в конце Jobs-группы (append-only). */      \
   X(void, Jobs_PoolInfo, (dota::JobsPoolInfo * out))                          \
   X(uint64_t, Jobs_Spawn, (const dota::JobsTaskDesc *desc))                   \
   X(void, Jobs_Join2, (uint64_t a, uint64_t b))                                \
@@ -875,12 +877,12 @@ enum class GlobalKind : std::uint8_t;
     (const char *name, const char *file, uint32_t line))                       \
   X(void, Trace_ZoneEnd, ())                                                   \
                                                                                \
-  /* SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
+  /* [Group:Reload] SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
    * unload; the new version restores fields whose name and type match. */    \
   X(void, Reload_StashState, (const void *data, size_t size))                  \
   X(size_t, Reload_TakeState, (void *out, size_t cap))                        \
                                                                               \
-  /* SAM-127 in-game inspectors: entity schema fields + plugin Config/state  \
+  /* [Group:Inspector] SAM-127 in-game inspectors: entity schema fields + plugin Config/state  \
    * fields. Entity reads reuse the existing SEH-guarded Schema_* paths;    \
    * plugin writes land only on the game thread (the overlay queues edits   \
    * and flushes them between ticks, the verb itself re-checks). */          \
@@ -905,14 +907,14 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Inspector_GetPluginAt,                                               \
     (size_t index, dota::InspectorPluginInfo *out))                            \
                                                                               \
-  /* SAM-124: fused SoA-фильтр снапшота (SIMD-ядра хоста, выбор AVX2/SSE2 по  \
+  /* [Group:Snapshot] SAM-124: fused SoA-фильтр снапшота (SIMD-ядра хоста, выбор AVX2/SSE2 по  \
    * cpuid при старте; SDK без верба идёт SSE2-путём с тем же результатом). \
    * Только append. */                                                         \
   X(size_t, Snapshot_FilterUnits,                                              \
     (const dota::SoAEntityView *view, const dota::FilterSpec *spec,            \
      uint32_t *out_rows, size_t cap))                                         \
                                                                                \
-  /* SAM-136: host-canonical data tables. The generated globals,              \
+  /* [Group:Data] SAM-136: host-canonical data tables. The generated globals,              \
    * game_database and ability_specials tables live in the host image          \
    * (dedicated host TUs); plugins read rows through verbs so thin TUs do     \
    * not have to parse the tables. Ability specials already ride the          \
@@ -925,14 +927,14 @@ enum class GlobalKind : std::uint8_t;
   X(const dota::globals::GlobalSpec *, Data_FindGlobalSpec,                    \
     (uint32_t name_hash))                                                      \
                                                                                \
-  /* SAM-136 round-1: thin reference plugin reads (no tables in the TU).      \
+  /* [Group:Data] SAM-136 round-1: thin reference plugin reads (no tables in the TU).      \
    * Linken-popper list rides host .rdata as a span (ItemId is ID vocabulary, \
    * complete via domain_ids); the static cast range is a scalar verb so the  \
    * plugin never dereferences ItemSpec. Append-only. */                       \
   X(std::span<const dota::ItemId>, Data_LinkensPoppers, ())                     \
   X(float, Data_ItemCastRange, (dota::ItemId item))                             \
                                                                                \
-  /* SAM-136 round-2: generic runtime lookups so thin TUs never parse the      \
+  /* [Group:Data] SAM-136 round-2: generic runtime lookups so thin TUs never parse the      \
    * game_database/globals tables. Spans point at host .rdata (stable for the  \
    * process lifetime, like Data_LinkensPoppers). Append-only. */               \
   X(const dota::db::ThreatSpec *, Data_FindThreatSpec,                          \
@@ -947,7 +949,7 @@ enum class GlobalKind : std::uint8_t;
     (dota::HeroId hero, uint32_t name_hash))                                    \
   X(size_t, Data_GlobalCount, ())                                               \
                                                                                 \
-  /* SAM-U (dota::unsafe, capability kCapRaw): сырой доступ эксперта.          \
+  /* [Group:Unsafe] SAM-U (dota::unsafe, capability kCapRaw): сырой доступ эксперта.          \
    * Каждый верб принимает `reason` (текст unsafe::Reason<"...">): хост пишет  \
    * его в реестр причин (Unsafe_LedgerAt) и в лог; ошибка возвращается как    \
    * UnsafeFault, а не как падение. Вызов функции/виртуального метода идёт     \
@@ -981,14 +983,19 @@ enum class GlobalKind : std::uint8_t;
   X(size_t, Unsafe_LedgerCount, ())                                            \
   X(bool, Unsafe_LedgerAt, (size_t index, dota::UnsafeLedgerEntry *out))
 
-// SAM-160 (plan_v3 V-02, Q-05): per-group ABI versions. One row per banner
-// section of DOTA_SDK_API_TABLE above, in table order; a verb belongs to the
-// group of the banner it is declared under. Patch = fix without signature or
-// meaning change. Minor = only additions (new verbs, new optional fields);
-// an old plugin keeps loading. Major = change or removal; every group shares
-// the single release major (host loads exactly one ABI major). Adding a verb
-// therefore means: append under its banner + bump that group's minor here +
-// refresh the pin in abi_autogen.hpp (its static_assert forces the bump).
+// SAM-160 (plan_v3 V-02, Q-05): per-group ABI versions. One row per
+// Group-tagged banner section of DOTA_SDK_API_TABLE above, in table
+// order (tag form shown on the banners themselves: Group:Memory and so
+// on); a group may own several consecutive sections (Jobs owns the Jobs +
+// Trace banners, Data owns three SAM-136 banners); a verb belongs to the
+// group of the section it is declared under. Patch = fix without signature or
+// meaning change and never gates loading. Minor = only additions (new verbs,
+// new optional fields); an old plugin keeps loading. Major = change or
+// removal; every group shares the single release major (host loads exactly
+// one ABI major). Adding a verb therefore means: append under its tagged
+// banner + bump that group's minor here + refresh the pin in abi_autogen.hpp
+// (its static_assert forces the pin refresh; tools/check_abi_groups.py
+// forces the group minor bump against the base revision).
 #define DOTA_ABI_GROUPS(G)                                                     \
   G(Memory, 29, 0, 0)                                                          \
   G(Engine, 29, 0, 0)                                                          \
@@ -1049,21 +1056,44 @@ enum class LoadDecision : std::uint8_t { kLoad, kRejectMajor, kRejectTooNew };
 
 // Group-level load policy: same major and plugin not newer than host loads;
 // a foreign major is rejected (message points at `f3n migrate`, see
-// docs/migrate.md); a plugin wanting newer minor/patch needs a newer host.
+// docs/migrate.md); a plugin wanting a newer minor needs a newer host.
+// Patch never gates: patch = no signature or meaning change by definition.
 inline constexpr LoadDecision Decide(GroupVersion host,
                                      GroupVersion want) noexcept {
   if (want.major != host.major)
     return LoadDecision::kRejectMajor;
   if (want.minor > host.minor)
     return LoadDecision::kRejectTooNew;
-  if (want.minor == host.minor && want.patch > host.patch)
-    return LoadDecision::kRejectTooNew;
   return LoadDecision::kLoad;
 }
 
-// Adding verbs to a group: minor grows, patch resets.
-inline constexpr GroupVersion WithAddedVerbs(GroupVersion g) noexcept {
-  return GroupVersion{g.major, static_cast<std::uint16_t>(g.minor + 1), 0};
+inline constexpr bool AbiIsSpace(char c) noexcept {
+  return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+inline constexpr std::string_view AbiTrim(std::string_view s) noexcept {
+  while (!s.empty() && AbiIsSpace(s.front()))
+    s.remove_prefix(1);
+  while (!s.empty() && AbiIsSpace(s.back()))
+    s.remove_suffix(1);
+  return s;
+}
+
+inline constexpr unsigned AbiParseUint(std::string_view s, bool &ok) noexcept {
+  unsigned v = 0;
+  ok = !s.empty();
+  for (char c : s) {
+    if (c < '0' || c > '9') {
+      ok = false;
+      return 0;
+    }
+    v = v * 10 + static_cast<unsigned>(c - '0');
+    if (v > 65535) {
+      ok = false;
+      return 0;
+    }
+  }
+  return v;
 }
 
 struct GroupInfo {
@@ -1082,11 +1112,139 @@ inline constexpr GroupInfo kAbiGroups[] = {DOTA_ABI_GROUPS(DOTA_ABI_GROUP_ROW)};
 DOTA_ABI_GROUPS(DOTA_ABI_GROUP_MAJOR_CHECK)
 #undef DOTA_ABI_GROUP_MAJOR_CHECK
 
+struct GroupIndex {
+  const GroupInfo *groups = nullptr;
+  std::size_t count = 0;
+};
+
+inline constexpr GroupIndex kAbiGroupIndex() noexcept {
+  return GroupIndex{kAbiGroups,
+                    sizeof(kAbiGroups) / sizeof(kAbiGroups[0])};
+}
+
+struct RequiresVerdict {
+  LoadDecision decision = LoadDecision::kLoad;
+  // Present but unparsable manifest: the loader rejects (fail closed) with
+  // a manifest-format message instead of a version message.
+  bool malformed = false;
+  std::string_view group{}; // failing entry's group (empty when kLoad)
+  GroupVersion want{};      // parsed want at failure
+  GroupVersion host{};      // host group version at failure (zero = unknown)
+};
+
+inline constexpr int FindGroupIndex(GroupIndex gi,
+                                    std::string_view name) noexcept {
+  for (std::size_t i = 0; i < gi.count; ++i) {
+    if (std::string_view(gi.groups[i].name) == name)
+      return static_cast<int>(i);
+  }
+  return -1;
+}
+
+// Manifest text grammar: "Group>=MAJOR.MINOR[,Group>=MAJOR.MINOR...]".
+// Minor may be omitted (means 0); a patch part is parsed and ignored;
+// whitespace around tokens is skipped; empty entries (trailing comma) are
+// skipped. Unknown group = the host does not provide it = kRejectTooNew.
+inline constexpr RequiresVerdict
+CheckRequires(GroupIndex gi, std::string_view text) noexcept {
+  RequiresVerdict ok{};
+  std::size_t pos = 0;
+  while (pos <= text.size()) {
+    std::size_t comma = text.find(',', pos);
+    if (comma == std::string_view::npos)
+      comma = text.size();
+    const std::string_view entry = AbiTrim(text.substr(pos, comma - pos));
+    pos = comma + 1;
+    if (entry.empty())
+      continue;
+    const std::size_t ge = entry.find(">=");
+    if (ge == std::string_view::npos)
+      return RequiresVerdict{LoadDecision::kRejectTooNew, true, entry, {}, {}};
+    const std::string_view name = AbiTrim(entry.substr(0, ge));
+    const std::string_view ver = AbiTrim(entry.substr(ge + 2));
+    if (name.empty() || ver.empty())
+      return RequiresVerdict{LoadDecision::kRejectTooNew, true, entry, {}, {}};
+    GroupVersion want{};
+    bool w_ok = false;
+    std::size_t dot1 = ver.find('.');
+    want.major = static_cast<std::uint16_t>(
+        AbiParseUint(ver.substr(0, dot1), w_ok));
+    if (!w_ok)
+      return RequiresVerdict{LoadDecision::kRejectTooNew, true, entry, {}, {}};
+    if (dot1 != std::string_view::npos) {
+      const std::string_view rest = ver.substr(dot1 + 1);
+      const std::size_t dot2 = rest.find('.');
+      bool m_ok = false;
+      want.minor = static_cast<std::uint16_t>(
+          AbiParseUint(rest.substr(0, dot2), m_ok));
+      if (!m_ok)
+        return RequiresVerdict{LoadDecision::kRejectTooNew, true, entry, {},
+                               {}};
+      // Optional patch part: parsed so typos in it still fail closed, but
+      // never compared (patch never gates loading).
+      if (dot2 != std::string_view::npos) {
+        bool p_ok = false;
+        AbiParseUint(AbiTrim(rest.substr(dot2 + 1)), p_ok);
+        if (!p_ok)
+          return RequiresVerdict{LoadDecision::kRejectTooNew, true, entry, {},
+                                 {}};
+      }
+    }
+    const int idx = FindGroupIndex(gi, name);
+    if (idx < 0)
+      return RequiresVerdict{LoadDecision::kRejectTooNew, false, name, want,
+                             GroupVersion{0, 0, 0}};
+    const GroupVersion host = gi.groups[static_cast<std::size_t>(idx)].version;
+    if (Decide(host, want) != LoadDecision::kLoad)
+      return RequiresVerdict{Decide(host, want), false, name, want, host};
+  }
+  return ok;
+}
+
+struct TableVerdict {
+  LoadDecision decision = LoadDecision::kLoad;
+  RequiresVerdict requires{};
+};
+
+// Table-level load gate shared by all three loader paths (COFF, DLL,
+// manual-map) and exercised by the SAM-160 suite. Major mismatch rejects;
+// same major with no manifest (legacy plugin) loads — the table is
+// append-only, so older indices stay valid; with a manifest each entry is
+// gated per group (a newer minor needs a newer host).
+inline constexpr TableVerdict DecideTableLoad(std::uint32_t host_version,
+                                              std::uint32_t plugin_version,
+                                              GroupIndex gi,
+                                              std::string_view requires) noexcept {
+  if (AbiMajor(plugin_version) != AbiMajor(host_version))
+    return TableVerdict{LoadDecision::kRejectMajor, RequiresVerdict{}};
+  if (AbiTrim(requires).empty())
+    return TableVerdict{LoadDecision::kLoad, RequiresVerdict{}};
+  RequiresVerdict r = CheckRequires(gi, requires);
+  if (r.malformed)
+    return TableVerdict{LoadDecision::kRejectTooNew, r};
+  return TableVerdict{r.decision, r};
+}
+
+// Adding verbs to a group: minor grows, patch resets. Workflow helper for
+// the bump step (test-covered); the loader consumes Decide/CheckRequires.
+inline constexpr GroupVersion WithAddedVerbs(GroupVersion g) noexcept {
+  return GroupVersion{g.major, static_cast<std::uint16_t>(g.minor + 1), 0};
+}
+
 // Manifest format: a plugin states per-group needs in an optional exported
 // symbol `DotaPluginAbiRequires`, e.g. "Units>=29.0,Net>=29.1" (patch is
-// ignored: patch releases never break loading). The loader enforces the
-// single major via CoreApiTable version/pin; group gating is resolve-time
-// policy documented in docs/layers.md.
+// never written and never gates). All three loader paths read the symbol
+// when present and enforce it via DecideTableLoad below; absent manifest +
+// same major loads (append-only table). Documented in docs/layers.md.
 inline constexpr char kAbiRequiresSymbol[] = "DotaPluginAbiRequires";
+
+// Default manifest content: the SDK's own group versions, for plugins to
+// export verbatim (DOTA_SCRIPT* do it automatically; manual entries define
+// `DotaPluginAbiRequires` with this value, see docs/layers.md).
+#define DOTA_ABI_REQUIRE_ENTRY(name, major, minor, patch)                      \
+  #name ">=" #major "." #minor ","
+inline constexpr char kAbiRequiresDefault[] = DOTA_ABI_GROUPS(
+    DOTA_ABI_REQUIRE_ENTRY);
+#undef DOTA_ABI_REQUIRE_ENTRY
 
 } // namespace dota::abi

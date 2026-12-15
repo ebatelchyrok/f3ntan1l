@@ -1446,6 +1446,14 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       env.declared_caps_found = true;
     }
   }
+  // SAM-160: групповой манифест (`const char DotaPluginAbiRequires[]`).
+  // Адрес в образе; текст ограниченно читается гейтом в LoadInto.
+  env.abi_requires = nullptr;
+  {
+    auto it_req = global_defined_syms.find(dota::abi::kAbiRequiresSymbol);
+    if (it_req != global_defined_syms.end())
+      env.abi_requires = reinterpret_cast<const char *>(it_req->second);
+  }
 
   // W^X: drop write from executable code and execute from data. The layout
   // guarantees page-aligned group bases, so no page is both writable and
@@ -1615,16 +1623,25 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
     env.api.reset();
     return false;
   }
-  if (cb.api_version != dota::detail::kCurrentApiVersion ||
-      cb.api_pin != dota::detail::kApiPin) {
-    if (cb.OnUnload)
-      CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
-    err = host::AbiRejectMessage(cb.api_version, cb.api_pin);
-    SetLastErrorStr(err);
-    FreeMappedImage(out);
-    SweepQuotaForModule(&env);
-    env.api.reset();
-    return false;
+  {
+    // SAM-160: единый гейт DecideTableLoad (major + групповой манифест).
+    // Same major без манифеста грузится: таблица append-only.
+    const std::string_view requires =
+        host::AbiRequiresImageView(env.abi_requires, out.image_base,
+                                   out.image_size);
+    const std::string refuse =
+        host::AbiGateCheck(cb.api_version, cb.api_pin, requires);
+    if (!refuse.empty()) {
+      if (cb.OnUnload)
+        CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
+      err = refuse;
+      SetLastErrorStr(err);
+      OutputDebugStringA(("[Fentanyl] " + err + "\n").c_str());
+      FreeMappedImage(out);
+      SweepQuotaForModule(&env);
+      env.api.reset();
+      return false;
+    }
   }
 
   if (cb.OnLoad && !CallOnLoadSEH(cb.OnLoad, cb.instance, &env)) {
@@ -1815,16 +1832,21 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       FreeLibrary(hmod);
       return false;
     }
-    if (cb.api_version != dota::detail::kCurrentApiVersion ||
-        cb.api_pin != dota::detail::kApiPin) {
-      if (cb.OnUnload)
-        CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
-      OutputDebugStringA(
-          ("[Fentanyl] " + host::AbiRejectMessage(cb.api_version, cb.api_pin) +
-           "\n")
-              .c_str());
-      FreeLibrary(hmod);
-      return false;
+    {
+      // SAM-160: единый гейт DecideTableLoad; отказ виден и в LastError,
+      // а не только в отладчике.
+      const auto *req = reinterpret_cast<const char *>(
+          GetProcAddress(hmod, dota::abi::kAbiRequiresSymbol));
+      const std::string refuse = host::AbiGateCheck(
+          cb.api_version, cb.api_pin, host::AbiRequiresView(req));
+      if (!refuse.empty()) {
+        if (cb.OnUnload)
+          CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
+        host::SetLastErrorStr(refuse);
+        OutputDebugStringA(("[Fentanyl] " + refuse + "\n").c_str());
+        FreeLibrary(hmod);
+        return false;
+      }
     }
     if (cb.OnLoad) {
       PluginDispatchGuard guard;

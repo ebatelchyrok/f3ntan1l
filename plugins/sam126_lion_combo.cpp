@@ -89,3 +89,8 @@ DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable *api,
                                       dota::PluginCallbacks *out_cb) {
   return dota::PluginEntry(api, out_cb, kSam126Lion);
 }
+
+// SAM-160: ручной паттерн манифеста групп (в DOTA_SCRIPT* это делает макрос):
+// хост читает символ при загрузке и гейтит группы через host::AbiGateCheck.
+DOTA_EXPORT_ATTR const char
+    DotaPluginAbiRequires[] = dota::abi::kAbiRequiresDefault;

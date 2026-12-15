@@ -9,6 +9,7 @@
 #include <delayimp.h>
 
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace host {
@@ -755,35 +756,66 @@ bool ManualMapLoad(const std::wstring &path,
       return fail(L"manualmap: export arrays out of image");
 
     constexpr char kEntryName[] = "DotaPluginEntry";
+    // SAM-160: the optional group manifest (data export, never called).
+    constexpr char kRequiresName[] = "DotaPluginAbiRequires";
     EntryFn found = nullptr;
+    const char *abi_requires = nullptr;
     for (DWORD i = 0; i < exp.NumberOfNames; ++i) {
       DWORD name_rva = 0;
       std::memcpy(&name_rva, image + exp.AddressOfNames + i * 4, 4);
-      const size_t namelen =
+      // Each name gets its own NUL bound: the manifest name is longer than
+      // the entry name and would fail the entry bound (no NUL in it).
+      const size_t entry_len =
           BoundedStrlen(image, h.image_size, name_rva, sizeof(kEntryName));
-      if (namelen == SIZE_MAX)
+      const size_t req_len = BoundedStrlen(image, h.image_size, name_rva,
+                                           sizeof(kRequiresName));
+      if (entry_len == SIZE_MAX && req_len == SIZE_MAX)
         continue;
-      if (std::memcmp(image + name_rva, kEntryName, sizeof(kEntryName)) != 0)
+      const bool is_entry =
+          entry_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, kEntryName, sizeof(kEntryName)) == 0;
+      const bool is_requires =
+          !is_entry && req_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, kRequiresName,
+                      sizeof(kRequiresName)) == 0;
+      if (!is_entry && !is_requires)
         continue;
       WORD ordinal = 0;
       std::memcpy(&ordinal, image + exp.AddressOfNameOrdinals + i * 2, 2);
-      if (ordinal >= exp.NumberOfFunctions)
+      if (ordinal >= exp.NumberOfFunctions) {
+        if (!is_entry)
+          continue; // corrupt optional manifest entry: treat as absent
         return fail(L"manualmap: export ordinal out of range");
+      }
       DWORD func_rva = 0;
       std::memcpy(&func_rva, image + exp.AddressOfFunctions + ordinal * 4, 4);
-      if (func_rva == 0)
+      if (func_rva == 0) {
+        if (!is_entry)
+          continue;
         return fail(L"manualmap: empty export entry");
+      }
       // Forwarded export (points inside the export dir): unsupported.
-      if (func_rva >= exp_rva && func_rva < exp_rva + exp_size)
+      if (func_rva >= exp_rva && func_rva < exp_rva + exp_size) {
+        if (!is_entry)
+          continue;
         return fail(L"manualmap: forwarded DotaPluginEntry unsupported");
-      if (!InImage(h.image_size, func_rva, 1))
+      }
+      if (!InImage(h.image_size, func_rva, 1)) {
+        if (!is_entry)
+          continue;
         return fail(L"manualmap: export target out of image");
-      found = reinterpret_cast<EntryFn>(image + func_rva);
-      break;
+      }
+      if (is_entry)
+        found = reinterpret_cast<EntryFn>(image + func_rva);
+      else
+        abi_requires = reinterpret_cast<const char *>(image + func_rva);
+      if (found && abi_requires)
+        break;
     }
     if (!found)
       return fail(L"manualmap: DotaPluginEntry not exported");
     mod.entry = found;
+    mod.abi_requires = abi_requires;
   }
 
   // --- Optional header wipe (DOS + NT headers; entry already resolved) -----
@@ -911,16 +943,21 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     ManualMapUnload(mod);
     return false;
   }
-  if (cb.api_version != dota::detail::kCurrentApiVersion ||
-      cb.api_pin != dota::detail::kApiPin) {
-    if (cb.OnUnload)
-      CallOnUnloadSEH(cb.OnUnload, cb.instance);
-    OutputDebugStringA(
-        ("[Fentanyl] " + host::AbiRejectMessage(cb.api_version, cb.api_pin) +
-         "\n")
-            .c_str());
-    ManualMapUnload(mod);
-    return false;
+  {
+    // SAM-160: единый гейт DecideTableLoad; отказ виден и в LastError,
+    // а не только в отладчике.
+    const std::string_view requires = host::AbiRequiresImageView(
+        mod.abi_requires, mod.base, mod.image_size);
+    const std::string refuse =
+        host::AbiGateCheck(cb.api_version, cb.api_pin, requires);
+    if (!refuse.empty()) {
+      if (cb.OnUnload)
+        CallOnUnloadSEH(cb.OnUnload, cb.instance);
+      host::SetLastErrorStr(refuse);
+      OutputDebugStringA(("[Fentanyl] " + refuse + "\n").c_str());
+      ManualMapUnload(mod);
+      return false;
+    }
   }
   if (cb.OnLoad && !CallOnLoadSEH(cb.OnLoad, cb.instance)) {
     if (cb.OnUnload)

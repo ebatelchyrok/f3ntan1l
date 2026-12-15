@@ -20777,7 +20777,8 @@ bool RunSuiteSam160() {
     CHECK(g.version.major == kAbiReleaseMajor);
   }
 
-  // Матрица решений: плагин × хост.
+  // Матрица решений: плагин × хост. Patch не гейтит (29.3.2 на 29.3.1 —
+  // load: patch по определению не меняет сигнатур и смысла).
   constexpr GroupVersion kHost{29, 3, 1};
   static_assert(Decide(kHost, GroupVersion{29, 3, 1}) ==
                 LoadDecision::kLoad);
@@ -20788,10 +20789,40 @@ bool RunSuiteSam160() {
   CHECK(Decide(kHost, GroupVersion{29, 3, 1}) == LoadDecision::kLoad);
   CHECK(Decide(kHost, GroupVersion{29, 2, 5}) == LoadDecision::kLoad);
   CHECK(Decide(kHost, GroupVersion{29, 3, 0}) == LoadDecision::kLoad);
+  CHECK(Decide(kHost, GroupVersion{29, 3, 2}) == LoadDecision::kLoad);
   CHECK(Decide(kHost, GroupVersion{28, 9, 9}) == LoadDecision::kRejectMajor);
   CHECK(Decide(kHost, GroupVersion{30, 0, 0}) == LoadDecision::kRejectMajor);
   CHECK(Decide(kHost, GroupVersion{29, 4, 0}) == LoadDecision::kRejectTooNew);
-  CHECK(Decide(kHost, GroupVersion{29, 3, 2}) == LoadDecision::kRejectTooNew);
+
+  // Путь загрузчика: та же DecideTableLoad с тем же kAbiGroupIndex, что
+  // зовут COFF/DLL/manual-map (host::AbiGateCheck). Слово версии несёт
+  // только мажор (младшие биты 0); направление задаёт Requires-текст.
+  constexpr std::uint32_t kWord = dota::detail::kCurrentApiVersion;
+  constexpr std::uint32_t kOldMajor = 0x001C'0000u;
+  constexpr auto kGi = kAbiGroupIndex();
+  static_assert(DecideTableLoad(kWord, kWord, kGi, "").decision ==
+                LoadDecision::kLoad);
+  static_assert(DecideTableLoad(kWord, kOldMajor, kGi, "").decision ==
+                LoadDecision::kRejectMajor);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "").decision ==
+        LoadDecision::kLoad);
+  CHECK(DecideTableLoad(kWord, kOldMajor, kGi, "").decision ==
+        LoadDecision::kRejectMajor);
+  // Манифест по умолчанию (экспортируют DOTA_SCRIPT*): грузится на своём
+  // хосте; старый набор (меньший минор) грузится; запрос большего минора,
+  // неизвестная группа и битый манифест — отказ до OnLoad.
+  static_assert(DecideTableLoad(kWord, kWord, kGi,
+                                kAbiRequiresDefault).decision ==
+                LoadDecision::kLoad);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.0,Net>=29.0").decision ==
+        LoadDecision::kLoad);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units>=29.99").decision ==
+        LoadDecision::kRejectTooNew);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "NoSuchGroup>=29.0").decision ==
+        LoadDecision::kRejectTooNew);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").requires.malformed);
+  CHECK(DecideTableLoad(kWord, kWord, kGi, "Units29.0").decision ==
+        LoadDecision::kRejectTooNew);
 
   // Верб добавлен в группу → минор растёт (patch сбрасывается), старый
   // плагин на новом хосте грузится, новый на старом — нет.

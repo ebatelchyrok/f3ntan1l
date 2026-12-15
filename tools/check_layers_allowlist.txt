@@ -1,7 +1,9 @@
-# SAM-160 layer exceptions (tools/check_layers.py). One edge per line:
-#   <src fnmatch> -> <dst fnmatch>  # <why> | owner: <who> | until: <date|permanent>
+# SAM-160 layer exceptions (tools/check_layers.py, enforced). One edge per
+# line:
+#   <src fnmatch> -> <dst fnmatch>  # <why> | owner: <who> | until: <YYYY-MM-DD|permanent>
 # Paths are repo-relative (sdk/include/..., host/..., plugins/...).
-# A row that matches nothing is NOT an error here (keep rows minimal anyway).
+# Malformed rows, rows without owner/until, expired rows and rows that match
+# nothing all fail the gate (exceptions must be minimal and live).
 
 # Tier-T2 transport: fn/ headers may only see the ABI table word and the
 # shared unit vocabulary (Distance/Duration/...); the rest of sdk/ stays

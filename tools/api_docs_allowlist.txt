@@ -1170,7 +1170,7 @@ sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuTab::Create
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuTab::CreateGroup
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuText::Matches
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuText::Set
-sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::DotaPluginEntry
+sdk/include/dota/menu_and_callbacks.hpp:DotaPluginEntry
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Menu::Create
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Menu::Hash
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Menu::KeyBind::EnsureInit
