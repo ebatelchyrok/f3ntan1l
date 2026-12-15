@@ -88,6 +88,19 @@ cxx_binary(
     visibility = ["PUBLIC"],
 )
 
+# SAM-157: замер памяти и перестройки снимка на полном матче (план v3 R-05).
+# Запуск: just bench-snapshot. Плагинный ABI не затрагивает (только чтение
+# CoreApiTable + тестовые FentanylMock*).
+cxx_binary(
+    name = "snapshot_bench",
+    srcs = ["snapshot_bench.cpp"],
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    linker_flags = DOTA_DLL_LINKER_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
 # SAM-115: стресс-тесты lock-free горячего пути (100 прогонов подряд, ASan).
 # Запуск: just stress-pool. Плагинный ABI не затрагивает (только чтение
 # CoreApiTable + тестовый FentanylJobsSetWorkerCountForTest).

@@ -20,6 +20,7 @@
 #include <fn/sync_send.hpp>
 #include <fn/views.hpp>
 #include "scenario_dsl.hpp"
+#include "snapshot_match_scene.hpp"
 
 #include <Windows.h>
 #include <algorithm>
@@ -19706,6 +19707,158 @@ bool RunSuite117Sam117(const HostBindings &host,
   return true;
 }
 
+// SAM-157: замер снимка полного матча (план v3 R-05 шаг 1). Сцена —
+// tests/snapshot_match_scene.hpp, канон — bench/snapshot_match.json.
+// Литералы ниже (310/11470/900/16310/64/2170) — независимый пин канона:
+// расхождение с генератором роняет сьют и требует обновить JSON и доку.
+bool RunSuiteSam157(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 157] SAM-157 snapshot measure: full-match counters...\n");
+  const snapshot_match::Config cfg;  // канонические значения по умолчанию
+  const size_t kRows = 310;          // 10 + 30 + 240 + 20 + 8 + 2
+  CHECK(snapshot_match::Rows(cfg) == kRows);
+
+  std::vector<HeroInfo> infos(kRows);
+  CHECK(snapshot_match::BuildFullMatchInfos(infos.data(), infos.size(), cfg) ==
+        kRows);
+  const std::vector<HeroInfo> pristine = infos;  // для проверки детерминизма
+
+  host.MockReset();
+  host.MockSetTime(1800.0f, 1770.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  std::vector<uint64_t> handles;
+  handles.reserve(kRows);
+  for (size_t i = 0; i < kRows; ++i) {
+    const char *uname = "", *cname = "";
+    snapshot_match::UnitNames(infos[i].kind, uname, cname);
+    handles.push_back(host.MockSpawnUnit(&infos[i], uname, cname, i == 0));
+    CHECK(handles.back() != 0);
+  }
+  for (uint32_t p = 0; p < cfg.tracking_projectiles; ++p) {
+    TrackingProjectileAbi pr{};
+    pr.source = Handle{handles[(static_cast<size_t>(p) * 7u) % kRows]};
+    pr.target = Handle{handles[(static_cast<size_t>(p) * 13u + 5u) % kRows]};
+    pr.pos = infos[(static_cast<size_t>(p) * 7u) % kRows].pos;
+    pr.target_pos = infos[(static_cast<size_t>(p) * 13u + 5u) % kRows].pos;
+    pr.speed = 900.0f;
+    pr.dodgeable = true;
+    pr.handle_id = 1000u + p;
+    host.MockAddTrackingProjectile(&pr);
+  }
+  host.Tick(1, 1.0f / 30.0f);
+
+  dota::SnapshotView a = dota::World::Snapshot();
+  CHECK(a.IsValid() && a.Size() == kRows);
+  CHECK(a.Tick() == api->GameRules_GetTick());
+
+  // Счётчики колонок: 7 присутствующих, сумма равна общему размеру.
+  const dota::SnapshotColumnReport cols = dota::MeasureSnapshotColumns(a);
+  CHECK(cols.rows == kRows);
+  CHECK(cols.present_columns == 7);
+  CHECK(cols.bytes_columns == 11470);  // 310 строк x 37 Б
+  CHECK(cols.columns[0].bytes == 2480);  // handles 310x8
+  CHECK(cols.columns[1].bytes == 3720);  // positions 310x12
+  CHECK(cols.columns[2].bytes == 1240);  // healths
+  CHECK(cols.columns[3].bytes == 1240);  // max_healths
+  CHECK(cols.columns[4].bytes == 1240);  // manas
+  CHECK(cols.columns[5].bytes == 310);   // teams 310x1
+  CHECK(cols.columns[6].bytes == 1240);  // flags
+  size_t col_sum = 0;
+  for (size_t i = 0; i < dota::SnapshotColumnReport::kColumns; ++i)
+    col_sum += cols.columns[i].bytes;
+  const dota::SpatialGrid::Bounds bounds = dota::SpatialGrid::Measure(a.cols);
+  CHECK(bounds.cells == 900);
+  const dota::SnapshotCost cost = dota::MeasureSnapshotCost(a, bounds.cells);
+  CHECK(cost.bytes_columns == col_sum);
+  CHECK(cost.bytes_columns == 11470);
+  CHECK(cost.bytes_grid == 900u * 4u + kRows * 4u);
+  CHECK(cost.bytes_total == cost.bytes_columns + cost.bytes_grid);
+  CHECK(cost.bytes_total == 16310);
+
+  // Копия колонок: буферы SoA принадлежат хосту и переживут следующий Tick.
+  std::vector<Handle> chandles(a.cols.handles, a.cols.handles + kRows);
+  std::vector<Vec3> cpos(a.cols.positions, a.cols.positions + kRows);
+  std::vector<float> chp(a.cols.healths, a.cols.healths + kRows);
+  std::vector<float> cmaxhp(a.cols.max_healths, a.cols.max_healths + kRows);
+  std::vector<float> cmana(a.cols.manas, a.cols.manas + kRows);
+  std::vector<uint8_t> cteam(a.cols.teams, a.cols.teams + kRows);
+  std::vector<uint32_t> cflags(a.cols.flags, a.cols.flags + kRows);
+  dota::SnapshotView acopy;
+  acopy.tick = a.tick;
+  acopy.has_tick = true;
+  acopy.cols.count = kRows;
+  acopy.cols.handles = chandles.data();
+  acopy.cols.positions = cpos.data();
+  acopy.cols.healths = chp.data();
+  acopy.cols.max_healths = cmaxhp.data();
+  acopy.cols.manas = cmana.data();
+  acopy.cols.teams = cteam.data();
+  acopy.cols.flags = cflags.data();
+  dota::SnapshotRelease(a);
+
+  // Перестройка без мутации: diff нулевой (детерминизм тика).
+  host.Tick(2, 1.0f / 30.0f);
+  {
+    dota::SnapshotView a2 = dota::World::Snapshot();
+    CHECK(a2.IsValid() && a2.Size() == kRows);
+    const dota::SnapshotChangeReport same =
+        dota::CountSnapshotChanges(acopy, a2);
+    CHECK(same.compared_rows == kRows);
+    CHECK(same.total_cells == kRows * 7u);
+    CHECK(same.changed_cells == 0);
+    CHECK(same.changed_rows == 0);
+    CHECK(same.changed_fraction() == 0.0);
+    dota::SnapshotRelease(a2);
+  }
+
+  // Тик B: дрейф героев/иллюзий + урон 24 крипам — 64 строки, 64 ячейки.
+  snapshot_match::MutateFullMatchInfos(infos.data(), infos.size(), cfg);
+  const size_t kDirtyRows = 40 + 24;
+  for (size_t i = 0; i < kDirtyRows; ++i)
+    host.MockUpdateUnit(handles[i], &infos[i]);
+  host.Tick(3, 1.0f / 30.0f);
+  dota::SnapshotView b = dota::World::Snapshot();
+  CHECK(b.IsValid() && b.Size() == kRows);
+  const dota::SnapshotChangeReport ch = dota::CountSnapshotChanges(acopy, b);
+  dota::SnapshotRelease(b);
+  CHECK(ch.compared_rows == kRows);
+  CHECK(ch.total_cells == kRows * 7u);  // 2170
+  CHECK(ch.changed_rows == 64);
+  CHECK(ch.changed_cells == 64);
+  CHECK(ch.changed_fraction() > 0.029 && ch.changed_fraction() < 0.030);
+
+  // Планы кусков 4/8/16 КБ на 11470 Б колонок (вход кольца В0-2).
+  const dota::SnapshotChunkPlan p4 = dota::PlanSnapshotChunks(11470, 4096);
+  CHECK(p4.chunks == 3 && p4.table_bytes == 24 && p4.waste_bytes == 818);
+  const dota::SnapshotChunkPlan p8 = dota::PlanSnapshotChunks(11470, 8192);
+  CHECK(p8.chunks == 2 && p8.table_bytes == 16 && p8.waste_bytes == 4914);
+  const dota::SnapshotChunkPlan p16 = dota::PlanSnapshotChunks(11470, 16384);
+  CHECK(p16.chunks == 1 && p16.table_bytes == 8 && p16.waste_bytes == 4914);
+  const dota::SnapshotChunkPlan p0 = dota::PlanSnapshotChunks(11470, 0);
+  CHECK(p0.chunks == 0 && p0.table_bytes == 0 && p0.waste_bytes == 0);
+
+  // Детерминизм: та же сцена с тем же сидом — те же байты колонок.
+  host.MockReset();
+  host.MockSetTime(1800.0f, 1770.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  for (size_t i = 0; i < kRows; ++i) {
+    const char *uname = "", *cname = "";
+    snapshot_match::UnitNames(pristine[i].kind, uname, cname);
+    CHECK(host.MockSpawnUnit(&pristine[i], uname, cname, i == 0) != 0);
+  }
+  host.Tick(4, 1.0f / 30.0f);
+  dota::SnapshotView c = dota::World::Snapshot();
+  CHECK(c.IsValid() && c.Size() == kRows);
+  const dota::SnapshotChangeReport redo = dota::CountSnapshotChanges(acopy, c);
+  const dota::SnapshotColumnReport cols2 = dota::MeasureSnapshotColumns(c);
+  dota::SnapshotRelease(c);
+  CHECK(redo.changed_cells == 0 && redo.changed_rows == 0);
+  CHECK(cols2.bytes_columns == cols.bytes_columns);
+
+  std::printf("[Suite 157] PASSED\n");
+  return true;
+}
+
 // SAM-118: per-tick frame memory — FrameSpan, double-buffered arena,
 // quota peak, per-tick allocation counter.
 bool RunSuiteSam118(const HostBindings &host,
@@ -20870,6 +21023,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite38(host, api);
   ok = ok && RunSuite39();
   ok = ok && RunSuite41(host, api);
+  ok = ok && RunSuiteSam157(host, api);
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
   // эта ветка ложится сверху; конфликты эталонов разрулены здесь —
   // пулы не пересекаются (layered_reference.cpp vs sam63_*.cpp),

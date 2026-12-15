@@ -182,6 +182,159 @@ inline SnapshotCost MeasureSnapshotCost(const SnapshotView& snap,
     return c;
 }
 
+// SAM-157: счётчики памяти и перестройки снимка для замера полного матча
+// (план v3 R-05 шаг 1). Чистые наблюдатели над заимствованным видом: поведение
+// снимка не меняют, памяти не аллоцируют, работают на вызывающем потоке.
+// Сборка с -DDOTA_NO_SNAPSHOT_COUNTERS оставляет только нулевые заглушки
+// (вызовы инлайнятся в ничто, накладных расходов в release нет).
+struct SnapshotColumnStat {
+    const char* name = "";
+    size_t rows = 0;
+    size_t elem_bytes = 0;
+    size_t bytes = 0;
+    bool present = false;
+};
+
+// Байты по каждой из 7 SoA-колонок вида. Порядок фиксирован:
+// handles, positions, healths, max_healths, manas, teams, flags.
+struct SnapshotColumnReport {
+    static constexpr size_t kColumns = 7;
+    SnapshotColumnStat columns[kColumns]{};
+    size_t present_columns = 0;
+    size_t rows = 0;
+    size_t bytes_columns = 0;
+};
+
+// What: раскладывает байты снимка по колонкам (для строки профиля на колонку).
+// Low-level: чистый sizeof-подсчёт над SoAEntityView, вербов не вызывает.
+// Cost: O(1), без аллокаций и локов.
+// Thread: любой; вид должен быть валиден на вызывающем потоке.
+inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noexcept {
+#if defined(DOTA_NO_SNAPSHOT_COUNTERS)
+    return SnapshotColumnReport{};
+#else
+    SnapshotColumnReport r;
+    r.rows = snap.Size();
+    const size_t n = snap.Size();
+    const SoAEntityView& v = snap.cols;
+    r.columns[0] = {"handles", n, sizeof(Handle), v.handles ? n * sizeof(Handle) : 0u, v.handles != nullptr};
+    r.columns[1] = {"positions", n, sizeof(Vec3), v.positions ? n * sizeof(Vec3) : 0u, v.positions != nullptr};
+    r.columns[2] = {"healths", n, sizeof(float), v.healths ? n * sizeof(float) : 0u, v.healths != nullptr};
+    r.columns[3] = {"max_healths", n, sizeof(float), v.max_healths ? n * sizeof(float) : 0u, v.max_healths != nullptr};
+    r.columns[4] = {"manas", n, sizeof(float), v.manas ? n * sizeof(float) : 0u, v.manas != nullptr};
+    r.columns[5] = {"teams", n, sizeof(uint8_t), v.teams ? n * sizeof(uint8_t) : 0u, v.teams != nullptr};
+    r.columns[6] = {"flags", n, sizeof(uint32_t), v.flags ? n * sizeof(uint32_t) : 0u, v.flags != nullptr};
+    for (size_t i = 0; i < SnapshotColumnReport::kColumns; ++i) {
+        if (r.columns[i].present)
+            ++r.present_columns;
+        r.bytes_columns += r.columns[i].bytes;
+    }
+    return r;
+#endif
+}
+
+// Доля ячеек, изменившихся между двумя версиями снимка. Ячейка — это
+// пересечение строки и колонки, присутствующей в обоих видах; строки сверх
+// min(prev, cur) считаются изменёнными целиком (только changed_rows, без
+// вклада в ячейки). Замена тикам изменений колонок (SAM-118): пока хост не
+// ведёт per-column change ticks, diff двух последовательных видов даёт ту же
+// долю для калибровки кусков кольца (В0-2).
+struct SnapshotChangeReport {
+    size_t changed_cells = 0;
+    size_t total_cells = 0;
+    size_t changed_rows = 0;
+    size_t compared_rows = 0;
+    // What: доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов.
+    // Low-level: чистое деление полей отчёта, вербов не вызывает.
+    // Cost: O(1), без аллокаций и локов.
+    // Thread: любой.
+    double changed_fraction() const noexcept {
+        return total_cells == 0 ? 0.0
+                                : static_cast<double>(changed_cells) /
+                                      static_cast<double>(total_cells);
+    }
+};
+
+// What: считает изменившиеся ячейки между двумя видами (поэлементное !=).
+// Low-level: прямое чтение SoA-буферов обоих видов, вербов не вызывает.
+// Cost: O(rows) сравнений, без аллокаций и локов.
+// Thread: любой; оба вида должны быть валидны на вызывающем потоке.
+inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev,
+                                                 const SnapshotView& cur) noexcept {
+#if defined(DOTA_NO_SNAPSHOT_COUNTERS)
+    (void)prev;
+    (void)cur;
+    return SnapshotChangeReport{};
+#else
+    SnapshotChangeReport r;
+    const size_t n = prev.Size() < cur.Size() ? prev.Size() : cur.Size();
+    r.compared_rows = n;
+    const SoAEntityView& a = prev.cols;
+    const SoAEntityView& b = cur.cols;
+    // Построчный подсчёт без scratch-буфера: строка валидна, пока живы виды.
+    size_t both_cols = 0;
+    if (a.handles && b.handles) ++both_cols;
+    if (a.positions && b.positions) ++both_cols;
+    if (a.healths && b.healths) ++both_cols;
+    if (a.max_healths && b.max_healths) ++both_cols;
+    if (a.manas && b.manas) ++both_cols;
+    if (a.teams && b.teams) ++both_cols;
+    if (a.flags && b.flags) ++both_cols;
+    r.total_cells = n * both_cols;
+    for (size_t i = 0; i < n; ++i) {
+        size_t row_changed = 0;
+        if (a.handles && b.handles && a.handles[i].raw != b.handles[i].raw) ++row_changed;
+        if (a.positions && b.positions &&
+            (a.positions[i].x != b.positions[i].x ||
+             a.positions[i].y != b.positions[i].y ||
+             a.positions[i].z != b.positions[i].z)) ++row_changed;
+        if (a.healths && b.healths && a.healths[i] != b.healths[i]) ++row_changed;
+        if (a.max_healths && b.max_healths && a.max_healths[i] != b.max_healths[i]) ++row_changed;
+        if (a.manas && b.manas && a.manas[i] != b.manas[i]) ++row_changed;
+        if (a.teams && b.teams && a.teams[i] != b.teams[i]) ++row_changed;
+        if (a.flags && b.flags && a.flags[i] != b.flags[i]) ++row_changed;
+        r.changed_cells += row_changed;
+        if (row_changed > 0) ++r.changed_rows;
+    }
+    const size_t tail = prev.Size() > cur.Size() ? prev.Size() - cur.Size()
+                                                 : cur.Size() - prev.Size();
+    r.changed_rows += tail;
+    return r;
+#endif
+}
+
+// План нарезки колонок снимка на COW-куски фиксированного размера (вход для
+// кольца версий В0-2): число кусков, байты таблицы ссылок (один 8-байтовый
+// ref на кусок) и внутренняя фрагментация. Чистая арифметика.
+struct SnapshotChunkPlan {
+    size_t chunk_bytes = 0;
+    size_t chunks = 0;
+    size_t table_bytes = 0;
+    size_t waste_bytes = 0;
+};
+
+// What: считает куски/таблицу/фрагментацию для заданного размера куска.
+// Low-level: чистая целочисленная арифметика, вербов не вызывает.
+// Cost: O(1), без аллокаций и локов.
+// Thread: любой.
+inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes,
+                                            size_t chunk_bytes) noexcept {
+#if defined(DOTA_NO_SNAPSHOT_COUNTERS)
+    (void)total_bytes;
+    (void)chunk_bytes;
+    return SnapshotChunkPlan{};
+#else
+    SnapshotChunkPlan p;
+    if (chunk_bytes == 0)
+        return p;
+    p.chunk_bytes = chunk_bytes;
+    p.chunks = total_bytes == 0 ? 0 : (total_bytes + chunk_bytes - 1u) / chunk_bytes;
+    p.table_bytes = p.chunks * sizeof(void*);
+    p.waste_bytes = p.chunks * chunk_bytes - total_bytes;
+    return p;
+#endif
+}
+
 // Планировщик exec для снапшотных чтений: affinity — пул (как WorkerPool),
 // плюс контракт: с воркера запрещены прямые verb-чтения мира, только колонки
 // SnapshotView. Постановка сюда с воркера — легитимна (chained continuation),
