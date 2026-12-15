@@ -988,7 +988,18 @@ enum class GlobalKind : std::uint8_t;
    * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
    * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
    * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
-  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))                           \
+                                                                              \
+  /* Appendix [Group:Jobs] SAM-163 (plan_v3 R-03): наследование приоритета.   \
+   * Вербы логически группы Jobs, физически в конце таблицы: append-only      \
+   * (как Jobs_PoolStats выше). Jobs_CurrentTask — id задачи текущего потока  \
+   * пула (0 вне пула); Jobs_BoostTask — отдать свой эффективный приоритет    \
+   * цели (sticky, min-wins; queued-цель поднимается в очередь, бегущая —     \
+   * только донация для транзитивных join); Jobs_UnboostTask — снять донацию  \
+   * и вернуть queued-цель на исходную полосу. */                              \
+  X(uint64_t, Jobs_CurrentTask, ())                                            \
+  X(void, Jobs_BoostTask, (uint64_t target))                                  \
+  X(void, Jobs_UnboostTask, (uint64_t target))
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1046,7 +1057,7 @@ enum class GlobalKind : std::uint8_t;
   G(Runtime, 30, 0, 0)                                                         \
   G(Umbrella, 30, 0, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
-  G(Jobs, 30, 1, 0)                                                            \
+  G(Jobs, 30, 2, 0)                                                            \
   G(Reload, 30, 0, 0)                                                          \
   G(Inspector, 30, 0, 0)                                                       \
   G(Snapshot, 30, 0, 0)                                                        \
