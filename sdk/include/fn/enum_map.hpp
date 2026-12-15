@@ -9,6 +9,7 @@
 #include <type_traits>
 
 #include "fn/crt.hpp"
+#include "fn/option.hpp"
 
 namespace fn {
 
@@ -36,6 +37,32 @@ public:
     constexpr T& operator[](E e) noexcept { return v_[Ix(e)]; }
     constexpr const T& operator[](E e) const noexcept { return v_[Ix(e)]; }
     static constexpr size_t size() noexcept { return N; }
+
+    // What: enumerator count, fn spelling of size().
+    // Low-level: constant, no host verbs.
+    // Cost: free.
+    // Thread: any thread.
+    static constexpr size_t Len() noexcept { return N; }
+
+    // What: checked element access, empty Option on bad enumerators.
+    // Low-level: bounds compare, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    Option<T*> At(E e) noexcept {
+        const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
+        if (i >= N) return {};
+        return Option<T*>{&v_[i]};
+    }
+
+    // What: checked const element access, empty Option on bad enumerators.
+    // Low-level: bounds compare, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread while the map is not mutated.
+    Option<const T*> At(E e) const noexcept {
+        const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
+        if (i >= N) return {};
+        return Option<const T*>{&v_[i]};
+    }
     constexpr T* begin() noexcept { return v_; }
     constexpr T* end() noexcept { return v_ + N; }
     constexpr const T* begin() const noexcept { return v_; }

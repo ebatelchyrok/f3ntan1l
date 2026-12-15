@@ -925,16 +925,20 @@ vscript-coverage-check:
 # release fallback to the tagged heap in mem_class.hpp; T0/T1 unchanged,
 # the stray blank line in crt.hpp reverted so T0 stays at pin);
 # re-pinned to fact.
+# SAM-180 (B3-18 fn containers/strings/functions): t0 72742 -> 74513 (+1771: span.hpp
+# Len/At contract), t1 196131 -> 234103 (+37972: deque/utf8 new + Vec/FlatMap/Ring
+# contract: Len/At/Mutation/checked iterators), all 794518 -> 859423 (+64905: inplace_vec
+# + deque + utf8 + UniqueFunction/InplaceFunction/fn_ref docs); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 72742
-    $t1max = 196131
-    $allmax = 794518
-    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock')
+    $t0max = 74513
+    $t1max = 234119
+    $allmax = 859423
+    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
