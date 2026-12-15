@@ -1463,8 +1463,10 @@ gameir-diff old new:
 # SAM-165: 11-stage dumper/codegen pipeline (docs/codegen_pipeline.md).
 # JSON per stage under build/pipeline, cache by input hash, stop anywhere.
 # Hermetic stages need cue (+ built codegen-rs for emit/verify); game/CI
-# stages skip loudly without their oracle. Stdlib-only self-test:
-# `python3 tools/codegen_pipeline.py --self-test`.
+# stages skip loudly without their oracle. Exit: 0 all ok/cached, 2 skipped
+# (INCOMPLETE, not green), 1 failed. Hermetic slice on Linux:
+# `just gen-pipeline --from normalize --stop-after verify`.
+# Stdlib-only self-test: `python3 tools/codegen_pipeline.py --self-test`.
 # just gen-pipeline [--stop-after <stage>] [--from <stage>] [--only <stage>]
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 gen-pipeline *args="":
