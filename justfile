@@ -1914,6 +1914,8 @@ gen:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/gen_naming_map.py
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/gen_facet_enums.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $sw.Stop()
     $n = @(Get-ChildItem 'sdk/include/dota/generated' -Recurse -File).Count + 1  # + sdk/fentanyl.natvis
     Write-Host ('ok gen: {0} files in {1:N1}s, report: build/codegen-report.md (live families need oracles)' -f $n, $sw.Elapsed.TotalSeconds) -ForegroundColor Green
@@ -1960,6 +1962,8 @@ gen-check:
     python tools/gen_enum_strings.py --check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/gen_naming_map.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/gen_facet_enums.py --check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # SAM-136: every generated header needs a gen_self probe + BUCK targets,
     # every per-hero shard a thin alias (new files must not slip in silently).

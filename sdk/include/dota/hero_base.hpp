@@ -101,11 +101,17 @@ struct HeroOf : CHero {
         return TalentIsLearned(Talent::kId);
     }
     // What: Same typed check under the historical name.
-    // Low-level: Has<Talent>.
+    // Low-level: Has<Talent> after the same [SAM181-E01] guards, so a
+    // kApplies-carrier or a kId-less type fails here instead of silently
+    // resolving to the CNPC::Has<Buff>/Has<Applies> presence check.
     // Cost: no allocation; one level read.
     // Thread: game thread, tick phase that may read entities.
     template <typename Talent>
     bool Talent() const noexcept {
+        static_assert(requires { Talent::kId; },
+            "[SAM181-E01] talent type must carry kId convertible to AbilityId");
+        static_assert(!AbilityWithApplies<Talent>,
+            "[SAM181-E01] kApplies-carrier is not a learned talent: use Has<>() for applied-buff presence");
         return Has<Talent>();
     }
     // Talent tier (unlock level 10/15/20/25) of one talent id, 0 when the
@@ -129,6 +135,8 @@ struct HeroOf : CHero {
     // Thread: any thread; static table data.
     template <typename Talent>
     static constexpr int TalentTier() noexcept {
+        static_assert(requires { Talent::kId; },
+            "[SAM181-E01] talent type must carry kId convertible to AbilityId");
         static_assert(std::is_convertible_v<decltype(Talent::kId), AbilityId>,
             "[SAM181-E01] talent type must carry kId convertible to AbilityId");
         static_assert(db::HasTalent(kHeroId, Talent::kId),

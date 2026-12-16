@@ -166,10 +166,6 @@ def render(facet_ids: dict[int, str], rows: list[tuple[str, int, str]]) -> str:
             name = member
             while name in seen or name == hero:
                 name = name + "Facet"
-            if name in seen:
-                raise ValueError(
-                    f"hero {hero}: member collision on {member!r}"
-                )
             seen.add(name)
             fixed.append((name, ident))
         lines.append(f"struct {hero} {{")
