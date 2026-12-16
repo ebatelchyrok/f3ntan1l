@@ -39,7 +39,50 @@ struct HeroPack {
   // Thread: any.
   constexpr bool valid() const noexcept { return spec != nullptr; }
 
-  constexpr bool operator==(const HeroPack &) const noexcept = default;
+  // What: Compares two packs field-by-field (MSVC rejects defaulted ==
+  // over std::span members, C2280: span is not equality-comparable there).
+  // Low-level: pointer compares for the borrowed table rows, then
+  // element-wise compares of the borrowed spans; facet names compare by
+  // content (null-safe), so packs from distinct table copies still match.
+  // Cost: O(talents + facets), no allocation.
+  // Thread: any.
+  constexpr bool operator==(const HeroPack &o) const noexcept {
+    if (hero != o.hero || spec != o.spec || roles != o.roles) {
+      return false;
+    }
+    if (talents.size() != o.talents.size() ||
+        facets.size() != o.facets.size()) {
+      return false;
+    }
+    for (size_t i = 0; i < talents.size(); ++i) {
+      if (talents[i] != o.talents[i]) {
+        return false;
+      }
+    }
+    for (size_t i = 0; i < facets.size(); ++i) {
+      const db::HeroFacetSpec &a = facets[i];
+      const db::HeroFacetSpec &b = o.facets[i];
+      if (a.hero != b.hero || a.name_hash != b.name_hash) {
+        return false;
+      }
+      const char *x = a.name;
+      const char *y = b.name;
+      if (x == y) {
+        continue;
+      }
+      if (x == nullptr || y == nullptr) {
+        return false;
+      }
+      while (*x != '\0' && *x == *y) {
+        ++x;
+        ++y;
+      }
+      if (*x != *y) {
+        return false;
+      }
+    }
+    return true;
+  }
 };
 
 // What: Returns the static data pack for a hero id (invalid view when the hero is unknown).
