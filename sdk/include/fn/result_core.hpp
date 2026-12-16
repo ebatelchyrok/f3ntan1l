@@ -189,7 +189,12 @@ public:
     struct promise_type;
     struct CoroCarrier;
 
-    __declspec(noinline) static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+#if defined(_MSC_VER)
+    __declspec(noinline)
+#else
+    __attribute__((noinline))
+#endif
+    static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     // Defined in fn/result_ops.hpp.
     struct OptionBridgeConstAwaiter;
@@ -434,7 +439,12 @@ public:
     struct promise_type;
     struct CoroCarrier;
 
-    __declspec(noinline) static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+#if defined(_MSC_VER)
+    __declspec(noinline)
+#else
+    __attribute__((noinline))
+#endif
+    static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     // Defined in fn/result_ops.hpp (single definition; see SAM-103 owner fix).
     struct OptionBridgeAwaiter;

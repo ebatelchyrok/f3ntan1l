@@ -54,7 +54,12 @@ struct Option<T>::promise_type {
 };
 
 template <typename T>
-__declspec(noinline) Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
     if (!h) return {};
     h.resume();
     Option out = std::move(h.promise().result);

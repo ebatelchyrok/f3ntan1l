@@ -1031,13 +1031,18 @@ vscript-coverage-check:
 # kv +3897, reflect +3329, ser +3279) = 1021661 measured on the merged tree
 # (exact; T0 lean 74540 exact, T1 253475 + 3329 reflect = 256804 exact,
 # tier/dota edges unchanged); re-pinned to fact.
+# SAM-186 CI fix 3 (MSVC + clang): portable noinline (#if _MSC_VER __declspec /
+# __attribute__((noinline))) in option_core/option_ops/result_core/result_ops,
+# fn:: aliases for kv Parse/Write, json WriteDoubleRaw qualification, reflect
+# single-arg SettingLo/Hi, hash Combine disambiguation (T0 lean 74540 -> 74745
+# = +205, all 1045530 -> 1045950 = +420 measured on this tree); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 74540
+    $t0max = 74745
     $t1max = 269945
-    $allmax = 1045530
+    $allmax = 1045950
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

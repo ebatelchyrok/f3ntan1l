@@ -286,7 +286,12 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
 };
 
 template <typename T, typename E>
-__declspec(noinline) Result<T, E> Result<T, E>::FromCoro(
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+Result<T, E> Result<T, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
     if (!h) {
         if constexpr (detail::kResOomFallback<E>) {
@@ -566,7 +571,12 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
 };
 
 template <typename E>
-__declspec(noinline) Result<void, E> Result<void, E>::FromCoro(
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+Result<void, E> Result<void, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
     if (!h) {
         if constexpr (detail::kResOomFallback<E>) {

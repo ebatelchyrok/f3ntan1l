@@ -369,4 +369,10 @@ void WriteKv3(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
 }
 
 }  // namespace kv
+
+using kv::ParseKeyValues;
+using kv::ParseKv3;
+using kv::WriteKeyValues;
+using kv::WriteKv3;
+
 }  // namespace fn

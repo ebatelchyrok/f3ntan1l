@@ -90,7 +90,12 @@ public:
     struct MutAwaiter;
     struct MoveAwaiter;
 
-    __declspec(noinline) static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+#if defined(_MSC_VER)
+    __declspec(noinline)
+#else
+    __attribute__((noinline))
+#endif
+    static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     ConstAwaiter operator co_await() const& noexcept;
     MutAwaiter   operator co_await() & noexcept;

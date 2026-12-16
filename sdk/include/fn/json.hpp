@@ -1532,9 +1532,9 @@ void WriteInto(::fn::JsonWriter<Buf> &w, const T &v) {
     } else if constexpr (IsFloatV<Raw>) {
         // float — 9 значащих цифр, double — 17: parse(write(x)) == x.
         if constexpr (sizeof(Raw) <= 4)
-            detail_json::WriteDoubleRaw(w, static_cast<double>(v), 9);
+            ::fn::json::WriteDoubleRaw(w, static_cast<double>(v), 9);
         else
-            detail_json::WriteDoubleRaw(w, static_cast<double>(v), 17);
+            ::fn::json::WriteDoubleRaw(w, static_cast<double>(v), 17);
     } else if constexpr (IsStringViewV<Raw>) {
         w.value(v);
     } else if constexpr (std::is_enum_v<Raw>) {
@@ -1614,7 +1614,7 @@ void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap, StrCap> &doc,
     case Type::Null: w.null(); break;
     case Type::Bool: w.value(n->boolean); break;
     case Type::Int: w.value(n->integer); break;
-    case Type::Double: detail_json::WriteDoubleRaw(w, n->number, 17); break;
+    case Type::Double: ::fn::json::WriteDoubleRaw(w, n->number, 17); break;
     case Type::String: w.value(n->str); break;
     case Type::Array:
         w.beginArray();

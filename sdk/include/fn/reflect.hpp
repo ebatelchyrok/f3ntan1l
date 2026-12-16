@@ -668,6 +668,7 @@ struct AlwaysPass {
 template <typename T, typename Check = AlwaysPass>
 struct Setting {
     T value{};
+    using Predicate = Check;
 };
 
 template <FixedString S>
@@ -930,24 +931,24 @@ constexpr bool SettingCheck(const Setting<T, C> &s) noexcept {
     return C{}(s.value);
 }
 
-// What: нижняя граница диапазона Setting (только при Range-предикате).
-// Low-level: константа предиката, ни во что не lowers.
+// What: нижняя граница Setting (только Range).
+// Low-level: константа предиката.
 // Cost: compile time.
 // Thread: any.
-template <class T, class C>
-    requires HasRangeV<C>
+template <class S>
+    requires HasRangeV<typename S::Predicate>
 constexpr auto SettingLo() noexcept {
-    return detail::RangeBoundsImpl<C>::kLo;
+    return detail::RangeBoundsImpl<typename S::Predicate>::kLo;
 }
 
-// What: верхняя граница диапазона Setting (только при Range-предикате).
-// Low-level: константа предиката, ни во что не lowers.
+// What: верхняя граница Setting (только Range).
+// Low-level: константа предиката.
 // Cost: compile time.
 // Thread: any.
-template <class T, class C>
-    requires HasRangeV<C>
+template <class S>
+    requires HasRangeV<typename S::Predicate>
 constexpr auto SettingHi() noexcept {
-    return detail::RangeBoundsImpl<C>::kHi;
+    return detail::RangeBoundsImpl<typename S::Predicate>::kHi;
 }
 
 // What: текстовая аннотация поля (Doc/Since/Group), пусто для остальных.
