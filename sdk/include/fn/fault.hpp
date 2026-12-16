@@ -112,15 +112,21 @@ struct Fault {
 
     // What: chain a root cause; merges the inner async trace ahead of ours.
     // Low-level: none (fixed arrays, truncated to kMaxTrace).
+    // Outer msg wins; an empty outer msg adopts the inner one so the inner
+    // reason is not lost (only its code survives in `cause` otherwise).
     // Cost: O(kMaxTrace).
     // Thread: any.
     constexpr Fault Because(const Fault& inner) const noexcept {
         Fault out = *this;
         out.cause = inner.code;
+        const char* inner_msg = inner.msg != nullptr ? inner.msg : "";
+        if ((out.msg == nullptr || out.msg[0] == '\0') && inner_msg[0] != '\0')
+            out.msg = inner_msg;
+        const char* inner_file = inner.file != nullptr ? inner.file : "";
         FaultFrame merged[kMaxTrace] = {};
         uint8_t n = 0;
         for (uint8_t i = 0; i < inner.depth && n < kMaxTrace; ++i) merged[n++] = inner.trace[i];
-        if (inner.file[0] != '\0' && n < kMaxTrace) merged[n++] = FaultFrame{inner.file, inner.line};
+        if (inner_file[0] != '\0' && n < kMaxTrace) merged[n++] = FaultFrame{inner_file, inner.line};
         for (uint8_t i = 0; i < depth && n < kMaxTrace; ++i) merged[n++] = trace[i];
         for (uint8_t i = 0; i < n; ++i) out.trace[i] = merged[i];
         out.depth = n;

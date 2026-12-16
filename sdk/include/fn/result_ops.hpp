@@ -578,20 +578,21 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
     if (pred(*ValPtr())) return *this;
     return Result::MakeErr(make_err(*ValPtr()));
 }
-// What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
-// Low-level: none (direct call).
+// What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+// Low-level: none (direct call). The predicate observes (const T&): it must
+// not consume the value, or the returned Ok would be moved-from.
 // Cost: one predicate + one error build on rejection.
 // Thread: any.
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
 Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
-    static_assert(requires(PredT& p, T&& v) {
-        requires std::is_same_v<std::remove_cvref_t<decltype(p(std::move(v)))>, bool>;
-    }, "[SAM184-E02] Result::Filter predicate must be callable as bool(T&&)");
+    static_assert(requires(PredT& p, const T& v) {
+        requires std::is_same_v<std::remove_cvref_t<decltype(p(v))>, bool>;
+    }, "[SAM184-E02] Result::Filter predicate must be callable as bool(const T&)");
     static_assert(std::is_constructible_v<E, std::invoke_result_t<MakeErrT, T&&>>,
         "[SAM184-E02] Result::Filter make_err result must convert to E");
     if (!ok_) return std::move(*this);
-    if (pred(std::move(*ValPtr()))) return std::move(*this);
+    if (pred(static_cast<const T&>(*ValPtr()))) return std::move(*this);
     return Result::MakeErr(make_err(std::move(*ValPtr())));
 }
 

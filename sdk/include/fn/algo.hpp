@@ -292,9 +292,8 @@ constexpr size_t Filter(std::span<const T> in, std::span<T> out,
   static_assert(std::is_invocable_r_v<bool, Pred, const T &>,
       "[SAM184-E04] fn::Filter predicate must be callable as bool(const T&)");
   size_t w = 0;
-  const size_t m = in.size() < out.size() ? in.size() : out.size();
-  for (size_t i = 0; i < m; ++i) {
-    if (pred(in[i])) out[w++] = in[i];
+  for (size_t i = 0; i < in.size() && w < out.size(); ++i) {
+    if (pred(in[i])) out[w++] = in[i]; // w <= i: safe in place
   }
   return w;
 }
@@ -481,20 +480,18 @@ constexpr size_t GroupBy(std::span<const T> s, std::span<size_t> bounds, Eq &&eq
   if (s.empty())
     return 0;
   size_t groups = 1;
-  for (size_t i = 1; i < s.size(); ++i) {
-    if (!eq(s[i], s[i - 1]))
-      ++groups;
-  }
   size_t w = 0;
-  if (!bounds.empty()) {
+  if (!bounds.empty())
     bounds[w++] = 0;
-    for (size_t i = 1; i < s.size() && w < bounds.size(); ++i) {
-      if (!eq(s[i], s[i - 1]))
+  for (size_t i = 1; i < s.size(); ++i) {
+    if (!eq(s[i], s[i - 1])) { // one eq call per adjacent pair
+      ++groups;
+      if (w < bounds.size())
         bounds[w++] = i;
     }
-    if (w == groups && w < bounds.size())
-      bounds[w++] = s.size(); // trailing sentinel: group k is [bounds[k], bounds[k+1])
   }
+  if (!bounds.empty() && w == groups && w < bounds.size())
+    bounds[w++] = s.size(); // trailing sentinel: group k is [bounds[k], bounds[k+1])
   return groups;
 }
 

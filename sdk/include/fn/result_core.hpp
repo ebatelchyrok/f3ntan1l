@@ -362,8 +362,8 @@ public:
     // Thread: any.
     template <typename PredT, typename MakeErrT>
     Result Filter(PredT&& pred, MakeErrT&& make_err) const&;
-    // What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
-    // Low-level: none (direct call).
+    // What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+    // Low-level: none (direct call). The predicate observes (const T&).
     // Cost: one predicate + one error build on rejection.
     // Thread: any.
     template <typename PredT, typename MakeErrT>

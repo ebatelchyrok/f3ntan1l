@@ -1928,6 +1928,13 @@ bool RunSuite184(const dota::detail::CoreApiTable *api) {
     CHECK(chained.code == fn::FaultCode::Timeout);
     CHECK(chained.cause == fn::FaultCode::NotFound);
     CHECK(chained.depth >= 1);
+    // Empty outer msg adopts the inner reason; null file never dereferences.
+    fn::Fault nomsq = fn::Fault::Make(fn::FaultCode::Timeout, "");
+    CHECK(std::string_view(nomsq.Because(inner).msg) == "gone");
+    fn::Fault nullfile = inner;
+    nullfile.file = nullptr;
+    fn::Fault chained_null = traced.Because(nullfile);
+    CHECK(chained_null.cause == fn::FaultCode::NotFound);
     CHECK(fn::ErrorTraits<fn::Fault>::EmptyOption().code == fn::FaultCode::EmptyOption);
     CHECK(fn::FaultName(fn::FaultCode::HostDenied) == "host-denied");
   }
@@ -1957,6 +1964,20 @@ bool RunSuite184(const dota::detail::CoreApiTable *api) {
                               return fn::Fault::Make(fn::FaultCode::InvalidArg, "small");
                             });
     CHECK(dropped.IsErr() && dropped.Error().code == fn::FaultCode::InvalidArg);
+    // Filter on an rvalue observes (const T&): a kept Ok stays intact, and a
+    // rejected value moves into make_err exactly once.
+    auto kept_rv = fn::Result<int, fn::Fault>::MakeOk(21).Filter(
+        [](const int &v) { return v > 20; },
+        [](int &&) { return fn::Fault::Make(fn::FaultCode::InvalidArg, "small"); });
+    CHECK(kept_rv.IsOk() && kept_rv.Value() == 21);
+    int seen_moved = 0;
+    auto dropped_rv = fn::Result<int, fn::Fault>::MakeOk(21).Filter(
+        [](const int &v) { return v > 100; },
+        [&](int &&v) {
+          seen_moved = v;
+          return fn::Fault::Make(fn::FaultCode::InvalidArg, "small");
+        });
+    CHECK(dropped_rv.IsErr() && seen_moved == 21);
     int seen = 0;
     int seen_err = 0;
     r.Inspect([&](const int &v) { seen = v; })
@@ -2037,6 +2058,13 @@ bool RunSuite184(const dota::detail::CoreApiTable *api) {
     const size_t n = fn::Filter(std::span<const int>(in), std::span<int>(out),
                                 [](const int &v) { return v % 2 == 0; });
     CHECK(n == 3 && out[0] == 2 && out[2] == 6);
+    // Regression: matches past a smaller out's capacity must still be found —
+    // the scan covers the whole input and stops only when out is full.
+    int tin[6] = {1, 3, 5, 2, 4, 6};
+    int tout[3] = {};
+    const size_t tn = fn::Filter(std::span<const int>(tin), std::span<int>(tout),
+                                 [](const int &v) { return v % 2 == 0; });
+    CHECK(tn == 3 && tout[0] == 2 && tout[1] == 4 && tout[2] == 6);
     auto t = fn::Take(std::span<int>(in), 2);
     auto k = fn::Skip(std::span<int>(in), 4);
     CHECK(t.size() == 2 && t[1] == 2 && k.size() == 2 && k[0] == 5);
@@ -2076,6 +2104,15 @@ bool RunSuite184(const dota::detail::CoreApiTable *api) {
     for (int i = 0; i < 64; ++i) sref[i] = ((i * 37) % 64);
     fn::Sort(std::span<int>(sref));
     for (int i = 0; i < 64; ++i) CHECK(s1[i] == s2[i] && s1[i] == sref[i]);
+    // Determinism with duplicate keys: two runs over equal inputs agree and
+    // the result is sorted.
+    int d1[64];
+    int d2[64];
+    for (int i = 0; i < 64; ++i) d1[i] = d2[i] = ((i * 37) % 16);
+    fn::par::Sort(std::span<int>(d1), fn::Less{}, fn::par::Grain{8});
+    fn::par::Sort(std::span<int>(d2), fn::Less{}, fn::par::Grain{8});
+    for (int i = 0; i < 64; ++i) CHECK(d1[i] == d2[i]);
+    for (int i = 1; i < 64; ++i) CHECK(!(d1[i] < d1[i - 1]));
   }
 
   // Bench: eager SumBy must stay within a loose factor of the manual loop

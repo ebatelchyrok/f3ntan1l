@@ -71,11 +71,27 @@ namespace detail {
                 if (w > 0) n = static_cast<size_t>(w) < sizeof(buf) ? static_cast<size_t>(w) : sizeof(buf);
             }
             if (n == 0) {
-                const char* m = msg ? msg : "";
-                while (n + 1 < sizeof(buf) && m[n] != '\0') {
-                    buf[n] = m[n];
-                    ++n;
+                // Manual "file:line msg" assembly: no CRT calls, no FormatStr.
+                const char* f = file != nullptr ? file : "";
+                while (*f != '\0' && n + 1 < sizeof(buf)) buf[n++] = *f++;
+                if (n + 1 < sizeof(buf)) buf[n++] = ':';
+                int64_t mag = static_cast<int64_t>(line);
+                if (mag < 0) {
+                    if (n + 1 < sizeof(buf)) buf[n++] = '-';
+                    mag = -mag;
                 }
+                char rev[20]{};
+                size_t rn = 0;
+                const uint64_t u = static_cast<uint64_t>(mag);
+                uint64_t q = u;
+                do {
+                    rev[rn++] = static_cast<char>('0' + (q % 10u));
+                    q /= 10u;
+                } while (q != 0u && rn < sizeof(rev));
+                while (rn != 0u && n + 1 < sizeof(buf)) buf[n++] = rev[--rn];
+                if (n + 1 < sizeof(buf)) buf[n++] = ' ';
+                const char* m = msg != nullptr ? msg : "";
+                while (*m != '\0' && n + 1 < sizeof(buf)) buf[n++] = *m++;
             }
             if (n > 0) crt->Log(3u /* Error: LogLevel declared below */, buf, n);
         }
