@@ -1141,19 +1141,37 @@ vscript-coverage-check:
 # DepEntryTarget for typed plugin links + follow-up growth) = 947759 measured
 # on the merged tree (exact; T0 lean 85336 exact, T1 247230 exact);
 # re-pinned to fact.
+# SAM-188 (plan v3 F-19/F-20/F-21): all 944006 -> 977195 (+33189: untiered
+# compat 5236 + test 8664 + bench 7960 + log 11329; T0/T1 unchanged, tier/dota
+# edges untouched); re-pinned to fact.
+# (bench.hpp fact on this tree is 7984 = +24 drift past the HEAD pin; folded
+# into the union re-pin below.)
 # Merge SAM-185 + dev SAM-184/SAM-163/SAM-177 (this merge, union): all 944006
 # (dev: SAM-184 CI-fix-4 + SAM-163 priority donation + SAM-177 enum_info.hpp)
 # + 102095 (SAM-185 side: geom 32529 + stats 34832 new, simd +21561,
 # math +3927, rand +9246) = 1046101 measured on the merged tree (exact;
 # T0 lean 85336 = dev fact, SAM-185 touches no lean file; T1 247230 + 9246
 # rand = 256476, tier/dota edges unchanged); re-pinned to fact.
-# Merge SAM-179 + dev SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
-# 1046101 (dev) + 48347 (SAM-179-only fn files: io 11571 + settings 14937
-# + timers 17490 + clock EngineClock/EngineTime delta 2864 + timer_wheel
-# delta 1485; settings measures 14937 here vs the 13506 HEAD pin, +1431)
-# = 1094448 measured on the merged tree (exact; T0 lean 85336 = dev fact,
-# T1 256476 = dev fact, SAM-179 touches no T1 file, tier/dota edges
-# unchanged); re-pinned to fact.
+# Merge SAM-188 + dev SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
+# all 977195 (HEAD: SAM-188 compat/test/bench/log) + 102095 (dev SAM-185
+# side: geom 32529 + stats 34832 new, simd +21561, math +3927, rand +9246)
+# + 24 (bench.hpp 7960 -> 7984 measured drift) = 1079314 measured on the
+# merged tree (exact; T0 lean 85336 exact, T1 256476 = dev fact, HEAD touches
+# no T1 file; tier/dota edges unchanged); re-pinned to fact.
+# SAM-188 CI fix 3: all 1079314 -> 1079606 (+292: CI fix 2 hunk in untiered
+# compat.hpp — deduced-auto ToUnderlying note for MSVC C2672/[SAM188-E06];
+# T0/T1 unchanged, tier/dota edges unchanged); re-pinned to fact.
+# SAM-188 round 1 (review fixes): all 1079606 -> 1085622 (+6016 fact:
+# compat Assume/InConsteval/SelfValue + kHas ties, test MakeCase + NaN guard,
+# bench requires-concept, log overflow counting; T0/T1 unchanged,
+# tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-179 + dev SAM-185/SAM-184/SAM-163/SAM-177 (dev side of this
+# merge, union): 1046101 (dev) + 48347 (SAM-179-only fn files: io 11571 +
+# settings 14937 + timers 17490 + clock EngineClock/EngineTime delta 2864 +
+# timer_wheel delta 1485; settings measures 14937 here vs the 13506 HEAD
+# pin, +1431) = 1094448 measured on the merged tree (exact; T0 lean 85336 =
+# dev fact, T1 256476 = dev fact, SAM-179 touches no T1 file, tier/dota
+# edges unchanged); re-pinned to fact.
 # Merge SAM-178 + dev SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
 # all 1046101 (dev: SAM-185 geom/stats/simd/math/rand + SAM-184 CI-fix-4 +
 # SAM-163 priority donation + SAM-177 enum_info.hpp) + 3753 (SAM-178
@@ -1163,6 +1181,19 @@ vscript-coverage-check:
 # SAM-178 review fix 1: +899 B manifest.hpp 14792 -> 15691 (BadModes reject +
 # ManifestExportsMatch + CheckManifest modes gate, task K-15); T0 lean/T1
 # unchanged -> all = 1050753 re-measured on this tree; re-pinned to fact.
+# Merge SAM-188 + dev SAM-178/SAM-185 (this merge, second attempt, union):
+# all 1085622 (HEAD: SAM-188 compat/test/bench/log + CI fix 3 + round 1)
+# + 4652 (dev SAM-178 manifest.hpp 11039 -> 15691 incl. review fix 1)
+# + 2341 (merged-tree growth past both pins: crt +349, option_core +292,
+# option_ops +556, result_core +588, result_ops +556 — hunks from both sides
+# combined) = 1092615 measured on the merged tree (exact; T0 lean 85336 ->
+# 86565 = +1229 fact, T1 256476 exact, tier/dota edges unchanged);
+# re-pinned to fact.
+# SAM-188 CI fix 6: all 1092615 -> 1092694 (+79), T0 lean 86565 -> 86644
+# (+79): the union re-pin above missed the lean hunk in fn/hash.hpp
+# (7936 -> 8015: CI fix 5 removed the ambiguous uint32_t HashCombine
+# overload for LP64 and documented it; the comment lines are the +79).
+# T1 256476 exact, tier/dota edges unchanged; re-pinned to fact.
 # just fn-budget-check
 # Merge SAM-186 + dev SAM-184/SAM-163 (this merge, union): all 1102088 =
 # 1045950 (HEAD: SAM-186 coro/json/kv/ser + review fixes) + 55202 (dev:
@@ -1198,19 +1229,34 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
-    # 1050753 (dev) + 49969 (SAM-179-only fn growth: io 11571 + settings 15381
-    # + timers 17490 + clock delta 2864 + timer_wheel delta 2663) = 1100722 measured
-    # on the merged tree (exact; T0 lean 85336 / T1 256476 carry dev exact,
-    # tier/dota edges unchanged); re-pinned to fact (dev-side history kept).
+    # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (dev side of
+    # this merge, union): 1050753 (dev) + 49969 (SAM-179-only fn growth:
+    # io 11571 + settings 15381 + timers 17490 + clock delta 2864 +
+    # timer_wheel delta 2663) = 1100722 measured on the merged tree (exact;
+    # T0 lean 85336 / T1 256476 carry dev exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # Merge SAM-188 + dev SAM-179 (this merge, union): 1092694 (HEAD:
+    # SAM-188 compat/test/bench/log + CI fixes + round 1 + SAM-178 manifest)
+    # + 49969 (dev SAM-179-only fn growth: io 11571 + settings 15381 +
+    # timers 17490 + clock delta 2864 + timer_wheel delta 2663; disjoint
+    # files) = 1142663 measured on the merged tree (exact; T0 lean 86644
+    # exact, T1 256476 exact, tier/dota edges unchanged); re-pinned to fact.
     # Merge SAM-186 + dev SAM-179 (this merge, union): 1224916 (HEAD SAM-186) +
     # 49969 (dev-only SAM-179 growth: io 11571 + settings 15381 + timers 17490 +
     # clock delta 2864 + timer_wheel delta 2663) = 1274885 measured on the merged
     # tree (exact; T0 lean 85541 / T1 294314 carry HEAD exact, tier/dota edges
     # unchanged); re-pinned to fact.
-    $t0max = 85541
+    # Merge SAM-186 + dev SAM-188 (this merge, union): 1274885 (HEAD SAM-186:
+    # coro/json/kv/ser + review fixes) + 39521 (dev SAM-188-only files, disjoint:
+    # compat 9522 + log 11743 + bench 8342 + test 9914) + 2774 (shared-file union
+    # drift: portable FN_NOINLINE + doc comments in crt +349, hash +79,
+    # option_core +1028, option_ops +434, result_core +450, result_ops +434) =
+    # 1317180 measured on the merged tree (exact; T0 lean 87447 = 85541 HEAD +
+    # 1906 noinline/doc hunks, T1 294314 carry HEAD exact, tier/dota edges
+    # unchanged); re-pinned to fact.
+    $t0max = 87447
     $t1max = 294314
-    $allmax = 1274885
+    $allmax = 1317180
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

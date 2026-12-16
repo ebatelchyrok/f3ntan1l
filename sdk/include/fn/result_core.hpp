@@ -189,12 +189,11 @@ public:
     struct promise_type;
     struct CoroCarrier;
 
-#if defined(_MSC_VER)
-    __declspec(noinline)
-#else
-    __attribute__((noinline))
-#endif
-    static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+    // What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
+    // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+    // Cost: zero (one resume + destroy, no allocation).
+    // Thread: any (synchronous ramp: resumes inline on the caller thread).
+    FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     // Defined in fn/result_ops.hpp.
     struct OptionBridgeConstAwaiter;
@@ -522,12 +521,11 @@ public:
     struct promise_type;
     struct CoroCarrier;
 
-#if defined(_MSC_VER)
-    __declspec(noinline)
-#else
-    __attribute__((noinline))
-#endif
-    static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+    // What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
+    // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+    // Cost: zero (one resume + destroy, no allocation).
+    // Thread: any (synchronous ramp: resumes inline on the caller thread).
+    FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     // Defined in fn/result_ops.hpp (single definition; see SAM-103 owner fix).
     struct OptionBridgeAwaiter;

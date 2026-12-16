@@ -318,6 +318,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Data() overloads + comments, FaultFrame::operator==, second
 # Option<T&>::FromCoro guard). No new header enters the lion closure
 # (json/kv/ser/coro stay outside it); re-pinned to this tool's output.
+# SAM-188 (plan_v3 F-19/F-20/F-21 test/bench/log): 11731032 -> 11733373
+# (+2341 at 82 files: growth inside existing fn/ closure members from this
+# branch — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# option_core/option_ops/result_core/result_ops; no new files, no new
+# closure edges, omni ratio steady at ~2.20x); re-pinned to fact via this
+# tool's output.
 # Merge SAM-179 + dev SAM-181/SAM-184/SAM-163 (this merge, union):
 # 11731032 (dev) + 4262 (SAM-179-only 8 Runtime appendix verbs + union
 # history comments in bridge_def.hpp / abi_autogen.hpp, disjoint files)
@@ -335,7 +341,15 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # hotkey verbs +899, disjoint files) = 11737479 at 82 files, re-measured via
 # this tool's output on the merged tree (omni ratio steady at ~2.21x);
 # re-pinned to fact.
-CLOSURE_BYTES_PIN = 11737479
+# Merge SAM-186 + dev SAM-188 (this merge, union): 11737479 (HEAD SAM-186 +
+# dev SAM-179 verbs) + 2695 (dev SAM-188-only fn/ closure growth — portable
+# FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# option_core/option_ops/result_core/result_ops, disjoint files; +2341 on the
+# dev tree, +2695 against the merged tree where the shared noinline hunks
+# resolve to the FN_NOINLINE spelling) = 11740174 at 82 files, re-measured via
+# this tool's output on the merged tree (omni ratio steady at ~2.21x);
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 11740174
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

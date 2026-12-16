@@ -380,13 +380,12 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     // P0-11: no generic await_transform, foreign awaitables are a compile error here.
 };
 
+// What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
+// Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+// Cost: zero (one resume + destroy, no allocation).
+// Thread: any (synchronous ramp: resumes inline on the caller thread).
 template <typename T, typename E>
-#if defined(_MSC_VER)
-__declspec(noinline)
-#else
-__attribute__((noinline))
-#endif
-Result<T, E> Result<T, E>::FromCoro(
+FN_NOINLINE Result<T, E> Result<T, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
     if (!h) {
         if constexpr (detail::kResOomFallback<E>) {
@@ -788,13 +787,12 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     // P0-11: no generic await_transform, foreign awaitables are a compile error here.
 };
 
+// What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
+// Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+// Cost: zero (one resume + destroy, no allocation).
+// Thread: any (synchronous ramp: resumes inline on the caller thread).
 template <typename E>
-#if defined(_MSC_VER)
-__declspec(noinline)
-#else
-__attribute__((noinline))
-#endif
-Result<void, E> Result<void, E>::FromCoro(
+FN_NOINLINE Result<void, E> Result<void, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
     if (!h) {
         if constexpr (detail::kResOomFallback<E>) {
