@@ -43,3 +43,6 @@ vc140.pdb
 /.envrc
 /.gemini
 /.mcp.json
+
+# SAM-167: wave-0 acceptance report (just wave0-accept run artifact)
+bench/wave0_accept.md
