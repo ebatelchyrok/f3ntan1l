@@ -24731,6 +24731,207 @@ bool RunSuiteSam177(const HostBindings &host,
   return true;
 }
 
+// Suite SAM-182: [План v3][В1-11] hero packs, map zones, BVH index.
+// ---------------------------------------------------------------------------
+// Static storage for the 10k-point BVH test (the index owns ~800KB at this
+// capacity: never a stack local).
+namespace sam182 {
+constexpr size_t kPoints = 10000;
+constexpr size_t kIndexCap = 10240;
+Vec3 s_pts[kPoints];
+uint32_t s_got[kIndexCap];
+uint32_t s_want[kIndexCap];
+map::BvhIndex<kIndexCap> s_index;
+} // namespace sam182
+
+bool RunSuiteSam182(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-182] hero packs, map zones, BVH index...\n");
+  (void)api;
+
+  // 1. Hero pack: Lion static rows (abilities/talents/facets live in the
+  // committed tables; the pack only aggregates them, no new strings).
+  {
+    const pack::HeroPack lion = pack::For(HeroId::Lion);
+    CHECK(lion.valid());
+    CHECK(lion.hero == HeroId::Lion);
+    CHECK(lion.spec != nullptr);
+    CHECK(lion.spec->attack_range == 600u);
+    CHECK(lion.talents.size() == 8u);
+    CHECK(!lion.facets.empty());
+    CHECK(lion == pack::For<heroes::Lion>());
+    const pack::HeroPack unknown = pack::For(HeroId{});
+    CHECK(!unknown.valid() && unknown.spec == nullptr);
+  }
+
+  // 2. ComboSeed: disables first, ultimate last, talents skipped.
+  // Insertion and slot order are deliberately inverted (ultimate added
+  // first in slot 0, disable second in slot 5): the expected
+  // [impale, finger] matches neither, so only rank ordering passes.
+  // The talent uses an active behavior so the skip cannot be read as a
+  // Passive/inactive artifact; the premises pin both table sides (listed
+  // in TalentsFor, no AbilitySpec row, so the unknown-spec guard backstops
+  // the talent-id guard that runs first).
+  CHECK(db::HasTalent(HeroId::Lion, AbilityId::SpecialBonusUniqueLion6));
+  CHECK(traits::SpecOf(AbilityId::SpecialBonusUniqueLion6) == nullptr);
+  host.MockReset();
+  host.MockSetTime(600.0f, 570.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  HeroInfo info{};
+  info.kind = EntityKind::Hero;
+  info.team = Enum::TeamNum::Radiant;
+  info.is_alive = true;
+  info.is_dormant = false;
+  info.pos = {0.0f, 0.0f, 128.0f};
+  info.hp = 1000.0f;
+  info.max_hp = 1200.0f;
+  const uint64_t lion_raw = host.MockSpawnUnit(&info, "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  ActionInfo finger_info{};
+  finger_info.slot = 0;
+  finger_info.level = 1;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  ActionInfo impale_info{};
+  impale_info.slot = 5;
+  impale_info.level = 1;
+  impale_info.is_learned = true;
+  impale_info.is_ready = true;
+  impale_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &impale_info, "lion_impale", 0, 0);
+  ActionInfo talent_info{};
+  talent_info.slot = 7;
+  talent_info.level = 1;
+  talent_info.is_learned = true;
+  talent_info.is_ready = true;
+  talent_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &talent_info, "special_bonus_unique_lion_6", 0,
+                     0);
+  host.Tick(1, 0.033f);
+  {
+    const CHero lion(Handle{lion_raw});
+    CAbility seed[8]{};
+    const size_t n = pack::ComboSeed(HeroId::Lion, lion, seed, 8);
+    CHECK(n == 2u);
+    if (n == 2u) {
+      CHECK(seed[0].Is(AbilityId::LionImpale));
+      CHECK(seed[1].Is(AbilityId::LionFingerOfDeath));
+    }
+    CHECK(pack::ComboSeed(HeroId::Lion, lion, nullptr, 8) == 0u);
+    CHECK(pack::ComboSeed(HeroId::Lion, CHero{}, seed, 8) == 0u);
+  }
+
+  // 3. Static zones: camps carry their block zone, runes sit on
+  // traversable cells. Empty tables (entity lump undecodable) are an
+  // honest SKIP, like Suite 26 — never fabricated coordinates.
+  // The buffer is sized from the tables, so filling them later turns
+  // SKIP into real coverage with no code changes (docs promise kept).
+  {
+    constexpr size_t kZonesNeed = map_data::kCampBoxes.size() +
+                                 map_data::kRuneSpawns.size() + 2u;
+    map::Zone zones[kZonesNeed]{};
+    const size_t nz = map::CollectStaticZones(zones, kZonesNeed);
+    CHECK(nz == kZonesNeed);
+    bool radiant = false;
+    bool dire = false;
+    for (size_t i = 0; i < nz; ++i) {
+      if (zones[i].center == map::kRadiantFountain) {
+        radiant = true;
+      }
+      if (zones[i].center == map::kDireFountain) {
+        dire = true;
+      }
+    }
+    CHECK(radiant && dire);
+    for (const auto &b : map_data::kCampBoxes) {
+      CHECK(b.min.x < b.max.x && b.min.y < b.max.y);
+      bool found = false;
+      for (size_t i = 0; i < nz; ++i) {
+        if (zones[i].kind == map::ZoneKind::Camp && zones[i].id == b.id) {
+          found = true;
+          CHECK(zones[i].Contains(b.center));
+          // Center alone is distance 0 (trivially inside any disc): a
+          // far point must fall outside to prove the radius is bounded.
+          const Vec3 far_pt{b.center.x + 100000.0f, b.center.y, b.center.z};
+          CHECK(!zones[i].Contains(far_pt));
+        }
+      }
+      CHECK(found);
+    }
+    for (const auto &r : map_data::kRuneSpawns) {
+      CHECK(GridNav::IsTraversable(r.pos));
+      for (size_t i = 0; i < nz; ++i) {
+        if (zones[i].kind == map::ZoneKind::Rune && zones[i].id == r.id) {
+          CHECK(zones[i].Contains(r.pos));
+          const Vec3 off{r.pos.x + 1.0f, r.pos.y, r.pos.z};
+          CHECK(!zones[i].Contains(off));
+        }
+      }
+    }
+    if (map_data::kCampBoxes.empty() && map_data::kRuneSpawns.empty()) {
+      std::printf("[Suite SAM-182] SKIP: camp/rune tables empty (entity "
+                  "lump undecodable); only the 2 fountain zones collected.\n");
+    }
+  }
+
+  // 4. BVH radius query agrees with brute force on 10 000 random points.
+  {
+    fn::Pcg32 rng(0x182u);
+    for (size_t i = 0; i < sam182::kPoints; ++i) {
+      sam182::s_pts[i] = Vec3{rng.NextFloat(-8000.0f, 8000.0f),
+                              rng.NextFloat(-8000.0f, 8000.0f), 0.0f};
+    }
+    CHECK(sam182::s_index.Rebuild(
+        std::span<const Vec3>(sam182::s_pts, sam182::kPoints)));
+    CHECK(sam182::s_index.Size() == sam182::kPoints);
+    constexpr float kRadii[4] = {100.0f, 400.0f, 1200.0f, 3000.0f};
+    for (int q = 0; q < 200; ++q) {
+      const Vec3 c{rng.NextFloat(-8000.0f, 8000.0f),
+                   rng.NextFloat(-8000.0f, 8000.0f), 0.0f};
+      const float r = kRadii[static_cast<size_t>(q) % 4u];
+      const size_t ng = sam182::s_index.QueryRadius(
+          c, r, std::span<uint32_t>(sam182::s_got, sam182::kIndexCap));
+      size_t nw = 0;
+      const float r2 = r * r;
+      for (size_t i = 0; i < sam182::kPoints; ++i) {
+        if (sam182::s_pts[i].DistanceSqr2D(c) <= r2) {
+          sam182::s_want[nw++] = static_cast<uint32_t>(i);
+        }
+      }
+      CHECK(ng == nw);
+      if (ng == nw) {
+        std::sort(sam182::s_got, sam182::s_got + ng);
+        std::sort(sam182::s_want, sam182::s_want + nw);
+        CHECK(std::equal(sam182::s_got, sam182::s_got + ng,
+                         sam182::s_want));
+      }
+    }
+    // Bench (gateway convention, cf. Suite 180): 2000 radius queries.
+    {
+      volatile size_t sink = 0;
+      auto t0 = std::chrono::steady_clock::now();
+      for (int q = 0; q < 2000; ++q) {
+        const Vec3 c{static_cast<float>(q % 160) * 100.0f - 8000.0f,
+                     static_cast<float>((q * 7) % 160) * 100.0f - 8000.0f,
+                     0.0f};
+        sink += sam182::s_index.QueryRadius(
+            c, 1200.0f, std::span<uint32_t>(sam182::s_got, sam182::kIndexCap));
+      }
+      auto t1 = std::chrono::steady_clock::now();
+      const double ns =
+          static_cast<double>((t1 - t0).count()) / 2000.0;
+      std::printf("[Suite SAM-182] bench BvhIndex radius query (10k pts, "
+                  "r=1200): %.2f ns/op, sink=%u\n",
+                  ns, static_cast<unsigned>(sink));
+    }
+  }
+
+  std::printf("[Suite SAM-182] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE SAM-167: wave-0 acceptance ====================
 // plan_v3 Z-02 волна 0 (признак готовности): sam98_industrial_typed как
 // COFF-образ грузится новым загрузчиком (процесс плагина, handle модуля,
@@ -24955,6 +25156,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);
+  ok = ok && RunSuiteSam182(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
 // SAM-130 new-plugin scenarios: generated calls append below.
 

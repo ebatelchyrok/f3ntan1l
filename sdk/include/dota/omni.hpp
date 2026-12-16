@@ -41,7 +41,9 @@
 // path without omni.hpp), not silently read the wrong overlay in CurrentOrder().
 static_assert(dota::schema::blob::m_CurrentQueuedOrder == 0xD6EBD48Du,
               "SAM-136: blob hash drifted, update the CurrentOrder() literal in dota/entities.hpp");
+#include "dota/hero_pack.hpp"
 #include "dota/map_data.hpp"
+#include "dota/map_index.hpp"
 #include "dota/par_query.hpp"
 #include "dota/phase.hpp"
 #include "dota/plugin.hpp"
