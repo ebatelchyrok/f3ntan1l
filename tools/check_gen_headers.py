@@ -139,7 +139,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Contains + ExtendFrom partial-fill Bump fix in inplace_vec.hpp, which
 # is in the lion closure via vec.hpp; deque.hpp / flat_map.hpp deltas
 # stay outside this closure (file count unchanged). Re-pinned to fact.
-CLOSURE_BYTES_PIN = 10615142
+# SAM-180 review fix 2: 10615142 -> 10615162 (+20, still 79 files):
+# InplaceVec ExtendFrom empty Bump guard (`if (size_ != start) Bump()`)
+# in inplace_vec.hpp, in the lion closure via vec.hpp; deque.hpp
+# GrowBack/GrowFront deltas stay outside this closure. Re-pinned to fact.
+CLOSURE_BYTES_PIN = 10615162
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

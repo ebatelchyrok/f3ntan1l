@@ -1,7 +1,7 @@
 {
   "t0_lean": 74540,
-  "t1": 234197,
-  "all": 872415,
+  "t1": 236466,
+  "all": 874704,
   "files": {
     "algo": 20150,
     "bits": 5854,
@@ -9,7 +9,7 @@
     "clock": 13429,
     "crt": 4686,
     "defer": 1043,
-    "deque": 17745,
+    "deque": 20014,
     "enum_flags": 1881,
     "enum_map": 5266,
     "error_traits": 988,
@@ -28,7 +28,7 @@
     "frame_arena": 4973,
     "hash": 7936,
     "hash_types": 2311,
-    "inplace_vec": 20510,
+    "inplace_vec": 20530,
     "interner": 4204,
     "lru_cache": 8145,
     "manifest": 11039,
