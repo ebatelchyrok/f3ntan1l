@@ -41,14 +41,35 @@ struct HeroPack {
 
   // What: Compares two packs field-by-field (MSVC rejects defaulted ==
   // over std::span members, C2280: span is not equality-comparable there).
-  // Low-level: pointer compares for the borrowed table rows, then
-  // element-wise compares of the borrowed spans; facet names compare by
-  // content (null-safe), so packs from distinct table copies still match.
+  // Low-level: content compares of the borrowed rows (spec via its
+  // defaulted ==, roles field-by-field) and element-wise compares of the
+  // borrowed spans; facet names compare by content (null-safe), so packs
+  // from distinct table copies still match.
   // Cost: O(talents + facets), no allocation.
   // Thread: any.
   constexpr bool operator==(const HeroPack &o) const noexcept {
-    if (hero != o.hero || spec != o.spec || roles != o.roles) {
+    if (hero != o.hero) {
       return false;
+    }
+    if ((spec == nullptr) != (o.spec == nullptr) ||
+        (roles == nullptr) != (o.roles == nullptr)) {
+      return false;
+    }
+    if (spec != nullptr && !(*spec == *o.spec)) {
+      return false;
+    }
+    if (roles != nullptr) {
+      const db::HeroRoleSpec &a = *roles;
+      const db::HeroRoleSpec &b = *o.roles;
+      if (a.hero != b.hero || a.roles != b.roles ||
+          a.complexity != b.complexity) {
+        return false;
+      }
+      for (size_t i = 0; i < 8; ++i) {
+        if (a.role_levels[i] != b.role_levels[i]) {
+          return false;
+        }
+      }
     }
     if (talents.size() != o.talents.size() ||
         facets.size() != o.facets.size()) {
@@ -120,8 +141,8 @@ inline size_t ComboSeed(HeroId hero, CHero me, CAbility *out,
   if (out == nullptr || cap == 0 || !me) {
     return 0;
   }
-  CAbility buf[32]{};
-  const size_t n = me.AbilitiesInto(std::span<CAbility>(buf, 32));
+  CAbility buf[64]{};
+  const size_t n = me.AbilitiesInto(std::span<CAbility>(buf, 64));
   const std::span<const AbilityId> talents = db::TalentsFor(hero);
   size_t m = 0;
   // Rank: 0 disables, 1 nukes, 2 other active spells, 3 ultimates.

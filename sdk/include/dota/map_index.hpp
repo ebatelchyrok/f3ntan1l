@@ -192,11 +192,21 @@ public:
             }
           }
         }
-      } else {
+      } else if (top + 2 <= 64) {
         // Depth-capped build keeps the frontier within the stack.
-        if (top + 2 <= 64) {
-          stack[top++] = nd.left;
-          stack[top++] = nd.right;
+        stack[top++] = nd.left;
+        stack[top++] = nd.right;
+      } else {
+        // Unreachable at kMaxDepth=60 (frontier holds at most depth + 1
+        // nodes): scan the node as a leaf so the result stays complete
+        // instead of silently dropping a subtree.
+        for (int32_t k = 0; k < nd.count; ++k) {
+          const uint32_t idx = order_[nd.start + k];
+          if (points_[idx].DistanceSqr2D(c) <= r2) {
+            if (m < out.size()) {
+              out[m++] = idx;
+            }
+          }
         }
       }
     }

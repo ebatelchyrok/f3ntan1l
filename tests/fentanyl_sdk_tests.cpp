@@ -24758,6 +24758,15 @@ bool RunSuiteSam182(const HostBindings &host,
   }
 
   // 2. ComboSeed: disables first, ultimate last, talents skipped.
+  // Insertion and slot order are deliberately inverted (ultimate added
+  // first in slot 0, disable second in slot 5): the expected
+  // [impale, finger] matches neither, so only rank ordering passes.
+  // The talent uses an active behavior so the skip cannot be read as a
+  // Passive/inactive artifact; the premises pin both table sides (listed
+  // in TalentsFor, no AbilitySpec row, so the unknown-spec guard backstops
+  // the talent-id guard that runs first).
+  CHECK(db::HasTalent(HeroId::Lion, AbilityId::SpecialBonusUniqueLion6));
+  CHECK(traits::SpecOf(AbilityId::SpecialBonusUniqueLion6) == nullptr);
   host.MockReset();
   host.MockSetTime(600.0f, 570.0f,
                    static_cast<int32_t>(Enum::GameState::GameInProgress), true);
@@ -24771,26 +24780,26 @@ bool RunSuiteSam182(const HostBindings &host,
   info.max_hp = 1200.0f;
   const uint64_t lion_raw = host.MockSpawnUnit(&info, "npc_dota_hero_lion",
                                                "C_DOTA_BaseNPC_Hero", true);
-  ActionInfo impale_info{};
-  impale_info.slot = 0;
-  impale_info.level = 1;
-  impale_info.is_learned = true;
-  impale_info.is_ready = true;
-  impale_info.behavior = Enum::AbilityBehavior::UnitTarget;
-  host.MockAddAction(lion_raw, &impale_info, "lion_impale", 0, 0);
   ActionInfo finger_info{};
-  finger_info.slot = 3;
+  finger_info.slot = 0;
   finger_info.level = 1;
   finger_info.is_learned = true;
   finger_info.is_ready = true;
   finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
   host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  ActionInfo impale_info{};
+  impale_info.slot = 5;
+  impale_info.level = 1;
+  impale_info.is_learned = true;
+  impale_info.is_ready = true;
+  impale_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &impale_info, "lion_impale", 0, 0);
   ActionInfo talent_info{};
   talent_info.slot = 7;
   talent_info.level = 1;
   talent_info.is_learned = true;
   talent_info.is_ready = true;
-  talent_info.behavior = Enum::AbilityBehavior::Passive;
+  talent_info.behavior = Enum::AbilityBehavior::UnitTarget;
   host.MockAddAction(lion_raw, &talent_info, "special_bonus_unique_lion_6", 0,
                      0);
   host.Tick(1, 0.033f);
@@ -24810,11 +24819,14 @@ bool RunSuiteSam182(const HostBindings &host,
   // 3. Static zones: camps carry their block zone, runes sit on
   // traversable cells. Empty tables (entity lump undecodable) are an
   // honest SKIP, like Suite 26 — never fabricated coordinates.
+  // The buffer is sized from the tables, so filling them later turns
+  // SKIP into real coverage with no code changes (docs promise kept).
   {
-    map::Zone zones[8]{};
-    const size_t nz = map::CollectStaticZones(zones, 8);
-    CHECK(nz == map_data::kCampBoxes.size() + map_data::kRuneSpawns.size() +
-                   2u);
+    constexpr size_t kZonesNeed = map_data::kCampBoxes.size() +
+                                 map_data::kRuneSpawns.size() + 2u;
+    map::Zone zones[kZonesNeed]{};
+    const size_t nz = map::CollectStaticZones(zones, kZonesNeed);
+    CHECK(nz == kZonesNeed);
     bool radiant = false;
     bool dire = false;
     for (size_t i = 0; i < nz; ++i) {
@@ -24833,12 +24845,23 @@ bool RunSuiteSam182(const HostBindings &host,
         if (zones[i].kind == map::ZoneKind::Camp && zones[i].id == b.id) {
           found = true;
           CHECK(zones[i].Contains(b.center));
+          // Center alone is distance 0 (trivially inside any disc): a
+          // far point must fall outside to prove the radius is bounded.
+          const Vec3 far{b.center.x + 100000.0f, b.center.y, b.center.z};
+          CHECK(!zones[i].Contains(far));
         }
       }
       CHECK(found);
     }
     for (const auto &r : map_data::kRuneSpawns) {
       CHECK(GridNav::IsTraversable(r.pos));
+      for (size_t i = 0; i < nz; ++i) {
+        if (zones[i].kind == map::ZoneKind::Rune && zones[i].id == r.id) {
+          CHECK(zones[i].Contains(r.pos));
+          const Vec3 off{r.pos.x + 1.0f, r.pos.y, r.pos.z};
+          CHECK(!zones[i].Contains(off));
+        }
+      }
     }
     if (map_data::kCampBoxes.empty() && map_data::kRuneSpawns.empty()) {
       std::printf("[Suite SAM-182] SKIP: camp/rune tables empty (entity "
