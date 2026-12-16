@@ -52,10 +52,48 @@ namespace detail {
 
     // Report step of the crash path, factored out so tests can observe the
     // (msg, file, line) forwarding without executing the abort that follows.
+    // SAM-184: in release FN_ASSERT must still tell the author where and why
+    // even when the host bound Log/FormatStr but no Panic verb: fall back to
+    // one Error log line (manual copy, no CRT). With Panic bound the verb
+    // carries (msg, file, line) as before.
     inline void PanicReport(const char* msg, const char* file, int32_t line) noexcept {
         const CrtApi* crt = LoadCrt();
         if (crt && crt->Panic) {
             crt->Panic(msg, file, line);
+            return;
+        }
+        if (crt && crt->Log) {
+            char buf[256];
+            size_t n = 0;
+            if (crt->FormatStr) {
+                const int32_t w = crt->FormatStr(buf, sizeof(buf), "FN_ASSERT %s:%d: %s",
+                    file ? file : "", line, msg ? msg : "");
+                if (w > 0) n = static_cast<size_t>(w) < sizeof(buf) ? static_cast<size_t>(w) : sizeof(buf);
+            }
+            if (n == 0) {
+                // Manual "file:line msg" assembly: no CRT calls, no FormatStr.
+                const char* f = file != nullptr ? file : "";
+                while (*f != '\0' && n + 1 < sizeof(buf)) buf[n++] = *f++;
+                if (n + 1 < sizeof(buf)) buf[n++] = ':';
+                int64_t mag = static_cast<int64_t>(line);
+                if (mag < 0) {
+                    if (n + 1 < sizeof(buf)) buf[n++] = '-';
+                    mag = -mag;
+                }
+                char rev[20]{};
+                size_t rn = 0;
+                const uint64_t u = static_cast<uint64_t>(mag);
+                uint64_t q = u;
+                do {
+                    rev[rn++] = static_cast<char>('0' + (q % 10u));
+                    q /= 10u;
+                } while (q != 0u && rn < sizeof(rev));
+                while (rn != 0u && n + 1 < sizeof(buf)) buf[n++] = rev[--rn];
+                if (n + 1 < sizeof(buf)) buf[n++] = ' ';
+                const char* m = msg != nullptr ? msg : "";
+                while (*m != '\0' && n + 1 < sizeof(buf)) buf[n++] = *m++;
+            }
+            if (n > 0) crt->Log(3u /* Error: LogLevel declared below */, buf, n);
         }
     }
 
