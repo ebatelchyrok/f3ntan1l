@@ -1,7 +1,7 @@
 {
   "t0_lean": 74540,
   "t1": 245249,
-  "all": 973861,
+  "all": 974458,
   "files": {
     "algo": 20150,
     "bits": 5854,
@@ -26,7 +26,7 @@
     "fn_ref": 7915,
     "format": 1161,
     "frame_arena": 4973,
-    "geom": 31525,
+    "geom": 32122,
     "hash": 7936,
     "hash_types": 2311,
     "inplace_vec": 20530,
