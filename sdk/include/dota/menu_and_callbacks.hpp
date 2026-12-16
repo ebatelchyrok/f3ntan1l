@@ -4,6 +4,7 @@
 #include "dota/config.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/events.hpp"
+#include "dota/live.hpp"
 #include "dota/monitors.hpp"
 #include "dota/net.hpp"
 #include "dota/phase.hpp"
@@ -1914,6 +1915,14 @@ template <typename ScriptClass, typename WireFn>
 bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         const char *name, int32_t priority,
                         WireFn &&wire_fn) noexcept {
+  // SAM-183 E01: Now<T> в состоянии плагина запрещён (и старый DOTA_SCRIPT,
+  // и новый dota::Plugin — оба идут сюда). Хранить — только Live<T>.
+  static_assert(!::dota::detail_live::ContainsNowTick<ScriptClass>(),
+                "[SAM183-E01] Now<T> нельзя хранить в состоянии плагина: это "
+                "вид на сущность в текущем тике, после смерти сущности он "
+                "пустеет, а после тика протухает. Храните dota::Live<T> и "
+                "открывайте вид в тике через live.Now(g). См. "
+                "docs/migration_live.md.");
   // SAM-160: single-major gate. Same major with pin drift loads: the table
   // is append-only, so an older plugin only calls indices that still exist.
   // The other direction (new plugin on an old host) is rejected host-side

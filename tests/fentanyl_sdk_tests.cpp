@@ -16519,6 +16519,45 @@ bool RunSuite40Sam65(const HostBindings &host,
     CHECK(ghost.Snapshot() == nullptr);
   }
 
+  // P8 (SAM-183): Live<T>/Now<T> — хранимая ручка, живость при использовании.
+  {
+    static_assert(sizeof(Live<CHero>) == 8,
+                  "dota::Live must stay an 8-byte handle");
+    static_assert(std::is_trivially_copyable_v<Live<CHero>>,
+                  "dota::Live must stay trivially copyable");
+    static_assert(std::is_copy_constructible_v<Live<CHero>>,
+                  "dota::Live must be storable");
+    static_assert(!std::is_copy_constructible_v<Now<CHero>>,
+                  "dota::Now must not be copyable out of the tick");
+    static_assert(!std::is_default_constructible_v<Now<CHero>>,
+                  "dota::Now must not be default-constructible");
+    static_assert(std::is_move_constructible_v<Now<CHero>>,
+                  "dota::Now must move into fn::Option");
+    RequireTickLocal<Live<CHero>>();
+    RequireTickLocal<int>();
+
+    Live<CHero> stored{CHero(Handle{s.hero})};
+    CHECK(static_cast<bool>(stored));
+    CHECK(stored.Id().raw == s.hero);
+    {
+      fn::Option<Now<CHero>> view = stored.Now(ctx::g);
+      CHECK(view.HasValue());
+      const Now<CHero> &n = *view;
+      CHECK(n->Id().raw == s.hero);
+      CHECK(n->Hp().ValueOr(0) == 850);
+      Live<CHero> back = n.Live();
+      CHECK(back == stored);
+    }
+    // Пустой Live даёт пустой Now без обращения к миру.
+    CHECK(!Live<CHero>{}.Now(ctx::g).HasValue());
+    // После смерти сущности вид пустеет, а не висит: не UB.
+    host.MockDestroyEntity(s.hero);
+    host.Tick(901, 0.033f);
+    CHECK(stored); // ручка цела...
+    CHECK(!stored.Now(ctx::g).HasValue()); // ...а сущность мертва
+    CHECK(!CHero(Handle{s.hero}).IsLive());
+  }
+
   dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   host.MockReset();
