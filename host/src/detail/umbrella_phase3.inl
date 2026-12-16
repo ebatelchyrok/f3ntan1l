@@ -913,6 +913,24 @@ bool Hero_TalentIsLearned(dota::Handle hero, int32_t talent_idx) {
     std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
     const auto* b = host::GetOrBuildUnitBundle(hero);
     if (!b) return false;
+    // Table-aware path: talent_idx is the position in db::TalentsFor, so match
+    // the expected talent by name hash. Counting spawned talents in insertion
+    // order misattributes a lone tier-15 talent to index 0.
+    if (dota::db::FindHero(static_cast<dota::HeroId>(dota::Hash(b->unit_name))) != nullptr) {
+        const auto talents = dota::db::TalentsFor(
+            static_cast<dota::HeroId>(dota::Hash(b->unit_name)));
+        if (talent_idx >= static_cast<int32_t>(talents.size())) return false;
+        const uint32_t want =
+            static_cast<uint32_t>(talents[static_cast<size_t>(talent_idx)]);
+        for (dota::Handle ah : b->abilities) {
+            auto it = host::g_Runtime.action_names.find(ah.raw);
+            if (it == host::g_Runtime.action_names.end()) continue;
+            if (static_cast<uint32_t>(dota::Hash(std::string_view(it->second))) != want)
+                continue;
+            return Ability_GetLevel(ah) > 0;
+        }
+        return false;
+    }
     int32_t seen_talent = 0;
     for (dota::Handle ah : b->abilities) {
         if (auto it = host::g_Runtime.action_names.find(ah.raw);

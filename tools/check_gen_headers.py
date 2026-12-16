@@ -218,7 +218,29 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # deltas in closure members (+886 crt manual file:line fallback, +407 fault
 # Because msg adoption, +46 result_core, +131 result_ops; algo/par stay
 # outside the lion closure); re-pinned to fact.
-CLOSURE_BYTES_PIN = 10668381
+# SAM-181 (plan_v3 B1-9 talents/facets): 10626642 -> 10629210 (+2568 at
+# 79 files: hero_base.hpp typed Has<Talent>/TalentTierOf/TalentTier + using
+# CNPC::Has + api_docs doc blocks, in the lion closure via lion.gen.hpp;
+# new facets.gen.hpp and talent_bonus.hpp stay outside this closure, file
+# count unchanged); re-pinned to fact via this tool's output.
+# SAM-181 CI fix 3 (plan_v3 B1-9): 10629210 -> 11689293 (+1060083 at
+# 81 files). The delta is the feature's data, not accidental bloat:
+# special.hpp now samples the shared specials table (HasScepterData /
+# HasShardData / UpgradedAbility::SpecialRaw via ability_values.hpp ->
+# ability_specials.gen.hpp, ~1MB) for arbitrary (id, key) Aghanim's
+# upgrade queries; no per-ability fallback exists for that shape, and the
+# table stays a single shared copy (omni ratio steady at ~2.19x).
+# Re-pinned to fact via this tool's output.
+# Merge SAM-181 + dev SAM-184/SAM-163 (this merge, union): 11689293
+# (SAM-181 side pin) + 41739 (dev-side fn/ growth in closure members,
+# absent from the SAM-181 tree: fault.hpp new +6552, option_ops +14051,
+# result_ops +10364, result_core +6150, option_core +2730, crt +1892;
+# per-file diff HEAD->merged sums exactly to the delta, no member left
+# the closure) = 11731032 at 82 files, re-measured via this tool's output
+# on the merged tree (82 files: SAM-181's 81 + fault.hpp in via fn.hpp;
+# enum_info.hpp and manifest.hpp stay outside this closure; omni ratio
+# steady at 2.19x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11731032
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

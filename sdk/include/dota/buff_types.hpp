@@ -9,6 +9,7 @@
 // otherwise the member is absent ("no fact, no method", codegen_v4.md §1).
 
 #include "dota/generated/domain_ids.gen.hpp"
+#include "fn/enum_flags.hpp"
 #include "fn/span.hpp"
 
 #include <concepts>
@@ -81,6 +82,32 @@ constexpr StateSet operator|(State a, StateSet s) noexcept {
 constexpr StateSet operator|(StateSet a, StateSet b) noexcept {
   a |= b;
   return a;
+}
+
+// Disabling states an ability can apply (K6, from K4 modifier facts: the
+// ten CC states of `DISABLE_STATES`, ten bits, so the storage is 16-bit).
+// Lives here (not ability_base.hpp) so CNPC::Disables() in entities.hpp can
+// name it without an include cycle.
+enum class Disable : uint16_t {
+    None = 0,
+    Stun = 1 << 0,
+    Hex = 1 << 1,
+    Root = 1 << 2,
+    Silence = 1 << 3,
+    Mute = 1 << 4,
+    Disarm = 1 << 5,
+    Sleep = 1 << 6,
+    Fear = 1 << 7,
+    Taunt = 1 << 8,
+    Break = 1 << 9,
+};
+using DisableSet = fn::EnumFlags<Disable>;
+
+constexpr DisableSet operator|(Disable a, Disable b) noexcept {
+    return DisableSet{a} | DisableSet{b};
+}
+constexpr DisableSet operator&(Disable a, Disable b) noexcept {
+    return DisableSet{a} & DisableSet{b};
 }
 
 // A generated buff: a CModifier-derived value type with

@@ -802,9 +802,38 @@ public:
 
 // SAM-141: shared base for every generated buff (codegen_v4.md §3.2).
 // Replaces the repeated `using CModifier::CModifier` in buffs.gen.hpp.
-// Adds no members: buffs stay 8-byte trivially copyable value types.
+// SAM-181: exposes the type-level facts (kStates/kDispel) as members; buffs
+// stay 8-byte trivially copyable value types (no data added).
 template <typename Derived> struct BuffOf : CModifier {
   using CModifier::CModifier;
+  // Category mask from the generated kStates fact (empty when the codegen
+  // facts carry no states for this buff: no fact, no method data).
+  // What: category mask from the generated kStates fact for this buff.
+  // Low-level: reads Derived::kStates; no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any thread.
+  StateSet States() const noexcept {
+    if constexpr (requires { Derived::kStates; }) {
+      return Derived::kStates;
+    } else {
+      return StateSet{};
+    }
+  }
+  // Dispel level from the generated kDispel fact (None when absent).
+  // Named DispelLevel (not Dispel): a member named Dispel would hide the
+  // dota::Dispel type inside every generated buff carrying kDispel and
+  // break its `static constexpr Dispel kDispel` declaration (MSVC C3646).
+  // What: dispel level from the generated kDispel fact for this buff.
+  // Low-level: reads Derived::kDispel; no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any thread.
+  ::dota::Dispel DispelLevel() const noexcept {
+    if constexpr (requires { Derived::kDispel; }) {
+      return Derived::kDispel;
+    } else {
+      return ::dota::Dispel::None;
+    }
+  }
 };
 
 namespace buff_of_detail {
@@ -1866,6 +1895,41 @@ public:
   }
   template <Buff B> ::dota::Stacks Stacks() const noexcept {
     return GetBuff(B::kId).GetStacks();
+  }
+  // Typed single-state check over the same NPC_HasState verbs as States().
+  // Sleep/Fear/Taunt/Break have no ModifierState counterpart and always
+  // read false here; they still appear in generated BuffOf::kStates.
+  bool Has(State s) const noexcept {
+    switch (s) {
+    case State::Stunned: return HasState(Enum::ModifierState::Stunned);
+    case State::Hexed: return HasState(Enum::ModifierState::Hexed);
+    case State::Rooted: return HasState(Enum::ModifierState::Rooted);
+    case State::Silenced: return HasState(Enum::ModifierState::Silenced);
+    case State::Muted: return HasState(Enum::ModifierState::Muted);
+    case State::Disarmed: return HasState(Enum::ModifierState::Disarmed);
+    case State::Invisible: return HasState(Enum::ModifierState::Invisible);
+    case State::Invulnerable:
+      return HasState(Enum::ModifierState::Invulnerable);
+    case State::MagicImmune:
+      return HasState(Enum::ModifierState::MagicImmune);
+    default: return false;
+    }
+  }
+  // Disable mask over the six states with a ModifierState counterpart
+  // (plan_v3 A-07: t.Disables()). Sleep/Fear/Taunt/Break are never set.
+  // What: disable mask aggregated from the live state verbs.
+  // Low-level: Has(State) over NPC_HasState verbs.
+  // Cost: up to six verbs, no allocation.
+  // Thread: any tick phase that may read entities.
+  DisableSet Disables() const noexcept {
+    DisableSet out{};
+    if (Has(State::Stunned)) out |= Disable::Stun;
+    if (Has(State::Hexed)) out |= Disable::Hex;
+    if (Has(State::Rooted)) out |= Disable::Root;
+    if (Has(State::Silenced)) out |= Disable::Silence;
+    if (Has(State::Muted)) out |= Disable::Mute;
+    if (Has(State::Disarmed)) out |= Disable::Disarm;
+    return out;
   }
   // Unit states from the existing NPC_HasState verbs, not by enumerating
   // modifiers. Sleep/Fear/Taunt/Break have no ModifierState counterpart and

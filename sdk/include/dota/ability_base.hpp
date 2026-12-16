@@ -52,30 +52,7 @@ constexpr AbilityTraits operator&(AbilityTrait a, AbilityTrait b) noexcept {
     return AbilityTraits{a} & AbilityTraits{b};
 }
 
-// Disabling states an ability can apply (K6, from K4 modifier facts: the
-// ten CC states of `DISABLE_STATES`, ten bits, so the storage is 16-bit).
-enum class Disable : uint16_t {
-    None = 0,
-    Stun = 1 << 0,
-    Hex = 1 << 1,
-    Root = 1 << 2,
-    Silence = 1 << 3,
-    Mute = 1 << 4,
-    Disarm = 1 << 5,
-    Sleep = 1 << 6,
-    Fear = 1 << 7,
-    Taunt = 1 << 8,
-    Break = 1 << 9,
-};
-using DisableSet = fn::EnumFlags<Disable>;
-
-constexpr DisableSet operator|(Disable a, Disable b) noexcept {
-    return DisableSet{a} | DisableSet{b};
-}
-constexpr DisableSet operator&(Disable a, Disable b) noexcept {
-    return DisableSet{a} & DisableSet{b};
-}
-
+// Disable/DisableSet live in dota/buff_types.hpp (shared with CNPC::Disables).
 // Base selector: each spelling reuses one C* implementation base.
 template <typename Derived, Target T>
 struct AbilityOf;
