@@ -7,6 +7,9 @@
 // заголовок + Io-вербы) хранит значения в settings.json в каталоге плагина,
 // проверяет по схеме, строит экран настроек, переносит значения между
 // версиями (RenamedFrom) и держит профили: общий, на героя, на режим.
+// Изменения расходятся подписчикам (SubscribeChanges/ChangeGuard), профили
+// переключаются хоткеем (BindProfileHotkey/PollProfileHotkey), текстовые
+// команды консоли разбирает HandleCommand — всё поверх существующих вербов.
 //
 // Файл можно править руками: при загрузке ядро сверяет его со схемой,
 // называет неизвестное поле или значение вне диапазона с номером строки и
@@ -674,6 +677,7 @@ inline JsonError ParseObjectEntries(Cursor &c, Entry *entries, size_t cap,
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
 inline constexpr size_t kMaxSchemaFields = 64; // = лимит fn::reflect
+inline constexpr size_t kMaxChangeSubs = 8; // подписчики события изменений
 inline constexpr size_t kMaxProfiles = 8;
 inline constexpr size_t kMaxProfileName = 56;
 inline constexpr size_t kSettingsFileCap = 4096;
@@ -761,13 +765,15 @@ template <typename Schema> struct Registry {
   // Thread: любой поток.
   LoadReport Load(std::string_view text) noexcept {
     LoadReport rep{};
-    base_ = Schema{};
-    for (size_t i = 0; i < kMaxProfiles; ++i)
-      profiles_[i].used = false;
-    active_ = -1;
-    unknown_count_ = 0;
-    if (text.empty())
-      return rep; // пустой вход = все значения по умолчанию
+    ResetToDefaults();
+    if (text.empty()) {
+      // Пустой вход = все значения по умолчанию (живая схема перестраивается:
+      // иначе в live остались бы значения прошлого файла).
+      RebuildLive();
+      rep.defaulted = static_cast<uint32_t>(SettingsFieldCount());
+      NotifyChanged({});
+      return rep;
+    }
     detail_settings::Cursor c{text.data(), text.data() + text.size(), 1};
     detail_settings::SkipWs(c);
     if (c.p >= c.end || *c.p != '{') {
@@ -777,6 +783,7 @@ template <typename Schema> struct Registry {
     uint32_t file_version = 1;
     char active_name[kMaxProfileName]{};
     size_t active_len = 0;
+    uint32_t active_line = 0;
     for (;;) {
       detail_settings::SkipWs(c);
       if (c.p >= c.end)
@@ -817,6 +824,8 @@ template <typename Schema> struct Registry {
                                          sizeof(active_name),
                                          &active_len) != JsonError::Ok)
           NoteError(rep, JsonError::BadString, key_line);
+        else if (active_len > 0)
+          active_line = key_line;
       } else if (k == std::string_view("values")) {
         detail_settings::Entry entries[detail_settings::kMaxEntries]{};
         size_t count = 0, dropped = 0;
@@ -889,11 +898,24 @@ template <typename Schema> struct Registry {
     detail_settings::SkipWs(c);
     if (c.p < c.end)
       return Fail(rep, JsonError::TrailingGarbage, c.line);
-    if (active_len > 0)
-      SetActiveProfile({active_name, active_len});
-    else
+    if (active_len > 0) {
+      if (!SelectProfile({active_name, active_len})) {
+        // Висячая ссылка на удалённый вручную профиль: база уже применена,
+        // живую схему вернуть в дефолт и отметить строкой active_profile.
+        NoteError(rep, JsonError::ExpectedValue, active_line);
+        RebuildLive();
+      }
+    } else {
       RebuildLive();
-    rep.defaulted = SettingsFieldCount() - rep.loaded - rep.migrated;
+    }
+    // loaded уже включает migrated (ApplyRename считает оба сразу): вычитать
+    // migrated второй раз нельзя — миграция занижала бы defaulted, а при
+    // loaded + migrated > count счётчик переполнялся в огромный uint32.
+    const size_t field_count = SettingsFieldCount();
+    rep.defaulted = field_count > rep.loaded
+                        ? static_cast<uint32_t>(field_count - rep.loaded)
+                        : 0u;
+    NotifyChanged({});
     return rep;
   }
 
@@ -905,8 +927,16 @@ template <typename Schema> struct Registry {
     size_t used = 0;
     const io::IoResult probe =
         io::Load(kSettingsFileName, nullptr, 0, &used);
-    if (probe == io::IoResult::NotFound)
-      return LoadReport{}; // файла нет = все значения по умолчанию
+    if (probe == io::IoResult::NotFound) {
+      // Файла нет = все значения по умолчанию (живая схема тоже сбрасывается,
+      // иначе в live остались бы значения прошлого файла).
+      LoadReport rep{};
+      ResetToDefaults();
+      RebuildLive();
+      rep.defaulted = static_cast<uint32_t>(SettingsFieldCount());
+      NotifyChanged({});
+      return rep;
+    }
     if (probe != io::IoResult::Ok) {
       LoadReport rep{};
       return Fail(rep, JsonError::ExpectedValue, 0);
@@ -1040,25 +1070,14 @@ template <typename Schema> struct Registry {
   }
 
   // What: выбрать активный профиль ("" = база); живая схема перестраивается.
-  // Low-level: копия base_ + поверх снимок профиля по маске present.
+  // Low-level: SelectProfile ниже + bulk-событие подписчикам.
   // Cost: O(поля); нет аллокаций, нет блокировок.
   // Thread: любой поток.
   bool SetActiveProfile(std::string_view name) noexcept {
-    if (name.empty() || name == std::string_view("base")) {
-      active_ = -1;
-      RebuildLive();
-      return true;
-    }
-    for (size_t i = 0; i < kMaxProfiles; ++i) {
-      if (profiles_[i].used &&
-          name == std::string_view(profiles_[i].name,
-                                   profiles_[i].name_len)) {
-        active_ = static_cast<int8_t>(i);
-        RebuildLive();
-        return true;
-      }
-    }
-    return false;
+    if (!SelectProfile(name))
+      return false;
+    NotifyChanged({});
+    return true;
   }
 
   // What: выбрать активный профиль-герой по enum (cfg.For = чтение, это —
@@ -1087,6 +1106,7 @@ template <typename Schema> struct Registry {
         profiles_[i].snap = live;
         profiles_[i].present = AllSettingsMask();
         ClearWidgets(profiles_[i].snap);
+        NotifyChanged({});
         return true;
       }
     }
@@ -1099,6 +1119,7 @@ template <typename Schema> struct Registry {
         profiles_[i].snap = live;
         profiles_[i].present = AllSettingsMask();
         ClearWidgets(profiles_[i].snap);
+        NotifyChanged({});
         return true;
       }
     }
@@ -1155,19 +1176,294 @@ template <typename Schema> struct Registry {
   void BuildMenu(uint64_t group_id, bool show_advanced = false) noexcept {
     if (!dota::detail::g_Api || !dota::detail::g_Api->Menu_CreateWidget)
       return;
+    size_t idx = 0;
     ::fn::reflect::ForEachField(live, [&](std::string_view name, auto &field) {
       using F = std::remove_cvref_t<decltype(field)>;
+      const size_t my = idx++;
       if constexpr (!IsSetting<F>::value)
         return;
       else
         BuildOne(group_id, name, field, show_advanced);
+      // Правка меню — тоже изменение настроек: событие с именем поля.
+      if (field.widget_ != 0 &&
+          dota::detail::g_Api->Menu_SetWidgetCallback != nullptr &&
+          my < kMaxSchemaFields) {
+        WidgetRoute &r = routes_[my];
+        r.reg = this;
+        r.index = static_cast<uint8_t>(my);
+        r.name_len = name.size() < sizeof(r.name)
+                         ? static_cast<uint8_t>(name.size())
+                         : static_cast<uint8_t>(sizeof(r.name));
+        for (size_t k = 0; k < r.name_len; ++k)
+          r.name[k] = name[k];
+        dota::detail::g_Api->Menu_SetWidgetCallback(
+            field.widget_, &Registry::WidgetChangedThunk, &r, false);
+      }
     });
+  }
+
+  // ---- Событие изменений, хоткей профилей, консольная команда (п.3) ----
+  //
+  // Всё поверх существующих вербов, новых в ABI не требует: событие —
+  // подписчики заголовка, хоткей — опрос Input_WasKeyPressed на тике,
+  // команда — разбор строки (плагин сам зовёт HandleCommand из своего
+  // обработчика консоли/чата).
+
+  // What: подписчик изменений (name = имя поля, "" = bulk: load, профиль,
+  // reset, команда). Имя валидно только во время вызова — копировать.
+  // Прямые записи в поля (cfg->x.Set) событие не дают: реестр видит свои
+  // операции (Load/SetActiveProfile/HandleCommand) и правки меню.
+  // Low-level: счётный массив, без вербов хоста.
+  // Cost: нет аллокаций; Notify — O(подписчики).
+  // Thread: любой поток.
+  using ChangeCallback = void (*)(void *ctx, std::string_view name);
+
+  // What: подписаться на изменения (false = нет мест, уже kMaxChangeSubs).
+  // Low-level: первый свободный слот, без вербов хоста.
+  // Cost: нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  bool SubscribeChanges(ChangeCallback cb, void *ctx) noexcept {
+    if (cb == nullptr)
+      return false;
+    for (size_t i = 0; i < kMaxChangeSubs; ++i) {
+      if (!subs_[i].used) {
+        subs_[i].cb = cb;
+        subs_[i].ctx = ctx;
+        subs_[i].used = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // What: отписаться (нет такой пары = no-op).
+  // Low-level: сброс слота, без вербов хоста.
+  // Cost: нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  void UnsubscribeChanges(ChangeCallback cb, void *ctx) noexcept {
+    for (size_t i = 0; i < kMaxChangeSubs; ++i) {
+      if (subs_[i].used && subs_[i].cb == cb && subs_[i].ctx == ctx)
+        subs_[i] = ChangeSlot{};
+    }
+  }
+
+  // What: RAII-отписка (живёт у подписчика, в деструкторе отписывается).
+  // Low-level: Subscribe в конструкторе, Unsubscribe в деструкторе.
+  // Cost: нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  struct ChangeGuard {
+    ChangeGuard() noexcept = default;
+    ChangeGuard(const ChangeGuard &) = delete;
+    ChangeGuard &operator=(const ChangeGuard &) = delete;
+    ChangeGuard(ChangeGuard &&o) noexcept
+        : reg_(o.reg_), cb_(o.cb_), ctx_(o.ctx_) {
+      o.reg_ = nullptr;
+    }
+    ChangeGuard &operator=(ChangeGuard &&o) noexcept {
+      if (this != &o) {
+        reset();
+        reg_ = o.reg_;
+        cb_ = o.cb_;
+        ctx_ = o.ctx_;
+        o.reg_ = nullptr;
+      }
+      return *this;
+    }
+    ChangeGuard(Registry *reg, ChangeCallback cb, void *ctx) noexcept
+        : reg_(nullptr), cb_(cb), ctx_(ctx) {
+      if (reg != nullptr && reg->SubscribeChanges(cb, ctx))
+        reg_ = reg;
+    }
+    ~ChangeGuard() noexcept { reset(); }
+    // What: досрочно отписаться (деструктор делает то же самое).
+    // Low-level: UnsubscribeChanges выше, без вербов хоста.
+    // Cost: нет аллокаций, нет блокировок.
+    // Thread: любой поток.
+    void reset() noexcept {
+      if (reg_ != nullptr) {
+        reg_->UnsubscribeChanges(cb_, ctx_);
+        reg_ = nullptr;
+      }
+    }
+    explicit operator bool() const noexcept { return reg_ != nullptr; }
+
+  private:
+    Registry *reg_ = nullptr;
+    ChangeCallback cb_ = nullptr;
+    void *ctx_ = nullptr;
+  };
+
+  // What: привязать хоткей циклического переключения профилей (vk 0 = нет).
+  // Low-level: запись поля, без вербов хоста.
+  // Cost: нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  void BindProfileHotkey(Hotkey hk) noexcept { profile_hotkey_ = hk; }
+
+  // What: опросить хоткей профилей (на игровом тике): нажат — переключить на
+  // следующий занятый слот, прошли все — назад в базу. Возврат: переключено.
+  // Low-level: Input_WasKeyPressed + SetActiveProfile выше.
+  // Cost: O(профили); нет аллокаций.
+  // Thread: игровой тик (фронт нажатия — WasKeyPressed).
+  bool PollProfileHotkey() noexcept {
+    if (profile_hotkey_.vk == 0)
+      return false;
+    const auto *api = dota::detail::g_Api;
+    if (api == nullptr || api->Input_WasKeyPressed == nullptr)
+      return false;
+    if (!api->Input_WasKeyPressed(
+            static_cast<uint32_t>(profile_hotkey_.vk)))
+      return false;
+    const int8_t cur = active_;
+    const size_t from = cur < 0 ? 0 : static_cast<size_t>(cur) + 1;
+    for (size_t i = from; i < kMaxProfiles; ++i) {
+      if (profiles_[i].used)
+        return SetActiveProfile(
+            {profiles_[i].name, profiles_[i].name_len});
+    }
+    if (cur != -1)
+      return SetActiveProfile({});
+    return false; // профилей нет — переключать нечего
+  }
+
+  // What: текстовая команда реестра (плагин зовёт из своего обработчика
+  // консоли/чата): "set <поле> <значение>", "profile <имя|base>", "reset",
+  // "save", "load". Возврат: команда распознана и применена.
+  // Low-level: разбор строки + SetFieldByName/SetActiveProfile/Load/Save,
+  // событие — как у прямой операции.
+  // Cost: O(поля); нет аллокаций.
+  // Thread: любой поток.
+  bool HandleCommand(std::string_view line) noexcept {
+    SyncFromWidgets();
+    size_t i = 0;
+    while (i < line.size() && (line[i] == ' ' || line[i] == '\t'))
+      ++i;
+    size_t j = i;
+    while (j < line.size() && line[j] != ' ' && line[j] != '\t')
+      ++j;
+    const std::string_view verb(line.data() + i, j - i);
+    std::string_view rest =
+        j < line.size() ? line.substr(j) : std::string_view{};
+    while (!rest.empty() &&
+           (rest.front() == ' ' || rest.front() == '\t'))
+      rest.remove_prefix(1);
+    while (!rest.empty() &&
+           (rest.back() == ' ' || rest.back() == '\t'))
+      rest.remove_suffix(1);
+    if (verb == std::string_view("set")) {
+      size_t k = 0;
+      while (k < rest.size() && rest[k] != ' ' && rest[k] != '\t')
+        ++k;
+      const std::string_view name(rest.data(), k);
+      std::string_view raw =
+          k < rest.size() ? rest.substr(k) : std::string_view{};
+      while (!raw.empty() && (raw.front() == ' ' || raw.front() == '\t'))
+        raw.remove_prefix(1);
+      while (!raw.empty() && (raw.back() == ' ' || raw.back() == '\t'))
+        raw.remove_suffix(1);
+      if (name.empty() || raw.empty())
+        return false;
+      return SetFieldByName(name, raw);
+    }
+    if (verb == std::string_view("profile")) {
+      if (rest.empty() || rest == std::string_view("base"))
+        return SetActiveProfile({});
+      return SetActiveProfile(rest);
+    }
+    if (verb == std::string_view("reset")) {
+      base_ = Schema{};
+      RebuildLive();
+      NotifyChanged({});
+      return true;
+    }
+    if (verb == std::string_view("save"))
+      return SaveFile();
+    if (verb == std::string_view("load"))
+      return LoadFile().ok;
+    return false;
   }
 
 private:
   detail_settings::UnknownSlot unknowns_[detail_settings::kMaxUnknown]{};
   uint8_t unknown_count_ = 0;
   char file_[kSettingsFileCap]{}; // буфер LoadFile/SaveFile
+  // Подписчики события изменений (п.3) и маршруты виджет-колбэков меню.
+  struct ChangeSlot {
+    ChangeCallback cb = nullptr;
+    void *ctx = nullptr;
+    bool used = false;
+  };
+  ChangeSlot subs_[kMaxChangeSubs]{};
+  struct WidgetRoute {
+    Registry *reg = nullptr;
+    uint8_t index = 0; // индекс поля в reflect-обходе (включая маркеры)
+    char name[48]{};
+    uint8_t name_len = 0;
+  };
+  WidgetRoute routes_[kMaxSchemaFields]{};
+  Hotkey profile_hotkey_{}; // хоткей PollProfileHotkey (vk 0 = не привязан)
+
+  // What: разослать событие подписчикам (name валидно только во время вызова).
+  // Low-level: прямой обход слотов, без вербов хоста.
+  // Cost: O(подписчики); нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  void NotifyChanged(std::string_view name) noexcept {
+    for (size_t i = 0; i < kMaxChangeSubs; ++i) {
+      if (subs_[i].used && subs_[i].cb != nullptr)
+        subs_[i].cb(subs_[i].ctx, name);
+    }
+  }
+
+  // What: thunk виджет-колбэка меню (ctx = маршрут поля).
+  // Low-level: каст + OnWidgetChanged, без вербов хоста.
+  // Cost: нет аллокаций, нет блокировок.
+  // Thread: игровой тик (колбэк меню).
+  static void WidgetChangedThunk(void *ctx) noexcept {
+    const auto *r = static_cast<const WidgetRoute *>(ctx);
+    if (r == nullptr || r->reg == nullptr)
+      return;
+    r->reg->OnWidgetChanged(r->index, {r->name, r->name_len});
+  }
+
+  // What: правка в меню: подтянуть поле из виджета и дать точечное событие.
+  // Low-level: reflect-обход по индексу + PullFromWidget + NotifyChanged.
+  // Cost: O(поля); нет аллокаций, нет блокировок.
+  // Thread: игровой тик (колбэк меню).
+  void OnWidgetChanged(uint8_t index, std::string_view name) noexcept {
+    size_t i = 0;
+    ::fn::reflect::ForEachField(live, [&](std::string_view, auto &field) {
+      using F = std::remove_cvref_t<decltype(field)>;
+      const size_t my = i++;
+      if constexpr (IsSetting<F>::value) {
+        if (my == index)
+          field.PullFromWidget();
+      }
+    });
+    NotifyChanged(name);
+  }
+
+  // What: применить "set <поле> <значение>" (точечное событие с именем поля).
+  // Low-level: поиск по имени + DecodeInto выше (он же клампит и пушит в
+  // виджет через Setting::Set).
+  // Cost: O(поля); нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  bool SetFieldByName(std::string_view name, std::string_view raw) noexcept {
+    bool done = false;
+    bool ok = false;
+    ::fn::reflect::ForEachField(live, [&](std::string_view fname, auto &field) {
+      using F = std::remove_cvref_t<decltype(field)>;
+      if constexpr (IsSetting<F>::value) {
+        if (!done && fname == name) {
+          done = true;
+          LoadReport dummy{};
+          if (DecodeInto(field, raw, 1, dummy)) {
+            ok = true;
+            NotifyChanged(fname);
+          }
+        }
+      }
+    });
+    return ok;
+  }
 
   // What: записать первую ошибку отчёта (повторные считают молча).
   // Low-level: чистое присваивание, без вербов хоста.
@@ -1183,14 +1479,34 @@ private:
     return rep;
   }
 
-  // What: отчёт с ошибкой (невалидный файл = значения по умолчанию + строка).
-  // Low-level: чистое заполнение, без вербов хоста.
-  // Cost: нет аллокаций, нет блокировок.
+  // What: откат реестра в дефолт при ошибке (невалидный файл = значения по
+  // умолчанию + строка первой ошибки, а не частично применённый файл и не
+  // старые значения живой схемы).
+  // Low-level: сброс base_/профилей + RebuildLive, без вербов хоста.
+  // Cost: O(поля); нет аллокаций, нет блокировок.
   // Thread: любой поток.
-  static LoadReport Fail(LoadReport &rep, JsonError e,
-                         uint32_t line) noexcept {
+  LoadReport Fail(LoadReport &rep, JsonError e, uint32_t line) noexcept {
     NoteError(rep, e, line);
+    ResetToDefaults();
+    RebuildLive();
+    rep.loaded = 0;
+    rep.migrated = 0;
+    rep.unknown = 0;
+    rep.defaulted = static_cast<uint32_t>(SettingsFieldCount());
+    NotifyChanged({});
     return rep;
+  }
+
+  // What: сбросить базу, профили и активный слот в значения по умолчанию.
+  // Low-level: присваивание схемы + флаги, без вербов хоста.
+  // Cost: O(поля); нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  void ResetToDefaults() noexcept {
+    base_ = Schema{};
+    for (size_t i = 0; i < kMaxProfiles; ++i)
+      profiles_[i].used = false;
+    active_ = -1;
+    unknown_count_ = 0;
   }
 
   // What: число полей-настроек схемы (без маркеров миграции).
@@ -1274,14 +1590,87 @@ private:
   // Low-level: копия + CopyMasked выше, без вербов хоста.
   // Cost: O(поля); нет аллокаций, нет блокировок.
   // Thread: любой поток.
+  //
+  // Привязки виджетов живут только в live (base_/снимки их чистят), поэтому
+  // голая копия base_ стирала бы меню-подписки и Get/Set переставал ходить
+  // в Menu_*. Привязки сохраняются, значения проталкиваются в виджеты.
   void RebuildLive() noexcept {
+    uint64_t widgets[kMaxSchemaFields]{};
+    CollectWidgets(live, widgets);
     live = base_;
+    RestoreWidgets(live, widgets);
     if (active_ >= 0 &&
         static_cast<size_t>(active_) < kMaxProfiles &&
         profiles_[static_cast<size_t>(active_)].used) {
       const ProfileSlot &s = profiles_[static_cast<size_t>(active_)];
       CopyMasked(live, s.snap, s.present);
     }
+    PushToWidgets(live);
+  }
+
+  // What: тихое переключение профиля без события (для Load: событие одно,
+  // bulk, в конце загрузки).
+  // Low-level: копия base_ + поверх снимок профиля по маске present.
+  // Cost: O(поля); нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  bool SelectProfile(std::string_view name) noexcept {
+    if (name.empty() || name == std::string_view("base")) {
+      active_ = -1;
+      RebuildLive();
+      return true;
+    }
+    for (size_t i = 0; i < kMaxProfiles; ++i) {
+      if (profiles_[i].used &&
+          name == std::string_view(profiles_[i].name,
+                                   profiles_[i].name_len)) {
+        active_ = static_cast<int8_t>(i);
+        RebuildLive();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // What: снять привязки виджетов живой схемы в счётный массив.
+  // Low-level: reflect-обход, без вербов хоста.
+  // Cost: нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  static void CollectWidgets(const Schema &s, uint64_t *out) noexcept {
+    size_t n = 0;
+    ::fn::reflect::ForEachField(s, [&](std::string_view, const auto &field) {
+      using F = std::remove_cvref_t<decltype(field)>;
+      if constexpr (IsSetting<F>::value) {
+        if (n < kMaxSchemaFields)
+          out[n++] = field.widget_;
+      }
+    });
+  }
+
+  // What: вернуть привязки виджетов в живую схему после копии из базы.
+  // Low-level: reflect-обход, без вербов хоста.
+  // Cost: нет аллокаций, нет блокировок.
+  // Thread: любой поток.
+  static void RestoreWidgets(Schema &s, const uint64_t *in) noexcept {
+    size_t n = 0;
+    ::fn::reflect::ForEachField(s, [&](std::string_view, auto &field) {
+      using F = std::remove_cvref_t<decltype(field)>;
+      if constexpr (IsSetting<F>::value) {
+        if (n < kMaxSchemaFields)
+          field.widget_ = in[n++];
+      }
+    });
+  }
+
+  // What: протолкнуть текущие значения в построенные виджеты меню.
+  // Low-level: Setting::Set (кламп + Menu_Set*), без вербов, кроме Menu_*.
+  // Cost: O(поля); нет аллокаций, нет блокировок.
+  // Thread: любой поток; виджеты — игровой тик.
+  static void PushToWidgets(Schema &s) noexcept {
+    ::fn::reflect::ForEachField(s, [](std::string_view, auto &field) {
+      using F = std::remove_cvref_t<decltype(field)>;
+      if constexpr (IsSetting<F>::value)
+        field.Set(field.value);
+    });
   }
 
   // What: декодировать сырое JSON-значение в поле (диапазон = default+ошибка).
@@ -1514,11 +1903,9 @@ private:
       for (size_t k = 0; k < name.size(); ++k)
         profiles_[i].name[k] = name[k];
       profiles_[i].snap = base_;
-      const uint32_t before = rep.loaded;
       ApplyEntries(profiles_[i].snap, entries, count, rep, false);
       profiles_[i].present = ProfilePresentMask(profiles_[i].snap, base_);
       ClearWidgets(profiles_[i].snap);
-      (void)before;
       return;
     }
   }
@@ -1724,11 +2111,19 @@ private:
                          std::is_same_v<T, Distance>) {
       return EmitFloat(w, Setting<T>::ToFloat(s.value), put);
     } else if constexpr (std::is_same_v<T, Hotkey>) {
+      // "{\"vk\":" = 6 байт, ",\"mode\":" = 8 байт: завышение need пишет в
+      // файл NUL и мусор в хвосте, следующий Load уходит в TrailingGarbage.
       put("{\"vk\":");
-      size_t need = 7;
-      need += EmitUint(w, static_cast<uint64_t>(s.value.vk), put);
+      size_t need = 6;
+      if (s.value.vk < 0) {
+        put("-");
+        need +=
+            1 + EmitUint(w, static_cast<uint64_t>(-(int64_t)s.value.vk), put);
+      } else {
+        need += EmitUint(w, static_cast<uint64_t>(s.value.vk), put);
+      }
       put(",\"mode\":");
-      need += 9;
+      need += 8;
       need += EmitUint(w, static_cast<uint64_t>(s.value.mode), put);
       put("}");
       need += 1;

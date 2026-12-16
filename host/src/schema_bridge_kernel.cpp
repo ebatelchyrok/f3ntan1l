@@ -24,6 +24,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -59,13 +60,30 @@ std::wstring PluginStem(const std::wstring &path) {
 }
 
 // Что: stem обязан быть обычным именем каталога: непустой, не "."/"..",
-// без разделителей. Модуль ".dll" даёт stem "" (свой каталог = корень),
-// "...dll" — stem ".." (выход за корень): оба отклоняются здесь, а не
-// префиксом ниже.
+// без разделителей и без хвостовых точек/пробелов. Модуль ".dll" даёт stem
+// "" (свой каталог = корень), "...dll" — stem ".." (выход за корень): оба
+// отклоняются здесь, а не префиксом ниже. Win32-нормализация CreateFileW
+// срезает хвостовые точки и пробелы сегмента (".. " -> "..", "..." -> ".",
+// ".. ." -> ".."), поэтому отсев идёт по обрезанному хвосту, а не по
+// точному сравнению: иначе специально названный модуль (".. .dll", "...dll")
+// выходит из-под корня песочницы без kCapFiles.
 bool IsValidStem(const std::wstring &stem) noexcept {
-  if (stem.empty() || stem == L"." || stem == L"..")
+  if (stem.empty())
     return false;
-  return stem.find_first_of(L"/\\") == std::wstring::npos;
+  if (stem.find_first_of(L"/\\") != std::wstring::npos)
+    return false;
+  size_t end = stem.size();
+  while (end > 0 && (stem[end - 1] == L'.' || stem[end - 1] == L' '))
+    --end;
+  if (end != stem.size())
+    return false; // хвост точек/пробелов: нормализация сменит каталог
+  if (end == 0)
+    return false;
+  if (end == 1 && stem[0] == L'.')
+    return false;
+  if (end == 2 && stem[0] == L'.' && stem[1] == L'.')
+    return false;
+  return true;
 }
 
 // Что: итог обязан лежать под корнем песочницы (пояс и подтяжки поверх
@@ -172,6 +190,10 @@ std::mutex g_FileMtx;
 std::condition_variable g_FileCv;
 std::deque<FileOp> g_FileQueue;
 uint64_t g_FileInflight = 0; // поставлено, но не дописано писарем
+// Сколько операций каждого пути ещё не дописано: Io_Load ждёт только свой
+// файл, а не осушения всего писаря (иначе чтение с игрового тика стоит за
+// чужими записями). Глобальный счётчик выше остаётся для Io_Flush.
+std::unordered_map<std::wstring, uint64_t> g_FileInflightPath;
 uint64_t g_FileErrors = 0;   // неуспехи операций текущего Flush
 bool g_FileStop = false;
 bool g_FileThreadOn = false;
@@ -229,6 +251,13 @@ void FileThreadMain() noexcept {
         ++g_FileErrors;
       if (g_FileInflight > 0)
         --g_FileInflight;
+      auto itp = g_FileInflightPath.find(op.path);
+      if (itp != g_FileInflightPath.end()) {
+        if (itp->second > 1)
+          --itp->second;
+        else
+          g_FileInflightPath.erase(itp);
+      }
     } catch (...) {
     }
     g_FileCv.notify_all();
@@ -260,6 +289,12 @@ bool EnqueueFileOp(const FileOp &op) noexcept {
       return false;
     g_FileQueue.push_back(op);
     ++g_FileInflight;
+    try {
+      ++g_FileInflightPath[op.path];
+    } catch (...) {
+      // Счётчик пути — оптимизация ожидания: его потеря лишь расширяет
+      // ожидание Load до глобального, корректность держит g_FileInflight.
+    }
   } catch (...) {
     return false;
   }
@@ -267,11 +302,24 @@ bool EnqueueFileOp(const FileOp &op) noexcept {
   return true;
 }
 
-// Дождаться осушения очереди (Flush и Load: чтение видит свои записи).
+// Дождаться осушения очереди (Flush: сброс видит все свои записи).
 void WaitFileIdle() noexcept {
   try {
     std::unique_lock<std::mutex> lock(g_FileMtx);
     g_FileCv.wait(lock, [] { return g_FileInflight == 0; });
+  } catch (...) {
+  }
+}
+
+// Дождаться дописки одного файла (Load после Write: чтение видит свежее,
+// но не стоит за чужими записями писаря).
+void WaitFileIdleFor(const std::wstring &path) noexcept {
+  try {
+    std::unique_lock<std::mutex> lock(g_FileMtx);
+    g_FileCv.wait(lock, [&path] {
+      auto it = g_FileInflightPath.find(path);
+      return it == g_FileInflightPath.end() || it->second == 0;
+    });
   } catch (...) {
   }
 }
@@ -288,27 +336,65 @@ int32_t Io_Load(const char *path, void *out, size_t cap,
   if (ResolveIoPath(ToWide(path).c_str(), host::ResolveCallerCoffEnv(),
                     full) < 0)
     return IoCode(fn::io::IoResult::Denied);
-  // Свои недописанные — дождаться: чтение после записи видит свежее.
-  WaitFileIdle();
+  // Свои недописанные — дождаться, но только свой файл: чужые записи
+  // писаря чтение не касаются (иначе Load с игрового тика стоит за диском).
+  WaitFileIdleFor(full);
+  // Недосброшенные дописки живут в памяти, а не в очереди писаря: слить их
+  // в ответ, иначе Append-then-Load читает устаревший файл с диска.
+  std::string tail;
+  try {
+    std::lock_guard<std::mutex> lock(g_IoAppendMtx);
+    auto it = g_IoAppend.find(full);
+    if (it != g_IoAppend.end())
+      tail = it->second;
+  } catch (...) {
+  }
   HANDLE h =
       CreateFileW(full.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                   nullptr, OPEN_EXISTING, 0, nullptr);
-  if (h == INVALID_HANDLE_VALUE)
-    return IoCode(fn::io::IoResult::NotFound);
+  if (h == INVALID_HANDLE_VALUE) {
+    // Файла на диске нет, но дописки накоплены: логическое содержимое —
+    // один хвост (Append-then-Load без единого Flush).
+    if (tail.empty())
+      return IoCode(fn::io::IoResult::NotFound);
+    if (out_used)
+      *out_used = tail.size();
+    if (!out)
+      return IoCode(fn::io::IoResult::Ok); // только размер
+    if (tail.size() > cap)
+      return IoCode(fn::io::IoResult::TooBig);
+    try {
+      std::memcpy(out, tail.data(), tail.size());
+    } catch (...) {
+      return IoCode(fn::io::IoResult::IoError);
+    }
+    return IoCode(fn::io::IoResult::Ok);
+  }
   const DWORD fsize = GetFileSize(h, nullptr);
+  const size_t total =
+      static_cast<size_t>(fsize) + tail.size(); // диск + хвост дописок
   if (out_used)
-    *out_used = static_cast<size_t>(fsize);
+    *out_used = total;
   bool ok = true;
-  if (out && cap > 0 && fsize > 0) {
-    if (static_cast<size_t>(fsize) > cap) {
+  if (out && cap > 0 && total > 0) {
+    if (total > cap) {
       CloseHandle(h);
       return IoCode(fn::io::IoResult::TooBig);
     }
     DWORD read = 0;
-    ok = ReadFile(h, out, fsize, &read, nullptr) && read == fsize;
+    ok = (fsize == 0) ||
+         (ReadFile(h, out, fsize, &read, nullptr) && read == fsize);
+    if (ok && !tail.empty()) {
+      try {
+        std::memcpy(static_cast<char *>(out) + fsize, tail.data(),
+                    tail.size());
+      } catch (...) {
+        ok = false;
+      }
+    }
   } else if (!out) {
     ok = true; // только размер
-  } else if (fsize > 0) {
+  } else if (total > 0) {
     ok = false;
   }
   CloseHandle(h);
@@ -336,6 +422,14 @@ int32_t Io_Write(const char *path, const void *data, size_t size) noexcept {
                  static_cast<const char *>(data) + size);
   } catch (...) {
     return IoCode(fn::io::IoResult::IoError);
+  }
+  // Перезапись отменяет накопленные дописки того же файла: иначе Flush
+  // положит поверх свежей записи старый хвост ("перезапись, затем дописка"
+  // вместо последовательного Append-then-Write).
+  try {
+    std::lock_guard<std::mutex> lock(g_IoAppendMtx);
+    g_IoAppend.erase(full);
+  } catch (...) {
   }
   FileOp op;
   op.path = full;
@@ -385,7 +479,18 @@ int32_t Io_Flush() noexcept {
   } catch (...) {
     return IoCode(fn::io::IoResult::IoError);
   }
+  // Счётчик ошибок сбрасывается ДО постановки: писарь, успевший дописать и
+  // упасть между сбросом и чтением итога, иначе терял бы свою ошибку, а
+  // ошибка прошлого Flush красила бы чужой итог.
+  try {
+    std::lock_guard<std::mutex> lock(g_FileMtx);
+    g_FileErrors = 0;
+  } catch (...) {
+  }
   // Дописки — писарю пачкой (каталоги создаст он, вложенные пути тоже).
+  // Синхронная деградация копит ошибки, но добирает все остальные дописки:
+  // первый же упавший append не теряет уже изъятые из буфера.
+  uint64_t sync_errors = 0;
   for (auto &[path, bytes] : pending) {
     if (bytes.empty())
       continue;
@@ -395,23 +500,17 @@ int32_t Io_Flush() noexcept {
     op.append = true;
     if (!EnqueueFileOp(op)) {
       // Деградация без писаря: дописать синхронно, остальные не терять.
-      const bool ok = RunFileOp(op);
-      if (!ok)
-        return IoCode(fn::io::IoResult::IoError);
+      if (!RunFileOp(op))
+        ++sync_errors;
     }
   }
-  try {
-    std::lock_guard<std::mutex> lock(g_FileMtx);
-    g_FileErrors = 0;
-  } catch (...) {
-  }
   WaitFileIdle();
-  // Терпимый итог: дописано всё поставленное; первая же ошибка лишь
-  // красит код, уже изъятые из буфера дописки не теряются.
-  uint64_t errors = 0;
+  // Терпимый итог: дописано всё поставленное; любая ошибка (писаря или
+  // синхронной деградации) лишь красит код, дописки не теряются.
+  uint64_t errors = sync_errors;
   try {
     std::lock_guard<std::mutex> lock(g_FileMtx);
-    errors = g_FileErrors;
+    errors += g_FileErrors;
   } catch (...) {
   }
   return IoCode(errors == 0 ? fn::io::IoResult::Ok
@@ -502,6 +601,22 @@ uint64_t NowForClock(uint8_t clock) noexcept {
   }
   }
 }
+
+// Перемотка часов назад (новый матч: GameTime/Tick сбрасываются в ноль, а
+// колёса ещё стоят на горизонте прошлого матча). Без перебазировки Advance
+// игнорирует ход назад, а Schedule клампит новые deadlines в старый now_+1:
+// таймеры прошлого матча спят, пока часы не догонят его конец. Допуск гасит
+// дробный джиттер ns-часов; у тиков любой строгий ход назад — новый матч.
+template <unsigned L, unsigned B, uint32_t M>
+void RebaseIfRewound(fn::TimerWheel<L, B, M> &wheel, uint64_t now,
+                     uint64_t tol) noexcept {
+  const uint64_t cur = wheel.Now();
+  if (now < cur && cur - now > tol)
+    wheel.Rebase(now);
+}
+
+constexpr uint64_t kTickRewindTol = 0;        // тики: строго назад = перемотка
+constexpr uint64_t kNanosRewindTol = 1000000u; // ns-часы: 1 мс на джиттер
 
 // Отмена + снятие трека ядра. Вызывающий держит g_TimerMtx (карту);
 // колесо берётся внутри (порядок map -> wheel един везде).
@@ -815,14 +930,25 @@ void KernelTimersPump(uint32_t tick_count) noexcept {
   std::vector<uint64_t> fired;
   try {
     std::lock_guard<std::mutex> wlock(host_impl::kernel::g_WheelMtx);
-    host_impl::kernel::g_Wheels.ticks.Advance(tick_count);
-    host_impl::kernel::g_Wheels.game.Advance(host_impl::kernel::NowForClock(
-        static_cast<uint8_t>(fn::timers::ClockKind::Game)));
-    host_impl::kernel::g_Wheels.engine.Advance(host_impl::kernel::NowForClock(
-        static_cast<uint8_t>(fn::timers::ClockKind::Engine)));
-    host_impl::kernel::g_Wheels.wall.Advance(host_impl::kernel::NowForClock(
-        static_cast<uint8_t>(fn::timers::ClockKind::Wall)));
-    fired.swap(host_impl::kernel::g_FiredIds);
+    namespace kk = host_impl::kernel;
+    using fn::timers::ClockKind;
+    // Сначала перебазировка: новый матч мотает часы назад, колёса — нет.
+    kk::RebaseIfRewound(kk::g_Wheels.ticks, tick_count,
+                        kk::kTickRewindTol);
+    kk::g_Wheels.ticks.Advance(tick_count);
+    const uint64_t game_now =
+        kk::NowForClock(static_cast<uint8_t>(ClockKind::Game));
+    kk::RebaseIfRewound(kk::g_Wheels.game, game_now, kk::kNanosRewindTol);
+    kk::g_Wheels.game.Advance(game_now);
+    const uint64_t engine_now =
+        kk::NowForClock(static_cast<uint8_t>(ClockKind::Engine));
+    kk::RebaseIfRewound(kk::g_Wheels.engine, engine_now, kk::kNanosRewindTol);
+    kk::g_Wheels.engine.Advance(engine_now);
+    const uint64_t wall_now =
+        kk::NowForClock(static_cast<uint8_t>(ClockKind::Wall));
+    kk::RebaseIfRewound(kk::g_Wheels.wall, wall_now, kk::kNanosRewindTol);
+    kk::g_Wheels.wall.Advance(wall_now);
+    fired.swap(kk::g_FiredIds);
   } catch (...) {
     return;
   }

@@ -119,6 +119,49 @@ FENTANYL_HOST_API bool FentanylFaultModuleForTest(const wchar_t *path) {
   return host::GetModuleManager().FaultModuleByPathForTest(path);
 }
 
+namespace {
+// SAM-179 QA: колбэк-пустышка для таймера, взведённого тестом от имени
+// модуля. Срабатывание не ожидается (задержка огромна, тест выгружает
+// модуль раньше); даже при срабатывании FinishFire опознает чужой адрес и
+// снимет таймер вместо вызова в мёртвый код.
+void Sam179TestTimerThunk(void *) noexcept {}
+} // namespace
+
+// SAM-179 QA: Io_Write от имени загруженного модуля (реальная атрибуция
+// вызывающего через guard: ResolveCallerCoffEnv видит модуль, а не хост).
+// Без этого тест вызывал бы верб как хост (env == null, доверенный путь) и
+// проверял бы не песочницу, а её отсутствие. Возврат: код IoResult,
+// -1 — модуль не найден.
+FENTANYL_HOST_API int32_t
+FentanylIoWriteModuleForTest(const wchar_t *module_path, const char *rel,
+                             const void *data, size_t size) {
+  if (!module_path || !rel)
+    return -1;
+  host::CoffEnvironment *env =
+      host::GetModuleManager().FindEnvByPath(module_path);
+  if (!env)
+    return -1;
+  host::PluginDispatchGuard guard(env);
+  return host_impl::Io_Write(rel, data, size);
+}
+
+// SAM-179 QA: Timer_Arm от имени загруженного модуля (реальная привязка
+// owner/module + трек ядра; выгрузка закроет таймер через CloseOwner).
+// Возврат: id таймера, 0 — модуль не найден или отказ ядра.
+FENTANYL_HOST_API uint64_t FentanylTimerArmModuleForTest(
+    const wchar_t *module_path, uint8_t clock, uint64_t delay_units,
+    uint64_t period_units, uint64_t owner, uint8_t level) {
+  if (!module_path)
+    return 0;
+  host::CoffEnvironment *env =
+      host::GetModuleManager().FindEnvByPath(module_path);
+  if (!env)
+    return 0;
+  host::PluginDispatchGuard guard(env);
+  return host_impl::Timer_Arm(clock, delay_units, period_units,
+                             &Sam179TestTimerThunk, nullptr, owner, level);
+}
+
 // SAM-164 (plan_v3 K-05/R-08): last worker-thread level-guard trip text for
 // headless tests (observe-only diagnostics, no CoreApiTable change).
 FENTANYL_HOST_API uint64_t FentanylWorkerMutationLastForTest(char *out,

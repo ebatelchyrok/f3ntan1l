@@ -129,8 +129,9 @@ inline IoPathBuf MakeIoPath(std::string_view path) noexcept {
 }
 
 // What: прочитать файл плагина; out == nullptr — только узнать размер.
-// Low-level: один верб Io_Load (сначала ждёт очередь писаря — чтение
-// после Write/Append видит свежее — затем читает синхронно).
+// Low-level: один верб Io_Load (сначала ждёт дописку своего файла — чтение
+// после Write/Append видит свежее, включая недосброшенный хвост, — затем
+// читает синхронно).
 // Cost: одна копия в буфер вызывающего; блокировок плагина нет.
 // Thread: любой поток; колбэк ядра не требуется.
 inline IoResult Load(std::string_view path, void *out, size_t cap,
