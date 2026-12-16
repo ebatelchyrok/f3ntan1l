@@ -16857,8 +16857,8 @@ bool RunSuite40Sam65(const HostBindings &host,
       fn::Option<Now<CHero>> view = stored.Now(ctx::g);
       CHECK(view.HasValue());
       const Now<CHero> &n = *view;
-      CHECK(n->Id().raw == s.hero);
-      CHECK(n->Hp().ValueOr(0) == 850);
+      CHECK(n.Value(ctx::g).Id().raw == s.hero);
+      CHECK(n.Value(ctx::g).Hp().ValueOr(0) == 850);
       Live<CHero> back = n.Live();
       CHECK(back == stored);
     }
@@ -16895,7 +16895,7 @@ bool RunSuite40Sam65(const HostBindings &host,
       CHECK(!stored.Now(ctx::g).HasValue()); // старый сериал мёртв...
       auto fresh_view = fresh.Now(ctx::g);
       CHECK(fresh_view.HasValue()); // ...новый жив...
-      CHECK((*fresh_view)->Hp().ValueOr(0) == 500); // ...и со своими данными
+      CHECK(fresh_view->Value(ctx::g).Hp().ValueOr(0) == 500); // ...и со своими данными
       host.MockDestroyEntity(raw2);
       host.Tick(903, 0.033f);
       CHECK(!fresh.Now(ctx::g).HasValue());
@@ -16912,24 +16912,26 @@ bool RunSuite40Sam65(const HostBindings &host,
       const Live<CTree> tl{trees[0]};
       auto tree_view = tl.Now(ctx::g);
       CHECK(tree_view.HasValue());
-      CHECK((*tree_view)->IsStanding());
-      CHECK((*tree_view)->TreeId() == 42);
-      CHECK((*tree_view)->Pos().x == 200.0f && (*tree_view)->Pos().y == 200.0f);
+      CHECK(tree_view->Value(ctx::g).IsStanding());
+      CHECK(tree_view->Value(ctx::g).TreeId() == 42);
+      CHECK(tree_view->Value(ctx::g).Pos().x == 200.0f &&
+            tree_view->Value(ctx::g).Pos().y == 200.0f);
       const ObjectStream<CRune, 32> runes = World::Runes();
       CHECK(!runes.Empty());
       const Live<CRune> rl{runes[0]};
       auto rune_view = rl.Now(ctx::g);
       CHECK(rune_view.HasValue());
-      CHECK((*rune_view)->Type() == Enum::RuneType::Bounty);
-      CHECK((*rune_view)->Pos().x == 180.0f);
+      CHECK(rune_view->Value(ctx::g).Type() == Enum::RuneType::Bounty);
+      CHECK(rune_view->Value(ctx::g).Pos().x == 180.0f);
       const ObjectStream<CWard, 64> wards = World::Wards();
       CHECK(!wards.Empty());
       const Live<CWard> wl{wards[0]};
       CHECK(static_cast<bool>(wl));
       auto ward_view = wl.Now(ctx::g);
       CHECK(ward_view.HasValue());
-      CHECK((*ward_view)->Team() == Enum::TeamNum::Radiant);
-      CHECK((*ward_view)->Pos().x == -100.0f && (*ward_view)->Pos().y == 200.0f);
+      CHECK(ward_view->Value(ctx::g).Team() == Enum::TeamNum::Radiant);
+      CHECK(ward_view->Value(ctx::g).Pos().x == -100.0f &&
+            ward_view->Value(ctx::g).Pos().y == 200.0f);
       CHECK(!Live<CWard>{}.Now(ctx::g).HasValue());
       // CProjectile производят из видимых записей стора — вид не пуст сразу.
       TrackingProjectile tp_buf[8]{};
@@ -25670,7 +25672,7 @@ bool RunSuiteSam187(const HostBindings &host,
 // ==================== SUITE SAM-190: five world value kinds ==========
 // plan_v3 R-06/A-03/Q-37 (B2-3): Now/Live (dota/live.hpp) + Snap/Sim/Ghost
 // (dota/value_kinds.hpp), explicit conversions only, read-location enforced
-// by the compiler ([SAM190-E11..E14], tests/compile_fail/e47-e50).
+// by the compiler ([SAM190-E11..E15], tests/compile_fail/e47-e51).
 bool RunSuiteSam190(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   std::printf("[Suite SAM-190] Now/Live/Snap/Sim/Ghost value kinds...\n");
@@ -25693,20 +25695,28 @@ bool RunSuiteSam190(const HostBindings &host,
     RequireSnapIn<GameCtx>();
     RequireSnapIn<WorkerCtx>();
     RequireSnapIn<DrawCtx>();
-    RequireSimIn<WorkerCtx>();
     RequireNowIn<GameCtx>();
   }
 
   Live<CHero> stored{CHero(Handle{s.hero})};
   CHECK(static_cast<bool>(stored));
 
-  // 2. Snap pins the epoch: identity + epoch fixed at capture. (Field reads
-  // on a handle-wrapper T resolve live, as in Now; the pin is the identity
-  // and the epoch — see docs/value_kinds.md.)
+  // 2. Snap pins the epoch AND freezes the SoA row: identity + epoch + fields
+  // fixed at capture (see docs/value_kinds.md). Value() gives the pinned
+  // identity (getters through T read live, as in Now); Frozen() — tick-N data.
   const CHero hero_now(Handle{s.hero});
   Snap<CHero> snap = CaptureSnap(hero_now);
   const uint32_t pinned_epoch = snap.Epoch();
   CHECK(pinned_epoch == CurrentEpoch());
+  CHECK(snap.IsPinned());
+  CHECK(snap.Frozen().HasRow());
+  CHECK(snap.Frozen().Hp() == 850.0f);
+  CHECK(snap.Frozen().MaxHp() == 1000.0f);
+  CHECK(snap.Frozen().Mana() == 600.0f);
+  CHECK(snap.Frozen().Pos().x == 0.0f && snap.Frozen().Pos().z == 128.0f);
+  CHECK(snap.Frozen().Team() == static_cast<uint8_t>(Enum::TeamNum::Radiant));
+  CHECK(snap.Frozen().Alive());
+  CHECK(snap.Frozen().IsHero());
   CHECK(snap.Value(dota::g).Hp().ValueOr(0) == 850);
   CHECK(snap.Value(dota::g).Id() == stored.Id());
   Live<CHero> back = snap.Live();
@@ -25716,10 +25726,13 @@ bool RunSuiteSam190(const HostBindings &host,
   Ghost<CHero> ghost = Ghost<CHero>::FromSeen(stored, hero_now, 0.8f, snap.Epoch());
   CHECK(ghost.Last().Id() == stored.Id());
   CHECK(ghost.Last().Hp().ValueOr(0) == 850);
+  CHECK(ghost.Frozen().HasRow());
+  CHECK(ghost.Frozen().Hp() == 850.0f);
   CHECK(ghost.Confidence() == 0.8f);
   CHECK(ghost.SeenTick() == snap.Epoch());
   CHECK(ghost.Since(ghost.SeenTick()) == 0u);
   CHECK(ghost.Since(ghost.SeenTick() + 5u) == 5u);
+  CHECK(ghost.Since(ghost.SeenTick() - 1u) == 0u); // saturates, no wraparound
   {
     const fn::Estimate<CHero> e = ghost.Estimate();
     CHECK(e.Confidence() == 0.8f);
@@ -25756,16 +25769,19 @@ bool RunSuiteSam190(const HostBindings &host,
   }
   CHECK(snap.Epoch() == pinned_epoch); // Publish does not move the pin
   CHECK(snap.Value(dota::g).Id() == stored.Id());
+  CHECK(snap.Frozen().Hp() == 850.0f); // ...frozen fields stay at tick N...
+  CHECK(snap.Value(dota::g).Hp().ValueOr(0) == 100); // ...identity reads live
+  CHECK(ghost.Frozen().Hp() == 850.0f); // fog does not move either
   {
     auto live_view = stored.Now(ctx::g);
     CHECK(live_view.HasValue());
-    CHECK((*live_view)->Hp().ValueOr(0) == 100);
+    CHECK(live_view->Value(ctx::g).Hp().ValueOr(0) == 100);
   }
   CHECK(ghost.Last().Id() == stored.Id()); // last-known identity stays...
   {
     auto reacquired = ghost.Now(ctx::g); // ...until re-acquired live
     CHECK(reacquired.HasValue());
-    CHECK((*reacquired)->Hp().ValueOr(0) == 100);
+    CHECK(reacquired->Value(ctx::g).Hp().ValueOr(0) == 100);
   }
 
   // 5. Sim stub: branch from WorkerCtx, Of(), Branch-gated read only.
@@ -25776,6 +25792,8 @@ bool RunSuiteSam190(const HostBindings &host,
     auto sim = b.Of(stored);
     CHECK(sim.HasValue());
     CHECK(sim->Value(b).Id() == stored.Id());
+    CHECK(sim->Frozen().HasRow());
+    CHECK(sim->Frozen().Hp() == 100.0f); // froze branch-entry fields
     CHECK(sim->Value(b).Hp().ValueOr(0) == 100);
     Sim<CHero> copy = *sim; // trivially copyable inside the branch
     CHECK(copy.Value(b).Id() == stored.Id());
@@ -25786,10 +25804,12 @@ bool RunSuiteSam190(const HostBindings &host,
     CHECK(!b.Of(empty).HasValue());
   }
 
-  // 6. Bench: Snap read costs one load, same as a snapshot column cell.
+  // 6. Bench: frozen field read costs one load, same as a snapshot column
+  // cell (both plain loads: Frozen().Hp() vs healths[row]).
   {
     dota::SnapshotView view = dota::World::Snapshot();
     CHECK(view.IsValid() && view.Size() > 0 && view.cols.handles != nullptr);
+    CHECK(view.cols.healths != nullptr);
     size_t row = 0;
     for (size_t i = 0; i < view.Size(); ++i) {
       if (view.cols.handles[i].raw == s.hero) {
@@ -25797,13 +25817,12 @@ bool RunSuiteSam190(const HostBindings &host,
         break;
       }
     }
-    const CHero &pinned = snap.Value(dota::g);
     constexpr int kIters = 200000;
-    volatile uint64_t sink = 0;
+    volatile float sink = 0.0f;
     auto bench = [&](bool use_snap) {
       const auto t0 = std::chrono::steady_clock::now();
       for (int i = 0; i < kIters; ++i)
-        sink += use_snap ? pinned.Id().raw : view.cols.handles[row].raw;
+        sink += use_snap ? snap.Frozen().Hp() : view.cols.healths[row];
       const auto t1 = std::chrono::steady_clock::now();
       return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0)
                  .count() /
@@ -25811,8 +25830,8 @@ bool RunSuiteSam190(const HostBindings &host,
     };
     const double snap_ns = bench(true);
     const double col_ns = bench(false);
-    std::printf("[Suite SAM-190] bench Snap read: %.2f ns/op, column read: "
-                "%.2f ns/op\n",
+    std::printf("[Suite SAM-190] bench Snap frozen-field read: %.2f ns/op, "
+                "column read: %.2f ns/op\n",
                 snap_ns, col_ns);
     CHECK(snap_ns <= col_ns * 4.0);
     dota::SnapshotRelease(view);
@@ -25827,7 +25846,41 @@ bool RunSuiteSam190(const HostBindings &host,
   CHECK(!ghost.Now(ctx::g).HasValue());
   CHECK(snap.Epoch() == pinned_epoch);
   CHECK(snap.Value(dota::g).Id() == stored.Id());
+  CHECK(snap.Frozen().Hp() == 850.0f); // frozen outlives death
   CHECK(!snap.Live().Now(ctx::g).HasValue());
+
+  // 8. Store types (CTree): the T copy carries data, so Value() itself is
+  // frozen; a handle with no SoA row freezes to an empty row (honest empty).
+  {
+    static_assert(std::is_trivially_copyable_v<Snap<CTree>>);
+    static_assert(std::is_trivially_copyable_v<Ghost<CTree>>);
+    TreeInfoAbi tabs{};
+    tabs.id = Handle{0x00000002000000BEULL};
+    tabs.tree_id = 42u;
+    tabs.pos = {200.0f, 200.0f, 0.0f};
+    tabs.is_alive = true;
+    const CTree tree{tabs};
+    Snap<CTree> tspan = CaptureSnap(tree);
+    CHECK(tspan.IsPinned());
+    CHECK(!tspan.Frozen().HasRow()); // no SoA row for this id — honest empty
+    CHECK(tspan.Frozen().Hp() == 0.0f);
+    CHECK(tspan.Value(dota::g).TreeId() == 42u); // data rides the copy
+    CHECK(tspan.Value(dota::g).Pos().x == 200.0f);
+    CHECK(tspan.Value(dota::g).IsStanding());
+    Ghost<CTree> tghost =
+        Ghost<CTree>::FromSeen(Live<CTree>{tree}, tree, 0.9f, tspan.Epoch());
+    CHECK(tghost.Last().TreeId() == 42u);
+    CHECK(tghost.Confidence() == 0.9f);
+    CHECK(!tghost.Frozen().HasRow());
+    dota::ctx::WorkerCtx w2;
+    dota::Branch tb(w2);
+    auto tsim = tb.Of(Live<CTree>{tree});
+    CHECK(tsim.HasValue());
+    CHECK(tsim->Value(tb).TreeId() == 42u);
+    CHECK(!tsim->Frozen().HasRow());
+    const dota::Branch dead;
+    CHECK(!dead.Of(Live<CTree>{tree}).HasValue());
+  }
 
   host.MockReset();
   std::printf("[Suite SAM-190] PASSED\n");
@@ -26375,13 +26428,13 @@ bool RunSuiteSam177(const HostBindings &host,
     auto lion = ctx::g.Me<heroes::Lion>();
     CHECK(static_cast<bool>(lion));
     if (auto view = lion.Now(ctx::g)) {
-      CHECK((*view)->FingerOfDeath());
-      CHECK((*view)->FingerOfDeath().Is(AbilityId::LionFingerOfDeath));
-      const auto blink = (*view)->Item<items::Blink>();
+      CHECK(view->Value(ctx::g).FingerOfDeath());
+      CHECK(view->Value(ctx::g).FingerOfDeath().Is(AbilityId::LionFingerOfDeath));
+      const auto blink = view->Value(ctx::g).Item<items::Blink>();
       CHECK(blink.HasValue() && blink->IsItem(ItemId::Blink));
-      CHECK((*view)->Hp().ValueOr(-1) == 1000);
-      CHECK((*view)->MaxHp().ValueOr(-1) == 1200);
-      const auto printed = fn::Format<64>("{}", **view);
+      CHECK(view->Value(ctx::g).Hp().ValueOr(-1) == 1000);
+      CHECK(view->Value(ctx::g).MaxHp().ValueOr(-1) == 1200);
+      const auto printed = fn::Format<64>("{}", view->Value(ctx::g));
       CHECK(printed.View().starts_with("Lion#"));
       CHECK(printed.View().ends_with(" (Radiant)"));
     } else {

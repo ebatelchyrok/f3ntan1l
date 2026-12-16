@@ -57,6 +57,20 @@ concept HandleEntity =
 
 template <typename T> class Now;
 
+// What: запрет чтения Now<T> вне GameCtx (вид приобретается только через
+// Live::Now(GameCtx) и читается только через Now::Value(GameCtx); хранение
+// запрещено отдельно через RequireTickLocal).
+// Low-level: только компиляция; рантайм-кода нет.
+// Cost: только компиляция; рантайм-кода нет.
+// Thread: любая; вычисляется константно.
+template <typename Ctx> constexpr void RequireNowIn() noexcept {
+  static_assert(std::is_same_v<Ctx, ctx::GameCtx>,
+                "[SAM190-E11] Now<T> читается только из dota::GameCtx: вид "
+                "приобретается через live.Now(g), а читается через "
+                "now.Value(g); хранить Now в полях нельзя "
+                "(см. RequireTickLocal). См. docs/value_kinds.md.");
+}
+
 template <typename T> struct IsNowTick : std::false_type {};
 template <typename T> struct IsNowTick<Now<T>> : std::true_type {};
 
@@ -274,7 +288,10 @@ public:
 
 // Вид на живую сущность в пределах одного тика. Не хранится в полях: нет
 // конструктора по умолчанию и копирования (только перемещение для возврата
-// из Live::Now через fn::Option). Создаётся только Live::Now.
+// из Live::Now через fn::Option). Создаётся только Live::Now. Чтение —
+// только через Value(GameCtx): оператор*/-> удалены специально (SAM-190):
+// голое разыменование не привязано к контексту, вид уносился на воркер и
+// там читался. Контекст в сигнатуре закрывает это на этапе компиляции.
 template <typename T> class Now {
   static_assert(HandleEntity<T>,
                 "[SAM183-E02] Now<T> работает только с ручками сущностей "
@@ -290,10 +307,32 @@ public:
   constexpr Now(Now &&) noexcept = default;
   constexpr Now &operator=(Now &&) noexcept = default;
 
-  constexpr T &operator*() & noexcept { return val_; }
-  constexpr const T &operator*() const & noexcept { return val_; }
-  constexpr T *operator->() noexcept { return &val_; }
-  constexpr const T *operator->() const noexcept { return &val_; }
+  // What: чтение вида в текущем тике (единственный путь чтения Now).
+  // Low-level: ссылка на поле, ни во что не lowers.
+  // Cost: ноль; без аллокаций и локов.
+  // Thread: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
+  constexpr T &Value(const ctx::GameCtx &) & noexcept { return val_; }
+  // What: чтение вида в текущем тике из константного вида (см. выше).
+  // Low-level: ссылка на поле, ни во что не lowers.
+  // Cost: ноль; без аллокаций и локов.
+  // Thread: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
+  constexpr const T &Value(const ctx::GameCtx &) const & noexcept { return val_; }
+  // What: запрет чтения вида вне GameCtx (см. RequireNowIn выше).
+  // Low-level: только компиляция; рантайм-кода нет.
+  // Cost: только компиляция; рантайм-кода нет.
+  // Thread: любая (отвергается везде, кроме GameCtx).
+  template <typename Ctx> T &Value(const Ctx &) & noexcept {
+    RequireNowIn<Ctx>();
+    return val_;
+  }
+  // What: запрет чтения константного вида вне GameCtx (см. выше).
+  // Low-level: только компиляция; рантайм-кода нет.
+  // Cost: только компиляция; рантайм-кода нет.
+  // Thread: любая (отвергается везде, кроме GameCtx).
+  template <typename Ctx> const T &Value(const Ctx &) const & noexcept {
+    RequireNowIn<Ctx>();
+    return val_;
+  }
 
   // What: понижает вид обратно до хранимой ручки; успешно всегда.
   // Low-level: конструктор Live из Id вида, без обращения к хосту.

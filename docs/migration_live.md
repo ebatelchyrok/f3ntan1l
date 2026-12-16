@@ -18,7 +18,7 @@
 | `fn::Option<CHero>` в поле состояния | `Live<CHero>` | Компилятор: `[SAM183-E03]` (агрегаты; приватные поля — попольно, как у E17, или в pending) |
 | `CHero me = ctx::Me()` | `Live<CHero> me = ctx::Me()` | Фасад `ctx::` переведён в этом выпуске |
 | `for (CHero e : ctx::Enemies())` | `for (Live<CHero> l : ctx::Enemies())` + `l.Now(g)` | `ctx::Enemies()` отдаёт `fn::Vec<Live<CHero>, 32>` |
-| `if (auto t = target.Now(g)) (*t)->Hp()` | так же | После смерти — пустой `Option`, не UB |
+| `if (auto t = target.Now(g)) t->Value(g).Hp()` | так же | После смерти — пустой `Option`, не UB |
 | `Now<T>` в поле структуры / состояния | `Live<T>` + `RequireTickLocal` | Компилятор: `[SAM183-E01]` (агрегаты, `Option<Now>`, `std::array<Now>`; C-массивы-члены и приватные поля — попольно) |
 | `Live<T>` / `Now<T>` над `CTree`, `CRune`, `CWard`, `CProjectile` | разрешено: ручка из `Handle` + `IsLive`; вид `Tree/Rune/Ward` — полный снапшот стора (`LiveStoreLookup::Find`) | `CTree`/`CRune`/`CWard` — стор-хит тем же окном, что `World::Trees/Runes/Wards`, иначе entity-путь; `CProjectile` — производить из `TrackingProjectile`/`LinearProjectile` или `ctx::IncomingProjectiles`, `IsLive` — presence-скан окна 128/стор |
 | `Live` над `CThinker`, `CPlayer`, `CPhysicalItem`, `TrackingProjectile`, `LinearProjectile` | без изменений, хранить снимок по значению | Компилятор: `[SAM183-E02]`; handle-обёрток для этих видов нет |
@@ -32,7 +32,7 @@ dota::Live<dota::CHero> target_;                 // поле: можно
 
 void Think(dota::ctx::GameCtx g) {
   if (auto t = target_.Now(g)) {                 // проверка «жив» здесь
-    (*t)->MoveTo(pos);                            // Now<CHero>: глаголы вида
+    t->Value(g).MoveTo(pos);                      // Now<CHero>: глаголы вида
     dota::Live<dota::CHero> back = t->Live();    // Now -> Live всегда успешно
   } else {
     target_ = PickTarget(g);                     // переназначение ручки
