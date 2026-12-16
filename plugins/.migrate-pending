@@ -1,8 +1,10 @@
 # SAM-183: плагины до кодмода волны 3 (`f3n migrate`, план v3 V-03/V-04).
-# Формат: <путь>: <причина>. CI-гейт волны 3 сочтёт отсутствие файла
-# (после завершения миграции) успехом, а остаток строк — долгом.
-# Все перечисленные плагины СОБИРАЮТСЯ на текущем SDK: Live<T>/Now<T>
-# введены аддитивно, старые Option-ручки компилируются как раньше.
+# Формат: <путь>: <причина>. Читает tools/check_migrate_pending.py
+# (рецепт just migrate-pending-check, шаг CI checks): отсутствие файла
+# после завершения миграции — успех, остаток строк — долг, stale-запись
+# (файл уже использует Live<) — провал.
+# Перечисленные плагины собираются на текущем SDK, но хранят старые
+# ручки в полях (E03 ловит только агрегаты) — перевод в волне 3.
 plugins/arc_warden_micro.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
 plugins/b2_probe.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
 plugins/clean_mod_example.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
@@ -28,7 +30,7 @@ plugins/sam68_stacker.cpp: wave-3 codemod (Option-ручки в полях -> Li
 plugins/sam68_tinker_farm.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
 plugins/sam68_ward_tri.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
 plugins/sam75_sugar_reference.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
-plugins/sam76_sugar_reference.cpp: wave-3 codemod (сырой CHero* в локальном поиске цели -> Live<T>)
+plugins/sam76_sugar_reference.cpp: wave-3 codemod (CItem-ручка в поле -> Live<T>)
 plugins/sam91_lion_typed.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
 plugins/sam97_lion_reference.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)
 plugins/sam98_hud_typed.cpp: wave-3 codemod (Option-ручки в полях -> Live<T>)

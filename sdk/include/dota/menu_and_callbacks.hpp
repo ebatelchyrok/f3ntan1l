@@ -1917,10 +1917,21 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         WireFn &&wire_fn) noexcept {
   // SAM-183 E01: Now<T> в состоянии плагина запрещён (и старый DOTA_SCRIPT,
   // и новый dota::Plugin — оба идут сюда). Хранить — только Live<T>.
+  // Ограничение зонда (как у E17): приватные поля не-агрегатов не видны —
+  // такие поля проверяйте попольно через dota::RequireTickLocal.
   static_assert(!::dota::detail_live::ContainsNowTick<ScriptClass>(),
                 "[SAM183-E01] Now<T> нельзя хранить в состоянии плагина: это "
                 "вид на сущность в текущем тике, после смерти сущности он "
                 "пустеет, а после тика протухает. Храните dota::Live<T> и "
+                "открывайте вид в тике через live.Now(g). См. "
+                "docs/migration_live.md.");
+  // SAM-183 E03: сырые ручки без поколения (CHero/... и Option<...>) в
+  // состоянии плагина запрещены — храните dota::Live<T>. То же ограничение
+  // зонда: приватные поля не-агрегатов — попольно через RequireLiveStorage.
+  static_assert(!::dota::detail_live_stale::ContainsStaleHandle<ScriptClass>(),
+                "[SAM183-E03] Сырую ручку сущности (CHero/CNPC/... или "
+                "fn::Option<...> на ней) нельзя хранить в состоянии плагина: "
+                "без поколения она протухает молча. Храните dota::Live<T> и "
                 "открывайте вид в тике через live.Now(g). См. "
                 "docs/migration_live.md.");
   // SAM-160: single-major gate. Same major with pin drift loads: the table

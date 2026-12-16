@@ -21,6 +21,26 @@ inline Duration RemainingFromGameTime(float expire_time) noexcept {
   return Duration{rem > 0.0f ? rem : 0.0f};
 }
 
+// SAM-183: presence-фолбэк IsLive для мировых объектов. В мок-хосте у
+// деревьев/рун/вардов нет резолва сущности (только entity-стор единиц),
+// поэтому живость проверяется полным совпадением Handle (индекс + сериал)
+// в живом сторе верба перечисления. Капы буферов — те же, что у
+// World::Trees/Runes/Wards. Холодный путь (проверка при Live::Now).
+template <typename Abi, std::size_t N>
+bool StoreContainsId(size_t (*verb)(Abi *out_buf, size_t max_count),
+                     Handle id) noexcept {
+  if (!verb || !id.IsValid())
+    return false;
+  Abi buf[N]{};
+  const size_t n = verb(buf, N);
+  const size_t m = n < N ? n : N;
+  for (size_t i = 0; i < m; ++i) {
+    if (buf[i].id.raw == id.raw)
+      return true;
+  }
+  return false;
+}
+
 } // namespace detail_world
 
 class CTree {
@@ -29,6 +49,23 @@ class CTree {
 public:
   constexpr CTree() noexcept = default;
   constexpr explicit CTree(const TreeInfoAbi &abi) noexcept : raw_(abi) {}
+  // SAM-183: ручка для Live<T>/Now<T>: только id, остальное подтянет вид.
+  constexpr explicit CTree(Handle h) noexcept : raw_{h} {}
+
+  // SAM-183: живость для Live<T>. Сущностный путь — сериальный
+  // (Entity().IsLive()); стор-присутствие — фолбэк для мок-хоста
+  // (полное совпадение Handle); без id — доверие снимку (стоит).
+  bool IsLive() const noexcept {
+    if (!IsValid())
+      return false;
+    if (raw_.id.IsValid()) {
+      if (Entity().IsLive())
+        return true;
+      return detail_world::StoreContainsId<TreeInfoAbi, 128>(
+          detail::g_Api ? detail::g_Api->World_GetTrees : nullptr, raw_.id);
+    }
+    return IsStanding();
+  }
 
   constexpr bool operator==(const CTree &o) const noexcept {
     return raw_.id == o.raw_.id && raw_.tree_id == o.raw_.tree_id;
@@ -85,6 +122,22 @@ class CRune {
 public:
   constexpr CRune() noexcept = default;
   constexpr explicit CRune(const RuneInfoAbi &abi) noexcept : raw_(abi) {}
+  // SAM-183: ручка для Live<T>/Now<T>: только id, остальное подтянет вид.
+  constexpr explicit CRune(Handle h) noexcept : raw_{h} {}
+
+  // SAM-183: живость для Live<T>. Без id сигнала о поднятии нет — доверие
+  // снимку; с id — сериальный entity-путь плюс стор-фолбэк мок-хоста.
+  bool IsLive() const noexcept {
+    if (!IsValid())
+      return false;
+    if (raw_.id.IsValid()) {
+      if (Entity().IsLive())
+        return true;
+      return detail_world::StoreContainsId<RuneInfoAbi, 32>(
+          detail::g_Api ? detail::g_Api->World_GetRunes : nullptr, raw_.id);
+    }
+    return true;
+  }
 
   constexpr bool operator==(const CRune &o) const noexcept {
     return raw_.id == o.raw_.id && raw_.type == o.raw_.type;
@@ -265,6 +318,22 @@ public:
 
   constexpr CWard() noexcept = default;
   constexpr explicit CWard(const WardInfoAbi &abi) noexcept : raw_(abi) {}
+  // SAM-183: ручка для Live<T>/Now<T>: только id, остальное подтянет вид.
+  constexpr explicit CWard(Handle h) noexcept : raw_{h} {}
+
+  // SAM-183: живость для Live<T>. С id — сериальный entity-путь плюс
+  // стор-фолбэк мок-хоста; без id — время жизни снимка.
+  bool IsLive() const noexcept {
+    if (!IsValid())
+      return false;
+    if (raw_.id.IsValid()) {
+      if (Entity().IsLive())
+        return true;
+      return detail_world::StoreContainsId<WardInfoAbi, 64>(
+          detail::g_Api ? detail::g_Api->World_GetWards : nullptr, raw_.id);
+    }
+    return Remaining().seconds > 0.0f;
+  }
 
   constexpr bool operator==(const CWard &o) const noexcept {
     return raw_.id == o.raw_.id;

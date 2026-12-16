@@ -417,6 +417,61 @@ inline bool HasIncomingDisableOrNuke(CEntity target) noexcept {
 
 } // namespace Projectiles
 
+// SAM-183: handle-ручка снаряда для Live<T>/Now<T> (план v3 B1-14).
+// raw хранит host handle_id (uint32 без сериала в Handle: движок бампает id
+// при переиспользровании и чистит протухшие записи по TTL — см. host
+// NoteProjectilesSeenLocked). Сериального host-верба на снаряд нет:
+// точная поколенческая проверка — волна 3.
+class CProjectile {
+  Handle h_{};
+
+// What: оборачивает host handle_id снаряда в ручку для Live<T>/Now<T>.
+// Low-level: хранит Handle как есть; живость проверяется IsLive.
+// Cost: нет вербов при конструировании; тривиальное копирование.
+// Thread: любой; IsLive вызывать в игровом потоке в фазе чтения тика.
+public:
+  constexpr explicit CProjectile(Handle h) noexcept : h_(h) {}
+  constexpr Handle Id() const noexcept { return h_; }
+  // What: сырой host handle_id, лежащий в основе ручки.
+  // Low-level: реинтерпретация бит stored Handle; совпадает с TrackingProjectile::Id.
+  // Cost: нет; чистое чтение поля.
+  // Thread: любой.
+  constexpr uint32_t HandleId() const noexcept {
+    return static_cast<uint32_t>(h_.raw);
+  }
+  constexpr bool IsValid() const noexcept { return h_.IsValid(); }
+  constexpr explicit operator bool() const noexcept { return IsValid(); }
+  constexpr bool operator==(const CProjectile &) const noexcept = default;
+
+  // What: жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек).
+  // Low-level: presence-скан Projectiles::TrackingInto/LinearInto по
+  // handle_id, кап 64/стор (как IncomingToStream).
+  // Cost: до 128 чтений Abi без аллокаций; холодный путь (проверка при Now).
+  // Thread: игровой поток в фазе чтения тика.
+  // shortcut: стор шире капа не виден — апгрейд до host-верба на ручку
+  // в волне 3.
+  bool IsLive() const noexcept {
+    if (!h_.IsValid())
+      return false;
+    const uint32_t hid = HandleId();
+    TrackingProjectile tb[64]{};
+    const size_t tn =
+        Projectiles::TrackingInto(std::span<TrackingProjectile>(tb, 64));
+    for (size_t i = 0; i < tn; ++i) {
+      if (tb[i].Id() == hid)
+        return true;
+    }
+    LinearProjectile lb[64]{};
+    const size_t ln =
+        Projectiles::LinearInto(std::span<LinearProjectile>(lb, 64));
+    for (size_t i = 0; i < ln; ++i) {
+      if (lb[i].HandleId() == hid)
+        return true;
+    }
+    return false;
+  }
+};
+
 struct AttackRecord {
   AttackEventAbi raw_{};
 
@@ -424,21 +479,53 @@ struct AttackRecord {
   constexpr AttackRecord(const AttackEventAbi &abi) noexcept : raw_(abi) {}
 
   constexpr const AttackEventAbi &Raw() const noexcept { return raw_; }
+  // What: есть ли у записи реальный атакующий или цель.
+  // Low-level: Handle::IsValid по raw_.source/raw_.target.
+  // Cost: нет; чистое чтение полей.
+  // Thread: любой.
   constexpr bool IsValid() const noexcept {
     return raw_.source.IsValid() || raw_.target.IsValid();
   }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
   constexpr bool operator==(const AttackRecord &) const noexcept = default;
 
+  // What: атакующий юнит как ручка CNPC.
+  // Low-level: обёртка над stored Handle; вербов нет.
+  // Cost: нет; чистое чтение поля.
+  // Thread: любой.
   CNPC Source() const noexcept { return CNPC(raw_.source); }
+  // What: цель атаки как ручка CNPC.
+  // Low-level: обёртка над stored Handle; вербов нет.
+  // Cost: нет; чистое чтение поля.
+  // Thread: любой.
   CNPC Target() const noexcept { return CNPC(raw_.target); }
+  // What: игровое время начала замаха.
+  // Low-level: поле raw_.start_time из AttackEventAbi.
+  // Cost: нет; чистое чтение поля.
+  // Thread: любой.
   constexpr float StartTime() const noexcept { return raw_.start_time; }
+  // What: длительность точки атаки до урона/вылета снаряда.
+  // Low-level: поле raw_.attack_point из AttackEventAbi.
+  // Cost: нет; чистое чтение поля.
+  // Thread: любой.
   constexpr Duration AttackPoint() const noexcept {
     return Duration{raw_.attack_point};
   }
+  // What: дальняя ли это атака (есть летящий снаряд).
+  // Low-level: флаг raw_.is_ranged из AttackEventAbi.
+  // Cost: нет; чистое чтение поля.
+  // Thread: любой.
   constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
+  // What: крит ли этот удар (для оценки урона).
+  // Low-level: флаг raw_.is_crit из AttackEventAbi.
+  // Cost: нет; чистое чтение поля.
+  // Thread: любой.
   constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 
+  // What: скорость снаряда атаки; 0 для ближнего боя.
+  // Low-level: dist/flight по позициям Abi либо ProjectileSpeed источника, иначе kDefaultRangedSpeed.
+  // Cost: до одного чтения CNPC-полей; без вербов.
+  // Thread: игровой поток в фазе чтения тика.
   float ProjectileSpeed() const noexcept {
     if (!raw_.is_ranged)
       return 0.0f;
@@ -454,6 +541,10 @@ struct AttackRecord {
     return detail_pred::Config::kDefaultRangedSpeed;
   }
 
+  // What: оценка урона этого удара с учётом крита.
+  // Low-level: поле raw_.damage либо EstimatedAttackDamageTo источника по цели.
+  // Cost: чтение CNPC-полей/трейтов; без вербов.
+  // Thread: игровой поток в фазе чтения тика.
   Damage EstimatedDamage() const noexcept {
     if (raw_.damage > 0.0f)
       return Damage{raw_.damage};
@@ -464,6 +555,10 @@ struct AttackRecord {
     return Damage{0.0f};
   }
 
+  // What: игровое время попадания удара/прилёта снаряда.
+  // Low-level: raw_.impact_time либо start + point + dist/speed.
+  // Cost: чтение CNPC-полей при фолбэке дистанции; без вербов.
+  // Thread: игровой поток в фазе чтения тика.
   float LandingTime() const noexcept {
     if (raw_.impact_time > 0.0f)
       return raw_.impact_time;
@@ -481,6 +576,10 @@ struct AttackRecord {
     return t;
   }
 
+  // What: остаток времени до попадания; 0 если уже прилетело.
+  // Low-level: LandingTime минус NowGameTime, кламп снизу нулём.
+  // Cost: один верб GameRules_GetGameTime; без аллокаций.
+  // Thread: игровой поток в фазе чтения тика.
   Duration RemainingTime() const noexcept {
     float rem = LandingTime() - detail_pred::NowGameTime();
     return Duration{rem > 0.0f ? rem : 0.0f};

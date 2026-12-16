@@ -7134,10 +7134,10 @@ bool RunSuite10(const HostBindings &host,
                .HasValue());
   }
 
-  // Unified dota::ctx facade
+  // Unified dota::ctx facade (SAM-183: только Live<T>, вид — через Now(g))
   CHECK(ctx::InGame());
   CHECK_NEAR(ctx::Time(), t, 1e-2f);
-  CHECK(ctx::Me() == me);
+  CHECK(ctx::Me().Id() == me.Id());
   CHECK(ctx::Enemies().Size() == 1);
   CHECK(ctx::EnemiesInRadius(1500_u).Size() == 1);
   CHECK(ctx::CreepsInRadius(1500_u).Size() >= 1);
@@ -16569,6 +16569,36 @@ bool RunSuite40Sam65(const HostBindings &host,
     CHECK(stored); // ручка цела...
     CHECK(!stored.Now(ctx::g).HasValue()); // ...а сущность мертва
     CHECK(!CHero(Handle{s.hero}).IsLive());
+    // Generation-обещание: переиспользование индекса с новым сериалом —
+    // другая ручка; старый вид не алиасит новую сущность.
+    {
+      const Handle h1 = stored.Id();
+      const Handle h2{((static_cast<uint64_t>(h1.Serial() + 1) << 32)) |
+                       h1.Index()};
+      CHECK(h2.Index() == h1.Index());
+      CHECK(h2.Serial() != h1.Serial());
+      const Live<CHero> recycled{h2};
+      CHECK(recycled != stored);
+      CHECK(!recycled.Now(ctx::g).HasValue());
+    }
+    // Live над мировыми объектами и снарядами (SAM-183, подзадача 2).
+    {
+      static_assert(sizeof(Live<CWard>) == 8,
+                    "dota::Live must stay an 8-byte handle");
+      static_assert(std::is_trivially_copyable_v<Live<CProjectile>>,
+                    "dota::Live must stay trivially copyable");
+      const ObjectStream<CWard, 64> wards = World::Wards();
+      CHECK(!wards.Empty());
+      const Live<CWard> wl{wards[0]};
+      CHECK(static_cast<bool>(wl));
+      CHECK(wl.Now(ctx::g).HasValue());
+      CHECK(!Live<CWard>{}.Now(ctx::g).HasValue());
+      const Live<CProjectile> pl{CProjectile{Handle{777}}};
+      CHECK(static_cast<bool>(pl));
+      CHECK(pl.Now(ctx::g).HasValue());
+      const Live<CProjectile> noPl{CProjectile{Handle{424242}}};
+      CHECK(!noPl.Now(ctx::g).HasValue());
+    }
   }
 
   dota::PhaseBeacon::SetCurrent(dota::TickPhase::Unknown);
@@ -24753,17 +24783,21 @@ bool RunSuiteSam177(const HostBindings &host,
   host.Tick(1, 0.033f);
   {
     auto lion = ctx::g.Me<heroes::Lion>();
-    CHECK(lion.HasValue());
-    CHECK(lion->FingerOfDeath());
-    CHECK(lion->FingerOfDeath().Is(AbilityId::LionFingerOfDeath));
-    const auto blink = lion->Item<items::Blink>();
-    CHECK(blink.HasValue() && blink->IsItem(ItemId::Blink));
-    CHECK(lion->Hp().ValueOr(-1) == 1000);
-    CHECK(lion->MaxHp().ValueOr(-1) == 1200);
-    const auto printed = fn::Format<64>("{}", *lion);
-    CHECK(printed.View().starts_with("Lion#"));
-    CHECK(printed.View().ends_with(" (Radiant)"));
-    CHECK(!ctx::g.Me<heroes::Tinker>().HasValue());
+    CHECK(static_cast<bool>(lion));
+    if (auto view = lion.Now(ctx::g)) {
+      CHECK((*view)->FingerOfDeath());
+      CHECK((*view)->FingerOfDeath().Is(AbilityId::LionFingerOfDeath));
+      const auto blink = (*view)->Item<items::Blink>();
+      CHECK(blink.HasValue() && blink->IsItem(ItemId::Blink));
+      CHECK((*view)->Hp().ValueOr(-1) == 1000);
+      CHECK((*view)->MaxHp().ValueOr(-1) == 1200);
+      const auto printed = fn::Format<64>("{}", **view);
+      CHECK(printed.View().starts_with("Lion#"));
+      CHECK(printed.View().ends_with(" (Radiant)"));
+    } else {
+      CHECK(false);
+    }
+    CHECK(!static_cast<bool>(ctx::g.Me<heroes::Tinker>()));
   }
 
   std::printf("[Suite SAM-177] PASSED\n");

@@ -1,21 +1,27 @@
 # Миграция на Live<T> / Now<T> (SAM-183, план v3 B1-14, Q-02)
 
-Старый код с сырыми указателями и `Option` на сущностях перестаёт быть
-нормой: хранить можно только `dota::Live<T>`, читать мир — только через
-`dota::Now<T>` в пределах тика. Удаление старых форм — волна 3 с кодмодом
-`f3n migrate`; здесь — таблица перевода и статус.
+Хранить можно только `dota::Live<T>` (поколенческая ручка, 8 байт);
+читать мир — только через `dota::Now<T>` в пределах тика.
+Код с сырыми указателями на сущности больше не собирается
+(`plugins/sam76_sugar_reference.cpp` переведён на индекс), фасад
+`dota::ctx` отдаёт только `Live<T>`/`fn::Vec<Live<T>>`, хранение
+`Now<T>` в полях запрещено типом `[SAM183-E01]`, хранение сырых
+`CHero/…`/`Option<…>` в полях — `[SAM183-E03]`.
 
 ## Старое → новое
 
 | Старое | Новое | Примечание |
 | --- | --- | --- |
-| `CHero* p` / `CNPC*` в поле или локально | `Live<CHero>` в поле; `live.Now(g)` в тике | Сырых указателей в `sdk/include` нет; в плагинах был один случай (`sam76_sugar_reference.cpp`, указатель в локальный буфер `UnitStream`) — перевести на `Live` |
-| `fn::Option<CHero>` в поле состояния | `Live<CHero>` | `Option` остаётся для тиковых локальных значений и возвратов запросов |
-| `CHero me = ...` как локальная переменная тика | так же, либо `Now<CHero> n = *live.Now(g)` | Значения-обёртки по-прежнему валидны внутри тика |
-| `target->Hp()` по сырой ручке без проверки | `if (auto t = target.Now(g)) t->Hp()` | После смерти — пустой `Option`, не UB |
-| `Now<T>` в поле структуры / состояния | `Live<T>` + `RequireTickLocal` | Компилятор: `[SAM183-E01]` (ловит и вложенные агрегаты) |
-| `Live<T>` / `Now<T>` над `CTree`, `CRune`, `CWard`, `CThinker`, `CPlayer` | без изменений, хранить Abi-снимок по значению | Компилятор: `[SAM183-E02]`; handle-обёртки для этих видов — волна 3 |
-| `live.Now(g)` на воркере / вне тика | запрещено типом: нужен `GameCtx` | Передача между потоками — только через `Snap` (волна 2, R-06) |
+| `CHero* p` / `CNPC*` в поле или локально | индекс в `UnitStream`/`fn::Vec<Live<T>>`; в поле — `Live<T>` | Сырых указателей на сущности в репозитории не осталось |
+| `fn::Option<CHero>` в поле состояния | `Live<CHero>` | Компилятор: `[SAM183-E03]` (агрегаты; приватные поля — попольно, как у E17) |
+| `CHero me = ctx::Me()` | `Live<CHero> me = ctx::Me()` | Фасад `ctx::` переведён в этом выпуске |
+| `for (CHero e : ctx::Enemies())` | `for (Live<CHero> l : ctx::Enemies())` + `l.Now(g)` | `ctx::Enemies()` отдаёт `fn::Vec<Live<CHero>, 32>` |
+| `if (auto t = target.Now(g)) t->Hp()` | так же | После смерти — пустой `Option`, не UB |
+| `Now<T>` в поле структуры / состояния | `Live<T>` + `RequireTickLocal` | Компилятор: `[SAM183-E01]` (агрегаты, `Option<Now>`, `std::array<Now>`; C-массивы-члены и приватные поля — попольно) |
+| `Live<T>` / `Now<T>` над `CTree`, `CRune`, `CWard`, `CProjectile` | разрешено: ручка из `Handle` + `IsLive` | `CTree`/`CRune`/`CWard` — entity-путь + стор-фолбэк; `CProjectile` — presence-скан сторов |
+| `Live` над `CThinker`, `CPlayer`, `CPhysicalItem`, `TrackingProjectile`, `LinearProjectile` | без изменений, хранить снимок по значению | Компилятор: `[SAM183-E02]`; handle-обёрток для этих видов нет |
+| `live.Now(g)` на воркере / вне тика | запрещено дисциплиной: нужен `GameCtx` тика | Тип фазу не доказывает (`GameCtx` — токен; фазу сторожит `PhaseBeacon`); передача между потоками — только через `Snap` (волна 2, R-06) |
+| `dx::`/`World::` `UnitStream<CHero/…>`-итерации тика | без изменений до кодмода | Тиковые локальные чтения; удаление — волна 3 (`f3n migrate`, список `plugins/.migrate-pending`, гейт `just migrate-pending-check`) |
 
 ## Переходы (R-06)
 
@@ -23,19 +29,23 @@
 dota::Live<dota::CHero> target_;                 // поле: можно
 
 void Think(dota::ctx::GameCtx g) {
-  if (auto t = target_.Now(g))                   // проверка «жив» здесь
+  if (auto t = target_.Now(g)) {                 // проверка «жив» здесь
     t->MoveTo(pos);                              // Now<CHero>: глаголы вида
-  else
+    dota::Live<dota::CHero> back = t->Live();    // Now -> Live всегда успешно
+  } else {
     target_ = PickTarget(g);                     // переназначение ручки
-  dota::Live<dota::CHero> back = t->Live();      // Now -> Live всегда успешно
+  }
 }
 ```
 
-## Ограничения детектора полей
+## Ограничения детекторов полей
 
-`ContainsNowTick` видит прямой `Now`, `Now` в массиве и `Now` в поле
-агрегата на любой глубине. Не видит: приватные поля, не-агрегаты,
-`union`, ссылки/указатели на `Now` — такие поля проверяйте отдельно через
-`dota::RequireTickLocal<Поле>()` (то же ограничение, что у `[SAM114-E17]`).
-`detail::RegisterPluginImpl` уже содержит запрет (`[SAM183-E01]`) для всего
-состояния плагина — единый для старого `DOTA_SCRIPT` и нового `dota::Plugin`.
+`ContainsNowTick` видит прямой `Now`, `Option<Now>`, `Now` в `std::array`
+и `Now` в поле агрегата на любой глубине. Не видит: C-массивы-члены,
+приватные поля, не-агрегаты, `union`, ссылки/указатели на `Now` — такие поля
+проверяйте отдельно через `dota::RequireTickLocal<Поле>` (то же ограничение,
+что у `[SAM114-E17]`). `ContainsStaleHandle` (`[SAM183-E03]`, сырые ручки)
+устроен так же; `Live<T>`/`Now<T>` в нём не считаются.
+`detail::RegisterPluginImpl` содержит оба запрета (`[SAM183-E01]`/`[E03]`)
+для всего состояния плагина — единый для старого `DOTA_SCRIPT` и нового
+`dota::Plugin`.

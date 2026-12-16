@@ -8,7 +8,9 @@
 // в requires без structured bindings, поэтому работает и для агрегатов без
 // конструктора по умолчанию: AnyProbe затыкает остальные позиции, а
 // NowOnly-зонд принимает только Now-содержащие типы и рекурсирует вглубь
-// с лимитом глубины).
+// с лимитом глубины; Option<Now> ловится отдельной строкой IsNowTick).
+// Сырые ручки без поколения (CHero/... и Option<...>) в полях запрещены
+// отдельным гардом RequireLiveStorage [SAM183-E03].
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только Handle,
 // типизированные enum-ID, fn::Option; без исключений/RTTI/STL-аллокаторов,
@@ -16,7 +18,6 @@
 
 #include "dota/types.hpp"
 #include "fn/option.hpp"
-#include "fn/reflect.hpp"
 
 #include <cstddef>
 #include <type_traits>
@@ -32,11 +33,16 @@ struct GameCtx;
 // CObject-наследники с module scope, поэтому шире 8 байт; 8-байтным
 // остаётся только Live<T>).
 // Выполняют: CEntity/CNPC/CHero/CAbility/CItem/CModifier/CPlayerController,
-// CCourier и сгенерированные HeroOf/AbilityOf/ItemOf. Abi-снимки
-// (CTree/CRune/CWard/CThinker/CPlayer) конструируются не из Handle и сюда
-// не входят: они живут по значению и в проверке живости не нуждаются.
+// CCourier, CTree/CRune/CWard/CProjectile и сгенерированные
+// HeroOf/AbilityOf/ItemOf. Снимки без entity-Handle
+// (CThinker/CPlayer/CPhysicalItem/TrackingProjectile/LinearProjectile)
+// конструируются не из Handle и сюда не входят: они живут по значению
+// и в проверке живости не нуждаются.
+template <typename T> class Live;
+
 template <typename T>
 concept HandleEntity =
+    !std::is_same_v<std::remove_cvref_t<T>, Live<std::remove_cvref_t<T>>> &&
     std::is_trivially_copyable_v<T> &&
     std::constructible_from<T, Handle> && requires(const T &t) {
       { t.Id() } -> std::same_as<Handle>;
@@ -121,9 +127,11 @@ template <typename T> constexpr bool ProbeAlive(const T &probe) noexcept {
   } else {
     static_assert(!sizeof(T),
                   "[SAM183-E02] Live<T>/Now<T> работают только с ручками "
-                  "сущностей (CHero, CNPC, CAbility, CItem, CModifier, ...): у "
-                  "T должен быть конструктор из dota::Handle и проверка "
-                  "IsLive. Abi-снимки (CTree, CRune, CWard, CThinker, CPlayer) "
+                  "сущностей (CHero, CNPC, CAbility, CItem, CModifier, CTree, "
+                  "CRune, CWard, CProjectile, ...): у T должен быть "
+                  "конструктор из dota::Handle, Id() и проверка IsLive. "
+                  "Снимки без entity-Handle (CThinker, CPlayer, "
+                  "CPhysicalItem, TrackingProjectile, LinearProjectile) "
                   "живут по значению и в Live не нуждаются. См. "
                   "docs/migration_live.md.");
     return false;
@@ -137,6 +145,9 @@ template <class R, std::size_t D> constexpr bool ContainsNowTick() {
   } else if constexpr (D > kMaxDepth) {
     return false;
   } else if constexpr (std::is_array_v<Raw>) {
+    // Прямой массив (Now<T>[N] как тип): виден. C-массив — ЧЛЕНОМ агрегата
+    // brace-зондом не ловится (зонд не конвертируется в C-массив): такие поля
+    // держите в std::array (он агрегат и ловится) или проверяйте поэлементно.
     return ContainsNowTick<std::remove_extent_t<Raw>, D + 1>();
   } else if constexpr (!std::is_class_v<Raw> || std::is_union_v<Raw> ||
                        !std::is_aggregate_v<Raw>) {
@@ -152,6 +163,14 @@ template <class R, std::size_t D> constexpr bool ContainsNowTick() {
 
 } // namespace detail_live
 
+// fn::Option<U> содержит Now ровно тогда, когда его содержит U: Option —
+// не агрегат (приватное хранилище), поэтому рекурсия идёт здесь отдельной
+// строкой, а не через brace-зонд. Хранение Option<Now<T>> в поле — то же
+// нарушение [SAM183-E01]: вид протухает в конце тика.
+template <typename U>
+struct IsNowTick<fn::Option<U>>
+    : std::bool_constant<detail_live::ContainsNowTick<U>()> {};
+
 // Хранимая ручка сущности с поколением (Handle уже несёт serial: повторное
 // использование индекса после смерти даёт пустой Now, а не чужую сущность).
 // Тривиально копируема, 8 байт, без vtable (AGENTS.md §4). Чтение мира —
@@ -159,10 +178,12 @@ template <class R, std::size_t D> constexpr bool ContainsNowTick() {
 template <typename T> class Live {
   static_assert(HandleEntity<T>,
                 "[SAM183-E02] Live<T> работает только с ручками сущностей "
-                "(CHero, CNPC, CAbility, CItem, CModifier, ...): у T должен "
-                "быть конструктор из dota::Handle, Id() и operator bool. "
-                "Abi-снимки (CTree, CRune, CWard, CThinker, CPlayer) живут по "
-                "значению. См. docs/migration_live.md.");
+                "(CHero, CNPC, CAbility, CItem, CModifier, CTree, CRune, "
+                "CWard, CProjectile, ...): у T должен быть конструктор из "
+                "dota::Handle, Id() и проверка IsLive. Снимки без "
+                "entity-Handle (CThinker, CPlayer, CPhysicalItem, "
+                "TrackingProjectile, LinearProjectile) живут по значению. "
+                "См. docs/migration_live.md.");
   Handle h_{};
 
 public:
@@ -205,8 +226,8 @@ public:
 template <typename T> class Now {
   static_assert(HandleEntity<T>,
                 "[SAM183-E02] Now<T> работает только с ручками сущностей "
-                "(CHero, CNPC, CAbility, CItem, CModifier, ...). См. "
-                "docs/migration_live.md.");
+                "(CHero, CNPC, CAbility, CItem, CModifier, CTree, CRune, "
+                "CWard, CProjectile, ...). См. docs/migration_live.md.");
   T val_;
   constexpr explicit Now(const T &v) noexcept : val_(v) {}
   friend Live<T>;
@@ -229,11 +250,117 @@ public:
   ::dota::Live<T> Live() const noexcept { return ::dota::Live<T>(val_); }
 };
 
+// Live<T> — уже поколенческая ручка, а не протухающая: в E03 не считается.
+template <typename T> struct IsLiveHandle : std::false_type {};
+template <typename T> struct IsLiveHandle<Live<T>> : std::true_type {};
+
+// Распаковка fn::Option для рекурсии E03 (Option — не агрегат).
+template <typename T> struct OptionInner {
+  static constexpr bool contains = false;
+};
+template <typename U> struct OptionInner<fn::Option<U>> {
+  static constexpr bool contains = true;
+  using type = U;
+};
+
+namespace detail_live_stale {
+
+using detail_live::AnyProbe;
+using detail_live::kMaxDepth;
+
+template <class R, std::size_t D = 0> constexpr bool ContainsStaleHandle();
+
+// Зонд, принимающий ТОЛЬКО протухающие ручки (прямо, в Option, в массиве
+// или во вложенном агрегате). Остальные поля затыкаются AnyProbe.
+template <std::size_t D> struct StaleOnlyProbe {
+  template <class U>
+    requires (::dota::detail_live_stale::ContainsStaleHandle<
+              std::remove_cvref_t<U>, D + 1>())
+  operator U &&() const noexcept;
+};
+
+template <std::size_t I, std::size_t Pos, std::size_t D>
+using StaleProbeFor =
+    std::conditional_t<I == Pos, StaleOnlyProbe<D>, AnyProbe>;
+
+template <class R, std::size_t D, std::size_t Pos, std::size_t... I>
+constexpr bool StaleProbeWithAt(std::index_sequence<I...>) {
+  return requires { R{StaleProbeFor<I, Pos, D>{}...}; };
+}
+
+template <class R, std::size_t D, std::size_t Pos, std::size_t N>
+constexpr bool StaleProbeWithN() {
+  return StaleProbeWithAt<R, D, Pos>(std::make_index_sequence<N>{});
+}
+
+template <class R, std::size_t D, std::size_t N, std::size_t... Ps>
+constexpr bool StaleSweepPos(std::index_sequence<Ps...>) {
+  return (... || StaleProbeWithN<R, D, Ps, N>());
+}
+
+template <class R, std::size_t D, std::size_t N> constexpr bool StaleSweepN() {
+  if constexpr (N == 0) {
+    return false;
+  } else {
+    return StaleSweepPos<R, D, N>(std::make_index_sequence<N>{});
+  }
+}
+
+template <class R, std::size_t D, std::size_t... Ns>
+constexpr bool StaleSweepNs(std::index_sequence<Ns...>) {
+  return (... || StaleSweepN<R, D, Ns>());
+}
+
+template <class R, std::size_t D> constexpr bool StaleSweepAll() {
+  return StaleSweepNs<R, D>(
+      std::make_index_sequence<detail_live::kMaxFields + 1>{});
+}
+
+template <class R, std::size_t D> constexpr bool ContainsStaleHandle() {
+  using Raw = std::remove_cvref_t<R>;
+  if constexpr (::dota::IsLiveHandle<Raw>::value ||
+                ::dota::IsNowTick<Raw>::value) {
+    return false;
+  } else if constexpr (HandleEntity<Raw>) {
+    return true;
+  } else if constexpr (::dota::OptionInner<Raw>::contains) {
+    return ContainsStaleHandle<typename ::dota::OptionInner<Raw>::type,
+                               D + 1>();
+  } else if constexpr (D > kMaxDepth) {
+    return false;
+  } else if constexpr (std::is_array_v<Raw>) {
+    return ContainsStaleHandle<std::remove_extent_t<Raw>, D + 1>();
+  } else if constexpr (!std::is_class_v<Raw> || std::is_union_v<Raw> ||
+                       !std::is_aggregate_v<Raw>) {
+    return false;
+  } else {
+    return StaleSweepAll<Raw, D>();
+  }
+}
+
+} // namespace detail_live_stale
+
+// What: запрет хранения протухающих ручек (сырых CHero/CNPC/... и их
+// fn::Option) в долгоживущем состоянии: без поколения они молча алиасят
+// чужую сущность после переиспользования индекса.
+// Low-level: ContainsStaleHandle (прямая ручка, Option<ручка>, ручка в поле
+// агрегата на любой глубине через brace-зонды; приватные поля и не-агрегаты
+// проверяйте по полям отдельно, как у E17; Live<T>/Now<T> не считаются).
+// Cost: только компиляция; рантайм-кода нет.
+// Thread: любая; вычисляется константно.
+template <typename T> constexpr void RequireLiveStorage() noexcept {
+  static_assert(!detail_live_stale::ContainsStaleHandle<T>(),
+                "[SAM183-E03] Сырую ручку сущности (CHero/CNPC/... или "
+                "fn::Option<...> на ней) нельзя хранить в полях: без поколения "
+                "она протухает молча. Храните dota::Live<T> и открывайте вид "
+                "в тике через live.Now(g). См. docs/migration_live.md.");
+}
+
 // What: запрет хранения Now<T> в долгоживущем состоянии (поле структуры,
 // состояние плагина): вид протухает в конце тика.
-// Low-level: ContainsNowTick (прямой Now, Now в массиве, Now в поле
-// агрегата на любой глубине через brace-зонды; приватные поля и
-// не-агрегаты проверяйте по полям отдельно, как у E17).
+// Low-level: ContainsNowTick (прямой Now, Option<Now>, Now в std::array и в
+// поле агрегата на любой глубине через brace-зонды; C-массивы-члены,
+// приватные поля и не-агрегаты проверяйте по полям отдельно, как у E17).
 // Cost: только компиляция; рантайм-кода нет.
 // Thread: любая; вычисляется константно.
 template <typename T> constexpr void RequireTickLocal() noexcept {
