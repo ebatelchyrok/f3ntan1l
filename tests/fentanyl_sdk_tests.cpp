@@ -25667,6 +25667,173 @@ bool RunSuiteSam187(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-190: five world value kinds ==========
+// plan_v3 R-06/A-03/Q-37 (B2-3): Now/Live (dota/live.hpp) + Snap/Sim/Ghost
+// (dota/value_kinds.hpp), explicit conversions only, read-location enforced
+// by the compiler ([SAM190-E11..E14], tests/compile_fail/e47-e50).
+bool RunSuiteSam190(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-190] Now/Live/Snap/Sim/Ghost value kinds...\n");
+  (void)api;
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  host.Tick(910, 0.033f);
+
+  // 1. Layout: Live stays an 8-byte handle; Snap/Ghost/Sim are trivially
+  // copyable value types (AGENTS.md §4), storable anywhere.
+  {
+    static_assert(sizeof(Live<CHero>) == 8);
+    static_assert(std::is_trivially_copyable_v<Snap<CHero>>);
+    static_assert(std::is_trivially_copyable_v<Ghost<CHero>>);
+    static_assert(std::is_trivially_copyable_v<Sim<CHero>>);
+    static_assert(std::is_copy_constructible_v<Snap<CHero>>);
+    static_assert(std::is_copy_constructible_v<Ghost<CHero>>);
+    static_assert(std::is_default_constructible_v<Branch>);
+    RequireSnapIn<GameCtx>();
+    RequireSnapIn<WorkerCtx>();
+    RequireSnapIn<DrawCtx>();
+    RequireSimIn<WorkerCtx>();
+    RequireNowIn<GameCtx>();
+  }
+
+  Live<CHero> stored{CHero(Handle{s.hero})};
+  CHECK(static_cast<bool>(stored));
+
+  // 2. Snap pins the epoch: identity + epoch fixed at capture. (Field reads
+  // on a handle-wrapper T resolve live, as in Now; the pin is the identity
+  // and the epoch — see docs/value_kinds.md.)
+  const CHero hero_now(Handle{s.hero});
+  Snap<CHero> snap = CaptureSnap(hero_now);
+  const uint32_t pinned_epoch = snap.Epoch();
+  CHECK(pinned_epoch == CurrentEpoch());
+  CHECK(snap.Value(dota::g).Hp().ValueOr(0) == 850);
+  CHECK(snap.Value(dota::g).Id() == stored.Id());
+  Live<CHero> back = snap.Live();
+  CHECK(back == stored);
+
+  // 3. Ghost: last-known value, confidence, age, prediction as Estimate.
+  Ghost<CHero> ghost = Ghost<CHero>::FromSeen(stored, hero_now, 0.8f, snap.Epoch());
+  CHECK(ghost.Last().Id() == stored.Id());
+  CHECK(ghost.Last().Hp().ValueOr(0) == 850);
+  CHECK(ghost.Confidence() == 0.8f);
+  CHECK(ghost.SeenTick() == snap.Epoch());
+  CHECK(ghost.Since(ghost.SeenTick()) == 0u);
+  CHECK(ghost.Since(ghost.SeenTick() + 5u) == 5u);
+  {
+    const fn::Estimate<CHero> e = ghost.Estimate();
+    CHECK(e.Confidence() == 0.8f);
+    CHECK(e.Raw().Id() == stored.Id());
+    CHECK(e.Value(0.5f).HasValue());
+    CHECK(!e.Value(0.9f).HasValue());
+  }
+  CHECK(ghost.Now(ctx::g).HasValue());
+
+  // 4. Publish next tick with new hp: Snap unchanged, Live sees the update.
+  {
+    HeroInfo hurt{};
+    hurt.kind = EntityKind::Hero;
+    hurt.team = Enum::TeamNum::Radiant;
+    hurt.is_alive = true;
+    hurt.is_dormant = false;
+    hurt.pos = {0.0f, 0.0f, 128.0f};
+    hurt.hp = 100.0f;
+    hurt.max_hp = 1000.0f;
+    hurt.hp_regen = 2.5f;
+    hurt.mana = 600.0f;
+    hurt.max_mana = 700.0f;
+    hurt.mana_regen = 3.0f;
+    hurt.armor = 4.0f;
+    hurt.magic_resist = 0.25f;
+    hurt.move_speed = 300.0f;
+    hurt.attack_range = 670.0f;
+    hurt.level = 6;
+    hurt.str = 24.0f;
+    hurt.agi = 22.0f;
+    hurt.intel = 35.0f;
+    host.MockUpdateUnit(s.hero, &hurt);
+    host.Tick(911, 0.033f);
+  }
+  CHECK(snap.Epoch() == pinned_epoch); // Publish does not move the pin
+  CHECK(snap.Value(dota::g).Id() == stored.Id());
+  {
+    auto live_view = stored.Now(ctx::g);
+    CHECK(live_view.HasValue());
+    CHECK((*live_view)->Hp().ValueOr(0) == 100);
+  }
+  CHECK(ghost.Last().Id() == stored.Id()); // last-known identity stays...
+  {
+    auto reacquired = ghost.Now(ctx::g); // ...until re-acquired live
+    CHECK(reacquired.HasValue());
+    CHECK((*reacquired)->Hp().ValueOr(0) == 100);
+  }
+
+  // 5. Sim stub: branch from WorkerCtx, Of(), Branch-gated read only.
+  {
+    dota::ctx::WorkerCtx w;
+    dota::Branch b(w);
+    CHECK(b.IsLive());
+    auto sim = b.Of(stored);
+    CHECK(sim.HasValue());
+    CHECK(sim->Value(b).Id() == stored.Id());
+    CHECK(sim->Value(b).Hp().ValueOr(0) == 100);
+    Sim<CHero> copy = *sim; // trivially copyable inside the branch
+    CHECK(copy.Value(b).Id() == stored.Id());
+    const dota::Branch dead;
+    CHECK(!dead.IsLive());
+    CHECK(!dead.Of(stored).HasValue());
+    const Live<CHero> empty;
+    CHECK(!b.Of(empty).HasValue());
+  }
+
+  // 6. Bench: Snap read costs one load, same as a snapshot column cell.
+  {
+    dota::SnapshotView view = dota::World::Snapshot();
+    CHECK(view.IsValid() && view.Size() > 0 && view.cols.handles != nullptr);
+    size_t row = 0;
+    for (size_t i = 0; i < view.Size(); ++i) {
+      if (view.cols.handles[i].raw == s.hero) {
+        row = i;
+        break;
+      }
+    }
+    const CHero &pinned = snap.Value(dota::g);
+    constexpr int kIters = 200000;
+    volatile uint64_t sink = 0;
+    auto bench = [&](bool use_snap) {
+      const auto t0 = std::chrono::steady_clock::now();
+      for (int i = 0; i < kIters; ++i)
+        sink += use_snap ? pinned.Id().raw : view.cols.handles[row].raw;
+      const auto t1 = std::chrono::steady_clock::now();
+      return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0)
+                 .count() /
+             static_cast<double>(kIters);
+    };
+    const double snap_ns = bench(true);
+    const double col_ns = bench(false);
+    std::printf("[Suite SAM-190] bench Snap read: %.2f ns/op, column read: "
+                "%.2f ns/op\n",
+                snap_ns, col_ns);
+    CHECK(snap_ns <= col_ns * 4.0);
+    dota::SnapshotRelease(view);
+  }
+
+  // 7. Death: Live and Ghost::Now go empty (no dangling); Snap copy survives
+  // as last-pinned data, snap.Live() re-checks through the new tick.
+  host.MockDestroyEntity(s.hero);
+  host.Tick(912, 0.033f);
+  CHECK(stored); // handle intact...
+  CHECK(!stored.Now(ctx::g).HasValue()); // ...entity gone
+  CHECK(!ghost.Now(ctx::g).HasValue());
+  CHECK(snap.Epoch() == pinned_epoch);
+  CHECK(snap.Value(dota::g).Id() == stored.Id());
+  CHECK(!snap.Live().Now(ctx::g).HasValue());
+
+  host.MockReset();
+  std::printf("[Suite SAM-190] PASSED\n");
+  return true;
+}
+
 // SAM-178: две ступеньки для end-to-end теста Extension (реестр + вызов).
 static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
 static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
@@ -26941,6 +27108,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam187(host, api);
+  ok = ok && RunSuiteSam190(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);

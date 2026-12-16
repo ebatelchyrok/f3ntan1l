@@ -248,6 +248,19 @@ public:
     return fn::Option<::dota::Now<T>>(::dota::Now<T>(probe));
   }
 
+  // What: запрет открытия вида вне GameCtx (чтение мира — игровой поток).
+  // Low-level: только компиляция; рантайм-кода нет (см. RequireTickLocal
+  // и docs/value_kinds.md: Now/Live читаются только из GameCtx).
+  // Cost: только компиляция; рантайм-кода нет.
+  // Thread: любая (отвергается везде, кроме GameCtx).
+  template <typename Ctx> fn::Option<::dota::Now<T>> Now(const Ctx &) const noexcept {
+    static_assert(!sizeof(Ctx),
+                  "[SAM190-E12] Live<T> открывается в вид только из "
+                  "dota::GameCtx (live.Now(g)); сама ручка хранится где "
+                  "угодно. См. docs/value_kinds.md.");
+    return fn::Option<::dota::Now<T>>{};
+  }
+
   // What: возвращает хранимый Handle (сериал включён: индекс + поколение).
   // Low-level: поле handle, без обращения к хосту.
   // Cost: ноль; без аллокаций и локов.
