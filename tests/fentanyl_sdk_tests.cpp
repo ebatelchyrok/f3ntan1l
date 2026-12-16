@@ -24764,7 +24764,14 @@ bool RunSuiteSam167(const HostBindings &host,
     host.Tick(800000u + i, 0.033f);
   (void)PopAllOrders(host);
   host.UnloadAll();
+  // SAM-118: арена кадра — два полукольца; коммиты последнего тика плагина
+  // (sam98 делает FrameArena::AllocSpan каждый OnUpdate) лежат в активной
+  // половине, а flip перерабатывает только спящую. После выгрузки эти байты
+  // остаются в глобальной квоте, поэтому нужен второй тик — иначе
+  // Crt_GetQuotaUsedBytes() > 0. Модули без арены (test_omni, Suite 159e)
+  // обходятся одним тиком.
   host.Tick(801000, 0.033f);
+  host.Tick(801001, 0.033f);
 
   uint64_t live1 = 0, created1 = 0, closed1 = 0;
   host.CoffKernelStats(&live1, &created1, &closed1);
