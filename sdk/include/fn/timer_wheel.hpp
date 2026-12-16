@@ -87,6 +87,26 @@ class TimerWheel {
   // Thread: game thread.
   void Cancel(TimerNode* n) noexcept { Unlink(n); }
 
+  // Rebase after a backward clock jump (new match: GameTime/Tick reset to
+  // zero while the wheel still holds the old match horizon). Remaining waits
+  // are preserved: every pending deadline shifts back by the rewind distance.
+  // What: moves the wheel clock back, keeping remaining waits.
+  // Low-level: detach all slots + overflow, recompute at_, re-place.
+  // Cost: O(pending).
+  // Thread: game thread.
+  void Rebase(uint64_t now) noexcept {
+    if (now >= now_) return;
+    const uint64_t old = now_;
+    now_ = now;
+    // Сначала снять ВСЕ цепочки, потом перебазировать одним проходом:
+    // Place внутри RebaseChain может положить узел в слот, который цикл
+    // ещё не посетил (wrap того же уровня или старший уровень), и старый
+    // послотовый цикл перебазировал его второй раз от уже сдвинутого at_
+    // (таймер у границы перемотки срабатывал раньше сохранённого остатка).
+    TimerNode *all = GrabAll();
+    RebaseChain(all, old, now);
+  }
+
   // Advance to `now` (ignores backward jumps). Due timers from all levels
   // merge into one (at_, seq_)-ordered list and fire in that order.
   // What: advances the clock, firing due timers in (at_, seq_) order.
@@ -172,6 +192,25 @@ class TimerWheel {
     slot = nullptr;
     if (h != nullptr) h->prev_->next_ = nullptr;  // ring -> linear chain
     return h;
+  }
+
+  // What: detaches every slot + overflow into one linear chain (no Place).
+  // Low-level: per-slot splice via the ring tail (h->prev_), O(slots).
+  // Cost: O(slots); no node visits.
+  // Thread: game thread; wheel-internal.
+  TimerNode* GrabAll() noexcept {
+    TimerNode* all = nullptr;
+    auto grab = [&](TimerNode*& slot) {
+      TimerNode* h = slot;
+      slot = nullptr;
+      if (h == nullptr) return;
+      h->prev_->next_ = all;  // tail -> accumulated chain (stale prev_ чинит RebaseChain)
+      all = h;
+    };
+    grab(overflow_);
+    for (unsigned lvl = 0; lvl < Levels; ++lvl)
+      for (unsigned i = 0; i < kSlots; ++i) grab(slots_[lvl][i]);
+    return all;
   }
 
   // What: removes a node from its wheel if owned by this wheel.
@@ -272,6 +311,25 @@ class TimerWheel {
       DrainChain(
           Detach(slots_[0][static_cast<unsigned>((fb + 1 + k) & kMask)]),
           due);
+  }
+
+  // One detached chain after a rewind: remaining wait against the old clock
+  // becomes the new deadline against the new clock (min 1, saturating).
+  // What: recomputes deadlines of a detached chain and re-places it.
+  // Low-level: per-node at_ shift plus Place; pending_ untouched.
+  // Cost: O(chain length).
+  // Thread: game thread; wheel-internal.
+  void RebaseChain(TimerNode* h, uint64_t old, uint64_t now) noexcept {
+    for (TimerNode* n = h; n != nullptr;) {
+      TimerNode* nx = n->next_;
+      const uint64_t remain = n->at_ > old ? n->at_ - old : 1;
+      n->next_ = nullptr;
+      n->prev_ = nullptr;
+      n->head_ = nullptr;
+      n->at_ = now > UINT64_MAX - remain ? UINT64_MAX : now + remain;
+      Place(n);
+      n = nx;
+    }
   }
 
   // Pop-then-fire (fire_ may Cancel/Schedule).
