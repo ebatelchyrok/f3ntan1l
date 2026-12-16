@@ -24030,6 +24030,14 @@ bool RunSuiteSam175(const HostBindings &host,
 static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
 static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
 using Sam178StepFn = uint32_t(uint32_t);
+// SAM-178: типаж versioned-сервиса для live-handle теста. Вынесен в scope
+// файла: локальный класс со статическими членами запрещён стандартом
+// ([class.local]) и отклоняется MSVC ошибкой C2246, хотя GCC/Clang терпят.
+struct Sam178PeerV1 {
+  static constexpr dota::Hash64 kServiceId =
+      dota::Hash64Str("Sam178/PeerProbe");
+  static constexpr dota::SemVer kMinVersion{1, 0, 0};
+};
 
 // ==================== SUITE SAM-178: ordered boot, modes, journal, ps ====
 // plan_v3 K-01/K-11/K-15/K-16: header-only predicates (dependency order,
@@ -24180,11 +24188,7 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
   // unique id: no other suite queries it); the consumer side below opens it
   // from a real plugin OnLoad.
   {
-    struct PeerV1 {
-      static constexpr dota::Hash64 kServiceId =
-          dota::Hash64Str("Sam178/PeerProbe");
-      static constexpr dota::SemVer kMinVersion{1, 0, 0};
-    };
+    using PeerV1 = Sam178PeerV1;
     static const uint32_t kPeerTable = 0x1780;
     CHECK(api->Service_RegisterVersioned(PeerV1::kServiceId,
                                          dota::SemVer{1, 0, 0}, &kPeerTable));
