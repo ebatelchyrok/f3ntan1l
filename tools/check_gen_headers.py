@@ -134,7 +134,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # semantic `/* */` fix + SAM-173 kNoField, present on both sides),
 # re-measured via this tool's output on the merged tree: 10613294
 # at 79 files; re-pinned to fact.
-CLOSURE_BYTES_PIN = 10613294
+# SAM-180 review fix 1: 10613294 -> 10615142 (+1848, still 79 files):
+# InplaceVec self-insert aliasing guard (OwnIndexOf) + First/Last/
+# Contains + ExtendFrom partial-fill Bump fix in inplace_vec.hpp, which
+# is in the lion closure via vec.hpp; deque.hpp / flat_map.hpp deltas
+# stay outside this closure (file count unchanged). Re-pinned to fact.
+CLOSURE_BYTES_PIN = 10615142
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
