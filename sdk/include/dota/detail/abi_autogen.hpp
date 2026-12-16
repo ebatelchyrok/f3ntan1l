@@ -72,6 +72,17 @@ namespace dota::detail {
 // SAM-174 round-1 (review): +Mem_AllocGuardedAt как Appendix [Group:Memory]
 // (физически последний, индексы базы стабильны) -> 0x001E'0003;
 // группа Memory 30.1 -> 30.2.
+// Merge SAM-175 + SAM-174: union обеих сторон (584 верба: dev-хвост Memory +
+// Jobs_PoolStats, HEAD-аннотации ~170 DOTA_VERB caps поверх общих строк;
+// дескрипторы изменились относительно ОБЕИХ баз, сигнатуры хвоста + caps) ->
+// 0x001E'0004; группы Memory 30.2 + Jobs 30.1.
+// SAM-179 (plan_v3 K-12/K-13): +8 ядерных вербов (Io_Load/Write/Append/Flush
+// + Timer_Arm/Cancel/CancelByOwner/AliveCount) как Appendix [Group:Runtime]
+// (физический конец таблицы, атрибуция группе по тегу) -> 0x001E'0005;
+// группа Runtime 30.0 -> 30.1. Настройки K-14 — поверх Io_*/Menu_* из
+// fn/settings.hpp, вербов не требуют.
+// SAM-179 review раунд 1: Timer_Arm + уровень колбэка K-13 (Game/Worker)
+// в конце сигнатуры (порядок записей стабилен) -> 0x001E'0006.
 // SAM-163: +3 верба наследования (Current/Boost/UnboostTask) в конец таблицы,
 // minor Jobs 30.1 → 30.2. Итоговая цепочка от релиза 30: dev 0x001E0003 (584:
 // Jobs_PoolStats + Memory-хвост SAM-174) -> +~170 DOTA_VERB caps (SAM-164 +
@@ -83,7 +94,17 @@ namespace dota::detail {
 // давала 0x001E0005 — superseded вливанием caps (попыткой 2).
 // SAM-189 (plan_v3 R-08 wave-1): level inventory for 395 verbs (Any/Game/
 // Draw); no signature or layout change — patch bump 0x001E0006 -> 0x001E0007.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0007u;
+// Merge SAM-179 + dev SAM-163 (this merge, union): 584 базы + 3 Jobs
+// appendix (584-586) + 8 Runtime appendix (587-594) = 595; состав строк
+// отличается от ОБЕИХ родительских 0x001E'0006 -> 0x001E'0007; группы
+// Jobs 30.2 + Memory 30.2 + Runtime 30.1.
+// Merge SAM-189 + dev SAM-179/SAM-163 (this merge, union): HEAD-уровень
+// 0x001E'0007 (только DOTA_VERB-аннотации поверх 587 вербов) + dev-уровень
+// 0x001E'0008 (merge 595 + 3 хоткей-верба = 598); состав дескрипторов
+// отличается от ОБЕИХ родительских -> 0x001E'0009 (тройки ret|name|args,
+// порядок и пин 0x324EB8C6 при 598 — как в dev; от HEAD взяты только
+// метаданные-уровни 3 Jobs-вербов).
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0009u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -143,13 +164,22 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-174 review раунд 1 (append-only): 10 вербов Memory tail переехали за
 // Jobs_PoolStats единым Appendix [Group:Memory] (Jobs_PoolStats снова 572,
 // как на базе; порядок записей — часть ABI) → 0xCF39A55A при 584.
+// SAM-179 (+8 вербов Appendix [Group:Runtime] в конце таблицы, порядок базы
+// стабилен) → 0x62BBB98F при 592.
+// SAM-179 review раунд 1 (Timer_Arm + uint8_t level) → 0x1CAD09F2 при 592.
 // Merge SAM-163 + SAM-174: Jobs_PoolStats(572) + 11 Memory (573-583) + Jobs_Current/Jobs_Boost/Jobs_Unboost (584-586) -> 0x7D542465 при 587.
-inline constexpr uint32_t kPinnedApiPin = 0x7D542465u;
-inline constexpr uint32_t kPinnedApiCount = 587u;
-static_assert(kApiPin == 0x7D542465u,
+// Merge SAM-179 + dev SAM-163 (this merge, union): 3 Jobs (584-586) +
+// 8 Runtime (587-594) -> 0xAD26B151 при 595.
+// SAM-179 review раунд 2: +3 хоткей-верба Appendix [Group:Runtime]
+// (Menu_GetHotkeyVk/Mode/SetHotkey: kind=4 хранит vk/key_mode отдельно от
+// ival; физически последние, индексы базы стабильны) -> 0x324EB8C6 при 598;
+// группа Runtime 30.1 -> 30.2.
+inline constexpr uint32_t kPinnedApiPin = 0x324EB8C6u;
+inline constexpr uint32_t kPinnedApiCount = 598u;
+static_assert(kApiPin == 0x324EB8C6u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 587u,
+static_assert(kApiCount == 598u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

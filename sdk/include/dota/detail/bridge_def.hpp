@@ -1055,7 +1055,7 @@ enum class GlobalKind : std::uint8_t;
     (uint64_t *out_hits, uint64_t *out_misses))                               \
   X(void, Entity_CacheStatsArm, (bool enable))                                 \
   X(void *, Mem_AllocGuardedAt, (size_t size, size_t align,                   \
-     uint32_t file_hash, uint32_t line)) \
+     uint32_t file_hash, uint32_t line))                                         \
                                                                               \
   /* Merge SAM-163 + SAM-174: Jobs_PoolStats keeps base index 572; 11-verb Memory appendix from dev stays at 573-583 (dev indices stable); 3-verb Jobs appendix from SAM-163 appended last at 584-586. Total 587. */ \
   /* Appendix [Group:Jobs] SAM-163 (plan_v3 R-03): наследование приоритета.   \
@@ -1065,10 +1065,44 @@ enum class GlobalKind : std::uint8_t;
    * цели (sticky, min-wins; queued-цель поднимается в очередь, бегущая —     \
    * только донация для транзитивных join); Jobs_UnboostTask — снять донацию  \
    * и вернуть queued-цель на исходную полосу. */                              \
+/* Merge SAM-189 + dev SAM-179/SAM-163 (this merge, union): HEAD SAM-189 \
+   * level annotations on the 3 Jobs verbs (584-586) kept; dev Runtime     \
+   * appendix (11 verbs) follows. Total 598. */                            \
   X(uint64_t, Jobs_CurrentTask, ()) DOTA_VERB(Any, None, Normal)                                            \
   X(void, Jobs_BoostTask, (uint64_t target)) DOTA_VERB(Game, None, Normal)                                  \
-  X(void, Jobs_UnboostTask, (uint64_t target)) DOTA_VERB(Game, None, Normal)
-
+  X(void, Jobs_UnboostTask, (uint64_t target)) DOTA_VERB(Game, None, Normal)                                \
+                                                                              \
+  /* Merge SAM-179 + dev SAM-163 (this merge, union): dev Jobs appendix keeps  \
+   * indices 584-586; HEAD SAM-179 Appendix [Group:Runtime] follows at        \
+   * 587-594. Total 595. */                                                   \
+  /* Appendix [Group:Runtime] SAM-179 (K-12/K-13): файлы плагина через ядро      \
+   * (Io_*) и таймеры как объекты ядра на общем колесе (Timer_*). Io-вербы     \
+   * открыты всем (cap 0, как Hook_Subscribe): свой каталог — всегда, вне      \
+   * своего — только с kCapFiles (проверка пути в вербе, отказ — код           \
+   * IoResult, не null-верб); таймеры открыты всем, отписка —                 \
+   * Timer_Cancel/ByOwner и CloseOwner на выгрузке. Настройки (K-14) едут      \
+   * поверх Io_* + Menu_* из заголовка fn/settings.hpp; хоткей-виджет         \
+   * kind=4 хранит vk/key_mode отдельно от ival, поэтому чтение/запись        \
+   * хоткея идёт своими вербами ниже (Menu_GetInt/Menu_SetInt kind=4 не       \
+   * трогают: GetInt отдаёт ival, SetInt пишет ival). Физически в конце       \
+   * таблицы: append-only ради legacy-плагинов той же мажоры; атрибуция       \
+   * группе — по appendix-тегу (тот же приём, что у хвостовых вербов выше). */ \
+  X(int32_t, Io_Load,                                                            \
+    (const char *path, void *out, size_t cap, size_t *out_used))                \
+  X(int32_t, Io_Write,                                                           \
+    (const char *path, const void *data, size_t size))                          \
+  X(int32_t, Io_Append,                                                          \
+    (const char *path, const void *data, size_t size))                          \
+  X(int32_t, Io_Flush, ())                                                       \
+  X(uint64_t, Timer_Arm,                                                         \
+    (uint8_t clock, uint64_t delay_units, uint64_t period_units,                 \
+     void (*fn)(void *ctx), void *ctx, uint64_t owner, uint8_t level))           \
+  X(bool, Timer_Cancel, (uint64_t timer_id))                                     \
+  X(uint32_t, Timer_CancelByOwner, (uint64_t owner))                             \
+  X(uint32_t, Timer_AliveCount, (uint64_t owner))                                \
+  X(int32_t, Menu_GetHotkeyVk, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(int32_t, Menu_GetHotkeyMode, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+  X(void, Menu_SetHotkey, (uint64_t widget_id, int32_t vk, int32_t mode)) DOTA_VERB(Unmarked, kCapDraw, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1123,7 +1157,7 @@ enum class GlobalKind : std::uint8_t;
   G(Economy, 30, 0, 0)                                                         \
   G(Projectiles, 30, 0, 0)                                                     \
   G(Input, 30, 0, 0)                                                           \
-  G(Runtime, 30, 0, 0)                                                         \
+  G(Runtime, 30, 2, 0)                                                         \
   G(Umbrella, 30, 0, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
   G(Jobs, 30, 2, 0)                                                            \

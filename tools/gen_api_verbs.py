@@ -283,10 +283,17 @@ def self_test() -> int:
         print(f"FAIL self-test parse: {e}")
         return 1
     by_name = {r[0]: r for r in rows}
+    # Merge SAM-174 + SAM-158: 572 (dev, SAM-164) + 10 хвостовых
+    # [Group:Memory] вербов SAM-174 + Jobs_PoolStats appendix SAM-158 = 584.
+    # SAM-179: +8 Appendix [Group:Runtime] вербов (Io_*/Timer_*) = 592.
     # Merge SAM-163 + SAM-174 + SAM-158: 572 (dev, SAM-164) +
     # Jobs_PoolStats appendix SAM-158 + 11 Memory appendix SAM-174
     # (dev, индексы 573-583) + 3 Jobs appendix SAM-163 (584-586) = 587.
-    check(len(rows) == 587, "count", f"{len(rows)}")
+    # Merge SAM-179 + dev SAM-163 (this merge, union): 584 + 3 Jobs (584-586)
+    # + 8 Runtime (Io_*/Timer_*, 587-594) = 595.
+    # SAM-179 review round 2: +3 хоткей-верба Appendix [Group:Runtime]
+    # (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
+    check(len(rows) == 598, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"
