@@ -531,6 +531,14 @@ uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
 // COFF-контракт (без TLS) держится: чтение своего thread_local здесь.
 uint8_t Jobs_LastRejectReason() { return host::tl_LastReject; }
 
+// SAM-163 (R-03): явные вербы наследования приоритета. Тонкие обёртки над
+// HostJobSystem; COFF-контракт (без исключений/RTTI/TLS) держится здесь.
+uint64_t Jobs_CurrentTask() { return host::g_JobSystem.CurrentTask(); }
+
+void Jobs_BoostTask(uint64_t target) { host::g_JobSystem.BoostTask(target); }
+
+void Jobs_UnboostTask(uint64_t target) { host::g_JobSystem.UnboostTask(target); }
+
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/) {
   return 1;

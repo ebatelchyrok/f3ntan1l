@@ -78,6 +78,12 @@ public:
     const double t0 = exec::detail::ExecNowSec();
     const double budget =
         timeout.seconds >= 0.0f ? static_cast<double>(timeout.seconds) : -1.0;
+    // SAM-163 (R-03): helping вместо чистого _mm_pause — ждущий воркер
+    // исполняет чужие задачи пула (та же донация трудом, что в host-Join2;
+    // handle цели слот не хранит, поэтому донация приоритетом невозможна —
+    // помогаем исполнением). Контракт stop — как у SpinLock: true гасит
+    // помощь навсегда, ожидание продолжается до готовности/таймаута.
+    bool stop_seen = false;
     for (;;) {
       if (auto ready = slot_.TakeResult(); ready.HasValue()) {
         return std::move(ready.Value());
@@ -87,7 +93,13 @@ public:
           return Result<T, exec::ExecError>::MakeErr(exec::ExecError::Timeout);
         }
       }
-      _mm_pause();
+      if (!stop_seen && ::dota::detail::g_Api &&
+          ::dota::detail::g_Api->Jobs_YieldNow) {
+        if (::dota::detail::g_Api->Jobs_YieldNow())
+          stop_seen = true;
+      } else {
+        _mm_pause();
+      }
     }
   }
 
@@ -216,6 +228,8 @@ public:
     const double t0 = exec::detail::ExecNowSec();
     const double budget =
         timeout.seconds >= 0.0f ? static_cast<double>(timeout.seconds) : -1.0;
+    // SAM-163 (R-03): helping как в JoinHandle::Join выше.
+    bool stop_seen = false;
     for (;;) {
       if (PollReady())
         return true;
@@ -223,7 +237,13 @@ public:
         if (exec::detail::ExecNowSec() - t0 >= budget)
           return false;
       }
-      _mm_pause();
+      if (!stop_seen && ::dota::detail::g_Api &&
+          ::dota::detail::g_Api->Jobs_YieldNow) {
+        if (::dota::detail::g_Api->Jobs_YieldNow())
+          stop_seen = true;
+      } else {
+        _mm_pause();
+      }
     }
   }
 

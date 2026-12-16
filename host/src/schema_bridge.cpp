@@ -449,6 +449,10 @@ thread_local uint16_t tl_ActiveSlotStack[16]{};
 thread_local uint8_t tl_ActiveSlotDepth = 0;
 // SAM-121 (R6): причина последнего отказа Spawn/LaneSubmit на поток вызывающего.
 thread_local uint8_t tl_LastReject = 0;
+// SAM-163 (R-02): полоса текущей подписки (EventBus::Publish ставит вокруг
+// вызова колбэка; 0xFF — вне подписки). Inherit резолвится в неё, когда
+// спавн идёт не из задачи пула.
+thread_local uint8_t tl_SubLane = 0xFF;
 
 std::atomic<bool> g_InDllDetach{false};
 std::atomic<bool> g_HostProcessTerminating{false};
@@ -896,6 +900,11 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
     }
     PluginDispatchGuard guard(
         CoffEnvForAddress(reinterpret_cast<const void *>(s.cb)));
+    // SAM-163 (R-02): полоса подписки на время колбэка — задачи Inherit,
+    // спавнящиеся из хендлера, наследуют приоритет подписки. Save/restore:
+    // Publish реентерабелен (колбэк может публиковать вложенно).
+    const uint8_t prev_sub_lane = tl_SubLane;
+    tl_SubLane = HostJobSystem::SubLaneForPriority(s.priority);
     dota::Enum::Flow flow = dota::Enum::Flow::Continue;
     DWORD exc_code = 0;
     LARGE_INTEGER t0{}, t1{};
@@ -903,6 +912,7 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
     const bool invoked = InvokeSubscriberSEH(s.cb, s.ctx, payload,
                                              payload_size, &flow, &exc_code);
     QueryPerformanceCounter(&t1);
+    tl_SubLane = prev_sub_lane;
     if (!invoked) {
       // SAM-125: полный Faulted вместо точечного unsub. Первый крэш модуля
       // отписывает все его тики/события, отменяет задачи и пишет отчёт.

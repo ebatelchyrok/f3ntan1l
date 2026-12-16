@@ -283,6 +283,44 @@ public:
     return aged;
   }
 
+  // Поднять первый состарившийся узел слота в голову (тик-гейтованный свип).
+  // Нужен EDF-полосам (SAM-163: Default сортируется по дедлайну — голова
+  // молода, а глубже лежит состарившийся Strategy с INF; без подъёма
+  // urgent-peek голов его не видит). Возвращает true при подъёме. try_lock:
+  // занятый слот пропускаем. Порядок остальных узлов не меняется (Unlink +
+  // вставка в голову); EDF-порядок головы осознанно нарушается — старение
+  // старше дедлайна, как Promotion в Default через PushHead.
+  bool PromoteAgedToHead(size_t slot, uint32_t now_tick,
+                         uint32_t aging_k) noexcept {
+    if (aging_k == 0)
+      return false;
+    Slot &s = slots_[slot & (kSlots - 1)];
+    if (s.owner.load(std::memory_order_relaxed) == 0)
+      return false;
+    if (!s.spin.try_lock())
+      return false;
+    Node *aged = nullptr;
+    for (Node *c = s.head; c; c = c->sched_next) {
+      if (Age(now_tick, c->enqueue_tick) > static_cast<int32_t>(aging_k)) {
+        aged = c;
+        break;
+      }
+    }
+    const bool moved = (aged != nullptr && aged != s.head);
+    if (moved) {
+      Unlink(s, aged);
+      aged->sched_next = s.head;
+      aged->sched_prev = nullptr;
+      if (s.head)
+        s.head->sched_prev = aged;
+      else
+        s.tail = aged;
+      s.head = aged;
+    }
+    s.spin.unlock();
+    return moved;
+  }
+
   // Peek головы слота под try_lock (возраст для urgent-обслуживания).
   // Занятый слот — как пустой (пропускаем без ожидания). Возвращает true
   // и кладёт индекс слота, если голова есть и состарилась (>K).
