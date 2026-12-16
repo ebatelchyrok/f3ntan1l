@@ -16,7 +16,9 @@
 // New API takes explicit levels; the `-1` "current level" magic stays in
 // the low-level `ReadSpecial<T>(key, lvl)` path only.
 
+#include "dota/ability_values.hpp"
 #include "dota/detail/runtime_bind.hpp"
+#include "dota/generated/special_kinds.gen.hpp"
 #include "dota/jobs.hpp"
 #include "dota/types.hpp"
 #include "dota/units.hpp"
@@ -52,7 +54,7 @@ namespace detail {
 // Float-to-unit conversion shared with `CAbilityBase::ReadSpecial`
 // (same mapping, one definition).
 template <typename T>
-T SpecialFromFloat(float raw) noexcept {
+constexpr T SpecialFromFloat(float raw) noexcept {
     if constexpr (std::is_same_v<T, Distance>)
         return Distance{raw};
     else if constexpr (std::is_same_v<T, Speed>)
@@ -161,5 +163,144 @@ static_assert(sizeof(Special<float>) <= 16,
               "Special<T> must stay a 16-byte value type (handle + row pointer)");
 static_assert(std::is_trivially_copyable_v<Special<float>>,
               "Special<T> must stay trivially copyable");
+
+// Table-driven upgrade presence (SAM-181, plan_v3 D-17): true when the
+// generated specials table carries a scepter/shard delta for any special of
+// `id`. Same rows Special<T>::Scepter()/Shard() sample, so the fluent view
+// below and the typed accessors can never disagree.
+// What: true when the generated specials table carries a scepter delta for `id`.
+// Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
+// Cost: O(row count), no allocation, no locks.
+// Thread: any thread.
+constexpr bool HasScepterData(AbilityId id) noexcept {
+    const uint32_t want = static_cast<uint32_t>(id);
+    for (size_t i = 0; i < ability_specials::kAbilitySpecialRowCount; ++i) {
+        const ability_specials::AbilitySpecialRow& row =
+            ability_specials::kAbilitySpecialRows[i];
+        if (row.ability_hash == want && row.scepter.count != 0) return true;
+    }
+    return false;
+}
+
+// Same as above for the Aghanim's Shard delta.
+// What: true when the generated specials table carries a shard delta for `id`.
+// Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
+// Cost: O(row count), no allocation, no locks.
+// Thread: any thread.
+constexpr bool HasShardData(AbilityId id) noexcept {
+    const uint32_t want = static_cast<uint32_t>(id);
+    for (size_t i = 0; i < ability_specials::kAbilitySpecialRowCount; ++i) {
+        const ability_specials::AbilitySpecialRow& row =
+            ability_specials::kAbilitySpecialRows[i];
+        if (row.ability_hash == want && row.shard.count != 0) return true;
+    }
+    return false;
+}
+
+// Fluent instance-level upgrade view (SAM-181, plan_v3 D-17): the same
+// table math as values::AtGains, chained off the ability handle:
+//
+//   lion.FingerOfDeath().WithScepter().Special(SpecialKey::Damage, 3)
+//   lion.ManaDrain().WithShard().Cooldown(4)
+//
+// 16-byte value (handle + id + two flags), trivially copyable, no vtable,
+// no verbs: reads sample the generated specials table at the given level.
+// Upgraded() is the only live read: the owner currently carries the
+// matching upgrade (no handle or no table delta reads as false).
+class UpgradedAbility {
+public:
+    constexpr UpgradedAbility() noexcept = default;
+    constexpr UpgradedAbility(Handle h, AbilityId id, bool scepter,
+                              bool shard) noexcept
+        : h_(h), id_(id), scepter_(scepter), shard_(shard) {}
+
+    // What: handle, ability id and gain flags carried by this view.
+    // Low-level: field reads; no verbs.
+    // Cost: no allocation; constant data.
+    // Thread: any thread.
+    constexpr Handle Ability() const noexcept { return h_; }
+    // What: ability id carried by this upgrade view.
+    // Low-level: field read; no verbs.
+    // Cost: no allocation; constant data.
+    // Thread: any thread.
+    constexpr AbilityId Id() const noexcept { return id_; }
+    // What: whether this view applies the scepter gain.
+    // Low-level: field read; no verbs.
+    // Cost: no allocation; constant data.
+    // Thread: any thread.
+    constexpr bool UsesScepter() const noexcept { return scepter_; }
+    // What: whether this view applies the shard gain.
+    // Low-level: field read; no verbs.
+    // Cost: no allocation; constant data.
+    // Thread: any thread.
+    constexpr bool UsesShard() const noexcept { return shard_; }
+
+    // Table value of one special at 1-based `level` with the view's gains.
+    // What: table value of one special at 1-based `level` with the view's gains.
+    // Low-level: values::AtGains over the generated specials table; no verbs.
+    // Cost: O(row scan), no allocation.
+    // Thread: any thread.
+    constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
+        return values::AtGains(id_, key, level,
+                               {.scepter = scepter_, .shard = shard_});
+    }
+    // Typed table value (same conversion as Special<T>/ReadSpecial<T>).
+    // What: typed table value of one special at 1-based `level` with the view's gains.
+    // Low-level: SpecialRaw plus SpecialFromFloat conversion; no verbs.
+    // Cost: O(row scan), no allocation.
+    // Thread: any thread.
+    template <SpecialKey Key>
+    constexpr SpecialType<Key> Special(uint32_t level) const noexcept {
+        return detail::SpecialFromFloat<SpecialType<Key>>(SpecialRaw(Key, level));
+    }
+    // Runtime-key table value with the view's gains (float: the C++ unit
+    // type is only known from the compile-time key, cf. CAbility::Special).
+    // What: table value of one special at 1-based `level` with the view's gains.
+    // Low-level: SpecialRaw over the generated specials table; no verbs.
+    // Cost: O(row scan), no allocation.
+    // Thread: any thread.
+    constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
+        return SpecialRaw(key, level);
+    }
+    // Table cooldown at 1-based `level` (AbilityCooldown special; 0 when
+    // the KV keeps this ability's cooldown outside the specials table).
+    // What: table cooldown at 1-based `level` with the view's gains.
+    // Low-level: SpecialRaw on the AbilityCooldown special; no verbs.
+    // Cost: O(row scan), no allocation.
+    // Thread: any thread.
+    constexpr Duration Cooldown(uint32_t level) const noexcept {
+        return Duration{SpecialRaw(SpecialKey::AbilityCooldown, level)};
+    }
+    // Live: the owner carries the matching upgrade now. Needs only the
+    // owner/scepter/shard verbs, so it works without naming CNPC here.
+    // What: whether the owner currently carries the matching scepter/shard upgrade.
+    // Low-level: Ability_GetOwnerNPC plus NPC_HasScepter/NPC_HasShard verbs.
+    // Cost: up to three verbs, no allocation.
+    // Thread: any tick phase that may read entities.
+    bool Upgraded() const noexcept {
+        if (!h_.IsValid() || !detail::g_Api) return false;
+        const bool want_scepter = scepter_ && HasScepterData(id_);
+        const bool want_shard = shard_ && HasShardData(id_);
+        if (!want_scepter && !want_shard) return false;
+        if (!detail::g_Api->Ability_GetOwnerNPC ||
+            !detail::g_Api->NPC_HasScepter || !detail::g_Api->NPC_HasShard)
+            return false;
+        const Handle owner = detail::g_Api->Ability_GetOwnerNPC(h_);
+        if (!owner.IsValid()) return false;
+        return (want_scepter && detail::g_Api->NPC_HasScepter(owner)) ||
+               (want_shard && detail::g_Api->NPC_HasShard(owner));
+    }
+
+private:
+    Handle h_{};
+    AbilityId id_{};
+    bool scepter_ = false;
+    bool shard_ = false;
+};
+
+static_assert(sizeof(UpgradedAbility) <= 16,
+              "UpgradedAbility must stay a 16-byte value type (handle + id + flags)");
+static_assert(std::is_trivially_copyable_v<UpgradedAbility>,
+              "UpgradedAbility must stay trivially copyable");
 
 } // namespace dota
