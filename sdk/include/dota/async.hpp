@@ -1070,6 +1070,18 @@ public:
     struct promise_type : detail_async::TaskPromiseBase {
         fn::Option<T> value{};
 
+        using detail_async::TaskPromiseBase::await_transform;
+        // SAM-186 (R-16): co_await дочернего Task внутри Task фиксирует
+        // точку пользовательского вызова — дефолтный аргумент вычисляется
+        // в месте co_await, в отличие от членского operator co_await
+        // (MSVC C2808 запрещает там параметры, его локация остаётся в
+        // заголовке; тот путь сохранён для чужих корутин).
+        template <typename U>
+        auto await_transform(Task<U>&& t,
+            std::source_location loc = std::source_location::current()) noexcept {
+            return typename Task<U>::ChildAwaiter{t.Release(), loc};
+        }
+
         static Task get_return_object_on_allocation_failure() noexcept {
             return Task{};
         }
@@ -1243,8 +1255,29 @@ public:
                 linked_ = true;
                 return child_coro;
             } else {
-                while (detail_async::StepChildHandle<HandleType>(&child_coro)) {}
-                return h;
+                // Foreign coroutine (promise outside the Task family):
+                // never poll — a parked child (async op or nested await in
+                // flight) would make StepChildHandle return true forever.
+                // Link completion to this frame instead: run a ready child
+                // symmetrically, park while its own dispatch owns it (that
+                // dispatch resumes the chain on completion).
+                detail_async::TaskPromiseBase& child_foreign_pr =
+                    child_coro.promise();
+                if (child_foreign_pr.stop.stop_requested()) {
+                    child_coro.destroy();
+                    child_coro = {};
+                    return h;
+                }
+                child_foreign_pr.parent = h;
+                child_foreign_pr.frame.file = site_file_;
+                child_foreign_pr.frame.line = site_line_;
+                if (child_foreign_pr.pending ||
+                    child_foreign_pr.await_parked ||
+                    child_foreign_pr.awaiting_child ||
+                    child_foreign_pr.child_step) {
+                    return std::noop_coroutine();
+                }
+                return child_coro;
             }
         }
         T await_resume() noexcept(std::is_nothrow_move_constructible_v<T> || std::is_nothrow_default_constructible_v<T>) {
@@ -1267,8 +1300,11 @@ public:
     };
 
     // Member operator co_await takes no operands by language rule (MSVC
-    // C2808/C2831 reject parameters and defaults here); the call-site
-    // location therefore defaults to this header.
+    // C2808/C2831 reject parameters and defaults here); its location
+    // therefore reads as this header. Inside a Task coroutine the
+    // promise await_transform overload above runs first and carries the
+    // user call site instead; direct co_await from foreign coroutines
+    // keeps this fallback.
     ChildAwaiter operator co_await() && noexcept {
         return ChildAwaiter{Release()};
     }
@@ -1282,6 +1318,14 @@ template <>
 class Task<void> {
 public:
     struct promise_type : detail_async::TaskPromiseBase {
+        using detail_async::TaskPromiseBase::await_transform;
+        // SAM-186 (R-16): та же фиксация точки вызова, что и у Task<T>.
+        template <typename U>
+        auto await_transform(Task<U>&& t,
+            std::source_location loc = std::source_location::current()) noexcept {
+            return typename Task<U>::ChildAwaiter{t.Release(), loc};
+        }
+
         static Task get_return_object_on_allocation_failure() noexcept {
             return Task{};
         }
@@ -1444,8 +1488,24 @@ public:
                 linked_ = true;
                 return child_coro;
             } else {
-                while (detail_async::StepChildHandle<HandleType>(&child_coro)) {}
-                return h;
+                // Foreign coroutine: same no-poll rule as Task<T> above.
+                detail_async::TaskPromiseBase& child_foreign_pr =
+                    child_coro.promise();
+                if (child_foreign_pr.stop.stop_requested()) {
+                    child_coro.destroy();
+                    child_coro = {};
+                    return h;
+                }
+                child_foreign_pr.parent = h;
+                child_foreign_pr.frame.file = site_file_;
+                child_foreign_pr.frame.line = site_line_;
+                if (child_foreign_pr.pending ||
+                    child_foreign_pr.await_parked ||
+                    child_foreign_pr.awaiting_child ||
+                    child_foreign_pr.child_step) {
+                    return std::noop_coroutine();
+                }
+                return child_coro;
             }
         }
         void await_resume() noexcept {
@@ -1463,8 +1523,11 @@ public:
     };
 
     // Member operator co_await takes no operands by language rule (MSVC
-    // C2808/C2831 reject parameters and defaults here); the call-site
-    // location therefore defaults to this header.
+    // C2808/C2831 reject parameters and defaults here); its location
+    // therefore reads as this header. Inside a Task coroutine the
+    // promise await_transform overload above runs first and carries the
+    // user call site instead; direct co_await from foreign coroutines
+    // keeps this fallback.
     ChildAwaiter operator co_await() && noexcept {
         return ChildAwaiter{Release()};
     }
@@ -1479,9 +1542,11 @@ public:
 // Cost: O(1).
 // Thread: owning thread.
 // Member operator co_await по правилу языка (MSVC C2808) не принимает
-// операндов, поэтому его location всегда указывает в этот заголовок;
-// через Await кадр получает файл/строку пользовательского co_await:
-// `co_await dota::Await(std::move(child))`.
+// операндов, поэтому вызванный напрямую его location указывает в этот
+// заголовок. Внутри корутин Task срабатывает раньше promise::await_transform
+// (перегрузка для Task<U>&&, R-16) и прямой синтаксис
+// `co_await ChildTask()` уже несёт файл/строку вызова; Await — тот же путь
+// для чужих (не-Task) корутин: `co_await dota::Await(std::move(child))`.
 template <typename T>
 typename Task<T>::ChildAwaiter Await(
     Task<T> &&t,

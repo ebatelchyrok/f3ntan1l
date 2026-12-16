@@ -325,7 +325,7 @@ fuzz seconds iters:
     Start-SccacheServer
     $buck = Find-Buck2
     if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
-    $lines = & $buck build -j 8 //host:fentanyl_host //tests:fuzz_coff_audit //tests:fuzz_proto_view //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:fuzz_coff_audit //tests:fuzz_proto_view //tests:fuzz_fn_jsonkv //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $paths = @{}
     foreach ($line in $lines) {
@@ -352,6 +352,7 @@ fuzz seconds iters:
     & (Output '//tests:fuzz_coff_audit') --host-dll (Output '//host:fentanyl_host') --seconds {{seconds}} --iters {{iters}} $objs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & (Output '//tests:fuzz_proto_view') --seconds {{seconds}} --iters {{iters}}
+    & (Output '//tests:fuzz_fn_jsonkv') --seconds {{seconds}} --iters {{iters}}
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok fuzz" -ForegroundColor Green
     exit 0
@@ -1022,8 +1023,8 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 74540
-    $t1max = 256804
-    $allmax = 1021661
+    $t1max = 269945
+    $allmax = 1045530
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

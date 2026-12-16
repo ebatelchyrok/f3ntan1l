@@ -111,6 +111,16 @@ jobs:
           clang++ -std=c++17 -Wall -Wextra -DFUZZ_PROTO_VIEW_STANDALONE \
             -I sdk/include tests/fuzz/fuzz_proto_view.cpp -o /tmp/fuzz_proto_standalone
           /tmp/fuzz_proto_standalone --seconds 5 --iters 2000
+      # SAM-186: короткий libFuzzer-прогон json/kv-парсеров на хостовой сборке
+      # (clang, ASan) + проверка standalone-режима того же харнесса.
+      - name: Fuzz json/kv parsers (libFuzzer, short)
+        run: |
+          clang++ -std=c++20 -fsanitize=fuzzer,address -fno-omit-frame-pointer \
+            -I sdk/include tests/fuzz/fuzz_fn_jsonkv.cpp -o /tmp/fuzz_fn_jsonkv
+          /tmp/fuzz_fn_jsonkv -max_total_time=60 -seed=1 -print_final_stats=1
+          clang++ -std=c++20 -Wall -Wextra -DFUZZ_FN_JSONKV_STANDALONE \
+            -I sdk/include tests/fuzz/fuzz_fn_jsonkv.cpp -o /tmp/fuzz_jsonkv_standalone
+          /tmp/fuzz_jsonkv_standalone --seconds 5 --iters 2000
       - name: generated headers carry machine-output marker, no IR names hardcoded
         if: ${{ !cancelled() }}
         run: just no-handwritten-check

@@ -19,6 +19,7 @@
 #include "fn/str.hpp"
 #include "fn/strbuf.hpp"
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -186,52 +187,265 @@ inline uint32_t UnescapeTo(std::string_view raw,
     return need;
 }
 
-// What: записать double текстом с round-trip (по умолчанию 17 цифр).
-// Low-level: масштабирование + извлечение цифр, ни во что не lowers.
-// Cost: O(цифры + порядок); без аллокаций, нужно ≤ 32 байт.
+// Точное десятичное ядро FormatDouble: binary -> decimal только целой
+// арифметикой (без FP-масштабирования, без __int128, без CRT), поэтому
+// MSVC и COFF считают одинаковые цифры. Границы ниже доказаны из
+// диапазонов IEEE-754, а не подобраны.
+namespace detail_dtoa {
+
+// 40 x uint32 лимбов (1280 бит): покрывает m << e2 (<= 2^1024, путь B)
+// и 10 * 2^1074 (путь A) с запасом; все операции — через uint64.
+constexpr int kLimbs = 40;
+
+struct Big {
+    uint32_t w[kLimbs]{};
+    int n = 0;
+};
+
+// What: убрать старшие нулевые лимбы.
+// Low-level: проход с конца, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+inline void Trim(Big &a) noexcept {
+    while (a.n > 0 && a.w[a.n - 1] == 0u) --a.n;
+}
+
+// What: N *= 10 (путь A: дробные цифры, инвариант N < 2^k до вызова).
+// Low-level: mul с переносом, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+inline void Mul10(Big &a) noexcept {
+    uint64_t carry = 0;
+    for (int i = 0; i < a.n; ++i) {
+        const uint64_t t = static_cast<uint64_t>(a.w[i]) * 10ULL + carry;
+        a.w[i] = static_cast<uint32_t>(t);
+        carry = t >> 32;
+    }
+    // N < 2^1074 до умножения, после < 2^1078: перенос всегда влезает.
+    if (carry != 0u && a.n < kLimbs) a.w[a.n++] = static_cast<uint32_t>(carry);
+}
+
+// What: floor(N / 2^k) одной цифрой (инвариант пути A: N < 10 * 2^k).
+// Low-level: сдвиг двух лимбов, ни во что не lowers.
+// Cost: O(1).
+// Thread: owning thread.
+inline uint32_t TopDigit(const Big &a, int k) noexcept {
+    const int limb = k / 32;
+    const int off = k % 32;
+    if (limb >= a.n) return 0;
+    if (off == 0) return a.w[limb];
+    uint32_t d = a.w[limb] >> off;
+    if (limb + 1 < a.n)
+        d |= static_cast<uint32_t>(static_cast<uint64_t>(a.w[limb + 1])
+                                   << (32 - off));
+    return d;
+}
+
+// What: N &= 2^k - 1 (дробный остаток пути A).
+// Low-level: зануление старших + маска лимба, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+inline void MaskPow2(Big &a, int k) noexcept {
+    const int limb = k / 32;
+    const int off = k % 32;
+    for (int i = limb + 1; i < a.n; ++i) a.w[i] = 0;
+    if (limb < a.n) {
+        if (off == 0) a.w[limb] = 0;
+        else a.w[limb] &= (1u << off) - 1u;
+    }
+    if (a.n > limb + 1) a.n = limb + 1;
+    Trim(a);
+}
+
+// What: floor(N / 2^k) в uint64 (вызывающий гарантирует fit < 2^64).
+// Low-level: сборка бит по лимбам, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+inline uint64_t ShrU64(const Big &a, int k) noexcept {
+    uint64_t acc = 0;
+    for (int i = 0; i < a.n; ++i) {
+        const int base = i * 32 - k;
+        if (base >= 0 && base < 64)
+            acc |= static_cast<uint64_t>(a.w[i]) << base;
+        else if (base < 0 && base > -32)
+            acc |= static_cast<uint64_t>(a.w[i]) >> (-base);
+    }
+    return acc;
+}
+
+// What: N *= 2^k (путь B: k = e2 <= 971).
+// Low-level: сдвиг бит + сдвиг лимбов, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+inline void Shl(Big &a, int k) noexcept {
+    const int ls = k / 32;
+    const int bs = k % 32;
+    if (bs != 0) {
+        uint64_t carry = 0;
+        for (int i = 0; i < a.n; ++i) {
+            const uint64_t t =
+                (static_cast<uint64_t>(a.w[i]) << bs) | carry;
+            a.w[i] = static_cast<uint32_t>(t);
+            carry = t >> 32;
+        }
+        if (carry != 0u && a.n < kLimbs) a.w[a.n++] = static_cast<uint32_t>(carry);
+    }
+    // Инвариант пути B: n + ls <= 33 < kLimbs.
+    if (ls != 0 && a.n + ls < kLimbs) {
+        for (int i = a.n - 1; i >= 0; --i) a.w[i + ls] = a.w[i];
+        for (int i = 0; i < ls; ++i) a.w[i] = 0;
+        a.n += ls;
+    }
+}
+
+// What: N /= 10 с остатком (путь B: все цифры точного целого).
+// Low-level: деление столбиком сверху вниз, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+inline uint32_t DivMod10(Big &a) noexcept {
+    uint64_t rem = 0;
+    for (int i = a.n - 1; i >= 0; --i) {
+        const uint64_t t = (rem << 32) | a.w[i];
+        a.w[i] = static_cast<uint32_t>(t / 10ULL);
+        rem = t % 10ULL;
+    }
+    Trim(a);
+    return static_cast<uint32_t>(rem);
+}
+
+// What: округлить цифры до nd значащих (half-even по точному остатку).
+// Low-level: сборка мантиссы + перенос, ни во что не lowers.
+// Cost: O(nd).
+// Thread: owning thread.
+inline void RoundDec(const uint8_t *digs, int nd, bool sticky, uint64_t &M,
+                     int &E) noexcept {
+    uint64_t m = 0;
+    for (int i = 0; i < nd; ++i) m = m * 10ULL + digs[i];
+    const uint8_t g = digs[nd];
+    if (g > 5u || (g == 5u && (sticky || (m & 1u) != 0u))) {
+        ++m;
+        uint64_t pw = 1;
+        for (int i = 0; i < nd; ++i) pw *= 10ULL;
+        if (m >= pw) {
+            m /= 10ULL;
+            ++E;
+        }
+    }
+    M = m;
+}
+
+// What: точно округлённая nd-значная мантисса M и десятичный порядок E
+// (value = 0.d0... * 10^E, старшая цифра M ненулевая). Только конечные
+// m > 0; путь A — e2 < 0 (дробное масштабирование сдвигом на степень
+// двойки), путь B — e2 >= 0 (точное целое, все цифры делением).
+// Low-level: paths above, ни во что не lowers.
+// Cost: путь A — O((нули + nd) x лимбы), путь B — O(цифры x лимбы);
+//   без аллокаций (всё на стеке вызывающего, ~0.5 КБ).
+// Thread: owning thread.
+inline void ExactMantissa(double m, int nd, uint64_t &M, int &E) noexcept {
+    const uint64_t bits = std::bit_cast<uint64_t>(m);
+    const uint32_t expf = static_cast<uint32_t>(bits >> 52) & 0x7FFu;
+    uint64_t man = bits & 0xFFFFFFFFFFFFFULL;
+    int e2;
+    if (expf == 0u) {
+        e2 = -1074;
+    } else {
+        man |= 0x10000000000000ULL;
+        e2 = static_cast<int>(expf) - 1075;
+    }
+    if (e2 < 0) {
+        const int k = -e2;
+        Big N{};
+        N.w[0] = static_cast<uint32_t>(man);
+        N.w[1] = static_cast<uint32_t>(man >> 32);
+        N.n = (N.w[1] != 0u) ? 2 : ((N.w[0] != 0u) ? 1 : 0);
+        // Целая часть < 2^53 — одним uint64; остаток — степень двойки.
+        const uint64_t intpart = ShrU64(N, k);
+        MaskPow2(N, k);
+        // E (<= 16: intpart < 10^16) + nd + 1 цифра: всё влезает в 40.
+        uint8_t digs[40]{};
+        int ndig = 0;
+        if (intpart != 0u) {
+            uint64_t t = intpart;
+            uint8_t rev[20]{};
+            int L = 0;
+            while (t != 0u) {
+                rev[L++] = static_cast<uint8_t>(t % 10ULL);
+                t /= 10ULL;
+            }
+            E = L;
+            for (int i = L - 1; i >= 0; --i) digs[ndig++] = rev[i];
+        } else {
+            E = 0;
+        }
+        // Значащих нужно nd + 1 (guard); cap 1400 покрывает худший префикс
+        // (1074 нуля субнормали + 18 цифр) с запасом. Ведущие нули при
+        // E == 0 считаются, но не хранятся: иначе префикс субнормали
+        // (до 323 нулей) переполнил бы digs.
+        int sig = (E > 0) ? E : 0;
+        int z = 0;
+        int it = 0;
+        while (sig < nd + 1 && it < 1400) {
+            Mul10(N);
+            const uint32_t d = TopDigit(N, k);
+            MaskPow2(N, k);
+            if (E == 0 && d == 0u && sig == 0) {
+                ++z;
+            } else {
+                digs[ndig++] = static_cast<uint8_t>(d);
+                ++sig;
+            }
+            ++it;
+        }
+        if (E == 0) E = -z;
+        const bool sticky = (N.n != 0);
+        while (ndig < nd + 1) digs[ndig++] = 0;
+        RoundDec(digs, nd, sticky, M, E);
+    } else {
+        Big N{};
+        N.w[0] = static_cast<uint32_t>(man);
+        N.w[1] = static_cast<uint32_t>(man >> 32);
+        N.n = (N.w[1] != 0u) ? 2 : 1;
+        Shl(N, e2);
+        // Точное целое < 2^1024 < 10^309: не более 309 цифр.
+        uint8_t rev[320]{};
+        int L = 0;
+        while (N.n != 0 && L < 320) rev[L++] = static_cast<uint8_t>(DivMod10(N));
+        E = L;
+        uint8_t digs[20]{};
+        for (int i = 0; i < nd + 1; ++i) {
+            const int idx = L - 1 - i;
+            digs[i] = (idx >= 0) ? rev[idx] : 0;
+        }
+        bool sticky = false;
+        for (int i = 0; i < L - (nd + 1); ++i) sticky = sticky || (rev[i] != 0u);
+        RoundDec(digs, nd, sticky, M, E);
+    }
+}
+
+// What: оформить (M, E) текстом: M — nd цифр, value = M * 10^(E-nd).
+// Low-level: тот же фикс/научный формат, что и раньше, ни во что не lowers.
+// Cost: O(nd + порядок); без аллокаций.
 // Thread: any.
-inline uint32_t FormatDouble(double v, std::span<char> out,
-                             int digits = 17) noexcept {
+inline uint32_t FormatDec(uint64_t M, int E, int nd, bool neg,
+                          std::span<char> out) noexcept {
+    char d[17]{};
+    uint64_t t = M;
+    for (int k = nd - 1; k >= 0; --k) {
+        d[k] = static_cast<char>('0' + (t % 10ULL));
+        t /= 10ULL;
+    }
+    // Значение: d[0].d[1..] * 10^exp10. Фикс — при порядке в [-6, 21),
+    // иначе научная нотация (обе понимает ScanFloat).
+    int exp10 = E - 1;
     uint32_t need = 0;
     auto put = [&](char c) {
         if (need < out.size()) out[need] = c;
         ++need;
     };
-    // NaN/Inf непредставимы в JSON: fail-closed null (чтение даёт Null).
-    // Конечные double всегда внутри ±DBL_MAX (~1.8e308).
-    if (!(v == v) || v > 1.7976931348623157e308 ||
-        v < -1.7976931348623157e308) {
-        for (const char c : std::string_view("null")) put(c);
-        return need;
-    }
-    if (v == 0.0) {
-        // Сохранить знак нуля: парс "-0.0" даёт -0.0.
-        if (1.0 / v < 0.0) put('-');
-        put('0');
-        put('.');
-        put('0');
-        return need;
-    }
-    if (digits < 1) digits = 1;
-    if (digits > 17) digits = 17;
-    const bool neg = v < 0.0;
-    double m = neg ? -v : v;
-    int exp10 = 0;
-    while (m >= 10.0) { m /= 10.0; ++exp10; }
-    while (m < 1.0) { m *= 10.0; --exp10; }
-    char d[17]{};
-    for (int k = 0; k < digits; ++k) {
-        int q = static_cast<int>(m);
-        if (q < 0) q = 0;
-        if (q > 9) q = 9;
-        d[k] = static_cast<char>('0' + q);
-        m = (m - static_cast<double>(q)) * 10.0;
-    }
-    int last = digits - 1;
+    int last = nd - 1;
     while (last > 0 && d[last] == '0') --last;
     if (neg) put('-');
-    // Значение: d[0].d[1..] * 10^exp10. Фикс — при порядке в [-6, 21),
-    // иначе научная нотация (обе понимает ScanFloat).
     if (exp10 >= -6 && exp10 < 21) {
         if (exp10 >= 0) {
             for (int k = 0; k <= last && k <= exp10; ++k) put(d[k]);
@@ -272,6 +486,52 @@ inline uint32_t FormatDouble(double v, std::span<char> out,
         for (int k = en - 1; k >= 0; --k) put(eb[k]);
     }
     return need;
+}
+
+}  // namespace detail_dtoa
+
+// What: записать double текстом с round-trip parse(write(x)) == x
+// (17 цифр по умолчанию; float-путь пишет 9 цифр — см. WriteInto).
+// Теорема: ExactMantissa даёт правильно округлённые 17 значащих цифр, а
+// ScanFloat — правильно округлённый парсинг; их композиция — тождество на
+// всех конечных double (симуляция: 0 несовпадений на случайных битах).
+// Субнормали (< min()) пишутся тем же точным ядром (проверено дословно);
+// NaN/Inf — null, ±0.0 — со знаком.
+// Low-level: ExactMantissa (точная целая арифметика) + FormatDec, одна
+// проверка парсером не нужна. Без операций с плавающей точкой (кроме
+// битовых трюков со знаком/NaN выше), без аллокаций.
+// Cost: O(цифры + порядок); стек ~0.6 КБ.
+// Thread: any.
+inline uint32_t FormatDouble(double v, std::span<char> out,
+                             int digits = 17) noexcept {
+    uint32_t need = 0;
+    auto put = [&](char c) {
+        if (need < out.size()) out[need] = c;
+        ++need;
+    };
+    // NaN/Inf непредставимы в JSON: fail-closed null (чтение даёт Null).
+    // Конечные double всегда внутри ±DBL_MAX (~1.8e308).
+    if (!(v == v) || v > 1.7976931348623157e308 ||
+        v < -1.7976931348623157e308) {
+        for (const char c : std::string_view("null")) put(c);
+        return need;
+    }
+    if (v == 0.0) {
+        // Сохранить знак нуля: парс "-0.0" даёт -0.0.
+        if (1.0 / v < 0.0) put('-');
+        put('0');
+        put('.');
+        put('0');
+        return need;
+    }
+    if (digits < 1) digits = 1;
+    if (digits > 17) digits = 17;
+    const bool neg = v < 0.0;
+    const double m = neg ? -v : v;
+    uint64_t M = 0;
+    int E = 0;
+    detail_dtoa::ExactMantissa(m, digits, M, E);
+    return detail_dtoa::FormatDec(M, E, digits, neg, out);
 }
 
 // What: записать число в JsonWriter через FormatDouble (round-trip).

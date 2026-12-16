@@ -175,11 +175,11 @@ struct Writer {
     // Thread: owning thread.
     bool WriteZig32(int32_t v, uint32_t field = 0) noexcept {
         // Каст до сдвига: v << 1 в int32_t при |v| >= 2^30 — знаковое
-        // переполнение/левые сдвиг отрицательного (UB, на MSVC молчит).
+        // переполнение/левый сдвиг отрицательного (UB, на MSVC молчит).
+        // Маска знака — арифметический v >> 31 (C++20: все единицы для
+        // отрицательных), значение — беззнаковый u << 1 (mod 2^32).
         const uint32_t u = static_cast<uint32_t>(v);
-        return WriteVarint((static_cast<uint64_t>(v) << 32 >> 63) ^
-                               (static_cast<uint64_t>(u << 1)),
-                           field);
+        return WriteVarint((u << 1) ^ static_cast<uint32_t>(v >> 31), field);
     }
 
     // What: записать 64-битное знаковое как zigzag-varint.
