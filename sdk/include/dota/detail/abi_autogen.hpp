@@ -96,7 +96,7 @@ namespace dota::detail {
 // appendix (584-586) + 8 Runtime appendix (587-594) = 595; состав строк
 // отличается от ОБЕИХ родительских 0x001E'0006 -> 0x001E'0007; группы
 // Jobs 30.2 + Memory 30.2 + Runtime 30.1.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0007u;
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0008u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -162,12 +162,16 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // Merge SAM-163 + SAM-174: Jobs_PoolStats(572) + 11 Memory (573-583) + Jobs_Current/Jobs_Boost/Jobs_Unboost (584-586) -> 0x7D542465 при 587.
 // Merge SAM-179 + dev SAM-163 (this merge, union): 3 Jobs (584-586) +
 // 8 Runtime (587-594) -> 0xAD26B151 при 595.
-inline constexpr uint32_t kPinnedApiPin = 0xAD26B151u;
-inline constexpr uint32_t kPinnedApiCount = 595u;
-static_assert(kApiPin == 0xAD26B151u,
+// SAM-179 review раунд 2: +3 хоткей-верба Appendix [Group:Runtime]
+// (Menu_GetHotkeyVk/Mode/SetHotkey: kind=4 хранит vk/key_mode отдельно от
+// ival; физически последние, индексы базы стабильны) -> 0x324EB8C6 при 598;
+// группа Runtime 30.1 -> 30.2.
+inline constexpr uint32_t kPinnedApiPin = 0x324EB8C6u;
+inline constexpr uint32_t kPinnedApiCount = 598u;
+static_assert(kApiPin == 0x324EB8C6u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 595u,
+static_assert(kApiCount == 598u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

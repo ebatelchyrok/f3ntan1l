@@ -857,6 +857,9 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Menu_SetBool = nullptr;
     api->Menu_GetInt = nullptr;
     api->Menu_SetInt = nullptr;
+    api->Menu_GetHotkeyVk = nullptr;
+    api->Menu_GetHotkeyMode = nullptr;
+    api->Menu_SetHotkey = nullptr;
     api->Menu_GetFloat = nullptr;
     api->Menu_SetFloat = nullptr;
     api->Menu_GetColor = nullptr;
@@ -2785,6 +2788,10 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     UninterceptNetForModule(intercepts);
     if (has_services)
       Service_UnregisterByOwner(module_id);
+    // SAM-179 review раунд 2 (M4): ядерные таймеры faulted-модуля иначе
+    // остаются в колесе (IsLiveCodeAddress для ещё замапленного образа
+    // истинна) и срабатывают в мёртвый плагин после отзыва kernel-объектов.
+    host::TimerCancelForModule(module_id);
   }
   CancelJobsByOwner(owner_token);
   // Стек и FN_ASSERT забирает HostOnPluginFault (тот же поток) до/после нас.

@@ -5806,6 +5806,9 @@ bool Menu_GetBool(uint64_t widget_id);                                // L8400
 void Menu_SetBool(uint64_t widget_id, bool v);                        // L8406
 int32_t Menu_GetInt(uint64_t widget_id);                              // L8426
 void Menu_SetInt(uint64_t widget_id, int32_t v);                      // L8432
+int32_t Menu_GetHotkeyVk(uint64_t widget_id);
+int32_t Menu_GetHotkeyMode(uint64_t widget_id);
+void Menu_SetHotkey(uint64_t widget_id, int32_t vk, int32_t mode);
 float Menu_GetFloat(uint64_t widget_id);                              // L8456
 void Menu_SetFloat(uint64_t widget_id, float v);                      // L8462
 dota::Color Menu_GetColor(uint64_t widget_id);                        // L8482

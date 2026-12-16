@@ -98,10 +98,13 @@ class TimerWheel {
     if (now >= now_) return;
     const uint64_t old = now_;
     now_ = now;
-    RebaseChain(Detach(overflow_), old, now);
-    for (unsigned lvl = 0; lvl < Levels; ++lvl)
-      for (unsigned i = 0; i < kSlots; ++i)
-        RebaseChain(Detach(slots_[lvl][i]), old, now);
+    // Сначала снять ВСЕ цепочки, потом перебазировать одним проходом:
+    // Place внутри RebaseChain может положить узел в слот, который цикл
+    // ещё не посетил (wrap того же уровня или старший уровень), и старый
+    // послотовый цикл перебазировал его второй раз от уже сдвинутого at_
+    // (таймер у границы перемотки срабатывал раньше сохранённого остатка).
+    TimerNode *all = GrabAll();
+    RebaseChain(all, old, now);
   }
 
   // Advance to `now` (ignores backward jumps). Due timers from all levels
@@ -189,6 +192,25 @@ class TimerWheel {
     slot = nullptr;
     if (h != nullptr) h->prev_->next_ = nullptr;  // ring -> linear chain
     return h;
+  }
+
+  // What: detaches every slot + overflow into one linear chain (no Place).
+  // Low-level: per-slot splice via the ring tail (h->prev_), O(slots).
+  // Cost: O(slots); no node visits.
+  // Thread: game thread; wheel-internal.
+  TimerNode* GrabAll() noexcept {
+    TimerNode* all = nullptr;
+    auto grab = [&](TimerNode*& slot) {
+      TimerNode* h = slot;
+      slot = nullptr;
+      if (h == nullptr) return;
+      h->prev_->next_ = all;  // tail -> accumulated chain (stale prev_ чинит RebaseChain)
+      all = h;
+    };
+    grab(overflow_);
+    for (unsigned lvl = 0; lvl < Levels; ++lvl)
+      for (unsigned i = 0; i < kSlots; ++i) grab(slots_[lvl][i]);
+    return all;
   }
 
   // What: removes a node from its wheel if owned by this wheel.

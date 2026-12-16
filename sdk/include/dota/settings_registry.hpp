@@ -906,7 +906,12 @@ template <typename Schema> struct Registry {
   template <typename E>
     requires std::is_enum_v<E>
   bool SetActiveHero(E id) noexcept {
-    return SetActiveProfile(HeroProfileName(static_cast<uint32_t>(id)));
+    // Без TLS (COFF-чистота §3: implicit TLS роняет загрузку .obj):
+    // стековый буфер, как в For(E) ниже.
+    char buf[16]{};
+    const size_t n = HeroProfileNameInto(static_cast<uint32_t>(id), buf,
+                                         sizeof(buf));
+    return SetActiveProfile({buf, n});
   }
 
   // What: снять снимок живой схемы в слот профиля (создаёт при отсутствии).
@@ -1802,15 +1807,10 @@ private:
     return n;
   }
 
-  // What: имя слота героя как view на StrBuf (для SetActiveHero/For).
-  // Low-level: HeroProfileNameInto выше, без вербов хоста.
-  // Cost: нет аллокаций; буфер — static thread_local (только чтение имён).
-  // Thread: любой поток (TLS на вызов).
-  static std::string_view HeroProfileName(uint32_t id) noexcept {
-    thread_local char buf[16]{};
-    const size_t n = HeroProfileNameInto(id, buf, sizeof(buf));
-    return {buf, n};
-  }
+  // HeroProfileName удалён (review раунд 2): static thread_local даёт .obj
+  // TLS-секцию, которую отклоняет CoffLoader (§3 Dual-Backend). Имя слота
+  // строится HeroProfileNameInto в стековый буфер вызывающего (см.
+  // SetActiveHero/For выше).
 
   // What: эмиссия uint в счётный курсор (возврат = занятые байты need).
   // Low-level: ручной цикл, без вербов хоста.

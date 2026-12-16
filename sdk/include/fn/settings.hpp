@@ -158,9 +158,15 @@ template <typename T> struct Setting {
       if (dota::detail::g_Api->Menu_GetFloat)
         return FromFloat(dota::detail::g_Api->Menu_GetFloat(widget_));
     } else if constexpr (std::is_same_v<T, Hotkey>) {
-      if (dota::detail::g_Api->Menu_GetInt)
-        return Hotkey{dota::detail::g_Api->Menu_GetInt(widget_),
-                      value.mode};
+      // kind=4 хранит клавишу в vk/key_mode, а не в ival: чтение — своими
+      // вербами (без них — локальное поле, как до BuildMenu).
+      if (dota::detail::g_Api->Menu_GetHotkeyVk &&
+          dota::detail::g_Api->Menu_GetHotkeyMode)
+        return Hotkey{dota::detail::g_Api->Menu_GetHotkeyVk(widget_),
+                      static_cast<uint8_t>(
+                          dota::detail::g_Api->Menu_GetHotkeyMode(widget_) != 0
+                              ? 1
+                              : 0)};
     }
     return value;
   }
@@ -183,8 +189,8 @@ template <typename T> struct Setting {
       if (dota::detail::g_Api->Menu_SetFloat)
         dota::detail::g_Api->Menu_SetFloat(widget_, ToFloat(value));
     } else if constexpr (std::is_same_v<T, Hotkey>) {
-      if (dota::detail::g_Api->Menu_SetInt)
-        dota::detail::g_Api->Menu_SetInt(widget_, value.vk);
+      if (dota::detail::g_Api->Menu_SetHotkey)
+        dota::detail::g_Api->Menu_SetHotkey(widget_, value.vk, value.mode);
     }
   }
   constexpr operator T() const noexcept { return Get(); }
