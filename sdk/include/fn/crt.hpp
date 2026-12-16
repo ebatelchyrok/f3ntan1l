@@ -136,6 +136,15 @@ inline const CrtApi* CrtApiTable() noexcept { return detail::LoadCrt(); }
         } \
     } while (0)
 
+// Portable noinline spelling (SAM-188): __declspec is MSVC-only and breaks
+// the clang/gcc standalone header check; the GNU spelling covers clang/gcc.
+// Object-like attribute macro, like DOTA_EXPORT_ATTR in dota/types.hpp.
+#if defined(_MSC_VER)
+#define FN_NOINLINE __declspec(noinline)
+#else
+#define FN_NOINLINE __attribute__((noinline))
+#endif
+
 // Unconditional abort with a host report; FN_ASSERT for the conditional form.
 // Both route through CrtApi::Panic, never through exceptions.
 [[noreturn]] inline void Crash(const char* msg, const char* file, int32_t line) noexcept {

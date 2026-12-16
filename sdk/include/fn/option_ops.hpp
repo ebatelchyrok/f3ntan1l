@@ -53,8 +53,12 @@ struct Option<T>::promise_type {
     void unhandled_exception() noexcept {}
 };
 
+// What: drain an Option coroutine ramp into a value (CoroCarrier conversion).
+// Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+// Cost: zero (one resume + destroy, no allocation).
+// Thread: any (synchronous ramp: resumes inline on the caller thread).
 template <typename T>
-__declspec(noinline) Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
+FN_NOINLINE Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
     if (!h) return {};
     h.resume();
     Option out = std::move(h.promise().result);
@@ -477,8 +481,12 @@ struct Option<T&>::promise_type {
     void unhandled_exception() noexcept {}
 };
 
+// What: drain an Option<T&> coroutine ramp into a value (CoroCarrier conversion).
+// Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+// Cost: zero (one resume + destroy, no allocation).
+// Thread: any (synchronous ramp: resumes inline on the caller thread).
 template <typename T>
-__declspec(noinline) Option<T&> Option<T&>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
+FN_NOINLINE Option<T&> Option<T&>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
     if (!h) return {};
     h.resume();
     Option out = h.promise().result;

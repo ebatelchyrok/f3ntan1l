@@ -16,7 +16,9 @@
 #include <dota/units.hpp>
 #include <dota/settings_registry.hpp>
 #include <dota/unsafe.hpp>
+#include <fn/bench.hpp>
 #include <fn/clock.hpp>
+#include <fn/compat.hpp>
 #include <fn/deque.hpp>
 #include <fn/enum_map.hpp>
 #include <fn/estimate.hpp>
@@ -28,6 +30,7 @@
 #include <fn/inplace_vec.hpp>
 #include <fn/utf8.hpp>
 #include <fn/hash.hpp>
+#include <fn/log.hpp>
 #include <fn/lru_cache.hpp>
 #include <fn/manifest.hpp>
 #include <fn/mem.hpp>
@@ -43,6 +46,7 @@
 #include <fn/settings.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
+#include <fn/test.hpp>
 #include <fn/timers.hpp>
 #include <fn/units.hpp>
 #include <fn/views.hpp>
@@ -2199,6 +2203,227 @@ bool RunSuite184(const dota::detail::CoreApiTable *api) {
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite 184] PASSED\n");
+  return true;
+}
+
+namespace {
+
+struct Sam188Vec {
+  int x = 0;
+  int y = 0;
+  bool operator==(const Sam188Vec &) const = default;
+};
+
+void FnFormat(fn::StrBuf<256> &sb, const Sam188Vec &v) {
+  fn::AppendFmt(sb, "({}, {})", v.x, v.y);
+}
+
+void Sam188PassBody(fn::test::Ctx &ctx) {
+  fn::test::Expect(ctx, true);
+  fn::test::ExpectEq(ctx, 2, 2);
+  fn::test::ExpectNear(ctx, 1.0, 1.0005, 0.001);
+  fn::test::ExpectThat(ctx, 5, fn::test::InRange{0, 10});
+  fn::test::ExpectEq(ctx, Sam188Vec{1, 2}, Sam188Vec{1, 2});
+}
+
+void Sam188FailBody(fn::test::Ctx &ctx) {
+  fn::test::ExpectEq(ctx, 1, 2);
+  fn::test::ExpectNear(ctx, 1.0, 2.0, 0.001);
+  fn::test::ExpectThat(ctx, 99, fn::test::InRange{0, 10});
+}
+
+struct Sam188TextSink {
+  char buf[2048]{};
+  size_t n = 0;
+};
+
+void Sam188Report(std::string_view line, void *ctx) noexcept {
+  auto *s = static_cast<Sam188TextSink *>(ctx);
+  for (char c : line) {
+    if (s->n + 1 < sizeof(s->buf))
+      s->buf[s->n++] = c;
+  }
+  if (s->n + 1 < sizeof(s->buf))
+    s->buf[s->n++] = '\n';
+  s->buf[s->n] = '\0';
+}
+
+double g_sam188_clock_ns = 1000.0;
+
+double Sam188Clock() noexcept {
+  g_sam188_clock_ns += 5.0;
+  return g_sam188_clock_ns;
+}
+
+struct Sam188LogCap {
+  fn::log::Level level = fn::log::Level::Info;
+  uint32_t module = 0;
+  char text[128]{};
+  size_t fields = 0;
+  int count = 0;
+};
+
+void Sam188LogSink(const fn::log::Record &r, void *ctx) noexcept {
+  auto *c = static_cast<Sam188LogCap *>(ctx);
+  c->level = r.level;
+  c->module = r.module;
+  size_t n = r.text.size() < sizeof(c->text) - 1 ? r.text.size()
+                                                 : sizeof(c->text) - 1;
+  for (size_t i = 0; i < n; ++i)
+    c->text[i] = r.text[i];
+  c->text[n] = '\0';
+  c->fields = r.fields.size();
+  ++c->count;
+}
+
+} // namespace
+
+bool RunSuite188(const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 188] SAM-188 fn::compat/test/bench/log...\n");
+
+  // compat: enum/underlying, bit-cast round trip, unreachable is noexcept.
+  {
+    CHECK(fn::compat::ToUnderlying(fn::log::Level::Warn) ==
+          static_cast<uint8_t>(2));
+    CHECK(fn::compat::BitCast<uint32_t>(1.0f) == 0x3F800000u);
+    CHECK(fn::compat::BitCast<float>(0x3F800000u) == 1.0f);
+    static_assert(noexcept(fn::compat::Unreachable()));
+    static_assert(fn::compat::BitCastable<uint32_t, float>);
+    // Constexpr bit-cast keeps consteval plugin configs working.
+    static_assert(fn::compat::BitCast<uint32_t>(1.0f) == 0x3F800000u);
+    // Assume/InConsteval/SelfValue fallback paths (review round 1).
+    fn::compat::Assume(true);
+    static_assert(fn::compat::SelfValue{3}.Get() == 3,
+                  "SelfValue fallback path is broken");
+    CHECK(fn::compat::SelfValue{3}.Get() == 3);
+    CHECK(!fn::compat::InConsteval()); // runtime: false on every compiler.
+    constexpr bool kConstProbe = fn::compat::InConsteval();
+    static_assert(kConstProbe == fn::compat::kHasIfConsteval,
+                  "InConsteval probe disagrees with kHasIfConsteval");
+  }
+
+  // test: registration table without macros, value-printing checks.
+  {
+    static constexpr fn::test::Case kCases[] = {
+        {"pass body", &Sam188PassBody},
+        {"fail body", &Sam188FailBody},
+    };
+    static constexpr fn::test::Suite kSuite{"sam188", kCases};
+    Sam188TextSink sink{};
+    const fn::test::Summary s =
+        fn::test::Run(kSuite, &Sam188Report, &sink);
+    CHECK(s.cases == 2 && s.passed == 1 && s.failed == 1);
+    CHECK(s.checks == 8 && s.failed_checks == 3);
+    const std::string_view out(sink.buf, sink.n);
+    CHECK(out.find("PASS pass body") != std::string_view::npos);
+    CHECK(out.find("FAIL fail body") != std::string_view::npos);
+    CHECK(out.find("ExpectEq failed") != std::string_view::npos);
+    CHECK(out.find("1/2 cases, 3 failed checks") != std::string_view::npos);
+
+    // Null body never passes silently: runtime guard reports the case.
+    static constexpr fn::test::Case kNullCases[] = {{"bad", nullptr}};
+    static constexpr fn::test::Suite kNullSuite{"null", kNullCases};
+    Sam188TextSink null_sink{};
+    const fn::test::Summary ns =
+        fn::test::Run(kNullSuite, &Sam188Report, &null_sink);
+    CHECK(ns.cases == 1 && ns.failed == 1 && ns.passed == 0);
+    CHECK(std::string_view(null_sink.buf, null_sink.n).find("[SAM188-E02]") !=
+          std::string_view::npos);
+
+    // Compile-time path: MakeCase carries the body, null is rejected by
+    // static_assert [SAM188-E02] (see tests/compile_fail/e45).
+    static constexpr auto kMade = fn::test::MakeCase<&Sam188PassBody>("made");
+    static_assert(kMade.run == &Sam188PassBody, "MakeCase must carry body");
+    static constexpr fn::test::Case kMadeCases[] = {kMade};
+    static constexpr fn::test::Suite kMadeSuite{"made", kMadeCases};
+    const fn::test::Summary made = fn::test::Run(kMadeSuite);
+    CHECK(made.cases == 1 && made.passed == 1);
+
+    // NaN matches no range (review round 1).
+    CHECK(!fn::test::InRange{0, 10}.Matches(11));
+    CHECK(fn::test::InRange{0, 10}.Matches(10));
+    CHECK(!fn::test::InRange{0.0, 10.0}.Matches(
+        std::numeric_limits<double>::quiet_NaN()));
+  }
+
+  // bench: deterministic clock, stable median, gateway JSON, regression bit.
+  {
+    // Non-callable bodies fail the concept cleanly (no invoke_result cascade).
+    static_assert(!fn::bench::BenchBody<int>);
+    fn::bench::SetClockForTests(&Sam188Clock);
+    fn::bench::Options o{};
+    o.warmup_iters = 2;
+    o.measure_iters = 4;
+    o.max_repeats = 32;
+    o.stability_pct = 50.0;
+    const fn::bench::Result r =
+        fn::bench::RunOne("const5ns", [](uint64_t) {}, o);
+    fn::bench::SetClockForTests(nullptr);
+    CHECK(r.clock_valid);
+    CHECK_NEAR(r.median_ns, 1.25, 1e-9);
+    CHECK(r.spread_pct == 0.0);
+
+    fn::StrBuf<1024> sb{};
+    const fn::bench::Entry e{"const5ns", 1, r.median_ns, 0.0, true};
+    fn::bench::WriteGatewayJson(sb, std::span<const fn::bench::Entry>(&e, 1));
+    const std::string_view js = sb.View();
+    CHECK(js.find("\"schema\":1") != std::string_view::npos);
+    CHECK(js.find("\"status\":\"current\"") != std::string_view::npos);
+    CHECK(js.find("const5ns") != std::string_view::npos);
+    CHECK(js.find("\"fn_ns\"") != std::string_view::npos);
+
+    CHECK(!fn::bench::IsRegression(100.0, 110.0, 20.0));
+    CHECK(fn::bench::IsRegression(100.0, 130.0, 20.0));
+    CHECK(!fn::bench::IsRegression(0.0, 500.0, 20.0));
+  }
+
+  // log: text + fields, call-site throttle over 30 ticks, level switch.
+  {
+    Sam188LogCap cap{};
+    fn::log::InstallSink(&Sam188LogSink, &cap);
+    fn::log::SetDefaultLevel(fn::log::Level::Info);
+    const uint32_t mod = fn::log::Module("sam188");
+    fn::log::Info({mod}, "hex {} -> {}", 1, 2);
+    CHECK(cap.count == 1);
+    CHECK(std::string_view(cap.text) == "hex 1 -> 2");
+    CHECK(cap.level == fn::log::Level::Info && cap.module == mod);
+
+    const fn::log::Field fs[] = {{"ability", fn::log::Value(7)},
+                                 {"ready", fn::log::Value(true)}};
+    fn::log::LogFields(fn::log::Level::Warn, {mod}, "cast", fs);
+    CHECK(cap.count == 2 && cap.fields == 2);
+    CHECK(std::string_view(cap.text) == "cast");
+    CHECK(cap.level == fn::log::Level::Warn);
+
+    fn::log::Throttle th{};
+    const int before = cap.count;
+    for (int i = 0; i < 30; ++i)
+      fn::log::InfoLimited(th, 5, {mod}, "tick {}", i);
+    CHECK(cap.count - before == 6);
+    CHECK(std::string_view(cap.text) == "tick 25");
+
+    CHECK(fn::log::SetModuleLevel(mod, fn::log::Level::Error));
+    const int gated = cap.count;
+    fn::log::Info({mod}, "hidden");
+    fn::log::Error({mod}, "shown");
+    CHECK(cap.count == gated + 1);
+    CHECK(std::string_view(cap.text) == "shown");
+    CHECK(fn::log::SetModuleLevel(mod, fn::log::Level::Info));
+    fn::log::InstallSink(nullptr, nullptr);
+
+    // Slot-table overflow is diagnosed, not silent (review round 1): fill
+    // the 16 slots, the 17th setting fails and lands in Dropped().
+    const uint32_t dropped_before = fn::log::Dropped();
+    for (uint32_t i = 0; i < 15; ++i)
+      CHECK(fn::log::SetModuleLevel(0xE1880000u + i, fn::log::Level::Debug));
+    CHECK(!fn::log::SetModuleLevel(0xE188FFFFu, fn::log::Level::Debug));
+    CHECK(fn::log::Dropped() == dropped_before + 1);
+    // The known module is still updatable when the table is full.
+    CHECK(fn::log::SetModuleLevel(mod, fn::log::Level::Info));
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 188] PASSED\n");
   return true;
 }
 
@@ -27303,6 +27528,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite83(api);
   ok = ok && RunSuite180(api);
   ok = ok && RunSuite184(api);
+  ok = ok && RunSuite188(api);
   ok = ok && RunSuite2(host, api);
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_dll,
                                   "Suite 3 / Direct DLL", false);

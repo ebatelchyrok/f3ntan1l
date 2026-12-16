@@ -109,14 +109,13 @@ constexpr uint64_t Mix64(uint64_t x) noexcept {
 
 // Ordered combine of one lane into a seed. Order-sensitive: the same set of
 // values combined in a different order yields a different seed.
+// Single integer overload: narrower lanes widen to uint64_t. (A separate
+// uint32_t overload made HashCombine(0ULL, 0ULL) ambiguous on LP64, where
+// uint64_t is unsigned long but 0ULL is unsigned long long.)
 constexpr uint64_t HashCombine(uint64_t seed, uint64_t lane) noexcept {
   return seed ^
          (Mix64(lane + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2)) +
           0x9e3779b97f4a7c15ULL);
-}
-
-constexpr uint64_t HashCombine(uint64_t seed, uint32_t lane) noexcept {
-  return HashCombine(seed, static_cast<uint64_t>(lane));
 }
 
 constexpr uint64_t HashCombine(uint64_t seed, std::string_view lane) noexcept {
