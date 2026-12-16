@@ -569,8 +569,9 @@ Result<T, E>&& Result<T, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invoca
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
 Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
-    static_assert(std::is_invocable_r_v<bool, PredT, const T&>,
-        "[SAM184-E02] Result::Filter predicate must be callable as bool(const T&)");
+    static_assert(requires(PredT& p, const T& v) {
+        requires std::is_same_v<std::remove_cvref_t<decltype(p(v))>, bool>;
+    }, "[SAM184-E02] Result::Filter predicate must be callable as bool(const T&)");
     static_assert(std::is_constructible_v<E, std::invoke_result_t<MakeErrT, const T&>>,
         "[SAM184-E02] Result::Filter make_err result must convert to E");
     if (!ok_) return *this;
@@ -584,8 +585,9 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
 Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
-    static_assert(std::is_invocable_r_v<bool, PredT, T&&>,
-        "[SAM184-E02] Result::Filter predicate must be callable as bool(T&&)");
+    static_assert(requires(PredT& p, T&& v) {
+        requires std::is_same_v<std::remove_cvref_t<decltype(p(std::move(v)))>, bool>;
+    }, "[SAM184-E02] Result::Filter predicate must be callable as bool(T&&)");
     static_assert(std::is_constructible_v<E, std::invoke_result_t<MakeErrT, T&&>>,
         "[SAM184-E02] Result::Filter make_err result must convert to E");
     if (!ok_) return std::move(*this);
