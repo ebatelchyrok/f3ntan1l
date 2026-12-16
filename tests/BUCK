@@ -5460,6 +5460,26 @@ cxx_library(
 )
 
 cxx_library(
+    name = "gen_self_heroes_facets_direct",
+    srcs = ["gen_self/heroes/facets.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
+    name = "gen_self_heroes_facets_coff",
+    srcs = ["gen_self/heroes/facets.cpp"],
+    preferred_linkage = "static",
+    compiler_flags = GEN_SELF_COFF_COMPILER_FLAGS,
+    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
+    deps = ["//sdk:fentanyl_sdk"],
+    visibility = ["PUBLIC"],
+)
+
+cxx_library(
     name = "gen_self_heroes_furion_direct",
     srcs = ["gen_self/heroes/furion.cpp"],
     preferred_linkage = "static",

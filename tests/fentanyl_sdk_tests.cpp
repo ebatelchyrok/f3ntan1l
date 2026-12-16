@@ -1,5 +1,7 @@
 #include <dota/ability_traits.hpp>
 #include <dota/ability_values.hpp>
+#include <dota/generated/heroes/facets.gen.hpp>
+#include <dota/talent_bonus.hpp>
 #include <dota/coff_caps.hpp>
 #include <dota/columns.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
@@ -25872,6 +25874,294 @@ bool RunSuiteSam177(const HostBindings &host,
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Suite SAM-181: talents/facets/Aghanim's/items/buffs acceptance (D-17..D-19).
+// 5 heroes (Lion/Lina/CrystalMaiden/Sven/Tidehunter): talent tiers and
+// TalentBonusesFor sizes/values vs the KV specials table, facet enum pins,
+// Aghanim's table pins (traits + HasScepter/ShardData agree) and the
+// UpgradedAbility view vs values::AtGains literals; MockWorld pins learned
+// talents, facet selection, Upgraded(), item slots and buff states/dispel.
+// ---------------------------------------------------------------------------
+
+static_assert(heroes::Lion::TalentTier<talents::LionTalent10Left>() == 10);
+static_assert(heroes::Lion::TalentTier<talents::LionTalent15Right>() == 15);
+static_assert(heroes::Lion::TalentTier<talents::LionTalent25Right>() == 25);
+static_assert(heroes::Lina::TalentTier<talents::LinaTalent10Left>() == 10);
+static_assert(heroes::Lina::TalentTier<talents::LinaTalent25Left>() == 25);
+static_assert(heroes::CrystalMaiden::TalentTier<
+                  talents::CrystalMaidenTalent20Right>() == 20);
+static_assert(heroes::Sven::TalentTier<talents::SvenTalent25Left>() == 25);
+static_assert(heroes::Tidehunter::TalentTier<
+                  talents::TidehunterTalent10Right>() == 10);
+static_assert(heroes::Tidehunter::TalentTier<
+                  talents::TidehunterTalent15Left>() == 15);
+static_assert(facets::Lion::FistOfDeath ==
+              static_cast<FacetId>(0x66E41437u));
+static_assert(facets::Lina::Dot == static_cast<FacetId>(0xF1ABFE53u));
+static_assert(facets::Lina::Supercharge ==
+              static_cast<FacetId>(0x22E48EFFu));
+static_assert(facets::CrystalMaiden::ArcaneOverflow ==
+              static_cast<FacetId>(0x326C56E0u));
+static_assert(facets::CrystalMaiden::GlacialGuard ==
+              static_cast<FacetId>(0x8A8E94B8u));
+static_assert(facets::CrystalMaiden::ColdComfort ==
+              static_cast<FacetId>(0xCB9D67FAu));
+static_assert(facets::CrystalMaiden::FrozenExpanse ==
+              static_cast<FacetId>(0xE72E1A1Au));
+static_assert(facets::Sven::Strscaling ==
+              static_cast<FacetId>(0x1AD244A8u));
+static_assert(facets::Sven::HeavyPlate ==
+              static_cast<FacetId>(0x403D56ECu));
+static_assert(facets::Tidehunter::Sizescale ==
+              static_cast<FacetId>(0x64B42E25u));
+static_assert(facets::Tidehunter::KrakenSwell ==
+              static_cast<FacetId>(0x9A3332F8u));
+static_assert(HasScepterData(AbilityId::LionFingerOfDeath));
+static_assert(!HasScepterData(AbilityId::LionImpale));
+static_assert(HasShardData(AbilityId::LionManaDrain));
+static_assert(!HasShardData(AbilityId::LionFingerOfDeath));
+static_assert(UpgradedAbility(Handle{}, AbilityId::LionFingerOfDeath, true,
+                             false)
+                  .SpecialRaw(SpecialKey::Damage, 3) == 900.0f);
+static_assert(UpgradedAbility(Handle{}, AbilityId::LionFingerOfDeath, false,
+                             false)
+                  .SpecialRaw(SpecialKey::Damage, 3) == 800.0f);
+static_assert(UpgradedAbility(Handle{}, AbilityId::LinaLagunaBlade, false,
+                             false)
+                  .SpecialRaw(SpecialKey::Damage, 3) == 690.0f);
+static_assert(UpgradedAbility(Handle{}, AbilityId::LionVoodoo, true, false)
+                  .Cooldown(4)
+                  .seconds == 12.0f);
+static_assert(UpgradedAbility(Handle{}, AbilityId::LionManaDrain, false, true)
+                  .SpecialRaw(SpecialKey::BreakDistance, 1) == 1300.0f);
+
+bool RunSuiteSam181(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-181] talents/facets/Aghs/items/buffs...\\n");
+  (void)api;
+
+  // 1. TalentBonusesFor sizes (incl. the 5-7-row tails) and ValueAt literals.
+  {
+    const auto lion11 =
+        TalentBonusesFor(AbilityId::SpecialBonusUniqueLion11);
+    CHECK(lion11.Size() == 1);
+    CHECK(lion11[0].ability == AbilityId::LionManaDrain);
+    CHECK(lion11[0].talent == AbilityId::SpecialBonusUniqueLion11);
+    CHECK_NEAR(lion11[0].ValueAt(4), 45.0f, 1e-4f);
+    const auto lina7 = TalentBonusesFor(AbilityId::SpecialBonusUniqueLina7);
+    CHECK(lina7.Size() == 5);
+    bool lina_combustion = false;
+    for (size_t i = 0; i < lina7.Size(); ++i) {
+      if (lina7[i].ability == AbilityId::LinaCombustion &&
+          lina7[i].key == SpecialKey::Damage) {
+        CHECK_NEAR(lina7[i].ValueAt(3), 9.0f, 1e-4f);
+        lina_combustion = true;
+      }
+    }
+    CHECK(lina_combustion);
+    const auto cm3 =
+        TalentBonusesFor(AbilityId::SpecialBonusUniqueCrystalMaiden3);
+    CHECK(cm3.Size() == 1);
+    CHECK_NEAR(cm3[0].ValueAt(3), 45.0f, 1e-4f);
+    const auto sven2 = TalentBonusesFor(AbilityId::SpecialBonusUniqueSven2);
+    CHECK(sven2.Size() == 1);
+    CHECK_NEAR(sven2[0].ValueAt(2), 50.0f, 1e-4f);
+    const auto tide2 =
+        TalentBonusesFor(AbilityId::SpecialBonusUniqueTidehunter2);
+    CHECK(tide2.Size() == 1);
+    CHECK_NEAR(tide2[0].ValueAt(4), 90.0f, 1e-4f);
+    CHECK(TalentBonusesFor(AbilityId{}).Size() == 0);
+  }
+
+  // 2. MockWorld: learned talent, facet selection, Upgraded(), items, buffs.
+  host.MockReset();
+  constexpr float kGameTime = 200.0f;
+  host.MockSetTime(kGameTime, kGameTime - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo lion_info{};
+  lion_info.kind = EntityKind::Hero;
+  lion_info.team = Enum::TeamNum::Radiant;
+  lion_info.is_alive = true;
+  lion_info.is_dormant = false;
+  lion_info.pos = {0.0f, 0.0f, 128.0f};
+  lion_info.hp = 1000.0f;
+  lion_info.max_hp = 1000.0f;
+  lion_info.states =
+      static_cast<UnitState>((1ULL << 5) | (1ULL << 6)); // Stunned|Hexed
+  const uint64_t lion_raw = host.MockSpawnUnit(&lion_info,
+                                               "npc_dota_hero_lion",
+                                               "C_DOTA_BaseNPC_Hero", true);
+  ActionInfo finger_info{};
+  finger_info.slot = 0;
+  finger_info.level = 3;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  ActionInfo impale_info{};
+  impale_info.slot = 1;
+  impale_info.level = 2;
+  impale_info.is_learned = true;
+  impale_info.is_ready = true;
+  impale_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::AoE;
+  host.MockAddAction(lion_raw, &impale_info, "lion_impale", 0, 0);
+  ActionInfo voodoo_info{};
+  voodoo_info.slot = 2;
+  voodoo_info.level = 4;
+  voodoo_info.is_learned = true;
+  voodoo_info.is_ready = true;
+  voodoo_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &voodoo_info, "lion_voodoo", 0, 0);
+  ActionInfo drain_info{};
+  drain_info.slot = 3;
+  drain_info.level = 4;
+  drain_info.is_learned = true;
+  drain_info.is_ready = true;
+  drain_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &drain_info, "lion_mana_drain", 0, 0);
+  ActionInfo talent_info{};
+  talent_info.slot = 10;
+  talent_info.level = 1;
+  talent_info.is_learned = true;
+  talent_info.is_ready = true;
+  host.MockAddAction(lion_raw, &talent_info, "special_bonus_unique_lion_11",
+                     0, 0);
+  ActionInfo blink_info{};
+  blink_info.slot = 0;
+  blink_info.level = 1;
+  blink_info.is_learned = true;
+  blink_info.is_ready = true;
+  blink_info.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::Item;
+  host.MockAddAction(lion_raw, &blink_info, "item_blink", 0, 2250);
+
+  HeroInfo lina_info{};
+  lina_info.kind = EntityKind::Hero;
+  lina_info.team = Enum::TeamNum::Radiant;
+  lina_info.is_alive = true;
+  lina_info.is_dormant = false;
+  lina_info.pos = {500.0f, 0.0f, 128.0f};
+  lina_info.hp = 900.0f;
+  lina_info.max_hp = 900.0f;
+  const uint64_t lina_raw = host.MockSpawnUnit(&lina_info,
+                                               "npc_dota_hero_lina",
+                                               "C_DOTA_BaseNPC_Hero", false);
+  ActionInfo pack_blink{};
+  pack_blink.slot = 6;
+  pack_blink.level = 1;
+  pack_blink.is_learned = true;
+  pack_blink.is_ready = true;
+  pack_blink.is_in_backpack = true;
+  pack_blink.behavior =
+      Enum::AbilityBehavior::Point | Enum::AbilityBehavior::Item;
+  host.MockAddAction(lina_raw, &pack_blink, "item_blink", 0, 2250);
+  ActionInfo stash_bottle{};
+  stash_bottle.slot = 9;
+  stash_bottle.level = 1;
+  stash_bottle.is_learned = true;
+  stash_bottle.is_ready = true;
+  stash_bottle.is_in_stash = true;
+  stash_bottle.behavior =
+      Enum::AbilityBehavior::NoTarget | Enum::AbilityBehavior::Item;
+  host.MockAddAction(lina_raw, &stash_bottle, "item_bottle", 3, 675);
+
+  host.MockAddBuff(lion_raw, "modifier_sheepstick_debuff", 3.5f,
+                   kGameTime + 3.5f, 2, true, 0, 0);
+  host.Tick(1, 0.033f);
+
+  const heroes::Lion lion(Handle{lion_raw});
+  const heroes::Lina lina(Handle{lina_raw});
+
+  // Talent learned via the mock talent action (tier 15 right).
+  {
+    const auto t15 = lion.TalentAt(15);
+    CHECK(t15.HasValue() && *t15 == AbilityId::SpecialBonusUniqueLion11);
+    CHECK(!lion.TalentAt(10).HasValue());
+    CHECK(lion.Has<talents::LionTalent15Right>());
+    CHECK(lion.Talent<talents::LionTalent15Right>());
+    CHECK(!lion.Has<talents::LionTalent15Left>());
+  }
+
+  // Facet selected by name hash through the mock schema field.
+  {
+    CHECK(!lion.Facet().HasValue());
+    SetSchema(host, lion_raw, "m_iHeroFacetKey",
+              static_cast<int32_t>(0x66E41437u));
+    host.Tick(1, 0.033f);
+    CHECK(lion.Facet().HasValue() &&
+          *lion.Facet() == facets::Lion::FistOfDeath);
+    const auto facets = lion.Facets();
+    CHECK(facets.Size() == 2);
+  }
+
+  // Upgraded(): clean hero first, then scepter + shard buffs.
+  {
+    const auto finger = lion.FingerOfDeath();
+    const auto impale = lion.Impale();
+    const auto drain = lion.ManaDrain();
+    CHECK(!finger.Upgraded());
+    CHECK(!drain.Upgraded());
+    CHECK_NEAR(finger.WithScepter().SpecialRaw(SpecialKey::Damage, 3),
+               900.0f, 1e-4f);
+    CHECK(finger.WithScepter().Special(SpecialKey::Damage, 3) == 900.0f);
+    CHECK(finger.WithScepter().Special<SpecialKey::Damage>(3) ==
+          Damage{900.0f});
+    CHECK_NEAR(lion.Voodoo().WithScepter().Cooldown(4).seconds, 12.0f,
+               1e-4f);
+    CHECK_NEAR(drain.WithShard().SpecialRaw(SpecialKey::BreakDistance, 1),
+               1300.0f, 1e-4f);
+    host.MockAddBuff(lion_raw, "modifier_item_ultimate_scepter", -1.0f, 0.0f,
+                     1, false, lion_raw, 0);
+    host.Tick(1, 0.033f);
+    CHECK(finger.Upgraded());
+    CHECK(!impale.Upgraded());
+    CHECK(!drain.Upgraded());
+    host.MockAddBuff(lion_raw, "modifier_item_aghanims_shard", -1.0f, 0.0f,
+                     1, false, lion_raw, 0);
+    host.Tick(1, 0.033f);
+    CHECK(drain.Upgraded());
+    CHECK(finger.Upgraded());
+    CHECK(!impale.Upgraded());
+  }
+
+  // Items: active vs backpack vs stash, Ready/Charges.
+  {
+    const auto active = lion.Item<items::Blink>();
+    CHECK(active.HasValue() && active->InActiveSlot());
+    CHECK(!active->InBackpack() && !active->InStash() && active->Ready());
+    const auto pack = lina.Item<items::Blink>(true);
+    CHECK(pack.HasValue() && pack->InBackpack());
+    CHECK(!pack->InActiveSlot() && !pack->InStash() && pack->Ready());
+    CHECK(!lina.Item<items::Blink>().HasValue());
+    const auto stash = lina.Item<items::Bottle>(true);
+    CHECK(stash.HasValue() && stash->InStash());
+    CHECK(!stash->InActiveSlot() && !stash->InBackpack());
+    CHECK(stash->Ready() && stash->Charges() == 3);
+  }
+
+  // Buffs: type-level States/Dispel plus live Has(State)/Disables.
+  {
+    const auto hex = lion.Get<buffs::SheepstickHex>();
+    CHECK(hex.HasValue());
+    CHECK(hex->States().Has(State::Hexed));
+    CHECK(hex->DispelLevel() == Dispel::Strong);
+    CHECK(lion.Has(State::Hexed) && lion.Has(State::Stunned));
+    CHECK(!lion.Has(State::Rooted) && !lion.Has(State::Sleep) &&
+          !lion.Has(State::Invisible));
+    CHECK(lion.States().Has(State::Hexed) &&
+          lion.States().Has(State::Stunned));
+    const auto dis = lion.Disables();
+    CHECK(dis.Has(Disable::Stun) && dis.Has(Disable::Hex));
+    CHECK(!dis.Has(Disable::Root));
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-181] PASSED\\n");
+  return true;
+}
+
 // Suite SAM-182: [План v3][В1-11] hero packs, map zones, BVH index.
 // ---------------------------------------------------------------------------
 // Static storage for the 10k-point BVH test (the index owns ~800KB at this
@@ -26300,6 +26590,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);
+  ok = ok && RunSuiteSam181(host, api);
   ok = ok && RunSuiteSam182(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
 // SAM-130 new-plugin scenarios: generated calls append below.

@@ -1239,7 +1239,11 @@ gen-budget:
     # not 23344265; enum_strings.gen.hpp delta +1508838) -> 24855935 re-pinned to fact.
     # SAM-177 CI fix 1: +948 B MSVC string-literal overloads in enum_strings.gen.hpp
     # (generator-faithful, tools/gen_enum_strings.py) -> 24856883 re-pinned to fact.
-    $genMax = 24856883
+    # SAM-181 (plan_v3 B1-9 talents/facets): +35107 B re-measured on the merged tree
+    # (new generated heroes/facets.gen.hpp, 35115 B, generator-faithful via
+    # tools/gen_facet_enums.py --check clean, 339 facets; sole generated/ delta
+    # since the pin) -> 24891990 re-pinned to fact.
+    $genMax = 24891990
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
@@ -1993,6 +1997,8 @@ gen:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/gen_naming_map.py
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/gen_facet_enums.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $sw.Stop()
     $n = @(Get-ChildItem 'sdk/include/dota/generated' -Recurse -File).Count + 1  # + sdk/fentanyl.natvis
     Write-Host ('ok gen: {0} files in {1:N1}s, report: build/codegen-report.md (live families need oracles)' -f $n, $sw.Elapsed.TotalSeconds) -ForegroundColor Green
@@ -2039,6 +2045,8 @@ gen-check:
     python tools/gen_enum_strings.py --check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/gen_naming_map.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/gen_facet_enums.py --check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # SAM-136: every generated header needs a gen_self probe + BUCK targets,
     # every per-hero shard a thin alias (new files must not slip in silently).
