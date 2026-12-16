@@ -636,8 +636,10 @@ template <typename Schema> struct Registry {
           detail_settings::SkipWs(c);
           if (c.p >= c.end)
             return Fail(rep, JsonError::Truncated, c.line);
-          if (*c.p == ',')
+          if (*c.p == ',') {
+            ++c.p;
             continue;
+          }
           if (*c.p == '}') {
             ++c.p;
             break;
@@ -654,8 +656,10 @@ template <typename Schema> struct Registry {
       detail_settings::SkipWs(c);
       if (c.p >= c.end)
         return Fail(rep, JsonError::Truncated, c.line);
-      if (*c.p == ',')
+      if (*c.p == ',') {
+        ++c.p;
         continue;
+      }
       if (*c.p == '}') {
         ++c.p;
         break;
