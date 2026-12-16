@@ -71,6 +71,11 @@ public:
 
   constexpr size_t Capacity() const noexcept { return N; }
   constexpr size_t Size() const noexcept { return count_; }
+  // What: live element count, fn spelling.
+  // Low-level: header load, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  constexpr size_t Len() const noexcept { return count_; }
   constexpr bool Empty() const noexcept { return count_ == 0; }
   constexpr bool Full() const noexcept { return count_ == N; }
 

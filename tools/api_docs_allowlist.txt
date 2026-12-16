@@ -2414,7 +2414,6 @@ sdk/include/fn/result_ops.hpp:fn::Tap
 sdk/include/fn/result_ops.hpp:fn::TapErr
 sdk/include/fn/result_ops.hpp:fn::__declspec
 sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::AverageBy
-sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::Clear
 sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::CopyTo
 sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::DestroyAll
 sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::ElemAt

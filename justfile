@@ -517,6 +517,8 @@ verify:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just fn-budget-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/fn_tier_size.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-budget
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just reflect-tie-check
@@ -943,6 +945,10 @@ vscript-coverage-check:
 # release fallback to the tagged heap in mem_class.hpp; T0/T1 unchanged,
 # the stray blank line in crt.hpp reverted so T0 stays at pin);
 # re-pinned to fact.
+# SAM-180 (B3-18 fn containers/strings/functions): t0 72742 -> 74513 (+1771: span.hpp
+# Len/At contract), t1 196131 -> 234103 (+37972: deque/utf8 new + Vec/FlatMap/Ring
+# contract: Len/At/Mutation/checked iterators), all 794518 -> 859423 (+64905: inplace_vec
+# + deque + utf8 + UniqueFunction/InplaceFunction/fn_ref docs); re-pinned to fact.
 # Merge SAM-175 + SAM-174 (attempt 2): all 794518 (dev) + 11066
 # (SAM-175 side: manifest.hpp 11039 + fn.hpp include line 27) = 805584
 # measured on the merged tree (exact; T0 lean 72742 -> 72769 = +27 fn.hpp
@@ -950,16 +956,33 @@ vscript-coverage-check:
 # SAM-178: all 805584 -> 808588 (+3004: manifest.hpp 11039 -> 14043 =
 # kMode* host modes + DepEntryTarget for typed plugin links; T0/T1 unchanged);
 # re-pinned to fact.
+# Merge SAM-180 + dev SAM-175/SAM-174 (this merge): all 859423 (HEAD: fn
+# containers/strings/functions + inplace_vec) + 11066 (dev: manifest.hpp
+# 11039 + fn.hpp include line 27) = 870489 measured on the merged tree
+# (exact; T0 lean 74513 + 27 fn.hpp line = 74540, T1 234119 exact);
+# re-pinned to fact.
+# SAM-180 review r1 re-pin: InplaceVec aliasing guard + First/Last/Contains,
+# Deque move-ctor gen carry, FlatMap existing-key Bump
+# (T1 234119 + 78, all 870489 + 1926 measured on this tree).
+# SAM-180 review r2 re-pin: Deque self-aliasing GrowBack/GrowFront
+# (PushBack(Front())/PushFront(Back())/Emplace build-before-relocate)
+# + InplaceVec ExtendFrom empty Bump guard (T1 234197 -> 236466 = +2269
+# deque, all 872415 -> 874704 = +2289 measured on this tree); re-pinned to fact.
+# Merge SAM-178 + dev SAM-180 r2 (this merge): all 874704 (dev) + 3753
+# (manifest.hpp 11039 -> 14792: SAM-178 kMode* host modes + DepEntryTarget
+# for typed plugin links + follow-up growth; T0 74540 / T1 236466 carry dev
+# exact, measured s0=74540 s1=236466 all=878457 on the merged tree);
+# re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 72769
-    $t1max = 196131
-    $allmax = 808588
-    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','manifest')
+    $t0max = 74540
+    $t1max = 236466
+    $allmax = 878457
+    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
+    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
