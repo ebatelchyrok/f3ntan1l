@@ -89,11 +89,16 @@ bool InvokeMenuCallbackInner(void (*cb)(void *), void *ctx) noexcept {
 // erased or detached by the owning module's cleanup. Like EventBus
 // subscribers, a crashing plugin must not take the host down: on a crash the
 // offending widget's callback is cleared (disabled) so the fault does not
-// repeat on every update.
+// repeat on every update. SAM-178 (K-15): a mode-suspended module's callback
+// does not fire either (same gate as Publish; notices bypass it there, menu
+// callbacks are not notices).
 void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
   if (!cb)
     return;
   if (!host::GetModuleManager().IsLiveCodeAddress(
+          reinterpret_cast<const void *>(cb)))
+    return;
+  if (host::GetModuleManager().IsSuspendedCodeAddress(
           reinterpret_cast<const void *>(cb)))
     return;
   host::CoffEnvironment *fault_env =
@@ -243,6 +248,9 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
   pev.showEffects = eff.show_effects;
   if (host::GetEventBus().Publish(dota::Hash64Str("OnPrepareUnitOrders"), &pev,
                                   sizeof(pev)) == dota::Enum::Flow::Consume) {
+    // SAM-178 (plan_v3 K-16): чужое действие перебито middleware — Override.
+    host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Override,
+                               0, static_cast<uint32_t>(eff.order));
     return;
   }
   eff.order = pev.order;
@@ -261,6 +269,9 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
   if (host::GetEventBus().Publish(dota::Hash64Str("OnOrderIntercept"), &payload,
                                   sizeof(payload)) ==
       dota::Enum::Flow::Consume) {
+    // SAM-178 (plan_v3 K-16): чужое действие перебито перехватчиком — Override.
+    host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Override,
+                               0, static_cast<uint32_t>(eff.order));
     return;
   }
   if (host::g_Mock.enabled) {
@@ -1557,24 +1568,30 @@ dota::Enum::Flow Hook_Publish(dota::TopicId topic, const void *payload,
 bool Service_Register(dota::Hash64 service_id, const void *api_table) {
   // SAM-159: plugin services are owned by the calling module (K-06) and die
   // with it; host-internal calls keep owner 0 and survive unload.
+  // SAM-178 (plan_v3 K-11): a live service_id owned by another module is
+  // never overwritten - same-owner re-expose (reload, idempotent) succeeds,
+  // cross-owner returns false so a plugin cannot hijack another module's
+  // (or the host's) service.
+  // SAM-178 fix: LoadLibrary-модуль грузится без dispatch env — его
+  // entry/OnLoad атрибутируются перекрытием (см. DllServiceOwnerScope),
+  // иначе всё падало в owner 0 и переживало UnloadAll, блокируя затем
+  // законную регистрацию того же id COFF-модулем (Suite 159f).
+  // The check+write sequence runs under g_ServiceRegMtx (outermost, never
+  // nested): concurrent registers serialize, so the versioned and unversioned
+  // tables cannot diverge between the two writes.
   uint64_t owner = 0;
-  host::CoffEnvironment *owner_env = nullptr;
-  if (auto *env = host::ResolveCallerCoffEnv()) {
-    owner = env->module_id;
-    owner_env = env;
-  }
+  bool ok = false;
   {
+    std::lock_guard<std::mutex> reg(host::g_ServiceRegMtx);
     std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
-    host::g_Services[service_id] = {api_table, owner};
+    ok = host::RegisterServiceEntryLocked(service_id, api_table, &owner);
   }
-  if (owner != 0) {
-    host::KernelObjects().Create(
-        host::KernelObjectType::Service, owner,
-        static_cast<uint64_t>(service_id),
-        host::KernelObjectName(owner_env, host::KernelObjectType::Service,
-                               static_cast<uint64_t>(service_id))
-            .c_str());
-  }
+  if (!ok)
+    return false;
+  // SAM-178 (plan_v3 K-16): каждый зарегистрированный сервис — Service-событие
+  // (code 0; 1 — потеря в Service_UnregisterByOwner).
+  host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Service,
+                             owner, 0);
   return true;
 }
 

@@ -217,6 +217,17 @@ void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept;
 // (owner 0) are never removed. Runs on the unload path and on the fault path
 // (both after the manager table is already updated).
 void Service_UnregisterByOwner(uint64_t owner_module_id);
+// SAM-178 fix: LoadLibrary plugins have no CoffEnvironment, so their
+// entry/OnLoad ran with a null dispatch env and every Service_Register
+// landed in owner 0 — immortal by design, leaking past UnloadAll. While a
+// DLL load is on the stack this override attributes its registrations to
+// that DLL (a real nonzero owner); UnloadAll/ReloadPlugin revoke it.
+void SetDllServiceOwner(uint64_t owner) noexcept;
+uint64_t GetDllServiceOwner() noexcept;
+// Stable per-path module id (FNV-1a over the canonical path, ASCII-folded).
+// Defined in coff_loader.cpp; reused by the manual-map path so its service
+// owners live in the same id domain as every other module id.
+uint64_t ModuleIdForPath(const std::wstring &path) noexcept;
 void SetDllDetachState(bool in_detach, bool process_terminating) noexcept;
 uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
@@ -254,6 +265,10 @@ std::wstring PdbPathForObj(const std::wstring &obj_path);
 void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept;
 // Монотонный тик для штампа крэша (чтение без лока, как в Publish).
 uint32_t CurrentTickCount() noexcept;
+// QPC-разность в микросекундах (реализация в coff_loader.cpp; переиспользуют
+// SetHostMode/LoadPluginsOrdered и DllMain для шагов K-01).
+uint64_t QpcDeltaUs(const LARGE_INTEGER &t0, const LARGE_INTEGER &t1,
+                    const LARGE_INTEGER &freq) noexcept;
 // Запись фильтра __except: фиксирует код/адрес/стек, возвращает
 // EXCEPTION_EXECUTE_HANDLER. Один вызов в фильтре каждой Inner-обёртки.
 uint32_t RecordSehFault(uint32_t code, EXCEPTION_POINTERS *p) noexcept;
@@ -544,6 +559,13 @@ class ModuleManager {
     // см. HostOnPluginFault): фиксируем первый крэш для статуса в меню.
     bool faulted = false;
     uint32_t fault_code = 0;
+    // SAM-178: режимы/имя DLL (опциональные экспорты, как в COFF).
+    uint32_t manifest_modes = ::fn::kModeAny;
+    std::string manifest_name; // копия имени (для `f3n ps`)
+    // SAM-178 fix: owner для сервисов, зарегистрированных entry/OnLoad
+    // этого DLL (dispatch env у LoadLibrary-модулей нет, без этого всё
+    // падало в owner 0 и переживало выгрузку). 0 = нет (не грузится).
+    uint64_t service_owner = 0;
   };
 
   std::recursive_mutex mtx_;
@@ -569,11 +591,32 @@ class ModuleManager {
   // Пока задачи owner живы, повторный опрос не должен снова вставать в
   // 10-секундное дренирование на каждой итерации.
   std::unordered_map<uint64_t, uint64_t> quarantine_retry_ms_;
+  // SAM-178 (K-15): текущий режим хоста (один бит fn::kMode*).
+  std::atomic<uint32_t> host_mode_{::fn::kModeMatch};
+  // SAM-178 (plan_v3 K-15): Publish fast-path hint - false means no module
+  // is suspended, so AnySuspended skips the lock+scan. Written under mtx_
+  // at every Suspended entry (SetHostMode, MarkTicked) and reconciled by
+  // the slow scan itself; stale-true only costs one extra scan, stale-false
+  // is impossible (no Suspended entry skips the update).
+  std::atomic<bool> any_suspended_hint_{false};
+  // The AnySuspended scan body; caller must hold mtx_.
+  bool ComputeAnySuspendedLocked() noexcept;
 
 public:
   // SAM-159: first tick after load moves Ready modules to Running.
   // Kernel-only transition (K-02); called from FentanylTick.
   void MarkTicked() noexcept;
+  // SAM-178 (plan_v3 K-15): current host mode (single fn::kMode* bit).
+  // Default is Match (the working mode); SetHostMode moves Running modules
+  // out of their modes to Suspended and back, then publishes
+  // dota::Topic::OnModeChanged. No-op for anything but one known bit.
+  uint32_t GetHostMode() const noexcept;
+  void SetHostMode(uint32_t mode);
+  // SAM-178 (plan_v3 K-01): ordered batch load. Reads manifests without
+  // executing code, sorts by DotaPluginDeps (cycle among known modules
+  // refuses the batch with E1019 naming the cycle), then LoadPluginEx in
+  // order. Steps land in HostBootLog/HostJournal.
+  bool LoadPluginsOrdered(const std::wstring *paths, size_t count);
   bool LoadPlugin(const std::wstring &path);
   // Explicit capability + quota control for COFF modules. caps is a
   // dota::coff:: capability bitmask (kCapAll = legacy behavior);
@@ -587,6 +630,21 @@ public:
   // manually mapped DLL). Used to drop stale EventBus subscribers before they
   // can be invoked after unload.
   bool IsLiveCodeAddress(const void *addr) noexcept;
+  // SAM-178: true when addr lands in a COFF module currently Suspended by
+  // mode gating, or in a DLL/manual-map module whose manifest modes exclude
+  // the host mode (DLLs and manual maps carry no PluginState, the Publish
+  // filter is their gating).
+  // Publish skips such subscribers (K-02: подписки не срабатывают), except
+  // the mode/service notices (OnModeChanged/OnServiceLost) which are always
+  // delivered so a suspended module learns why it stopped.
+  bool IsSuspendedCodeAddress(const void *addr) noexcept;
+  // SAM-178: Publish fast-path — one lock+scan per Publish instead of one
+  // per subscriber; false means IsSuspendedCodeAddress is pure overhead.
+  bool AnySuspended() noexcept;
+  // SAM-178 (plan_v3 K-16/K-19, `f3n ps` задел): JSON snapshot over live
+  // modules (WritePluginPsJson schema). Always NUL-terminated; returns the
+  // needed length like snprintf.
+  size_t WritePsJson(char *out, size_t cap);
 
   // Re-assert the emulated implicit-TLS block of manually mapped modules for
   // the calling thread (see manual_map.hpp: ntdll can reassign our TlsAlloc
@@ -778,6 +836,17 @@ FENTANYL_HOST_API void FentanylUnloadAll();
 FENTANYL_HOST_API void FentanylSetHotReload(bool enable);
 FENTANYL_HOST_API int FentanylPollHotReload();
 FENTANYL_HOST_API bool FentanylReloadPlugin(const wchar_t *path);
+// SAM-178 (plan_v3 K-15): host mode gate (single fn::kMode* bit). No-op for
+// anything but one known bit. Publishes dota::Topic::OnModeChanged.
+FENTANYL_HOST_API uint32_t FentanylGetHostMode();
+FENTANYL_HOST_API void FentanylSetHostMode(uint32_t mode);
+// SAM-178 (plan_v3 K-01): ordered batch load (manifests first, topo order,
+// then loading). False for null paths, cycles (E1019) or load failures.
+FENTANYL_HOST_API bool FentanylLoadPluginsOrdered(const wchar_t *const *paths,
+                                                 size_t count);
+// SAM-178 (plan_v3 K-16/K-19): `f3n ps` snapshot (WritePluginPsJson schema).
+// Always NUL-terminated; returns the needed length like snprintf.
+FENTANYL_HOST_API size_t FentanylPluginsPsJson(char *out, size_t cap);
 FENTANYL_HOST_API bool FentanylCoffCheckExternal(const char *name,
                                                  uint32_t *out_category);
 FENTANYL_HOST_API int FentanylCoffAuditBuffer(const void *data, size_t size,

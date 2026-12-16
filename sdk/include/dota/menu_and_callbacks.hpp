@@ -356,21 +356,45 @@ inline constexpr TopicId OnOverhead = Hash64Str("OnOverhead");
 inline constexpr TopicId OnTextInput = Hash64Str("OnTextInput");
 inline constexpr TopicId OnGameEvent = Hash64Str("OnGameEvent");
 inline constexpr TopicId OnGameEventEx = Hash64Str("OnGameEventEx");
+// SAM-178 (plan_v3 K-15): смена режима хоста. Публикует ядро из SetHostMode;
+// приостановленные сменой плагины в этот момент уже Suspended.
+inline constexpr TopicId OnModeChanged = Hash64Str("OnModeChanged");
+// SAM-178 (plan_v3 K-11): поставщик сервиса выгружен или упал. Публикует
+// ядро при стирании сервисов владельца; повторный Query вернёт nullptr.
+inline constexpr TopicId OnServiceLost = Hash64Str("OnServiceLost");
 
 // SAM-175: host-to-plugin lifecycle broadcasts (AutoWireCallbacks subscribes
 // exactly these). Receiving them is not middleware, so the host allows them
 // without kCapIntercept; every other topic needs the right at subscribe time
 // (Hook_Subscribe returns 0) and injection needs it too (Hook_Publish gated).
-// What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx).
-// Low-level: pure constexpr equality over the four lifecycle TopicIds, no host verbs.
+// SAM-178: OnModeChanged/OnServiceLost join the set: a mode-suspended plugin
+// must still learn about the switch that suspended it (cleanup on leaving
+// Match), and a suspended consumer must learn its provider died. Ticks and
+// draw still stop while suspended (the host Publish filter skips everything
+// except these two notices).
+// What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
+// Low-level: pure constexpr equality over the six lifecycle TopicIds, no host verbs.
 // Cost: O(1) compares; no allocation, no locks, constexpr-evaluable.
 // Thread: any thread, any tick phase; no shared state.
 constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
   return topic == OnUpdate || topic == OnDraw || topic == OnFrame ||
-         topic == OnUpdateEx;
+         topic == OnUpdateEx || topic == OnModeChanged ||
+         topic == OnServiceLost;
 }
 
 } // namespace Topic
+
+// SAM-178: payloads ядра для подписчиков OnModeChanged/OnServiceLost.
+// Trivially copyable POD: едут через Hook_Publish по значению.
+struct ModeChangedPayload {
+  uint32_t mode = 0;      // новый режим (биты fn::kMode*)
+  uint32_t prev_mode = 0; // предыдущий режим
+};
+
+struct ServiceLostPayload {
+  Hash64 service_id = 0;      // исчезнувший сервис (Hash64Str имени)
+  uint64_t owner_module_id = 0; // бывший владелец (0 — хост, не публикуется)
+};
 
 // ==================== FLUENT MENU WIDGETS ====================
 
@@ -398,6 +422,10 @@ public:
     }
   }
 
+  // What: writes the widget value into the host (switch/slider/picker).
+  // Low-level: Menu_SetBool/Int/Float/Color verb by widget_id, no-op without API.
+  // Cost: one host verb per call; no allocations, no locks.
+  // Thread: game tick; do not call from worker threads.
   void Set(ValT v) noexcept {
     if (!detail::g_Api || !widget_id_)
       return;

@@ -62,6 +62,48 @@ void CallOnUnloadSEH(LocalOnUnloadFn fn, void *instance) noexcept {
   }
 }
 
+// SAM-178 fix: service attribution for manual-map loads (same policy as the
+// LoadLibrary path's DllServiceOwnerScope in coff_loader.cpp, duplicated
+// here like the SEH wrappers above). Manual-map dispatch sets no
+// CoffEnvironment, so without this override every Service_Register from
+// entry/OnLoad landed in owner 0 — immortal by design, surviving UnloadAll
+// and blocking (or shadowing with a dangling pointer) every later
+// legitimate registration of the same id. The override lives only for the
+// entry/OnLoad of this load; Commit hands the owner to the module record
+// (revoked in UnloadManualLocked), otherwise the destructor rolls the
+// failed load's registrations back.
+struct ManualServiceOwnerScope {
+  uint64_t owner = 0;
+  bool committed = false;
+  explicit ManualServiceOwnerScope(uint64_t o) : owner(o) {
+    host::SetDllServiceOwner(o);
+  }
+  void Commit() noexcept {
+    committed = true;
+    host::SetDllServiceOwner(0);
+  }
+  ~ManualServiceOwnerScope() {
+    host::SetDllServiceOwner(0);
+    if (!committed && owner != 0) {
+      try {
+        host::KernelObjects().RevokeOwner(owner);
+        host::Service_UnregisterByOwner(owner);
+      } catch (...) {
+        // Best-effort rollback: the load already failed.
+      }
+    }
+  }
+};
+
+// Per-load unique service owner: the path alone is not enough, the same
+// image can be mapped twice without an unload in between.
+uint64_t NextManualServiceOwner(const std::wstring &path) {
+  static std::atomic<uint64_t> seq{1};
+  return host::ModuleIdForPath(
+      L"manual-svc-owner:" + path + L"#" +
+      std::to_wstring(seq.fetch_add(1, std::memory_order_relaxed)));
+}
+
 using TlsCallbackFn = void(NTAPI *)(void *base, DWORD reason, void *reserved);
 
 bool CallTlsCallbackSEH(void *cb, void *base, DWORD reason) noexcept {
@@ -758,8 +800,16 @@ bool ManualMapLoad(const std::wstring &path,
     constexpr char kEntryName[] = "DotaPluginEntry";
     // SAM-160: the optional group manifest (data export, never called).
     constexpr char kRequiresName[] = "DotaPluginAbiRequires";
+    // SAM-178 (plan_v3 K-15): optional mode/name manifest (data exports,
+    // never called; same contract as the LoadLibrary path).
+    constexpr char kModesName[] = "DotaPluginModes";
+    constexpr char kPluginName[] = "DotaPluginName";
     EntryFn found = nullptr;
     const char *abi_requires = nullptr;
+    uint32_t modes_val = ::fn::kModeAny;
+    bool modes_done = false;
+    const char *plugin_name = nullptr;
+    bool name_done = false;
     for (DWORD i = 0; i < exp.NumberOfNames; ++i) {
       DWORD name_rva = 0;
       std::memcpy(&name_rva, image + exp.AddressOfNames + i * 4, 4);
@@ -769,7 +819,12 @@ bool ManualMapLoad(const std::wstring &path,
           BoundedStrlen(image, h.image_size, name_rva, sizeof(kEntryName));
       const size_t req_len = BoundedStrlen(image, h.image_size, name_rva,
                                            sizeof(kRequiresName));
-      if (entry_len == SIZE_MAX && req_len == SIZE_MAX)
+      const size_t modes_len = BoundedStrlen(image, h.image_size, name_rva,
+                                             sizeof(kModesName));
+      const size_t pname_len = BoundedStrlen(image, h.image_size, name_rva,
+                                             sizeof(kPluginName));
+      if (entry_len == SIZE_MAX && req_len == SIZE_MAX &&
+          modes_len == SIZE_MAX && pname_len == SIZE_MAX)
         continue;
       const bool is_entry =
           entry_len != SIZE_MAX &&
@@ -778,7 +833,13 @@ bool ManualMapLoad(const std::wstring &path,
           !is_entry && req_len != SIZE_MAX &&
           std::memcmp(image + name_rva, kRequiresName,
                       sizeof(kRequiresName)) == 0;
-      if (!is_entry && !is_requires)
+      const bool is_modes =
+          !is_entry && !is_requires && modes_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, kModesName, sizeof(kModesName)) == 0;
+      const bool is_pname =
+          !is_entry && !is_requires && !is_modes && pname_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, kPluginName, sizeof(kPluginName)) == 0;
+      if (!is_entry && !is_requires && !is_modes && !is_pname)
         continue;
       WORD ordinal = 0;
       std::memcpy(&ordinal, image + exp.AddressOfNameOrdinals + i * 2, 2);
@@ -805,17 +866,49 @@ bool ManualMapLoad(const std::wstring &path,
           continue;
         return fail(L"manualmap: export target out of image");
       }
-      if (is_entry)
+      if (is_entry) {
         found = reinterpret_cast<EntryFn>(image + func_rva);
-      else
+      } else if (is_requires) {
         abi_requires = reinterpret_cast<const char *>(image + func_rva);
-      if (found && abi_requires)
+      } else if (is_modes) {
+        // uint32 LE data export: out-of-image tail reads as absent, not
+        // as a truncated mask (a half-present mask must not gate modes).
+        if (InImage(h.image_size, func_rva, sizeof(uint32_t))) {
+          std::memcpy(&modes_val, image + func_rva, sizeof(modes_val));
+          modes_done = true;
+        }
+      } else {
+        plugin_name = reinterpret_cast<const char *>(image + func_rva);
+        name_done = true;
+      }
+      if (found && abi_requires && modes_done && name_done)
         break;
     }
     if (!found)
       return fail(L"manualmap: DotaPluginEntry not exported");
     mod.entry = found;
     mod.abi_requires = abi_requires;
+    mod.manifest_modes = modes_done ? modes_val : ::fn::kModeAny;
+    // Name export is a bounded NUL-terminated string like the LoadLibrary
+    // path (AbiRequiresImageView bounds it to the image); garbage names
+    // fall back to empty (ps then shows the file stem).
+    if (name_done && plugin_name != nullptr) {
+      const size_t n = BoundedStrlen(
+          reinterpret_cast<const uint8_t *>(plugin_name), h.image_size,
+          static_cast<uint64_t>(plugin_name - reinterpret_cast<const char *>(image)),
+          256);
+      bool ok = n != SIZE_MAX && n != 0;
+      for (size_t k = 0; ok && k < n; ++k) {
+        const char c = plugin_name[k];
+        const bool word = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '_' || c == '.' ||
+                          c == '-' || c == '+';
+        if (!word)
+          ok = false;
+      }
+      if (ok)
+        mod.manifest_name.assign(plugin_name, n);
+    }
   }
 
   // --- Optional header wipe (DOS + NT headers; entry already resolved) -----
@@ -933,6 +1026,10 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     return false;
   dota::PluginCallbacks cb{};
   ManualMapEnsureTls(mod);
+  // SAM-178 fix: attribute this load's service registrations to a real
+  // per-load owner (see ManualServiceOwnerScope); without Commit the
+  // destructor rolls back a failed load like the LoadLibrary path does.
+  ManualServiceOwnerScope manual_services(NextManualServiceOwner(path));
   if (!CallEntrySEH(mod.entry, host_impl::GetHostApiTable(), &cb)) {
     ManualMapUnload(mod);
     return false;
@@ -942,6 +1039,17 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     // null instance and never run mismatched ABI callbacks.
     ManualMapUnload(mod);
     return false;
+  }
+  {
+    // SAM-178 (plan_v3 K-15): режимы manual-map модуля (опциональный экспорт
+    // DotaPluginModes, как в LoadLibrary-пути). Проверяются ДО OnLoad: код
+    // плагина с битым манифестом не выполняется.
+    const char *bad = dota::coff::ValidateManifestModes(mod.manifest_modes);
+    if (bad != nullptr) {
+      host::SetLastErrorStr(bad);
+      ManualMapUnload(mod);
+      return false;
+    }
   }
   {
     // SAM-160: единый гейт DecideTableLoad; отказ виден и в LastError,
@@ -967,7 +1075,13 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
   }
   mod.callbacks = cb;
   mod.path = path;
+  mod.service_owner = manual_services.owner;
+  manual_services.Commit();
   manual_modules_.push_back(std::move(mod));
+  // A mode-mismatched manual module is filtered from birth (Publish gate):
+  // the fast-path hint must see it without waiting for a mode switch.
+  any_suspended_hint_.store(ComputeAnySuspendedLocked(),
+                            std::memory_order_relaxed);
   return true;
 }
 
@@ -976,6 +1090,13 @@ void ModuleManager::UnloadManualLocked() {
     if (m.callbacks.OnUnload) {
       ManualMapEnsureTls(m);
       CallOnUnloadSEH(m.callbacks.OnUnload, m.callbacks.instance);
+    }
+    // SAM-178 fix: the load's services die with it (same as the LoadLibrary
+    // path in UnloadAll); otherwise an owner-0 entry outlives the image and
+    // blocks every later registration of the same id (Suite 159f).
+    if (m.service_owner != 0) {
+      KernelObjects().RevokeOwner(m.service_owner);
+      Service_UnregisterByOwner(m.service_owner);
     }
     ManualMapUnload(m);
   }

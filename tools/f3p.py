@@ -963,19 +963,20 @@ def roundtrip(obj_path: str, host_dll: str | None) -> int:
                 lib.FentanylUnloadAll.restype = None
                 lib.FentanylShutdownHost.argtypes = []
                 lib.FentanylShutdownHost.restype = None
-                # Lifecycle set: groups + the rights the probe needs; Services
-                # is optional for the probe but granted here (denial is covered
-                # by the host suite). Mirrors dota/coff_caps.hpp kCapAll + bits.
-                groups = 0x7F
-                want = (
-                    groups
-                    | _CAP_BITS["kCapOrders"]
-                    | _CAP_BITS["kCapIntercept"]
-                    | _CAP_BITS["kCapDraw"]
-                    | _CAP_BITS["kCapServices"]
-                )
-                ok = lib.FentanylLoadPluginEx(str(dst / "plugin.obj"), want, 0)
-                check(bool(ok), "round-trip host LoadPluginEx(unpacked)")
+                # SAM-178 (plan_v3 K-01): production single load goes through
+                # the ordered pipeline (manifests, topo order, per-module
+                # grant from the probe's own required caps), never through a
+                # direct LoadPluginEx with hand-made caps. The probe declares
+                # kCapServices required, so ordered grants it; denial paths
+                # are covered by the host suite.
+                lib.FentanylLoadPluginsOrdered.argtypes = [
+                    ctypes.POINTER(ctypes.c_wchar_p),
+                    ctypes.c_size_t,
+                ]
+                lib.FentanylLoadPluginsOrdered.restype = ctypes.c_bool
+                arr = (ctypes.c_wchar_p * 1)(str(dst / "plugin.obj"))
+                ok = lib.FentanylLoadPluginsOrdered(arr, 1)
+                check(bool(ok), "round-trip host LoadPluginsOrdered(unpacked)")
                 if ok:
                     lib.FentanylTick(1, 0.033)
                     lib.FentanylDraw()
