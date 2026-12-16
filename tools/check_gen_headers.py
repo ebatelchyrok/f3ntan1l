@@ -214,7 +214,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # re-measured via this tool's output on the merged tree (80 files: fault.hpp
 # in via fn.hpp, enum_info.hpp and manifest.hpp stay outside this closure);
 # re-pinned to fact.
-CLOSURE_BYTES_PIN = 10666911
+# SAM-184 CI fix 4: 10666911 -> 10668381 (+1470 at 80 files): review fix 1
+# deltas in closure members (+886 crt manual file:line fallback, +407 fault
+# Because msg adoption, +46 result_core, +131 result_ops; algo/par stay
+# outside the lion closure); re-pinned to fact.
+CLOSURE_BYTES_PIN = 10668381
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

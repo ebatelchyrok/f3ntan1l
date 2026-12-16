@@ -1033,13 +1033,18 @@ vscript-coverage-check:
 # measured fact on the merged tree; both pins predated the drift) = 942576
 # measured on the merged tree (exact; T0 lean 84404 exact, T1 247270 exact -
 # dev touches no lean/T1 file); re-pinned to fact.
+# SAM-184 CI fix 4: T0 84404 -> 85336 (crt manual file:line fallback + fault
+# Because msg adoption, review fix 1), all 942576 -> 944006 (+886 crt, +407
+# fault, +46 result_core, +131 result_ops, -40 algo), T1 247270 -> 247230
+# (-40 algo GroupBy/Filter simplification); closure pin likewise to fact.
+# Re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 84404
-    $t1max = 247270
-    $allmax = 942576
+    $t0max = 85336
+    $t1max = 247230
+    $allmax = 944006
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
