@@ -42,6 +42,15 @@ public:
   StopSource() noexcept = default;
   StopSource(const StopSource &) = delete;
   StopSource &operator=(const StopSource &) = delete;
+  // Move copies the flag value (SAM-192: reflect arity probing needs
+  // move-constructible owners; the source is never moved while shared).
+  StopSource(StopSource &&o) noexcept
+      : flag_(o.flag_.load(std::memory_order_relaxed)) {}
+  StopSource &operator=(StopSource &&o) noexcept {
+    flag_.store(o.flag_.load(std::memory_order_relaxed),
+                std::memory_order_relaxed);
+    return *this;
+  }
 
   void request_stop() noexcept {
     flag_.store(true, std::memory_order_release);

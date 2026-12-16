@@ -153,6 +153,21 @@ struct CancelSource {
   fn::StopSource stop_{};
   std::atomic<uint8_t> reason_{static_cast<uint8_t>(CancelReason::User)};
 
+  CancelSource() noexcept = default;
+  CancelSource(const CancelSource &) = delete;
+  CancelSource &operator=(const CancelSource &) = delete;
+  // Move копирует значения (SAM-192: reflect-подсчёт полей требует
+  // move-конструируемости владеющих полей; источник не двигают под рукой).
+  CancelSource(CancelSource &&o) noexcept
+      : stop_(std::move(o.stop_)),
+        reason_(o.reason_.load(std::memory_order_relaxed)) {}
+  CancelSource &operator=(CancelSource &&o) noexcept {
+    stop_ = std::move(o.stop_);
+    reason_.store(o.reason_.load(std::memory_order_relaxed),
+                  std::memory_order_relaxed);
+    return *this;
+  }
+
   // What: запросить отмену с причиной (первая причина побеждает).
   // Low-level: relaxed-store причины + release-store флага, без вербов.
   // Cost: O(1), без аллокаций и локов.

@@ -13,8 +13,11 @@ namespace reflect {
 namespace detail {
 
 struct ProbeArg {
+    // Rvalue conversion so aggregate-arity probing also accepts move-only
+    // members (e.g. SAM-192 Script/UnitScripts via movable CancelSource);
+    // copyable members still convert through the same function.
     template <class T>
-    constexpr operator T&() const noexcept;
+    constexpr operator T&&() const noexcept;
 };
 
 template <class T, std::size_t... I>
