@@ -528,6 +528,9 @@ struct TestPaths {
   std::filesystem::path sam68_stacker_obj;
   std::filesystem::path sam68_ward_dll;
   std::filesystem::path sam68_ward_obj;
+  // SAM-178: ordered-load fixtures (provider + consumer, K-01/K-11).
+  std::filesystem::path sam178_provider_obj;
+  std::filesystem::path sam178_consumer_obj;
 };
 
 std::filesystem::path FindArtifactFallback(const std::filesystem::path &exe_dir,
@@ -588,6 +591,10 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
       out.sam68_ward_dll = argv[++i];
     else if (arg == "--sam68-ward-obj")
       out.sam68_ward_obj = argv[++i];
+    else if (arg == "--sam178-provider-obj")
+      out.sam178_provider_obj = argv[++i];
+    else if (arg == "--sam178-consumer-obj")
+      out.sam178_consumer_obj = argv[++i];
   }
 
   wchar_t exe_buf[MAX_PATH]{};
@@ -619,7 +626,15 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
     out.sam68_ward_dll = FindArtifactFallback(exe_dir, "sam68_ward_tri_dll.dll");
   if (out.sam68_ward_obj.empty())
     out.sam68_ward_obj = FindArtifactFallback(exe_dir, "sam68_ward_tri.cpp.obj");
+  if (out.sam178_provider_obj.empty())
+    out.sam178_provider_obj =
+        FindArtifactFallback(exe_dir, "sam178_provider.cpp.obj");
+  if (out.sam178_consumer_obj.empty())
+    out.sam178_consumer_obj =
+        FindArtifactFallback(exe_dir, "sam178_consumer.cpp.obj");
 
+  // SAM-178/sam68 fixtures stay optional: the verify-script run passes only
+  // host/test/farmer, the full `just test` run passes everything.
   return !out.host_dll.empty() && !out.test_dll.empty() &&
          !out.test_obj.empty() && !out.farmer_obj.empty();
 }
@@ -24705,6 +24720,23 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
     CHECK(ts.find("evade") != std::string::npos);
     CHECK(ts.find("Faulted") == std::string::npos);
     CHECK(ts.size() >= 2 && ts.substr(ts.size() - 2) == "]}");
+    // Dropped row 0 + kept row 1: the buffer holds no leading comma, but
+    // the returned length still equals the nullptr-measured full length
+    // (the full output HAS that separator - snprintf semantics).
+    {
+      const host::PsRow r2[2] = {
+          {"very_long_plugin_name_00", "Running", true, false, 0, 0, 0, 0, 0},
+          {"s", "Running", true, false, 0, 0, 0, 0, 0}};
+      const size_t full2 = host::WritePluginPsJson(r2, 2, nullptr, 0);
+      const size_t one = host::WritePluginPsJson(r2 + 1, 1, nullptr, 0);
+      CHECK(full2 > one); // row 0 is strictly longer, so it must drop
+      std::vector<char> b(one + 1, 0); // exact fit for head + row 1 + tail
+      CHECK(host::WritePluginPsJson(r2, 2, b.data(), b.size()) == full2);
+      const std::string bs(b.data());
+      CHECK(bs.find("\"s\"") != std::string::npos);
+      CHECK(bs.find("very_long") == std::string::npos);
+      CHECK(bs.size() >= 2 && bs.substr(bs.size() - 2) == "]}");
+    }
     // Fail closed on null rows.
     char z[8];
     std::memset(z, 'x', sizeof(z));
@@ -24807,6 +24839,31 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
       return static_cast<const ProbeMirror178 *>(
           api->Service_Query(dota::Hash64Str("TestOmniPlugin/ProbeService")));
     };
+    // Layout 1:1 с фикстурами tests/sam178_provider.cpp и
+    // tests/sam178_consumer.cpp - меняются только синхронно.
+    struct Sam178ProviderMirror {
+      uint32_t magic = 0;
+    };
+    struct Sam178ConsumerMirror {
+      uint32_t magic = 0;
+      uint32_t provider_seen_in_onload = 0;
+    };
+    struct Sam178ProviderWant {
+      static constexpr dota::Hash64 kServiceId =
+          dota::Hash64Str("Sam178/ProviderService");
+      static constexpr dota::SemVer kMinVersion{1, 0, 0};
+    };
+    const auto query_provider = [&]() {
+      return static_cast<const Sam178ProviderMirror *>(
+          api->Service_QueryVersioned(
+              dota::Hash64Str("Sam178/ProviderService"),
+              dota::SemVer{1, 0, 0}, nullptr));
+    };
+    const auto query_consumer = [&]() {
+      return static_cast<const Sam178ConsumerMirror *>(
+          api->Service_QueryVersioned(dota::Hash64Str("Sam178/ConsumerProbe"),
+                                      dota::SemVer{1, 0, 0}, nullptr));
+    };
     std::error_code ec;
     const auto tmpdir =
         std::filesystem::temp_directory_path(ec) / "sam178_order";
@@ -24840,38 +24897,70 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
       CHECK(p != nullptr && p->peer_seen_in_onload == 1);
     }
     host.UnloadAll();
-    // Обе копии одним батчем в обратно-алфавитном порядке: грузятся обе.
-    {
-      const std::wstring a = aaa.wstring(), z = zzz.wstring();
-      const wchar_t *arr[2] = {z.c_str(), a.c_str()};
-      CHECK(host.LoadPluginsOrdered(arr, 2));
-      char ps[8192]{};
-      CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
-      CHECK(row_count(ps) == 2);
-      CHECK(std::strstr(ps, "TestOmniPlugin") != nullptr);
-      const auto *p = query_probe();
-      CHECK(p != nullptr && p->peer_seen_in_onload == 1);
-    }
-    host.UnloadAll();
-    // Два разных плагина, оба порядка входа: грузятся оба, потребитель
-    // видит провайдера независимо от порядка.
-    {
-      const std::wstring t = paths.test_obj.wstring();
-      const std::wstring f = paths.farmer_obj.wstring();
-      const wchar_t *fwd[2] = {t.c_str(), f.c_str()};
-      CHECK(host.LoadPluginsOrdered(fwd, 2));
-      char ps[8192]{};
-      CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
-      CHECK(row_count(ps) == 2);
-      CHECK(std::strstr(ps, "TestOmniPlugin") != nullptr);
-      const auto *p = query_probe();
-      CHECK(p != nullptr && p->peer_seen_in_onload == 1);
+    // Настоящий топопорядок: sam178_consumer объявляет DotaPluginDeps на
+    // sam178_provider и открывает его versioned-сервис в OnLoad. Потребитель
+    // идёт первым на входе - без сортировки его OnLoad увидел бы пустоту.
+    // Фикстуры опциональны (как sam68): verify-прогон идёт без них, полный -
+    // через just test со всеми путями.
+    if (paths.sam178_provider_obj.empty() ||
+        paths.sam178_consumer_obj.empty()) {
+      std::printf("[Suite SAM-178] no order fixtures, topo tests skipped\n");
+    } else {
+      const std::wstring prov = paths.sam178_provider_obj.wstring();
+      const std::wstring cons = paths.sam178_consumer_obj.wstring();
+      {
+        const wchar_t *arr[2] = {cons.c_str(), prov.c_str()};
+        CHECK(host.LoadPluginsOrdered(arr, 2));
+        char ps[8192]{};
+        CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+        CHECK(row_count(ps) == 2);
+        CHECK(std::strstr(ps, "sam178_provider") != nullptr);
+        CHECK(std::strstr(ps, "sam178_consumer") != nullptr);
+        const auto *c = query_consumer();
+        CHECK(c != nullptr && c->magic == 0x178C);
+        CHECK(c->provider_seen_in_onload == 1);
+        const auto *p = query_provider();
+        CHECK(p != nullptr && p->magic == 0x1789);
+      }
       host.UnloadAll();
-      const wchar_t *rev[2] = {f.c_str(), t.c_str()};
-      CHECK(host.LoadPluginsOrdered(rev, 2));
-      CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
-      CHECK(row_count(ps) == 2);
-      CHECK(std::strstr(ps, "TestOmniPlugin") != nullptr);
+      // Тот же батч в прямом порядке: результат тот же (порядок загрузки не
+      // зависит от порядка входа).
+      {
+        const wchar_t *arr[2] = {prov.c_str(), cons.c_str()};
+        CHECK(host.LoadPluginsOrdered(arr, 2));
+        const auto *c = query_consumer();
+        CHECK(c != nullptr && c->provider_seen_in_onload == 1);
+      }
+      host.UnloadAll();
+      // Переименованные копии ОБЕИХ половин (поставщик тоже), потребитель
+      // снова первый на входе: сортировка идёт по именам манифестов, не файлов.
+      {
+        const auto aaa_p = tmpdir / "sam178_aaa_provider.obj";
+        const auto zzz_c = tmpdir / "sam178_zzz_consumer.obj";
+        CHECK(std::filesystem::copy_file(
+            paths.sam178_provider_obj, aaa_p,
+            std::filesystem::copy_options::overwrite_existing, ec));
+        CHECK(std::filesystem::copy_file(
+            paths.sam178_consumer_obj, zzz_c,
+            std::filesystem::copy_options::overwrite_existing, ec));
+        const std::wstring a = aaa_p.wstring(), z = zzz_c.wstring();
+        const wchar_t *arr[2] = {z.c_str(), a.c_str()};
+        CHECK(host.LoadPluginsOrdered(arr, 2));
+        const auto *c = query_consumer();
+        CHECK(c != nullptr && c->provider_seen_in_onload == 1);
+        host.UnloadAll();
+      }
+      // Поставщик выгружен -> versioned handle пуст (без висячего указателя):
+      // грузим одного поставщика, держим захват, выгружаем, опрашиваем снова.
+      {
+        const wchar_t *arr[1] = {prov.c_str()};
+        CHECK(host.LoadPluginsOrdered(arr, 1));
+        CHECK(query_provider() != nullptr);
+        CHECK(dota::svc::Want<Sam178ProviderWant>::Has());
+        host.UnloadAll();
+        CHECK(query_provider() == nullptr);
+        CHECK(!dota::svc::Want<Sam178ProviderWant>::Has());
+      }
     }
     host.UnloadAll();
     std::filesystem::remove_all(tmpdir, ec);

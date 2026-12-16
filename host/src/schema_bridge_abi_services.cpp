@@ -1563,6 +1563,10 @@ dota::Enum::Flow Hook_Publish(dota::TopicId topic, const void *payload,
 bool Service_Register(dota::Hash64 service_id, const void *api_table) {
   // SAM-159: plugin services are owned by the calling module (K-06) and die
   // with it; host-internal calls keep owner 0 and survive unload.
+  // SAM-178 (plan_v3 K-11): a live service_id owned by another module is
+  // never overwritten - same-owner re-expose (reload, idempotent) succeeds,
+  // cross-owner returns false so a plugin cannot hijack another module's
+  // (or the host's) service.
   uint64_t owner = 0;
   host::CoffEnvironment *owner_env = nullptr;
   if (auto *env = host::ResolveCallerCoffEnv()) {
@@ -1571,6 +1575,13 @@ bool Service_Register(dota::Hash64 service_id, const void *api_table) {
   }
   {
     std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
+    auto it = host::g_Services.find(service_id);
+    if (it != host::g_Services.end() && it->second.owner_module_id != owner) {
+      OutputDebugStringA(
+          "[Fentanyl] Service_Register: id owned by another module, "
+          "refused.\n");
+      return false;
+    }
     host::g_Services[service_id] = {api_table, owner};
   }
   if (owner != 0) {

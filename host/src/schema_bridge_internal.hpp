@@ -456,9 +456,14 @@ struct OmniRuntimeState {
 };
 
 // moved verbatim: schema_bridge.cpp:775-787
+// SAM-178 (plan_v3 K-11): versioned services carry their provider owner like
+// g_Services entries (owner 0 = host defaults that survive unload), so
+// Service_UnregisterByOwner can erase both tables on unload and no
+// Service_QueryVersioned keeps pointing into a freed COFF image.
 struct VersionedServiceEntry {
   dota::SemVer ver{};
   const void *table = nullptr;
+  uint64_t owner_module_id = 0;
 };
 
 struct ChannelClaim {
@@ -1500,6 +1505,9 @@ struct ServiceEntry {
 extern std::unordered_map<dota::Hash64, ServiceEntry> g_Services;
 // SAM-159: removes every service owned by module_id (unload path, K-06).
 // Owner 0 (host defaults) is never removed. Implemented in kernel_process.cpp.
+// SAM-178: erases g_Services AND IndustrialState::versioned_services (kept in
+// lockstep: every versioned register writes both tables), one OnServiceLost
+// per lost id so consumers observe the loss and their next Query returns null.
 void Service_UnregisterByOwner(uint64_t owner_module_id);
 extern std::mutex g_MenuMtx;
 extern uint64_t g_NextMenuId;

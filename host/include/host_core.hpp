@@ -578,6 +578,14 @@ class ModuleManager {
   std::unordered_map<uint64_t, uint64_t> quarantine_retry_ms_;
   // SAM-178 (K-15): текущий режим хоста (один бит fn::kMode*).
   std::atomic<uint32_t> host_mode_{::fn::kModeMatch};
+  // SAM-178 (plan_v3 K-15): Publish fast-path hint - false means no module
+  // is suspended, so AnySuspended skips the lock+scan. Written under mtx_
+  // at every Suspended entry (SetHostMode, MarkTicked) and reconciled by
+  // the slow scan itself; stale-true only costs one extra scan, stale-false
+  // is impossible (no Suspended entry skips the update).
+  std::atomic<bool> any_suspended_hint_{false};
+  // The AnySuspended scan body; caller must hold mtx_.
+  bool ComputeAnySuspendedLocked() noexcept;
 
 public:
   // SAM-159: first tick after load moves Ready modules to Running.

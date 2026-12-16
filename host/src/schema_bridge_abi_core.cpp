@@ -527,11 +527,34 @@ void Planner_ReleaseScope(uint64_t scope_id) {
 
 bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
                                const void *api_table) {
+  // SAM-178 (plan_v3 K-11): the versioned entry carries the same caller
+  // owner as the unversioned one below, so unload erases both tables and no
+  // Query keeps pointing into the freed image. A live id owned by another
+  // module is never overwritten: same-owner re-expose (reload) is allowed,
+  // cross-owner is a refusal (false), like Service_Register. The unversioned
+  // table is written first: if Service_Register refuses, the versioned table
+  // stays untouched, so the two never disagree on ownership.
+  uint64_t owner = 0;
+  if (host::CoffEnvironment *env = host::ResolveCallerCoffEnv())
+    owner = env->module_id;
   {
     std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-    host::g_Ind.versioned_services[service_id] = {ver, api_table};
+    auto it = host::g_Ind.versioned_services.find(service_id);
+    if (it != host::g_Ind.versioned_services.end() &&
+        it->second.owner_module_id != owner) {
+      OutputDebugStringA(
+          "[Fentanyl] Service_RegisterVersioned: id owned by another module, "
+          "refused.\n");
+      return false;
+    }
   }
-  return Service_Register(service_id, api_table);
+  if (!Service_Register(service_id, api_table))
+    return false;
+  {
+    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+    host::g_Ind.versioned_services[service_id] = {ver, api_table, owner};
+  }
+  return true;
 }
 
 const void *Service_QueryVersioned(dota::Hash64 service_id,

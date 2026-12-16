@@ -880,8 +880,12 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
         snapshot.push_back(s);
     }
   }
-  // SAM-178: fast-path for the hot tick path — one lock+scan per Publish,
-  // not per subscriber; when nothing is suspended no IsSuspended call runs.
+  // SAM-178: fast-path for the hot tick path — no subscribers means no
+  // delivery and no scan at all; otherwise one lock+scan per Publish, not
+  // per subscriber, and an atomic "none suspended" hint skips the scan when
+  // nothing is suspended (no IsSuspended call runs).
+  if (snapshot.empty())
+    return dota::Enum::Flow::Continue;
   const bool any_suspended = GetModuleManager().AnySuspended();
   for (const auto &s : snapshot) {
     if (!GetModuleManager().IsLiveCodeAddress(

@@ -12,6 +12,7 @@
 #include "schema_bridge_internal.hpp"
 #include "unsafe_ops.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -73,15 +74,32 @@ BootLog &HostBootLog() noexcept {
 // SAM-178 (plan_v3 K-11): every erased provider is one Service journal event
 // plus one OnServiceLost broadcast, so consumers observe the loss and their
 // next Query returns nullptr. Host-owned (0) entries are silent by design.
+// Erases g_Services AND IndustrialState::versioned_services in lockstep
+// (every versioned register writes both tables); ids present in both publish
+// OnServiceLost once. The two locks are taken sequentially, never nested -
+// like Service_RegisterVersioned - so no inversion is possible.
 void Service_UnregisterByOwner(uint64_t owner_module_id) {
   if (owner_module_id == 0)
     return;
   std::vector<dota::Hash64> lost;
   {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    for (auto it = g_Ind.versioned_services.begin();
+         it != g_Ind.versioned_services.end();) {
+      if (it->second.owner_module_id == owner_module_id) {
+        lost.push_back(it->first);
+        it = g_Ind.versioned_services.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+  {
     std::lock_guard<std::mutex> lock(g_ServiceMtx);
     for (auto it = g_Services.begin(); it != g_Services.end();) {
       if (it->second.owner_module_id == owner_module_id) {
-        lost.push_back(it->first);
+        if (std::find(lost.begin(), lost.end(), it->first) == lost.end())
+          lost.push_back(it->first);
         it = g_Services.erase(it);
       } else {
         ++it;

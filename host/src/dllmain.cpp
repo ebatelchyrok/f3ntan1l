@@ -707,48 +707,21 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
     // SAM-178 (plan_v3 K-01): host-side boot steps land in BootLog/journal
     // here; ReadManifests/SortDeps/LoadPackages follow in LoadPluginsOrdered,
-    // EnterMode in SetHostMode. CheckGame verifies the linked X-table
-    // version/pin against the compiled dump constants; CheckPatterns
-    // self-tests the COFF safe-external allowlist (safe resolves,
-    // banned/unknown do not) — both timed and journaled per the BootLog
-    // contract (kernel_process.hpp: every step writes one Boot record).
-    {
-      LARGE_INTEGER f{}, t0{}, t1{};
-      QueryPerformanceFrequency(&f);
-      QueryPerformanceCounter(&t0);
-      const auto *table = host_impl::GetHostApiTable();
-      const bool ok = table &&
-                      table->version == dota::detail::kCurrentApiVersion &&
-                      table->pin == dota::detail::kApiPin;
-      QueryPerformanceCounter(&t1);
-      const uint64_t us = host::QpcDeltaUs(t0, t1, f);
-      host::HostBootLog().Record(host::BootStep::CheckGame, us,
-                                 ok ? host::BootStatus::Ran
-                                    : host::BootStatus::Failed);
-      host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
-                                 static_cast<uint32_t>(host::BootStep::CheckGame),
-                                 us);
-    }
-    {
-      LARGE_INTEGER f{}, t0{}, t1{};
-      QueryPerformanceFrequency(&f);
-      QueryPerformanceCounter(&t0);
-      const bool ok =
-          host::CoffLoader::CheckExternal("memcpy", nullptr) &&
-          !host::CoffLoader::CheckExternal("__CxxFrameHandler4", nullptr) &&
-          !host::CoffLoader::CheckExternal("NoSuchProc_NOPE", nullptr);
-      QueryPerformanceCounter(&t1);
-      const uint64_t us = host::QpcDeltaUs(t0, t1, f);
-      host::HostBootLog().Record(host::BootStep::CheckPatterns, us,
-                                 ok ? host::BootStatus::Ran
-                                    : host::BootStatus::Failed);
-      host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
-                                 static_cast<uint32_t>(
-                                     host::BootStep::CheckPatterns),
-                                 us);
-    }
-    // BuildBridges is the bridge Initialize; BuildXTable is the constexpr
-    // kHostTable (linked, no runtime build — honest zero).
+    // EnterMode in SetHostMode. CheckGame/CheckPatterns stay Skipped in this
+    // path: the K-01 game-build/schema-fingerprint check needs the live game
+    // version (no source for it at attach/headless time), and the fast
+    // pattern re-check runs on game update, which has no signal here either.
+    // Dump freshness is enforced at codegen time instead
+    // (tools/check_schema_manifest.py fails CI on a stale dump), and stale
+    // patterns/fields fail loudly per verb at runtime with E-codes. The
+    // linked X-table self-consistency check below is a build/link gate, so
+    // it is honestly attributed to BuildXTable, not to K-01.
+    host::HostBootLog().Record(host::BootStep::CheckGame, 0,
+                               host::BootStatus::Skipped);
+    host::HostBootLog().Record(host::BootStep::CheckPatterns, 0,
+                               host::BootStatus::Skipped);
+    // BuildBridges is the bridge Initialize; BuildXTable validates the
+    // linked table (version/pin vs compiled headers) in ~zero time.
     LARGE_INTEGER bfreq{}, bt0{}, bt1{};
     QueryPerformanceFrequency(&bfreq);
     QueryPerformanceCounter(&bt0);
@@ -760,11 +733,25 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
                                static_cast<uint32_t>(host::BootStep::BuildBridges),
                                bridges_us);
-    host::HostBootLog().Record(host::BootStep::BuildXTable, 0,
-                               host::BootStatus::Ran);
-    host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
-                               static_cast<uint32_t>(host::BootStep::BuildXTable),
-                               0);
+    // The linked X-table self-consistency gate (a build/link mismatch
+    // fails here, not later at first verb call).
+    {
+      LARGE_INTEGER xt0{}, xt1{};
+      QueryPerformanceCounter(&xt0);
+      const auto *table = host_impl::GetHostApiTable();
+      const bool xt_ok =
+          table && table->version == dota::detail::kCurrentApiVersion &&
+          table->pin == dota::detail::kApiPin;
+      QueryPerformanceCounter(&xt1);
+      const uint64_t xt_us = host::QpcDeltaUs(xt0, xt1, bfreq);
+      host::HostBootLog().Record(host::BootStep::BuildXTable, xt_us,
+                                 xt_ok ? host::BootStatus::Ran
+                                       : host::BootStatus::Failed);
+      host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
+                                 static_cast<uint32_t>(
+                                     host::BootStep::BuildXTable),
+                                 xt_us);
+    }
     // Builtins are compiled-in and non-fatal: report a declined module to the
     // debugger and keep the host running. Failed builtins stay inactive and
     // receive no later lifecycle calls.

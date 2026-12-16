@@ -455,7 +455,9 @@ test:
         '//plugins:sam68_stacker_dll',
         '//plugins:sam68_stacker_obj',
         '//plugins:sam68_ward_tri_dll',
-        '//plugins:sam68_ward_tri_obj'
+        '//plugins:sam68_ward_tri_obj',
+        '//tests:sam178_provider_obj',
+        '//tests:sam178_consumer_obj'
     )
     $lines = & $buck build @targets --show-output
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -482,13 +484,15 @@ test:
         --sam68-stacker-dll (Output '//plugins:sam68_stacker_dll') `
         --sam68-stacker-obj (Output '//plugins:sam68_stacker_obj') `
         --sam68-ward-dll    (Output '//plugins:sam68_ward_tri_dll') `
-        --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj')
+        --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj') `
+        --sam178-provider-obj (Output '//tests:sam178_provider_obj') `
+        --sam178-consumer-obj (Output '//tests:sam178_consumer_obj')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     & (Output '//tests:test_timer_wheel')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    # SAM-175: package round-trip: pack(test_obj) -> verify -> unpack -> LoadPluginEx -> tick/draw -> unload.
+    # SAM-175: package round-trip: pack(test_obj) -> verify -> unpack -> LoadPluginsOrdered -> tick/draw -> unload.
     python tools/f3p.py --roundtrip --obj (Output '//tests:test_omni_plugin_obj') --host-dll (Output '//host:fentanyl_host')
     exit $LASTEXITCODE
 

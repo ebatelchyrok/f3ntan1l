@@ -2200,6 +2200,10 @@ namespace {
 struct PreReadManifest {
   std::string name;
   std::string deps;
+  // SAM-178 (plan_v3 K-08): required caps for the per-module grant below.
+  // caps_found mirrors LoadInto's legacy rule (no export = legacy plugin).
+  uint64_t caps_required = 0;
+  bool caps_found = false;
 };
 
 std::string NarrowStem(const std::wstring &path) {
@@ -2241,7 +2245,8 @@ bool PreReadObjManifest(const uint8_t *data, size_t size,
     std::string sname = ReadSymbolName(s, obj.str_tab, obj.str_tab_sz);
     const bool want_name = sname == dota::coff::kManifestNameSymbol;
     const bool want_deps = sname == dota::coff::kManifestDepsSymbol;
-    if (!want_name && !want_deps) {
+    const bool want_caps = sname == dota::coff::kManifestSymbol;
+    if (!want_name && !want_deps && !want_caps) {
       if (adv == 0)
         break;
       i += adv;
@@ -2257,6 +2262,19 @@ bool PreReadObjManifest(const uint8_t *data, size_t size,
     const size_t max_in_file =
         (off <= size) ? size - static_cast<size_t>(off) : 0;
     const size_t limit = max_in_sec < max_in_file ? max_in_sec : max_in_file;
+    if (want_caps) {
+      // uint64 LE required-caps export (8 bytes must fit in section+file).
+      if (limit >= sizeof(uint64_t)) {
+        uint64_t v = 0;
+        std::memcpy(&v, data + static_cast<size_t>(off), sizeof(v));
+        out.caps_required = v;
+        out.caps_found = true;
+      }
+      if (adv == 0)
+        break;
+      i += adv;
+      continue;
+    }
     std::string_view v =
         BoundedFileString(data + static_cast<size_t>(off), limit,
                           want_name ? 256 : 1024);
@@ -2300,6 +2318,13 @@ bool PreReadDllManifest(const std::wstring &path, PreReadManifest &out) {
           GetProcAddress(h, dota::coff::kManifestDepsSymbol))) {
     std::string_view v = host::AbiRequiresView(pd, 1024);
     out.deps.assign(v.data(), v.size());
+  }
+  // SAM-178 (plan_v3 K-08): same required-caps pre-read as the .obj path
+  // above, for the per-module services grant in LoadPluginsOrdered.
+  if (const auto *pc = reinterpret_cast<const uint64_t *>(
+          GetProcAddress(h, dota::coff::kManifestSymbol))) {
+    out.caps_required = *pc;
+    out.caps_found = true;
   }
   FreeLibrary(h);
   return true;
@@ -2475,6 +2500,10 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     rec.manifest_modes = dll_modes;
     rec.manifest_name = std::move(dll_name);
     dll_modules_.push_back(std::move(rec));
+    // A mode-mismatched DLL is suspended from birth (Publish filter): the
+    // fast-path hint must see it without waiting for a mode switch.
+    any_suspended_hint_.store(ComputeAnySuspendedLocked(),
+                              std::memory_order_relaxed);
     return true;
   }
 
@@ -2560,6 +2589,10 @@ void ModuleManager::MarkTicked() noexcept {
       HostJournal().Record(tick, CoreEvent::StateChange, m->env.module_id,
                            static_cast<uint32_t>(want));
   }
+  // The Ready->Running hop above can suspend on mode mismatch: refresh the
+  // Publish fast-path hint while still under mtx_.
+  any_suspended_hint_.store(ComputeAnySuspendedLocked(),
+                            std::memory_order_relaxed);
 }
 
 uint32_t ModuleManager::GetHostMode() const noexcept {
@@ -2595,6 +2628,10 @@ void ModuleManager::SetHostMode(uint32_t mode) {
         HostJournal().Record(tick, CoreEvent::StateChange, m->env.module_id,
                              static_cast<uint32_t>(want));
     }
+    // Mode switch is the Suspended entry path: refresh the Publish
+    // fast-path hint (COFF states and DLL mode masks) under the same lock.
+    any_suspended_hint_.store(ComputeAnySuspendedLocked(),
+                              std::memory_order_relaxed);
     // SAM-178: BootLog has no internal lock; the mode switch record lands
     // here under mtx_ like every LoadPluginsOrdered step, never beside it.
     LARGE_INTEGER t1{};
@@ -2689,19 +2726,21 @@ bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
     OutputDebugStringA(("[Fentanyl] " + msg + "\n").c_str());
     return false;
   }
-  // Step 3 (K-01.5): load in dependency order. Direct LoadPluginEx with the
+  // Step 3 (K-01.5): load in dependency order. Per-module grant from the
   // LoadPlugin defaults (LoadPlugin itself routes here; calling it would
-  // recurse), plus kCapServices: ordered boot is the production path for
-  // K-11 inter-plugin services (a plugin opening another's service in
-  // OnLoad, and its own Expose). K-08 default «Нет» stays in kCapDefault;
-  // the per-module gate still requires DotaPluginCaps to declare the bit,
-  // so undeclared modules keep null Service_* verbs.
+  // recurse): K-08 default-No holds, so kCapServices is granted only to a
+  // module whose REQUIRED DotaPluginCaps declares it (explicit issuance;
+  // Optional-only is not enough - the user may withhold it, and there is no
+  // user in this path). No manifest (legacy) means no required services,
+  // like the old single LoadPlugin. The LoadInto gate still nulls Service_*
+  // verbs for undeclared modules even when granted here.
   QueryPerformanceCounter(&t0);
-  const uint64_t ordered_caps =
-      dota::coff::kCapDefault | dota::coff::kCapServices;
   bool all_ok = true;
   for (size_t k = 0; k < count; ++k) {
-    if (!LoadPluginEx(paths[order[k]], ordered_caps,
+    uint64_t module_caps = dota::coff::kCapDefault;
+    if ((mans[order[k]].caps_required & dota::coff::kCapServices) != 0)
+      module_caps |= dota::coff::kCapServices;
+    if (!LoadPluginEx(paths[order[k]], module_caps,
                       static_cast<size_t>(
                           dota::coff::kDefaultModuleQuotaBytes)))
       all_ok = false;
@@ -2763,9 +2802,8 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
   return WritePluginPsJson(rows.data(), rows.size(), out, cap);
 }
 
-bool ModuleManager::AnySuspended() noexcept {
+bool ModuleManager::ComputeAnySuspendedLocked() noexcept {
   const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
-  std::lock_guard<std::recursive_mutex> lock(mtx_);
   for (const auto &m : coff_modules_) {
     if (m->loaded && !m->faulted && m->state == PluginState::Suspended)
       return true;
@@ -2775,6 +2813,17 @@ bool ModuleManager::AnySuspended() noexcept {
       return true;
   }
   return false;
+}
+
+bool ModuleManager::AnySuspended() noexcept {
+  // Fast path for the hot tick path: no suspended module is the common
+  // case, proven by the hint without taking mtx_.
+  if (!any_suspended_hint_.load(std::memory_order_relaxed))
+    return false;
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  const bool any = ComputeAnySuspendedLocked();
+  any_suspended_hint_.store(any, std::memory_order_relaxed);
+  return any;
 }
 
 bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
