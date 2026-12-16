@@ -1096,7 +1096,9 @@ gen-budget:
     # +2734 B: consteval self-check of the convar/concommand registries (#122).
     # SAM-177 (B1-8/D-20): +1380331 B new dota/generated/enum_strings.gen.hpp
     # (enum ToString/FromString tables) -> 24727428 re-pinned to fact.
-    $genMax = 24727428
+    # SAM-177 fix 5: +608 B template literal operator + static_assert MSVC C2131
+    # fix (generator-faithful, tools/gen_enum_strings.py) -> 24728036 re-pinned to fact.
+    $genMax = 24728036
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
