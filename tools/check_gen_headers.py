@@ -277,7 +277,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # tree (82 files: SAM-181's 81 + fault.hpp in via fn.hpp; enum_info.hpp and
 # manifest.hpp stay outside this closure; omni ratio steady at 2.19x);
 # re-pinned to fact.
-CLOSURE_BYTES_PIN = 11735294
+# SAM-179 review round 2: 11735294 -> 11736193 (+899 at 82 files): +3
+# хоткей-верба Appendix [Group:Runtime] (Menu_GetHotkeyVk/Mode/SetHotkey,
+# kind=4 хранит vk/key_mode отдельно от ival) + Runtime 30.1 -> 30.2 +
+# history comments in bridge_def.hpp / abi_autogen.hpp / api_verbs_gen.hpp
+# (all closure members, file count unchanged); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11736193
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

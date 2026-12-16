@@ -24877,8 +24877,10 @@ bool RunSuiteSam164(const HostBindings &host,
   // the Memory tail moved behind Jobs_PoolStats, so Jobs keeps its base
   // index 572) + 3 SAM-163 Jobs appendix (Current/Boost/UnboostTask) = 587.
   // Merge SAM-179 + dev SAM-163 (this merge, union): 584 + 3 Jobs (584-586)
-  // + 8 Runtime (587-594) = 595.
-  CHECK(kApiVerbCount == 595u);
+  // + 8 Runtime (Io_*/Timer_*, 587-594) = 595.
+  // SAM-179 review round 2: +3 хоткей-верба Appendix [Group:Runtime]
+  // (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
+  CHECK(kApiVerbCount == 598u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");

@@ -290,8 +290,10 @@ def self_test() -> int:
     # Jobs_PoolStats appendix SAM-158 + 11 Memory appendix SAM-174
     # (dev, индексы 573-583) + 3 Jobs appendix SAM-163 (584-586) = 587.
     # Merge SAM-179 + dev SAM-163 (this merge, union): 584 + 3 Jobs (584-586)
-    # + 8 Runtime (587-594) = 595.
-    check(len(rows) == 595, "count", f"{len(rows)}")
+    # + 8 Runtime (Io_*/Timer_*, 587-594) = 595.
+    # SAM-179 review round 2: +3 хоткей-верба Appendix [Group:Runtime]
+    # (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
+    check(len(rows) == 598, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"
