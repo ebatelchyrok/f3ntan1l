@@ -430,12 +430,11 @@ struct Quat {
                   fn::Lerp(a.z, bb.z, t), fn::Lerp(a.w, bb.w, t)}
           .Normalized();
     }
-    // Угол через atan2(|cross|, dot): то же, что acos(d), но без acos.
-    const float cx = a.y * bb.z - a.z * bb.y;
-    const float cy = a.z * bb.x - a.x * bb.z;
-    const float cz = a.x * bb.y - a.y * bb.x;
-    const float half = Atan2(Sqrt(cx * cx + cy * cy + cz * cz), d);
-    const float ang = half + half;
+    // Угол через atan2(sqrt(1-d^2), d): то же, что acos(d), но без acos.
+    // (4D-угол нельзя считать через 3D-cross xyz-частей: при a == Identity
+    // cross нулевой и интерполяция вырождалась в возврат a.)
+    const float c2 = 1.0f - d * d;
+    const float ang = Atan2(Sqrt(c2 > 0.0f ? c2 : 0.0f), d);
     const float s = Sin(ang);
     if (!(s > 0.0f))
       return a;
@@ -632,6 +631,16 @@ static_assert(Quat::Slerp(Quat::Identity(), Quat::Identity(), 0.3f) ==
 static_assert(Quat::FromAxisAngle(Vec3{0.0f, 0.0f, 1.0f}, kHalfPi)
                   .Rotate(Vec3{1.0f, 0.0f, 0.0f})
                   .Dist(Vec3{0.0f, 1.0f, 0.0f}) < 1e-5f);
+static_assert(Quat::Slerp(Quat::Identity(),
+                           Quat::FromAxisAngle(Vec3{0.0f, 0.0f, 1.0f}, kHalfPi),
+                           0.0f)
+                  .Rotate(Vec3{1.0f, 0.0f, 0.0f})
+                  .Dist(Vec3{1.0f, 0.0f, 0.0f}) < 1e-4f);
+static_assert(Quat::Slerp(Quat::Identity(),
+                           Quat::FromAxisAngle(Vec3{0.0f, 0.0f, 1.0f}, kHalfPi),
+                           1.0f)
+                  .Rotate(Vec3{1.0f, 0.0f, 0.0f})
+                  .Dist(Vec3{0.0f, 1.0f, 0.0f}) < 1e-4f);
 static_assert(ClosestPointOnSegment(
                   Segment{{0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}},
                   Point3{5.0f, 3.0f, 0.0f}) == Point3{5.0f, 0.0f, 0.0f});
