@@ -492,6 +492,24 @@ public:
     return scope_.Spawn(std::move(tapped));
   }
 
+  // What: положить обычную задачу без Result-ошибки в значении (например,
+  // WaitTicks | Then, чей value_type уже распакован из Result в int/void):
+  // надзора за ошибкой нет, просто в область; после первой ошибки — отказ.
+  // Low-level: прямой Scope::Spawn, без вербов.
+  // Cost: O(1) + кадр сендера из квоты exec.
+  // Thread: игровой.
+  template <typename Sender>
+    requires(fn::exec::detail::IsSender<std::remove_cvref_t<Sender>> &&
+             !detail_scopes::IsFaultResult<
+                 typename std::remove_cvref_t<Sender>::value_type>::value)
+  bool Spawn(Sender &&sender,
+             std::source_location =
+                 std::source_location::current()) noexcept {
+    if (has_fault_)
+      return false;
+    return scope_.Spawn(std::forward<Sender>(sender));
+  }
+
   // What: забрать первую ошибку группы (пусто — ошибок не было); забирает
   // один раз, повторный вызов пуст. Выше по стеку клеить через Because.
   // Low-level: копия Fault + сброс флага, без вербов.
