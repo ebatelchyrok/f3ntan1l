@@ -118,11 +118,15 @@ inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 
 // What: предикат ошибки загрузки E1019 для бит режимов — тот же код, что
 // хост выполняет в MapAndProtect: чужой бит в DotaPluginModes.
+// fn::kModeAny (дефолт отсутствующего экспорта, legacy без переимен) —
+// валидный wildcard, а не чужой бит.
 // Возвращает текст ошибки или nullptr, когда маска чиста.
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
 constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
+  if (modes == ::fn::kModeAny)
+    return nullptr;
   if ((modes & ~::fn::kModeKnownMask) != 0)
     return "unknown mode bit in plugin manifest (DotaPluginModes)";
   return nullptr;
