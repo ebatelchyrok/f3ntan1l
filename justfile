@@ -947,6 +947,8 @@ vscript-coverage-check:
 # (SAM-175 side: manifest.hpp 11039 + fn.hpp include line 27) = 805584
 # measured on the merged tree (exact; T0 lean 72742 -> 72769 = +27 fn.hpp
 # line, T1 193589 -> 196131 carried from dev = +2542 slot_map growth exact);
+# SAM-178: all 805584 -> 808588 (+3004: manifest.hpp 11039 -> 14043 =
+# kMode* host modes + DepEntryTarget for typed plugin links; T0/T1 unchanged);
 # re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -954,7 +956,7 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72769
     $t1max = 196131
-    $allmax = 805584
+    $allmax = 808588
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
