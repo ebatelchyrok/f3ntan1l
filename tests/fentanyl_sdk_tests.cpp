@@ -20,6 +20,7 @@
 #include <fn/fn_ref.hpp>
 #include <fn/format.hpp>
 #include <fn/frame_arena.hpp>
+#include <fn/geom.hpp>
 #include <fn/inplace_vec.hpp>
 #include <fn/utf8.hpp>
 #include <fn/hash.hpp>
@@ -30,7 +31,9 @@
 #include <fn/math.hpp>
 #include <fn/rand.hpp>
 #include <fn/slot_map.hpp>
+#include <fn/simd.hpp>
 #include <fn/small_string.hpp>
+#include <fn/stats.hpp>
 #include <fn/strbuf.hpp>
 #include <fn/reflect.hpp>
 #include <fn/sync.hpp>
@@ -294,10 +297,10 @@ void ReportFailure(const char *expr, int line) {
   std::fprintf(stderr, "[FAIL] line %d: %s\n", line, expr);
 }
 
-#define CHECK(expr)                                                            \
+#define CHECK(...)                                                             \
   do {                                                                         \
-    if (!(expr)) {                                                             \
-      ReportFailure(#expr, __LINE__);                                          \
+    if (!(__VA_ARGS__)) {                                                       \
+      ReportFailure(#__VA_ARGS__, __LINE__);                                   \
       return false;                                                            \
     }                                                                          \
   } while (0)
@@ -22442,6 +22445,461 @@ bool RunSuiteSam171() {
   return true;
 }
 
+bool RunSuiteSam185() {
+  std::printf("[Suite Sam185] fn:: geom/simd/stats (SAM-185)...\n");
+
+  // --- 1. Векторы: арифметика, мера, проекции, точки, кватернионы ---
+  {
+    constexpr fn::Vec3 kX{1.0f, 0.0f, 0.0f};
+    constexpr fn::Vec3 kY{0.0f, 1.0f, 0.0f};
+    CHECK(kX.Dot(kY) == 0.0f);
+    CHECK(kX.Cross(kY) == fn::Vec3{0.0f, 0.0f, 1.0f});
+    CHECK(fn::Vec3{3.0f, 4.0f, 0.0f}.Length() == 5.0f);
+    CHECK(fn::Vec3{0.0f, 0.0f, 0.0f}.Normalized() == fn::Vec3{});
+    CHECK(fn::Vec3{2.0f, 0.0f, 0.0f}.Project(fn::Vec3{1.0f, 1.0f, 0.0f}) ==
+          fn::Vec3{1.0f, 1.0f, 0.0f});
+    CHECK(fn::Vec3{1.0f, 0.0f, 0.0f}.Reflect(fn::Vec3{0.0f, 1.0f, 0.0f}) ==
+          fn::Vec3{1.0f, 0.0f, 0.0f});
+    CHECK(fn::Vec2{1.0f, 0.0f}.Rotate(fn::kHalfPi).Dist(fn::Vec2{0.0f, 1.0f}) <
+          1e-5f);
+    CHECK(fn::Vec3{1.0f, 2.0f, 3.0f}.Lerp(fn::Vec3{3.0f, 2.0f, 1.0f}, 0.5f) ==
+          fn::Vec3{2.0f, 2.0f, 2.0f});
+    constexpr fn::Point3 kP{1.0f, 2.0f, 3.0f};
+    CHECK(kP - fn::Point3{1.0f, 1.0f, 1.0f} == fn::Vec3{0.0f, 1.0f, 2.0f});
+    CHECK(kP + fn::Vec3{0.0f, 1.0f, 2.0f} == fn::Point3{1.0f, 3.0f, 5.0f});
+    CHECK(fn::Vec3{0.0f, 1.0f, 2.0f} + kP == fn::Point3{1.0f, 3.0f, 5.0f});
+    CHECK(kP.Dist(fn::Point3{4.0f, 6.0f, 3.0f}) == 5.0f);
+    CHECK(kP.Dist2D(fn::Point3{4.0f, 6.0f, 9.0f}) == 5.0f);
+    CHECK(fn::NormDeg180(270.0f) == -90.0f);
+    CHECK(fn::NormDeg180(181.0f) == -179.0f);
+    CHECK(fn::NormDeg180(-180.0f) == -180.0f);
+    const fn::Quat q =
+        fn::Quat::FromAxisAngle(fn::Vec3{0.0f, 0.0f, 1.0f}, fn::kHalfPi);
+    CHECK(q.Rotate(fn::Vec3{1.0f, 0.0f, 0.0f}).Dist(fn::Vec3{0.0f, 1.0f, 0.0f}) <
+          1e-5f);
+    CHECK(fn::Quat::Slerp(fn::Quat::Identity(), fn::Quat::Identity(), 0.3f) ==
+          fn::Quat::Identity());
+    CHECK(fn::Quat::Slerp(fn::Quat::Identity(), q, 0.0f)
+              .Rotate(fn::Vec3{1.0f, 0.0f, 0.0f})
+              .Dist(fn::Vec3{1.0f, 0.0f, 0.0f}) < 1e-4f);
+    CHECK(fn::Quat::Slerp(fn::Quat::Identity(), q, 1.0f)
+              .Rotate(fn::Vec3{1.0f, 0.0f, 0.0f})
+              .Dist(fn::Vec3{0.0f, 1.0f, 0.0f}) < 1e-4f);
+  }
+
+  // --- 2. Фигуры: отрезок, круг, конус, AABB ---
+  {
+    CHECK(fn::Contains(fn::Circle{{0.0f, 0.0f, 0.0f}, 5.0f},
+                       fn::Point3{3.0f, 4.0f, 7.0f}));
+    CHECK(!fn::Contains(fn::Circle{{0.0f, 0.0f, 0.0f}, 5.0f},
+                        fn::Point3{3.1f, 4.0f, 0.0f}));
+    CHECK(!fn::Contains(fn::Circle{{0.0f, 0.0f, 0.0f}, -1.0f},
+                        fn::Point3{0.0f, 0.0f, 0.0f}));
+    CHECK(fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 0.5f, 10.0f},
+        fn::Point3{5.0f, 0.0f, 0.0f}));
+    CHECK(!fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 0.5f, 10.0f},
+        fn::Point3{0.0f, 5.0f, 0.0f}));
+    CHECK(fn::Contains(fn::Aabb{{0.0f, 0.0f, 0.0f}, {10.0f, 10.0f, 10.0f}},
+                       fn::Point3{5.0f, 5.0f, 5.0f}));
+    CHECK(!fn::Contains(fn::Aabb{{0.0f, 0.0f, 0.0f}, {10.0f, 10.0f, 10.0f}},
+                        fn::Point3{11.0f, 0.0f, 0.0f}));
+    CHECK(fn::ClosestPointOnSegment(
+              fn::Segment{{0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}},
+              fn::Point3{5.0f, 3.0f, 0.0f}) == fn::Point3{5.0f, 0.0f, 0.0f});
+    CHECK(fn::DistanceToSegment(
+              fn::Segment{{0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}},
+              fn::Point3{5.0f, 3.0f, 4.0f}) == 5.0f);
+    CHECK(fn::Intersects(fn::Circle{{0.0f, 0.0f, 0.0f}, 2.0f},
+                         fn::Circle{{3.0f, 0.0f, 0.0f}, 2.0f}));
+    CHECK(!fn::Intersects(fn::Circle{{0.0f, 0.0f, 0.0f}, 1.0f},
+                          fn::Circle{{3.0f, 0.0f, 0.0f}, 1.0f}));
+    CHECK(fn::Intersects(fn::Aabb{{0.0f, 0.0f, 0.0f}, {5.0f, 5.0f, 5.0f}},
+                         fn::Aabb{{4.0f, 4.0f, 4.0f}, {9.0f, 9.0f, 9.0f}}));
+    CHECK(!fn::Intersects(fn::Aabb{{0.0f, 0.0f, 0.0f}, {5.0f, 5.0f, 5.0f}},
+                          fn::Aabb{{6.0f, 0.0f, 0.0f}, {9.0f, 9.0f, 9.0f}}));
+    CHECK(fn::Intersects(fn::Segment{{0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}},
+                         fn::Sphere{{5.0f, 1.0f, 0.0f}, 2.0f}));
+    CHECK(!fn::Intersects(fn::Segment{{0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}},
+                          fn::Sphere{{5.0f, 3.0f, 0.0f}, 2.0f}));
+    // Широкий конус (half = 2.0 рад ~ 114.6°): точка под 80° к оси внутри,
+    // точка под 100° (слегка сзади) внутри, под 150° — снаружи.
+    CHECK(fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 2.0f, 10.0f},
+        fn::Point3{0.8682f, 4.9240f, 0.0f}));
+    CHECK(fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 2.0f, 10.0f},
+        fn::Point3{-0.8682f, 4.9240f, 0.0f}));
+    CHECK(!fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 2.0f, 10.0f},
+        fn::Point3{-4.3301f, 2.5f, 0.0f}));
+    // Острый конус не изменился: 80° при half = 0.5 снаружи.
+    CHECK(!fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 0.5f, 10.0f},
+        fn::Point3{0.8682f, 4.9240f, 0.0f}));
+  }
+
+  // --- 3. Rng: детерминизм по сиду, Fork, Save/Load ---
+  {
+    fn::Rng a(42ULL), b(42ULL);
+    for (int i = 0; i < 8; ++i)
+      CHECK(a.NextU64() == b.NextU64());
+    fn::Rng base(99ULL);
+    fn::Rng f1 = base.Fork("alpha");
+    fn::Rng f2 = base.Fork("alpha");
+    for (int i = 0; i < 8; ++i)
+      CHECK(f1.NextU64() == f2.NextU64());
+    fn::Rng g1 = base.Fork("alpha");
+    fn::Rng g2 = base.Fork("beta");
+    CHECK(g1.NextU64() != g2.NextU64()); // независимые ветки расходятся
+    fn::Rng g(7ULL);
+    (void)g.NextU64();
+    const fn::RngState st = g.Save();
+    const uint64_t want = g.NextU64();
+    fn::Rng h(7ULL);
+    (void)h.NextU64();
+    h.Load(st);
+    CHECK(h.NextU64() == want);
+    fn::Rng r(1234ULL);
+    for (int i = 0; i < 64; ++i) {
+      const uint32_t v = r.Range(5u, 10u);
+      CHECK(v >= 5u && v < 10u);
+      const float f = r.NextFloat01();
+      CHECK(f >= 0.0f && f < 1.0f);
+    }
+    // Дефолтный Rng сидирован (не нулевое состояние) и детерминирован.
+    {
+      fn::Rng probe;
+      CHECK(probe.NextU64() != 0u); // нулевое состояние застревает на нуле
+      fn::Rng d1, d2;
+      for (int i = 0; i < 8; ++i)
+        CHECK(d1.NextU64() == d2.NextU64());
+    }
+    // NextFloat01 строго < 1 на длинной серии (иначе Uniform вернул бы hi,
+    // а Log(0) дал бы inf в Normal/Exponential/Gamma).
+    {
+      fn::Rng rf(777ULL);
+      for (int i = 0; i < 20000; ++i) {
+        const float f = rf.NextFloat01();
+        CHECK(f >= 0.0f && f < 1.0f);
+      }
+    }
+  }
+
+  // --- 4. SIMD vs скалярный эталон на сидованных данных ---
+  {
+    fn::Pcg32 seed(0xC0FFEEULL, 1ULL);
+    float xs[8]{};
+    float ys[8]{};
+    for (int i = 0; i < 8; ++i) {
+      xs[i] = seed.NextFloat(-100.0f, 100.0f);
+      ys[i] = seed.NextFloat(-100.0f, 100.0f);
+      if (ys[i] == 0.0f)
+        ys[i] = 1.0f; // деление детерминировано: ноль запрещён
+    }
+    const fn::f32x8 va = fn::f32x8::load(xs);
+    const fn::f32x8 vb = fn::f32x8::load(ys);
+    float want_sum = 0.0f;
+    float want_min = xs[0];
+    float want_max = xs[0];
+    int want_bits = 0;
+    for (int i = 0; i < 8; ++i) {
+      want_sum += xs[i];
+      if (xs[i] < want_min)
+        want_min = xs[i];
+      if (xs[i] > want_max)
+        want_max = xs[i];
+      if (xs[i] <= ys[i])
+        want_bits |= 1 << i;
+    }
+    CHECK_NEAR(va.sum(), want_sum, 1e-2f);
+    CHECK(va.hmin() == want_min);
+    CHECK(va.hmax() == want_max);
+    const fn::f32x8 vm = va.cmple(vb);
+    CHECK(vm.movemask() == want_bits);
+    int want_pop = 0;
+    for (int i = 0; i < 8; ++i)
+      want_pop += (want_bits >> i) & 1;
+    CHECK(fn::simd::Mask::FromF32x8(vm).Count() ==
+          static_cast<uint32_t>(want_pop));
+    float kept[8]{};
+    for (int i = 0; i < 8; ++i)
+      kept[i] = -1.0f;
+    va.store_masked(kept, vm);
+    for (int i = 0; i < 8; ++i)
+      CHECK(kept[i] == (((want_bits >> i) & 1) != 0 ? xs[i] : -1.0f));
+    float div_out[8]{};
+    (va / vb).store(div_out);
+    for (int i = 0; i < 8; ++i)
+      CHECK(div_out[i] == xs[i] / ys[i]);
+    float min_out[8]{};
+    va.min(vb).store(min_out);
+    float max_out[8]{};
+    va.max(vb).store(max_out);
+    for (int i = 0; i < 8; ++i) {
+      CHECK(min_out[i] == (xs[i] < ys[i] ? xs[i] : ys[i]));
+      CHECK(max_out[i] == (xs[i] > ys[i] ? xs[i] : ys[i]));
+    }
+    const fn::simd::Mask m8{static_cast<uint8_t>(want_bits)};
+    float sel[8]{};
+    m8.SelectF32(va, vb).store(sel);
+    for (int i = 0; i < 8; ++i)
+      CHECK(sel[i] == (((want_bits >> i) & 1) != 0 ? xs[i] : ys[i]));
+    int32_t ia[8]{};
+    int32_t ib[8]{};
+    for (int i = 0; i < 8; ++i) {
+      ia[i] = static_cast<int32_t>(seed.Range(0u, 200u)) - 100;
+      ib[i] = static_cast<int32_t>(seed.Range(0u, 200u)) - 100;
+    }
+    const fn::i32x8 vi = fn::i32x8::load(ia);
+    const fn::i32x8 vj = fn::i32x8::load(ib);
+    int32_t add_out[8]{};
+    (vi + vj).store(add_out);
+    int32_t iwant_sum = 0;
+    int32_t iwant_min = ia[0];
+    int32_t iwant_max = ia[0];
+    int iwant_bits = 0;
+    for (int i = 0; i < 8; ++i) {
+      CHECK(add_out[i] == ia[i] + ib[i]);
+      iwant_sum += ia[i];
+      if (ia[i] < iwant_min)
+        iwant_min = ia[i];
+      if (ia[i] > iwant_max)
+        iwant_max = ia[i];
+      if (ia[i] == ib[i])
+        iwant_bits |= 1 << i;
+    }
+    CHECK(vi.sum() == iwant_sum);
+    CHECK(vi.hmin() == iwant_min);
+    CHECK(vi.hmax() == iwant_max);
+    CHECK(vi.cmpeq(vj).movemask() == iwant_bits);
+    int32_t mima[8]{};
+    int32_t mama[8]{};
+    vi.min(vj).store(mima);
+    vi.max(vj).store(mama);
+    for (int i = 0; i < 8; ++i) {
+      CHECK(mima[i] == (ia[i] < ib[i] ? ia[i] : ib[i]));
+      CHECK(mama[i] == (ia[i] > ib[i] ? ia[i] : ib[i]));
+    }
+    CHECK(fn::simd::PreferredWidth() == 4 || fn::simd::PreferredWidth() == 8);
+  }
+
+  // --- 5. Бенч: пакетный путь против скаляра (chrono, как в Suite 180) ---
+  {
+    constexpr int kIters = 200000;
+    float xs[8]{1.0f, -2.0f, 3.0f, -4.0f, 5.0f, -6.0f, 7.0f, -8.0f};
+    volatile float sink = 0.0f;
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int it = 0; it < kIters; ++it) {
+      const fn::f32x8 v = fn::f32x8::load(xs);
+      sink += v.sum();
+    }
+    const auto t1 = std::chrono::steady_clock::now();
+    for (int it = 0; it < kIters; ++it) {
+      float s = 0.0f;
+      for (int i = 0; i < 8; ++i)
+        s += xs[i];
+      sink += s;
+    }
+    const auto t2 = std::chrono::steady_clock::now();
+    const double fn_ns =
+        static_cast<double>((t1 - t0).count()) / static_cast<double>(kIters);
+    const double raw_ns =
+        static_cast<double>((t2 - t1).count()) / static_cast<double>(kIters);
+    const double raw_base = raw_ns < 1.0 ? 1.0 : raw_ns;
+    std::printf("[Suite Sam185] bench f32x8 sum: %.2f ns/op, scalar: %.2f ns/op\n",
+                fn_ns, raw_ns);
+    CHECK(fn_ns <= raw_base * 4.0 + 1.0);
+    (void)sink;
+  }
+
+  // --- 6. Распределения: КС-тест на фикстурах + моменты ---
+  {
+    constexpr int kN = 2000;
+    auto ks_stat = [](const float* xs, int n, const float* grid, int g,
+                      const float* theory) {
+      float d = 0.0f;
+      for (int gi = 0; gi < g; ++gi) {
+        int c = 0;
+        for (int i = 0; i < n; ++i)
+          if (xs[i] <= grid[gi])
+            ++c;
+        const float e = static_cast<float>(c) / static_cast<float>(n);
+        const float dd =
+            e > theory[gi] ? e - theory[gi] : theory[gi] - e;
+        if (dd > d)
+          d = dd;
+      }
+      return d;
+    };
+    auto mean_of = [](const float* xs, int n) {
+      double s = 0.0;
+      for (int i = 0; i < n; ++i)
+        s += xs[i];
+      return static_cast<float>(s / n);
+    };
+    // Равномерное U(2, 5).
+    {
+      fn::Rng rng(1001ULL);
+      float xs[kN]{};
+      const fn::stats::Uniform u(2.0f, 5.0f);
+      for (int i = 0; i < kN; ++i)
+        xs[i] = u.Sample(rng);
+      const float grid[] = {2.5f, 3.0f, 3.5f, 4.0f, 4.5f};
+      float theory[5]{};
+      for (int i = 0; i < 5; ++i)
+        theory[i] = u.Cdf(grid[i]);
+      CHECK(ks_stat(xs, kN, grid, 5, theory) < 0.08f);
+      CHECK(mean_of(xs, kN) > 3.4f && mean_of(xs, kN) < 3.6f);
+    }
+    // Нормальное N(10, 2).
+    {
+      fn::Rng rng(1002ULL);
+      float xs[kN]{};
+      const fn::stats::Normal nrm(10.0f, 2.0f);
+      for (int i = 0; i < kN; ++i)
+        xs[i] = nrm.Sample(rng);
+      const float grid[] = {6.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f, 14.0f};
+      float theory[7]{};
+      for (int i = 0; i < 7; ++i)
+        theory[i] = nrm.Cdf(grid[i]);
+      CHECK(ks_stat(xs, kN, grid, 7, theory) < 0.08f);
+      CHECK(mean_of(xs, kN) > 9.8f && mean_of(xs, kN) < 10.2f);
+    }
+    // Экспоненциальное Exp(0.5): среднее 2.
+    {
+      fn::Rng rng(1003ULL);
+      float xs[kN]{};
+      const fn::stats::Exponential e(0.5f);
+      for (int i = 0; i < kN; ++i)
+        xs[i] = e.Sample(rng);
+      const float grid[] = {0.5f, 1.0f, 2.0f, 4.0f, 6.0f};
+      float theory[5]{};
+      for (int i = 0; i < 5; ++i)
+        theory[i] = e.Cdf(grid[i]);
+      CHECK(ks_stat(xs, kN, grid, 5, theory) < 0.08f);
+      CHECK(mean_of(xs, kN) > 1.8f && mean_of(xs, kN) < 2.2f);
+    }
+    // Бернулли(0.3) и Пуассон(4): доли и среднее.
+    {
+      fn::Rng rng(1004ULL);
+      const fn::stats::Bernoulli b(0.3f);
+      int hits = 0;
+      for (int i = 0; i < 4000; ++i)
+        hits += b.Sample(rng) ? 1 : 0;
+      CHECK(hits > 1000 && hits < 1400);
+      const fn::stats::Poisson p(4.0f);
+      float xs[kN * 2]{};
+      for (int i = 0; i < kN * 2; ++i)
+        xs[i] = p.Sample(rng);
+      CHECK(mean_of(xs, kN * 2) > 3.85f && mean_of(xs, kN * 2) < 4.15f);
+      CHECK_NEAR(p.Pmf(4u), 0.1954f, 1e-3f);
+    }
+    // Гамма(2, 1): среднее 2. Бета(2, 5): среднее 2/7.
+    {
+      fn::Rng rng(1005ULL);
+      const fn::stats::Gamma g(2.0f, 1.0f);
+      const fn::stats::Beta be(2.0f, 5.0f);
+      float xg[kN * 2]{};
+      float xb[kN * 2]{};
+      for (int i = 0; i < kN * 2; ++i) {
+        xg[i] = g.Sample(rng);
+        xb[i] = be.Sample(rng);
+      }
+      CHECK(mean_of(xg, kN * 2) > 1.9f && mean_of(xg, kN * 2) < 2.1f);
+      CHECK(mean_of(xb, kN * 2) > 0.26f && mean_of(xb, kN * 2) < 0.32f);
+    }
+    // Ветка shape < 1 (добор Gamma(shape+1)*U^(1/shape)) и Beta с
+    // параметром < 1: средние сходятся к теории.
+    {
+      fn::Rng rng(1008ULL);
+      const fn::stats::Gamma g05(0.5f, 1.0f); // среднее 0.5
+      const fn::stats::Beta be05(0.5f, 0.5f); // среднее 0.5
+      float xg[kN * 2]{};
+      float xb[kN * 2]{};
+      for (int i = 0; i < kN * 2; ++i) {
+        xg[i] = g05.Sample(rng);
+        xb[i] = be05.Sample(rng);
+        CHECK(xg[i] >= 0.0f);
+        CHECK(xb[i] >= 0.0f && xb[i] <= 1.0f);
+      }
+      CHECK(mean_of(xg, kN * 2) > 0.44f && mean_of(xg, kN * 2) < 0.56f);
+      CHECK(mean_of(xb, kN * 2) > 0.47f && mean_of(xb, kN * 2) < 0.53f);
+    }
+    // Дисперсии Beta/Gamma по замкнутым формулам.
+    {
+      CHECK_NEAR((fn::stats::Gamma{2.0f, 1.0f}.Var()), 2.0f, 1e-6f);
+      CHECK_NEAR((fn::stats::Gamma{2.0f, 2.0f}.Var()), 0.5f, 1e-6f);
+      CHECK_NEAR((fn::stats::Beta{2.0f, 5.0f}.Var()), 10.0f / 392.0f, 1e-6f);
+      CHECK_NEAR((fn::stats::Beta{1.0f, 1.0f}.Var()), 1.0f / 12.0f, 1e-6f);
+    }
+    // Категориальное {1, 2, 3, 4}: доли 0.1/0.2/0.3/0.4 +- 0.03.
+    {
+      fn::Rng rng(1006ULL);
+      const float w[] = {1.0f, 2.0f, 3.0f, 4.0f};
+      float prob[4]{};
+      uint32_t alias[4]{};
+      CHECK(fn::stats::Categorical::Build(w, prob, alias));
+      int cnt[4] = {0, 0, 0, 0};
+      for (int i = 0; i < 6000; ++i)
+        ++cnt[fn::stats::Categorical::Sample(rng, prob, alias)];
+      CHECK(cnt[0] > 420 && cnt[0] < 780);
+      CHECK(cnt[1] > 1020 && cnt[1] < 1380);
+      CHECK(cnt[2] > 1620 && cnt[2] < 1980);
+      CHECK(cnt[3] > 2220 && cnt[3] < 2580);
+    }
+    // Онлайн-статистика, P², гистограмма, Байес, Уилсон, Лаплас.
+    {
+      fn::stats::OnlineStats s;
+      CHECK(!s.Mean().HasValue());
+      fn::Rng rng(1007ULL);
+      const fn::stats::Normal nrm(10.0f, 2.0f);
+      for (int i = 0; i < kN; ++i)
+        s.Push(nrm.Sample(rng));
+      CHECK(s.Count() == static_cast<uint64_t>(kN));
+      CHECK(s.Mean().Value() > 9.8f && s.Mean().Value() < 10.2f);
+      CHECK(s.Var().Value() > 3.5f && s.Var().Value() < 4.5f);
+      fn::stats::P2Quantile q(0.5f);
+      for (int i = 1; i <= 1000; ++i)
+        q.Push(static_cast<float>(i));
+      CHECK(q.Estimate().Value() > 480.0f && q.Estimate().Value() < 520.0f);
+      fn::stats::Histogram<4> h(0.0f, 4.0f);
+      h.Push(0.5f);
+      h.Push(1.5f);
+      h.Push(2.5f);
+      h.Push(9.0f); // зажим в крайнюю корзину
+      CHECK(h.Total() == 4 && h.Count(0) == 1 && h.Count(1) == 1 &&
+            h.Count(2) == 1 && h.Count(3) == 1);
+      // Без наблюдений Wilson даёт [0, 1], априор на счётчики не влияет.
+      {
+        const fn::stats::BetaBinomial fresh;
+        const fn::stats::Interval w0 = fresh.Wilson();
+        CHECK(w0.lo == 0.0f && w0.hi == 1.0f);
+        const fn::stats::BetaBinomial strong(5.0f, 5.0f);
+        const fn::stats::Interval w5 = strong.Wilson();
+        CHECK(w5.lo == 0.0f && w5.hi == 1.0f);
+      }
+      fn::stats::BetaBinomial bb;
+      for (int i = 0; i < 7; ++i)
+        bb.Update(true);
+      for (int i = 0; i < 3; ++i)
+        bb.Update(false);
+      CHECK_NEAR(bb.Mean(), 0.6667f, 1e-3f);
+      const fn::stats::Interval w = bb.Wilson();
+      CHECK(w.lo < bb.Mean() && bb.Mean() < w.hi);
+      CHECK(w.hi - w.lo < 0.6f);
+      const fn::stats::Interval w60 = fn::stats::WilsonInterval(60u, 100u);
+      CHECK(w60.lo > 0.5f && w60.lo < 0.52f);
+      CHECK(w60.hi > 0.68f && w60.hi < 0.70f);
+      CHECK(fn::stats::Laplace(60u, 100u) == 61.0f / 102.0f);
+    }
+  }
+
+  std::printf("[Suite Sam185] PASSED\n");
+  return true;
+}
+
 // SAM-173 [plan v3 B1-6]: typed snapshot columns over synthetic SoA views
 // (no host): per-cell change ticks, Changed true exactly one tick,
 // Added/Removed by handle identity, Until guard re-evaluates only on
@@ -25456,6 +25914,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam162(host, api);
   ok = ok && RunSuiteSam166();
   ok = ok && RunSuiteSam171();
+  ok = ok && RunSuiteSam185();
   ok = ok && RunSuiteSam172();
   ok = ok && RunSuiteSam173();
   // Порядок мержа SAM-62 → SAM-63: #11 (layered_reference) идёт первой,
