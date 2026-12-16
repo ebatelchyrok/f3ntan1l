@@ -1002,6 +1002,24 @@ vscript-coverage-check:
 # (PushBack(Front())/PushFront(Back())/Emplace build-before-relocate)
 # + InplaceVec ExtendFrom empty Bump guard (T1 234197 -> 236466 = +2269
 # deque, all 872415 -> 874704 = +2289 measured on this tree); re-pinned to fact.
+# SAM-185 re-pin (plan v3 F-11/F-12/F-13: t1 236466 -> 244692 = +8226
+# fn::Rng xoshiro/Fork in rand.hpp; all 874704 -> 972208 = +97504: Exp/Log in
+# math.hpp (T2), simd div/min/max/masked-store/reductions + i32x8/Mask8 +
+# fn::simd aliases, new untiered geom.hpp (Vec/Point/Quat/shapes, 31531) +
+# stats.hpp (distributions/OnlineStats/P2/Histogram/Wilson, 32329)).
+# SAM-185 CI-fix-1 re-pin to measured fact: t1 244692 -> 245249 (+557),
+# all 972208 -> 973861 (+1653); includes MSVC fixes (bit_cast inf,
+# constexpr Pdf/Cdf/Pmf, Option-free smoke checks).
+# SAM-185 CI-fix-3 re-pin to measured fact: all 973861 -> 974458 (+597
+# geom.hpp Slerp 4D-angle fix + endpoint static_asserts; T0/T1 at pin).
+# Merge SAM-177 + dev SAM-180: all 874704 (dev) + 1342
+# (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) = 876046
+# (exact; T0 lean 74540 exact, T1 236466 exact, tier/dota edges unchanged).
+# Merge SAM-185 + dev (this merge): all 974458 (SAM-185 side) + 1342
+# (dev side: untiered fn/enum_info.hpp) = 975800 measured on the merged
+# tree (exact; T0 lean 74540 exact, T1 245249 exact, tier/dota edges
+# unchanged); re-pinned to fact (pre-SAM-163 base; union line below folds
+# in the SAM-163/SAM-177 dev side).
 # SAM-184 (B3-19 Option/Result/Fault, pipelines, par): t1 236466 -> 247270 (+algo), all 874704 -> 928162 (+fault/option/result/parallel/test); re-pinned to fact.
 # SAM-184 CI fix 1: all 928162 -> 928307 to fact (committed tree measured 928320, +158 past the pin; algo.hpp MSVC fix -13).
 # Merge SAM-177 + dev SAM-180 (this merge): all 874704 (dev) + 1342
@@ -1026,6 +1044,11 @@ vscript-coverage-check:
 # priority-donation growth: sync/sync_send/task/exec_core/exec_sched) + 1342
 # (SAM-177 untiered fn/enum_info.hpp) = 888804 measured on the merged tree
 # (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
+# Merge SAM-185 + dev SAM-163/SAM-177 (this merge, union): all 974458
+# (SAM-185 side) + 12758 (SAM-163 priority-donation growth:
+# sync/sync_send/task/exec_core/exec_sched) + 1342 (SAM-177 untiered
+# fn/enum_info.hpp) = 988558 measured on the merged tree (exact; T0 lean
+# 74540 exact, T1 245249 exact, tier/dota edges unchanged); re-pinned to fact.
 # Merge SAM-184 + dev SAM-163/SAM-177 (this merge, union): all 929683 (HEAD:
 # SAM-184 fault/option/result/parallel/algo + dev enum_info.hpp) + 12758 (dev
 # SAM-163 priority donation: sync +4055, sync_send +5370, task +1116,
@@ -1041,13 +1064,27 @@ vscript-coverage-check:
 # SAM-188 (plan v3 F-19/F-20/F-21): all 944006 -> 977195 (+33189: untiered
 # compat 5236 + test 8664 + bench 7960 + log 11329; T0/T1 unchanged, tier/dota
 # edges untouched); re-pinned to fact.
+# (bench.hpp fact on this tree is 7984 = +24 drift past the HEAD pin; folded
+# into the union re-pin below.)
+# Merge SAM-185 + dev SAM-184/SAM-163/SAM-177 (this merge, union): all 944006
+# (dev: SAM-184 CI-fix-4 + SAM-163 priority donation + SAM-177 enum_info.hpp)
+# + 102095 (SAM-185 side: geom 32529 + stats 34832 new, simd +21561,
+# math +3927, rand +9246) = 1046101 measured on the merged tree (exact;
+# T0 lean 85336 = dev fact, SAM-185 touches no lean file; T1 247230 + 9246
+# rand = 256476, tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-188 + dev SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
+# all 977195 (HEAD: SAM-188 compat/test/bench/log) + 102095 (dev SAM-185
+# side: geom 32529 + stats 34832 new, simd +21561, math +3927, rand +9246)
+# + 24 (bench.hpp 7960 -> 7984 measured drift) = 1079314 measured on the
+# merged tree (exact; T0 lean 85336 exact, T1 256476 = dev fact, HEAD touches
+# no T1 file; tier/dota edges unchanged); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85336
-    $t1max = 247230
-    $allmax = 977195
+    $t1max = 256476
+    $allmax = 1079314
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
