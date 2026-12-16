@@ -2,7 +2,7 @@
 // EXPECT: [SAM188-E02]
 #include "fn/test.hpp"
 
-inline constexpr fn::test::Case kSam188Bad{"bad", nullptr};
-static_assert(kSam188Bad.run != nullptr,
-              "[SAM188-E02] fn::test::Case требует указатель void(Ctx&): "
-              "кейс без тела молча пропустил бы проверку.");
+void Sam188E45() {
+  constexpr auto kBad = fn::test::MakeCase<nullptr>("bad");
+  (void)kBad;
+}

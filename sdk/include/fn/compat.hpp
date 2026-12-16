@@ -6,9 +6,11 @@
 // bit_cast и to_underlying.
 //
 // Правила использования (никаких макросов, AGENTS.md §5):
-//   - `if consteval`, `[[assume(cond)]]` и явный `this` пишутся напрямую
-//     в коде плагина; здесь только константы kHas*, по которым выбирается
-//     запасной путь через `if constexpr`;
+//   - `Assume(cond)` — переносимый `[[assume]]` (фолбэк: Unreachable-ветвь);
+//   - `InConsteval()` — `if consteval` с фолбэком false; константы kHas*
+//     выбирают запасной путь через `if constexpr`;
+//   - `SelfValue` — явный `this` (deducing this) с фолбэком на обычную
+//     перегрузку;
 //   - `Unreachable()` — единственный переносимый конец недостижимой ветви
 //     без CRT (std::abort/terminate в COFF-плагине запрещены);
 //   - `BitCast`/`ToUnderlying` — поверх std там, где он есть, и поверх
@@ -18,6 +20,8 @@
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
+#include <utility>
+#include <version>
 #if defined(__cpp_lib_bit_cast)
 #include <bit>
 #endif
@@ -65,6 +69,29 @@ inline constexpr bool kHasToUnderlying = true;
 inline constexpr bool kHasToUnderlying = false;
 #endif
 
+// Связки констант с feature-макросами: константа обязана совпадать с
+// наличием фичи, иначе запасные пути ниже выберут не ту ветвь.
+#if defined(__cpp_explicit_this_parameter) && (__cpp_explicit_this_parameter >= 202110L)
+static_assert(kHasDeducingThis, "fn::compat::kHasDeducingThis out of sync");
+#else
+static_assert(!kHasDeducingThis, "fn::compat::kHasDeducingThis out of sync");
+#endif
+#if defined(__cpp_if_consteval) && (__cpp_if_consteval >= 202106L)
+static_assert(kHasIfConsteval, "fn::compat::kHasIfConsteval out of sync");
+#else
+static_assert(!kHasIfConsteval, "fn::compat::kHasIfConsteval out of sync");
+#endif
+#ifdef __cpp_lib_bit_cast
+static_assert(kHasBitCast, "fn::compat::kHasBitCast out of sync");
+#else
+static_assert(!kHasBitCast, "fn::compat::kHasBitCast out of sync");
+#endif
+#ifdef __cpp_lib_to_underlying
+static_assert(kHasToUnderlying, "fn::compat::kHasToUnderlying out of sync");
+#else
+static_assert(!kHasToUnderlying, "fn::compat::kHasToUnderlying out of sync");
+#endif
+
 // Именованный концепт: побитово копируемый тип того же размера.
 // Сообщение при нарушении — [SAM188-E01] в BitCast ниже, а не каскад.
 template <typename To, typename From>
@@ -85,6 +112,29 @@ concept BitCastable = (sizeof(To) == sizeof(From)) &&
   for (;;) {
   }
 #endif
+}
+
+// What: предположение для оптимизатора (cond истинно, нарушение — UB).
+// Low-level: [[assume]] / __assume там, где есть, иначе проверка с
+// Unreachable-ветвью (та же семантика: ложь недостижима).
+// Cost: ноль; подсказка оптимизатору.
+// Thread: any.
+inline void Assume(bool cond) noexcept {
+  if constexpr (kHasAssumeAttr) {
+#if defined(__cpp_assume_attribute)
+    [[assume(cond)]];
+#elif defined(_MSC_VER)
+    __assume(cond);
+#else
+    // Заявлено через __has_attribute(assume) без стандартного спеллинга:
+    // семантику держит недостижимая ветвь.
+    if (!cond)
+      Unreachable();
+#endif
+  } else {
+    if (!cond)
+      Unreachable();
+  }
 }
 
 // What: значение scoped enum голым целочисленным типом.
@@ -113,7 +163,7 @@ constexpr auto ToUnderlying(E e) noexcept {
 // Cost: копия sizeof(To) байт, без аллокаций.
 // Thread: any.
 template <typename To, typename From>
-To BitCast(const From& src) noexcept {
+constexpr To BitCast(const From& src) noexcept {
   static_assert(BitCastable<To, From>,
                 "[SAM188-E01] fn::compat::BitCast требует два тривиально "
                 "копируемых типа одного размера (например float <-> "
@@ -126,5 +176,51 @@ To BitCast(const From& src) noexcept {
   return dst;
 #endif
 }
+
+// What: true в константном вычислении, false в рантайме.
+// Low-level: `if consteval` там, где есть; запасной путь без него —
+// всегда false (ветка считается рантаймовой).
+// Cost: ноль.
+// Thread: any; constant-evaluated.
+constexpr bool InConsteval() noexcept {
+  if constexpr (kHasIfConsteval) {
+#if defined(__cpp_if_consteval) && (__cpp_if_consteval >= 202106L)
+    if consteval {
+      return true;
+    } else {
+      return false;
+    }
+#else
+    return false; // Недостижимо: kHasIfConsteval влечёт макрос выше.
+#endif
+  } else {
+    return false;
+  }
+}
+
+// What: точечный доступ к значению с явным this-получателем.
+// Low-level: deducing this там, где компилятор умеет, иначе обычная
+// константная перегрузка (запасной путь, та же семантика).
+// Cost: ноль; чтение поля.
+// Thread: any; constant-evaluated.
+struct SelfValue {
+  int v = 0;
+#if defined(__cpp_explicit_this_parameter) && (__cpp_explicit_this_parameter >= 202110L)
+  // What: значение с явным this-получателем (deducing this).
+  // Low-level: чтение поля через forwarding-получатель.
+  // Cost: ноль.
+  // Thread: any; constant-evaluated.
+  template <typename Self>
+  constexpr int Get(this Self&& self) noexcept {
+    return self.v;
+  }
+#else
+  // What: значение обычной константной перегрузкой (фолбэк без deducing this).
+  // Low-level: чтение поля, та же семантика, что у явного this выше.
+  // Cost: ноль.
+  // Thread: any; constant-evaluated.
+  constexpr int Get() const noexcept { return v; }
+#endif
+};
 
 } // namespace fn::compat

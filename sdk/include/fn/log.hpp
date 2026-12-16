@@ -159,7 +159,8 @@ inline void InstallSink(SinkFn sink, void* ctx) noexcept {
   detail::g_sink_ctx = ctx;
 }
 
-// What: число отброшенных записей (ниже уровня или без синка).
+// What: число отброшенных записей (ниже уровня, без синка) плюс число
+// потерянных настроек SetModuleLevel при переполнении таблицы модулей.
 // Low-level: чтение счётчика, ни во что не lowers.
 // Cost: ноль.
 // Thread: any.
@@ -174,14 +175,16 @@ inline void SetDefaultLevel(Level level) noexcept {
 }
 
 // What: уровень одного модуля; переключение без перезагрузки.
+// Возвращает false, когда таблица из 16 слотов полна и настройка потеряна:
+// потеря считается в Dropped(), молчаливой потери больше нет.
 // Low-level: линейный поиск/свободный слот из 16, ни во что не lowers.
 // Cost: O(16).
 // Thread: инициализация/переконфигурация.
-inline void SetModuleLevel(uint32_t module, Level level) noexcept {
+inline bool SetModuleLevel(uint32_t module, Level level) noexcept {
   for (detail::Slot& sl : detail::g_slots) {
     if (sl.used && sl.module == module) {
       sl.level = static_cast<uint8_t>(level);
-      return;
+      return true;
     }
   }
   for (detail::Slot& sl : detail::g_slots) {
@@ -189,9 +192,11 @@ inline void SetModuleLevel(uint32_t module, Level level) noexcept {
       sl.module = module;
       sl.level = static_cast<uint8_t>(level);
       sl.used = true;
-      return;
+      return true;
     }
   }
+  ++detail::g_dropped;
+  return false;
 }
 
 // What: действующий уровень модуля (свой или по умолчанию).

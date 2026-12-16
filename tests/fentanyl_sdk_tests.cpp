@@ -2247,6 +2247,17 @@ bool RunSuite188(const dota::detail::CoreApiTable *api) {
     CHECK(fn::compat::BitCast<float>(0x3F800000u) == 1.0f);
     static_assert(noexcept(fn::compat::Unreachable()));
     static_assert(fn::compat::BitCastable<uint32_t, float>);
+    // Constexpr bit-cast keeps consteval plugin configs working.
+    static_assert(fn::compat::BitCast<uint32_t>(1.0f) == 0x3F800000u);
+    // Assume/InConsteval/SelfValue fallback paths (review round 1).
+    fn::compat::Assume(true);
+    static_assert(fn::compat::SelfValue{3}.Get() == 3,
+                  "SelfValue fallback path is broken");
+    CHECK(fn::compat::SelfValue{3}.Get() == 3);
+    CHECK(!fn::compat::InConsteval()); // runtime: false on every compiler.
+    constexpr bool kConstProbe = fn::compat::InConsteval();
+    static_assert(kConstProbe == fn::compat::kHasIfConsteval,
+                  "InConsteval probe disagrees with kHasIfConsteval");
   }
 
   // test: registration table without macros, value-printing checks.
@@ -2276,10 +2287,27 @@ bool RunSuite188(const dota::detail::CoreApiTable *api) {
     CHECK(ns.cases == 1 && ns.failed == 1 && ns.passed == 0);
     CHECK(std::string_view(null_sink.buf, null_sink.n).find("[SAM188-E02]") !=
           std::string_view::npos);
+
+    // Compile-time path: MakeCase carries the body, null is rejected by
+    // static_assert [SAM188-E02] (see tests/compile_fail/e45).
+    static constexpr auto kMade = fn::test::MakeCase<&Sam188PassBody>("made");
+    static_assert(kMade.run == &Sam188PassBody, "MakeCase must carry body");
+    static constexpr fn::test::Case kMadeCases[] = {kMade};
+    static constexpr fn::test::Suite kMadeSuite{"made", kMadeCases};
+    const fn::test::Summary made = fn::test::Run(kMadeSuite);
+    CHECK(made.cases == 1 && made.passed == 1);
+
+    // NaN matches no range (review round 1).
+    CHECK(!fn::test::InRange{0, 10}.Matches(11));
+    CHECK(fn::test::InRange{0, 10}.Matches(10));
+    CHECK(!fn::test::InRange{0.0, 10.0}.Matches(
+        std::numeric_limits<double>::quiet_NaN()));
   }
 
   // bench: deterministic clock, stable median, gateway JSON, regression bit.
   {
+    // Non-callable bodies fail the concept cleanly (no invoke_result cascade).
+    static_assert(!fn::bench::BenchBody<int>);
     fn::bench::SetClockForTests(&Sam188Clock);
     fn::bench::Options o{};
     o.warmup_iters = 2;
@@ -2332,14 +2360,24 @@ bool RunSuite188(const dota::detail::CoreApiTable *api) {
     CHECK(cap.count - before == 6);
     CHECK(std::string_view(cap.text) == "tick 25");
 
-    fn::log::SetModuleLevel(mod, fn::log::Level::Error);
+    CHECK(fn::log::SetModuleLevel(mod, fn::log::Level::Error));
     const int gated = cap.count;
     fn::log::Info({mod}, "hidden");
     fn::log::Error({mod}, "shown");
     CHECK(cap.count == gated + 1);
     CHECK(std::string_view(cap.text) == "shown");
-    fn::log::SetModuleLevel(mod, fn::log::Level::Info);
+    CHECK(fn::log::SetModuleLevel(mod, fn::log::Level::Info));
     fn::log::InstallSink(nullptr, nullptr);
+
+    // Slot-table overflow is diagnosed, not silent (review round 1): fill
+    // the 16 slots, the 17th setting fails and lands in Dropped().
+    const uint32_t dropped_before = fn::log::Dropped();
+    for (uint32_t i = 0; i < 15; ++i)
+      CHECK(fn::log::SetModuleLevel(0xE1880000u + i, fn::log::Level::Debug));
+    CHECK(!fn::log::SetModuleLevel(0xE188FFFFu, fn::log::Level::Debug));
+    CHECK(fn::log::Dropped() == dropped_before + 1);
+    // The known module is still updatable when the table is full.
+    CHECK(fn::log::SetModuleLevel(mod, fn::log::Level::Info));
   }
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);

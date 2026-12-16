@@ -12,17 +12,22 @@
 #include "fn/str.hpp"
 #include "fn/strbuf.hpp"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
-#include <type_traits>
 
 namespace fn::bench {
 
+// Тело обязано вызываться от uint64_t и ничего не возвращать. Форма
+// requires-выражения (а не invoke_result_t напрямую): для невызываемого F
+// ограничение просто ложно и RunOne отвечает одной подсказкой [SAM188-E04],
+// а не каскадом подстановки.
 template <typename F>
-concept BenchBody = std::is_invocable_v<F, uint64_t> &&
-                    std::is_same_v<std::invoke_result_t<F, uint64_t>, void>;
+concept BenchBody = requires(const F& f, uint64_t i) {
+  { f(i) } -> std::same_as<void>;
+};
 
 using BodyFn = void (*)(uint64_t iters);
 

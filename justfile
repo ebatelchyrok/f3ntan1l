@@ -1081,13 +1081,17 @@ vscript-coverage-check:
 # SAM-188 CI fix 3: all 1079314 -> 1079606 (+292: CI fix 2 hunk in untiered
 # compat.hpp — deduced-auto ToUnderlying note for MSVC C2672/[SAM188-E06];
 # T0/T1 unchanged, tier/dota edges unchanged); re-pinned to fact.
+# SAM-188 round 1 (review fixes): all 1079606 -> 1085622 (+6016 fact:
+# compat Assume/InConsteval/SelfValue + kHas ties, test MakeCase + NaN guard,
+# bench requires-concept, log overflow counting; T0/T1 unchanged,
+# tier/dota edges unchanged); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85336
     $t1max = 256476
-    $allmax = 1079606
+    $allmax = 1085622
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

@@ -149,7 +149,12 @@ struct InRange {
   T hi_{};
 
   constexpr bool Matches(const T& v) const noexcept {
-    return !(v < lo_) && !(v > hi_);
+    // NaN обязан не проходить: !(NaN < lo) && !(NaN > hi) было бы true.
+    if constexpr (std::is_floating_point_v<T>) {
+      return (v >= lo_) && (v <= hi_);
+    } else {
+      return !(v < lo_) && !(v > hi_);
+    }
   }
 
   void Describe(StrBuf<256>& sb) const {
@@ -171,6 +176,19 @@ struct Case {
   BodyFn run = nullptr;
 };
 
+// Конструирование кейса с проверкой при компиляции: нулевое тело —
+// молча пропущенная проверка, поэтому такой код не собирается
+// ([SAM188-E02] прямо из static_assert ниже, а не из вызывающего TU).
+// Агрегатный литерал Case{"x", nullptr} остаётся собираемым для таблиц,
+// построенных в рантайме: их ловит отчёт Run (та же метка [SAM188-E02]).
+template <BodyFn F>
+consteval Case MakeCase(std::string_view name) {
+  static_assert(F != nullptr,
+                "[SAM188-E02] fn::test::Case требует указатель void(Ctx&): "
+                "кейс без тела молча пропустил бы проверку.");
+  return Case{name, F};
+}
+
 struct Suite {
   std::string_view name{};
   std::span<const Case> cases{};
@@ -187,7 +205,8 @@ struct Summary {
 using ReportFn = void (*)(std::string_view line, void* ctx) noexcept;
 
 // Запуск таблицы: каждый кейс со своим Ctx; кейс с пустым телом —
-// провал с кодом [SAM188-E02] в тексте отчёта.
+// провал с кодом [SAM188-E02] в тексте отчёта. Новые таблицы стройте
+// через MakeCase<Body>("имя"): нулевое тело тогда ловится при компиляции.
 inline Summary Run(const Suite& suite, ReportFn report = nullptr,
                    void* report_ctx = nullptr) {
   Summary s{};
