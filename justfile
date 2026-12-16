@@ -456,6 +456,8 @@ test:
         '//plugins:sam68_stacker_obj',
         '//plugins:sam68_ward_tri_dll',
         '//plugins:sam68_ward_tri_obj',
+        '//tests:sam178_provider_obj',
+        '//tests:sam178_consumer_obj',
         '//plugins:sam98_industrial_typed_obj'
     )
     $lines = & $buck build @targets --show-output
@@ -484,6 +486,8 @@ test:
         --sam68-stacker-obj (Output '//plugins:sam68_stacker_obj') `
         --sam68-ward-dll    (Output '//plugins:sam68_ward_tri_dll') `
         --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj') `
+        --sam178-provider-obj (Output '//tests:sam178_provider_obj') `
+        --sam178-consumer-obj (Output '//tests:sam178_consumer_obj') `
         --sam98-obj         (Output '//plugins:sam98_industrial_typed_obj')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -973,6 +977,8 @@ vscript-coverage-check:
 # (SAM-175 side: manifest.hpp 11039 + fn.hpp include line 27) = 805584
 # measured on the merged tree (exact; T0 lean 72742 -> 72769 = +27 fn.hpp
 # line, T1 193589 -> 196131 carried from dev = +2542 slot_map growth exact);
+# SAM-178: all 805584 -> 808588 (+3004: manifest.hpp 11039 -> 14043 =
+# kMode* host modes + DepEntryTarget for typed plugin links; T0/T1 unchanged);
 # re-pinned to fact.
 # SAM-163 (CI fix 3): all 805584 -> 811600 (+6016: sync.hpp +4055 priority-
 # donation holder_task_/Boost/Unboost + fast path, task.hpp +1116 helping in
@@ -1002,6 +1008,11 @@ vscript-coverage-check:
 # (PushBack(Front())/PushFront(Back())/Emplace build-before-relocate)
 # + InplaceVec ExtendFrom empty Bump guard (T1 234197 -> 236466 = +2269
 # deque, all 872415 -> 874704 = +2289 measured on this tree); re-pinned to fact.
+# Merge SAM-178 + dev SAM-180 r2 (SAM-178 side of this merge): all 874704
+# (dev) + 3753 (manifest.hpp 11039 -> 14792: SAM-178 kMode* host modes +
+# DepEntryTarget for typed plugin links + follow-up growth; T0 74540 / T1
+# 236466 carry dev exact, measured s0=74540 s1=236466 all=878457 on the
+# merged tree); re-pinned to fact.
 # SAM-185 re-pin (plan v3 F-11/F-12/F-13: t1 236466 -> 244692 = +8226
 # fn::Rng xoshiro/Fork in rand.hpp; all 874704 -> 972208 = +97504: Exp/Log in
 # math.hpp (T2), simd div/min/max/masked-store/reductions + i32x8/Mask8 +
@@ -1036,13 +1047,21 @@ vscript-coverage-check:
 # Merge SAM-163 + dev SAM-180 (SAM-163 side of this merge): all 874704 (dev) + 12758
 # (SAM-163 side: +6016 CI fix 3 +6742 CI fix 5) = 887462 measured on the
 # merged tree (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
-# Merge SAM-177 + dev SAM-180 (dev side of this merge): all 874704 (dev) + 1342
+# Merge SAM-177 + dev SAM-180 (either side): all 874704 (dev) + 1342
 # (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) = 876046
 # measured on the merged tree (exact; T0 lean 74540 exact, T1 236466 exact,
 # tier/dota edges unchanged); re-pinned to fact.
-# Merge SAM-163 + dev (this merge, union): all 874704 + 12758 (SAM-163
+# Merge SAM-178 + SAM-177/dev (SAM-178 side union): all 878457 (SAM-178 side)
+# + 1342 (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) =
+# 879799 measured on the merged tree (exact; T0 lean 74540 exact, T1 236466
+# exact); re-pinned to fact.
+# Merge SAM-163 + dev (dev side union): all 874704 + 12758 (SAM-163
 # priority-donation growth: sync/sync_send/task/exec_core/exec_sched) + 1342
 # (SAM-177 untiered fn/enum_info.hpp) = 888804 measured on the merged tree
+# (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
+# Merge SAM-178 + dev (this merge, union): all 888804 (dev: SAM-163 + SAM-177)
+# + 3753 (SAM-178 manifest.hpp 11039 -> 14792 kMode* host modes +
+# DepEntryTarget for typed plugin links) = 892557 measured on the merged tree
 # (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
 # Merge SAM-185 + dev SAM-163/SAM-177 (this merge, union): all 974458
 # (SAM-185 side) + 12758 (SAM-163 priority-donation growth:
@@ -1061,6 +1080,11 @@ vscript-coverage-check:
 # fault, +46 result_core, +131 result_ops, -40 algo), T1 247270 -> 247230
 # (-40 algo GroupBy/Filter simplification); closure pin likewise to fact.
 # Re-pinned to fact.
+# Merge SAM-178 + dev SAM-184/SAM-163/SAM-177 (this merge, union): all 944006
+# (dev) + 3753 (SAM-178 manifest.hpp 11039 -> 14792 kMode* host modes +
+# DepEntryTarget for typed plugin links + follow-up growth) = 947759 measured
+# on the merged tree (exact; T0 lean 85336 exact, T1 247230 exact);
+# re-pinned to fact.
 # SAM-188 (plan v3 F-19/F-20/F-21): all 944006 -> 977195 (+33189: untiered
 # compat 5236 + test 8664 + bench 7960 + log 11329; T0/T1 unchanged, tier/dota
 # edges untouched); re-pinned to fact.
@@ -1085,13 +1109,30 @@ vscript-coverage-check:
 # compat Assume/InConsteval/SelfValue + kHas ties, test MakeCase + NaN guard,
 # bench requires-concept, log overflow counting; T0/T1 unchanged,
 # tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-178 + dev SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
+# all 1046101 (dev: SAM-185 geom/stats/simd/math/rand + SAM-184 CI-fix-4 +
+# SAM-163 priority donation + SAM-177 enum_info.hpp) + 3753 (SAM-178
+# manifest.hpp 11039 -> 14792 kMode* host modes + DepEntryTarget for typed
+# plugin links) = 1049854 measured on the merged tree (exact; T0 lean 85336
+# exact, T1 256476 exact - SAM-178 touches no lean/T1 file); re-pinned to fact.
+# SAM-178 review fix 1: +899 B manifest.hpp 14792 -> 15691 (BadModes reject +
+# ManifestExportsMatch + CheckManifest modes gate, task K-15); T0 lean/T1
+# unchanged -> all = 1050753 re-measured on this tree; re-pinned to fact.
+# Merge SAM-188 + dev SAM-178/SAM-185 (this merge, second attempt, union):
+# all 1085622 (HEAD: SAM-188 compat/test/bench/log + CI fix 3 + round 1)
+# + 4652 (dev SAM-178 manifest.hpp 11039 -> 15691 incl. review fix 1)
+# + 2341 (merged-tree growth past both pins: crt +349, option_core +292,
+# option_ops +556, result_core +588, result_ops +556 — hunks from both sides
+# combined) = 1092615 measured on the merged tree (exact; T0 lean 85336 ->
+# 86565 = +1229 fact, T1 256476 exact, tier/dota edges unchanged);
+# re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 85336
+    $t0max = 86565
     $t1max = 256476
-    $allmax = 1085622
+    $allmax = 1092615
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

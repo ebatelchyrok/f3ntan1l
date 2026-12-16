@@ -6,11 +6,13 @@
 // table so a leaked handle is impossible by construction. Closers run WITHOUT
 // the manager lock held (subsystems take their own locks).
 
+#include "dota/menu_and_callbacks.hpp"
 #include "host_core.hpp"
 #include "kernel_process.hpp"
 #include "schema_bridge_internal.hpp"
 #include "unsafe_ops.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -54,18 +56,139 @@ KernelObjectManager &KernelObjects() noexcept {
   return mgr;
 }
 
+// SAM-178 [B2-12]: process-wide core journal (K-16) and boot log (K-01).
+// Declared in kernel_process.hpp; tests use local CoreJournal/BootLog.
+CoreJournal &HostJournal() noexcept {
+  static CoreJournal journal;
+  return journal;
+}
+
+BootLog &HostBootLog() noexcept {
+  static BootLog log;
+  return log;
+}
+
+// SAM-178 fix: атрибуция сервисов LoadLibrary-модулей (см. host_core.hpp).
+thread_local uint64_t tl_DllServiceOwner = 0;
+void SetDllServiceOwner(uint64_t owner) noexcept { tl_DllServiceOwner = owner; }
+uint64_t GetDllServiceOwner() noexcept { return tl_DllServiceOwner; }
+
 // SAM-159: plugin services die with their PluginProcess (K-06). Runs on the
 // unload path from CloseOwner (manager lock already released) and on the
 // legacy fault sweep; host defaults (owner 0) are never removed.
+// SAM-178 (plan_v3 K-11): every erased provider is one Service journal event
+// plus one OnServiceLost broadcast, so consumers observe the loss and their
+// next Query returns nullptr. Host-owned (0) entries are silent by design.
+// Erases g_Services AND IndustrialState::versioned_services in lockstep
+// (every versioned register writes both tables); ids present in both publish
+// OnServiceLost once. The two locks are taken sequentially, never nested -
+// like Service_RegisterVersioned - so no inversion is possible.
+std::mutex g_ServiceRegMtx;
+
+uint64_t ResolveServiceOwner(CoffEnvironment **out_env) {
+  // Same caller attribution as the old Service_Register body: a LoadLibrary /
+  // manual-map load on this thread overrides the owner (those paths run
+  // entry/OnLoad with no dispatch env); otherwise the calling COFF module
+  // owns the entry, host/test callers land in owner 0.
+  uint64_t owner = GetDllServiceOwner();
+  CoffEnvironment *owner_env = nullptr;
+  if (owner == 0) {
+    if (CoffEnvironment *env = ResolveCallerCoffEnv()) {
+      owner = env->module_id;
+      owner_env = env;
+    }
+  }
+  if (out_env != nullptr)
+    *out_env = owner_env;
+  return owner;
+}
+
+bool IsServiceIdHeldByLiveOwnerLocked(dota::Hash64 service_id, uint64_t owner) {
+  // Read-only refusal test for the unversioned table (requires g_ServiceMtx):
+  // true when a live other owner's id blocks the register, so the caller
+  // must refuse with BOTH tables untouched. A dead owner's entry is stale
+  // (unload/fault already dropped its bookkeeping); owner 0 (host) is never
+  // dead. Sound because WriteServiceEntryLocked creates the kernel object
+  // BEFORE the map insert: a racing register always observes a live owner's
+  // object here and never mistakes it for dead.
+  auto it = g_Services.find(service_id);
+  if (it == g_Services.end() || it->second.owner_module_id == owner)
+    return false;
+  const uint64_t prev = it->second.owner_module_id;
+  return prev == 0 || KernelObjects().LiveCount(prev) != 0;
+}
+
+void WriteServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                             uint64_t owner, CoffEnvironment *owner_env) {
+  // Write half (requires g_ServiceMtx, refusal checks passed): evicts a dead
+  // owner's stale entry, then creates the kernel object BEFORE the map insert
+  // so the LiveCount liveness check above stays sound.
+  auto it = g_Services.find(service_id);
+  if (it != g_Services.end() && it->second.owner_module_id != owner)
+    g_Services.erase(it);
+  if (owner != 0) {
+    KernelObjects().Create(
+        KernelObjectType::Service, owner, static_cast<uint64_t>(service_id),
+        KernelObjectName(owner_env, KernelObjectType::Service,
+                         static_cast<uint64_t>(service_id))
+            .c_str());
+  }
+  g_Services[service_id] = {api_table, owner};
+}
+
+bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                                uint64_t *out_owner) {
+  CoffEnvironment *owner_env = nullptr;
+  const uint64_t owner = ResolveServiceOwner(&owner_env);
+  if (out_owner != nullptr)
+    *out_owner = owner;
+  if (IsServiceIdHeldByLiveOwnerLocked(service_id, owner)) {
+    OutputDebugStringA("[Fentanyl] Service_Register: id owned by another "
+                       "module, refused.\n");
+    return false;
+  }
+  WriteServiceEntryLocked(service_id, api_table, owner, owner_env);
+  return true;
+}
+
 void Service_UnregisterByOwner(uint64_t owner_module_id) {
   if (owner_module_id == 0)
     return;
-  std::lock_guard<std::mutex> lock(g_ServiceMtx);
-  for (auto it = g_Services.begin(); it != g_Services.end();) {
-    if (it->second.owner_module_id == owner_module_id)
-      it = g_Services.erase(it);
-    else
-      ++it;
+  std::vector<dota::Hash64> lost;
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    for (auto it = g_Ind.versioned_services.begin();
+         it != g_Ind.versioned_services.end();) {
+      if (it->second.owner_module_id == owner_module_id) {
+        lost.push_back(it->first);
+        it = g_Ind.versioned_services.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+  {
+    std::lock_guard<std::mutex> lock(g_ServiceMtx);
+    for (auto it = g_Services.begin(); it != g_Services.end();) {
+      if (it->second.owner_module_id == owner_module_id) {
+        if (std::find(lost.begin(), lost.end(), it->first) == lost.end())
+          lost.push_back(it->first);
+        it = g_Services.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+  // Published without g_ServiceMtx: Publish takes the EventBus lock and may
+  // re-enter the service table on the subscriber side.
+  const uint32_t tick = CurrentTickCount();
+  for (dota::Hash64 id : lost) {
+    HostJournal().Record(tick, CoreEvent::Service, owner_module_id, 1);
+    dota::ServiceLostPayload payload{};
+    payload.service_id = id;
+    payload.owner_module_id = owner_module_id;
+    GetEventBus().Publish(dota::Topic::OnServiceLost, &payload,
+                          sizeof(payload));
   }
 }
 
@@ -95,6 +218,9 @@ KernelHandle KernelObjectManager::Create(KernelObjectType type,
     e.name.assign(name, strnlen(name, 127));
   g_KernelLive.emplace(index, std::move(e));
   ++g_KernelCreated;
+  // SAM-178 (plan_v3 K-16): every kernel handle open is one Handle event.
+  HostJournal().Record(CurrentTickCount(), CoreEvent::Handle, owner_module_id,
+                       static_cast<uint32_t>(type));
   return KernelHandle{index, gen};
 }
 
@@ -119,7 +245,6 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
   // their own locks (EventBus, menu, omni, unsafe, services).
   std::vector<uint64_t> subs, widgets, intercepts, unsafe_hooks;
   std::vector<std::string> leaked_names;
-  bool has_services = false;
   size_t closed = 0;
   {
     std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
@@ -151,7 +276,6 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
         unsafe_hooks.push_back(e.payload);
         break;
       case KernelObjectType::Service:
-        has_services = true;
         break;
       case KernelObjectType::Timer:
       case KernelObjectType::Task:
@@ -170,8 +294,9 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
     ClearMenuWidgetsForModule(owner_module_id, widgets);
   if (!intercepts.empty())
     UninterceptNetForModule(intercepts);
-  if (has_services)
-    Service_UnregisterByOwner(owner_module_id);
+  // Always revoke: the table entry must die with the owner even when the
+  // bookkeeping already dropped it (no-op when nothing is registered).
+  Service_UnregisterByOwner(owner_module_id);
   // A leftover here is a plugin leak: the plugin never closed the handle
   // itself, so the kernel closed it on unload (K-06). Names go to the debug
   // channel (visible in dev; release keeps the channel too, debugger-only).
@@ -190,6 +315,11 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
     }
     OutputDebugStringA(note);
   }
+  // SAM-178 (plan_v3 K-16): the owner drain is one Handle summary event
+  // (code = closed count); per-handle opens were recorded in Create.
+  if (closed != 0)
+    HostJournal().Record(CurrentTickCount(), CoreEvent::Handle,
+                         owner_module_id, static_cast<uint32_t>(closed));
   return closed;
 }
 

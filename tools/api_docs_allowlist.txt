@@ -1189,9 +1189,7 @@ sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::MenuSync::Refresh
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::MenuSync::Size
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::PluginBase::OnLoad
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::PluginBase::OnUnload
-sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Topic::CMenuWidget
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Topic::Hash64Str
-sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Topic::Set
 sdk/include/dota/monitors.hpp:dota::monitors::CCamp::DistanceTo
 sdk/include/dota/monitors.hpp:dota::monitors::CCamp::IsAncient
 sdk/include/dota/monitors.hpp:dota::monitors::CCamp::IsLarge
@@ -1501,16 +1499,6 @@ sdk/include/dota/registries.hpp:dota::registries::ScriptApiNameCount
 sdk/include/dota/registries.hpp:dota::registries::ScriptBindingRoleCount
 sdk/include/dota/registries.hpp:dota::registries::ScriptParamCodeCount
 sdk/include/dota/registries.hpp:dota::registries::ScriptVmCount
-sdk/include/dota/reliability.hpp:dota::SDK::DumpToFile
-sdk/include/dota/reliability.hpp:dota::SDK::ExposeVersioned
-sdk/include/dota/reliability.hpp:dota::SDK::LastElapsedUs
-sdk/include/dota/reliability.hpp:dota::SDK::RecentEntriesInto
-sdk/include/dota/reliability.hpp:dota::SDK::RecentEntriesStream
-sdk/include/dota/reliability.hpp:dota::SDK::Record
-sdk/include/dota/reliability.hpp:dota::SDK::RecordDecision
-sdk/include/dota/reliability.hpp:dota::SDK::SetBudgetUs
-sdk/include/dota/reliability.hpp:dota::SDK::UseVersioned
-sdk/include/dota/reliability.hpp:dota::SDK::deprecated
 sdk/include/dota/rx.hpp:dota::rx::BakedCanvas::ApplyGaussianBlur
 sdk/include/dota/rx.hpp:dota::rx::BakedCanvas::Invalidate
 sdk/include/dota/rx.hpp:dota::rx::BakedCanvas::Render
