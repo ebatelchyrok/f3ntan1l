@@ -1536,6 +1536,41 @@ bool RunSuite180(const dota::detail::CoreApiTable *api) {
     CHECK(d.Len() == 0);
   }
 
+  // --- SAM-180 r2: Deque self-push aliasing across growth; empty ExtendFrom keeps gen ---
+  {
+    fn::Deque<std::string> d;
+    for (int i = 0; i < 8; ++i) d.PushBack(std::string("s") + std::to_string(i));
+    CHECK(d.Len() == 8 && d.Capacity() == 8);
+    d.PushBack(d.Front());
+    CHECK(d.Len() == 9 && d[0] == "s0" && d[8] == "s0");
+    while (d.Len() < d.Capacity()) d.PushBack("g");
+    CHECK(d.Len() == d.Capacity());
+    const std::string f = d.Front();
+    d.PushBack(std::move(d.Front()));
+    CHECK(d.Back() == f);
+    while (d.Len() < d.Capacity()) d.PushFront("h");
+    CHECK(d.Len() == d.Capacity());
+    const std::string b = d.Back();
+    d.PushFront(d.Back());
+    CHECK(d.Front() == b && d[1] == "h");
+    d.EmplaceBack(d.Front());
+    CHECK(d.Back() == d[0]);
+    while (d.Len() > 0) d.PopFront();
+    for (int i = 0; i < 4; ++i) d.PushBack(std::string("t") + std::to_string(i));
+    d.PopFront();
+    d.PopFront();
+    d.EmplaceFront(d.Back());
+    CHECK(d.Front() == "t3" && d.Len() == 3);
+    // Empty ExtendFrom writes nothing, so the generation is unchanged.
+    fn::InplaceVec<int, 4> v;
+    CHECK(v.Push(1).IsOk());
+    fn::InplaceVec<int, 4> esrc;
+    const uint32_t g0 = v.Mutation();
+    auto it = v.begin();
+    CHECK(v.ExtendFrom(esrc).IsOk() && v.Len() == 1);
+    CHECK(v.Mutation() == g0 && it.Gen() == v.Mutation());
+  }
+
   // --- Vec contract additions: Len/At/push_back/data/Mutation/checked iters ---
   {
     fn::Vec<int, 8> v;

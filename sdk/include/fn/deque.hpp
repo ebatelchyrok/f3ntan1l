@@ -58,15 +58,54 @@ class Deque {
         Bump();
     }
 
-    // What: grow the buffer when the next push would overflow it.
-    // Low-level: doubling Realloc, no host verbs.
-    // Cost: amortized O(1), no locks.
+    // What: grow the buffer and append the new element, building it BEFORE
+    // relocating the old ones (the new value may alias *this, e.g. PushBack(Front())).
+    // Low-level: policy Alloc/Free plus moves, no host verbs.
+    // Cost: O(count) moves on growth, no locks.
     // Thread: owning thread only.
-    void EnsureOneMore() {
-        if (count_ < cap_) return;
-        uint32_t next = cap_ == 0 ? 8u : cap_ * 2u;
+    template <typename... Args>
+    T& GrowBack(Args&&... args) {
+        const uint32_t next_cap = cap_ == 0 ? 8u : cap_ * 2u;
         FN_ASSERT(cap_ == 0 || cap_ <= UINT32_MAX / 2u, "fn::Deque capacity overflow");
-        Realloc(next);
+        FN_ASSERT(next_cap <= SIZE_MAX / sizeof(T), "fn::Deque size overflow");
+        T* next = static_cast<T*>(MemPolicy::Alloc(next_cap * sizeof(T), alignof(T)));
+        T* slot = ::new (&next[count_]) T(std::forward<Args>(args)...);
+        for (uint32_t i = 0; i < count_; ++i) {
+            ::new (&next[i]) T(std::move((*this)[i]));
+            (*this)[i].~T();
+        }
+        if (buf_) MemPolicy::Free(buf_, cap_ * sizeof(T), alignof(T));
+        buf_ = next;
+        cap_ = next_cap;
+        head_ = 0;
+        ++count_;
+        Bump();
+        return *slot;
+    }
+
+    // What: grow the buffer and prepend the new element, building it BEFORE
+    // relocating the old ones (the new value may alias *this, e.g. PushFront(Back())).
+    // Low-level: policy Alloc/Free plus moves, no host verbs.
+    // Cost: O(count) moves on growth, no locks.
+    // Thread: owning thread only.
+    template <typename... Args>
+    T& GrowFront(Args&&... args) {
+        const uint32_t next_cap = cap_ == 0 ? 8u : cap_ * 2u;
+        FN_ASSERT(cap_ == 0 || cap_ <= UINT32_MAX / 2u, "fn::Deque capacity overflow");
+        FN_ASSERT(next_cap <= SIZE_MAX / sizeof(T), "fn::Deque size overflow");
+        T* next = static_cast<T*>(MemPolicy::Alloc(next_cap * sizeof(T), alignof(T)));
+        T* slot = ::new (&next[0]) T(std::forward<Args>(args)...);
+        for (uint32_t i = 0; i < count_; ++i) {
+            ::new (&next[i + 1u]) T(std::move((*this)[i]));
+            (*this)[i].~T();
+        }
+        if (buf_) MemPolicy::Free(buf_, cap_ * sizeof(T), alignof(T));
+        buf_ = next;
+        cap_ = next_cap;
+        head_ = 0;
+        ++count_;
+        Bump();
+        return *slot;
     }
 
 public:
@@ -167,10 +206,13 @@ public:
     // Thread: owning thread only.
     void PushBack(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
-        EnsureOneMore();
-        ::new (&buf_[Phys(count_)]) T(v);
-        ++count_;
-        Bump();
+        if (count_ < cap_) {
+            ::new (&buf_[Phys(count_)]) T(v);
+            ++count_;
+            Bump();
+        } else {
+            GrowBack(v);
+        }
     }
 
     // What: append at the back by move, growing the buffer when full.
@@ -178,10 +220,13 @@ public:
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
     void PushBack(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
-        EnsureOneMore();
-        ::new (&buf_[Phys(count_)]) T(std::move(v));
-        ++count_;
-        Bump();
+        if (count_ < cap_) {
+            ::new (&buf_[Phys(count_)]) T(std::move(v));
+            ++count_;
+            Bump();
+        } else {
+            GrowBack(std::move(v));
+        }
     }
 
     // What: std spelling of PushBack.
@@ -207,11 +252,14 @@ public:
     // Thread: owning thread only.
     void PushFront(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
-        EnsureOneMore();
-        head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
-        ::new (&buf_[head_]) T(v);
-        ++count_;
-        Bump();
+        if (count_ < cap_) {
+            head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
+            ::new (&buf_[head_]) T(v);
+            ++count_;
+            Bump();
+        } else {
+            GrowFront(v);
+        }
     }
 
     // What: prepend at the front by move, growing the buffer when full.
@@ -219,11 +267,14 @@ public:
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
     void PushFront(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
-        EnsureOneMore();
-        head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
-        ::new (&buf_[head_]) T(std::move(v));
-        ++count_;
-        Bump();
+        if (count_ < cap_) {
+            head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
+            ::new (&buf_[head_]) T(std::move(v));
+            ++count_;
+            Bump();
+        } else {
+            GrowFront(std::move(v));
+        }
     }
 
     // What: std spelling of PushFront.
@@ -249,11 +300,13 @@ public:
     // Thread: owning thread only.
     template <typename... Args>
     T& EmplaceBack(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
-        EnsureOneMore();
-        T* p = ::new (&buf_[Phys(count_)]) T(std::forward<Args>(args)...);
-        ++count_;
-        Bump();
-        return *p;
+        if (count_ < cap_) {
+            T* p = ::new (&buf_[Phys(count_)]) T(std::forward<Args>(args)...);
+            ++count_;
+            Bump();
+            return *p;
+        }
+        return GrowBack(std::forward<Args>(args)...);
     }
 
     // What: build at the front in place, growing the buffer when full.
@@ -262,12 +315,14 @@ public:
     // Thread: owning thread only.
     template <typename... Args>
     T& EmplaceFront(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
-        EnsureOneMore();
-        head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
-        T* p = ::new (&buf_[head_]) T(std::forward<Args>(args)...);
-        ++count_;
-        Bump();
-        return *p;
+        if (count_ < cap_) {
+            head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
+            T* p = ::new (&buf_[head_]) T(std::forward<Args>(args)...);
+            ++count_;
+            Bump();
+            return *p;
+        }
+        return GrowFront(std::forward<Args>(args)...);
     }
 
     // What: drop the back element, FN_ASSERT on empty.

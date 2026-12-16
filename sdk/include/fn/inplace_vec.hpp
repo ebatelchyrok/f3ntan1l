@@ -396,7 +396,7 @@ public:
             ::new (Slot(size_)) T(v);
             ++size_;
         }
-        Bump();
+        if (size_ != start) Bump();
         return Result<void, CapacityError>::MakeOk();
     }
 
