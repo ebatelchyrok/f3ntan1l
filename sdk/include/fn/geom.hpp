@@ -543,7 +543,7 @@ constexpr bool Contains(const Circle &c, Point3 p) noexcept {
 }
 
 // What: точка внутри 3D-конуса (ось обязана быть единичной).
-// Low-level: along >= 0 и along^2 >= |d|^2 * cos^2(half), без <cmath>.
+// Low-level: угол между d и осью <= half через косинус, без <cmath>.
 // Cost: без аллокаций; регистры.
 // Thread: any; constant-evaluated.
 constexpr bool Contains(const Cone &c, Point3 p) noexcept {
@@ -559,10 +559,18 @@ constexpr bool Contains(const Cone &c, Point3 p) noexcept {
   if (dist2 == 0.0f)
     return true; // вершина принадлежит любому невырожденному конусу
   const float along = d.Dot(c.dir);
-  if (!(along >= 0.0f))
-    return false;
   const float cos_h = Cos(c.half_angle_rad);
-  return along * along >= dist2 * cos_h * cos_h;
+  if (cos_h >= 0.0f) {
+    // Острый конус: along >= 0 и along^2 >= |d|^2 * cos^2(half).
+    if (!(along >= 0.0f))
+      return false;
+    return along * along >= dist2 * cos_h * cos_h;
+  }
+  // Широкий конус (half > 90°): спереди всё внутри (угол <= 90° < half),
+  // сзади — along >= |d| * cos(half): along^2 <= |d|^2 * cos^2(half).
+  if (along >= 0.0f)
+    return true;
+  return along * along <= dist2 * cos_h * cos_h;
 }
 
 // What: точка внутри осевого ящика (границы включительно).

@@ -240,6 +240,16 @@ struct Beta {
       return 0.5f;
     return alpha / (alpha + beta);
   }
+  // What: дисперсия ab/((a+b)^2*(a+b+1)) (неположительные дают 0).
+  // Low-level: сложение/умножение/деление с защитой, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Var() const noexcept {
+    if (!(alpha > 0.0f) || !(beta > 0.0f))
+      return 0.0f;
+    const float s = alpha + beta;
+    return alpha * beta / (s * s * (s + 1.0f));
+  }
   // What: сэмпл x/(x+y) из двух гамма-величин.
   // Low-level: GammaSample дважды (см. ниже), без кучи.
   // Cost: без аллокаций; регистры.
@@ -274,6 +284,15 @@ struct Gamma {
     if (!(shape > 0.0f) || !(rate > 0.0f))
       return 0.0f;
     return shape / rate;
+  }
+  // What: дисперсия shape/rate^2 (неположительные параметры дают 0).
+  // Low-level: деление с защитой знаменателя, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Var() const noexcept {
+    if (!(shape > 0.0f) || !(rate > 0.0f))
+      return 0.0f;
+    return shape / (rate * rate);
   }
   // What: сэмпл (добор через Gamma(shape+1)*U^(1/shape) при shape < 1).
   // Low-level: нормальные пробы + fn::Log/fn::Exp, без кучи.
@@ -710,29 +729,34 @@ constexpr float Laplace(uint32_t k, uint32_t n, uint32_t classes = 2) noexcept {
 // наблюдениям»): априорное Beta + счётчики успехов/провалов.
 struct BetaBinomial {
   Beta prior{1.0f, 1.0f};
+  uint32_t hits_ = 0;  // наблюдаемые успехи (для Wilson, без априора)
+  uint32_t total_ = 0; // наблюдаемые испытания
 
   constexpr BetaBinomial() noexcept = default;
   constexpr BetaBinomial(float a, float b) noexcept : prior(a, b) {}
 
-  // What: учёт наблюдения (успех растит alpha, провал — beta).
-  // Low-level: делегирует Beta::Update, ни во что не lowers.
+  // What: учёт наблюдения (успех растит alpha, провал — beta; счётчики
+  // Wilson растут только от наблюдений, априор в них не входит).
+  // Low-level: делегирует Beta::Update + два инкремента.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
-  constexpr void Update(bool success) noexcept { prior.Update(success); }
+  constexpr void Update(bool success) noexcept {
+    prior.Update(success);
+    hits_ += success ? 1u : 0u;
+    ++total_;
+  }
   // What: апостериорное среднее alpha/(alpha+beta).
   // Low-level: делегирует Beta::Mean, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
   constexpr float Mean() const noexcept { return prior.Mean(); }
-  // What: интервал Уилсона по накопленным успехам/испытаниям (~95%).
-  // Low-level: счётчики минус априорные единицы + WilsonInterval.
+  // What: интервал Уилсона по наблюдаемым успехам/испытаниям (~95%;
+  // без наблюдений даёт [0, 1]).
+  // Low-level: WilsonInterval по точным счётчикам, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
   constexpr Interval Wilson() const noexcept {
-    const float a = prior.alpha < 1.0f ? 0.0f : prior.alpha - 1.0f;
-    const float b = prior.beta < 1.0f ? 0.0f : prior.beta - 1.0f;
-    return WilsonInterval(static_cast<uint32_t>(a),
-                          static_cast<uint32_t>(a + b));
+    return WilsonInterval(hits_, total_);
   }
 };
 
@@ -744,6 +768,12 @@ static_assert(Normal{}.Pdf(0.0f) > 0.3989f && Normal{}.Pdf(0.0f) < 0.3990f);
 static_assert(Normal{}.Cdf(0.0f) > 0.4999f && Normal{}.Cdf(0.0f) < 0.5001f);
 static_assert(Bernoulli{0.7f}.Pmf(true) == 0.7f);
 static_assert(Bernoulli{0.7f}.Pmf(false) == 0.3f);
+static_assert(Gamma{2.0f, 1.0f}.Var() == 2.0f);
+static_assert(Gamma{2.0f, 2.0f}.Var() == 0.5f);
+static_assert(Beta{2.0f, 5.0f}.Var() > 0.0255f &&
+              Beta{2.0f, 5.0f}.Var() < 0.0256f); // 10/392 ~= 0.02551
+static_assert(Beta{1.0f, 1.0f}.Var() > 0.0833f &&
+              Beta{1.0f, 1.0f}.Var() < 0.0834f); // 1/12 ~= 0.08333
 static_assert(Exponential{2.0f}.Pdf(0.0f) == 2.0f);
 static_assert(Exponential{2.0f}.Cdf(0.0f) == 0.0f);
 static_assert(Poisson{1.0f}.Pmf(0) > 0.3678f && Poisson{1.0f}.Pmf(0) < 0.3679f);

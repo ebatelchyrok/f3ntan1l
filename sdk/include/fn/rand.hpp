@@ -130,7 +130,9 @@ class Rng {
   }
 
 public:
-  constexpr Rng() noexcept = default;
+  // Дефолт детерминированно сидирован фиксированной константой (не ноль):
+  // нулевое состояние xoshiro256++ застревает навсегда (NextU64 всегда 0).
+  constexpr Rng() noexcept : Rng(kGolden) {}
 
   constexpr explicit Rng(uint64_t seed) noexcept { Seed(seed); }
 
@@ -161,12 +163,13 @@ public:
   constexpr uint32_t NextU32() noexcept {
     return static_cast<uint32_t>(NextU64() >> 32);
   }
-  // What: равномерное [0, 1) с 53 битами точности.
-  // Low-level: старшие 53 бита NextU64, умноженные на 2^-53.
+  // What: равномерное [0, 1) с 24 битами точности.
+  // Low-level: старшие 24 бита NextU64, умноженные на 2^-24 в float32:
+  // степень двойки точна, максимум (2^24-1)/2^24 < 1 строго.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
   constexpr float NextFloat01() noexcept {
-    return static_cast<float>((NextU64() >> 11) * 1.1102230246251565e-16);
+    return static_cast<float>(NextU64() >> 40) * (1.0f / 16777216.0f);
   }
   // What: равномерное [lo, hi).
   // Low-level: NextFloat01, масштабированный на интервал.
@@ -186,7 +189,8 @@ public:
     return lo +
            static_cast<uint32_t>((static_cast<uint64_t>(NextU32()) * n) >> 32);
   }
-  // What: равномерное целое [0, n) без modulo-смещения (n == 0 даёт 0).
+  // What: равномерное целое [0, n) (n == 0 даёт 0; без modulo-смещения
+  // при n <= 2^32, при большем n — остаток от NextU64 со смещением).
   // Low-level: multiply-high для n <= 2^32, иначе остаток от NextU64.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.

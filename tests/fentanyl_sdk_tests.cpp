@@ -22178,6 +22178,21 @@ bool RunSuiteSam185() {
                          fn::Sphere{{5.0f, 1.0f, 0.0f}, 2.0f}));
     CHECK(!fn::Intersects(fn::Segment{{0.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}},
                           fn::Sphere{{5.0f, 3.0f, 0.0f}, 2.0f}));
+    // Широкий конус (half = 2.0 рад ~ 114.6°): точка под 80° к оси внутри,
+    // точка под 100° (слегка сзади) внутри, под 150° — снаружи.
+    CHECK(fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 2.0f, 10.0f},
+        fn::Point3{0.8682f, 4.9240f, 0.0f}));
+    CHECK(fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 2.0f, 10.0f},
+        fn::Point3{-0.8682f, 4.9240f, 0.0f}));
+    CHECK(!fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 2.0f, 10.0f},
+        fn::Point3{-4.3301f, 2.5f, 0.0f}));
+    // Острый конус не изменился: 80° при half = 0.5 снаружи.
+    CHECK(!fn::Contains(
+        fn::Cone{{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 0.5f, 10.0f},
+        fn::Point3{0.8682f, 4.9240f, 0.0f}));
   }
 
   // --- 3. Rng: детерминизм по сиду, Fork, Save/Load ---
@@ -22207,6 +22222,22 @@ bool RunSuiteSam185() {
       CHECK(v >= 5u && v < 10u);
       const float f = r.NextFloat01();
       CHECK(f >= 0.0f && f < 1.0f);
+    }
+    // Дефолтный Rng сидирован (не нулевое состояние) и детерминирован.
+    {
+      fn::Rng d1, d2;
+      CHECK(d1.NextU64() != 0u); // нулевое состояние застревает на нуле
+      for (int i = 0; i < 8; ++i)
+        CHECK(d1.NextU64() == d2.NextU64());
+    }
+    // NextFloat01 строго < 1 на длинной серии (иначе Uniform вернул бы hi,
+    // а Log(0) дал бы inf в Normal/Exponential/Gamma).
+    {
+      fn::Rng rf(777ULL);
+      for (int i = 0; i < 20000; ++i) {
+        const float f = rf.NextFloat01();
+        CHECK(f >= 0.0f && f < 1.0f);
+      }
     }
   }
 
@@ -22433,6 +22464,30 @@ bool RunSuiteSam185() {
       CHECK(mean_of(xg, kN * 2) > 1.9f && mean_of(xg, kN * 2) < 2.1f);
       CHECK(mean_of(xb, kN * 2) > 0.26f && mean_of(xb, kN * 2) < 0.32f);
     }
+    // Ветка shape < 1 (добор Gamma(shape+1)*U^(1/shape)) и Beta с
+    // параметром < 1: средние сходятся к теории.
+    {
+      fn::Rng rng(1008ULL);
+      const fn::stats::Gamma g05(0.5f, 1.0f); // среднее 0.5
+      const fn::stats::Beta be05(0.5f, 0.5f); // среднее 0.5
+      float xg[kN * 2]{};
+      float xb[kN * 2]{};
+      for (int i = 0; i < kN * 2; ++i) {
+        xg[i] = g05.Sample(rng);
+        xb[i] = be05.Sample(rng);
+        CHECK(xg[i] >= 0.0f);
+        CHECK(xb[i] >= 0.0f && xb[i] <= 1.0f);
+      }
+      CHECK(mean_of(xg, kN * 2) > 0.44f && mean_of(xg, kN * 2) < 0.56f);
+      CHECK(mean_of(xb, kN * 2) > 0.47f && mean_of(xb, kN * 2) < 0.53f);
+    }
+    // Дисперсии Beta/Gamma по замкнутым формулам.
+    {
+      CHECK_NEAR(fn::stats::Gamma{2.0f, 1.0f}.Var(), 2.0f, 1e-6f);
+      CHECK_NEAR(fn::stats::Gamma{2.0f, 2.0f}.Var(), 0.5f, 1e-6f);
+      CHECK_NEAR(fn::stats::Beta{2.0f, 5.0f}.Var(), 10.0f / 392.0f, 1e-6f);
+      CHECK_NEAR(fn::stats::Beta{1.0f, 1.0f}.Var(), 1.0f / 12.0f, 1e-6f);
+    }
     // Категориальное {1, 2, 3, 4}: доли 0.1/0.2/0.3/0.4 +- 0.03.
     {
       fn::Rng rng(1006ULL);
@@ -22470,6 +22525,15 @@ bool RunSuiteSam185() {
       h.Push(9.0f); // зажим в крайнюю корзину
       CHECK(h.Total() == 4 && h.Count(0) == 1 && h.Count(1) == 1 &&
             h.Count(2) == 1 && h.Count(3) == 1);
+      // Без наблюдений Wilson даёт [0, 1], априор на счётчики не влияет.
+      {
+        const fn::stats::BetaBinomial fresh;
+        const fn::stats::Interval w0 = fresh.Wilson();
+        CHECK(w0.lo == 0.0f && w0.hi == 1.0f);
+        const fn::stats::BetaBinomial strong(5.0f, 5.0f);
+        const fn::stats::Interval w5 = strong.Wilson();
+        CHECK(w5.lo == 0.0f && w5.hi == 1.0f);
+      }
       fn::stats::BetaBinomial bb;
       for (int i = 0; i < 7; ++i)
         bb.Update(true);
