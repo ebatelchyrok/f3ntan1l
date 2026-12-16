@@ -1,7 +1,7 @@
 {
-  "t0_lean": 86644,
-  "t1": 256476,
-  "all": 1142663,
+  "t0_lean": 87057,
+  "t1": 258142,
+  "all": 1144742,
   "files": {
     "algo": 30914,
     "bench": 8342,
@@ -53,7 +53,7 @@
     "priority_queue": 3627,
     "rand": 12536,
     "refined": 3677,
-    "reflect": 39049,
+    "reflect": 40715,
     "result": 260,
     "result_core": 25022,
     "result_ops": 37128,
@@ -69,7 +69,7 @@
     "span2d": 2907,
     "speculate": 16170,
     "stats": 34832,
-    "stop_token": 1698,
+    "stop_token": 2111,
     "str": 16556,
     "strbuf": 13503,
     "sync": 24454,

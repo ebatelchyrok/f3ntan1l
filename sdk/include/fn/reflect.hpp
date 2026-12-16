@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -703,6 +704,52 @@ constexpr auto Tie(const T& obj) {
 
 namespace detail {
 
+// True when T{} is a constant expression (constant init + destruction:
+// exactly what `kFieldInstance<T>` needs; MSVC C2131 otherwise, e.g. SAM-192
+// Plugin owning dota::Script). Others take the index-name fallback below.
+template <class T>
+concept ConstexprMaterializable = requires {
+    typename std::bool_constant<(T{}, true)>;
+};
+
+constexpr std::size_t IndexDigits(std::size_t v) noexcept {
+    std::size_t n = 1;
+    while (v >= 10) {
+        v /= 10;
+        ++n;
+    }
+    return n;
+}
+
+// Fallback name ("#0", ...) for non-constexpr aggregates; unique per field.
+// TickFields/StopFields ignore names, real names are unaffected.
+template <std::size_t I>
+struct IndexFieldName {
+    static constexpr std::array<char, 24> kText = [] {
+        std::array<char, 24> b{};
+        b[0] = '#';
+        std::size_t v = I;
+        const std::size_t n = IndexDigits(I);
+        for (std::size_t k = n; k > 0; --k) {
+            b[k] = static_cast<char>('0' + (v % 10));
+            v /= 10;
+        }
+        return b;
+    }();
+    static constexpr std::string_view value{kText.data(), 1 + IndexDigits(I)};
+};
+
+template <class T, std::size_t I>
+constexpr std::string_view RealFieldName(std::true_type) {
+    return ParseFieldName(
+        PtrSignature<T, &std::get<I>(Tie(kFieldInstance<T>))>());
+}
+
+template <class T, std::size_t I>
+constexpr std::string_view RealFieldName(std::false_type) {
+    return IndexFieldName<I>::value;
+}
+
 template <class T, std::size_t I>
 struct NameOf {
     static_assert(::fn::Reflectable<T>, "fn::reflect: type must be an aggregate "
@@ -715,7 +762,7 @@ struct NameOf {
                                               "range for this aggregate "
                                               "(see docs/fn_runtime.md)");
     static constexpr std::string_view value =
-        ParseFieldName(PtrSignature<T, &std::get<I>(Tie(kFieldInstance<T>))>());
+        RealFieldName<T, I>(std::bool_constant<ConstexprMaterializable<T>>{});
     static_assert(!value.empty(), "fn::reflect: cannot derive a field name from "
                                   "the compiler signature; the type is outside "
                                   "the supported set (see docs/fn_runtime.md)");
