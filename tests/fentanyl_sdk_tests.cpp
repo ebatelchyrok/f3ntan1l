@@ -25622,8 +25622,12 @@ bool RunSuiteSam187(const HostBindings &host,
     bool moved = false;
     bool live = true;
     bool submitted = true;
+    bool pre_live = true;
+    bool pre_submitted = true;
     {
       dota::ctx::GameCtx g0;
+      auto ord_pre = g0.Orders();
+      CHECK(ord_pre.Live());
       auto hop = g0.On<fn::Worker>();
       (void)hop;
       moved = g0.IsMovedFrom();
@@ -25632,13 +25636,17 @@ bool RunSuiteSam187(const HostBindings &host,
       live = ord.Live();
       dota::OrderEvent ev{};
       submitted = ord.Submit(ev);
+      pre_live = ord_pre.Live();
+      pre_submitted = ord_pre.Submit(ev);
       (void)ord;
     }
     fn::InitCrt(saved);
     CHECK(moved);
     CHECK(!live);
     CHECK(!submitted);
-    CHECK(cap.calls == 3);
+    CHECK(!pre_live);
+    CHECK(!pre_submitted);
+    CHECK(cap.calls == 4);
     CHECK(cap.msg != nullptr &&
           std::strstr(cap.msg, "SAM187-B21") != nullptr &&
           std::strstr(cap.msg, "moved-from") != nullptr);

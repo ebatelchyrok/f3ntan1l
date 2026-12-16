@@ -24,12 +24,13 @@
 #include <utility>
 
 // SAM-187 (plan_v3 K-07/R-07): execution-level tags for ctx.On/Post/Defer.
-// Game = game thread, Worker = worker pool. Declared here (not in a new
-// fn/*.hpp) on purpose: fn-budget-check pins the total fn/ source size, so
-// the tags ride with their only consumer. Kept on one line on purpose:
-// tools/api_docs.py never pops a mid-file braced namespace, so a block here
-// would misqualify every symbol below as fn::*.
-namespace fn { struct Game {}; struct Worker {}; }
+// One tag per level; only Game (game thread) and Worker (worker pool) have a
+// scheduler behind them, the other four rebind with On<Tag>() only. Declared
+// here (not in a new fn/*.hpp) on purpose: fn-budget-check pins the total
+// fn/ source size, so the tags ride with their only consumer. Kept on one
+// line on purpose: tools/api_docs.py never pops a mid-file braced namespace,
+// so a block here would misqualify every symbol below as fn::*.
+namespace fn { struct Game {}; struct Worker {}; struct Hook {}; struct Draw {}; struct Idle {}; struct Init {}; }
 
 namespace dota::ctx {
 
@@ -96,13 +97,20 @@ template <> struct SchedFor<fn::Worker> {
     using type = fn::exec::WorkerPoolScheduler;
 };
 
+// Only Game/Worker have a scheduler behind them; the other four levels are
+// reached with On<Tag>() (level rebind, no hop) and reject On(fn)/Post/Defer.
+template <typename Tag> inline constexpr bool kSchedulable =
+    std::is_same_v<Tag, fn::Game> || std::is_same_v<Tag, fn::Worker>;
+
 // On<Tag>() result context per tag; specialized after the six structs.
 template <typename Tag> struct CtxFor;
 
 // Inline level rebind for co_await ctx.On<Tag>(): completes synchronously
-// (no thread hop; a real hop inside dota::Task would break its game-thread
-// stepping contract, enforced by await_transform) and yields the new level
-// context. The source was already marked moved-from by On().
+// (await_ready is always true: the level type changes, the thread does not;
+// a real hop inside dota::Task would break its game-thread stepping contract,
+// enforced by await_transform) and yields the new level context. The real
+// thread hop is On(fn)/Post/Defer. The source was already marked moved-from
+// by On().
 template <typename To> struct LevelHop {
     To ctx;
     bool await_ready() const noexcept { return true; }
@@ -113,7 +121,7 @@ template <typename To> struct LevelHop {
 // Shared move-only root: generation guard plus the uniform transition set
 // (On/Post/Defer). Per-level verbs live on the derived structs below.
 template <typename D> struct CtxCore {
-    uint32_t gen_ = kLiveGen;
+    friend D;
 
     constexpr CtxCore() noexcept = default;
     CtxCore(const CtxCore&) = delete;
@@ -139,8 +147,11 @@ template <typename D> struct CtxCore {
 
     template <typename Tag> auto On() & noexcept {
         using To = typename CtxFor<Tag>::type;
+        const bool live = CheckLive();
         MarkMoved();
-        return LevelHop<To>{To{}};
+        To next;
+        if (!live) next.MarkMoved();
+        return LevelHop<To>{std::move(next)};
     }
     // Transitions need an owning context; the shared dota::g only observes.
     template <typename Tag> auto On() const& noexcept {
@@ -153,8 +164,16 @@ template <typename D> struct CtxCore {
 
     // Runs fn on the Tag level and resumes here with fn's result. Game
     // completes on the next game tick; Worker computes on the pool and hops
-    // back to the game tick, so both stay awaitable in dota::Task.
+    // back to the game tick, so both stay awaitable in dota::Task. Dev: a
+    // moved-from source reports [SAM187-B21]; the work is still scheduled
+    // (the coroutine must stay awaitable), so drop the result.
     template <typename Tag, typename Fn> auto On(Fn&& fn) const noexcept {
+        static_assert(kSchedulable<Tag>,
+            "[SAM187-B21] dota::ctx On(fn) schedules on the game tick "
+            "(fn::Game) or the worker pool (fn::Worker) only; other levels "
+            "are reached with co_await ctx.On<Tag>(), which rebinds the "
+            "level inline");
+        (void)CheckLive();
         using Decayed = std::decay_t<Fn>;
         static_assert(std::is_nothrow_invocable_v<Decayed&>,
             "dota::ctx On(fn) needs a nothrow callable taking no arguments");
@@ -174,12 +193,13 @@ template <typename D> struct CtxCore {
     }
 
     // Deferred call on the Tag level, APC/DPC-style (R-07): Post targets the
-    // game tick, Defer the worker pool. Returns a JoinHandle: poll TryJoin
-    // (or Join off the game thread) instead of awaiting inline.
-    template <typename Tag, typename Fn> auto Post(Fn&& fn) const noexcept {
+    // game tick by default, Defer the worker pool by default. Returns a
+    // JoinHandle: poll TryJoin (or Join off the game thread) instead of
+    // awaiting inline.
+    template <typename Tag = fn::Game, typename Fn> auto Post(Fn&& fn) const noexcept {
         return SubmitOn<Tag>(static_cast<Fn&&>(fn));
     }
-    template <typename Tag, typename Fn> auto Defer(Fn&& fn) const noexcept {
+    template <typename Tag = fn::Worker, typename Fn> auto Defer(Fn&& fn) const noexcept {
         return SubmitOn<Tag>(static_cast<Fn&&>(fn));
     }
 
@@ -187,6 +207,11 @@ private:
     template <typename Tag, typename Fn>
     fn::JoinHandle<std::invoke_result_t<std::decay_t<Fn>&>>
     SubmitOn(Fn&& fn) const noexcept {
+        static_assert(kSchedulable<Tag>,
+            "[SAM187-B21] dota::ctx Post/Defer schedule on the game tick "
+            "(fn::Game) or the worker pool (fn::Worker) only; other levels "
+            "are reached with co_await ctx.On<Tag>(), which rebinds the "
+            "level inline");
         using Decayed = std::decay_t<Fn>;
         static_assert(std::is_nothrow_invocable_v<Decayed&>,
             "dota::ctx Post/Defer need a nothrow callable taking no arguments");
@@ -203,6 +228,12 @@ private:
         out.Start(std::move(sender));
         return out;
     }
+
+private:
+    // Owning generation: GameOrders borrows its address (never a snapshot),
+    // so a view taken before On() dies with the old context. Private: a dead
+    // context cannot be revived by assigning the generation from outside.
+    uint32_t gen_ = kLiveGen;
 };
 
 } // namespace detail
@@ -264,8 +295,6 @@ struct HookCtx : detail::CtxCore<HookCtx> {
         "[SAM187-B21] dota::HookCtx used after move: co_await h.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
 
-    Flow decision_ = Flow::Continue;
-
     // What: cancel the intercepted call (the hook returns Flow::Consume).
     // Low-level: records the decision; no verbs.
     // Cost: none.
@@ -300,6 +329,9 @@ struct HookCtx : detail::CtxCore<HookCtx> {
             "h.On<fn::Game>() and issue orders from the new GameCtx (or post "
             "them with Post<fn::Game>(...))");
     }
+
+private:
+    Flow decision_ = Flow::Continue;
 };
 
 // What: draw level (plan_v3 K-07 Frame): overlay thread, once per frame;
@@ -403,6 +435,18 @@ template <> struct detail::CtxFor<fn::Game> {
 };
 template <> struct detail::CtxFor<fn::Worker> {
     using type = WorkerCtx;
+};
+template <> struct detail::CtxFor<fn::Hook> {
+    using type = HookCtx;
+};
+template <> struct detail::CtxFor<fn::Draw> {
+    using type = DrawCtx;
+};
+template <> struct detail::CtxFor<fn::Idle> {
+    using type = IdleCtx;
+};
+template <> struct detail::CtxFor<fn::Init> {
+    using type = InitCtx;
 };
 
 inline Live<CHero> TempestDouble() noexcept {
@@ -669,18 +713,25 @@ struct GameOrders;
 // What: order verbs bound to one GameCtx: the only callable Orders() in the
 // six execution levels. A moved-from view reports [SAM187-B21] and drops the
 // call instead of touching the world.
-// Low-level: ctx::Orders free functions above, guarded by the context
+// Low-level: ctx::Orders free functions above, guarded by the borrowed owner
 // generation; no extra cost, no dynamic init.
 // Cost: no allocation, no locks; one verb batch per call at most.
 // Thread: game thread only.
 struct GameOrders {
-    explicit GameOrders(uint32_t gen) noexcept : gen_(gen) {}
+    GameOrders(const GameOrders&) = delete;
+    GameOrders& operator=(const GameOrders&) = delete;
+    GameOrders(GameOrders&& o) noexcept : gen_(o.gen_) { o.gen_ = nullptr; }
+    GameOrders& operator=(GameOrders&& o) noexcept {
+        gen_ = o.gen_;
+        o.gen_ = nullptr;
+        return *this;
+    }
 
     // What: whether this view still belongs to a live context.
-    // Low-level: generation compare; no verbs.
+    // Low-level: borrowed generation compare; no verbs.
     // Cost: none.
     // Thread: any.
-    bool Live() const noexcept { return gen_ != detail::kMovedGen; }
+    bool Live() const noexcept { return gen_ != nullptr && *gen_ != detail::kMovedGen; }
 
     // What: submit a composed order event.
     // Low-level: Orders::Submit, dropped with [SAM187-B21] when moved-from.
@@ -689,7 +740,7 @@ struct GameOrders {
     bool Submit(
         const OrderEvent& ev, Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
         uint32_t ttl_ms = ::dota::detail::kDefaultOrderTtlMs) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
@@ -704,7 +755,7 @@ struct GameOrders {
         Vector pos,
         Enum::OrderPriority prio = Enum::OrderPriority::Move,
         bool queue = false) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
@@ -716,7 +767,7 @@ struct GameOrders {
     // Cost: one verb batch; no allocation, no locks.
     // Thread: game thread only.
     bool AttackMove(Vector pos, bool queue = false) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
@@ -731,7 +782,7 @@ struct GameOrders {
         const CNPC& target,
         Enum::OrderPriority prio = Enum::OrderPriority::Patrol,
         bool queue = false) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
@@ -743,7 +794,7 @@ struct GameOrders {
     // Cost: one verb batch; no allocation, no locks.
     // Thread: game thread only.
     bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = false) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
@@ -758,7 +809,7 @@ struct GameOrders {
         const CAbility& ab,
         Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
         bool queue = false) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
@@ -774,11 +825,27 @@ struct GameOrders {
         Vector pos,
         Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
         bool queue = false) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
         return Orders::CastPosition(ab, pos, prio, queue);
+    }
+
+    // What: cast a unit-target ability with the local hero.
+    // Low-level: Orders::CastTarget, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool CastTarget(
+        const CAbility& ab,
+        const CNPC& target,
+        Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+        bool queue = false) const noexcept {
+        if (!Live()) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::CastTarget(ab, target, prio, queue);
     }
 
     // What: cast an ability picking the targeting mode from its behavior.
@@ -790,7 +857,7 @@ struct GameOrders {
         const CNPC& target,
         Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
         bool queue = false) const noexcept {
-        if (gen_ == detail::kMovedGen) {
+        if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
@@ -798,7 +865,18 @@ struct GameOrders {
     }
 
 private:
-    uint32_t gen_ = detail::kMovedGen;
+    friend struct GameCtx;
+    // What: bind to the owning context's generation (never a snapshot): a view
+    // taken before co_await g.On<...>() dies with the old context, and no live
+    // view can be forged without a context. Borrows only: keep views as
+    // temporaries, never in fields and never past the context (dev check, not
+    // lifetime safety).
+    // Low-level: stores the owner generation address; no verbs.
+    // Cost: none.
+    // Thread: any.
+    explicit GameOrders(const uint32_t* gen) noexcept : gen_(gen) {}
+    GameOrders() noexcept = default; // Dead view for moved-from contexts.
+    const uint32_t* gen_ = nullptr;
 };
 
 // What: game-level order verbs bound to this context (the only callable
@@ -807,8 +885,8 @@ private:
 // Cost: no allocation, no locks; one verb batch per call at most.
 // Thread: game thread only.
 inline GameOrders GameCtx::Orders() const noexcept {
-    if (!CheckLive()) return GameOrders(detail::kMovedGen);
-    return GameOrders(gen_);
+    if (!CheckLive()) return GameOrders{};
+    return GameOrders{&gen_};
 }
 
 } // namespace dota::ctx
