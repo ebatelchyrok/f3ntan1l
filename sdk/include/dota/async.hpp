@@ -1271,6 +1271,11 @@ public:
                 child_foreign_pr.parent = h;
                 child_foreign_pr.frame.file = site_file_;
                 child_foreign_pr.frame.line = site_line_;
+                // Цепочка AsyncDepth не должна рваться на foreign-границе:
+                // когда ждущий кадр несёт свой узел стека — линкуем его.
+                if constexpr (requires(Promise& p) { p.frame; }) {
+                    child_foreign_pr.frame.parent = &h.promise().frame;
+                }
                 if (child_foreign_pr.pending ||
                     child_foreign_pr.await_parked ||
                     child_foreign_pr.awaiting_child ||
@@ -1499,6 +1504,9 @@ public:
                 child_foreign_pr.parent = h;
                 child_foreign_pr.frame.file = site_file_;
                 child_foreign_pr.frame.line = site_line_;
+                if constexpr (requires(Promise& p) { p.frame; }) {
+                    child_foreign_pr.frame.parent = &h.promise().frame;
+                }
                 if (child_foreign_pr.pending ||
                     child_foreign_pr.await_parked ||
                     child_foreign_pr.awaiting_child ||
@@ -1735,8 +1743,11 @@ Task<T> Retry(Task<T> (*make)(), int32_t attempts, Duration backoff) noexcept {
         }
         if (t.Result().HasValue()) co_return std::move(t.Result().Value());
         last = T{};
-        const int32_t wait = backoff.ToTicks();
-        for (int32_t k = 0; k < wait; ++k) co_await WaitTicks{1};
+        // Backoff — только между попытками: после последней ждать нечего.
+        if (i + 1 < attempts) {
+            const int32_t wait = backoff.ToTicks();
+            for (int32_t k = 0; k < wait; ++k) co_await WaitTicks{1};
+        }
     }
     co_return std::move(last);
 }
@@ -1754,8 +1765,10 @@ inline Task<void> RetryVoid(Task<void> (*make)(), int32_t attempts,
             if (t.IsRunning()) co_await WaitTicks{1};
         }
         if (t.IsDone()) co_return;
-        const int32_t wait = backoff.ToTicks();
-        for (int32_t k = 0; k < wait; ++k) co_await WaitTicks{1};
+        if (i + 1 < attempts) {
+            const int32_t wait = backoff.ToTicks();
+            for (int32_t k = 0; k < wait; ++k) co_await WaitTicks{1};
+        }
     }
     co_return;
 }

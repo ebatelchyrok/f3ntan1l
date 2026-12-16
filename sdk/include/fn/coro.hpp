@@ -316,13 +316,36 @@ private:
 // любой корутины (dota::Task, fn Result/Option-корутина): готовое значение
 // отдаётся сразу, иначе потребитель паркуется до Push/Close. Контракт:
 // один потребитель за раз (второй одновременный Next сразу пуст), Push в
-// полный слот возвращает false без потери значения, припаркованный Task
-// будит только Push/Close (не Step — Step по запаркованному потребителю
-// даст пустое пробуждение).
+// полный слот или после Close возвращает false без потери значения.
+// Припаркованный потребитель помечает свой промис (await_parked, когда он
+// есть — семейство dota::Task): Task::Step/Scheduler::TickAll пропускают
+// такой кадр, будит его только Push/Close. Промисы без флага (синхронные
+// fn-корутины) никто не Step-ит, для них поведение прежнее — голый handle.
 template <typename T> class Stream {
 public:
   struct NextAwaiter {
     Stream *s_ = nullptr;
+    std::coroutine_handle<> self_{};
+
+    explicit NextAwaiter(Stream *s) noexcept : s_(s) {}
+    NextAwaiter(const NextAwaiter &) = delete;
+    NextAwaiter &operator=(const NextAwaiter &) = delete;
+    NextAwaiter(NextAwaiter &&o) noexcept : s_(o.s_), self_(o.self_) {
+      o.s_ = nullptr;
+      o.self_ = {};
+    }
+    NextAwaiter &operator=(NextAwaiter &&) = delete;
+    // What: отцепить висящий waiter при разрушении кадра потребителя.
+    // Low-level: сравнение handle, ни во что не lowers.
+    // Cost: O(1).
+    // Thread: destroying thread (Cancel потребителя во время парковки:
+    // поздний Push/Close не должен резюмить мёртвый кадр).
+    ~NextAwaiter() noexcept {
+      if (s_ != nullptr && self_ && s_->waiter_ == self_) {
+        s_->waiter_ = {};
+        s_->parked_flag_ = nullptr;
+      }
+    }
     // What: готов ли слот без подвеса (значение, Close или занятость).
     // Low-level: чтение трёх флагов, ни во что не lowers.
     // Cost: O(1).
@@ -332,12 +355,20 @@ public:
       return s_->has_ || s_->closed_ || s_->waiter_;
     }
     // What: припарковать потребителя до Push/Close.
-    // Low-level: сохранить handle, ни во что не lowers.
+    // Low-level: сохранить handle + пометить промис, ни во что не lowers.
     // Cost: O(1).
     // Thread: consuming coroutine (сюда попадаем только когда слот пуст,
     // поток открыт и никто не припаркован — см. await_ready).
-    void await_suspend(std::coroutine_handle<> h) noexcept {
+    template <typename Promise>
+    void await_suspend(std::coroutine_handle<Promise> h) noexcept {
       s_->waiter_ = h;
+      self_ = h;
+      if constexpr (requires(Promise &p) { p.await_parked; }) {
+        h.promise().await_parked = true;
+        s_->parked_flag_ = &h.promise().await_parked;
+      } else {
+        s_->parked_flag_ = nullptr;
+      }
     }
     // What: забрать значение (пусто после Close или при занятом слоте).
     // Low-level: move из слота + сброс, ни во что не lowers.
@@ -364,11 +395,7 @@ public:
       Slot()->~T();
     has_ = false;
     closed_ = true;
-    if (waiter_) {
-      auto w = waiter_;
-      waiter_ = {};
-      w.resume();
-    }
+    Wake();
   }
 
   Stream() noexcept = default;
@@ -378,18 +405,14 @@ public:
   // What: положить значение; будит припаркованного потребителя.
   // Low-level: move в слот + resume waiter, ни во что не lowers.
   // Cost: один move T; один resume при ожидании.
-  // Thread: producing thread (один производитель; полный слот — false
-  // без потери старого значения: сначала забери через Next).
+  // Thread: producing thread (один производитель; полный слот или закрытый
+  // поток — false без потери старого значения: сначала забери через Next).
   bool Push(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
-    if (has_)
+    if (has_ || closed_)
       return false;
     ::new (static_cast<void *>(buf_)) T(std::move(v));
     has_ = true;
-    if (waiter_) {
-      auto w = waiter_;
-      waiter_ = {};
-      w.resume();
-    }
+    Wake();
     return true;
   }
   // What: закрыть поток (потребитель получит пусто).
@@ -398,11 +421,7 @@ public:
   // Thread: producing thread.
   void Close() noexcept {
     closed_ = true;
-    if (waiter_) {
-      auto w = waiter_;
-      waiter_ = {};
-      w.resume();
-    }
+    Wake();
   }
   // What: следующее значение потока (пусто = закрыт и пуст).
   // Low-level: слот или парковка, ни во что не lowers.
@@ -425,6 +444,25 @@ private:
   bool has_ = false;
   bool closed_ = false;
   std::coroutine_handle<> waiter_{};
+  // Флаг await_parked припаркованного потребителя (чужой — промис владеет):
+  // сбрасывается до resume, чтобы поздний Step снова видел кадр живым.
+  bool *parked_flag_ = nullptr;
+
+  // What: разбудить припаркованного потребителя (Push/Close/dtor).
+  // Low-level: сброс флага промисса + resume, ни во что не lowers.
+  // Cost: O(1).
+  // Thread: producing/destroying thread.
+  void Wake() noexcept {
+    if (waiter_) {
+      if (parked_flag_ != nullptr) {
+        *parked_flag_ = false;
+        parked_flag_ = nullptr;
+      }
+      auto w = waiter_;
+      waiter_ = {};
+      w.resume();
+    }
+  }
 
   // What: адрес слота потока (без проверок).
   // Low-level: арифметика указателей, ни во что не lowers.

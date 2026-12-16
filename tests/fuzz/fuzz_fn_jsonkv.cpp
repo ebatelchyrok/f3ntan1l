@@ -13,8 +13,8 @@
 //
 // Properties (all must hold on every input, no crash/no hang by design):
 //   json: Parse is deterministic; a parsed tree re-emits (WriteDoc) to a
-//     text that re-parses to the same tree (depth <= 6: JsonWriter comma
-//     slots cap at 8 levels, deeper trees only check determinism).
+//     text that re-parses to the same tree (JsonWriter comma slots cover
+//     the full parser depth: 32 containers + leaf, see kWriteBackMaxDepth).
 //   kv1: ParseKeyValues is deterministic; emit -> parse -> emit is a
 //     text fixpoint.
 //   kv3: ParseKv3 is deterministic; a parsed tree re-emits (WriteKv3) to
@@ -101,6 +101,10 @@ uint32_t DocDepth(const fn::json::Doc<64, 4096> &d, uint32_t n) {
   return sub + 1;
 }
 
+// Deepest tree the parser/DomBuilder accept: 32 nested containers
+// (kMaxDepth) plus a leaf. WriteDoc/WriteKv3 must round-trip all of it.
+constexpr uint32_t kWriteBackMaxDepth = 33;
+
 void FuzzOne(const uint8_t *data, size_t size) {
   if (size > kMaxInput)
     size = kMaxInput;
@@ -116,7 +120,7 @@ void FuzzOne(const uint8_t *data, size_t size) {
     if (ea.code == fn::json::Err::None) {
       if (!DocEqual(a, a.Root(), b, b.Root()))
         Fail("non-deterministic json tree", data, size);
-      if (DocDepth(a, a.Root()) <= 6) {
+      if (DocDepth(a, a.Root()) <= kWriteBackMaxDepth) {
         FuzzBuf out;
         fn::JsonWriter<FuzzBuf> jw(out);
         fn::json::WriteDoc(jw, a, a.Root());
@@ -161,7 +165,7 @@ void FuzzOne(const uint8_t *data, size_t size) {
     if (ea.code == fn::json::Err::None) {
       if (!DocEqual(a, a.Root(), b, b.Root()))
         Fail("non-deterministic kv3 tree", data, size);
-      if (DocDepth(a, a.Root()) <= 6) {
+      if (DocDepth(a, a.Root()) <= kWriteBackMaxDepth) {
         FuzzBuf out;
         fn::WriteKv3(a, out);
         fn::json::Doc<64, 4096> c;

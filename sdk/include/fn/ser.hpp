@@ -302,6 +302,11 @@ struct Reader {
         for (int i = 0; i < 10; ++i) {
             if (pos >= size) return Fail(Err::Truncated, field);
             const uint8_t b = p[pos++];
+            // 10-й байт сдвигается на 63 бита: живым бывает только бит 0
+            // (значение < 2^64); старшие биты — обрезанный переполненный
+            // varint, а не значение: только BadTag (fail-closed).
+            if (i == 9 && (b & 0xFEu) != 0u)
+                return Fail(Err::BadTag, field);
             v |= static_cast<uint64_t>(b & 0x7Fu) << (7 * i);
             if ((b & 0x80u) == 0u) return true;
         }
@@ -493,10 +498,21 @@ bool WriteValue(Writer &w, uint32_t field, const T &v) {
                                  static_cast<std::underlying_type_t<Raw>>(v)),
                              field);
     } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
+        using U = typename Raw::value_type;
+        static_assert(!::fn::reflect::IsVecV<U> &&
+                          !::fn::reflect::IsInplaceVecV<U>,
+                      "fn::ser: Option<Vec/InplaceVec> loses data in the "
+                      "binary codec (repeated tags overwrite each other); "
+                      "use fn::json or restructure the schema");
         if (!v.HasValue()) return true;
         return WriteValue(w, field, v.Value());
     } else if constexpr (::fn::reflect::IsVecV<Raw> ||
                          ::fn::reflect::IsInplaceVecV<Raw>) {
+        using E = typename Raw::value_type;
+        static_assert(!::fn::reflect::IsOptionV<E>,
+                      "fn::ser: Vec<Option<T>> loses None positions in the "
+                      "binary codec (absent tag is invisible); use fn::json "
+                      "or restructure the schema");
         for (std::size_t i = 0; i < v.Size(); ++i)
             if (!WriteValue(w, field, v[i])) return false;
         return true;
@@ -583,12 +599,16 @@ bool ReadBareValue(Reader &r, T &out, uint32_t field) {
         if (!r.ReadVarint(v, field)) return false;
         const uint64_t neg = v & 1u;
         const uint64_t mag = v >> 1;
+        // Zigzag: !neg даёт m, neg даёт -m-1; оба влезают ровно при
+        // mag <= max(Raw) (для int8: 127 не 0x7FFFFFFF — иначе молчаливое
+        // усечение широкого значения вместо BadWire).
+        constexpr uint64_t kMax =
+            static_cast<uint64_t>(std::numeric_limits<Raw>::max());
+        if (mag > kMax) return r.Fail(Err::BadWire, field);
         if constexpr (sizeof(Raw) <= 4) {
-            if (mag > 0x7FFFFFFFu) return r.Fail(Err::BadWire, field);
             const int32_t m = static_cast<int32_t>(mag);
             out = static_cast<Raw>(neg ? -m - 1 : m);
         } else {
-            if (mag > 0x7FFFFFFFFFFFFFFFULL) return r.Fail(Err::BadWire, field);
             const int64_t m = static_cast<int64_t>(mag);
             out = static_cast<Raw>(neg ? -m - 1 : m);
         }
@@ -752,12 +772,23 @@ bool ReadValueInto(Reader &r, Wire wire, T &out, uint32_t field,
         if (wire != Wire::Varint) return r.Fail(Err::BadWire, field);
         return ReadBareValue(r, out, field);
     } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
+        using U = typename Raw::value_type;
+        static_assert(!::fn::reflect::IsVecV<U> &&
+                          !::fn::reflect::IsInplaceVecV<U>,
+                      "fn::ser: Option<Vec/InplaceVec> loses data in the "
+                      "binary codec (repeated tags overwrite each other); "
+                      "use fn::json or restructure the schema");
         typename Raw::value_type tmp{};
         if (!ReadValueInto(r, wire, tmp, field, unknown)) return false;
         out = std::move(tmp);
         return true;
     } else if constexpr (::fn::reflect::IsVecV<Raw> ||
                          ::fn::reflect::IsInplaceVecV<Raw>) {
+        using E = typename Raw::value_type;
+        static_assert(!::fn::reflect::IsOptionV<E>,
+                      "fn::ser: Vec<Option<T>> loses None positions in the "
+                      "binary codec (absent tag is invisible); use fn::json "
+                      "or restructure the schema");
         typename Raw::value_type tmp{};
         if (!ReadValueInto(r, wire, tmp, field, unknown)) return false;
         if constexpr (::fn::reflect::IsVecV<Raw>) {
@@ -804,7 +835,6 @@ bool ReadValueInto(Reader &r, Wire wire, T &out, uint32_t field,
                       "detail_ser::ReadValueInto)");
         return false;
     }
-    return r.Skip(wire, field);
 }
 
 }  // namespace detail_ser

@@ -386,8 +386,9 @@ constexpr uint64_t FlRoundBits(const FlBig &x, int s, bool rem,
            (m & 0x000FFFFFFFFFFFFFULL);
   }
   // Субнормаль или ноль: m = round(V * 2^1074) целым. Живые вызовы с rem
-  // всегда попадают в ветку t < 0 (доказано в ScanFloat: субнормаль при
-  // E < 0 влечёт сдвиг > 1074; при E >= 0 значение >= 1, rem = false).
+  // из E < 0 всегда попадают в ветку t < 0 (доказано в ScanFloat: там
+  // субнормаль влечёт сдвиг > 1074); при E >= 0 значение >= 1 и rem идёт
+  // в sticky нормальной ветки выше, сюда не попадает.
   const int t = 1074 - s;
   uint64_t m;
   if (t >= 0) {
@@ -429,11 +430,15 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
     i = 1;
   }
   // Значащие цифры (ведущие нули пропускаются), значение = D * 10^exp10.
-  // Хвост за 64 цифрами отбрасывается: его вес < 10^-64 относительных —
-  // на 46 порядков ниже половины ulp, на округление не влияет.
+  // За 64 цифрами хранится только липкий хвост (sticky): отброшенные цифры
+  // целой части компенсируются ростом exp10 (иначе теряется порядок),
+  // отброшенные цифры дробной части уже учтены в exp10; ненулевой хвост
+  // идёт в sticky точного округления (иначе неверный tie на длинных
+  // десятичных строках — субнормали, малые степени двойки).
   uint8_t dig[64]{};
   int nsig = 0;
   bool any = false;
+  bool tail = false;
   int exp10 = 0;
   while (i < s.size() && IsDigit(s[i])) {
     any = true;
@@ -442,6 +447,10 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
       // Ведущий нуль целой части: ни цифры, ни порядка.
     } else if (nsig < 64) {
       dig[nsig++] = d;
+    } else {
+      // Отброшенная цифра целой части: порядок растёт, ненулевая — sticky.
+      ++exp10;
+      if (d != 0) tail = true;
     }
     ++i;
   }
@@ -454,7 +463,11 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
         // Ведущий нуль дробной части: только порядок.
         --exp10;
       } else {
-        if (nsig < 64) dig[nsig++] = d;
+        if (nsig < 64) {
+          dig[nsig++] = d;
+        } else if (d != 0) {
+          tail = true;
+        }
         --exp10;
       }
       ++i;
@@ -532,9 +545,9 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
     }
     FlTrim(x);
     for (int k = 0; k < exp10; ++k) FlMul10(x);
-    // Округлить точное целое (S = 0); выпавшие нулевые хвосты при
-    // построении невозможны: D точное, 10^exp10 точное.
-    bits = FlRoundBits(x, 0, false, &over);
+    // Округлить точное целое (S = 0); отброшенные за 64 цифрами разряды
+    // идут липким хвостом (rem): иначе tie превращается в неверное чётное.
+    bits = FlRoundBits(x, 0, tail, &over);
   } else {
     const int k = -exp10;
     // D как целое.
@@ -566,8 +579,9 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
     FlShl(num, shift);
     FlBig q{}, qr{};
     FlDivMod(num, p10, q, qr);
-    // V = (Q + R/10^k) * 2^-shift: остаток идёт в sticky внутри.
-    bits = FlRoundBits(q, shift, qr.n != 0, &over);
+    // V = (Q + R/10^k) * 2^-shift: остаток деления и отброшенный хвост
+    // идут в sticky внутри.
+    bits = FlRoundBits(q, shift, qr.n != 0 || tail, &over);
   }
   if (over) {
     r.err = ParseError::Overflow;
@@ -787,9 +801,12 @@ inline size_t Join(std::span<const std::string_view> parts, char delim,
 
 template <typename Buf>
 struct JsonWriter {
+  // Глубина запятых покрывает kJsonMaxDepth = 32 (как парсер fn::json):
+  // глубже валидный вход не бывает, дальше — насыщение без OOB.
+  static constexpr uint8_t kJsonMaxDepth = 32;
   Buf* b_ = nullptr;
   uint8_t depth_ = 0;
-  bool first_[8]{};
+  bool first_[33]{};
   bool expect_value_ = false;
 
   JsonWriter() noexcept = default;
@@ -811,9 +828,9 @@ struct JsonWriter {
     b_->Append(":");
     expect_value_ = true;
   }
-  void beginObject() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("{"); if (depth_ < 7) { ++depth_; first_[depth_] = true; } }
+  void beginObject() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("{"); if (depth_ < kJsonMaxDepth) { ++depth_; first_[depth_] = true; } }
   void endObject() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("}"); }
-  void beginArray() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("["); if (depth_ < 7) { ++depth_; first_[depth_] = true; } }
+  void beginArray() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("["); if (depth_ < kJsonMaxDepth) { ++depth_; first_[depth_] = true; } }
   void endArray() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("]"); }
   void value(std::string_view v) noexcept { if (b_ == nullptr) return; preValue(); appendQuoted(v); }
   void value(int64_t v) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendInt(v); }

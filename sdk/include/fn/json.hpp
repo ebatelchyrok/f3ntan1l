@@ -728,8 +728,11 @@ struct SaxParser {
                     ? static_cast<int64_t>(0x8000000000000000ULL)
                     : -static_cast<int64_t>(r.mag);
         } else {
+            // uint64 выше INT64_MAX писатель кладёт как есть: держать их
+            // Double-узлом (иначе свой же write не читается); точность выше
+            // 2^53 приблизительная, у самого верха (→2^64) — BadType чтением.
             if (r.mag > static_cast<uint64_t>(0x7FFFFFFFFFFFFFFFULL))
-                return Fail(Err::BadNumber);
+                return h->OnDouble(static_cast<double>(r.mag));
             v = static_cast<int64_t>(r.mag);
         }
         return h->OnInt(v);
@@ -855,6 +858,7 @@ struct DomBuilder {
     ::fn::InplaceVec<char, StrCap> *strs = nullptr;
     uint32_t root = Node::kNone;
     uint32_t stack[kMaxDepth]{};
+    uint32_t tail[kMaxDepth]{Node::kNone};
     int top = -1;
     std::string_view pending_key{};
     bool has_key = false;
@@ -888,14 +892,19 @@ struct DomBuilder {
                 pending_key = {};
                 has_key = false;
             }
+            // Хвост сиблингов кэширован по уровню: последовательные Push —
+            // O(1); смена родителя без OnBegin невозможна в SAX-обходе.
             if (parent.first_child == Node::kNone) {
                 parent.first_child = idx;
+            } else if (tail[top] != Node::kNone) {
+                (*nodes)[tail[top]].next_sibling = idx;
             } else {
                 uint32_t sib = parent.first_child;
                 while ((*nodes)[sib].next_sibling != Node::kNone)
                     sib = (*nodes)[sib].next_sibling;
                 (*nodes)[sib].next_sibling = idx;
             }
+            tail[top] = idx;
         }
         return idx;
     }
@@ -943,6 +952,7 @@ struct DomBuilder {
             return false;
         }
         stack[++top] = idx;
+        tail[top] = Node::kNone;
         return true;
     }
     bool OnEndObject() noexcept {
@@ -963,6 +973,7 @@ struct DomBuilder {
             return false;
         }
         stack[++top] = idx;
+        tail[top] = Node::kNone;
         return true;
     }
     bool OnEndArray() noexcept {
@@ -1008,6 +1019,9 @@ struct Doc {
     ::fn::InplaceVec<Node, Cap> nodes{};
     ::fn::InplaceVec<char, StrCap> strs{};
     uint32_t root = Node::kNone;
+    // Хинт хвоста для AppendChild (KV1 строит блоки последовательно).
+    uint32_t append_hint_parent_ = Node::kNone;
+    uint32_t append_hint_ = Node::kNone;
 
     // What: разобрать JSON-текст в дерево (узлы — в арене вызывающего).
     // Low-level: SaxParse + DomBuilder, ни во что не lowers.
@@ -1017,6 +1031,8 @@ struct Doc {
         nodes.Clear();
         strs.Clear();
         root = Node::kNone;
+        append_hint_parent_ = Node::kNone;
+        append_hint_ = Node::kNone;
         detail_json::DomBuilder<Cap, StrCap> b;
         b.nodes = &nodes;
         b.strs = &strs;
@@ -1103,7 +1119,8 @@ struct Doc {
 
     // What: добавить ребёнка к узлу (kNone = новый корень).
     // Low-level: Push + сшивка sibling, ни во что не lowers.
-    // Cost: O(дети) на поиск хвоста; Overflow когда арена полна.
+    // Cost: O(1) при последовательных вставках в тот же узел (хинт хвоста),
+    // O(дети) при смене родителя; Overflow когда арена полна.
     // Thread: owning thread.
     ::fn::Option<uint32_t> AppendChild(uint32_t parent, Node n) noexcept {
         auto r = nodes.Push(n);
@@ -1117,12 +1134,17 @@ struct Doc {
             Node *p = o.Value();
             if (p->first_child == Node::kNone) {
                 p->first_child = idx;
+            } else if (parent == append_hint_parent_ &&
+                       append_hint_ != Node::kNone) {
+                nodes[append_hint_].next_sibling = idx;
             } else {
                 uint32_t sib = p->first_child;
                 while (nodes[sib].next_sibling != Node::kNone)
                     sib = nodes[sib].next_sibling;
                 nodes[sib].next_sibling = idx;
             }
+            append_hint_parent_ = parent;
+            append_hint_ = idx;
         }
         return ::fn::Option<uint32_t>{idx};
     }
@@ -1135,7 +1157,17 @@ struct Doc {
         const Node *n = At(idx);
         if (n == nullptr) return fallback;
         if (n->type == Type::Int) return n->integer;
-        if (n->type == Type::Double) return static_cast<int64_t>(n->number);
+        // double→int64 вне диапазона/NaN — UB каста: только fallback
+        // (те же границы, что detail_json::DoubleFitsInt<int64_t>: она
+        // объявлена ниже Doc, поэтому проверка выписана явно; NaN-safe
+        // через инверсию сравнений).
+        if (n->type == Type::Double) {
+            const double d = n->number;
+            if (!(d >= -9223372036854775808.0) ||
+                !(d < 9223372036854775808.0))
+                return fallback;
+            return static_cast<int64_t>(d);
+        }
         if (n->type == Type::String) {
             auto r = ::fn::ParseInt64(n->str);
             if (r.IsOk()) return r.Value();
@@ -1401,9 +1433,26 @@ template <class T, std::size_t Cap, std::size_t StrCap>
         if (n->type == Type::Double) {
             if constexpr (sizeof(Raw) <= 4) {
                 // double→float вне диапазона — UB каста: только BadType.
+                // Исключение в пол-ulp от максимума: собственный писатель
+                // округляет FLT_MAX до 3.40282347e38 (> FLT_MAX как double),
+                // ближайшее float к нему — сам FLT_MAX (round-to-nearest),
+                // поэтому parse(write(FLT_MAX)) == FLT_MAX; дальше — BadType.
                 constexpr double kMax =
                     static_cast<double>(std::numeric_limits<float>::max());
-                if (n->number < -kMax || n->number > kMax) return bad(n);
+                constexpr double kHalfUlp = 0x1p103;
+                const double d = n->number;
+                if (d > kMax) {
+                    if (d > kMax + kHalfUlp) return bad(n);
+                    out = std::numeric_limits<Raw>::max();
+                    return ::fn::Result<uint32_t,
+                                        ::fn::json::Error>::MakeOk(unknown);
+                }
+                if (d < -kMax) {
+                    if (d < -(kMax + kHalfUlp)) return bad(n);
+                    out = -std::numeric_limits<Raw>::max();
+                    return ::fn::Result<uint32_t,
+                                        ::fn::json::Error>::MakeOk(unknown);
+                }
             }
             out = static_cast<Raw>(n->number);
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
@@ -1465,9 +1514,8 @@ template <class T, std::size_t Cap, std::size_t StrCap>
                          ::fn::reflect::IsInplaceVecV<Raw>) {
         if (n->type != Type::Array) return bad(n);
         out.Clear();
-        const uint32_t count = doc.Children(node);
-        for (uint32_t k = 0; k < count; ++k) {
-            const uint32_t child = doc.ChildAt(node, k);
+        // Курсор по сиблингам: ChildAt в цикле давал бы O(дети^2).
+        for (uint32_t child = doc.ChildAt(node, 0); child != Node::kNone;) {
             typename Raw::value_type tmp{};
             auto r = ParseInto(doc, child, tmp, unknown);
             if (r.IsErr()) return r;
@@ -1479,6 +1527,9 @@ template <class T, std::size_t Cap, std::size_t StrCap>
                     return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
                         Error{Err::Overflow, n->line, n->col});
             }
+            const Node *m = doc.At(child);
+            if (m == nullptr) break;
+            child = m->next_sibling;
         }
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
     } else if constexpr (::fn::reflect::IsEnumMapV<Raw>) {
@@ -1486,13 +1537,19 @@ template <class T, std::size_t Cap, std::size_t StrCap>
         if (doc.Children(node) != Raw::size())
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
                 Error{Err::BadType, n->line, n->col});
+        uint32_t child = doc.ChildAt(node, 0);
         for (std::size_t k = 0; k < Raw::size(); ++k) {
             using Key =
                 typename ::fn::reflect::detail::EnumKeyOf<Raw>::Type;
-            const uint32_t child = doc.ChildAt(node, static_cast<uint32_t>(k));
+            if (child == Node::kNone)
+                return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
+                    Error{Err::BadType, n->line, n->col});
             auto r = ParseInto(doc, child, out[static_cast<Key>(k)], unknown);
             if (r.IsErr()) return r;
             unknown = r.Value();
+            const Node *m = doc.At(child);
+            if (m == nullptr) break;
+            child = m->next_sibling;
         }
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
     } else if constexpr (::fn::Reflectable<Raw>) {
@@ -1500,11 +1557,11 @@ template <class T, std::size_t Cap, std::size_t StrCap>
         auto r = ParseFields<Raw, Cap, StrCap, 0>(doc, node, out, unknown);
         if (r.IsErr()) return r;
         unknown = r.Value();
-        const uint32_t count = doc.Children(node);
-        for (uint32_t k = 0; k < count; ++k) {
-            const uint32_t child = doc.ChildAt(node, k);
+        for (uint32_t child = doc.ChildAt(node, 0); child != Node::kNone;) {
             const Node *m = doc.At(child);
-            if (m != nullptr && !IsKnownField<T>(m->key)) ++unknown;
+            if (m == nullptr) break;
+            if (!IsKnownField<T>(m->key)) ++unknown;
+            child = m->next_sibling;
         }
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
     } else {
