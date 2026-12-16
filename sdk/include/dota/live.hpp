@@ -19,6 +19,7 @@
 #include "dota/types.hpp"
 #include "fn/option.hpp"
 
+#include <array>
 #include <cstddef>
 #include <type_traits>
 #include <utility>
@@ -80,6 +81,17 @@ template <std::size_t D> struct NowOnlyProbe {
   operator U &&() const noexcept;
 };
 
+// shortcut: точная арность агрегата вместо перебора всех N на каждой глубине:
+// старый SweepAll раскрывал ~N² brace-зондов с рекурсией и вешал MSVC (C1060)
+// на каждом плагине через RegisterPluginImpl; теперь ~2N дешёвых проверок.
+template <class T> struct IsStdArray : std::false_type {};
+template <class U, std::size_t N>
+struct IsStdArray<std::array<U, N>> : std::true_type {};
+template <class T> struct StdArrayElem;
+template <class U, std::size_t N> struct StdArrayElem<std::array<U, N>> {
+  using type = U;
+};
+
 template <std::size_t I, std::size_t Pos, std::size_t D>
 using ProbeFor = std::conditional_t<I == Pos, NowOnlyProbe<D>, AnyProbe>;
 
@@ -88,31 +100,32 @@ constexpr bool ProbeWithNowAt(std::index_sequence<I...>) {
   return requires { R{ProbeFor<I, Pos, D>{}...}; };
 }
 
-template <class R, std::size_t D, std::size_t Pos, std::size_t N>
-constexpr bool ProbeWithNowN() {
-  return ProbeWithNowAt<R, D, Pos>(std::make_index_sequence<N>{});
+template <class R, std::size_t... I>
+constexpr bool AggInitWithN(std::index_sequence<I...>) {
+  return requires { R{(static_cast<void>(I), AnyProbe{})...}; };
+}
+
+template <class R, std::size_t... Ns>
+constexpr std::size_t AggregateArityImpl(std::index_sequence<Ns...>) {
+  std::size_t best = 0;
+  ((AggInitWithN<R>(std::make_index_sequence<Ns>{}) ? (void)(best = Ns)
+                                                    : (void)0),
+   ...);
+  return best;
+}
+
+template <class R> constexpr std::size_t AggregateArity() {
+  return AggregateArityImpl<R>(std::make_index_sequence<kMaxFields + 1>{});
 }
 
 template <class R, std::size_t D, std::size_t N, std::size_t... Ps>
-constexpr bool SweepPosForN(std::index_sequence<Ps...>) {
-  return (... || ProbeWithNowN<R, D, Ps, N>());
-}
-
-template <class R, std::size_t D, std::size_t N> constexpr bool SweepForN() {
-  if constexpr (N == 0) {
-    return false;
-  } else {
-    return SweepPosForN<R, D, N>(std::make_index_sequence<N>{});
-  }
-}
-
-template <class R, std::size_t D, std::size_t... Ns>
-constexpr bool SweepAllN(std::index_sequence<Ns...>) {
-  return (... || SweepForN<R, D, Ns>());
+constexpr bool ProbeExactN(std::index_sequence<Ps...>) {
+  return (... || ProbeWithNowAt<R, D, Ps>(std::make_index_sequence<N>{}));
 }
 
 template <class R, std::size_t D> constexpr bool SweepAll() {
-  return SweepAllN<R, D>(std::make_index_sequence<kMaxFields + 1>{});
+  constexpr std::size_t N = AggregateArity<R>();
+  return ProbeExactN<R, D, N>(std::make_index_sequence<N>{});
 }
 
 // Живость без знания конкретного типа: сначала собственный IsLive, иначе
@@ -147,8 +160,12 @@ template <class R, std::size_t D> constexpr bool ContainsNowTick() {
   } else if constexpr (std::is_array_v<Raw>) {
     // Прямой массив (Now<T>[N] как тип): виден. C-массив — ЧЛЕНОМ агрегата
     // brace-зондом не ловится (зонд не конвертируется в C-массив): такие поля
-    // держите в std::array (он агрегат и ловится) или проверяйте поэлементно.
+    // держите в std::array (разворачивается ниже) или проверяйте поэлементно.
     return ContainsNowTick<std::remove_extent_t<Raw>, D + 1>();
+  } else if constexpr (IsStdArray<Raw>::value) {
+    // std::array — агрегат с C-массивом внутри: brace-зонд туда не проходит,
+    // поэтому разворачиваем в элемент напрямую (ловит Now в члене-std::array).
+    return ContainsNowTick<typename StdArrayElem<Raw>::type, D + 1>();
   } else if constexpr (!std::is_class_v<Raw> || std::is_union_v<Raw> ||
                        !std::is_aggregate_v<Raw>) {
     // Не агрегат (приватные поля, пользовательские конструкторы), union
@@ -288,32 +305,16 @@ constexpr bool StaleProbeWithAt(std::index_sequence<I...>) {
   return requires { R{StaleProbeFor<I, Pos, D>{}...}; };
 }
 
-template <class R, std::size_t D, std::size_t Pos, std::size_t N>
-constexpr bool StaleProbeWithN() {
-  return StaleProbeWithAt<R, D, Pos>(std::make_index_sequence<N>{});
-}
-
+// Та же shortcut-арность, что на Now-стороне: точное N вместо ~N² зондов.
 template <class R, std::size_t D, std::size_t N, std::size_t... Ps>
-constexpr bool StaleSweepPos(std::index_sequence<Ps...>) {
-  return (... || StaleProbeWithN<R, D, Ps, N>());
-}
-
-template <class R, std::size_t D, std::size_t N> constexpr bool StaleSweepN() {
-  if constexpr (N == 0) {
-    return false;
-  } else {
-    return StaleSweepPos<R, D, N>(std::make_index_sequence<N>{});
-  }
-}
-
-template <class R, std::size_t D, std::size_t... Ns>
-constexpr bool StaleSweepNs(std::index_sequence<Ns...>) {
-  return (... || StaleSweepN<R, D, Ns>());
+constexpr bool StaleProbeExactN(std::index_sequence<Ps...>) {
+  return (... ||
+          StaleProbeWithAt<R, D, Ps>(std::make_index_sequence<N>{}));
 }
 
 template <class R, std::size_t D> constexpr bool StaleSweepAll() {
-  return StaleSweepNs<R, D>(
-      std::make_index_sequence<detail_live::kMaxFields + 1>{});
+  constexpr std::size_t N = ::dota::detail_live::AggregateArity<R>();
+  return StaleProbeExactN<R, D, N>(std::make_index_sequence<N>{});
 }
 
 template <class R, std::size_t D> constexpr bool ContainsStaleHandle() {
@@ -330,6 +331,9 @@ template <class R, std::size_t D> constexpr bool ContainsStaleHandle() {
     return false;
   } else if constexpr (std::is_array_v<Raw>) {
     return ContainsStaleHandle<std::remove_extent_t<Raw>, D + 1>();
+  } else if constexpr (::dota::detail_live::IsStdArray<Raw>::value) {
+    return ContainsStaleHandle<
+        typename ::dota::detail_live::StdArrayElem<Raw>::type, D + 1>();
   } else if constexpr (!std::is_class_v<Raw> || std::is_union_v<Raw> ||
                        !std::is_aggregate_v<Raw>) {
     return false;
