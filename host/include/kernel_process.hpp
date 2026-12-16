@@ -287,8 +287,8 @@ inline LoadError LoadErrorFromAudit(int audit_code) noexcept {
 // services live at \Services\<id-hex>.
 
 enum class KernelObjectType : uint8_t {
-  Timer = 0,       // reserved: no host timer registry in wave 0 (fn::timer_wheel
-                   // is plugin-side); CloseOwner asserts none live
+  Timer = 0,       // SAM-179: ядерный таймер (реестр на fn::TimerWheel,
+                   // закрытие — CloseOwner тем же путём, что подписки)
   Subscription = 1, // EventBus sub owned by the module
   Task = 2,        // reserved: JobSystem nodes stay owner_token-drained via
                    // CancelJobsByOwner; per-task handles arrive with K-08

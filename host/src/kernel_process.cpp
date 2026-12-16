@@ -278,6 +278,7 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
       case KernelObjectType::Service:
         break;
       case KernelObjectType::Timer:
+        break; // карту чистит TimerCancelForModule ниже (по модулю, не по id)
       case KernelObjectType::Task:
       case KernelObjectType::Heap:
         break; // wave 0: no live per-handle state (see header); drop only
@@ -294,6 +295,12 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
     ClearMenuWidgetsForModule(owner_module_id, widgets);
   if (!intercepts.empty())
     UninterceptNetForModule(intercepts);
+  // Ревью-1 (M6): звать всегда, а не только при непустом timers: запись могла
+  // попасть в карту таймеров, но ещё не в реестр объектов ядра (окно между
+  // вставкой и TrackTimer сужено, но не убрано для чужих путей) — пропуск
+  // оставлял бы живой таймер мёртвого модуля. Сканирует карту по модулю,
+  // неизвестные id терпит.
+  TimerCancelForModule(owner_module_id);
   // Always revoke: the table entry must die with the owner even when the
   // bookkeeping already dropped it (no-op when nothing is registered).
   Service_UnregisterByOwner(owner_module_id);
