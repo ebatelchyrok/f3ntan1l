@@ -632,6 +632,8 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                 "Проверка — по самому типу: поля-виды внутри struct отдельно "
                 "проверьте через RequireOwnedStorage. См. "
                 "docs/sdk_v4_runtime_and_dx.md, раздел 2.7.");
+  // SAM-183 E01 для нового пути — в detail::RegisterPluginImpl (общий для
+  // старого DOTA_SCRIPT и нового dota::Plugin): Now<T> в состоянии запрещён.
   static_assert(!kHasThinkName<T> || HasThink<T>,
                 "dota::Plugin: T::Think has an unrecognized signature "
                 "(ignored would be silent). Expected one of:\n"

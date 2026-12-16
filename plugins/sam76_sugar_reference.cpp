@@ -61,6 +61,7 @@ class Sam76SugarReference {
   }
 
   void ThreatTickCore(CHero me) {
+    // SAM-183: сырых указателей на сущности нет — лучший индекс вместо &e.
     const Vector my_pos = me.Pos().ValueOr(Vector{});
     auto foes = World::Heroes()
                     .EnemiesOf(me)
@@ -68,12 +69,12 @@ class Sam76SugarReference {
                     .NotDormant()
                     .ExcludeIllusions()
                     .InRadiusOf(me, Sam76Tuning::kFoeRadius);
-    const CHero *nearby = nullptr;
+    size_t nearby = foes.Size();
     float best = 0.0f;
-    for (const CHero &e : foes) {
-      const float d = my_pos.Dist2D(e.Pos().ValueOr(Vector{}));
-      if (nearby == nullptr || d < best) {
-        nearby = &e;
+    for (size_t i = 0; i < foes.Size(); ++i) {
+      const float d = my_pos.Dist2D(foes[i].Pos().ValueOr(Vector{}));
+      if (nearby == foes.Size() || d < best) {
+        nearby = i;
         best = d;
       }
     }
