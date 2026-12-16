@@ -116,6 +116,15 @@ struct Cursor {
   uint32_t line = 1;
 };
 
+// What: курсор эмиссии JSON (изменяемый буфер записи).
+// Low-level: чистый POD, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+struct OutCursor {
+  char *p = nullptr;
+  char *end = nullptr;
+};
+
 // What: пропустить пробелы, считая строки.
 // Low-level: ручной цикл, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
@@ -717,7 +726,7 @@ template <typename Schema> struct Registry {
   // Cost: нет аллокаций; больше cap — усечение, размер всё равно полный.
   // Thread: любой поток.
   size_t Save(char *out, size_t cap) noexcept {
-    detail_settings::Cursor w{out, cap ? out + cap : out, 1};
+    detail_settings::OutCursor w{out, cap ? out + cap : out};
     auto put = [&](std::string_view s) {
       for (size_t i = 0; i < s.size() && w.p < w.end; ++w.p)
         *w.p = s[i];
@@ -1745,7 +1754,7 @@ private:
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток.
   template <typename Put>
-  static size_t EmitUint(detail_settings::Cursor &w, uint64_t v,
+  static size_t EmitUint(detail_settings::OutCursor &w, uint64_t v,
                          Put &put) noexcept {
     char tmp[24]{};
     size_t n = 0;
@@ -1769,7 +1778,7 @@ private:
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток.
   template <typename Put>
-  static size_t EmitEscaped(detail_settings::Cursor &w, std::string_view s,
+  static size_t EmitEscaped(detail_settings::OutCursor &w, std::string_view s,
                             Put &put) noexcept {
     size_t need = 0;
     for (size_t i = 0; i < s.size(); ++i) {
@@ -1792,7 +1801,7 @@ private:
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток.
   template <typename Put>
-  static size_t EmitFloat(detail_settings::Cursor &w, float v,
+  static size_t EmitFloat(detail_settings::OutCursor &w, float v,
                           Put &put) noexcept {
     size_t need = 0;
     auto emit = [&](std::string_view s) {
@@ -1852,7 +1861,7 @@ private:
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток.
   template <typename T, typename Put>
-  static size_t EmitSetting(detail_settings::Cursor &w, const Setting<T> &s,
+  static size_t EmitSetting(detail_settings::OutCursor &w, const Setting<T> &s,
                             Put &put) noexcept {
     if constexpr (std::is_same_v<T, bool>) {
       const std::string_view v = s.value ? "true" : "false";
