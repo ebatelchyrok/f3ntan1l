@@ -70,7 +70,9 @@ DOTA_EXPORT_ATTR const uint64_t DotaPluginCapsOptional =
 DOTA_EXPORT_ATTR const char DotaPluginName[] = "sam178_consumer";
 DOTA_EXPORT_ATTR const char DotaPluginDeps[] = "sam178_provider";
 
-static_assert(::fn::ManifestExportsMatch(DotaPluginName, DotaPluginDeps,
+// NOTE: literals, not DotaPluginName/DotaPluginDeps: reading a
+// __declspec(dllexport) variable is not a constant expression (MSVC C2131).
+static_assert(::fn::ManifestExportsMatch("sam178_consumer", "sam178_provider",
                                          kSam178ConsumerManifest),
               "raw manifest exports must mirror fn::Manifest");
 static_assert(::fn::CheckManifest(kSam178ConsumerManifest) ==

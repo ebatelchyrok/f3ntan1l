@@ -24633,6 +24633,13 @@ struct Sam178PeerV1 {
       dota::Hash64Str("Sam178/PeerProbe");
   static constexpr dota::SemVer kMinVersion{1, 0, 0};
 };
+// SAM-178: типаж versioned-сервиса провайдера для live-handle теста. Вынесен
+// в scope файла по той же причине ([class.local], MSVC C2246).
+struct Sam178ProviderWant {
+  static constexpr dota::Hash64 kServiceId =
+      dota::Hash64Str("Sam178/ProviderService");
+  static constexpr dota::SemVer kMinVersion{1, 0, 0};
+};
 
 // ==================== SUITE SAM-178: ordered boot, modes, journal, ps ====
 // plan_v3 K-01/K-11/K-15/K-16: header-only predicates (dependency order,
@@ -24847,11 +24854,6 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
     struct Sam178ConsumerMirror {
       uint32_t magic = 0;
       uint32_t provider_seen_in_onload = 0;
-    };
-    struct Sam178ProviderWant {
-      static constexpr dota::Hash64 kServiceId =
-          dota::Hash64Str("Sam178/ProviderService");
-      static constexpr dota::SemVer kMinVersion{1, 0, 0};
     };
     const auto query_provider = [&]() {
       return static_cast<const Sam178ProviderMirror *>(
