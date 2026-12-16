@@ -5782,6 +5782,11 @@ inline ::fn::Result<::dota::UnitClassId, IdParseError> ParseUnitClassId(std::str
 
 namespace literals {
 
+#if defined(_MSC_VER)
+consteval ::dota::AbilityId operator""_ability(const char* s, size_t n) noexcept {
+    return ::dota::AbilityId{::fn::Fnv1a32(std::string_view(s, n))};
+}
+#else
 template <char... Cs>
 consteval ::dota::AbilityId operator""_ability() noexcept {
     constexpr char kBuf[] = {Cs..., '\0'};
@@ -5792,6 +5797,12 @@ consteval ::dota::AbilityId operator""_ability() noexcept {
                   "[SAM177-E01] unknown AbilityId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::AbilityId{h};
 }
+#endif
+#if defined(_MSC_VER)
+consteval ::dota::ItemId operator""_item(const char* s, size_t n) noexcept {
+    return ::dota::ItemId{::fn::Fnv1a32(std::string_view(s, n))};
+}
+#else
 template <char... Cs>
 consteval ::dota::ItemId operator""_item() noexcept {
     constexpr char kBuf[] = {Cs..., '\0'};
@@ -5802,6 +5813,12 @@ consteval ::dota::ItemId operator""_item() noexcept {
                   "[SAM177-E01] unknown ItemId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::ItemId{h};
 }
+#endif
+#if defined(_MSC_VER)
+consteval ::dota::BuffId operator""_mod(const char* s, size_t n) noexcept {
+    return ::dota::BuffId{::fn::Fnv1a32(std::string_view(s, n))};
+}
+#else
 template <char... Cs>
 consteval ::dota::BuffId operator""_mod() noexcept {
     constexpr char kBuf[] = {Cs..., '\0'};
@@ -5812,6 +5829,12 @@ consteval ::dota::BuffId operator""_mod() noexcept {
                   "[SAM177-E01] unknown BuffId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::BuffId{h};
 }
+#endif
+#if defined(_MSC_VER)
+consteval ::dota::HeroId operator""_hero(const char* s, size_t n) noexcept {
+    return ::dota::HeroId{::fn::Fnv1a32(std::string_view(s, n))};
+}
+#else
 template <char... Cs>
 consteval ::dota::HeroId operator""_hero() noexcept {
     constexpr char kBuf[] = {Cs..., '\0'};
@@ -5822,6 +5845,12 @@ consteval ::dota::HeroId operator""_hero() noexcept {
                   "[SAM177-E01] unknown HeroId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::HeroId{h};
 }
+#endif
+#if defined(_MSC_VER)
+consteval ::dota::UnitClassId operator""_unit(const char* s, size_t n) noexcept {
+    return ::dota::UnitClassId{::fn::Fnv1a32(std::string_view(s, n))};
+}
+#else
 template <char... Cs>
 consteval ::dota::UnitClassId operator""_unit() noexcept {
     constexpr char kBuf[] = {Cs..., '\0'};
@@ -5832,6 +5861,7 @@ consteval ::dota::UnitClassId operator""_unit() noexcept {
                   "[SAM177-E01] unknown UnitClassId literal: the script name is not in the dumped table (see docs/naming_map.md).");
     return ::dota::UnitClassId{h};
 }
+#endif
 
 } // namespace literals
 

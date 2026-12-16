@@ -273,12 +273,20 @@ def render(all_enums) -> str:
     lines.append("namespace literals {")
     lines.append("")
     for suffix, fqn, kind in ID_FAMILIES:
-        # Template literal operator (SAM-166 _ticks/_hp/_gold precedent):
-        # MSVC 19.44 cannot constant-evaluate the array-bound check
-        # `int x[KnownHash(h) ? 1 : 0]` inside a non-template consteval
-        # operator (C2131, read of `h` outside its lifetime). The template
-        # form defers evaluation to instantiation, where a constexpr hash
-        # plus static_assert is accepted by MSVC, GCC and Clang alike.
+        # String literal operators (the SAM-166 _ticks/_hp/_gold precedent was
+        # numeric and could use the template form everywhere; strings cannot):
+        # MSVC 19.44 has no string-literal-operator-template, so
+        # `template<char...>` never matches `"x"_ability` there (C2672, no
+        # viable overload). The standard (const char*, size_t) consteval form
+        # compiles on MSVC, GCC and Clang alike. The static_assert dump check
+        # ([SAM177-E01]) stays on GCC/Clang; on MSVC the literal is a plain
+        # compile-time hash and the unknown-name check lives in Parse*
+        # (runtime, fail-closed).
+        lines.append("#if defined(_MSC_VER)")
+        lines.append(f"consteval {fqn} operator\"\"_{suffix}(const char* s, size_t n) noexcept {{")
+        lines.append("    return " + fqn + "{::fn::Fnv1a32(std::string_view(s, n))};")
+        lines.append("}")
+        lines.append("#else")
         lines.append("template <char... Cs>")
         lines.append(f"consteval {fqn} operator\"\"_{suffix}() noexcept {{")
         lines.append("    constexpr char kBuf[] = {Cs..., '\\0'};")
@@ -289,6 +297,7 @@ def render(all_enums) -> str:
         lines.append(f"                  \"[SAM177-E01] unknown {kind} literal: the script name is not in the dumped table (see docs/naming_map.md).\");")
         lines.append(f"    return {fqn}{{h}};")
         lines.append("}")
+        lines.append("#endif")
     lines.append("")
     lines.append("} // namespace literals")
     lines.append("")

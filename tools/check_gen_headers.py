@@ -126,7 +126,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # (10584644 HEAD line + 2770 dev SAM-175 caps carried over; 78 files:
 # manifest.hpp and enum_info.hpp stay outside this closure); re-pinned
 # to fact.
-CLOSURE_BYTES_PIN = 10587414
+# SAM-177 CI fix 1: 10587414 -> 10587868 (+454 B, still 78 files):
+# CAbilityBase::Is/IsItem forwarders for the generated ability/item
+# wrappers (test uses FingerOfDeath().Is(...) and blink->IsItem(...));
+# item_aliases.hpp and enum_strings.gen.hpp stay outside this closure.
+# +316 B: repo doc gate (api_docs.py --check) needs a full
+# What/Low-level/Cost/Thread block on each of Is/IsItem.
+CLOSURE_BYTES_PIN = 10588184
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

@@ -1100,7 +1100,9 @@ gen-budget:
     # fix (generator-faithful, tools/gen_enum_strings.py) -> 24728036 re-pinned to fact.
     # SAM-177 fix 6: +127899 B re-measured on the merged tree (base 23347097,
     # not 23344265; enum_strings.gen.hpp delta +1508838) -> 24855935 re-pinned to fact.
-    $genMax = 24855935
+    # SAM-177 CI fix 1: +948 B MSVC string-literal overloads in enum_strings.gen.hpp
+    # (generator-faithful, tools/gen_enum_strings.py) -> 24856883 re-pinned to fact.
+    $genMax = 24856883
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
