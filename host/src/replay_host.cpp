@@ -10,6 +10,7 @@
 #include "schema_bridge_internal.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <mutex>
 
 namespace host {
@@ -41,8 +42,35 @@ bool ReplayStartRecording(const std::string &path, const std::string &plugin,
 }
 
 void ReplayStopRecording() {
-  std::lock_guard<std::mutex> lock(g_ReplayMetaMtx);
-  g_ReplayRecorder.Stop();
+  std::string path;
+  {
+    std::lock_guard<std::mutex> lock(g_ReplayMetaMtx);
+    g_ReplayRecorder.Stop();
+    path = g_ReplayPath;
+  }
+  // SAM-178 (plan_v3 K-16): the core journal rides along with the match
+  // recording as a `<path>.journal` sidecar (one text line per event).
+  // Best-effort: a failed sidecar never fails the stop itself.
+  if (!path.empty()) {
+    CoreEventRecord snap[CoreJournal::kCap];
+    const size_t n = HostJournal().Snapshot(snap, CoreJournal::kCap);
+    const std::string sidecar = path + ".journal";
+    std::FILE *f = std::fopen(sidecar.c_str(), "wb");
+    if (!f) {
+      OutputDebugStringA("[Fentanyl] corejournal sidecar write failed\n");
+      return;
+    }
+    std::fprintf(f, "# fentanyl-corejournal v1 count=%zu\n", n);
+    for (size_t i = 0; i < n; ++i) {
+      const CoreEventRecord &r = snap[i];
+      std::fprintf(f, "%llu %u %u %llu %u %llu\n",
+                   static_cast<unsigned long long>(r.seq), r.tick,
+                   static_cast<unsigned>(r.kind),
+                   static_cast<unsigned long long>(r.plugin_hash), r.code,
+                   static_cast<unsigned long long>(r.duration_us));
+    }
+    std::fclose(f);
+  }
 }
 
 bool ReplayIsRecording() { return g_ReplayRecorder.IsRecording(); }

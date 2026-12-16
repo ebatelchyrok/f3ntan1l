@@ -437,7 +437,8 @@ enum class CoreEvent : uint8_t {
   Load = 1,       // module loaded/unloaded (code = LoadError)
   StateChange = 2, // PluginState transition (code = new state)
   Fault = 3,      // crash contained (code = exception code)
-  Handle = 4,     // kernel object open/close (code = KernelObjectType)
+  Handle = 4, // kernel object open/close (open: code = KernelObjectType;
+               // owner drain: code = closed count)
   Deny = 5,       // capability/right refused (code = CapBitIndex(right))
   LongTick = 6,   // tick over the watchdog threshold (пишет сторож K-09)
   Override = 7,   // чужое действие перебито (пишет конвейер ордеров M)
@@ -740,8 +741,11 @@ inline bool OrderByManifestDeps(const ManifestNode *nodes, size_t n,
 //
 // Schema: {"plugins":[{"name":..,"state":..,"loaded":..,"faulted":..,
 // "fault_code":..,"widgets":..,"hooks":..,"quota_used":..,"quota_limit":..}]}.
-// Always NUL-terminated; rows that do not fit are dropped (never torn).
-// out == nullptr || cap == 0: returns the needed length without writing.
+// Always NUL-terminated. A row is written only when it fits whole (with the
+// separating comma when needed); rows that do not fit are dropped, never
+// torn, so a truncated buffer is still valid JSON. The return is always the
+// needed length (snprintf semantics): out == nullptr || cap == 0 counts
+// without writing, and dropped rows still count.
 struct PsRow {
   const char *name = "";
   const char *state = "";
@@ -754,19 +758,28 @@ struct PsRow {
   size_t quota_limit = 0;
 };
 
-inline size_t WritePluginPsJson(const PsRow *rows, size_t n, char *out,
-                                size_t cap) noexcept {
-  auto emit = [&](const char *s, size_t len, size_t &pos) {
+// Writer core shared by the measuring and the writing pass: with out ==
+// nullptr it only counts into pos.
+struct PsJsonWriter {
+  char *out = nullptr;
+  size_t cap = 0;
+  size_t pos = 0;
+
+  void emit(const char *s, size_t len) noexcept {
     if (out && cap > 0 && pos < cap) {
-      size_t room = cap - pos - 1; // keep one byte for NUL
-      size_t w = len < room ? len : room;
+      const size_t room = cap - pos - 1; // keep one byte for NUL
+      const size_t w = len < room ? len : room;
       for (size_t i = 0; i < w; ++i)
         out[pos + i] = s[i];
     }
     pos += len; // pos always counts the needed length
-  };
-  auto emit_c = [&](char c, size_t &pos) { emit(&c, 1, pos); };
-  auto emit_u64 = [&](uint64_t v, size_t &pos) {
+  }
+  void emit_c(char c) noexcept { emit(&c, 1); }
+  void emit_lit(const char *s) noexcept {
+    for (const char *p = s; *p; ++p)
+      emit_c(*p);
+  }
+  void emit_u64(uint64_t v) noexcept {
     char buf[20]{};
     size_t len = 0;
     if (v == 0) {
@@ -774,89 +787,93 @@ inline size_t WritePluginPsJson(const PsRow *rows, size_t n, char *out,
       len = 1;
     } else {
       char rev[20]{};
-      while (v > 0) {
+      while (v > 0 && len < sizeof(rev)) {
         rev[len++] = static_cast<char>('0' + (v % 10));
         v /= 10;
       }
       for (size_t i = 0; i < len; ++i)
         buf[i] = rev[len - 1 - i];
     }
-    emit(buf, len, pos);
-  };
-  auto emit_str = [&](const char *s, size_t &pos) {
-    emit_c('"', pos);
+    emit(buf, len);
+  }
+  void emit_str(const char *s) noexcept {
+    emit_c('"');
     if (s) {
       for (const char *p = s; *p; ++p) {
         const char c = *p;
         if (c == '"' || c == '\\') {
-          emit_c('\\', pos);
-          emit_c(c, pos);
+          emit_c('\\');
+          emit_c(c);
         } else if (static_cast<unsigned char>(c) < 0x20) {
-          char esc[7]{'\\', 'u', '0', '0'};
+          char esc[6]{'\\', 'u', '0', '0', '0', '0'};
           const char *hex = "0123456789abcdef";
           esc[4] = hex[(static_cast<unsigned char>(c) >> 4) & 0xF];
           esc[5] = hex[static_cast<unsigned char>(c) & 0xF];
-          esc[6] = '\0';
-          emit(esc, 6, pos);
+          emit(esc, 6);
         } else {
-          emit_c(c, pos);
+          emit_c(c);
         }
       }
     }
-    emit_c('"', pos);
-  };
-  size_t pos = 0;
-  const char *head = "{\"plugins\":[";
-  for (const char *p = head; *p; ++p)
-    emit_c(*p, pos);
-  for (size_t i = 0; i < n; ++i) {
-    if (i > 0)
-      emit_c(',', pos);
-    const PsRow &r = rows[i];
-    const char *k0 = "{\"name\":";
-    for (const char *p = k0; *p; ++p)
-      emit_c(*p, pos);
-    emit_str(r.name, pos);
-    const char *k1 = ",\"state\":";
-    for (const char *p = k1; *p; ++p)
-      emit_c(*p, pos);
-    emit_str(r.state, pos);
-    const char *k2 = ",\"loaded\":";
-    for (const char *p = k2; *p; ++p)
-      emit_c(*p, pos);
-    emit(r.loaded ? "true" : "false", r.loaded ? 4 : 5, pos);
-    const char *k3 = ",\"faulted\":";
-    for (const char *p = k3; *p; ++p)
-      emit_c(*p, pos);
-    emit(r.faulted ? "true" : "false", r.faulted ? 4 : 5, pos);
-    const char *k4 = ",\"fault_code\":";
-    for (const char *p = k4; *p; ++p)
-      emit_c(*p, pos);
-    emit_u64(r.fault_code, pos);
-    const char *k5 = ",\"widgets\":";
-    for (const char *p = k5; *p; ++p)
-      emit_c(*p, pos);
-    emit_u64(static_cast<uint64_t>(r.widgets), pos);
-    const char *k6 = ",\"hooks\":";
-    for (const char *p = k6; *p; ++p)
-      emit_c(*p, pos);
-    emit_u64(static_cast<uint64_t>(r.hooks), pos);
-    const char *k7 = ",\"quota_used\":";
-    for (const char *p = k7; *p; ++p)
-      emit_c(*p, pos);
-    emit_u64(static_cast<uint64_t>(r.quota_used), pos);
-    const char *k8 = ",\"quota_limit\":";
-    for (const char *p = k8; *p; ++p)
-      emit_c(*p, pos);
-    emit_u64(static_cast<uint64_t>(r.quota_limit), pos);
-    emit_c('}', pos);
+    emit_c('"');
   }
-  const char *tail = "]}";
-  for (const char *p = tail; *p; ++p)
-    emit_c(*p, pos);
+  void row(const PsRow &r) noexcept {
+    emit_lit("{\"name\":");
+    emit_str(r.name);
+    emit_lit(",\"state\":");
+    emit_str(r.state);
+    emit_lit(",\"loaded\":");
+    emit(r.loaded ? "true" : "false", r.loaded ? 4 : 5);
+    emit_lit(",\"faulted\":");
+    emit(r.faulted ? "true" : "false", r.faulted ? 4 : 5);
+    emit_lit(",\"fault_code\":");
+    emit_u64(r.fault_code);
+    emit_lit(",\"widgets\":");
+    emit_u64(static_cast<uint64_t>(r.widgets));
+    emit_lit(",\"hooks\":");
+    emit_u64(static_cast<uint64_t>(r.hooks));
+    emit_lit(",\"quota_used\":");
+    emit_u64(static_cast<uint64_t>(r.quota_used));
+    emit_lit(",\"quota_limit\":");
+    emit_u64(static_cast<uint64_t>(r.quota_limit));
+    emit_c('}');
+  }
+};
+
+inline size_t WritePluginPsJson(const PsRow *rows, size_t n, char *out,
+                                size_t cap) noexcept {
+  if (n != 0 && !rows) {
+    // Fail closed instead of dereferencing: no rows, no output.
+    if (out && cap > 0)
+      out[0] = '\0';
+    return 0;
+  }
+  PsJsonWriter w{out, cap, 0};
+  w.emit_lit("{\"plugins\":[");
+  bool any_written = false;
+  for (size_t i = 0; i < n; ++i) {
+    // Measure first (no buffer touched), then commit the row only whole.
+    PsJsonWriter m{nullptr, 0, 0};
+    if (any_written)
+      m.emit_c(',');
+    m.row(rows[i]);
+    const size_t need = m.pos;
+    // Reserve the 2-byte tail plus NUL whenever a real buffer is present,
+    // so the closing "]}" always fits after an accepted row.
+    const bool fits = !out || cap == 0 || w.pos + need + 3 <= cap;
+    if (fits) {
+      if (any_written)
+        w.emit_c(',');
+      w.row(rows[i]);
+      any_written = true;
+    } else {
+      w.pos += need; // dropped rows still count toward the needed length
+    }
+  }
+  w.emit_lit("]}");
   if (out && cap > 0)
-    out[pos < cap ? pos : cap - 1] = '\0';
-  return pos;
+    out[w.pos < cap ? w.pos : cap - 1] = '\0';
+  return w.pos;
 }
 
 // --- Kernel object manager (host side; definition in kernel_process.cpp) ---

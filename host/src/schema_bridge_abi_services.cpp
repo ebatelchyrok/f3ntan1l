@@ -243,6 +243,9 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
   pev.showEffects = eff.show_effects;
   if (host::GetEventBus().Publish(dota::Hash64Str("OnPrepareUnitOrders"), &pev,
                                   sizeof(pev)) == dota::Enum::Flow::Consume) {
+    // SAM-178 (plan_v3 K-16): чужое действие перебито middleware — Override.
+    host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Override,
+                               0, static_cast<uint32_t>(eff.order));
     return;
   }
   eff.order = pev.order;
@@ -261,6 +264,9 @@ void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
   if (host::GetEventBus().Publish(dota::Hash64Str("OnOrderIntercept"), &payload,
                                   sizeof(payload)) ==
       dota::Enum::Flow::Consume) {
+    // SAM-178 (plan_v3 K-16): чужое действие перебито перехватчиком — Override.
+    host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Override,
+                               0, static_cast<uint32_t>(eff.order));
     return;
   }
   if (host::g_Mock.enabled) {
@@ -1567,6 +1573,10 @@ bool Service_Register(dota::Hash64 service_id, const void *api_table) {
                                static_cast<uint64_t>(service_id))
             .c_str());
   }
+  // SAM-178 (plan_v3 K-16): каждый зарегистрированный сервис — Service-событие
+  // (code 0; 1 — потеря в Service_UnregisterByOwner).
+  host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Service,
+                             owner, 0);
   return true;
 }
 

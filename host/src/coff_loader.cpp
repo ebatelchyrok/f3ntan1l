@@ -1165,6 +1165,10 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
                         is_optional ? "; optional right, reduced mode" : "");
           NoteApiProcDeny(proc_name, capped);
         }
+        // SAM-178 (plan_v3 K-16): каждый отказ права — одно Deny-событие
+        // (code = индекс бита права, 0 при дрейфе дескрипторов).
+        HostJournal().Record(CurrentTickCount(), CoreEvent::Deny,
+                             env.module_id, CapBitIndex(need));
         return nullptr;
       }
     }
@@ -1174,6 +1178,8 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
     // one means the snapshot is stale, so deny instead of handing out the
     // address without a capability check.
     NoteApiProcDeny(proc_name, "has no descriptor (snapshot drift), denied");
+    HostJournal().Record(CurrentTickCount(), CoreEvent::Deny, env.module_id,
+                         0);
     return nullptr;
   }
   const auto *t = env.api.get();
@@ -1726,19 +1732,28 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
     if (it_req != global_defined_syms.end())
       env.abi_requires = reinterpret_cast<const char *>(it_req->second);
   }
-  // SAM-178: режимы/имя/зависимости (`const uint32_t DotaPluginModes`,
-  // `const char DotaPluginName[]/DotaPluginDeps[]`). Отсутствие = kModeAny /
-  // пусто (имя подставит загрузчик из stem файла). Строки читаются
-  // ограниченно (AbiRequiresImageView), копии — в env.
+  // SAM-178: режимы/имя (`const uint32_t DotaPluginModes`,
+  // `const char DotaPluginName[]`). Отсутствие = kModeAny / пусто (имя
+  // подставит загрузчик из stem файла). Строки читаются ограниченно
+  // (AbiRequiresImageView), копия имени — в env (для `f3n ps`).
   env.manifest_modes = ::fn::kModeAny;
   env.manifest_name.clear();
-  env.manifest_deps.clear();
   {
     auto it_modes = global_defined_syms.find(dota::coff::kManifestModesSymbol);
     if (it_modes != global_defined_syms.end()) {
+      // SAM-178: crafted symbol near the image end must not read past it.
+      const uintptr_t maddr = it_modes->second;
+      const uintptr_t mbase = reinterpret_cast<uintptr_t>(image);
+      if (maddr < mbase ||
+          maddr + sizeof(uint32_t) > mbase + alloc_size) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = "plugin manifest modes symbol outside image (DotaPluginModes)";
+        set_code(LoadError::BadManifest);
+        return false;
+      }
       uint32_t v = 0;
-      std::memcpy(&v, reinterpret_cast<const void *>(it_modes->second),
-                  sizeof(v));
+      std::memcpy(&v, reinterpret_cast<const void *>(maddr), sizeof(v));
       env.manifest_modes = v;
     }
     auto it_name = global_defined_syms.find(dota::coff::kManifestNameSymbol);
@@ -1755,13 +1770,8 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       if (ok)
         env.manifest_name.assign(v.data(), v.size());
     }
-    auto it_deps = global_defined_syms.find(dota::coff::kManifestDepsSymbol);
-    if (it_deps != global_defined_syms.end()) {
-      std::string_view v = host::AbiRequiresImageView(
-          reinterpret_cast<const char *>(it_deps->second), image, alloc_size,
-          1024);
-      env.manifest_deps.assign(v.data(), v.size());
-    }
+    // NOTE: DotaPluginDeps is consumed only pre-load (PreReadObjManifest for
+    // the dependency order); no post-load copy is kept.
   }
   // SAM-178: чужой бит режимов — E1019 (предикат покрыт сьютом, как caps).
   {
@@ -2413,20 +2423,10 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
         return false;
       }
     }
-    if (cb.OnLoad) {
-      PluginDispatchGuard guard;
-      if (!CallOnLoadSEH(cb.OnLoad, cb.instance, nullptr)) {
-        if (cb.OnUnload)
-          CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
-        FreeLibrary(hmod);
-        return false;
-      }
-    }
-
-    // SAM-178: режимы/имя/зависимости DLL (опциональные экспорты, как в COFF).
+    // SAM-178: режимы/имя DLL (опциональные экспорты, как в COFF). Читаются
+    // и проверяются ДО OnLoad: код плагина с битым манифестом не выполняется.
     uint32_t dll_modes = ::fn::kModeAny;
     std::string dll_name;
-    std::string dll_deps;
     if (const auto *pm = reinterpret_cast<const uint32_t *>(
             GetProcAddress(hmod, dota::coff::kManifestModesSymbol)))
       dll_modes = *pm;
@@ -2442,23 +2442,24 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       if (ok)
         dll_name.assign(v.data(), v.size());
     }
-    if (const char *pd = reinterpret_cast<const char *>(
-            GetProcAddress(hmod, dota::coff::kManifestDepsSymbol))) {
-      std::string_view v = host::AbiRequiresView(pd);
-      dll_deps.assign(v.data(), v.size());
-    }
     if (const char *bad = dota::coff::ValidateManifestModes(dll_modes)) {
-      if (cb.OnUnload)
-        CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
       host::SetLastErrorStr(bad);
       FreeLibrary(hmod);
       return false;
+    }
+    if (cb.OnLoad) {
+      PluginDispatchGuard guard;
+      if (!CallOnLoadSEH(cb.OnLoad, cb.instance, nullptr)) {
+        if (cb.OnUnload)
+          CallOnUnloadSEH(cb.OnUnload, cb.instance, nullptr);
+        FreeLibrary(hmod);
+        return false;
+      }
     }
 
     LoadedDll rec{hmod, cb, path, shadow.wstring()};
     rec.manifest_modes = dll_modes;
     rec.manifest_name = std::move(dll_name);
-    rec.manifest_deps = std::move(dll_deps);
     dll_modules_.push_back(std::move(rec));
     return true;
   }
@@ -2554,6 +2555,7 @@ void ModuleManager::SetHostMode(uint32_t mode) {
   LARGE_INTEGER t0{};
   QueryPerformanceCounter(&t0);
   dota::ModeChangedPayload payload{};
+  uint64_t us = 0;
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
     if (mode == host_mode_.load(std::memory_order_relaxed))
@@ -2571,11 +2573,13 @@ void ModuleManager::SetHostMode(uint32_t mode) {
         HostJournal().Record(tick, CoreEvent::StateChange, m->env.module_id,
                              static_cast<uint32_t>(want));
     }
+    // SAM-178: BootLog has no internal lock; the mode switch record lands
+    // here under mtx_ like every LoadPluginsOrdered step, never beside it.
+    LARGE_INTEGER t1{};
+    QueryPerformanceCounter(&t1);
+    us = QpcDeltaUs(t0, t1, freq);
+    HostBootLog().Record(BootStep::EnterMode, us, BootStatus::Ran);
   }
-  LARGE_INTEGER t1{};
-  QueryPerformanceCounter(&t1);
-  const uint64_t us = QpcDeltaUs(t0, t1, freq);
-  HostBootLog().Record(BootStep::EnterMode, us, BootStatus::Ran);
   HostJournal().Record(CurrentTickCount(), CoreEvent::Boot, 0,
                        static_cast<uint32_t>(BootStep::EnterMode), us);
   GetEventBus().Publish(dota::Topic::OnModeChanged, &payload, sizeof(payload));
@@ -2678,16 +2682,79 @@ bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
   return all_ok;
 }
 
+// SAM-178 (plan_v3 K-16/K-19, `f3n ps` задел): one JSON snapshot over live
+// COFF + DLL modules. Names stay alive in `names` for the whole call;
+// WritePluginPsJson only borrows them.
+size_t ModuleManager::WritePsJson(char *out, size_t cap) {
+  std::vector<std::string> names;
+  std::vector<PsRow> rows;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    names.reserve(coff_modules_.size() + dll_modules_.size());
+    rows.reserve(coff_modules_.size() + dll_modules_.size());
+    for (auto &m : coff_modules_) {
+      names.emplace_back(!m->env.manifest_name.empty()
+                             ? m->env.manifest_name
+                             : (m->image.callbacks.name != nullptr
+                                    ? m->image.callbacks.name
+                                    : ""));
+      PsRow r{};
+      r.name = names.back().c_str();
+      r.state = PluginStateName(m->state);
+      r.loaded = m->loaded;
+      r.faulted = m->faulted;
+      r.fault_code = m->fault_code;
+      r.widgets = KernelObjects().LiveCountFor(m->env.module_id,
+                                              KernelObjectType::MenuWidget);
+      r.hooks = KernelObjects().LiveCountFor(m->env.module_id,
+                                            KernelObjectType::Subscription);
+      r.quota_used =
+          m->env.quota_used.load(std::memory_order_relaxed);
+      r.quota_limit =
+          m->env.quota_limit.load(std::memory_order_relaxed);
+      rows.push_back(r);
+    }
+    for (auto &d : dll_modules_) {
+      names.emplace_back(!d.manifest_name.empty()
+                             ? d.manifest_name
+                             : (d.callbacks.name != nullptr ? d.callbacks.name
+                                                            : ""));
+      PsRow r{};
+      r.name = names.back().c_str();
+      r.state = d.faulted ? "Faulted" : "Running";
+      r.loaded = true;
+      r.faulted = d.faulted;
+      r.fault_code = d.fault_code;
+      rows.push_back(r);
+    }
+  }
+  return WritePluginPsJson(rows.data(), rows.size(), out, cap);
+}
+
 bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
   if (!addr)
     return false;
   const auto a = reinterpret_cast<uintptr_t>(addr);
+  const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   for (const auto &m : coff_modules_) {
     if (m->loaded && !m->faulted && m->state == PluginState::Suspended &&
         m->image.image_base && m->image.image_size != 0) {
       const auto base = reinterpret_cast<uintptr_t>(m->image.image_base);
       if (a >= base && a < base + m->image.image_size)
+        return true;
+    }
+  }
+  // SAM-178: DLL modules carry no PluginState, so mode gating is purely the
+  // Publish filter above: a callback inside a mode-mismatched DLL is
+  // suspended. HMODULE is the image base, which resolves the owner.
+  HMODULE hm = nullptr;
+  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(addr), &hm) &&
+      hm) {
+    for (const auto &d : dll_modules_) {
+      if (d.hmod == hm && !::fn::ModeAllowed(d.manifest_modes, mode))
         return true;
     }
   }
@@ -3120,6 +3187,8 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     snap.image_size = image_size;
     snap.owner_token = owner_token;
     *out_snap = std::move(snap);
+    // SAM-178 (plan_v3 K-16): contained crash is one Fault journal event.
+    HostJournal().Record(found->fault_tick, CoreEvent::Fault, module_id, code);
   }
   // Unsafe hooks go first: no trampoline may point into freed image code
   // (same order as KernelObjectManager::CloseOwner; the image is still
@@ -3192,6 +3261,8 @@ void ModuleManager::MarkDllFaulted(const void *cb_addr,
     if (near_image || known_cb) {
       d.faulted = true;
       d.fault_code = code;
+      // SAM-178 (plan_v3 K-16): DLL containment has no module_id (host-wide).
+      HostJournal().Record(CurrentTickCount(), CoreEvent::Fault, 0, code);
       return;
     }
   }

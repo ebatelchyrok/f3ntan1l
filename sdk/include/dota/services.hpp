@@ -758,11 +758,7 @@ namespace svc {
 template <typename T>
 struct Need {
     static const T* Get() noexcept {
-        if (!detail::g_Api || !detail::g_Api->Service_QueryVersioned)
-            return nullptr;
-        SemVer actual{};
-        return static_cast<const T*>(detail::g_Api->Service_QueryVersioned(
-            T::kServiceId, T::kMinVersion, &actual));
+        return SDK::UseVersioned<T>(T::kMinVersion);
     }
 };
 
@@ -772,8 +768,8 @@ struct Need {
 // Thread: любой уровень, где доступен API-таблица.
 template <typename T>
 struct Want {
-// What: открывает необязательный сервис; null — провайдера нет.
-// Low-level: один верб Service_QueryVersioned через Need<T>::Get.
+// What: открывает необязательный сервис; null — норма (провайдера нет).
+// Low-level: делегирует Need<T>::Get, один верб Service_QueryVersioned.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: любой уровень, где доступна API-таблица.
     static const T* Get() noexcept {

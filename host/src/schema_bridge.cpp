@@ -883,6 +883,13 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
       // safer than invoking code that may already be unmapped.
       continue;
     }
+    // SAM-178 (plan_v3 K-02/K-15): a mode-suspended module receives no events
+    // at all (no ticks, no orders, no notifications); the host resumes it with
+    // a state hop, the plugin itself needs no event to wake up.
+    if (GetModuleManager().IsSuspendedCodeAddress(
+            reinterpret_cast<const void *>(s.cb))) {
+      continue;
+    }
     PluginDispatchGuard guard(
         CoffEnvForAddress(reinterpret_cast<const void *>(s.cb)));
     dota::Enum::Flow flow = dota::Enum::Flow::Continue;
@@ -955,6 +962,15 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
                         static_cast<unsigned long long>(elapsed_us), budget_us,
                         static_cast<unsigned long long>(topic));
           OutputDebugStringA(msg);
+          // SAM-178 (plan_v3 K-16): an overrun is one LongTick journal event
+          // (module 0 when the callback is not module-owned).
+          {
+            const CoffEnvironment *tick_env = CoffEnvForAddress(
+                reinterpret_cast<const void *>(s.cb));
+            HostJournal().Record(g_Runtime.tick_count, CoreEvent::LongTick,
+                                tick_env != nullptr ? tick_env->module_id : 0,
+                                0, elapsed_us);
+          }
           std::lock_guard<std::mutex> ilock(g_Ind.mtx);
           dota::FlightRecordEntry rec{};
           rec.tick = g_Runtime.tick_count;

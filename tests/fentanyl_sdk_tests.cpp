@@ -227,6 +227,12 @@ struct HostBindings {
                           uint64_t *out_closed) = nullptr;
   // SAM-159: crash containment without a real crash (Suite 159f).
   bool (*FaultModuleForTest)(const wchar_t *path) = nullptr;
+  // SAM-178: host mode gate + ordered load + ps snapshot (host-only).
+  uint32_t (*GetHostMode)() = nullptr;
+  void (*SetHostMode)(uint32_t mode) = nullptr;
+  bool (*LoadPluginsOrdered)(const wchar_t *const *paths, size_t count) =
+      nullptr;
+  size_t (*PluginsPsJson)(char *out, size_t cap) = nullptr;
   // Suite 34: engine interface resolver (host-only additive exports).
   int (*EngineInterfaceResolve)(uint32_t interface_id, void **out_ptr,
                                 const char **out_version) = nullptr;
@@ -391,6 +397,11 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.JobsGovernorActive) &&
          BindProc(h.module, "FentanylJobsGovernorInjectTickForTest",
                   h.JobsGovernorInjectTick) &&
+         BindProc(h.module, "FentanylGetHostMode", h.GetHostMode) &&
+         BindProc(h.module, "FentanylSetHostMode", h.SetHostMode) &&
+         BindProc(h.module, "FentanylLoadPluginsOrdered",
+                  h.LoadPluginsOrdered) &&
+         BindProc(h.module, "FentanylPluginsPsJson", h.PluginsPsJson) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -23511,6 +23522,136 @@ bool RunSuiteSam175(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-178: ordered boot, modes, journal, ps ====
+// plan_v3 K-01/K-11/K-15/K-16: header-only predicates (dependency order,
+// mode gating, ring journal, ps JSON) plus live wiring (mode round-trip,
+// ordered load, ps export).
+bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *,
+                    const TestPaths &paths) {
+  std::printf("[Suite SAM-178] Ordered load, modes, journal, ps JSON...\n");
+  // --- K-01: dependency order over manifest names (header-only Kahn). ---
+  {
+    const host::ManifestNode dag[3] = {{"evade", "threat-map"},
+                                      {"threat-map", ""},
+                                      {"lion", "evade"}};
+    size_t order[3]{}, indeg[3]{}, queue[3]{};
+    CHECK(host::OrderByManifestDeps(dag, 3, order, indeg, queue));
+    CHECK(order[0] == 1 && order[1] == 0 && order[2] == 2);
+    const host::ManifestNode ext[2] = {{"b", "a,ext-svc"}, {"a", ""}};
+    size_t o2[2]{}, i2[2]{}, q2[2]{};
+    CHECK(host::OrderByManifestDeps(ext, 2, o2, i2, q2));
+    CHECK(o2[0] == 1 && o2[1] == 0);
+    const host::ManifestNode cyc[2] = {{"a", "b"}, {"b", "a"}};
+    size_t oc[2]{}, ic[2]{}, qc[2]{}, c0 = 99, c1 = 99;
+    CHECK(!host::OrderByManifestDeps(cyc, 2, oc, ic, qc, &c0, &c1));
+    CHECK(c0 < 2 && c1 < 2);
+    const host::ManifestNode self[1] = {{"a", "a"}};
+    size_t os[1]{}, is[1]{}, qs[1]{}, s0 = 99, s1 = 99;
+    CHECK(!host::OrderByManifestDeps(self, 1, os, is, qs, &s0, &s1));
+    CHECK(s0 == 0 && s1 == 0);
+    CHECK(host::OrderByManifestDeps(nullptr, 0, nullptr, nullptr, nullptr));
+    CHECK(!host::OrderByManifestDeps(dag, 3, nullptr, indeg, queue));
+  }
+  // --- K-15: mode gating predicate. ---
+  {
+    using host::PluginState;
+    CHECK(::fn::ModeAllowed(::fn::kModeAny, ::fn::kModeMatch));
+    CHECK(::fn::ModeAllowed(::fn::kModeMatch, ::fn::kModeMatch));
+    CHECK(!::fn::ModeAllowed(::fn::kModeMatch, ::fn::kModeLobby));
+    CHECK(host::ModeTargetState(PluginState::Running, ::fn::kModeMatch,
+                                ::fn::kModeLobby) == PluginState::Suspended);
+    CHECK(host::ModeTargetState(PluginState::Suspended, ::fn::kModeMatch,
+                                ::fn::kModeMatch) == PluginState::Running);
+    CHECK(host::ModeTargetState(PluginState::Ready, ::fn::kModeMatch,
+                                ::fn::kModeLobby) == PluginState::Ready);
+    CHECK(host::ModeTargetState(PluginState::Running, ::fn::kModeMatch,
+                                ::fn::kModeMatch) == PluginState::Running);
+    CHECK(dota::coff::ValidateManifestModes(::fn::kModeAny) == nullptr);
+    CHECK(dota::coff::ValidateManifestModes(::fn::kModeMatch) == nullptr);
+    CHECK(dota::coff::ValidateManifestModes(0x80000000u) != nullptr);
+    CHECK(::fn::ModeName(::fn::kModeMatch)[0] == 'M');
+  }
+  // --- K-16: ring journal (fixed cap, overwrite-oldest, snapshot order). ---
+  {
+    host::CoreJournal j;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(host::CoreJournal::Cap()) + 44; ++i)
+      j.Record(i, host::CoreEvent::Boot, 0, i);
+    CHECK(j.Count() == host::CoreJournal::Cap());
+    host::CoreEventRecord snap[host::CoreJournal::kCap];
+    CHECK(j.Snapshot(snap, host::CoreJournal::kCap) == host::CoreJournal::Cap());
+    for (size_t i = 1; i < host::CoreJournal::Cap(); ++i)
+      CHECK(snap[i].seq == snap[i - 1].seq + 1);
+    CHECK(snap[0].seq == 45); // 300 records on a 256 ring: oldest is #45
+    CHECK(j.Snapshot(nullptr, 0) == 0);
+    j.Reset();
+    CHECK(j.Count() == 0);
+  }
+  // --- K-16/K-19: ps JSON (schema, escaping, row-atomic truncation). ---
+  {
+    const host::PsRow rows[2] = {
+        {"evade", "Running", true, false, 0, 3, 5, 100, 1000},
+        {"a\"b", "Faulted", true, true, 0xC0000005u, 0, 0, 0, 0}};
+    const size_t need = host::WritePluginPsJson(rows, 2, nullptr, 0);
+    CHECK(need > 0);
+    std::vector<char> buf(need + 1, 0);
+    CHECK(host::WritePluginPsJson(rows, 2, buf.data(), buf.size()) == need);
+    const std::string s(buf.data());
+    CHECK(s.find("\"plugins\"") != std::string::npos);
+    CHECK(s.find("evade") != std::string::npos);
+    CHECK(s.find("a\\\"b") != std::string::npos); // quote is escaped
+    CHECK(s.size() >= 2 && s.substr(s.size() - 2) == "]}");
+    // A buffer holding head + row 0 + tail drops row 1 whole: valid JSON.
+    const size_t need0 = host::WritePluginPsJson(rows, 1, nullptr, 0);
+    std::vector<char> t(need0 + 1, 0);
+    CHECK(host::WritePluginPsJson(rows, 2, t.data(), t.size()) == need);
+    const std::string ts(t.data());
+    CHECK(ts.find("evade") != std::string::npos);
+    CHECK(ts.find("Faulted") == std::string::npos);
+    CHECK(ts.size() >= 2 && ts.substr(ts.size() - 2) == "]}");
+    // Fail closed on null rows.
+    char z[8];
+    std::memset(z, 'x', sizeof(z));
+    CHECK(host::WritePluginPsJson(nullptr, 2, z, sizeof(z)) == 0);
+    CHECK(z[0] == '\0');
+    char e[32]{};
+    CHECK(host::WritePluginPsJson(nullptr, 0, e, sizeof(e)) == 14);
+    CHECK(std::string(e) == "{\"plugins\":[]}");
+  }
+  // --- Live wiring: mode round-trip, ordered load, ps export. ---
+  {
+    CHECK(host.GetHostMode && host.SetHostMode);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    host.SetHostMode(::fn::kModeLobby);
+    CHECK(host.GetHostMode() == ::fn::kModeLobby);
+    host.SetHostMode(0); // no-op: not a single known bit
+    CHECK(host.GetHostMode() == ::fn::kModeLobby);
+    host.SetHostMode(::fn::kModeAny); // no-op: multi-bit
+    CHECK(host.GetHostMode() == ::fn::kModeLobby);
+    host.SetHostMode(::fn::kModeMatch);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+  }
+  {
+    CHECK(host.LoadPluginsOrdered && host.PluginsPsJson);
+    host.UnloadAll();
+    const std::wstring obj = paths.test_obj.wstring();
+    const wchar_t *arr[1] = {obj.c_str()};
+    CHECK(host.LoadPluginsOrdered(arr, 1));
+    CHECK(!host.LoadPluginsOrdered(nullptr, 1)); // fail-closed
+    char ps[4096]{};
+    const size_t n = host.PluginsPsJson(ps, sizeof(ps));
+    CHECK(n > 0 && n < sizeof(ps));
+    CHECK(std::strstr(ps, "\"plugins\"") != nullptr);
+    if (host.MockReset && host.Tick) {
+      host.MockReset();
+      host.Tick(1, 1.0f / 30.0f);
+    }
+    host.UnloadAll();
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+  }
+  std::printf("[Suite SAM-178] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -23678,6 +23819,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam175(host, api, paths);
+  ok = ok && RunSuiteSam178(host, api, paths);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

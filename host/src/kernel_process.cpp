@@ -6,6 +6,7 @@
 // table so a leaked handle is impossible by construction. Closers run WITHOUT
 // the manager lock held (subsystems take their own locks).
 
+#include "dota/menu_and_callbacks.hpp"
 #include "host_core.hpp"
 #include "kernel_process.hpp"
 #include "schema_bridge_internal.hpp"
@@ -69,15 +70,34 @@ BootLog &HostBootLog() noexcept {
 // SAM-159: plugin services die with their PluginProcess (K-06). Runs on the
 // unload path from CloseOwner (manager lock already released) and on the
 // legacy fault sweep; host defaults (owner 0) are never removed.
+// SAM-178 (plan_v3 K-11): every erased provider is one Service journal event
+// plus one OnServiceLost broadcast, so consumers observe the loss and their
+// next Query returns nullptr. Host-owned (0) entries are silent by design.
 void Service_UnregisterByOwner(uint64_t owner_module_id) {
   if (owner_module_id == 0)
     return;
-  std::lock_guard<std::mutex> lock(g_ServiceMtx);
-  for (auto it = g_Services.begin(); it != g_Services.end();) {
-    if (it->second.owner_module_id == owner_module_id)
-      it = g_Services.erase(it);
-    else
-      ++it;
+  std::vector<dota::Hash64> lost;
+  {
+    std::lock_guard<std::mutex> lock(g_ServiceMtx);
+    for (auto it = g_Services.begin(); it != g_Services.end();) {
+      if (it->second.owner_module_id == owner_module_id) {
+        lost.push_back(it->first);
+        it = g_Services.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+  // Published without g_ServiceMtx: Publish takes the EventBus lock and may
+  // re-enter the service table on the subscriber side.
+  const uint32_t tick = CurrentTickCount();
+  for (dota::Hash64 id : lost) {
+    HostJournal().Record(tick, CoreEvent::Service, owner_module_id, 1);
+    dota::ServiceLostPayload payload{};
+    payload.service_id = id;
+    payload.owner_module_id = owner_module_id;
+    GetEventBus().Publish(dota::Topic::OnServiceLost, &payload,
+                          sizeof(payload));
   }
 }
 
@@ -107,6 +127,9 @@ KernelHandle KernelObjectManager::Create(KernelObjectType type,
     e.name.assign(name, strnlen(name, 127));
   g_KernelLive.emplace(index, std::move(e));
   ++g_KernelCreated;
+  // SAM-178 (plan_v3 K-16): every kernel handle open is one Handle event.
+  HostJournal().Record(CurrentTickCount(), CoreEvent::Handle, owner_module_id,
+                       static_cast<uint32_t>(type));
   return KernelHandle{index, gen};
 }
 
@@ -202,6 +225,11 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
     }
     OutputDebugStringA(note);
   }
+  // SAM-178 (plan_v3 K-16): the owner drain is one Handle summary event
+  // (code = closed count); per-handle opens were recorded in Create.
+  if (closed != 0)
+    HostJournal().Record(CurrentTickCount(), CoreEvent::Handle,
+                         owner_module_id, static_cast<uint32_t>(closed));
   return closed;
 }
 
