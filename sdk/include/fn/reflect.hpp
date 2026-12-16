@@ -20,8 +20,12 @@ namespace reflect {
 namespace detail {
 
 struct ProbeArg {
+    // Rvalue conversion so aggregate-arity probing also accepts move-only
+    // members (e.g. fn::InplaceVec: movable but not copyable); copyable
+    // members still convert through the same function, and reference
+    // collapsing keeps reference members probing as before.
     template <class T>
-    constexpr operator T&() const noexcept;
+    constexpr operator T&&() const noexcept;
 };
 
 template <class T, std::size_t... I>

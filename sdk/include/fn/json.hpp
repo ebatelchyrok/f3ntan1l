@@ -566,14 +566,14 @@ bool InternStr(::fn::InplaceVec<char, StrCap> *strs, std::string_view raw,
         return true;
     }
     const uint32_t start = strs->Size();
-    char *dst = strs->Slot(start);
+    char *dst = strs->Data() + start;
     const uint32_t wrote = UnescapeTo(raw, std::span<char>(dst, need));
     for (uint32_t k = 0; k < wrote; ++k)
         if (strs->Push(dst[k]).IsErr()) {
             code = Err::Overflow;
             return false;
         }
-    out = std::string_view(strs->Slot(start), wrote);
+    out = std::string_view(strs->Data() + start, wrote);
     return true;
 }
 
