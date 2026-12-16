@@ -342,7 +342,7 @@ enum class GlobalKind : std::uint8_t;
   X(dota::CUserCmd *, Net_GetCurrentUserCmd, ()) DOTA_VERB(Game, kCapUserOrders, Normal) \
                                                                                \
   /* [Group:Scene] Omni-SDK Pillar 4: Scene, Shaders, BakedSurface, WorldPolygon, GUI        \
-   * (dota::scene / gfx / gui) */                                              \
+   * (dota::scene / gfx / gui)                                                \
    * SAM-189 worker rule: every verb here carries kCapDraw — Draw. */        \
   X(void, Scene_SetWorldLighting,                                              \
     (dota::Color ambient, dota::Color shadow, float specular_power)) DOTA_VERB(Draw, kCapDraw, Normal) \
@@ -435,8 +435,8 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Recorder_DumpToFile, (std::string_view file_path))                   \
                                                                                \
   /* [Group:MicroCrt] Controlled Micro-CRT & Quota Heap (sdk/foundation.hpp & fn/nx core STL)   \
-  /* SAM-189 worker rule: pure math and caller-buffer format are Any; the     \
-   * quota heap and panic stay Game. */                                       \
+   * SAM-189 worker rule: pure math and caller-buffer format are Any; the     \
+   * quota heap and panic stay Game.                                           \
    */                                                                          \
   X(void *, Crt_QuotaAlloc, (size_t size, size_t align)) DOTA_VERB(Game, None, Normal)                       \
   X(void, Crt_QuotaFree, (void *ptr, size_t size, size_t align)) DOTA_VERB(Game, None, Normal)               \
@@ -887,7 +887,7 @@ enum class GlobalKind : std::uint8_t;
    * вопроса Р5: рост CoreApiTable append-only, отдельного JobsApiTable* нет  \
    * — одна точка входа плагина, пофункционная фильтрация kCapJobs уже есть, \
    * версия одна (kCurrentApiVersion). Только append: порядок и состав выше   \
-   * не менять, новые вербы — в конец Jobs-группы. */                         \
+   * не менять, новые вербы — в конец Jobs-группы.                           \
    * SAM-189 worker rule: clocks, the snapshot ring, pool counters and      \
    * TLS/thread-id queries are Any; scheduling and mutation stay Game. */    \
   /* [Group:Jobs] SAM-119: Trace_ZoneBegin/End — в конце Jobs-группы (append-only). */      \
@@ -943,7 +943,7 @@ enum class GlobalKind : std::uint8_t;
                                                                               \
   /* [Group:Snapshot] SAM-124: fused SoA-фильтр снапшота (SIMD-ядра хоста, выбор AVX2/SSE2 по  \
    * cpuid при старте; SDK без верба идёт SSE2-путём с тем же результатом). \
-   * Только append. */                                                         \
+   * Только append.                                                           \
    * SAM-189 worker rule: pure filter over the caller view — Any. */          \
   X(size_t, Snapshot_FilterUnits,                                              \
     (const dota::SoAEntityView *view, const dota::FilterSpec *spec,            \
@@ -954,7 +954,7 @@ enum class GlobalKind : std::uint8_t;
    * (dedicated host TUs); plugins read rows through verbs so thin TUs do     \
    * not have to parse the tables. Ability specials already ride the          \
    * existing Data_EvalAbilitySpecial and Data_FindAbilityVData verbs.        \
-   * Append-only: new verbs go at the end of the table. */                     \
+   * Append-only: new verbs go at the end of the table.                       \
    * SAM-189 worker rule: host .rdata tables, stable for the process        \
    * lifetime — Any. */                                                      \
   X(const dota::db::HeroSpec *, Data_FindHeroSpec, (dota::HeroId hero)) DOTA_VERB(Any, None, Normal)         \
@@ -993,7 +993,7 @@ enum class GlobalKind : std::uint8_t;
    * через Unsafe_Guard (SEH-остров хоста + типизированный thunk плагина).     \
    * Detour/VmtHook — safetyhook в хосте, снятие обязательно (RAII + sweep). \
    * SAM-189 worker rule: Raw (game thread + kCapRaw); the read-only ledger \
-   * observers are Any. */                                                    \
+   * observers are Any.                                                        \
    * Только append. */                                                         \
   X(bool, Mem_ReadGuarded,                                                     \
     (uint64_t addr, void *out, size_t n, std::string_view reason,              \
