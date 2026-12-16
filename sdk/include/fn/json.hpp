@@ -1501,6 +1501,11 @@ template <class T, std::size_t Cap, std::size_t StrCap>
         return bad(n);
     } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
         using U = typename Raw::value_type;
+        using S = ::fn::reflect::StripSettingT<U>;
+        static_assert(!::fn::reflect::IsOptionV<S>,
+                      "fn::json: Option<Option<T>> loses data (Some(None) "
+                      "writes null, indistinguishable from None); "
+                      "restructure the schema [SAM186-E03]");
         if (n->type == Type::Null) {
             out.Reset();
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
@@ -1597,6 +1602,12 @@ void WriteInto(::fn::JsonWriter<Buf> &w, const T &v) {
     } else if constexpr (std::is_enum_v<Raw>) {
         w.value(static_cast<int64_t>(static_cast<std::underlying_type_t<Raw>>(v)));
     } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
+        using S =
+            ::fn::reflect::StripSettingT<typename Raw::value_type>;
+        static_assert(!::fn::reflect::IsOptionV<S>,
+                      "fn::json: Option<Option<T>> loses data (Some(None) "
+                      "writes null, indistinguishable from None); "
+                      "restructure the schema [SAM186-E03]");
         if (!v.HasValue()) w.null();
         else WriteInto(w, v.Value());
     } else if constexpr (::fn::reflect::IsVecV<Raw> ||
@@ -1647,6 +1658,9 @@ template <typename T, std::size_t Cap, std::size_t StrCap>
 // What: записать агрегат в JSON-строитель (аннотации пропускаются).
 // Low-level: только Append-вызовы JsonWriter, ни во что не lowers.
 // Cost: O(поля); без аллокаций.
+// Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
+// null и взводится JsonWriter::Overflowed (парсер глубже тоже не принимает,
+// см. kMaxDepth; эмит всегда остаётся валидным JSON).
 // Thread: owning thread (строитель принадлежит вызывающему).
 template <typename Buf, typename T>
 void Write(::fn::JsonWriter<Buf> &w, const T &v) {
@@ -1658,6 +1672,9 @@ void Write(::fn::JsonWriter<Buf> &w, const T &v) {
 // What: записать готовое дерево как JSON (для снимков и KV3-тела).
 // Low-level: только Append-вызовы JsonWriter, ни во что не lowers.
 // Cost: O(узлы); без аллокаций.
+// Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
+// null и взводится JsonWriter::Overflowed (парсер такое дерево не строит,
+// но WriteDoc обязан не эмитить битый JSON и на чужом входе).
 // Thread: owning thread.
 template <typename Buf, std::size_t Cap, std::size_t StrCap>
 void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap, StrCap> &doc,

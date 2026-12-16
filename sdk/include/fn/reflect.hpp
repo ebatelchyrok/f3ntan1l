@@ -920,6 +920,21 @@ constexpr bool IsEnumMapV =
 template <class T>
 constexpr bool IsSettingV =
     detail::IsSettingImpl<std::remove_cvref_t<T>>::value;
+
+// What: тип поля без слоёв Setting (кодек пишет .value напрямую).
+// Low-level: рекурсивное снятие Setting<T, C>, ни во что не lowers.
+// Cost: compile time only.
+// Thread: any.
+template <class T>
+struct StripSetting {
+    using Type = std::remove_cvref_t<T>;
+};
+template <class T, class C>
+struct StripSetting<::fn::Setting<T, C>> {
+    using Type = typename StripSetting<T>::Type;
+};
+template <class T>
+using StripSettingT = typename StripSetting<T>::Type;
 template <class T>
 constexpr bool IsAnnotationV =
     detail::IsAnnotationImpl<std::remove_cvref_t<T>>::value;

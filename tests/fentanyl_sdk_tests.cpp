@@ -25885,6 +25885,31 @@ bool RunSuite186Sam186(const HostBindings &host,
     }
   }
 
+  // 2b. JsonWriter за глубиной 32 — fail-closed: поддерево заменяется null,
+  // взводится Overflowed, эмит остаётся валидным JSON (парсер принимает).
+  {
+    fn::StrBuf<128> sb3;
+    fn::JsonWriter<fn::StrBuf<128>> jw3(sb3);
+    for (int i = 0; i < 40; ++i) jw3.beginArray();
+    jw3.value(7);
+    for (int i = 0; i < 40; ++i) jw3.endArray();
+    CHECK(jw3.Overflowed());
+    CHECK(sb3.Size() == 68u);
+    CHECK(sb3.View().substr(32, 4) == "null");
+    fn::json::Doc<128, 256> doc5;
+    CHECK(doc5.Parse(sb3.View()).code == fn::json::Err::None);
+    // Мелкая вложенность флаг не взводит и запятые не трогает.
+    fn::StrBuf<32> sb4;
+    fn::JsonWriter<fn::StrBuf<32>> jw4(sb4);
+    jw4.beginArray();
+    jw4.beginArray();
+    jw4.value(1);
+    jw4.endArray();
+    jw4.endArray();
+    CHECK(!jw4.Overflowed());
+    CHECK(sb4.View() == "[[1]]");
+  }
+
   // 3. FormatDouble: parse(write(x)) == x побитово (double 17 цифр,
   // float 9 цифр); субнормаль — точный текст без парсера.
   {

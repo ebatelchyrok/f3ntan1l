@@ -411,9 +411,9 @@ constexpr uint64_t FlRoundBits(const FlBig &x, int s, bool rem,
 // (correctly rounded, half-even). Границы ошибок — как раньше (Empty,
 // InvalidChar, Overflow при exp > 9999 и вне диапазона double); накопление
 // в double заменено точной целой арифметикой, поэтому parse(write(x)) == x.
-// Low-level: значащие цифры (≤64, хвост ниже порога округления) + точный
-// 10^E через FlBig; округление — FlRoundBits. Без операций с плавающей
-// точкой, без аллокаций.
+// Low-level: значащие цифры (≤64, отброшенный хвост — липкий sticky для
+// точного tie) + точный 10^E через FlBig; округление — FlRoundBits.
+// Без операций с плавающей точкой, без аллокаций.
 // Cost: обычно O(цифры); худший случай (сотни в показателе) — тысячи
 // операций с лимбами, стек ~0.6 КБ.
 // Thread: any.
@@ -801,18 +801,28 @@ inline size_t Join(std::span<const std::string_view> parts, char delim,
 
 template <typename Buf>
 struct JsonWriter {
-  // Глубина запятых покрывает kJsonMaxDepth = 32 (как парсер fn::json):
-  // глубже валидный вход не бывает, дальше — насыщение без OOB.
+  // Глубина запятых покрывает kJsonMaxDepth = 32 (как парсер fn::json).
+  // Глубже — fail-closed: поддерево заменяется null, взводится Overflowed,
+  // лишние begin/end проглатываются до баланса; эмит всегда валидный JSON.
   static constexpr uint8_t kJsonMaxDepth = 32;
   Buf* b_ = nullptr;
   uint8_t depth_ = 0;
   bool first_[33]{};
   bool expect_value_ = false;
+  bool overflow_ = false;
+  uint32_t clipped_ = 0;
 
   JsonWriter() noexcept = default;
   explicit JsonWriter(Buf& b) noexcept { reset(b); }
 
-  void reset(Buf& b) noexcept { b_ = &b; depth_ = 0; first_[0] = true; expect_value_ = false; }
+  void reset(Buf& b) noexcept { b_ = &b; depth_ = 0; first_[0] = true; expect_value_ = false; overflow_ = false; clipped_ = 0; }
+
+  // What: было ли отсечение слишком глубокого поддерева (см. класс).
+  // Low-level: чтение липкого флага (сбрасывается только reset),
+  // ни во что не lowers.
+  // Cost: O(1).
+  // Thread: owning thread.
+  bool Overflowed() const noexcept { return overflow_; }
 
   void preValue() noexcept {
     if (b_ == nullptr) return;
@@ -822,26 +832,63 @@ struct JsonWriter {
   }
 
   void key(std::string_view k) noexcept {
-    if (b_ == nullptr) return;
+    if (b_ == nullptr || clipped_ != 0) return;
     preValue();
     appendQuoted(k);
     b_->Append(":");
     expect_value_ = true;
   }
-  void beginObject() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("{"); if (depth_ < kJsonMaxDepth) { ++depth_; first_[depth_] = true; } }
-  void endObject() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("}"); }
-  void beginArray() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("["); if (depth_ < kJsonMaxDepth) { ++depth_; first_[depth_] = true; } }
-  void endArray() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("]"); }
-  void value(std::string_view v) noexcept { if (b_ == nullptr) return; preValue(); appendQuoted(v); }
-  void value(int64_t v) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendInt(v); }
-  void value(uint64_t v) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendUInt(v); }
+  void beginObject() noexcept { beginComposite("{"); }
+  void endObject() noexcept { endComposite("}"); }
+  void beginArray() noexcept { beginComposite("["); }
+  void endArray() noexcept { endComposite("]"); }
+  void value(std::string_view v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); appendQuoted(v); }
+  void value(int64_t v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendInt(v); }
+  void value(uint64_t v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendUInt(v); }
   void value(int32_t v) noexcept { value(static_cast<int64_t>(v)); }
   void value(uint32_t v) noexcept { value(static_cast<uint64_t>(v)); }
-  void value(float v, int prec = 2) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendFloatFmt(v, prec); }
+  void value(float v, int prec = 2) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendFloatFmt(v, prec); }
   void value(double v, int prec = 2) noexcept { value(static_cast<float>(v), prec); }
-  void value(bool v) noexcept { if (b_ == nullptr) return; preValue(); b_->Append(v ? "true" : "false"); }
-  void null() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("null"); }
-  void raw(std::string_view already_json) noexcept { if (b_ == nullptr) return; preValue(); b_->Append(already_json); }
+  void value(bool v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append(v ? "true" : "false"); }
+  void null() noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append("null"); }
+  void raw(std::string_view already_json) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append(already_json); }
+
+  // What: открыть контейнер или null-заглушку за лимитом глубины.
+  // Low-level: запятая родителя + "{" / "[" либо "null" + проглатывание.
+  // Cost: O(1) + Append.
+  // Thread: owning thread.
+  void beginComposite(std::string_view open) noexcept {
+    if (b_ == nullptr) return;
+    if (clipped_ != 0) {
+      if (clipped_ != 0xFFFFFFFFu) ++clipped_;
+      return;
+    }
+    preValue();
+    if (depth_ < kJsonMaxDepth) {
+      b_->Append(open);
+      ++depth_;
+      first_[depth_] = true;
+      return;
+    }
+    // Лимит глубины: null-заглушка вместо поддерева, дальше — проглатывание
+    // до парного закрытия (clipped_ считает вложенные открытия обоих видов).
+    b_->Append("null");
+    overflow_ = true;
+    clipped_ = 1;
+  }
+  // What: закрыть контейнер (за лимитом — проглотить до баланса).
+  // Low-level: счётчик clipped_ либо "}" / "]" + depth--.
+  // Cost: O(1) + Append.
+  // Thread: owning thread.
+  void endComposite(std::string_view close) noexcept {
+    if (b_ == nullptr) return;
+    if (clipped_ != 0) {
+      --clipped_;
+      return;
+    }
+    if (depth_ > 0) --depth_;
+    b_->Append(close);
+  }
 
   void appendQuoted(std::string_view s) noexcept {
     static constexpr char kH[] = "0123456789abcdef";

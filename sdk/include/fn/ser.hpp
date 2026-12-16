@@ -10,6 +10,12 @@
 // Wire: 0 = varint, 1 = fixed32, 2 = fixed64, 3 = bytes (u32 LE длина).
 // Знаковые целые — zigzag, float/double — fixed, строки и вложенные
 // сообщения — bytes. Повторяемые поля пишутся несколькими тегами подряд.
+//
+// Композиции: Option<T>/Vec<T>/InplaceVec<T> — только с плоским T
+// (скаляр, строка, enum, сообщение, EnumMap). Вложенные Option/Vec сквозь
+// Setting отклоняются на компиляции (static_assert [SAM186-E01/E02]:
+// repeated-теги без длины стирают границы элементов, отсутствующий None
+// неотличим от пустого) — для таких схем использовать fn::json.
 
 #include "fn/option.hpp"
 #include "fn/reflect.hpp"
@@ -499,20 +505,30 @@ bool WriteValue(Writer &w, uint32_t field, const T &v) {
                              field);
     } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
         using U = typename Raw::value_type;
-        static_assert(!::fn::reflect::IsVecV<U> &&
-                          !::fn::reflect::IsInplaceVecV<U>,
-                      "fn::ser: Option<Vec/InplaceVec> loses data in the "
-                      "binary codec (repeated tags overwrite each other); "
-                      "use fn::json or restructure the schema");
+        // Setting — прозрачная обёртка (.value пишется напрямую), поэтому
+        // форма проверяется после снятия слоёв: иначе Option<Setting<Vec>>
+        // обходит запрет и тихо теряет все элементы кроме последнего.
+        using S = ::fn::reflect::StripSettingT<U>;
+        static_assert(!::fn::reflect::IsVecV<S> &&
+                          !::fn::reflect::IsInplaceVecV<S> &&
+                          !::fn::reflect::IsOptionV<S>,
+                      "fn::ser: Option<Vec/InplaceVec/Option> loses data in "
+                      "the binary codec (repeated tags overwrite each other, "
+                      "nested None is invisible); use fn::json or restructure "
+                      "the schema [SAM186-E01]");
         if (!v.HasValue()) return true;
         return WriteValue(w, field, v.Value());
     } else if constexpr (::fn::reflect::IsVecV<Raw> ||
                          ::fn::reflect::IsInplaceVecV<Raw>) {
         using E = typename Raw::value_type;
-        static_assert(!::fn::reflect::IsOptionV<E>,
-                      "fn::ser: Vec<Option<T>> loses None positions in the "
-                      "binary codec (absent tag is invisible); use fn::json "
-                      "or restructure the schema");
+        using S = ::fn::reflect::StripSettingT<E>;
+        static_assert(!::fn::reflect::IsOptionV<S> &&
+                          !::fn::reflect::IsVecV<S> &&
+                          !::fn::reflect::IsInplaceVecV<S>,
+                      "fn::ser: Vec<Option/Vec/InplaceVec> loses data in the "
+                      "binary codec (absent None is invisible, nested "
+                      "repeated tags erase element boundaries); use fn::json "
+                      "or restructure the schema [SAM186-E02]");
         for (std::size_t i = 0; i < v.Size(); ++i)
             if (!WriteValue(w, field, v[i])) return false;
         return true;
@@ -773,11 +789,14 @@ bool ReadValueInto(Reader &r, Wire wire, T &out, uint32_t field,
         return ReadBareValue(r, out, field);
     } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
         using U = typename Raw::value_type;
-        static_assert(!::fn::reflect::IsVecV<U> &&
-                          !::fn::reflect::IsInplaceVecV<U>,
-                      "fn::ser: Option<Vec/InplaceVec> loses data in the "
-                      "binary codec (repeated tags overwrite each other); "
-                      "use fn::json or restructure the schema");
+        using S = ::fn::reflect::StripSettingT<U>;
+        static_assert(!::fn::reflect::IsVecV<S> &&
+                          !::fn::reflect::IsInplaceVecV<S> &&
+                          !::fn::reflect::IsOptionV<S>,
+                      "fn::ser: Option<Vec/InplaceVec/Option> loses data in "
+                      "the binary codec (repeated tags overwrite each other, "
+                      "nested None is invisible); use fn::json or restructure "
+                      "the schema [SAM186-E01]");
         typename Raw::value_type tmp{};
         if (!ReadValueInto(r, wire, tmp, field, unknown)) return false;
         out = std::move(tmp);
@@ -785,10 +804,14 @@ bool ReadValueInto(Reader &r, Wire wire, T &out, uint32_t field,
     } else if constexpr (::fn::reflect::IsVecV<Raw> ||
                          ::fn::reflect::IsInplaceVecV<Raw>) {
         using E = typename Raw::value_type;
-        static_assert(!::fn::reflect::IsOptionV<E>,
-                      "fn::ser: Vec<Option<T>> loses None positions in the "
-                      "binary codec (absent tag is invisible); use fn::json "
-                      "or restructure the schema");
+        using S = ::fn::reflect::StripSettingT<E>;
+        static_assert(!::fn::reflect::IsOptionV<S> &&
+                          !::fn::reflect::IsVecV<S> &&
+                          !::fn::reflect::IsInplaceVecV<S>,
+                      "fn::ser: Vec<Option/Vec/InplaceVec> loses data in the "
+                      "binary codec (absent None is invisible, nested "
+                      "repeated tags erase element boundaries); use fn::json "
+                      "or restructure the schema [SAM186-E02]");
         typename Raw::value_type tmp{};
         if (!ReadValueInto(r, wire, tmp, field, unknown)) return false;
         if constexpr (::fn::reflect::IsVecV<Raw>) {
