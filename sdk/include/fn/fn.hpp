@@ -4,6 +4,7 @@
 #include "fn/mem.hpp"
 #include "fn/option.hpp"
 #include "fn/result.hpp"
+#include "fn/fault.hpp"
 #include "fn/span.hpp"
 #include "fn/defer.hpp"
 #include "fn/enum_flags.hpp"
