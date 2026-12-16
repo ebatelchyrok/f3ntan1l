@@ -148,12 +148,12 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
 // SAM-191 (plan_v3 K-09): `const uint32_t DotaPluginRestart` — сырое значение
 // fn::RestartStrategy из манифеста (one_for_one/rest_for_one/one_for_all).
 // Отсутствие экспорта = OneForOne (дефолт). Чужое значение — E1019.
-// What: предикат ошибки загрузки E1019 для стратегии супервизии.
+inline constexpr char kManifestRestartSymbol[] = "DotaPluginRestart";
+
+// What: предикат ошибки загрузки E1019 для стратегии супервизии из манифеста.
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
-inline constexpr char kManifestRestartSymbol[] = "DotaPluginRestart";
-
 constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
   if (v > 2)
     return "unknown restart strategy in plugin manifest (DotaPluginRestart): "

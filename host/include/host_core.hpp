@@ -485,6 +485,9 @@ enum class ReloadReason : uint8_t {
                    // RestartAfterPause with an elapsed pause; a healthy
                    // module reloads plain (no counter motion)
   MatchBoundary = 2, // disabled-till-match-end module at a fresh match
+  Explicit = 3, // explicit host/user ReloadPlugin of the same bits: bypasses
+                // only the ladder pause (the caller is the restart decision),
+                // Disabled still refuses, counters are kept (no update)
 };
 
 // SAM-125: снимок статуса плагина для меню (Status page). POD-копия, меню

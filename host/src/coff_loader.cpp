@@ -3012,9 +3012,12 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   // SAM-191: the gate runs before any image work. FileChanged always reloads
   // (new bits are an update). Ladder restarts a faulted RestartAfterPause
   // module past its pause and reloads a healthy module plain (no counter
-  // motion, e.g. the Suite 159f quarantine retry). Anything Disabled refuses
-  // without touching the image; MatchBoundary only fits disabled-till-match-
-  // end modules. Success clears Faulted; only FileChanged clears the ladder.
+  // motion, e.g. the Suite 159f quarantine retry). Explicit is a host/user
+  // restart decision for the same bits: it bypasses only the pause, so an
+  // immediate retry (Suite 159f reload-after-fault) succeeds. Anything
+  // Disabled refuses without touching the image; MatchBoundary only fits
+  // disabled-till-match-end modules. Success clears Faulted; only
+  // FileChanged clears the ladder.
   CoffModule &gate = *coff_modules_[index];
   if (reason != ReloadReason::FileChanged && gate.faulted) {
     if (gate.recovery.broken_till_update ||
@@ -3113,8 +3116,8 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   if (reason == ReloadReason::FileChanged)
     slot.recovery.NoteUpdated(); // new bits = plugin update: ladder clears
   // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
-  // Ladder/MatchBoundary keep the counters (fresh pauses still apply to the
-  // next fault in this match); only FileChanged resets them above.
+  // Ladder/MatchBoundary/Explicit keep the counters (fresh pauses still
+  // apply to the next fault in this match); only FileChanged resets them.
   slot.faulted = false;
   slot.fault_code = 0;
   slot.fault_tick = 0;
@@ -3131,12 +3134,13 @@ bool ModuleManager::ReloadPlugin(const std::wstring &path) {
   for (size_t i = 0; i < coff_modules_.size(); ++i) {
     if (coff_modules_[i]->env.path == canon) {
       // SAM-191: a changed file is an update (FileChanged, ladder clears);
-      // the same file rides the ladder gate (pause / Disabled refuse).
+      // the same file is an explicit restart decision (Explicit: Disabled
+      // refuses, the ladder pause is bypassed, counters are kept).
       const FileSnap snap = SnapshotFile(canon);
       const ReloadReason reason =
           SnapChanged(snap, coff_modules_[i]->env)
               ? ReloadReason::FileChanged
-              : ReloadReason::Ladder;
+              : ReloadReason::Explicit;
       return ReloadCoffAt(i, reason);
     }
   }
