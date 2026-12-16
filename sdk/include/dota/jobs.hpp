@@ -155,28 +155,59 @@ inline RejectReason last_reject_reason() noexcept {
 
 namespace dota::jobs {
 
+// Полосы как именованные константы — до LaneOf/TaskDesc: `;`-строки сбрасывают
+// буфер парсера docs-чека, и док-блоки ниже аттачатся к своим функциям.
+inline constexpr Lane kCritical = Lane::Critical;
+inline constexpr Lane kDefault = Lane::Default;
+inline constexpr Lane kBackground = Lane::Background;
+inline constexpr Lane kInherit = Lane::Inherit;
+
+// What: транспортная полоса для логического приоритета (SAM-163, R-02).
+// Low-level: чистый switch над TaskPriority, хоста не касается.
+// Cost: constexpr, ноль на рантайме.
+// Thread: любой.
+// Объявлен до TaskDesc: WithPriority использует его (MSVC C3861 иначе).
+inline constexpr Lane LaneOf(TaskPriority p) noexcept {
+    switch (p) {
+    case TaskPriority::Reflex:
+        return Lane::Critical;
+    case TaskPriority::Tactic:
+    case TaskPriority::Strategy:
+        return Lane::Default;
+    case TaskPriority::Background:
+        return Lane::Background;
+    }
+    return Lane::Default;
+}
+
 // Core: те же вербы, тот же ABI-под. TaskDesc — JobsTaskDesc с именованными
 // конструкторами (развёртка видна: каждое поле задаётся явно, как в struct).
 struct TaskDesc : JobsTaskDesc {
-    // Задача на внешнем ctx (памятью владеет модуль).
+    // What: задача на внешнем ctx (памятью владеет модуль); полоса Inherit.
+    // Low-level: JobsTaskDesc с fn/ctx/owner и lane = Inherit (хост резолвит
+    // в полосу создателя либо Default вне пула).
+    // Cost: ноль (заполнение struct).
+    // Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
     static TaskDesc Single(void (*fn)(void*), void* ctx,
                            uint64_t owner) noexcept {
         TaskDesc d{};
         d.fn = fn;
         d.ctx = ctx;
         d.owner_token = owner;
-        d.lane = static_cast<uint8_t>(Lane::Default);
+        d.lane = static_cast<uint8_t>(Lane::Inherit);
         return d;
     }
-    // Задача с inline-состоянием (до 64 байт; хост копирует в узел, ctx не нужен).
-    // Low-level эквивалент: заполнить state/state_size вручную.
+    // What: задача с inline-состоянием (до 64 байт); полоса Inherit.
+    // Low-level: JobsTaskDesc с копией bytes в state/state_size, ctx не нужен.
+    // Cost: ноль (копия до 64 байт на стеке вызывающего).
+    // Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
     static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size,
                            uint64_t owner) noexcept {
         TaskDesc d{};
         d.fn = fn;
         d.ctx = nullptr;
         d.owner_token = owner;
-        d.lane = static_cast<uint8_t>(Lane::Default);
+        d.lane = static_cast<uint8_t>(Lane::Inherit);
         if (bytes && size > 0 && size <= 64) {
             d.state_size = size;
             for (uint8_t i = 0; i < size; ++i)
@@ -189,23 +220,55 @@ struct TaskDesc : JobsTaskDesc {
         return d;
     }
 
+    // What: явная транспортная полоса (перезаписывает Inherit из Single/Inline).
+    // Low-level: запись lane в JobsTaskDesc.
+    // Cost: ноль.
+    // Thread: любой.
     TaskDesc& OnLane(Lane lane) noexcept {
         this->lane = static_cast<uint8_t>(lane);
         return *this;
     }
+    // What: явный срок в тиках хоста (0 = без дедлайна).
+    // Low-level: запись deadline_tick в JobsTaskDesc.
+    // Cost: ноль.
+    // Thread: любой.
     TaskDesc& WithDeadline(uint32_t tick) noexcept {
         this->deadline_tick = tick;
         return *this;
     }
+    // What: явный логический приоритет задачи (SAM-163, R-02).
+    // Low-level: LaneOf(p) в поле lane (перезаписывает Inherit).
+    // Cost: ноль.
+    // Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
+    TaskDesc& WithPriority(TaskPriority p) noexcept {
+        this->lane = static_cast<uint8_t>(LaneOf(p));
+        return *this;
+    }
+    // What: приоритет со сроком по умолчанию (SAM-163, R-03): Reflex — тик
+    // now_tick (до применения ордеров тика N), Tactic — now_tick + 1,
+    // Strategy/Background — без срока. now_tick — dota::GetTick().
+    // Low-level: WithPriority(p) + WithDeadline по правилу выше.
+    // Cost: ноль.
+    // Thread: любой.
+    TaskDesc& WithPriority(TaskPriority p, uint32_t now_tick) noexcept {
+        WithPriority(p);
+        if (p == TaskPriority::Reflex)
+            this->deadline_tick = now_tick;
+        else if (p == TaskPriority::Tactic)
+            this->deadline_tick = now_tick + 1;
+        else
+            this->deadline_tick = 0;
+        return *this;
+    }
+    // What: флаг кооперативной остановки (неатомарный, проверяется хостом).
+    // Low-level: запись stop_flag в JobsTaskDesc.
+    // Cost: ноль.
+    // Thread: любой (флаг читается воркером пула).
     TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
         this->stop_flag = flag;
         return *this;
     }
 };
-
-inline constexpr Lane kCritical = Lane::Critical;
-inline constexpr Lane kDefault = Lane::Default;
-inline constexpr Lane kBackground = Lane::Background;
 
 // Core-ожидание пары (видно: прямой Jobs_Join2; 0 = пустой handle).
 inline void wait(JobHandle a, JobHandle b) noexcept {

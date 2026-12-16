@@ -156,6 +156,10 @@ public:
         Channel* ch_;
         WaiterNode       node_{};
         Rcvr             rcvr_;
+        // Кому отдана донация на время pending (handle продюсера, 0 — нет).
+        // Один эпизод на ожидание: снимается в Dispatch либо в деструкторе
+        // при отмене до доставки (хост считает доноров — чужие целы).
+        uint64_t         boosted_to_ = 0;
         exec::detail::Env env_;
 
         RecvOp(Channel* ch, Rcvr rcvr) noexcept
@@ -171,15 +175,43 @@ public:
         ~RecvOp() noexcept {
             // Обычно узел уже отвязан producer'ом (pop под guard до dispatch).
             // Ветвь — для op, уничтоженного до Start или после inline-завершения.
+            bool was_linked = false;
             ch_->guard_.Enter();
             if (node_.linked) {
                 ch_->waiters_.Unlink(&node_);
+                was_linked = true;
             }
             ch_->guard_.Exit();
+            // Отмена до доставки: pending так и не дождался значения —
+            // снимаем свою донацию с продюсера (один эпизод на ожидание).
+            if (was_linked && boosted_to_ != 0) {
+                const auto* a = ::dota::detail::g_Api;
+                if (a && a->Jobs_UnboostTask)
+                    a->Jobs_UnboostTask(boosted_to_);
+                boosted_to_ = 0;
+            }
+        }
+
+        // What: снять одну донацию с продюсера (один эпизод ожидания).
+        // Low-level: один верб Jobs_UnboostTask по handle; 0 — no-op.
+        // Cost: один предикат + верб, без локов и аллокаций.
+        // Thread: воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch).
+        static void Undonate(uint64_t holder) noexcept {
+            if (holder == 0)
+                return;
+            const auto* a = ::dota::detail::g_Api;
+            if (a && a->Jobs_UnboostTask)
+                a->Jobs_UnboostTask(holder);
         }
 
         static void Dispatch(void* ctx) noexcept {
             auto* self = static_cast<RecvOp*>(ctx);
+            // Доставка (значением, закрытием либо stop): эпизод ожидания
+            // закрыт — донация продюсеру больше не нужна.
+            if (self->boosted_to_ != 0) {
+                Undonate(self->boosted_to_);
+                self->boosted_to_ = 0;
+            }
             if (exec::detail::IsStopRequested(self->env_)) {
                 self->rcvr_.SetStopped();
                 return;
@@ -231,9 +263,44 @@ public:
                 rcvr_.SetStopped();
                 return;
             }
+            // SAM-163 (R-03): наследование через Channel — уходя в pending,
+            // донируем свой эффективный приоритет задаче-продюсеру (зеркало
+            // holder_task_ у fn::Mutex). Верб — вне guard (хост-очередь под
+            // спином не зовём); доставка, успевшая в окно, ловится
+            // перепроверкой ниже и гасит донацию сразу.
+            const uint64_t prod =
+                ch_->producer_task_.load(std::memory_order_acquire);
+            ch_->guard_.Exit();
+            uint64_t donated = 0;
+            if (prod != 0) {
+                const auto* a = ::dota::detail::g_Api;
+                if (a && a->Jobs_CurrentTask && a->Jobs_BoostTask &&
+                    prod != a->Jobs_CurrentTask()) {
+                    a->Jobs_BoostTask(prod);
+                    donated = prod;
+                }
+            }
+            ch_->guard_.Enter();
+            if (ch_->count_ > 0) {
+                T v = Channel::TakeFrom(ch_->slots_[ch_->head_]);
+                ch_->slots_[ch_->head_].Reset();
+                ch_->head_ = (ch_->head_ + 1) % N;
+                --ch_->count_;
+                ch_->guard_.Exit();
+                Undonate(donated);
+                rcvr_.SetValue(std::move(v));
+                return;
+            }
+            if (ch_->closed_) {
+                ch_->guard_.Exit();
+                Undonate(donated);
+                rcvr_.SetStopped();
+                return;
+            }
             node_.owner    = this;
             node_.dispatch = &RecvOp::Dispatch;
             node_.enqueue  = &RecvOp::EnqueueLink;
+            boosted_to_    = donated;
             ch_->waiters_.Link(&node_);
             ch_->guard_.Exit();
             // Pending: ровно один терминальный вызов придёт из producer
@@ -365,6 +432,11 @@ private:
             guard_.Exit();
             return false;
         }
+        // SAM-163 (R-03): фиксируем задачу-продюсера для донации ждущих
+        // (RecvOp::Start читает её, уходя в pending). Только nonzero: send
+        // вне пула чужую донационную цель не затирает.
+        if (const uint64_t prod = CurrentTask(); prod != 0)
+            producer_task_.store(prod, std::memory_order_release);
         // Доставка вне guard: планировщик получателя стёрт в node->enqueue.
         if (ready) {
             ready->enqueue(ready);
@@ -372,9 +444,26 @@ private:
         return true;
     }
 
+    // What: handle текущей задачи пула (0 вне пула/без верба) для producer_task_.
+    // Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих externals нет.
+    // Cost: один предикат + верб на успешный push, без локов и аллокаций.
+    // Thread: задача пула внутри TrySend; вне пула возвращает 0 (не затирает).
+    static uint64_t CurrentTask() noexcept {
+        const auto* api = ::dota::detail::g_Api;
+        if (api && api->Jobs_CurrentTask)
+            return api->Jobs_CurrentTask();
+        return 0;
+    }
+
     mutable sync_detail::Guard guard_;
     exec::detail::ValueSlot<T> slots_[N]{};
     sync_detail::WaitQueue     waiters_;
+    // Задача пула, последней успешно положившей сообщение (handle через
+    // Jobs_CurrentTask; 0 — пусто либо продюсер вне пула). Ждущий читает её,
+    // уходя в pending, и донирует свой эффективный приоритет (Jobs_BoostTask),
+    // снимает донацию в Dispatch/деструкторе (Jobs_UnboostTask). Stale-handle
+    // отбрасывает хост. Без вербов — обычный suspend без донации.
+    std::atomic<uint64_t> producer_task_{0};
     size_t head_    = 0;      // индекс следующего чтения (только под guard)
     size_t count_   = 0;      // занято слотов (только под guard)
     bool   closed_  = false;  // только под guard
