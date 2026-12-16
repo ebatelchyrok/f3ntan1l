@@ -455,7 +455,8 @@ test:
         '//plugins:sam68_stacker_dll',
         '//plugins:sam68_stacker_obj',
         '//plugins:sam68_ward_tri_dll',
-        '//plugins:sam68_ward_tri_obj'
+        '//plugins:sam68_ward_tri_obj',
+        '//plugins:sam98_industrial_typed_obj'
     )
     $lines = & $buck build @targets --show-output
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -482,7 +483,8 @@ test:
         --sam68-stacker-dll (Output '//plugins:sam68_stacker_dll') `
         --sam68-stacker-obj (Output '//plugins:sam68_stacker_obj') `
         --sam68-ward-dll    (Output '//plugins:sam68_ward_tri_dll') `
-        --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj')
+        --sam68-ward-obj    (Output '//plugins:sam68_ward_tri_obj') `
+        --sam98-obj         (Output '//plugins:sam98_industrial_typed_obj')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     & (Output '//tests:test_timer_wheel')
@@ -492,6 +494,17 @@ test:
     python tools/f3p.py --roundtrip --obj (Output '//tests:test_omni_plugin_obj') --host-dll (Output '//host:fentanyl_host')
     exit $LASTEXITCODE
 
+
+# SAM-167: приёмка волны 0 (план v3 Z-02, признак готовности).
+# just test уже включает Suite 167 (sam98 COFF → 1000 тиков → выгрузка);
+# здесь поверх: шлюз на двух выпусках (второй замедлен → FAIL) + геометрия
+# снимка без Windows + отчёт (stdout и bench/wave0_accept.md, артефакт
+# прогона, не коммитится). CI: шаг Wave-0 acceptance вместо just test.
+# just wave0-accept
+wave0-accept: test
+    python tools/wave0_accept.py --check-two-releases
+    python bench/snapshot_geometry_check.py
+    python tools/wave0_accept.py --report --markdown-out bench/wave0_accept.md
 
 # SAM-114: негативные compile-тесты человеческих ошибок SDK.
 # Каждый tests/compile_fail/*.cpp обязан упасть с подсказкой [SAM114-Exx]
