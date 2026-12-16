@@ -579,12 +579,12 @@ struct BootLog {
   uint64_t duration_us[kSteps]{};
   BootStatus status[kSteps]{};
 
-  void Record(BootStep step, uint64_t duration_us,
+  void Record(BootStep step, uint64_t dur_us,
               BootStatus st) noexcept {
     const size_t i = static_cast<size_t>(step);
     if (i >= kSteps)
       return;
-    duration_us[i] = duration_us;
+    duration_us[i] = dur_us;
     status[i] = st;
   }
 
