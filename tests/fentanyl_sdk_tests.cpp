@@ -24847,8 +24847,8 @@ bool RunSuiteSam182(const HostBindings &host,
           CHECK(zones[i].Contains(b.center));
           // Center alone is distance 0 (trivially inside any disc): a
           // far point must fall outside to prove the radius is bounded.
-          const Vec3 far{b.center.x + 100000.0f, b.center.y, b.center.z};
-          CHECK(!zones[i].Contains(far));
+          const Vec3 far_pt{b.center.x + 100000.0f, b.center.y, b.center.z};
+          CHECK(!zones[i].Contains(far_pt));
         }
       }
       CHECK(found);
