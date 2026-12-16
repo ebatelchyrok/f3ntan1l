@@ -80,13 +80,19 @@ inline constexpr std::string_view LevelName(ApiVerbLevel l) noexcept {
 
 // SAM-189 (plan_v3 R-08/Q-07): the codegen level carried into the type
 // system. kVerbAllows answers whether a verb of a given effective level may
-// be issued from a calling context, named by its fn:: tag (each dota::ctx
+// be issued from a calling context, named by its ::fn tag (each dota::ctx
 // struct exposes it as level_tag, so this header stays free of the heavy
 // context.hpp include). Unmarked never reaches the gate: callers apply
 // EffectiveLevel first, which folds it to Game, so new verbs are
 // worker-closed until inventoried. Stricter than the host runtime guard
 // (NoteWorkerThreadMutation), which only trips pool workers: here Game
 // needs GameCtx and Draw needs DrawCtx, the level the verb was audited for.
+} // namespace dota::abi
+
+// Execution tags live in ::fn (defined in dota/context.hpp), forward-declared
+// here so the gate below names the same types. A nested dota::abi::fn would
+// be a different set of types, and every Game/Draw row would read as
+// worker-closed (static_assert C2607 in RunSuiteSam164).
 namespace fn {
 struct Game;
 struct Worker;
@@ -96,6 +102,8 @@ struct Idle;
 struct Init;
 } // namespace fn
 
+namespace dota::abi {
+
 // What: compile-time level gate for verb calls (R-08/Q-07).
 // Low-level: none (pure type query over ApiVerbLevel + caller tag).
 // Cost: compile time only. Thread: any.
@@ -104,14 +112,14 @@ inline constexpr bool kVerbAllows = false;
 template <typename Tag>
 inline constexpr bool kVerbAllows<ApiVerbLevel::Any, Tag> = true;
 template <>
-inline constexpr bool kVerbAllows<ApiVerbLevel::Game, fn::Game> = true;
+inline constexpr bool kVerbAllows<ApiVerbLevel::Game, ::fn::Game> = true;
 template <>
-inline constexpr bool kVerbAllows<ApiVerbLevel::Draw, fn::Draw> = true;
+inline constexpr bool kVerbAllows<ApiVerbLevel::Draw, ::fn::Draw> = true;
 template <>
-inline constexpr bool kVerbAllows<ApiVerbLevel::ReadPhase, fn::Game> = true;
+inline constexpr bool kVerbAllows<ApiVerbLevel::ReadPhase, ::fn::Game> = true;
 template <>
-inline constexpr bool kVerbAllows<ApiVerbLevel::ReadPhase, fn::Worker> = true;
+inline constexpr bool kVerbAllows<ApiVerbLevel::ReadPhase, ::fn::Worker> = true;
 template <>
-inline constexpr bool kVerbAllows<ApiVerbLevel::Raw, fn::Game> = true;
+inline constexpr bool kVerbAllows<ApiVerbLevel::Raw, ::fn::Game> = true;
 
 } // namespace dota::abi
