@@ -1,7 +1,7 @@
 {
-  "t0_lean": 86565,
+  "t0_lean": 86644,
   "t1": 256476,
-  "all": 1092615,
+  "all": 1092694,
   "files": {
     "algo": 30914,
     "bench": 8342,
@@ -31,7 +31,7 @@
     "format": 1161,
     "frame_arena": 4973,
     "geom": 32529,
-    "hash": 7936,
+    "hash": 8015,
     "hash_types": 2311,
     "inplace_vec": 20530,
     "interner": 4204,

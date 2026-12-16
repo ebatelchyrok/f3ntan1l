@@ -1126,13 +1126,18 @@ vscript-coverage-check:
 # combined) = 1092615 measured on the merged tree (exact; T0 lean 85336 ->
 # 86565 = +1229 fact, T1 256476 exact, tier/dota edges unchanged);
 # re-pinned to fact.
+# SAM-188 CI fix 6: all 1092615 -> 1092694 (+79), T0 lean 86565 -> 86644
+# (+79): the union re-pin above missed the lean hunk in fn/hash.hpp
+# (7936 -> 8015: CI fix 5 removed the ambiguous uint32_t HashCombine
+# overload for LP64 and documented it; the comment lines are the +79).
+# T1 256476 exact, tier/dota edges unchanged; re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 86565
+    $t0max = 86644
     $t1max = 256476
-    $allmax = 1092615
+    $allmax = 1092694
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
