@@ -68,10 +68,17 @@ def strip_comments(text: str) -> str:
 
 def strip_strings(text: str) -> str:
     # Brace counting below must not see braces inside string literals.
+    # Length-preserving: the inner bytes become spaces (quotes stay), so
+    # offsets into the masked text stay valid for the unmasked text, whose
+    # bodies are evaluated (Hash("attach_head") must survive intact).
     # Char literals stay intact for eval_expr; the committed sources hold
     # no '{'/'}' char literals, and anonymous-namespace members are
     # skipped explicitly (internal linkage is never a dump-checked enum).
-    return re.sub(r'"(?:[^"\\]|\\.)*"', '""', text)
+    def blank(m: re.Match) -> str:
+        s = m.group(0)
+        return '"' + " " * (len(s) - 2) + '"'
+
+    return re.sub(r'"(?:[^"\\]|\\.)*"', blank, text)
 
 
 def char_lit(m: re.Match) -> str:
@@ -116,7 +123,9 @@ def eval_expr(expr: str, known: dict[str, int]) -> int:
 
 
 def parse_enums(path: Path):
-    text = strip_strings(strip_comments(path.read_text(encoding="utf-8")))
+    raw = strip_comments(path.read_text(encoding="utf-8"))
+    text = strip_strings(raw)
+    assert len(text) == len(raw), f"{path}: masked text must stay index-aligned"
     enums = []
     ns_stack: list[tuple[str, int]] = []
     depth = 0
@@ -147,7 +156,9 @@ def parse_enums(path: Path):
             end = text.find("};", m.end())
             if end < 0:
                 raise ValueError(f"{path}: unterminated enum {name}")
-            body = text[m.end():end]
+            # Slice the unmasked copy at the same offsets: Hash("...") and
+            # other string payloads must reach eval_expr intact.
+            body = raw[m.end():end]
             members: list[tuple[str, int]] = []
             known: dict[str, int] = {}
             for part in body.split(","):

@@ -324,7 +324,7 @@ template <> struct ::fn::EnumInfo<::dota::Enum::LaneId> {
 template <> struct ::fn::EnumInfo<::dota::Enum::AttachmentId> {
     static constexpr std::string_view kName = "AttachmentId";
     static constexpr size_t kCount = 13;
-    static constexpr std::array<uint32_t, 13> kRaw = {2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261};
+    static constexpr std::array<uint32_t, 13> kRaw = {75397619, 4132383056, 1468294127, 704692408, 755025265, 254761175, 3064322112, 638784061, 3183702882, 3867987949, 3790534242, 2687820335, 3859399399};
     static constexpr std::array<std::string_view, 13> kNames = {"Origin", "HitLoc", "Head", "Attack1", "Attack2", "Eyes", "Mouth", "Weapon", "Sword", "Staff", "Totem", "Tail", "Fx"};
 };
 template <> struct ::fn::EnumInfo<::dota::Enum::PermissionTier> {
@@ -336,7 +336,7 @@ template <> struct ::fn::EnumInfo<::dota::Enum::PermissionTier> {
 template <> struct ::fn::EnumInfo<::dota::Enum::PanelId> {
     static constexpr std::string_view kName = "PanelId";
     static constexpr size_t kCount = 7;
-    static constexpr std::array<uint32_t, 7> kRaw = {2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261};
+    static constexpr std::array<uint32_t, 7> kRaw = {2823282857, 1525057531, 3925040408, 578410699, 3868899126, 3549401097, 301389947};
     static constexpr std::array<std::string_view, 7> kNames = {"Shop", "Scoreboard", "HudChat", "Chat", "Minimap", "TopBar", "Dashboard"};
 };
 template <> struct ::fn::EnumInfo<::dota::Enum::SaveKind> {

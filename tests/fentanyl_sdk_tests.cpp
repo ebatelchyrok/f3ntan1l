@@ -23552,6 +23552,35 @@ bool RunSuiteSam177(const HostBindings &host,
     CHECK(EnumToString(unk).View() == "TeamNum(99)");
   }
 
+  // 2b. Hash-valued enums round-trip too (regression: strip_strings used
+  // to blank Hash("...") so every kRaw collapsed to 2166136261 and
+  // EnumNameOf(AttachmentId::Head) returned "Origin").
+  {
+    CHECK(EnumNameOf(Enum::AttachmentId::Head).ValueOr("") == "Head");
+    CHECK(EnumFromString<Enum::AttachmentId>("Head").ValueOr(
+              Enum::AttachmentId::Origin) == Enum::AttachmentId::Head);
+    CHECK(EnumToString(Enum::AttachmentId::Head).View() == "Head");
+    CHECK(EnumNameOf(Enum::PanelId::Shop).ValueOr("") == "Shop");
+    CHECK(EnumFromString<Enum::PanelId>("Dashboard").ValueOr(
+              Enum::PanelId::Shop) == Enum::PanelId::Dashboard);
+    constexpr auto attach_unk =
+        EnumFromUnderlying<Enum::AttachmentId>(uint32_t{1});
+    CHECK(!EnumNameOf(attach_unk).HasValue());
+    CHECK(EnumToString(attach_unk).View() == "AttachmentId(1)");
+  }
+
+  // 2c. Particle/sound ids: hash-only (no dump table committed), Of() and
+  // Parse agree on the same script name and differ across names.
+  {
+    CHECK(ParticleId::Of("particles/units/heroes/hero_lion/lion_finger.vpcf")
+              .value ==
+          ParseParticleId("particles/units/heroes/hero_lion/lion_finger.vpcf")
+              .value);
+    CHECK(SoundId::Of("Hero_Lion.FingerOfDeath").value ==
+          ParseSoundId("Hero_Lion.FingerOfDeath").value);
+    CHECK(ParticleId::Of("a").value != ParticleId::Of("b").value);
+  }
+
   // 3. String ids: compile-time literals (dump-checked, [SAM177-E01] on a
   // wrong spelling) plus runtime Parse for data-driven input (D-21).
   {

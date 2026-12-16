@@ -264,3 +264,15 @@ inline bool CastSmart(
 } // namespace Orders
 
 } // namespace dota::ctx
+
+namespace dota {
+
+// What: the game entry point at dota scope, so the documented
+// g.Me<heroes::Lion>() form resolves under a plain `using namespace dota;`
+// without spelling dota::ctx::g or adding a using-declaration.
+// Low-level: same constexpr GameCtx object as ctx::g; no extra cost.
+// Cost: no allocation, no verbs, no locks.
+// Thread: game thread, any tick phase that may read entities.
+inline constexpr const ctx::GameCtx& g = ctx::g;
+
+} // namespace dota
