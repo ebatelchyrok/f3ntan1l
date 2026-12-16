@@ -146,7 +146,7 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-179 review раунд 1 (Timer_Arm + uint8_t level) → 0x1CAD09F2 при 592.
 inline constexpr uint32_t kPinnedApiPin = 0x1CAD09F2u;
 inline constexpr uint32_t kPinnedApiCount = 592u;
-static_assert(kApiPin == 0x62BBB98Fu,
+static_assert(kApiPin == 0x1CAD09F2u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 static_assert(kApiCount == 592u,

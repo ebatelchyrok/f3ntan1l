@@ -111,7 +111,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Timer_Arm/Cancel/CancelByOwner/AliveCount) grow bridge_def.hpp (+2227 B)
 # and abi_autogen.hpp (+591 B, 0x001E0005 bump); no new headers enter the
 # lion closure. Re-pinned to fact via this tool's output.
-CLOSURE_BYTES_PIN = 10587030
+# SAM-179 review round 1: 10587030 -> 10587310 (+280 B, still 78 files):
+# Timer_Arm gains the trailing uint8_t level (K-13 Game/Worker callback
+# level, 0x001E0006 bump) plus the review comment block in bridge_def.hpp
+# / abi_autogen.hpp; both files are in the lion closure. Re-pinned to fact
+# via this tool's output.
+CLOSURE_BYTES_PIN = 10587310
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
