@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "fn/crt.hpp"
+#include "fn/inplace_vec.hpp"
 #include "fn/mem.hpp"
 #include "fn/option.hpp"
 
@@ -24,8 +25,15 @@ class Vec {
     T*       data_ = reinterpret_cast<T*>(inline_buf_);
     uint32_t size_ = 0;
     uint32_t cap_  = static_cast<uint32_t>(InlineN);
+    uint32_t mut_  = 0;
 
     bool IsInline() const noexcept { return data_ == reinterpret_cast<const T*>(inline_buf_); }
+
+    // What: bump the mutation generation after a mutating op.
+    // Low-level: counter increment, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    void Bump() noexcept { ++mut_; }
 
     uint32_t OwnIndexOf(const T& v) const noexcept {
         const uintptr_t base = reinterpret_cast<uintptr_t>(data_);
@@ -52,6 +60,7 @@ class Vec {
         data_ = next;
         cap_  = new_cap;
         ++size_;
+        Bump();
         return *slot;
     }
 
@@ -77,6 +86,7 @@ class Vec {
         if (!IsInline()) MemPolicy::Free(data_, cap_ * sizeof(T), alignof(T));
         data_ = next;
         cap_  = new_cap;
+        Bump();
     }
 
 public:
@@ -154,6 +164,7 @@ public:
 
     void Clear() noexcept {
         for (uint32_t i = 0; i < size_; ++i) data_[i].~T();
+        if (size_ > 0) Bump();
         size_ = 0;
     }
 
@@ -168,6 +179,7 @@ public:
     T& Emplace(Args&&... args) {
         if (size_ >= cap_) return GrowAndEmplace(std::forward<Args>(args)...);
         T* slot = ::new (&data_[size_++]) T(std::forward<Args>(args)...);
+        Bump();
         return *slot;
     }
 
@@ -175,6 +187,7 @@ public:
         if (size_ >= cap_) { GrowAndEmplace(v); return; }
         ::new (&data_[size_]) T(v);
         ++size_;
+        Bump();
     }
 
     void Push(T&& v) {
@@ -188,11 +201,13 @@ public:
         if (own) ::new (&data_[size_]) T(static_cast<const T&>(v));
         else ::new (&data_[size_]) T(std::move(v));
         ++size_;
+        Bump();
     }
 
     void Pop() {
         FN_ASSERT(size_ > 0, "Vec::Pop on empty vector");
         data_[--size_].~T();
+        Bump();
     }
 
     T&       operator[](size_t i) { FN_ASSERT(i < size_, "Vec index out of bounds"); return data_[i]; }
@@ -207,6 +222,132 @@ public:
     const T& Front() const noexcept { FN_ASSERT(size_ > 0, "Vec::Front on empty vector"); return data_[0]; }
     T&       Back() noexcept { FN_ASSERT(size_ > 0, "Vec::Back on empty vector"); return data_[size_ - 1]; }
     const T& Back() const noexcept { FN_ASSERT(size_ > 0, "Vec::Back on empty vector"); return data_[size_ - 1]; }
+
+    // What: live element count, fn spelling.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread.
+    uint32_t Len() const noexcept { return size_; }
+
+    // What: checked element access, empty Option when out of range.
+    // Low-level: bounds compare, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    Option<T*> At(size_t i) noexcept {
+        if (i >= size_) return {};
+        return Option<T*>{&data_[i]};
+    }
+
+    // What: checked const element access, empty Option when out of range.
+    // Low-level: bounds compare, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread while the vector is not mutated.
+    Option<const T*> At(size_t i) const noexcept {
+        if (i >= size_) return {};
+        return Option<const T*>{&data_[i]};
+    }
+
+    // What: std spelling of Push by copy.
+    // Low-level: forwards to Push, no host verbs.
+    // Cost: amortized O(1), no locks.
+    // Thread: owning thread only.
+    void push_back(const T& v) { Push(v); }
+
+    // What: std spelling of Push by move.
+    // Low-level: forwards to Push, no host verbs.
+    // Cost: amortized O(1), no locks.
+    // Thread: owning thread only.
+    void push_back(T&& v) { Push(std::move(v)); }
+
+    // What: raw pointer to the live range for C interop.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    T* data() noexcept { return data_; }
+
+    // What: const raw pointer to the live range for C interop.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread while the vector is not mutated.
+    const T* data() const noexcept { return data_; }
+
+    // What: mutation generation, bumps on every mutating op.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread.
+    uint32_t Mutation() const noexcept { return mut_; }
+
+    // What: insert a copy at index shifting the tail right, OutOfRange on bad index.
+    // Low-level: Reserve plus move-shift inline, no host verbs.
+    // Cost: O(size - i) moves, no locks.
+    // Thread: owning thread only.
+    Result<void, CapacityError> Insert(size_t i, const T& v)
+        requires std::is_copy_constructible_v<T> && std::is_move_constructible_v<T> {
+        if (i > size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
+        if (i == size_) {
+            Push(v);
+            return Result<void, CapacityError>::MakeOk();
+        }
+        if (OwnIndexOf(v) != UINT32_MAX) {
+            T tmp(v);
+            return Insert(i, tmp);
+        }
+        Reserve(size_ + 1);
+        ::new (&data_[size_]) T(std::move(data_[size_ - 1]));
+        for (uint32_t j = size_ - 1; j > static_cast<uint32_t>(i); --j) {
+            data_[j].~T();
+            ::new (&data_[j]) T(std::move(data_[j - 1]));
+        }
+        data_[i].~T();
+        ::new (&data_[static_cast<uint32_t>(i)]) T(v);
+        ++size_;
+        Bump();
+        return Result<void, CapacityError>::MakeOk();
+    }
+
+    // What: remove index i by moving the last element over it, order not kept.
+    // Low-level: one MoveSlot inline, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    Result<void, CapacityError> RemoveSwap(size_t i) noexcept(
+        std::is_nothrow_move_assignable_v<T> || std::is_nothrow_move_constructible_v<T>) {
+        if (i >= size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
+        if (i + 1 < size_) MoveSlot(data_[i], data_[size_ - 1]);
+        data_[--size_].~T();
+        Bump();
+        return Result<void, CapacityError>::MakeOk();
+    }
+
+    // What: append every element of a range (must not alias this vector).
+    // Low-level: Push loop, no host verbs.
+    // Cost: O(n) pushes, no locks.
+    // Thread: owning thread only.
+    template <typename U>
+    void ExtendFrom(U&& src)
+        requires std::is_copy_constructible_v<T> {
+        for (auto&& e : src) Push(e);
+    }
+
+    // What: keep elements matching pred, drop the rest in place, returns kept count.
+    // Low-level: predicate sweep with move-compact, no host verbs.
+    // Cost: O(size) predicate calls plus moves, no locks.
+    // Thread: owning thread only.
+    template <typename Pred>
+    uint32_t RetainIf(Pred&& pred) noexcept(
+        std::is_nothrow_invocable_v<Pred, T&> && noexcept(MoveSlot(data_[0], data_[0]))) {
+        uint32_t kept = 0;
+        for (uint32_t i = 0; i < size_; ++i) {
+            if (pred(data_[i])) {
+                if (kept != i) MoveSlot(data_[kept], data_[i]);
+                ++kept;
+            }
+        }
+        for (uint32_t i = kept; i < size_; ++i) data_[i].~T();
+        if (kept != size_) Bump();
+        const uint32_t out = kept;
+        size_ = kept;
+        return out;
+    }
 
     T*       begin() noexcept { return data_; }
     T*       end() noexcept { return data_ + size_; }
@@ -276,6 +417,7 @@ public:
             data_[i].~T();
         }
         size_ = write_idx;
+        if (removed > 0) Bump();
         return removed;
     }
 
@@ -335,6 +477,7 @@ public:
             if (width > size_ / 2) break;
             width *= 2;
         }
+        Bump();
         return *this;
     }
 
@@ -354,6 +497,7 @@ public:
                 } while (j > 0 && cmp(key, data_[j - 1]));
                 MoveSlot(data_[j], key);
             }
+            Bump();
             return *this;
         }
         return StableMergeSort(std::forward<CompareFn>(cmp));
@@ -440,6 +584,98 @@ public:
         }
         return data_[best_idx];
     }
+
+    template <bool IsConst>
+    class CheckedIterator {
+        using VecT = std::conditional_t<IsConst, const Vec, Vec>;
+        VecT* vec_ = nullptr;
+        uint32_t i_ = 0;
+        uint32_t gen_ = 0;
+
+        // What: trap on use after the vector was mutated.
+        // Low-level: generation compare, no host verbs.
+        // Cost: one branch, no locks.
+        // Thread: owning thread only.
+        void Check() const noexcept {
+            FN_ASSERT(vec_ != nullptr, "Vec checked iterator is null");
+            FN_ASSERT(gen_ == vec_->mut_, "Vec checked iterator invalidated by mutation");
+        }
+
+        friend class Vec;
+        friend class CheckedIterator<true>;
+
+    public:
+        using iterator_category = std::forward_iterator_tag;
+        using value_type = T;
+        using difference_type = ptrdiff_t;
+
+        constexpr CheckedIterator() noexcept = default;
+        CheckedIterator(VecT* v, uint32_t i) noexcept : vec_(v), i_(i), gen_(v ? v->mut_ : 0) {}
+
+        template <bool WasConst>
+        requires (IsConst && !WasConst)
+        CheckedIterator(const CheckedIterator<WasConst>& o) noexcept
+            : vec_(o.vec_), i_(o.i_), gen_(o.gen_) {}
+
+        // What: snapshot generation of this iterator for debug comparison.
+        // Low-level: field load, no host verbs.
+        // Cost: O(1), no locks.
+        // Thread: any thread.
+        uint32_t Gen() const noexcept { return gen_; }
+
+        decltype(auto) operator*() const noexcept {
+            Check();
+            return (*vec_)[i_];
+        }
+
+        auto operator->() const noexcept {
+            Check();
+            return &(*vec_)[i_];
+        }
+
+        CheckedIterator& operator++() noexcept {
+            Check();
+            ++i_;
+            return *this;
+        }
+
+        CheckedIterator operator++(int) noexcept {
+            CheckedIterator tmp = *this;
+            ++(*this);
+            return tmp;
+        }
+
+        bool operator==(const CheckedIterator& o) const noexcept {
+            return vec_ == o.vec_ && i_ == o.i_;
+        }
+    };
+
+    using CheckedIter = CheckedIterator<false>;
+    using CheckedConstIter = CheckedIterator<true>;
+
+    // What: checked forward iterator trapping use after mutation.
+    // Low-level: index walk with a generation snapshot, no host verbs.
+    // Cost: O(1) per step plus one generation compare, no locks.
+    // Thread: owning thread only.
+    CheckedIter CheckedBegin() noexcept { return CheckedIter(this, 0); }
+
+    // What: end sentinel matching CheckedBegin().
+    // Low-level: constant, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    CheckedIter CheckedEnd() noexcept { return CheckedIter(this, size_); }
+
+    // What: checked const forward iterator trapping use after mutation.
+    // Low-level: index walk with a generation snapshot, no host verbs.
+    // Cost: O(1) per step plus one generation compare, no locks.
+    // Thread: any thread while the vector is not mutated.
+    CheckedConstIter CheckedBegin() const noexcept { return CheckedConstIter(this, 0); }
+
+    // What: const end sentinel matching CheckedBegin().
+    // Low-level: constant, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread.
+    CheckedConstIter CheckedEnd() const noexcept { return CheckedConstIter(this, size_); }
 };
 
 template <typename T, size_t InlineN = 32>

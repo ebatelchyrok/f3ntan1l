@@ -12,6 +12,8 @@
 // (data, size), and converts to std::span<const T> for interop with the
 // existing Into()/Stream() APIs.
 
+#include "fn/option.hpp"
+
 #include <cstddef>
 #include <span>
 #include <type_traits>
@@ -34,10 +36,27 @@ public:
 
   constexpr const T *data() const noexcept { return ptr_; }
   constexpr size_t size() const noexcept { return n_; }
+
+  // What: live element count, fn spelling.
+  // Low-level: header load, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  constexpr size_t Len() const noexcept { return n_; }
+
   constexpr bool empty() const noexcept { return n_ == 0; }
   constexpr explicit operator bool() const noexcept { return n_ != 0; }
 
   constexpr const T &operator[](size_t i) const noexcept { return ptr_[i]; }
+
+  // What: checked element access, empty Option when out of range.
+  // Low-level: bounds compare, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  Option<const T*> At(size_t i) const noexcept {
+    if (i >= n_ || ptr_ == nullptr) return {};
+    return Option<const T*>{&ptr_[i]};
+  }
+
   constexpr const T &front() const noexcept { return ptr_[0]; }
   constexpr const T &back() const noexcept { return ptr_[n_ - 1]; }
 
@@ -82,10 +101,26 @@ public:
 
   constexpr T *data() const noexcept { return ptr_; }
   constexpr size_t size() const noexcept { return n_; }
+
+  // What: live element count, fn spelling.
+  // Low-level: header load, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  constexpr size_t Len() const noexcept { return n_; }
+
   constexpr bool empty() const noexcept { return n_ == 0; }
   constexpr explicit operator bool() const noexcept { return n_ != 0; }
 
   constexpr T &operator[](size_t i) const noexcept { return ptr_[i]; }
+
+  // What: checked element access, empty Option when out of range.
+  // Low-level: bounds compare, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  Option<T*> At(size_t i) const noexcept {
+    if (i >= n_ || ptr_ == nullptr) return {};
+    return Option<T*>{&ptr_[i]};
+  }
   constexpr T &front() const noexcept { return ptr_[0]; }
   constexpr T &back() const noexcept { return ptr_[n_ - 1]; }
 
@@ -134,10 +169,35 @@ public:
   constexpr T *data() noexcept { return items_; }
   constexpr const T *data() const noexcept { return items_; }
   static constexpr size_t size() noexcept { return N; }
+
+  // What: slot count, fn spelling of size().
+  // Low-level: constant, no host verbs.
+  // Cost: free.
+  // Thread: any thread.
+  static constexpr size_t Len() noexcept { return N; }
+
   static constexpr bool empty() noexcept { return false; }
 
   constexpr T &operator[](size_t i) noexcept { return items_[i]; }
   constexpr const T &operator[](size_t i) const noexcept { return items_[i]; }
+
+  // What: checked element access, empty Option when out of range.
+  // Low-level: bounds compare, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  Option<T*> At(size_t i) noexcept {
+    if (i >= N) return {};
+    return Option<T*>{&items_[i]};
+  }
+
+  // What: checked const element access, empty Option when out of range.
+  // Low-level: bounds compare, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  Option<const T*> At(size_t i) const noexcept {
+    if (i >= N) return {};
+    return Option<const T*>{&items_[i]};
+  }
   constexpr T &front() noexcept { return items_[0]; }
   constexpr const T &front() const noexcept { return items_[0]; }
   constexpr T &back() noexcept { return items_[N - 1]; }
