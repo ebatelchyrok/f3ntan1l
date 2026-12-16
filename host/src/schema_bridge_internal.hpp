@@ -1497,11 +1497,12 @@ extern std::deque<std::string> g_InternedStrings;
 extern std::unordered_map<std::string, std::string_view> g_InternLookup;
 extern std::mutex g_ServiceMtx;
 // SAM-178 (K-11): serializes every register check+write sequence (plain and
-// versioned). Taken outermost, never nested inside other locks: register
-// paths take it first, unregister/query paths never take it. This closes the
-// race where two concurrent registers left the versioned and unversioned
-// tables disagreeing (a stale dead-owner pointer visible to
-// Service_QueryVersioned between the two writes).
+// versioned) against Service_QueryVersioned. Taken outermost, never nested
+// inside other locks: versioned register/query paths take it first, the
+// unversioned query takes only g_ServiceMtx (the unversioned write holds it).
+// This closes the race where two concurrent registers left the versioned and
+// unversioned tables disagreeing, and the one where a query between the two
+// writes saw a hybrid of new unversioned + old versioned rows.
 extern std::mutex g_ServiceRegMtx;
 // SAM-159: every service has an owner (K-06). Owner 0 = host defaults that
 // survive unload; plugin services are removed with their PluginProcess.
@@ -1522,6 +1523,18 @@ extern std::unordered_map<dota::Hash64, ServiceEntry> g_Services;
 // receives the resolved owner. Implemented in kernel_process.cpp.
 bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
                                 uint64_t *out_owner);
+// Owner attribution shared by the plain and versioned register (see above).
+// Implemented in kernel_process.cpp.
+uint64_t ResolveServiceOwner(CoffEnvironment **out_env);
+// Read-only refusal test for the unversioned table (requires g_ServiceMtx):
+// true when a live other owner holds service_id. Implemented in
+// kernel_process.cpp.
+bool IsServiceIdHeldByLiveOwnerLocked(dota::Hash64 service_id, uint64_t owner);
+// Unchecked write half (requires g_ServiceMtx, refusal checks passed):
+// evicts a dead owner's stale entry, creates the kernel object, inserts.
+// Implemented in kernel_process.cpp.
+void WriteServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                             uint64_t owner, CoffEnvironment *owner_env);
 // SAM-159: removes every service owned by module_id (unload path, K-06).
 // Owner 0 (host defaults) is never removed. Implemented in kernel_process.cpp.
 // SAM-178: erases g_Services AND IndustrialState::versioned_services (kept in

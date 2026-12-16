@@ -708,11 +708,12 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     // SAM-178 (plan_v3 K-01): host-side boot steps land in BootLog/journal
     // here; ReadManifests/SortDeps/LoadPackages follow in LoadPluginsOrdered,
     // EnterMode in SetHostMode. CheckGame/CheckPatterns stay Skipped in this
-    // path: the K-01 game-build/schema-fingerprint check needs the live game
-    // version (no source for it at attach/headless time), and the fast
-    // pattern re-check runs on game update, which has no signal here either.
-    // Dump freshness is enforced at codegen time instead
-    // (tools/check_schema_manifest.py fails CI on a stale dump), and stale
+    // path BY DESIGN (not silently zero: BootLog marks them Skipped): the
+    // K-01 game-build/schema-fingerprint check needs the live game version
+    // (no source for it at attach/headless time), and the fast pattern
+    // re-check runs on game update, which has no signal here either. Dump
+    // freshness is enforced at codegen time instead (the CI codegen pipeline
+    // builds from the source2-dump/EXPECTED_REVISION pin), and stale
     // patterns/fields fail loudly per verb at runtime with E-codes. The
     // linked X-table self-consistency check below is a build/link gate, so
     // it is honestly attributed to BuildXTable, not to K-01.

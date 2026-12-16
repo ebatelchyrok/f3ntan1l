@@ -532,28 +532,23 @@ bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
   // Query keeps pointing into the freed image. A live id owned by another
   // module is never overwritten: same-owner re-expose (reload) is allowed,
   // cross-owner is a refusal (false), like Service_Register.
+  // Owner is resolved ONCE up front by the shared helper (DLL/manual-map
+  // override, else calling COFF module, else 0: read-only caller state, no
+  // locks), so both halves below carry it by construction — no
+  // resolved-vs-owner mismatch can arise, and unload erases both halves.
   // The whole check+write sequence runs under g_ServiceRegMtx (outermost,
-  // never nested): concurrent registers serialize, so the two tables are
-  // written back-to-back with no window where a racing Service_QueryVersioned
-  // could observe a stale dead-owner pointer in one of them. Both tables are
-  // checked BEFORE either is written: a refusal leaves both untouched.
-  // Owner is resolved once by the shared helper (DLL/manual-map override,
-  // else calling COFF module, else 0): both tables below carry the same
-  // owner, otherwise unload would erase only one half. Resolve it up front
-  // (read-only caller state, no locks) so both checks compare against it.
-  uint64_t owner = host::GetDllServiceOwner();
-  if (owner == 0) {
-    if (host::CoffEnvironment *env = host::ResolveCallerCoffEnv())
-      owner = env->module_id;
-  }
+  // never nested): concurrent registers serialize, and a racing
+  // Service_QueryVersioned (which takes the same mutex) observes pre- or
+  // post-register state, never a hybrid of the two. BOTH tables are checked
+  // BEFORE either is written: a refusal leaves both untouched.
+  host::CoffEnvironment *owner_env = nullptr;
+  const uint64_t owner = host::ResolveServiceOwner(&owner_env);
   {
     std::lock_guard<std::mutex> reg(host::g_ServiceRegMtx);
     {
-      // Check 1 (versioned): a live other owner's id is refused here, before
-      // either table is touched. Dead-owner staleness is decided by the same
-      // LiveCount rule as the unversioned half (owner 0 never dead); the
-      // actual eviction happens with the write below, back-to-back with the
-      // unversioned half.
+      // Check 1 (versioned, read-only): a live other owner's id is refused
+      // here, before either table is touched. Dead-owner staleness uses the
+      // same LiveCount rule as the unversioned half (owner 0 never dead).
       std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
       auto it = host::g_Ind.versioned_services.find(service_id);
       if (it != host::g_Ind.versioned_services.end() &&
@@ -568,25 +563,21 @@ bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
       }
     }
     {
-      // Check 2 + write (unversioned): refuses a live other owner, evicts a
-      // dead owner's stale entry, creates the kernel object before the map
-      // insert (see RegisterServiceEntryLocked).
+      // Check 2 (unversioned, read-only) + both writes: the unversioned
+      // refusal is tested first, then the unversioned half is written and
+      // the versioned half follows back-to-back, all without releasing
+      // g_ServiceRegMtx.
       std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
-      uint64_t resolved = 0;
-      if (!host::RegisterServiceEntryLocked(service_id, api_table, &resolved) ||
-          resolved != owner) {
-        // Resolved owner must match the pre-resolved one: both halves carry
-        // the same owner by construction (the helper resolves the identical
-        // override/caller chain on this thread with no awaits in between).
-        // A mismatch means the attribution changed under us — fail closed
-        // rather than write split-brain tables.
+      if (host::IsServiceIdHeldByLiveOwnerLocked(service_id, owner)) {
+        OutputDebugStringA(
+            "[Fentanyl] Service_RegisterVersioned: id owned by another "
+            "module, refused.\n");
         return false;
       }
+      host::WriteServiceEntryLocked(service_id, api_table, owner, owner_env);
     }
     {
-      // Write (versioned): back-to-back with the unversioned write above, a
-      // racing Service_QueryVersioned observes pre- or post-register state,
-      // never a stale dead-owner pointer from a half-finished register.
+      // Write (versioned): evicts a dead owner's stale entry by overwrite.
       std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
       host::g_Ind.versioned_services[service_id] = {ver, api_table, owner};
     }
@@ -601,6 +592,11 @@ bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
 const void *Service_QueryVersioned(dota::Hash64 service_id,
                                    dota::SemVer min_ver,
                                    dota::SemVer *out_actual_ver) {
+  // Serialized against Service_RegisterVersioned via g_ServiceRegMtx
+  // (outermost, same order as the register path): a query racing a register
+  // sees the pre- or post-register row, never a hybrid of new unversioned +
+  // old versioned tables.
+  std::lock_guard<std::mutex> reg(host::g_ServiceRegMtx);
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
   auto it = host::g_Ind.versioned_services.find(service_id);
   if (it == host::g_Ind.versioned_services.end()) {

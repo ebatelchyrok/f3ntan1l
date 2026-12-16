@@ -19,8 +19,18 @@ REQUIRED = ("name", "state", "loaded", "faulted", "fault_code", "widgets",
             "hooks", "quota_used", "quota_limit")
 
 
+def _is_int(v):
+    # bool is an int subclass: plugin flags must not pass as counters.
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
 def parse(text):
-    """Parse and validate a ps snapshot; returns the plugin list."""
+    """Parse and validate a ps snapshot; returns the plugin list.
+
+    Types are validated here so render() never sees a wrong-typed row
+    (a fault_code string would otherwise fail deep in formatting with
+    TypeError instead of a clean ValueError at the boundary).
+    """
     doc = json.loads(text)
     if not isinstance(doc, dict) or not isinstance(doc.get("plugins"), list):
         raise ValueError("top object must be {\"plugins\": [...]}")
@@ -31,6 +41,17 @@ def parse(text):
         missing = [k for k in REQUIRED if k not in p]
         if missing:
             raise ValueError(f"plugins[{i}] missing: {','.join(missing)}")
+        if not isinstance(p["name"], str):
+            raise ValueError(f"plugins[{i}].name must be a string")
+        if not isinstance(p["state"], str):
+            raise ValueError(f"plugins[{i}].state must be a string")
+        for k in ("loaded", "faulted"):
+            if not isinstance(p[k], bool):
+                raise ValueError(f"plugins[{i}].{k} must be a bool")
+        for k in ("fault_code", "widgets", "hooks", "quota_used",
+                  "quota_limit"):
+            if not _is_int(p[k]):
+                raise ValueError(f"plugins[{i}].{k} must be an int")
     if [k for k in doc if k != "plugins"]:
         raise ValueError("top object carries extra keys")
     return plugins
@@ -86,6 +107,45 @@ def self_test():
             '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
             '"quota_used":0,"quota_limit":0}]}')
     check(len(parse(full)) == 1, "single row valid")
+    # A byte-torn buffer (cut mid-row, as a short read could deliver if the
+    # writer did not drop whole rows) must fail cleanly, not crash render.
+    torn = full[: len(full) // 2]
+    try:
+        render(parse(torn))
+        check(False, "torn buffer rejected")
+    except (ValueError, json.JSONDecodeError):
+        pass
+    # The writer drops the tail row whole instead: head + row 0 + tail stays
+    # valid JSON and parses to exactly the surviving rows.
+    two = ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
+           '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
+           '"quota_used":0,"quota_limit":0},'
+           '{"name":"b","state":"Suspended","loaded":true,'
+           '"faulted":false,"fault_code":0,"widgets":1,"hooks":2,'
+           '"quota_used":3,"quota_limit":4}]}')
+    check(len(parse(two)) == 2, "two rows valid")
+    short = ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
+             '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
+             '"quota_used":0,"quota_limit":0}]}')
+    kept = parse(short)
+    check(len(kept) == 1 and kept[0]["name"] == "a",
+          "row-atomic prefix keeps whole rows")
+    # Wrong-typed values fail in parse with ValueError, never in render.
+    bad_rows = [('{"plugins":[{"name":"a","state":"Running","loaded":true,'
+                 '"faulted":false,"fault_code":"x","widgets":0,"hooks":0,'
+                 '"quota_used":0,"quota_limit":0}]}'),
+                ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
+                 '"faulted":false,"fault_code":0,"widgets":"3","hooks":0,'
+                 '"quota_used":0,"quota_limit":0}]}'),
+                ('{"plugins":[{"name":"a","state":"Running","loaded":1,'
+                 '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
+                 '"quota_used":0,"quota_limit":0}]}')]
+    for bad_row in bad_rows:
+        try:
+            parse(bad_row)
+            check(False, f"reject wrong type {bad_row[:60]!r}")
+        except ValueError:
+            pass
     print("self-test: OK" if failures == 0 else
           f"self-test: {failures} FAILURES")
     return failures

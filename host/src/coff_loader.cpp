@@ -2912,21 +2912,22 @@ bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
         return true;
     }
   }
-  if (dll_modules_.empty())
-    return false;
   // SAM-178: DLL modules carry no PluginState, so mode gating is purely the
   // Publish filter above: a callback inside a mode-mismatched DLL is
   // suspended. HMODULE is the image base, which resolves the owner.
   // GetModuleHandleExW takes the loader lock: only call it when DLL modules
-  // exist at all (see the empty check above).
-  HMODULE hm = nullptr;
-  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         reinterpret_cast<LPCWSTR>(addr), &hm) &&
-      hm) {
-    for (const auto &d : dll_modules_) {
-      if (d.hmod == hm && !::fn::ModeAllowed(d.manifest_modes, mode))
-        return true;
+  // exist at all. The manual-map range check below runs unconditionally: an
+  // early return here would blind it for the DLL-free (manual-only) case.
+  if (!dll_modules_.empty()) {
+    HMODULE hm = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(addr), &hm) &&
+        hm) {
+      for (const auto &d : dll_modules_) {
+        if (d.hmod == hm && !::fn::ModeAllowed(d.manifest_modes, mode))
+          return true;
+      }
     }
   }
   // Manual-map images are invisible to the loader, so the HMODULE lookup

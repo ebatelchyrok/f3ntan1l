@@ -482,8 +482,10 @@ class CoreJournal {
 public:
   static constexpr size_t kCap = 256;
 
+  // Locking (std::mutex), so deliberately NOT noexcept: a lock failure must
+  // propagate instead of terminating the host from a noexcept boundary.
   void Record(uint32_t tick, CoreEvent kind, uint64_t plugin_hash,
-              uint32_t code, uint64_t duration_us = 0) noexcept {
+              uint32_t code, uint64_t duration_us = 0) {
     std::lock_guard<std::mutex> lock(mtx_);
     CoreEventRecord r{};
     r.seq = seq_next_++;
@@ -498,15 +500,16 @@ public:
       ++count_;
   }
 
-  size_t Count() const noexcept {
+  size_t Count() const {
     std::lock_guard<std::mutex> lock(mtx_);
     return count_;
   }
   static constexpr size_t Cap() noexcept { return kCap; }
 
   // Copies records oldest-first into out (up to cap), returns copied count.
-  // The same order feeds the match-recording save (K-16).
-  size_t Snapshot(CoreEventRecord *out, size_t cap) const noexcept {
+  // The same order feeds the match-recording save (K-16). Locking, so not
+  // noexcept (see Record).
+  size_t Snapshot(CoreEventRecord *out, size_t cap) const {
     if (!out || cap == 0)
       return 0;
     std::lock_guard<std::mutex> lock(mtx_);
@@ -517,7 +520,11 @@ public:
     return n;
   }
 
-  void Reset() noexcept {
+  // Clears buffered records; seq stays strictly increasing across resets
+  // (seq_next_ is preserved), so a seq still orders records host-wide and a
+  // post-reset record never collides with a pre-reset one. Locking, so not
+  // noexcept (see Record).
+  void Reset() {
     std::lock_guard<std::mutex> lock(mtx_);
     count_ = 0;
     head_ = 0;

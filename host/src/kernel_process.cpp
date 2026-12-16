@@ -85,8 +85,7 @@ uint64_t GetDllServiceOwner() noexcept { return tl_DllServiceOwner; }
 // like Service_RegisterVersioned - so no inversion is possible.
 std::mutex g_ServiceRegMtx;
 
-bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
-                                uint64_t *out_owner) {
+uint64_t ResolveServiceOwner(CoffEnvironment **out_env) {
   // Same caller attribution as the old Service_Register body: a LoadLibrary /
   // manual-map load on this thread overrides the owner (those paths run
   // entry/OnLoad with no dispatch env); otherwise the calling COFF module
@@ -99,24 +98,34 @@ bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
       owner_env = env;
     }
   }
-  if (out_owner != nullptr)
-    *out_owner = owner;
+  if (out_env != nullptr)
+    *out_env = owner_env;
+  return owner;
+}
+
+bool IsServiceIdHeldByLiveOwnerLocked(dota::Hash64 service_id, uint64_t owner) {
+  // Read-only refusal test for the unversioned table (requires g_ServiceMtx):
+  // true when a live other owner's id blocks the register, so the caller
+  // must refuse with BOTH tables untouched. A dead owner's entry is stale
+  // (unload/fault already dropped its bookkeeping); owner 0 (host) is never
+  // dead. Sound because WriteServiceEntryLocked creates the kernel object
+  // BEFORE the map insert: a racing register always observes a live owner's
+  // object here and never mistakes it for dead.
   auto it = g_Services.find(service_id);
-  if (it != g_Services.end() && it->second.owner_module_id != owner) {
-    // A dead owner's entry is stale (unload/fault already dropped its
-    // bookkeeping): evict it so the live module can expose the id.
-    // Owner 0 (host) is never dead: hijack of a live provider stays refused.
-    // Sound because the kernel object is created BEFORE the map insert below:
-    // a racing register always observes a live owner's object here.
-    const uint64_t prev = it->second.owner_module_id;
-    if (prev == 0 || KernelObjects().LiveCount(prev) != 0) {
-      OutputDebugStringA(
-          "[Fentanyl] Service_Register: id owned by another module, "
-          "refused.\n");
-      return false;
-    }
+  if (it == g_Services.end() || it->second.owner_module_id == owner)
+    return false;
+  const uint64_t prev = it->second.owner_module_id;
+  return prev == 0 || KernelObjects().LiveCount(prev) != 0;
+}
+
+void WriteServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                             uint64_t owner, CoffEnvironment *owner_env) {
+  // Write half (requires g_ServiceMtx, refusal checks passed): evicts a dead
+  // owner's stale entry, then creates the kernel object BEFORE the map insert
+  // so the LiveCount liveness check above stays sound.
+  auto it = g_Services.find(service_id);
+  if (it != g_Services.end() && it->second.owner_module_id != owner)
     g_Services.erase(it);
-  }
   if (owner != 0) {
     KernelObjects().Create(
         KernelObjectType::Service, owner, static_cast<uint64_t>(service_id),
@@ -125,6 +134,20 @@ bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
             .c_str());
   }
   g_Services[service_id] = {api_table, owner};
+}
+
+bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                                uint64_t *out_owner) {
+  CoffEnvironment *owner_env = nullptr;
+  const uint64_t owner = ResolveServiceOwner(&owner_env);
+  if (out_owner != nullptr)
+    *out_owner = owner;
+  if (IsServiceIdHeldByLiveOwnerLocked(service_id, owner)) {
+    OutputDebugStringA("[Fentanyl] Service_Register: id owned by another "
+                       "module, refused.\n");
+    return false;
+  }
+  WriteServiceEntryLocked(service_id, api_table, owner, owner_env);
   return true;
 }
 

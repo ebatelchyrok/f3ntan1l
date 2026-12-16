@@ -25848,6 +25848,45 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
     host.UnloadAll();
     CHECK(host.GetHostMode() == ::fn::kModeMatch);
   }
+  // --- K-15 end-to-end (manual-map): Match-only ручной плагин Suspended в Lobby.
+  // Фикстура test_omni_plugin объявляет DotaPluginModes = kModeMatch, поэтому
+  // Lobby обязан приостановить её так же, как COFF-путь выше (регрессия:
+  // IsSuspendedCodeAddress раньше не видел manual-модули без DLL, и тики
+  // продолжали доставляться). Проверяем и `f3n ps`, и тишину тиков.
+  // Восстановление Match идёт ДО ассертов, как выше.
+  {
+    CHECK(host.LoadPluginManual != nullptr);
+    host.UnloadAll();
+    PopulateOmniMockWorld(host, 200.0f);
+    (void)PopAllOrders(host);
+    CHECK(host.LoadPluginManual(paths.test_dll.c_str()));
+    host.Tick(10, 0.033f);
+    host.Draw();
+    CHECK(!PopAllOrders(host).empty()); // Match: плагин жив
+    char ps[8192]{};
+    CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+    CHECK(std::string(ps).find("\"state\":\"Running\"") != std::string::npos);
+    host.SetHostMode(::fn::kModeLobby);
+    CHECK(host.GetHostMode() == ::fn::kModeLobby);
+    (void)PopAllOrders(host); // дренируем до-приостановочные приказы
+    host.Tick(11, 0.033f);
+    host.Draw();
+    CHECK(PopAllOrders(host).empty()); // Lobby: приостановлен, тишина
+    char ps_lobby[8192]{};
+    CHECK(host.PluginsPsJson(ps_lobby, sizeof(ps_lobby)) <
+          sizeof(ps_lobby));
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(std::string(ps_lobby).find("\"state\":\"Suspended\"") !=
+          std::string::npos);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    host.Tick(12, 0.033f);
+    host.Draw();
+    CHECK(!PopAllOrders(host).empty()); // Match: снова жив
+    CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+    CHECK(std::string(ps).find("\"state\":\"Running\"") != std::string::npos);
+    host.UnloadAll();
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+  }
   std::printf("[Suite SAM-178] PASSED\n");
   return true;
 }
