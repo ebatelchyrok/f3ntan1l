@@ -1446,6 +1446,44 @@ void Menu_SetFloat(uint64_t widget_id, float v) {
   FireMenuCallback(widget_id, cb, ctx);
 }
 
+// SAM-179 review раунд 2: хоткей-виджет kind=4 хранит клавишу в vk/key_mode,
+// а не в ival (см. ApplyWidgetInit выше): Menu_GetInt отдаёт ival (0 для
+// kind=4), поэтому чтение/запись хоткея идёт своими вербами ниже, а не
+// парой GetInt/SetInt. Чужие kind и неизвестный id дают 0 / no-op.
+int32_t Menu_GetHotkeyVk(uint64_t widget_id) {
+  std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  auto it = host::g_MenuWidgets.find(widget_id);
+  if (it == host::g_MenuWidgets.end() || it->second.kind != 4)
+    return 0;
+  return it->second.vk;
+}
+
+int32_t Menu_GetHotkeyMode(uint64_t widget_id) {
+  std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+  auto it = host::g_MenuWidgets.find(widget_id);
+  if (it == host::g_MenuWidgets.end() || it->second.kind != 4)
+    return 0;
+  return it->second.key_mode;
+}
+
+void Menu_SetHotkey(uint64_t widget_id, int32_t vk, int32_t mode) {
+  NoteWorkerThreadMutation("Menu_SetHotkey");
+  void (*cb)(void *) = nullptr;
+  void *ctx = nullptr;
+  {
+    std::lock_guard<std::mutex> lock(host::g_MenuMtx);
+    auto it = host::g_MenuWidgets.find(widget_id);
+    if (it == host::g_MenuWidgets.end() || it->second.kind != 4)
+      return;
+    it->second.vk = vk;
+    it->second.key_mode = mode != 0 ? 1 : 0;
+    it->second.ival = vk; // kind=4 не пользуется ival, зеркало для читателей GetInt
+    cb = it->second.cb;
+    ctx = it->second.cb_ctx;
+  }
+  FireMenuCallback(widget_id, cb, ctx);
+}
+
 dota::Color Menu_GetColor(uint64_t widget_id) {
   std::lock_guard<std::mutex> lock(host::g_MenuMtx);
   auto it = host::g_MenuWidgets.find(widget_id);

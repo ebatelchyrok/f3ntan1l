@@ -824,12 +824,17 @@ PluginDispatchGuard::PluginDispatchGuard() noexcept {
 
 PluginDispatchGuard::PluginDispatchGuard(const CoffEnvironment *env) noexcept
     : PluginDispatchGuard() {
+  // Вложенный host->plugin переход сохраняет внешнее окружение: dtor
+  // вернёт его, а не nullptr (иначе внешний COFF-плагин после возврата из
+  // реентерабельного Publish/FireMenuCallback терял атрибуцию и его вербы
+  // шли доверенным путём хоста).
+  prev_ = tl_DispatchEnv;
   tl_DispatchEnv = env;
 }
 
 PluginDispatchGuard::~PluginDispatchGuard() {
   if (active_) {
-    tl_DispatchEnv = nullptr;
+    tl_DispatchEnv = prev_;
     g_DispatchDepth.fetch_sub(1, std::memory_order_acq_rel);
   }
 }
@@ -860,6 +865,9 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Menu_SetBool = nullptr;
     api->Menu_GetInt = nullptr;
     api->Menu_SetInt = nullptr;
+    api->Menu_GetHotkeyVk = nullptr;
+    api->Menu_GetHotkeyMode = nullptr;
+    api->Menu_SetHotkey = nullptr;
     api->Menu_GetFloat = nullptr;
     api->Menu_SetFloat = nullptr;
     api->Menu_GetColor = nullptr;
@@ -1250,6 +1258,19 @@ void TrackMenuWidget(CoffEnvironment *env, uint64_t widget_id) noexcept {
                          widget_id,
                          KernelObjectName(env, KernelObjectType::MenuWidget,
                                           widget_id)
+                             .c_str());
+}
+
+void IoFlushAll() noexcept; // SAM-179: impl — schema_bridge_kernel.cpp
+
+void TrackTimer(CoffEnvironment *env, uint64_t timer_id) noexcept {
+  // SAM-179 (K-13): ядерный таймер принадлежит модулю; выгрузка закрывает
+  // его через CloseOwner тем же путём, что подписки (K-06).
+  if (!env || timer_id == 0 || env->module_id == 0)
+    return;
+  KernelObjects().Create(KernelObjectType::Timer, env->module_id, timer_id,
+                         KernelObjectName(env, KernelObjectType::Timer,
+                                          timer_id)
                              .c_str());
 }
 
@@ -2589,6 +2610,7 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
   // Heap memory is gone via the sweep; drop its bookkeeping silently so the
   // close-all below reports only real handle leaks (K-06).
   KernelObjects().ReleaseByPayload(KernelObjectType::Heap, mod.env.module_id);
+  IoFlushAll(); // SAM-179 (K-12): сброс дописок перед free
   ClearCoffOwnership(&mod.env);
   // SAM-119: нейтрализация зон до unmap — экспорт больше не читает память
   // модуля (обе метки: зоны несут owner_token или module_id как fallback).
@@ -3408,6 +3430,10 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     // Always revoke: the table entry must die with the module even when the
     // bookkeeping already dropped it (no-op when nothing is registered).
     Service_UnregisterByOwner(module_id);
+    // SAM-179 review раунд 2 (M4): ядерные таймеры faulted-модуля иначе
+    // остаются в колесе (IsLiveCodeAddress для ещё замапленного образа
+    // истинна) и срабатывают в мёртвый плагин после отзыва kernel-объектов.
+    host::TimerCancelForModule(module_id);
   }
   CancelJobsByOwner(owner_token);
   // Стек и FN_ASSERT забирает HostOnPluginFault (тот же поток) до/после нас.

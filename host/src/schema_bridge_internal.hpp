@@ -5855,6 +5855,9 @@ bool Menu_GetBool(uint64_t widget_id);                                // L8400
 void Menu_SetBool(uint64_t widget_id, bool v);                        // L8406
 int32_t Menu_GetInt(uint64_t widget_id);                              // L8426
 void Menu_SetInt(uint64_t widget_id, int32_t v);                      // L8432
+int32_t Menu_GetHotkeyVk(uint64_t widget_id);
+int32_t Menu_GetHotkeyMode(uint64_t widget_id);
+void Menu_SetHotkey(uint64_t widget_id, int32_t vk, int32_t mode);
 float Menu_GetFloat(uint64_t widget_id);                              // L8456
 void Menu_SetFloat(uint64_t widget_id, float v);                      // L8462
 dota::Color Menu_GetColor(uint64_t widget_id);                        // L8482
@@ -6539,3 +6542,28 @@ size_t Unsafe_LedgerCount();
 bool Unsafe_LedgerAt(size_t index, dota::UnsafeLedgerEntry *out);
 
 } // namespace host_impl
+
+// SAM-179 (plan_v3 K-12/K-13): kernel file + timer verbs (impl in
+// host/src/schema_bridge_kernel.cpp). Io_* открыты всем (cap 0): свой каталог
+// всегда, вне своего — только с kCapFiles (проверка пути в вербе).
+namespace host_impl {
+int32_t Io_Load(const char *path, void *out, size_t cap, size_t *out_size) noexcept; // SAM-179
+int32_t Io_Write(const char *path, const void *data, size_t size) noexcept; // SAM-179
+int32_t Io_Append(const char *path, const void *data, size_t size) noexcept; // SAM-179
+int32_t Io_Flush() noexcept; // SAM-179
+uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
+                   void (*fn)(void *ctx), void *ctx, uint64_t owner,
+                   uint8_t level) noexcept; // SAM-179
+bool Timer_Cancel(uint64_t timer_id) noexcept; // SAM-179
+uint32_t Timer_CancelByOwner(uint64_t owner) noexcept; // SAM-179
+uint32_t Timer_AliveCount(uint64_t owner) noexcept; // SAM-179
+} // namespace host_impl
+
+namespace host {
+// SAM-179: отмена ядерных таймеров модуля (CloseOwner), прокачка колёс на
+// тике (BeginTick) и сброс дописок (выгрузка). Impl — schema_bridge_kernel.cpp.
+void TimerCancelForModule(uint64_t module_id) noexcept;
+void KernelTimersPump(uint32_t tick_count) noexcept;
+void IoFlushAll() noexcept;
+void IoShutdown() noexcept;
+} // namespace host

@@ -24,6 +24,7 @@ namespace fn {
 
 struct GameClock {}; // Время матча (паузы останавливают часы)
 struct TickClock {}; // Номера серверных тиков
+struct EngineClock {}; // Время движка на клиенте (идёт на паузе)
 struct WallClock {}; // Монотонные часы ОС (профайлер/логи, не детерминизм)
 
 // Точка каких-либо часов: несёт вложенный тег Clock (Game/Tick/Wall).
@@ -176,6 +177,63 @@ struct GameTime {
   }
 };
 
+struct EngineTime {
+  using Clock = EngineClock;
+  using Point = EngineTime; // GameTime::Point-стиль: точка этих часов — сам тип
+
+  float seconds_ = 0.0f;
+
+  constexpr EngineTime() noexcept = default;
+  constexpr explicit EngineTime(float seconds) noexcept : seconds_(seconds) {}
+
+  // What: секунды движка голым числом (идёт на паузе, в отличие от GameTime).
+  // Low-level: чтение поля, ни во что не lowers.
+  // Cost: 0 байт в .obj; один регистр.
+  // Thread: any; constant-evaluated.
+  constexpr float Seconds() const noexcept { return seconds_; }
+
+  // What: точка из секунд движка (чтение Clock_GetEngineTime на стороне хоста).
+  // Low-level: тонкая обёртка, ни во что не lowers.
+  // Cost: 0 байт в .obj; один регистр.
+  // Thread: any; constant-evaluated.
+  static constexpr EngineTime FromSeconds(float seconds) noexcept {
+    return EngineTime{seconds};
+  }
+
+  constexpr EngineTime operator+(Duration d) const noexcept {
+    return EngineTime{seconds_ + d.Raw()};
+  }
+  constexpr EngineTime operator-(Duration d) const noexcept {
+    return EngineTime{seconds_ - d.Raw()};
+  }
+  constexpr Duration operator-(EngineTime o) const noexcept {
+    return Duration{seconds_ - o.seconds_};
+  }
+  constexpr EngineTime& operator+=(Duration d) noexcept {
+    seconds_ += d.Raw();
+    return *this;
+  }
+  constexpr EngineTime& operator-=(Duration d) noexcept {
+    seconds_ -= d.Raw();
+    return *this;
+  }
+
+  constexpr bool operator==(const EngineTime&) const = default;
+  constexpr auto operator<=>(const EngineTime&) const = default;
+
+  // Разность с точкой чужих часов: короткая [SAM171-E01] вместо каскада
+  // overload-resolution. Концепт отсекает не-точки,
+  // одноимённый нешаблонный operator- точнее для своих точек.
+  template <ClockPointLike Other>
+  constexpr Duration operator-(Other) const noexcept {
+    static_assert(std::is_same_v<typename Other::Clock, Clock>,
+                  "[SAM171-E01] Нельзя вычитать точки разных часов "
+                  "(например GameTime::Point - WallTime::Point): у разности "
+                  "нет смысла. Приведите обе точки к fn::Duration.");
+    return Duration{};
+  }
+};
+
 struct WallTime {
   using Clock = WallClock;
   using Point = WallTime; // GameTime::Point-стиль: точка этих часов — сам тип
@@ -247,13 +305,17 @@ namespace clock_checks {
 // Нулевая цена в .obj: типы — тривиально копируемые value-типы без vtable.
 static_assert(sizeof(GameTime) == 4);
 static_assert(sizeof(Tick) == 4);
+static_assert(sizeof(EngineTime) == 4);
 static_assert(sizeof(WallTime) == 8);
 static_assert(std::is_trivially_copyable_v<GameTime>);
 static_assert(std::is_trivially_copyable_v<Tick>);
+static_assert(std::is_trivially_copyable_v<EngineTime>);
 static_assert(std::is_trivially_copyable_v<WallTime>);
 // Арифметика внутри своих часов и переводы тик<->секунды (30 тиков/с).
 constexpr Tick kTick90{90};
 constexpr Tick kTick30{30};
+constexpr EngineTime kEng5{5.0f};
+constexpr EngineTime kEng2{2.0f};
 constexpr GameTime kGame3{3.0f};
 constexpr GameTime kGame1{1.0f};
 constexpr WallTime kWall10{10.0};
@@ -268,6 +330,8 @@ static_assert(GameTime::FromTick(kTick90).Seconds() > 2.999f);
 static_assert(kGame3.ToTick().Count() == 90);
 static_assert((kGame3 - kGame1) == kDur2);
 static_assert((kWall10 - kWall7) == kDur3);
+static_assert((kEng5 - kEng2) == kDur3);
+static_assert(EngineTime::FromSeconds(2.0f).Seconds() == 2.0f);
 // Концепт проверяется на минимальном источнике в detail (подключение — волна 2).
 } // namespace clock_checks
 
