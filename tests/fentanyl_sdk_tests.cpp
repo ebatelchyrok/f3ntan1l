@@ -20425,28 +20425,71 @@ void BoostVerbThunk(void* ctx) noexcept {
       c->api->Jobs_UnboostTask(q);
   }
 }
-struct Hold163Ctx {
+// Спавн пары из задачи пула (порядок постановки — first, затем second).
+// Нужен ветке Inherit-от-создателя: оба спавна видят tl_CurrentNode.
+struct SpawnPairCtx {
+  const dota::detail::CoreApiTable* api = nullptr;
+  dota::JobsTaskDesc* first = nullptr;
+  dota::JobsTaskDesc* second = nullptr;
+  std::atomic<uint64_t>* out_first = nullptr;
+  std::atomic<uint64_t>* out_second = nullptr;
+};
+void SpawnPairThunk(void* ctx) noexcept {
+  auto* c = static_cast<SpawnPairCtx*>(ctx);
+  const uint64_t a = c->api->Jobs_Spawn(c->first);
+  const uint64_t b = c->api->Jobs_Spawn(c->second);
+  if (c->out_first)
+    c->out_first->store(a, std::memory_order_release);
+  if (c->out_second)
+    c->out_second->store(b, std::memory_order_release);
+}
+// Держатель H (Background): берёт мьютекс, ждёт входа официанта в slow path
+// (Yields — после донации в цикле Lock, значит донация уже выдана), спавнит
+// D (Default) и C (Inherit → эффективная полоса H), даёт официанту разобрать
+// очередь helping'ом, дожидается, отпускает. Порядок C<D доказывает, что H
+// временно был Critical, — донация была ровно одна (мьютексная).
+struct Hold2Ctx {
+  const dota::detail::CoreApiTable* api = nullptr;
   fn::Mutex* m = nullptr;
   std::atomic<int>* holding = nullptr;
+  dota::JobsTaskDesc* d_desc = nullptr; // Default-конкурент
+  dota::JobsTaskDesc* c_desc = nullptr; // Inherit-проверяемый
+  std::atomic<uint64_t>* out_d = nullptr;
+  std::atomic<uint64_t>* out_c = nullptr;
+  std::atomic<int>* saw_waiter = nullptr; // 1 — официант в slow path
   std::atomic<int>* done = nullptr;
 };
-void Hold163Thunk(void* ctx) noexcept {
-  auto* c = static_cast<Hold163Ctx*>(ctx);
+void Hold2Thunk(void* ctx) noexcept {
+  auto* c = static_cast<Hold2Ctx*>(ctx);
   c->m->Lock(fn::OnWorker());
   c->holding->store(1, std::memory_order_release);
-  Sleep(1000); // Background держит мьютекс заметно дольше спавна официанта
+  Sleep(200); // дать официанту добежать до Lock
+  const uint64_t t0 = GetTickCount64();
+  while (c->m->YieldCount() == 0 && GetTickCount64() - t0 < 10000)
+    Sleep(1); // slow path официанта: донация уже выдана
+  c->saw_waiter->store(c->m->YieldCount() > 0 ? 1 : 0,
+                       std::memory_order_release);
+  const uint64_t hd = c->api->Jobs_Spawn(c->d_desc);
+  const uint64_t hc = c->api->Jobs_Spawn(c->c_desc);
+  if (c->out_d)
+    c->out_d->store(hd, std::memory_order_release);
+  if (c->out_c)
+    c->out_c->store(hc, std::memory_order_release);
+  Sleep(800); // очередь разбирает только helping официанта: C, затем D
+  c->api->Jobs_Join2(hc, 0);
+  c->api->Jobs_Join2(hd, 0);
   c->m->Unlock();
   c->done->store(1, std::memory_order_release);
 }
-struct Wait163Ctx {
+struct Wait2Ctx {
   fn::Mutex* m = nullptr;
   std::atomic<int64_t>* wait_ms = nullptr;
   std::atomic<int>* done = nullptr;
 };
-void Wait163Thunk(void* ctx) noexcept {
-  auto* c = static_cast<Wait163Ctx*>(ctx);
+void Wait2Thunk(void* ctx) noexcept {
+  auto* c = static_cast<Wait2Ctx*>(ctx);
   const uint64_t t0 = GetTickCount64();
-  c->m->Lock(fn::OnWorker());
+  c->m->Lock(fn::OnWorker()); // Reflex ждёт: донирует держателя
   c->m->Unlock();
   c->wait_ms->store(static_cast<int64_t>(GetTickCount64() - t0),
                     std::memory_order_release);
@@ -20614,6 +20657,48 @@ bool RunSuite163Sam163(const HostBindings& host,
     api->Jobs_CancelByOwner(0xE621ULL);
   }
 
+  // 4b. Inherit от создателя-задачи (R-02): Critical-создатель спавнит D
+  // (Default) и Q (Inherit → полоса создателя), один owner — один слот.
+  // Порядок решают полосы: Q раньше D. Без наследования обе Default —
+  // FIFO дал бы D первым.
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(1));
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(725000, 0.033f);
+    std::atomic<int> global{0}, s_d{-1}, s_q{-1};
+    suite121::SeqCtx c_d{&global, &s_d, nullptr}, c_q{&global, &s_q, nullptr};
+    dota::JobsTaskDesc dd{};
+    dd.fn = &suite121::SeqThunk;
+    dd.ctx = &c_d;
+    dd.owner_token = 0xE622ULL;
+    dd.lane = 1; // Default
+    dota::JobsTaskDesc dqq{};
+    dqq.fn = &suite121::SeqThunk;
+    dqq.ctx = &c_q;
+    dqq.owner_token = 0xE622ULL; // тот же owner — один слот, FIFO при ничьей
+    dqq.lane = dota::kInheritLane;
+    std::atomic<uint64_t> hd{0}, hq{0};
+    suite163::SpawnPairCtx pctx{api, &dd, &dqq, &hd, &hq};
+    dota::JobsTaskDesc dr{};
+    dr.fn = &suite163::SpawnPairThunk;
+    dr.ctx = &pctx;
+    dr.owner_token = 0xE620ULL;
+    dr.lane = 0; // Critical-создатель
+    const uint64_t hr = api->Jobs_Spawn(&dr);
+    CHECK(hr != 0);
+    api->Jobs_Join2(hr, 0);
+    const uint64_t hdv = hd.load(std::memory_order_acquire);
+    const uint64_t hqv = hq.load(std::memory_order_acquire);
+    CHECK(hdv != 0 && hqv != 0);
+    api->Jobs_Join2(hdv, 0);
+    api->Jobs_Join2(hqv, 0);
+    CHECK(s_q.load(std::memory_order_acquire) == 0); // Inherit → Critical
+    CHECK(s_d.load(std::memory_order_acquire) == 1);
+    api->Jobs_CancelByOwner(0xE620ULL);
+    api->Jobs_CancelByOwner(0xE622ULL);
+  }
+
   // 5. Подписка берёт приоритет из подписки (R-02): срочная — в Critical,
   // обычная — в Default (не Critical и не Background).
   {
@@ -20761,19 +20846,37 @@ bool RunSuite163Sam163(const HostBindings& host,
     }
   }
 
-  // 6. Инверсия через Mutex (R-03): Background держит, Reflex ждёт — замер.
+  // 6. Инверсия через Mutex (R-03): Background держит, Reflex ждёт.
+  // Доказательство — порядком, а не замером: C (Inherit от держателя) должен
+  // обогнать D (Default) — это возможно, только если держатель временно был
+  // Critical, то есть мьютексная донация сработала. Без донации C уехал бы в
+  // Background и порядок был бы D,C. Замер ожидания — только no-starvation.
   {
     host.JobsRestartPool();
     CHECK(host.JobsSetWorkerCountForTest(2));
     CHECK(host.JobsSetScheduling(8, 1, 4096));
     host.Tick(740000, 0.033f);
     fn::Mutex m;
-    std::atomic<int> holding{0}, done_b{0}, done_r{0};
+    std::atomic<int> holding{0}, done_b{0}, done_r{0}, saw_waiter{0};
     std::atomic<int64_t> wait_ms{-1};
-    suite163::Hold163Ctx hctx{&m, &holding, &done_b};
-    suite163::Wait163Ctx wctx{&m, &wait_ms, &done_r};
+    std::atomic<int> global{0}, s_d{-1}, s_c{-1};
+    suite121::SeqCtx c_d{&global, &s_d, nullptr}, c_c{&global, &s_c, nullptr};
+    dota::JobsTaskDesc dd{};
+    dd.fn = &suite121::SeqThunk;
+    dd.ctx = &c_d;
+    dd.owner_token = 0xE641ULL;
+    dd.lane = 1; // Default-конкурент
+    dota::JobsTaskDesc dc{};
+    dc.fn = &suite121::SeqThunk;
+    dc.ctx = &c_c;
+    dc.owner_token = 0xE641ULL; // тот же owner — один слот, FIFO при ничьей
+    dc.lane = dota::kInheritLane; // резолвится в эффективную полосу держателя
+    std::atomic<uint64_t> hd{0}, hc{0};
+    suite163::Hold2Ctx hctx{api, &m, &holding, &dd, &dc,
+                            &hd, &hc, &saw_waiter, &done_b};
+    suite163::Wait2Ctx wctx{&m, &wait_ms, &done_r};
     dota::JobsTaskDesc dh{};
-    dh.fn = &suite163::Hold163Thunk;
+    dh.fn = &suite163::Hold2Thunk;
     dh.ctx = &hctx;
     dh.owner_token = 0xE640ULL;
     dh.lane = 2; // Background-держатель
@@ -20781,9 +20884,9 @@ bool RunSuite163Sam163(const HostBindings& host,
     CHECK(hh != 0);
     CHECK(WaitDone(holding, 1, 10000));
     dota::JobsTaskDesc dw{};
-    dw.fn = &suite163::Wait163Thunk;
+    dw.fn = &suite163::Wait2Thunk;
     dw.ctx = &wctx;
-    dw.owner_token = 0xE641ULL;
+    dw.owner_token = 0xE642ULL;
     dw.lane = 0; // Reflex-официант: донирует держателя
     const uint64_t hw = api->Jobs_Spawn(&dw);
     CHECK(hw != 0);
@@ -20791,13 +20894,20 @@ bool RunSuite163Sam163(const HostBindings& host,
     api->Jobs_Join2(hw, 0);
     CHECK(done_b.load(std::memory_order_acquire) == 1);
     CHECK(done_r.load(std::memory_order_acquire) == 1);
+    CHECK(saw_waiter.load(std::memory_order_acquire) == 1); // официант донировал
+    const uint64_t hdv = hd.load(std::memory_order_acquire);
+    const uint64_t hcv = hc.load(std::memory_order_acquire);
+    CHECK(hdv != 0 && hcv != 0);
+    CHECK(s_c.load(std::memory_order_acquire) == 0); // держатель был Critical
+    CHECK(s_d.load(std::memory_order_acquire) == 1);
     const int64_t w = wait_ms.load(std::memory_order_acquire);
     std::printf("[Suite 163] mutex inversion: Reflex wait=%lld ms\\n",
                 static_cast<long long>(w));
-    CHECK(w >= 100); // реально блокировался (холд 1000 мс)
+    CHECK(w >= 100); // реально блокировался
     CHECK(w <= 60000); // без голодания
     api->Jobs_CancelByOwner(0xE640ULL);
     api->Jobs_CancelByOwner(0xE641ULL);
+    api->Jobs_CancelByOwner(0xE642ULL);
   }
 
   CHECK(host.JobsSetScheduling(8, 1, 4096));

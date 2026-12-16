@@ -1046,6 +1046,9 @@ struct RangeBatch {
   uint32_t min_batch = 0;
   uint64_t owner_token = 0;
   std::atomic<uint32_t> done{0};
+  // SAM-163 (R-03): опоздание считается раз на ParallelFor-вызов, а не на
+  // срез — первый опоздавший срез ставит флаг, остальные пропускают MarkLate.
+  std::atomic<uint32_t> late_reported{0};
   std::mutex mtx;
   std::condition_variable done_cv;
   bool finished = false; // под mtx
@@ -3283,6 +3286,9 @@ private:
       rest->owner_token = n->owner_token;
       rest->lane.store(n->lane.load(std::memory_order_relaxed),
                        std::memory_order_relaxed);
+      // SAM-163 (round-1 minor): сплит наследует и исходную полосу, иначе
+      // UnboostTask вернул бы queued-сплит с lane≠1 в Default вместо неё.
+      rest->orig_lane = n->orig_lane;
       rest->deadline_tick = n->deadline_tick;
       rest->enqueue_ns = n->enqueue_ns;
       AssignWaitId(rest); // SAM-163: у сплитов тоже handle (см. AssignWaitId)
@@ -3364,7 +3370,13 @@ private:
       DropNode(n);
       return;
     }
-    if (expired)
+    // SAM-163 (round-1 minor): late — раз на задачу: у Range-узлов один
+    // ParallelFor-вызов — один учёт (первый опоздавший срез ставит флаг
+    // батча), а не по числу срезов.
+    if (expired &&
+        (n->kind != JobNode::Kind::Range || n->batch == nullptr ||
+         n->batch->late_reported.exchange(1, std::memory_order_acq_rel) ==
+             0))
       MarkLate(n, pool_tick_.load(std::memory_order_acquire));
     ActiveJobExec exec{};
     exec.tid = std::this_thread::get_id();
@@ -3756,9 +3768,11 @@ public:
     ReleaseActiveSlot(help_slot);
   }
 
-  // Старый путь Jobs_EnqueueAsync поверх Spawn: полоса Default, без inline-state.
-  // Быстрый путь — без mtx_ (started_/worker_count_ — атомики); инлайн при
-  // останове/admission — как раньше.
+  // Путь Jobs_EnqueueAsync поверх Spawn без inline-state: явной полосы в
+  // сигнатуре нет, поэтому Inherit-резолв как в SubmitDesc — полоса создателя
+  // (эффективная, с учётом донаций), вне задачи пула — полоса текущей
+  // подписки, иначе Default. Быстрый путь — без mtx_ (started_/
+  // worker_count_ — атомики); инлайн при останове/admission — как раньше.
   void EnqueueAsync(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
     if (!fn || g_InDllDetach.load(std::memory_order_acquire))
       return;
@@ -3780,7 +3794,15 @@ public:
       n->fn = fn;
       n->ctx = ctx;
       n->owner_token = owner_token;
-      n->lane.store(1, std::memory_order_relaxed);
+      // SAM-163 (R-02): без явной полосы — наследование как Inherit в
+      // SubmitDesc (создатель/подписка/Default). orig_lane — база Unboost.
+      uint8_t async_lane = 1;
+      if (JobNode *creator = tl_CurrentNode)
+        async_lane = ClampLane(creator->EffLane());
+      else if (tl_SubLane != 0xFF)
+        async_lane = ClampLane(tl_SubLane);
+      n->lane.store(async_lane, std::memory_order_relaxed);
+      n->orig_lane = async_lane;
       n->wait_id = (static_cast<uint64_t>(
                         n->generation.load(std::memory_order_relaxed))
                     << 32) |
