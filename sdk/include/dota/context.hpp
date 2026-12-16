@@ -563,9 +563,9 @@ namespace Orders {
 inline bool Submit(
     const OrderEvent& ev,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
-    uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-    if (!detail::g_Api || !detail::g_Api->Order_Submit) return false;
-    detail::g_Api->Order_Submit(ev, static_cast<int32_t>(prio), ttl_ms);
+    uint32_t ttl_ms = ::dota::detail::kDefaultOrderTtlMs) noexcept {
+    if (!::dota::detail::g_Api || !::dota::detail::g_Api->Order_Submit) return false;
+    ::dota::detail::g_Api->Order_Submit(ev, static_cast<int32_t>(prio), ttl_ms);
     return true;
 }
 
@@ -688,7 +688,7 @@ struct GameOrders {
     // Thread: game thread only.
     bool Submit(
         const OrderEvent& ev, Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
-        uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
+        uint32_t ttl_ms = ::dota::detail::kDefaultOrderTtlMs) const noexcept {
         if (gen_ == detail::kMovedGen) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
