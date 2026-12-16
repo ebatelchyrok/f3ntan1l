@@ -1,14 +1,14 @@
 {
   "t0_lean": 85336,
   "t1": 256476,
-  "all": 1079314,
+  "all": 1079606,
   "files": {
     "algo": 30914,
     "bench": 7984,
     "bits": 5854,
     "bitset": 5268,
     "clock": 13429,
-    "compat": 5236,
+    "compat": 5528,
     "crt": 6578,
     "defer": 1043,
     "deque": 20014,

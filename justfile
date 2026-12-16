@@ -1078,13 +1078,16 @@ vscript-coverage-check:
 # + 24 (bench.hpp 7960 -> 7984 measured drift) = 1079314 measured on the
 # merged tree (exact; T0 lean 85336 exact, T1 256476 = dev fact, HEAD touches
 # no T1 file; tier/dota edges unchanged); re-pinned to fact.
+# SAM-188 CI fix 3: all 1079314 -> 1079606 (+292: CI fix 2 hunk in untiered
+# compat.hpp — deduced-auto ToUnderlying note for MSVC C2672/[SAM188-E06];
+# T0/T1 unchanged, tier/dota edges unchanged); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85336
     $t1max = 256476
-    $allmax = 1079314
+    $allmax = 1079606
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
