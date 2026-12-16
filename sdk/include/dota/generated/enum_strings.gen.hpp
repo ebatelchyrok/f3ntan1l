@@ -32,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
 
 #include "fn/enum_info.hpp"
 #include "fn/hash.hpp"
@@ -323,7 +324,7 @@ template <> struct ::fn::EnumInfo<::dota::Enum::LaneId> {
 template <> struct ::fn::EnumInfo<::dota::Enum::AttachmentId> {
     static constexpr std::string_view kName = "AttachmentId";
     static constexpr size_t kCount = 13;
-    static constexpr std::array<uint32_t, 13> kRaw = {75397619, 4132383056, 1468294127, 704692408, 755025265, 254761175, 3064322112, 638784061, 3183702882, 3867987949, 3790534242, 2687820335, 3859399399};
+    static constexpr std::array<uint32_t, 13> kRaw = {2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261};
     static constexpr std::array<std::string_view, 13> kNames = {"Origin", "HitLoc", "Head", "Attack1", "Attack2", "Eyes", "Mouth", "Weapon", "Sword", "Staff", "Totem", "Tail", "Fx"};
 };
 template <> struct ::fn::EnumInfo<::dota::Enum::PermissionTier> {
@@ -335,7 +336,7 @@ template <> struct ::fn::EnumInfo<::dota::Enum::PermissionTier> {
 template <> struct ::fn::EnumInfo<::dota::Enum::PanelId> {
     static constexpr std::string_view kName = "PanelId";
     static constexpr size_t kCount = 7;
-    static constexpr std::array<uint32_t, 7> kRaw = {2823282857, 1525057531, 3925040408, 578410699, 3868899126, 3549401097, 301389947};
+    static constexpr std::array<uint32_t, 7> kRaw = {2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261, 2166136261};
     static constexpr std::array<std::string_view, 7> kNames = {"Shop", "Scoreboard", "HudChat", "Chat", "Minimap", "TopBar", "Dashboard"};
 };
 template <> struct ::fn::EnumInfo<::dota::Enum::SaveKind> {
@@ -607,12 +608,6 @@ template <> struct ::fn::EnumInfo<::dota::EngineGlobalId> {
     static constexpr size_t kCount = 20;
     static constexpr std::array<uint32_t, 20> kRaw = {4215310975, 2386349036, 1215195800, 3504918113, 184965884, 3332004809, 1741823293, 1040415802, 1690190672, 323192978, 1474765872, 2291470961, 932594773, 2043014715, 1395574710, 2147089846, 2197100370, 3029819823, 1750965613, 3579789539};
     static constexpr std::array<std::string_view, 20> kNames = {"client_dll_dwEntityList", "client_dll_dwGameEntitySystem", "client_dll_dwGameEntitySystem_highestEntityIndex", "client_dll_dwGlobalVars", "client_dll_dwLocalPlayerPawn", "client_dll_dwPrediction", "client_dll_dwViewRender", "engine2_dll_dwBuildNumber", "engine2_dll_dwNetworkGameClient", "engine2_dll_dwNetworkGameClient_clientTickCount", "engine2_dll_dwNetworkGameClient_deltaTick", "engine2_dll_dwNetworkGameClient_isBackgroundMap", "engine2_dll_dwNetworkGameClient_localPlayer", "engine2_dll_dwNetworkGameClient_maxClients", "engine2_dll_dwNetworkGameClient_serverTickCount", "engine2_dll_dwNetworkGameClient_signOnState", "engine2_dll_dwWindowHeight", "engine2_dll_dwWindowWidth", "inputsystem_dll_dwInputSystem", "soundsystem_dll_dwSoundSystem_engineViewData"};
-};
-template <> struct ::fn::EnumInfo<::dota::InButtonId> {
-    static constexpr std::string_view kName = "InButtonId";
-    static constexpr size_t kCount = 0;
-    static constexpr std::array<uint32_t, 0> kRaw = {};
-    static constexpr std::array<std::string_view, 0> kNames = {};
 };
 template <> struct ::fn::EnumInfo<::dota::FacetId> {
     static constexpr std::string_view kName = "FacetId";
@@ -5841,3 +5836,3898 @@ consteval ::dota::UnitClassId operator""_unit() noexcept {
 } // namespace literals
 
 } // namespace dota
+
+namespace dota::detail {
+
+template <typename Sink, typename E>
+void FormatEnumValue(Sink &sb, E v) {
+    using U = std::underlying_type_t<E>;
+    for (size_t i = 0; i < ::fn::EnumInfo<E>::kCount; ++i) {
+        if (::fn::EnumInfo<E>::kRaw[i] == static_cast<U>(v)) {
+            sb.Append(::fn::EnumInfo<E>::kNames[i]);
+            return;
+        }
+    }
+    sb.Append(::fn::EnumInfo<E>::kName);
+    sb.Append("(");
+    if constexpr (std::is_signed_v<U>)
+        sb.AppendInt(static_cast<std::int64_t>(v));
+    else
+        sb.AppendUInt(static_cast<std::uint64_t>(v));
+    sb.Append(")");
+}
+
+} // namespace dota::detail
+
+namespace dota {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, EconomyValid v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TeamStatField v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ThemeSlot v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SpecialKey v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ItemId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilityId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HeroId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BuffId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitClassId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, InterfaceId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EngineGlobalId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FacetId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TalentSlot v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NeutralTier v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota
+
+namespace dota::Enum {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, TeamNum v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TeamType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChatChannel v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModifierState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilityBehavior v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleAttachment v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FontCreate v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ButtonCode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, KeyCode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MouseButton v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, OrderPriority v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CampTier v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilitySlot v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, InventorySlot v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FontWeight v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FontFamily v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GameState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ShopType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CourierState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RuneType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Attribute v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HumanizerMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityKind v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AttackCapability v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitRole v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, InButton v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Flow v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, InterceptFlow v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PropType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IconKind v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TargetTeam v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TargetType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TargetFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ImmunityType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DispellableType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitTypeFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PingType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DormancyType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, KeyEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DrawFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DrunkenBrawlerState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UIState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GameMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PlayerOrderIssuer v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LaneId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AttachmentId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PermissionTier v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PanelId v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SaveKind v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ResourceChannel v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModifierFunction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GameActivity v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilityLearnResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilitySpeakTrigger v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilityTypes v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AttackFail v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageCategory v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageFlag v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageTypes v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, InventoryFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Limits v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LuaModifierType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MinimapEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModifierAttribute v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModifierPriority v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModifierRemove v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModifyXpReason v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MotionControllerPriority v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MusicStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, OverheadAlert v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ProjectileAttachment v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, QuestTextReplaceValues v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ScriptInventorySlot v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ShareAbility v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SubquestTextReplaceValues v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitAttackCapability v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitFilterResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitMoveCapability v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitTargetTeam v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ForcedType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RoshanLocation v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SkillShotType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::Enum
+
+namespace dota::schema_enum::animationsystem {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, AimMatrixBlendMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimNodeNetworkMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimParamButton_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimParamNetworkSetting v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimParamType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimParamVectorType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimScriptType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimValueSource v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimVectorSource v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimationProcessingType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimationSnapshotType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BinaryNodeChildOption v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BinaryNodeTiming v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Blend2DMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BlendKeyType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BoneMaskBlendSpace v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BoneTransformSpace_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CAnimationGraphVisualizerPrimitiveType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmClothEvent_Type_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmCurrentSyncEventNode_InfoType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmEventRelevance_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmEventTargetEntity_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmFloatAngleMathNode_Operation_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmFloatComparisonNode_Comparison_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmFloatMathNode_Operator_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmIDComparisonNode_Comparison_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmOrientationWarpNode_AlignmentMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmParticleEvent_Type_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmRootMotionData_SamplingMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmRootMotionOverrideNode_OverrideFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmSoundEventBase_Position_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmStateNode_TimedEvent_t_Comparison_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmSyncEventIndexConditionNode_TriggerMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmTargetInfoNode_Info_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmTargetWarpNode_TargetUpdateRule_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmTimeConditionNode_ComparisonType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmTimeConditionNode_Operator_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmTransitionNode_TransitionOptions_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CNmVectorInfoNode_Info_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoiceBlendMethod v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoiceChangeMethod v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoiceMethod v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DampingSpeedFunction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDemoBoneSelectionMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EIKEndEffectorRotationFixUpMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FacingMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FieldNetworkOption v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FlexOpCode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FootFallTagFoot_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FootLockSubVisualization v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FootPinningTimingSource v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FootstepJumpPhase_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FootstepLandedFootSoundType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GPUParticleCollisionMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HandshakeTagState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HandshakeTagType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IKChannelMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IKSolverType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IKTargetCoordinateSystem v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IKTargetSource v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IkEndEffectorType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IkTargetType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, JiggleBoneSimSpace v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, JumpCorrectionMethod v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LinearRootMotionBlendMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MatterialAttributeTagType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MeshDrawPrimitiveFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModelBoneFlexComponent_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModelConfigAttachmentType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModelMeshBufferUsage_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModelSkeletonData_t_BoneFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MoodType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MorphBundleType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MorphFlexControllerRemapType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MovementCapability_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NPCPhysicsHullType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmCachedValueMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmEasingFunction_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmEasingOperation_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmEventConditionRules_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmFollowBoneMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmFootPhaseCondition_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmFootPhase_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmFrameSnapEventMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmGraphDebugMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmGraphEventTypeCondition_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmGraphValueType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmIKBlendMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmPoseBlendMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmRootMotionBlendMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmTargetWarpAlgorithm_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmTargetWarpRule_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmTransitionRuleCondition_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NmTransitionRule_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, OrientationWarpMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, OrientationWarpRootMotionSource_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, OrientationWarpTargetOffsetMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PFNoiseModifier_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PFNoiseTurbulence_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PFNoiseType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleAttachment_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleColorBlendMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleColorBlendType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleDirectionNoiseType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFloatBiasType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFloatInputMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFloatMapType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFloatRandomMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFloatRoundType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFloatType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleModelType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleSetMethod_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleTransformType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleVecType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PermModelInfo_t_FlagEnum v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PoseType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseBestOutflowRules_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorCancelPriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorWakePriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseInstructionCode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseMethodCallMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RagdollPoseControl v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderMeshSlotType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ResetCycleOption v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ScriptedHeldWeaponBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ScriptedMoveTo_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SelectorTagBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SeqCmd_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SeqPoseSetting_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SharedMovementGait_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SolveIKChainAnimNodeDebugSetting v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, StanceOverrideMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, StateActionBehavior v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, StepPhase v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TagActionStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TargetSelectorAngleMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TargetWarpAngleMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TargetWarpCorrectionMethod v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TargetWarpTimingMethod v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VPhysXAggregateData_t_VPhysXFlagEnum_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VPhysXBodyPart_t_VPhysXFlagEnum_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VPhysXConstraintParams_t_EnumFlags0_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VPhysXJoint_t_Flags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VelocityMetricMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VertexAlbedoFormat_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::animationsystem
+
+namespace dota::schema_enum::client {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, C_BaseCombatCharacter_WaterWakeMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAKeybindCommand_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAKeybindTemplate_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_WatchReplayType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DarkCarnivalRewardVisual_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DotaCustomUIType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EArtyGameObjectType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EArtyGraphicsType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EArtyHitboxType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EArtyLayer v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EArtyOrderFlag v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EArtyTeam v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBingoAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECandyShopAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECandyShopRewardOptionType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECandyShopRewardType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECoachTeammateRating v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTACrateDropHazardType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTACrateDropObjectType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTACrateDropPowerupType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTADraftTriviaAnswerResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAFightingGameAILevel v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAGroupMergeResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTATriviaAnswerResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFightingGameActionID v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFightingGameButtonBit v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFightingGameInvulnerabilityFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFishingGameFishCategory v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFlappySkywrathInputAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCEventClientMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGuildAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGuildChatType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGuildEventAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHeroSelectionText v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EItemEditorReservationResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELockpickingStageMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMatch3LevelFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ENewSettingsBadge v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldCharacterVisibility v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldEncounterRewardStyle v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldFortuneModifier v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldFortuneRequirement v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldFortuneReward v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldIntroProgressState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldNodeAlertState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldNodeFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldProgressionType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldTokenType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPartyBeaconType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPlayerCoachMatchFlag v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPrivateCoachingSessionMemberFlag v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPrivateCoachingSessionState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPurchaseHeroRelicResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ERoadToTIQuestType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShmupBulletPattern v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShmupEventType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShmupPathEventType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShowcaseAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShowcaseHeroPlusFlag v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShowcaseItemFlag v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShowcaseItemFlag_Hero v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShowcaseItemState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShowcaseType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EStartFindingMatchResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESupportEventRequestResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsAreaAttackOrigin v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsAttackTargeting v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsBossAbility v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsBossState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsEnemyMovementBehavior v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsEnemyMovementCapability v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsEnemySeparationLayer v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsEnemySpawnBehavior v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsEnemySpawnPositionsLayer v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESurvivorsUpgradeRarity v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETalentContentAssetStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETalentContentAssetType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETalentContentStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETeamFanContentAssetStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETeamFanContentAssetType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETeamFanContentStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETeamInviteResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETournamentEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETournamentGameState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETournamentNodeState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETournamentState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETournamentTeamState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETournamentTemplate v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EUnderDraftResponse v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EWeekendTourneyRichPresenceEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NeutralCampStackPullAlarmType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, OrderQueueBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, P2P_Messages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PlayerOrderIssuer_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PlayerUltimateStateOrTime_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PortraitDisplayMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PortraitScale_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PortraitUnitDirection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, StartupBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SteamUGCMatchingUGCType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SteamUGCQuery v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SteamUniverse v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SurvivorsAttackIndicatorShape_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SurvivorsAttributeType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VisualNovelDialogueLineType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::client
+
+namespace dota::schema_enum::engine2 {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityDormancyType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityIOTargetType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::engine2
+
+namespace dota::schema_enum::materialsystem2 {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, BloomBlendMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HorizJustification_e v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LayoutPositionType_e v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VertJustification_e v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ViewFadeMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::materialsystem2
+
+namespace dota::schema_enum::panorama {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELayoutNodeType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EStyleNodeType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::panorama
+
+namespace dota::schema_enum::particles {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, BBoxVolumeType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BlurFilterType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ClosestPointTestType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Detail2Combo_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DetailCombo_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EventTypeSelection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HitboxLerpType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, InheritableBoolType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MaterialProxyType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MissingParentInheritBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModelHitboxType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PFuncVisualizationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleAlphaReferenceType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleAttrBoxFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleCollisionGroup_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleCollisionMask_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleCollisionMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleControlPointAxis_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleDepthFeatheringMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleDetailLevel_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleEndcapMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleEntityPos_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFalloffFunction_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFanType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleFogType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleHitboxBiasType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleHitboxDataSelection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleImpulseType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleLightBehaviorChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleLightFogLightingMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleLightTypeChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleLightUnitChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleLightingQuality_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleLightnintBranchBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleLiquidContents_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleMassMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleMultiSegmentCountSelection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleMultiSegmentInputSelection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleMultiSegmentSpecialCharacter_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleOmni2LighOrientationChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleOmni2LightTypeChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleOrientationChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleOrientationSetMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleOrientationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleOutputBlendMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleParentSetMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticlePinDistance_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticlePostProcessPriorityGroup_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleRotationLockType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleSelection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleSequenceCropOverride_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleSortingChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleTextureLayerBlendType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleToolsState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleTopology_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleTraceMissBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleTraceSet_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleVRHandChoiceList_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleVolumetricSmokeCreationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ParticleVolumetricSmokeType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PetGroundType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseBestOutflowRules_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorCancelPriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorWakePriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseInstructionCode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseMethodCallMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderModelSubModelFieldType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ScalarExpressionType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SetStatisticExpressionType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SnapshotIndexType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SpriteCardPerParticleScale_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SpriteCardShaderType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SpriteCardTextureChannel_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SpriteCardTextureType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, StandardLightingAttenuationStyle_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TextureRepetitionMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VectorExpressionType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VectorFloatExpressionType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::particles
+
+namespace dota::schema_enum::pulse_system {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPulseGraphExecutionHistoryFlag v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseApiFeature_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseBestOutflowRules_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorCancelPriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorWakePriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseDomainValueType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseDurationStringFormat_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseInstructionCode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseMethodCallMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseValueType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseVariableKeysSource_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::pulse_system
+
+namespace dota::schema_enum::rendersystemdx11 {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, InputLayoutVariation_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderBufferFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderMultisampleType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderPrimitiveType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderSlotType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RsComparison_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RsCullMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RsFillMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UpscalerType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::rendersystemdx11
+
+namespace dota::schema_enum::resourcesystem {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, FuseVariableAccess_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FuseVariableType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NoiseStreamModifier_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NoiseStreamTurbulence_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NoiseStreamType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::resourcesystem
+
+namespace dota::schema_enum::scenesystem {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, AggregateInstanceStream_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DecalRtEncoding_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DisableShadows_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESceneObjectMeshletVisualization v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESceneObjectVisualization v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESceneViewDebugOverlaysListenerDataType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESilhouetteType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ObjectTypeFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RTProxyInstanceFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SceneStatsSections_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::scenesystem
+
+namespace dota::schema_enum::schemasystem {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, ThreeState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, fieldtype_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::schemasystem
+
+namespace dota::schema_enum::server {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, ABILITY_TYPES v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilityBarType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AbilityLearnResult_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AmmoFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AmmoPosition_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AmphibianRhapsodySong_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimGraphDebugDrawType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimLoopMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AnimationAlgorithm_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, AttributeDerivedStats v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Attributes v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BaseActivity_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BeamType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BeginDeathLifeStateTransition_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Bidirectional_Messages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BloodType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BodySectionMutex_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BreakableContentsType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, BrushSolidities_e v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CDebugOverlayCombinedTypes_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CDebugOverlayFilterTextType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CDebugOverlayFilterType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncMover_FindFollowMoverStrategy_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncMover_FollowConstraint_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncMover_FollowEntityDirection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncMover_Move_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncMover_OrientationUpdate_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncMover_PathRebuildStrategy_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncMover_TransitionToPathNodeAction_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncRotator_Rotate_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CFuncRotator_RotationAxis_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CHeadLookParams_HeadLookPriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CInfoChoreoLocatorShapeType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CLC_Messages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CLICK_BEHAVIORS v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CLogicBranchList_LogicBranchListenerLastState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CPathMoverEntitySpawner_TemplateChoiceStrategy_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CPhysicsProp_CrateType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CRR_Response_ResponseEnum_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CanPlaySequence_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CavernCrawlChallengeType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CavernCrawlItemType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChatIgnoreType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoAnimationLayerType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoChannelType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoExternalAnimgraphControlState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoLocatorArrivalOptionFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoLookAtConditions_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoLookAtMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoLookAtSpeed_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoScriptedMoveTo_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ChoreoStrafeMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Class_T v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CourierState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CraftworksQuestType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, CreatureAbilityType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DAMAGE_TYPES v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DIALOG_TYPE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAAbilitySpeakTrigger_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTABehaviorLevel_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTABotDifficulty v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAChatChannelType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTACommLevel_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTACommType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAConnectionState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTACustomCameraEventFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTACustomHeroPickRulesPhase_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTADamageFlag_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAHUDVisibility_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAInventoryFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAJoinLobbyResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTALeaverStatus_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTALimits_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTALobbyReadyState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTALobbyVisibility v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTALowPriorityBanType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAMatchVote v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAMinimapEvent_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAModifierAttribute_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAMusicStatus_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAPortraitEnvironmentType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAPostGameColumn_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAPostGameLayout_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAProjectileAttachment_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAScriptInventorySlot_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTASelectionPriorityChoice v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTASelectionPriorityRules v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTASlotType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTASpeechType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTATeam_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAUnitAttackCapability_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTAUnitMoveCapability_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_ABILITY_BEHAVIOR v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_ABILITY_PING_TYPE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_ABILITY_TARGET_TYPE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_BOT_MODE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_CHAT_INFORMATIONAL v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_CHAT_MESSAGE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_CM_PICK v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_COMBATLOG_TYPES v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_GC_TEAM v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_GameMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_GameState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_HOLDOUT_TOWER_TYPE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_HeroPickState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_INVALID_ORDERS v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_ITEM_STATE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_LANE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_MODIFIER_ENTRY_TYPE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_MOTION_CONTROLLER_PRIORITY v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_NO_BATTLE_POINTS_REASONS v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_OVERHEAD_ALERT v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_POSITION_CATEGORY v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_PURGE_FLAGS v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_PlayerDraftState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_REPLAY_STATE_EVENT v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_ROSHAN_PHASE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_RUNES v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_SHOP_CATEGORY v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_SHOP_TYPE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_ThreatLevel v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_TournamentEvents v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_UNIT_TARGET_FLAGS v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_UNIT_TARGET_TEAM v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DOTA_UNIT_TARGET_TYPE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageCategory_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageOptions_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DamageTypes_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DebugOverlayBits_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DecalFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DestructiblePartDestructionDeathBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DirectionAlongSimplePath_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Disposition_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DoorState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DotaDefaultUIElement_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DotaGestureSlot_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, DotaPseudoRandomType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBadgeType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBaseClientMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBaseEntityMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBaseGameEvents v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBasePredictionEvents v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBaseUserMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EBroadcastTimelineEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECandyShopUpgrade v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EChatSpecialPrivileges v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EClientUIEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECourierState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECraftworksAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECreateAttackFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECrowdLevel v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECustomGameInstallStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ECustomGameWhitelistState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAFacetColor v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAFacetIcon v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAGCMsg v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAGCSessionNeed v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAMMRBoostType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAMatchPlayerTimeCustomStat v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAPlayerMMRType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTASpecialBonusOperation v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAStatPopupTypes v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTATriviaQuestionCategory v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTAVersusScenePlayerBehavior v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTA_ModifyGold_Reason v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDOTA_ModifyXP_Reason v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDPCFavoriteType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDPCPushNotification v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDemoCommands v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDestructiblePartDamagePassThroughType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDestructiblePartRadiusDamageApplyType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDestructibleParts_DestroyParameterFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDotaBroadcastMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDotaClientMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDotaEntityMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EDotaUserMessages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EEconItemQuality v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EEventActionPrerequisiteScoreType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EEventActionScoreMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EEventPointAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFantasyMutationOperation v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFantasyMutationTarget v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFantasyOperationTarget v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFantasyShapeBehavior v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFantasyStatMatchMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EFantasyStatType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCBaseClientMsg v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCBaseMsg v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCEconBaseMsg v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCItemMsg v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCMsgInitiateTradeResponse v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCMsgResponse v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCMsgUseItemResponse v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EGCPlatform v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHapticPulseType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHeroCodexEntryStatType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHeroRelicRarity v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHeroStatType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHighPriorityMMState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHighlightNumberFormat v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EHighlightScoreComparison v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EInButtonState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EItemBattlerAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EItemBattlerGameState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EItemSuggestPreference v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELaneSelection v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELaneSelectionFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELaneType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELanguage v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueBroadcastProvider v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueDivision v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueNodeGroupType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueNodeType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeaguePhase v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueRegion v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueTier v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELeagueTierCategory v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ELobbyMemberCoachRequestState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMatchBehaviorScoreVariance v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMatchGroupServerStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMatchOutcome v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMatchTrackedStatImpl v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMonsterHunterAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMonsterHunterCodexAuthor v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMonsterHunterCodexEntryReward v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMonsterHunterMaterialRarity v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMonsterHunterMaterialTradeConversion v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMonsterHunterMaterialsSource_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMonsterHunterSmallRewardCategory v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ENetworkDisconnectionReason v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ENewBloomGiftingResponse v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ENotificationType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverrideBlockLOS_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverwatchConviction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverwatchReportReason v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldMinigameAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldNodeState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EOverworldPathState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPartyMatchmakingFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPerformAttackFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPingMinimapAnimType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPingMinimapDrawCondition v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPingSource v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPlayerChallengeHistoryType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPlayerInventorySnapshotFlags v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPlayerTrackedStatImpl v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPlayerVoiceListenState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EPoorNetworkConditionsType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EProceduralRagdollWeightIndexPropagationMethod v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EProfileCardSlotType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EProjectionEvent v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EProtoDebugVisiblity v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EQueryCvarValueStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ERankType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EReadyCheckRequestResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EReadyCheckStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ERoshanSpawnPhase v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESOMsg v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EShareAbility v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESocialFeedEventType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESource2PlayStatsFieldType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESourceEngine v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESpecialPingValue v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ESplitScreenMessageType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EStickerQualityTableType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EStickerbookAuditAction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EStickerbookPageType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETEProtobufIds v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETeamTrackedStatImpl v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETimerAlertType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETormentorLocation v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETormentorSpawnPhase v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETourneyQueueDeadlineState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETrackedStatAggregate v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ETrophyScoreMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EconEntityParticleDisableMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntFinderMethod_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityAttachmentType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityDissolveType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityDistanceMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityEffects_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntityPlatformTypes_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EntitySubclassScope_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Explosions v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ExternalAnimGraphInactiveBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Fantasy_Gem_Type v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Fantasy_Roles v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Fantasy_Scoring v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Fantasy_Selection_Mode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Fantasy_Team_Slots v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Flags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ForcedCrouchState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FowBlockerShape_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FowCustomTeams_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FuncMoverMovementSummaryFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, FuncRotatorRotationSummaryFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GCConnectionStatus v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GCProtoBufMsgSrc v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GLOBALESTATE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GameActivity_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, GameAnimEventIndex_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HeroPickType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HierarchyType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HitGroup_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, HoverPoseFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Hull_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IChoreoServices_ChoreoState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, IChoreoServices_ScriptState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, INavObstacle_NavObstacleType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, INextBotBody_PostureType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, InputBitMask_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ItemFlagTypes_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ItemQuality_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LatchDirtyPermission_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LessonPanelLayoutFileTypes_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LifeState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LobbyDotaPauseSetting v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LobbyDotaTVDelay v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, LuaModifierType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MatchLanguages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MatchType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Materials v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ModifyDamageReturn_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MoveCollide_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MoveLinearAuthoredPos_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, MoveType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NET_Messages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NavAttributeDynamicType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NavAttributeEnum v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NavDirType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NavScopeFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, NavScope_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ObserverInterpState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ObserverMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ObstructionRelationshipClass_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, OriginalModelFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PARTICLE_MESSAGE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PartnerAccountType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PerformanceMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PetCoopStates_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PetLevelup_Rule_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PingConfirmationIconType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PlayerConnectedState v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PointOrientConstraint_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PointOrientGoalDirectionType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PointTemplateClientOnlyEntityBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PointTemplateOwnerSpawnGroupType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PointWorldTextJustifyHorizontal_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PointWorldTextJustifyVertical_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PointWorldTextReorientMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PortraitSoundMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PortraitSummonsDisplayMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PrefetchType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, QuickBuyPurchasable_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RadiusDmgOverride_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RelativeLocationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderFx_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RenderMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ReplayEventType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RequestPause_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, RumbleEffect_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SPELL_DISPELLABLE_TYPES v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SPELL_IMMUNITY_TYPES v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SVC_Messages v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SVC_Messages_LowFrequency v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SaveRestoreTableFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SceneOnPlayerDeath_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ScoutState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ScriptedConflictResponse_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ScriptedOnDeath_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SequenceFinishNotifyState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ShadowType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ShakeCommand_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ShopItemViewMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SignonState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SolidType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SpawnGroupFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, StanceType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SubclassVDataChangeType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SurroundingBoundsType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TOGGLE_STATE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TRAIN_CODE v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TakeDamageFlags_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TimelineCompression_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, Touch_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TowerState_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TrackOrientationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TrainOrientationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, TrainVelocityType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, UnitFilterResult v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ValueRemapperHapticsType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ValueRemapperInputType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ValueRemapperMomentumType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ValueRemapperOutputType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, ValueRemapperRatchetType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VoiceDataFormat_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, WaterLevel_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, WeaponAttackType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, WeaponSound_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, WeaponSwitchReason_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, WorldTextPanelHorizontalAlign_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, WorldTextPanelOrientation_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, WorldTextPanelVerticalAlign_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, attackfail v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, attributeprovidertypes_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, dotaunitorder_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, eEconItemOrigin v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, eRollType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, eSplinePushType v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, filter_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, modifierfunction v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, modifierpriority v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, modifierremove v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, modifierstate v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, navproperties_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, quest_hud_types_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, quest_text_replace_values_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, soundcommands_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, subquest_player_stat_types_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, subquest_text_replace_values_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, unacknowledged_item_inventory_positions_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, vote_create_failed_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::server
+
+namespace dota::schema_enum::shared {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, CDOTA_BaseNPC_AghsFort_Watch_Tower_ExitDirection_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseBestOutflowRules_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorCancelPriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseCursorWakePriority_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseInstructionCode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PulseMethodCallMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::shared
+
+namespace dota::schema_enum::soundsystem {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, CVSoundFormat_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMidiNote v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EVsndPlaybackMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EVsndTriggerMode v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, EWaveform v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PlayBackMode_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SndBeatEventType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SndBeatKeyType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SndBeatMidiStatusType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SndBeatSyncStartType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SndBeatSyncType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SndBeatTrackPlaybackType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SndSeqInstrumentType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SosActionLimitSortType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SosActionSetParamSortType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SosActionStopType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SosEditItemType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SosGroupFieldBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, SosGroupType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixAutoControlType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixChannelOperation_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixCompressorType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixFilterChannelSet_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixFilterSlope_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixFilterType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixGraphCommandID_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixLFOShape_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixMixDownRule_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixOffsetCategory_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixOffsetType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixPannerType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixSendOperator_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixSubgraphSwitchInterpolationType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, VMixUpMixRule_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, soundlevel_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::soundsystem
+
+namespace dota::schema_enum::vphysics2 {
+
+template <typename Sink>
+void FormatValue(Sink &sb, int, DynamicContinuousContactBehavior_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, JointAxis_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, JointMotion_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PhysGenericShapeType_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+template <typename Sink>
+void FormatValue(Sink &sb, int, PhysInterfaceId_t v) {
+    ::dota::detail::FormatEnumValue(sb, v);
+}
+
+} // namespace dota::schema_enum::vphysics2

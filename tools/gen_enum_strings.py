@@ -54,7 +54,8 @@ BANNER = (
 TOKEN_RE = re.compile(
     r"namespace\s+([\w:]+)\s*\{"
     r"|(enum\s+class\s+(\w+)\s*:\s*(\w+)\s*\{)"
-    r"|(\{)|(\})",
+    r"|(\{)|(\})"
+    r"|(namespace\s*\{)",
     re.S,
 )
 
@@ -63,6 +64,14 @@ def strip_comments(text: str) -> str:
     text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
     text = re.sub(r"//[^\n]*", "", text)
     return text
+
+
+def strip_strings(text: str) -> str:
+    # Brace counting below must not see braces inside string literals.
+    # Char literals stay intact for eval_expr; the committed sources hold
+    # no '{'/'}' char literals, and anonymous-namespace members are
+    # skipped explicitly (internal linkage is never a dump-checked enum).
+    return re.sub(r'"(?:[^"\\]|\\.)*"', '""', text)
 
 
 def char_lit(m: re.Match) -> str:
@@ -107,7 +116,7 @@ def eval_expr(expr: str, known: dict[str, int]) -> int:
 
 
 def parse_enums(path: Path):
-    text = strip_comments(path.read_text(encoding="utf-8"))
+    text = strip_strings(strip_comments(path.read_text(encoding="utf-8")))
     enums = []
     ns_stack: list[tuple[str, int]] = []
     depth = 0
@@ -124,10 +133,16 @@ def parse_enums(path: Path):
             depth -= 1
             while ns_stack and ns_stack[-1][1] > depth:
                 ns_stack.pop()
+        elif kind == 7:
+            # Anonymous namespace: internal linkage, never a dump enum.
+            depth += 1
+            ns_stack.append(("", depth))
         elif kind == 2:
             # The enum's own opening brace is consumed by the match.
             depth += 1
             name, utype = m.group(3), m.group(4)
+            if any(n == "" for n, _ in ns_stack):
+                continue
             fqn = "::" + "::".join([n for n, _ in ns_stack] + [name])
             end = text.find("};", m.end())
             if end < 0:
@@ -186,12 +201,17 @@ def render(all_enums) -> str:
     lines.append("#include <cstddef>")
     lines.append("#include <cstdint>")
     lines.append("#include <string_view>")
+    lines.append("#include <type_traits>")
     lines.append("")
     lines.append('#include "fn/enum_info.hpp"')
     lines.append('#include "fn/hash.hpp"')
     lines.append('#include "fn/option.hpp"')
     lines.append('#include "fn/result.hpp"')
     lines.append("")
+    # Empty dump enums (today: InButtonId) get no specialization: an
+    # EnumInfo with kCount=0 prints every value as Type(v) and teaches
+    # nothing, so the concept stays false and misuse fails loudly.
+    all_enums = [e for e in all_enums if e["members"]]
     # EnumInfo specializations: raw underlying values (decimal, exact width)
     # keep the file small; typed values come from static_cast in the ops.
     for e in all_enums:
@@ -274,6 +294,56 @@ def render(all_enums) -> str:
     lines.append("")
     lines.append("} // namespace dota")
     lines.append("")
+    # ADL FormatValue overloads (plan_v3 D-20: Format(enum) prints the
+    # name, unknown patch values print as Type(value)). Each overload lives
+    # in its enum's own namespace so two-phase lookup finds it at the Fmt
+    # call site; TUs without this header keep the fn/strbuf.hpp fallback
+    # (the underlying number). One shared printer keeps this section small.
+    lines.append("namespace dota::detail {")
+    lines.append("")
+    lines.append("template <typename Sink, typename E>")
+    lines.append("void FormatEnumValue(Sink &sb, E v) {")
+    lines.append("    using U = std::underlying_type_t<E>;")
+    lines.append("    for (size_t i = 0; i < ::fn::EnumInfo<E>::kCount; ++i) {")
+    lines.append("        if (::fn::EnumInfo<E>::kRaw[i] == static_cast<U>(v)) {")
+    lines.append("            sb.Append(::fn::EnumInfo<E>::kNames[i]);")
+    lines.append("            return;")
+    lines.append("        }")
+    lines.append("    }")
+    lines.append("    sb.Append(::fn::EnumInfo<E>::kName);")
+    lines.append('    sb.Append("(");')
+    lines.append("    if constexpr (std::is_signed_v<U>)")
+    lines.append("        sb.AppendInt(static_cast<std::int64_t>(v));")
+    lines.append("    else")
+    lines.append("        sb.AppendUInt(static_cast<std::uint64_t>(v));")
+    lines.append('    sb.Append(")");')
+    lines.append("}")
+    lines.append("")
+    lines.append("} // namespace dota::detail")
+    lines.append("")
+    by_ns: dict[str, list[dict]] = {}
+    for e in all_enums:
+        ns, _, name = e["fqn"].rpartition("::")
+        by_ns.setdefault(ns, []).append(e)
+    for ns in sorted(by_ns):
+        if ns in ("", "::"):
+            for e in by_ns[ns]:
+                lines.append("template <typename Sink>")
+                lines.append(f"void FormatValue(Sink &sb, int, {e['fqn'][2:]} v) {{")
+                lines.append("    ::dota::detail::FormatEnumValue(sb, v);")
+                lines.append("}")
+            lines.append("")
+        else:
+            lines.append(f"namespace {ns[2:]} {{")
+            lines.append("")
+            for e in by_ns[ns]:
+                lines.append("template <typename Sink>")
+                lines.append(f"void FormatValue(Sink &sb, int, {e['name']} v) {{")
+                lines.append("    ::dota::detail::FormatEnumValue(sb, v);")
+                lines.append("}")
+            lines.append("")
+            lines.append(f"}} // namespace {ns[2:]}")
+            lines.append("")
     return "\n".join(lines)
 
 

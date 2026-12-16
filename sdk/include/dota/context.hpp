@@ -39,6 +39,30 @@ template <typename HeroT> inline fn::Option<HeroT> Me() noexcept {
     return ::dota::World::Me<HeroT>();
 }
 
+// What: game entry point (plan_v3 D-16): g.Me<heroes::Lion>() narrows the
+// local hero to its generated type; g.Me() returns it untyped (CHero,
+// empty when there is no local hero or you are on another hero).
+// Low-level: same verbs as World::Me; no extra cost, no dynamic init.
+// Cost: no allocation, no locks.
+// Thread: game thread, any tick phase that may read entities.
+struct GameCtx {
+    // What: local hero narrowed to a generated hero type (heroes::Lion, ...);
+    // empty when there is no local hero or you are on another hero.
+    // Low-level: World::Me<HeroT> (Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>()).
+    // Cost: one verb per call; no allocation, no locks.
+    // Thread: game thread, any tick phase that may read entities.
+    template <typename HeroT> fn::Option<HeroT> Me() const noexcept {
+        return World::Me<HeroT>();
+    }
+    // What: local hero as CHero; empty when there is no local hero.
+    // Low-level: World::Me() (Heroes::GetLocal).
+    // Cost: one verb per call; no allocation, no locks.
+    // Thread: game thread, any tick phase that may read entities.
+    CHero Me() const noexcept { return World::Me(); }
+};
+
+inline constexpr GameCtx g{};
+
 inline CHero TempestDouble() noexcept {
     return ::dota::Heroes::GetTempestDouble();
 }
