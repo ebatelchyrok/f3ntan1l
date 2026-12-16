@@ -1,7 +1,7 @@
 {
   "t0_lean": 84404,
   "t1": 247270,
-  "all": 928307,
+  "all": 929683,
   "files": {
     "algo": 30954,
     "bits": 5854,
@@ -11,6 +11,7 @@
     "defer": 1043,
     "deque": 20014,
     "enum_flags": 1881,
+    "enum_info": 1342,
     "enum_map": 5266,
     "error_traits": 988,
     "estimate": 13535,
@@ -50,7 +51,7 @@
     "reflect": 39049,
     "result": 260,
     "result_core": 24388,
-    "result_ops": 36272,
+    "result_ops": 36306,
     "ring_buffer": 8570,
     "scratch": 6490,
     "scratch_kv": 4453,
