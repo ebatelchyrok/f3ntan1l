@@ -93,7 +93,7 @@ public:
     // Cost: O(1), no locks.
     // Thread: owning thread only.
     Deque(Deque&& o) noexcept
-        : buf_(o.buf_), cap_(o.cap_), head_(o.head_), count_(o.count_) {
+        : buf_(o.buf_), cap_(o.cap_), head_(o.head_), count_(o.count_), mut_(o.mut_) {
         o.buf_ = nullptr;
         o.cap_ = 0;
         o.head_ = 0;

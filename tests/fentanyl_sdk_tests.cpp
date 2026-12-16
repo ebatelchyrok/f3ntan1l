@@ -49,6 +49,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -1481,6 +1482,60 @@ bool RunSuite180(const dota::detail::CoreApiTable *api) {
     CHECK(c.ExtendFrom(v).IsOk() && c.Len() == v.Len());
   }
 
+  // --- SAM-180 r1: InplaceVec self-insert aliasing, partial ExtendFrom bump ---
+  {
+    fn::InplaceVec<int, 8> v;
+    CHECK(v.Push(1).IsOk() && v.Push(2).IsOk() && v.Push(3).IsOk());
+    CHECK(v.Insert(0u, v[2]).IsOk());
+    CHECK(v.Len() == 4 && v[0] == 3 && v[1] == 1 && v[2] == 2 && v[3] == 3);
+    CHECK(v.Insert(2u, v[0]).IsOk());
+    CHECK(v.Len() == 5 && v[0] == 3 && v[1] == 1 && v[2] == 3 && v[3] == 2 && v[4] == 3);
+    fn::InplaceVec<std::string, 8> s;
+    s.Push(std::string("a"));
+    s.Push(std::string("b"));
+    s.Push(std::string("c"));
+    CHECK(s.Insert(0u, s[2]).IsOk());
+    CHECK(s.Len() == 4 && s[0] == "c" && s[1] == "a" && s[2] == "b" && s[3] == "c");
+    // Partial ExtendFrom bumps the generation so checked iterators invalidate.
+    fn::InplaceVec<int, 4> d;
+    CHECK(d.Push(1).IsOk() && d.Push(2).IsOk());
+    auto dit = d.begin();
+    const uint32_t dg0 = dit.Gen();
+    const int src[4] = {10, 20, 30, 40};
+    CHECK(d.ExtendFrom(src).IsErr());
+    CHECK(d.Len() == 4 && d[2] == 10 && d[3] == 20);
+    CHECK(d.Mutation() != dg0 && dit.Gen() != d.Mutation());
+    // First/Last/Contains mirror Vec.
+    CHECK(v.First().HasValue() && v.First().Value() == 3);
+    CHECK(v.Last().HasValue() && v.Last().Value() == 3);
+    CHECK(v.Contains(2) && !v.Contains(99));
+    fn::InplaceVec<int, 8> empty;
+    CHECK(!empty.First().HasValue() && !empty.Last().HasValue() && !empty.Contains(1));
+  }
+
+  // --- SAM-180 r1: FlatMap existing-key writes bump; Deque move keeps gen ---
+  {
+    fn::FlatMap<uint32_t, int> fm;
+    fm.InsertOrAssign(1u, 10);
+    const uint32_t g0 = fm.Mutation();
+    fm.InsertOrAssign(1u, 11);
+    CHECK(fm.Mutation() != g0);
+    CHECK(fm.At(1u).HasValue() && *fm.At(1u).Value() == 11);
+    const uint32_t g1 = fm.Mutation();
+    fm[1u] = 12;
+    CHECK(fm.Mutation() != g1);
+    CHECK(fm.At(1u).HasValue() && *fm.At(1u).Value() == 12);
+
+    fn::Deque<int> d;
+    d.PushBack(1);
+    d.PushBack(2);
+    const uint32_t dg = d.Mutation();
+    fn::Deque<int> m = std::move(d);
+    CHECK(m.Len() == 2 && m[0] == 1 && m[1] == 2);
+    CHECK(m.Mutation() == dg);
+    CHECK(d.Len() == 0);
+  }
+
   // --- Vec contract additions: Len/At/push_back/data/Mutation/checked iters ---
   {
     fn::Vec<int, 8> v;
@@ -1707,6 +1762,70 @@ bool RunSuite180(const dota::detail::CoreApiTable *api) {
     std::printf("[Suite 180] bench InplaceVec push: %.2f ns/op, raw: %.2f ns/op\n",
                 fn_ns, raw_ns);
     CHECK(fn_ns <= raw_ns * 10.0 + 1.0);
+    (void)sink;
+  }
+
+  // --- Benches vs std equivalents (same 10x bound as the InplaceVec bench) ---
+  {
+    constexpr int kIters = 50000;
+    volatile unsigned sink = 0u;
+    fn::Vec<int> v;
+    auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < kIters; ++i) {
+      v.Clear();
+      for (int j = 0; j < 64; ++j) {
+        v.Push(i + j);
+        sink += static_cast<unsigned>(v[static_cast<size_t>(j)]);
+      }
+    }
+    auto t1 = std::chrono::steady_clock::now();
+    std::vector<int> sv;
+    for (int i = 0; i < kIters; ++i) {
+      sv.clear();
+      for (int j = 0; j < 64; ++j) {
+        sv.push_back(i + j);
+        sink += static_cast<unsigned>(sv[static_cast<size_t>(j)]);
+      }
+    }
+    auto t2 = std::chrono::steady_clock::now();
+    const double fn_ns =
+        static_cast<double>((t1 - t0).count()) / (kIters * 64);
+    const double std_ns =
+        static_cast<double>((t2 - t1).count()) / (kIters * 64);
+    std::printf("[Suite 180] bench Vec push: %.2f ns/op, std::vector: %.2f ns/op\n",
+                fn_ns, std_ns);
+    CHECK(fn_ns <= std_ns * 10.0 + 1.0);
+    (void)sink;
+  }
+  {
+    constexpr int kIters = 50000;
+    volatile unsigned sink = 0u;
+    fn::Deque<int> d;
+    auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < kIters; ++i) {
+      d.Clear();
+      for (int j = 0; j < 64; ++j) {
+        d.PushBack(i + j);
+        sink += static_cast<unsigned>(d[static_cast<size_t>(j)]);
+      }
+    }
+    auto t1 = std::chrono::steady_clock::now();
+    std::deque<int> sd;
+    for (int i = 0; i < kIters; ++i) {
+      sd.clear();
+      for (int j = 0; j < 64; ++j) {
+        sd.push_back(i + j);
+        sink += static_cast<unsigned>(sd[static_cast<size_t>(j)]);
+      }
+    }
+    auto t2 = std::chrono::steady_clock::now();
+    const double fn_ns =
+        static_cast<double>((t1 - t0).count()) / (kIters * 64);
+    const double std_ns =
+        static_cast<double>((t2 - t1).count()) / (kIters * 64);
+    std::printf("[Suite 180] bench Deque push: %.2f ns/op, std::deque: %.2f ns/op\n",
+                fn_ns, std_ns);
+    CHECK(fn_ns <= std_ns * 10.0 + 1.0);
     (void)sink;
   }
 

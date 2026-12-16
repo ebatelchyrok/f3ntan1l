@@ -245,7 +245,10 @@ public:
     V& operator[](const K& key) {
         bool found = false;
         uint32_t target = ProbeForInsert(key, found);
-        if (found) return buckets_[target].val;
+        if (found) {
+            Bump();
+            return buckets_[target].val;
+        }
         return InitSlot(target, key);
     }
 
@@ -254,6 +257,7 @@ public:
         uint32_t target = ProbeForInsert(key, found);
         if (found) {
             buckets_[target].val = std::move(val);
+            Bump();
             return buckets_[target].val;
         }
         return InitSlot(target, key, std::move(val));

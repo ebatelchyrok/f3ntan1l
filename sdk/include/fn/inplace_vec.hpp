@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <new>
 #include <type_traits>
 #include <utility>
@@ -72,6 +73,18 @@ class InplaceVec {
     // Cost: O(1), no locks.
     // Thread: owning thread only.
     void Bump() noexcept { ++mut_; }
+
+    // What: live index of v when it points into our own storage, else UINT32_MAX.
+    // Low-level: address range compare, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    uint32_t OwnIndexOf(const T& v) const noexcept {
+        const uintptr_t base = reinterpret_cast<uintptr_t>(buf_);
+        const uintptr_t addr = reinterpret_cast<uintptr_t>(std::addressof(v));
+        const uintptr_t span = static_cast<uintptr_t>(size_) * sizeof(T);
+        if (addr < base || addr >= base + span) return UINT32_MAX;
+        return static_cast<uint32_t>((addr - base) / sizeof(T));
+    }
 
 public:
     // What: empty vector, no elements constructed.
@@ -200,6 +213,10 @@ public:
         requires std::is_copy_constructible_v<T> && std::is_move_constructible_v<T> {
         if (i > size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
         if (i == size_) return Push(v);
+        if (OwnIndexOf(v) != UINT32_MAX) {
+            T tmp(v);
+            return Insert(i, tmp);
+        }
         if (size_ >= N) return Result<void, CapacityError>::MakeErr(CapacityError::Full);
         ::new (Slot(size_)) T(std::move(*Slot(size_ - 1)));
         for (uint32_t j = size_ - 1; j > i; --j) {
@@ -313,6 +330,35 @@ public:
         return *Slot(size_ - 1);
     }
 
+    // What: copy of the first element, empty Option when empty.
+    // Low-level: one copy, no host verbs.
+    // Cost: O(1) plus the T copy, no locks.
+    // Thread: owning thread only.
+    Option<T> First() const {
+        if (size_ == 0) return {};
+        return *Slot(0);
+    }
+
+    // What: copy of the last element, empty Option when empty.
+    // Low-level: one copy, no host verbs.
+    // Cost: O(1) plus the T copy, no locks.
+    // Thread: owning thread only.
+    Option<T> Last() const noexcept(std::is_nothrow_copy_constructible_v<T>) {
+        if (size_ == 0) return {};
+        return *Slot(size_ - 1);
+    }
+
+    // What: true when an element compares equal to val.
+    // Low-level: linear compare, no host verbs.
+    // Cost: O(size) comparisons, no locks.
+    // Thread: owning thread only.
+    bool Contains(const T& val) const noexcept {
+        for (uint32_t i = 0; i < size_; ++i) {
+            if (*Slot(i) == val) return true;
+        }
+        return false;
+    }
+
     // What: remove index i by moving the last element over it, order not kept.
     // Low-level: one move-assign inline, no host verbs.
     // Cost: O(1), no locks.
@@ -341,8 +387,12 @@ public:
     Result<void, CapacityError> ExtendFrom(U&& src) noexcept(
         std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
+        const uint32_t start = size_;
         for (const T& v : src) {
-            if (size_ >= N) return Result<void, CapacityError>::MakeErr(CapacityError::Full);
+            if (size_ >= N) {
+                if (size_ != start) Bump();
+                return Result<void, CapacityError>::MakeErr(CapacityError::Full);
+            }
             ::new (Slot(size_)) T(v);
             ++size_;
         }

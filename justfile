@@ -517,6 +517,8 @@ verify:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just fn-budget-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/fn_tier_size.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-budget
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just reflect-tie-check
@@ -957,13 +959,16 @@ vscript-coverage-check:
 # 11039 + fn.hpp include line 27) = 870489 measured on the merged tree
 # (exact; T0 lean 74513 + 27 fn.hpp line = 74540, T1 234119 exact);
 # re-pinned to fact.
+# SAM-180 review r1 re-pin: InplaceVec aliasing guard + First/Last/Contains,
+# Deque move-ctor gen carry, FlatMap existing-key Bump
+# (T1 234119 + 78, all 870489 + 1926 measured on this tree).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 74540
-    $t1max = 234119
-    $allmax = 870489
+    $t1max = 234197
+    $allmax = 872415
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
