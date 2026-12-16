@@ -91,8 +91,12 @@ concept BitCastable = (sizeof(To) == sizeof(From)) &&
 // Low-level: std::to_underlying там, где есть, иначе static_cast.
 // Cost: ноль; чистое чтение.
 // Thread: any; constant-evaluated.
+//
+// Note: тип возврата — deduced `auto`, а не std::underlying_type_t<E> в
+// сигнатуре: иначе при E=non-enum подстановка падает в самой сигнатуре
+// (MSVC C2672) и static_assert с [SAM188-E06] никогда не инстанцируется.
 template <typename E>
-constexpr std::underlying_type_t<E> ToUnderlying(E e) noexcept {
+constexpr auto ToUnderlying(E e) noexcept {
   static_assert(std::is_enum_v<E>,
                 "[SAM188-E06] fn::compat::ToUnderlying принимает только enum "
                 "(например Level или AbilityId): арифметику приводите явно "
