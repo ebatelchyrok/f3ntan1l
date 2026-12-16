@@ -5,6 +5,7 @@
 // Map/MapErr/AndThen/OrElse/Tap/TapErr; the base header stays lean.
 
 #include "fn/error_traits.hpp"
+#include "fn/fault.hpp"
 #include "fn/result_core.hpp"
 
 namespace fn {
@@ -108,6 +109,58 @@ namespace detail {
         void await_resume() const noexcept {}
     };
 
+    // Named early-exit adapters (SAM-184): same shape as ResAwait*/OptToResAwait*
+    // plus a TraceErr(loc) after the error lands in the promise (a no-op
+    // unless E is fn::Fault, where loc extends the async trace).
+    template <typename U, typename E2, typename PromiseT>
+    struct ResTryAwaitConst : ResAwaitConst<U, E2, PromiseT> {
+        std::source_location loc{};
+        void await_suspend(std::coroutine_handle<>) const noexcept {
+            ResAwaitConst<U, E2, PromiseT>::await_suspend({});
+            this->promise.TraceErr(loc);
+        }
+    };
+    template <typename U, typename E2, typename PromiseT>
+    struct ResTryAwaitMut : ResAwaitMut<U, E2, PromiseT> {
+        std::source_location loc{};
+        void await_suspend(std::coroutine_handle<>) const noexcept {
+            ResAwaitMut<U, E2, PromiseT>::await_suspend({});
+            this->promise.TraceErr(loc);
+        }
+    };
+    template <typename U, typename E2, typename PromiseT>
+    struct ResTryAwaitMove : ResAwaitMove<U, E2, PromiseT> {
+        std::source_location loc{};
+        void await_suspend(std::coroutine_handle<>) const noexcept {
+            ResAwaitMove<U, E2, PromiseT>::await_suspend({});
+            this->promise.TraceErr(loc);
+        }
+    };
+    template <typename U, typename PromiseT>
+    struct OptTryAwaitConst : OptToResAwaitConst<U, PromiseT> {
+        std::source_location loc{};
+        void await_suspend(std::coroutine_handle<>) const noexcept {
+            OptToResAwaitConst<U, PromiseT>::await_suspend({});
+            this->promise.TraceErr(loc);
+        }
+    };
+    template <typename U, typename PromiseT>
+    struct OptTryAwaitMut : OptToResAwaitMut<U, PromiseT> {
+        std::source_location loc{};
+        void await_suspend(std::coroutine_handle<>) const noexcept {
+            OptToResAwaitMut<U, PromiseT>::await_suspend({});
+            this->promise.TraceErr(loc);
+        }
+    };
+    template <typename U, typename PromiseT>
+    struct OptTryAwaitMove : OptToResAwaitMove<U, PromiseT> {
+        std::source_location loc{};
+        void await_suspend(std::coroutine_handle<>) const noexcept {
+            OptToResAwaitMove<U, PromiseT>::await_suspend({});
+            this->promise.TraceErr(loc);
+        }
+    };
+
     // Frame-OOM error: ErrorTraits wins, legacy E{} / E("coroutine oom") otherwise.
     template <typename E>
     inline constexpr bool kResOomFallback =
@@ -181,6 +234,18 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
         else if (state_ == State::Err) PErr()->~E();
         ::new (pbuf_) E(detail::ResEmptyOptionError<E>());
         state_ = State::Err;
+    }
+
+    // What: append a Try() site to a Fault trace; no-op for other E.
+    // Low-level: none (fixed array push).
+    // Cost: O(1).
+    // Thread: any.
+    void TraceErr(std::source_location loc) noexcept {
+        if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
+            if (state_ == State::Err) PErr()->TracePush(loc.file_name(), static_cast<uint32_t>(loc.line()));
+        } else {
+            (void)loc;
+        }
     }
 
     static void* operator new(std::size_t sz) noexcept {
@@ -281,6 +346,36 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     requires std::is_constructible_v<E, G&&>
     detail::ErrValueAwaiter<G&&, promise_type> await_transform(ErrValue<G>&& e) noexcept {
         return {std::move(e.error), *this};
+    }
+    template <typename U, typename E2>
+    requires std::is_constructible_v<E, const E2&>
+    detail::ResTryAwaitConst<U, E2, promise_type> await_transform(detail::ResTryConst<U, E2> t) noexcept {
+        return {*t.r, *this, t.loc};
+    }
+    template <typename U, typename E2>
+    requires std::is_constructible_v<E, const E2&>
+    detail::ResTryAwaitMut<U, E2, promise_type> await_transform(detail::ResTryMut<U, E2> t) noexcept {
+        return {*t.r, *this, t.loc};
+    }
+    template <typename U, typename E2>
+    requires std::is_constructible_v<E, E2&&>
+    detail::ResTryAwaitMove<U, E2, promise_type> await_transform(detail::ResTryMove<U, E2> t) noexcept {
+        return {std::move(*t.r), *this, t.loc};
+    }
+    template <typename U>
+    requires (std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>)
+    detail::OptTryAwaitConst<U, promise_type> await_transform(detail::OptTryConst<U> t) noexcept {
+        return {*t.o, *this, t.loc};
+    }
+    template <typename U>
+    requires (std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>)
+    detail::OptTryAwaitMut<U, promise_type> await_transform(detail::OptTryMut<U> t) noexcept {
+        return {*t.o, *this, t.loc};
+    }
+    template <typename U>
+    requires (std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>)
+    detail::OptTryAwaitMove<U, promise_type> await_transform(detail::OptTryMove<U> t) noexcept {
+        return {std::move(*t.o), *this, t.loc};
     }
     // P0-11: no generic await_transform, foreign awaitables are a compile error here.
 };
@@ -467,6 +562,82 @@ Result<T, E>&& Result<T, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invoca
     return std::move(*this);
 }
 
+// What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
+// Low-level: none (direct call).
+// Cost: one predicate + one error build on rejection.
+// Thread: any.
+template <typename T, typename E>
+template <typename PredT, typename MakeErrT>
+Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
+    static_assert(requires(PredT& p, const T& v) {
+        requires std::is_same_v<std::remove_cvref_t<decltype(p(v))>, bool>;
+    }, "[SAM184-E02] Result::Filter predicate must be callable as bool(const T&)");
+    static_assert(std::is_constructible_v<E, std::invoke_result_t<MakeErrT, const T&>>,
+        "[SAM184-E02] Result::Filter make_err result must convert to E");
+    if (!ok_) return *this;
+    if (pred(*ValPtr())) return *this;
+    return Result::MakeErr(make_err(*ValPtr()));
+}
+// What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+// Low-level: none (direct call). The predicate observes (const T&): it must
+// not consume the value, or the returned Ok would be moved-from.
+// Cost: one predicate + one error build on rejection.
+// Thread: any.
+template <typename T, typename E>
+template <typename PredT, typename MakeErrT>
+Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
+    static_assert(requires(PredT& p, const T& v) {
+        requires std::is_same_v<std::remove_cvref_t<decltype(p(v))>, bool>;
+    }, "[SAM184-E02] Result::Filter predicate must be callable as bool(const T&)");
+    static_assert(std::is_constructible_v<E, std::invoke_result_t<MakeErrT, T&&>>,
+        "[SAM184-E02] Result::Filter make_err result must convert to E");
+    if (!ok_) return std::move(*this);
+    if (pred(static_cast<const T&>(*ValPtr()))) return std::move(*this);
+    return Result::MakeErr(make_err(std::move(*ValPtr())));
+}
+
+// What: named early-exit point; co_await it to return the error (SAM-184).
+// Low-level: promise await_transform; appends loc to a Fault trace.
+// Cost: zero (one pointer + source_location).
+// Thread: any.
+template <typename T, typename E>
+detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noexcept {
+    return {this, loc};
+}
+// What: named early-exit point; co_await it to return the error (SAM-184).
+// Low-level: promise await_transform; appends loc to a Fault trace.
+// Cost: zero (one pointer + source_location).
+// Thread: any.
+template <typename T, typename E>
+detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
+    return {this, loc};
+}
+// What: named early-exit point; co_await it to return the error (SAM-184).
+// Low-level: promise await_transform; appends loc to a Fault trace.
+// Cost: zero (one pointer + source_location).
+// Thread: any.
+template <typename T, typename E>
+detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept {
+    return {this, loc};
+}
+
+// What: checked condition as Result<void, Fault>; Err carries the Fault.
+// Low-level: none (pure value).
+// Cost: zero.
+// Thread: any.
+inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
+    return cond ? Result<void, Fault>::MakeOk() : Result<void, Fault>::MakeErr(fault);
+}
+// What: checked condition as Result<void, Fault>; message becomes an Assert Fault.
+// Low-level: none (pure value).
+// Cost: zero.
+// Thread: any.
+inline Result<void, Fault> Expect(bool cond, const char* why,
+    std::source_location loc = std::source_location::current()) noexcept {
+    return cond ? Result<void, Fault>::MakeOk()
+                : Result<void, Fault>::MakeErr(Fault::Make(FaultCode::Assert, why, loc));
+}
+
 template <typename E>
 struct Result<void, E>::CoroCarrier {
     std::coroutine_handle<promise_type> h{};
@@ -499,6 +670,18 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
         if (state_ == State::Err) PErr()->~E();
         ::new (pbuf_) E(detail::ResEmptyOptionError<E>());
         state_ = State::Err;
+    }
+
+    // What: append a Try() site to a Fault trace; no-op for other E.
+    // Low-level: none (fixed array push).
+    // Cost: O(1).
+    // Thread: any.
+    void TraceErr(std::source_location loc) noexcept {
+        if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
+            if (state_ == State::Err) PErr()->TracePush(loc.file_name(), static_cast<uint32_t>(loc.line()));
+        } else {
+            (void)loc;
+        }
     }
 
     static void* operator new(std::size_t sz) noexcept {
@@ -561,6 +744,41 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     requires std::is_constructible_v<E, G&&>
     detail::ErrValueAwaiter<G&&, promise_type> await_transform(ErrValue<G>&& e) noexcept {
         return {std::move(e.error), *this};
+    }
+    template <typename E2>
+    requires std::is_constructible_v<E, const E2&>
+    detail::ResTryAwaitConst<void, E2, promise_type> await_transform(detail::ResVoidTryConst<E2> t) noexcept {
+        return {*t.r, *this, t.loc};
+    }
+    template <typename U, typename E2>
+    requires std::is_constructible_v<E, const E2&>
+    detail::ResTryAwaitConst<U, E2, promise_type> await_transform(detail::ResTryConst<U, E2> t) noexcept {
+        return {*t.r, *this, t.loc};
+    }
+    template <typename U, typename E2>
+    requires std::is_constructible_v<E, const E2&>
+    detail::ResTryAwaitMut<U, E2, promise_type> await_transform(detail::ResTryMut<U, E2> t) noexcept {
+        return {*t.r, *this, t.loc};
+    }
+    template <typename U, typename E2>
+    requires std::is_constructible_v<E, E2&&>
+    detail::ResTryAwaitMove<U, E2, promise_type> await_transform(detail::ResTryMove<U, E2> t) noexcept {
+        return {std::move(*t.r), *this, t.loc};
+    }
+    template <typename U>
+    requires (std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>)
+    detail::OptTryAwaitConst<U, promise_type> await_transform(detail::OptTryConst<U> t) noexcept {
+        return {*t.o, *this, t.loc};
+    }
+    template <typename U>
+    requires (std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>)
+    detail::OptTryAwaitMut<U, promise_type> await_transform(detail::OptTryMut<U> t) noexcept {
+        return {*t.o, *this, t.loc};
+    }
+    template <typename U>
+    requires (std::is_default_constructible_v<E> || std::is_constructible_v<E, const char*>)
+    detail::OptTryAwaitMove<U, promise_type> await_transform(detail::OptTryMove<U> t) noexcept {
+        return {std::move(*t.o), *this, t.loc};
     }
     // P0-11: no generic await_transform, foreign awaitables are a compile error here.
 };
@@ -717,5 +935,14 @@ Result<void, E>&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_
         if (!ok_) fn(*ErrPtr());
         return std::move(*this);
     }
+
+// What: named early-exit point; co_await it to return the error (SAM-184).
+// Low-level: promise await_transform; appends loc to a Fault trace.
+// Cost: zero (one pointer + source_location).
+// Thread: any.
+template <typename E>
+detail::ResVoidTryConst<E> Result<void, E>::Try(std::source_location loc) const noexcept {
+    return {this, loc};
+}
 
 } // namespace fn

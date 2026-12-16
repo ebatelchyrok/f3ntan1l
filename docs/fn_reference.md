@@ -46,6 +46,7 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 | `fn/strbuf.hpp` | строки без CRT | `StrBuf<N>`, `Format`, `FormatFloat`, `Truncated()` |
 | `fn/str.hpp` | вью-операции над текстом | `Trim/Split/Join`, `ParseInt/Float`, `JsonWriter` |
 | `fn/algo.hpp` | алгоритмы над span | `Sort/StableSort`, `Clamp/Lerp/Min/Max`, `find/count/reverse/rotate` |
+| `fn/algo.hpp` (SAM-184) | жадные конвейеры поверх span | `Filter/Map/Take/Skip`, `MinBy/MaxBy/SumBy`, `PartialSort/Rotate/GroupBy`, `Fold` |
 | `fn/rand.hpp` | детерминированный ГСЧ | `Pcg32`, `Range/Shuffle/NextFloat`, `Fork` |
 | `fn/scratch.hpp` | арена тика (LIFO) | `ScratchAllocSpan`, `ScratchVec`, watermark хоста |
 | `fn/scratch_kv.hpp` | KV-парсинг без аллокаций | `KvNode`, `ParseKvOrJson`, `AsInt/AsFloat` |
@@ -61,6 +62,7 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 |---|---|---|
 | `fn/exec.hpp` | сендеры P2300-подмножества | `Just/Then/WhenAll/WhenAny`, `SyncWait`, `GameTick()/WorkerPool()`, `WithStop`, `split` |
 | `fn/parallel.hpp` | дата-параллелизм поверх Jobs ABI | `par::par_for/par_map/par_reduce/par_find/par_any`, `BestBy` |
+| `fn/parallel.hpp` (SAM-184) | канонические имена поверх тех же вербов | `par::Map/Reduce/Sort`, `Grain{n}`-подсказка, детерминизм по результату |
 | `fn/task.hpp` | structured concurrency | `spawn`, `JoinHandle`, `Scope`, `Join/JoinAll` (не на main) |
 | `fn/speculate.hpp` | детерминированный выбор первого | `speculate(policy, variants...)`, `SnapshotView` (move-only) |
 | `fn/math.hpp` | CRT-free математика (constexpr-полиномы) | `Sqrt/Sin/Cos/Atan2/Hypot`, `WrapPi`, `AngleLerp` |

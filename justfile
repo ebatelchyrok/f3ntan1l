@@ -1013,6 +1013,19 @@ vscript-coverage-check:
 # DepEntryTarget for typed plugin links + follow-up growth; T0 74540 / T1
 # 236466 carry dev exact, measured s0=74540 s1=236466 all=878457 on the
 # merged tree); re-pinned to fact.
+# SAM-184 (B3-19 Option/Result/Fault, pipelines, par): t1 236466 -> 247270 (+algo), all 874704 -> 928162 (+fault/option/result/parallel/test); re-pinned to fact.
+# SAM-184 CI fix 1: all 928162 -> 928307 to fact (committed tree measured 928320, +158 past the pin; algo.hpp MSVC fix -13).
+# Merge SAM-177 + dev SAM-180 (this merge): all 874704 (dev) + 1342
+# (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) = 876046
+# measured on the merged tree (exact; T0 lean 74540 exact, T1 236466 exact,
+# tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-184 + dev SAM-177/SAM-180 (this merge): union of both sides,
+# re-measured on the merged tree (exact; T0 lean 84404 = HEAD fact, dev
+# touches no lean file; T1 247270 = HEAD fact, dev touches no T1 file;
+# tier/dota edges unchanged): all 929683 = 928341 (HEAD tree fact; the HEAD
+# pin 928307 predates +34 B result_ops.hpp drift) + 1342 (dev enum_info.hpp).
+# The HEAD $t1max 247283 stood +13 past the measured 247270 fact; fixed here.
+# Re-pinned to fact.
 # Merge SAM-163 + dev SAM-180 (SAM-163 side of this merge): all 874704 (dev) + 12758
 # (SAM-163 side: +6016 CI fix 3 +6742 CI fix 5) = 887462 measured on the
 # merged tree (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
@@ -1032,14 +1045,31 @@ vscript-coverage-check:
 # + 3753 (SAM-178 manifest.hpp 11039 -> 14792 kMode* host modes +
 # DepEntryTarget for typed plugin links) = 892557 measured on the merged tree
 # (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
+# Merge SAM-184 + dev SAM-163/SAM-177 (this merge, union): all 929683 (HEAD:
+# SAM-184 fault/option/result/parallel/algo + dev enum_info.hpp) + 12758 (dev
+# SAM-163 priority donation: sync +4055, sync_send +5370, task +1116,
+# exec_core +845, exec_sched +1372) + 135 (result_ops.hpp 36306 -> 36441
+# measured fact on the merged tree; both pins predated the drift) = 942576
+# measured on the merged tree (exact; T0 lean 84404 exact, T1 247270 exact -
+# dev touches no lean/T1 file); re-pinned to fact.
+# SAM-184 CI fix 4: T0 84404 -> 85336 (crt manual file:line fallback + fault
+# Because msg adoption, review fix 1), all 942576 -> 944006 (+886 crt, +407
+# fault, +46 result_core, +131 result_ops, -40 algo), T1 247270 -> 247230
+# (-40 algo GroupBy/Filter simplification); closure pin likewise to fact.
+# Re-pinned to fact.
+# Merge SAM-178 + dev SAM-184/SAM-163/SAM-177 (this merge, union): all 944006
+# (dev) + 3753 (SAM-178 manifest.hpp 11039 -> 14792 kMode* host modes +
+# DepEntryTarget for typed plugin links + follow-up growth) = 947759 measured
+# on the merged tree (exact; T0 lean 85336 exact, T1 247230 exact);
+# re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 74540
-    $t1max = 236466
-    $allmax = 892557
-    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
+    $t0max = 85336
+    $t1max = 247230
+    $allmax = 947759
+    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')

@@ -22,6 +22,23 @@ namespace fn {
 template <typename T>
 class Option;
 
+namespace detail {
+template <typename T>
+struct OptTryConst;
+template <typename T>
+struct OptTryMut;
+template <typename T>
+struct OptTryMove;
+template <typename T, typename E>
+struct ResTryConst;
+template <typename T, typename E>
+struct ResTryMut;
+template <typename T, typename E>
+struct ResTryMove;
+template <typename E>
+struct ResVoidTryConst;
+} // namespace detail
+
 template <typename T, typename E = std::string_view>
 class Result;
 
@@ -228,6 +245,35 @@ public:
     const Option& Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
     template <typename FnT>
     Option&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
+
+    // What: observe the value without changing it (Tap alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    const Option& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
+    // What: observe the value without changing it (Tap alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
+
+    // What: named early-exit point; co_await it to leave on empty (SAM-184).
+    // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+    // Cost: zero (one pointer + source_location).
+    // Thread: any.
+    detail::OptTryConst<T> Try(std::source_location loc = std::source_location::current()) const& noexcept;
+    // What: named early-exit point; co_await it to leave on empty (SAM-184).
+    // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+    // Cost: zero (one pointer + source_location).
+    // Thread: any.
+    detail::OptTryMut<T> Try(std::source_location loc = std::source_location::current()) & noexcept;
+    // What: named early-exit point; co_await it to leave on empty (SAM-184).
+    // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+    // Cost: zero (one pointer + source_location).
+    // Thread: any.
+    detail::OptTryMove<T> Try(std::source_location loc = std::source_location::current()) && noexcept;
 };
 
 namespace detail {
@@ -252,5 +298,28 @@ namespace detail {
     constexpr T& ForwardOptionVal(Option<T>& o) noexcept { return *o; }
     template <typename T>
     constexpr T&& ForwardOptionVal(Option<T>&& o) noexcept { return std::move(*o); }
+
+    // Named early-exit adapters (SAM-184): `co_await opt.Try()` in an Option
+    // coroutine suspends out with nullopt on empty; in a Result coroutine the
+    // promise maps empty to ErrorTraits<E> and appends `loc` to a Fault
+    // trace. Bodies (operator co_await) live in fn/option_ops.hpp.
+    template <typename T>
+    struct OptTryConst {
+        const Option<T>* o{};
+        std::source_location loc{};
+        auto operator co_await() const noexcept;
+    };
+    template <typename T>
+    struct OptTryMut {
+        Option<T>* o{};
+        std::source_location loc{};
+        auto operator co_await() noexcept;
+    };
+    template <typename T>
+    struct OptTryMove {
+        Option<T>* o{};
+        std::source_location loc{};
+        auto operator co_await() noexcept;
+    };
 } // namespace detail
 } // namespace fn
