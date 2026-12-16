@@ -67,6 +67,11 @@ struct ManualMapModule {
   void *func_table = nullptr;
   bool tls_attached = false;
   bool dllmain_attached = false;
+  // SAM-178 fix: owner for services registered by this load's entry/OnLoad
+  // (manual-map dispatch has no CoffEnvironment, without this everything
+  // landed in owner 0 and survived UnloadAll, like the LoadLibrary path
+  // before its own service_owner). 0 = none attributed yet.
+  uint64_t service_owner = 0;
 };
 
 // Maps `path` and runs TLS callbacks + `DllMain(DLL_PROCESS_ATTACH)`.

@@ -429,21 +429,6 @@ uint64_t Fnv1a64(const void *data, size_t size,
   return h;
 }
 
-uint64_t ModuleIdForPath(const std::wstring &path) noexcept {
-  // Lowercase ASCII fold so C:/x.obj and c:/X.OBJ map to one module.
-  std::string narrow;
-  narrow.reserve(path.size());
-  for (wchar_t c : path) {
-    char ch = c < 128 ? static_cast<char>(c) : '?';
-    if (ch >= 'A' && ch <= 'Z')
-      ch = static_cast<char>(ch + ('a' - 'A'));
-    else if (ch == '/')
-      ch = '\\';
-    narrow.push_back(ch);
-  }
-  return Fnv1a64(narrow.data(), narrow.size());
-}
-
 std::wstring CanonicalPath(const std::wstring &path) {
   std::error_code ec;
   auto canon =
@@ -769,6 +754,25 @@ uint64_t QpcDeltaUs(const LARGE_INTEGER &t0, const LARGE_INTEGER &t1,
     return 0;
   return static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1000000ULL /
          static_cast<uint64_t>(freq.QuadPart);
+}
+
+// Definition of host::ModuleIdForPath (declared in host_core.hpp). Moved to
+// host scope out of the anonymous namespace above so the manual-map path
+// (manual_map.cpp) can share the same id domain; same precedent as
+// SetLastErrorStr/QpcDeltaUs.
+uint64_t ModuleIdForPath(const std::wstring &path) noexcept {
+  // Lowercase ASCII fold so C:/x.obj and c:/X.OBJ map to one module.
+  std::string narrow;
+  narrow.reserve(path.size());
+  for (wchar_t c : path) {
+    char ch = c < 128 ? static_cast<char>(c) : '?';
+    if (ch >= 'A' && ch <= 'Z')
+      ch = static_cast<char>(ch + ('a' - 'A'));
+    else if (ch == '/')
+      ch = '\\';
+    narrow.push_back(ch);
+  }
+  return Fnv1a64(narrow.data(), narrow.size());
 }
 
 // --- host:: dispatch + env registry ---

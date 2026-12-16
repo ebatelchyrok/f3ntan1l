@@ -62,6 +62,48 @@ void CallOnUnloadSEH(LocalOnUnloadFn fn, void *instance) noexcept {
   }
 }
 
+// SAM-178 fix: service attribution for manual-map loads (same policy as the
+// LoadLibrary path's DllServiceOwnerScope in coff_loader.cpp, duplicated
+// here like the SEH wrappers above). Manual-map dispatch sets no
+// CoffEnvironment, so without this override every Service_Register from
+// entry/OnLoad landed in owner 0 — immortal by design, surviving UnloadAll
+// and blocking (or shadowing with a dangling pointer) every later
+// legitimate registration of the same id. The override lives only for the
+// entry/OnLoad of this load; Commit hands the owner to the module record
+// (revoked in UnloadManualLocked), otherwise the destructor rolls the
+// failed load's registrations back.
+struct ManualServiceOwnerScope {
+  uint64_t owner = 0;
+  bool committed = false;
+  explicit ManualServiceOwnerScope(uint64_t o) : owner(o) {
+    host::SetDllServiceOwner(o);
+  }
+  void Commit() noexcept {
+    committed = true;
+    host::SetDllServiceOwner(0);
+  }
+  ~ManualServiceOwnerScope() {
+    host::SetDllServiceOwner(0);
+    if (!committed && owner != 0) {
+      try {
+        host::KernelObjects().RevokeOwner(owner);
+        host::Service_UnregisterByOwner(owner);
+      } catch (...) {
+        // Best-effort rollback: the load already failed.
+      }
+    }
+  }
+};
+
+// Per-load unique service owner: the path alone is not enough, the same
+// image can be mapped twice without an unload in between.
+uint64_t NextManualServiceOwner(const std::wstring &path) {
+  static std::atomic<uint64_t> seq{1};
+  return host::ModuleIdForPath(
+      L"manual-svc-owner:" + path + L"#" +
+      std::to_wstring(seq.fetch_add(1, std::memory_order_relaxed)));
+}
+
 using TlsCallbackFn = void(NTAPI *)(void *base, DWORD reason, void *reserved);
 
 bool CallTlsCallbackSEH(void *cb, void *base, DWORD reason) noexcept {
@@ -933,6 +975,10 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     return false;
   dota::PluginCallbacks cb{};
   ManualMapEnsureTls(mod);
+  // SAM-178 fix: attribute this load's service registrations to a real
+  // per-load owner (see ManualServiceOwnerScope); without Commit the
+  // destructor rolls back a failed load like the LoadLibrary path does.
+  ManualServiceOwnerScope manual_services(NextManualServiceOwner(path));
   if (!CallEntrySEH(mod.entry, host_impl::GetHostApiTable(), &cb)) {
     ManualMapUnload(mod);
     return false;
@@ -967,6 +1013,8 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
   }
   mod.callbacks = cb;
   mod.path = path;
+  mod.service_owner = manual_services.owner;
+  manual_services.Commit();
   manual_modules_.push_back(std::move(mod));
   return true;
 }
@@ -976,6 +1024,13 @@ void ModuleManager::UnloadManualLocked() {
     if (m.callbacks.OnUnload) {
       ManualMapEnsureTls(m);
       CallOnUnloadSEH(m.callbacks.OnUnload, m.callbacks.instance);
+    }
+    // SAM-178 fix: the load's services die with it (same as the LoadLibrary
+    // path in UnloadAll); otherwise an owner-0 entry outlives the image and
+    // blocks every later registration of the same id (Suite 159f).
+    if (m.service_owner != 0) {
+      KernelObjects().RevokeOwner(m.service_owner);
+      Service_UnregisterByOwner(m.service_owner);
     }
     ManualMapUnload(m);
   }

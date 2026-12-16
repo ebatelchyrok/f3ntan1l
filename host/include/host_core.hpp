@@ -224,6 +224,10 @@ void Service_UnregisterByOwner(uint64_t owner_module_id);
 // that DLL (a real nonzero owner); UnloadAll/ReloadPlugin revoke it.
 void SetDllServiceOwner(uint64_t owner) noexcept;
 uint64_t GetDllServiceOwner() noexcept;
+// Stable per-path module id (FNV-1a over the canonical path, ASCII-folded).
+// Defined in coff_loader.cpp; reused by the manual-map path so its service
+// owners live in the same id domain as every other module id.
+uint64_t ModuleIdForPath(const std::wstring &path) noexcept;
 void SetDllDetachState(bool in_detach, bool process_terminating) noexcept;
 uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
