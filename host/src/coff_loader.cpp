@@ -1236,9 +1236,7 @@ void TrackMenuWidget(CoffEnvironment *env, uint64_t widget_id) noexcept {
                              .c_str());
 }
 
-namespace host {
-void IoFlushAll() noexcept; // SAM-179:.impl — schema_bridge_kernel.cpp
-} // namespace host
+void IoFlushAll() noexcept; // SAM-179: impl — schema_bridge_kernel.cpp
 
 void TrackTimer(CoffEnvironment *env, uint64_t timer_id) noexcept {
   // SAM-179 (K-13): ядерный таймер принадлежит модулю; выгрузка закрывает
@@ -2314,7 +2312,7 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
   // Heap memory is gone via the sweep; drop its bookkeeping silently so the
   // close-all below reports only real handle leaks (K-06).
   KernelObjects().ReleaseByPayload(KernelObjectType::Heap, mod.env.module_id);
-  host::IoFlushAll(); // SAM-179 (K-12): сброс дописок перед free
+  IoFlushAll(); // SAM-179 (K-12): сброс дописок перед free
   ClearCoffOwnership(&mod.env);
   // SAM-119: нейтрализация зон до unmap — экспорт больше не читает память
   // модуля (обе метки: зоны несут owner_token или module_id как fallback).

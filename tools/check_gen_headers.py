@@ -106,7 +106,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merge SAM-175 (10583924) + dev SAM-173: 10583924 -> 10584212 (+288 B,
 # still 78 files), re-pinned to fact via this tool's output on the merged
 # tree.
-CLOSURE_BYTES_PIN = 10584212
+# SAM-179: 10584212 -> 10587030 (+2818 B, still 78 files): +8 Appendix
+# [Group:Runtime] verbs (Io_Load/Write/Append/Flush +
+# Timer_Arm/Cancel/CancelByOwner/AliveCount) grow bridge_def.hpp (+2227 B)
+# and abi_autogen.hpp (+591 B, 0x001E0005 bump); no new headers enter the
+# lion closure. Re-pinned to fact via this tool's output.
+CLOSURE_BYTES_PIN = 10587030
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

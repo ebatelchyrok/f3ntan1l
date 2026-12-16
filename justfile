@@ -948,13 +948,16 @@ vscript-coverage-check:
 # measured on the merged tree (exact; T0 lean 72742 -> 72769 = +27 fn.hpp
 # line, T1 193589 -> 196131 carried from dev = +2542 slot_map growth exact);
 # re-pinned to fact.
+# SAM-179: all 805584 -> 900285 (+94701: io.hpp 9942 + timers.hpp 10689 +
+# settings.hpp 71206 + clock.hpp EngineClock/EngineTime 2864; T0 lean 72769
+# and T1 196131 unchanged, tier/dota edges unchanged); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 72769
     $t1max = 196131
-    $allmax = 805584
+    $allmax = 900285
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate')
