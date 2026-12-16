@@ -728,7 +728,7 @@ template <typename Schema> struct Registry {
   size_t Save(char *out, size_t cap) noexcept {
     detail_settings::OutCursor w{out, cap ? out + cap : out};
     auto put = [&](std::string_view s) {
-      for (size_t i = 0; i < s.size() && w.p < w.end; ++w.p)
+      for (size_t i = 0; i < s.size() && w.p < w.end; ++i, ++w.p)
         *w.p = s[i];
     };
     auto put_ch = [&](char ch) {
