@@ -6255,15 +6255,15 @@ bool Unsafe_LedgerAt(size_t index, dota::UnsafeLedgerEntry *out);
 // host/src/schema_bridge_kernel.cpp). Io_* открыты всем (cap 0): свой каталог
 // всегда, вне своего — только с kCapFiles (проверка пути в вербе).
 namespace host_impl {
-int32_t Io_Load(const char *path, void *out, size_t cap, size_t *out_size); // SAM-179
-int32_t Io_Write(const char *path, const void *data, size_t size); // SAM-179
-int32_t Io_Append(const char *path, const void *data, size_t size); // SAM-179
-int32_t Io_Flush(); // SAM-179
+int32_t Io_Load(const char *path, void *out, size_t cap, size_t *out_size) noexcept; // SAM-179
+int32_t Io_Write(const char *path, const void *data, size_t size) noexcept; // SAM-179
+int32_t Io_Append(const char *path, const void *data, size_t size) noexcept; // SAM-179
+int32_t Io_Flush() noexcept; // SAM-179
 uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
-                   void (*fn)(void *ctx), void *ctx, uint64_t owner); // SAM-179
-bool Timer_Cancel(uint64_t timer_id); // SAM-179
-uint32_t Timer_CancelByOwner(uint64_t owner); // SAM-179
-uint32_t Timer_AliveCount(uint64_t owner); // SAM-179
+                   void (*fn)(void *ctx), void *ctx, uint64_t owner) noexcept; // SAM-179
+bool Timer_Cancel(uint64_t timer_id) noexcept; // SAM-179
+uint32_t Timer_CancelByOwner(uint64_t owner) noexcept; // SAM-179
+uint32_t Timer_AliveCount(uint64_t owner) noexcept; // SAM-179
 } // namespace host_impl
 
 namespace host {

@@ -313,6 +313,18 @@ void CancelTimerLocked(uint64_t id) noexcept {
   g_Timers.erase(it);
 }
 
+// SEH-изоляция вызова колбэка: в функции с __try MSVC (C2712) запрещает
+// любые C++-объекты с деструкторами, поэтому здесь только сырые указатели,
+// а guard/lock живут у вызывающего. Возвращает true, если колбэк упал.
+bool InvokeTimerCallbackSeh(void (*fn)(void *), void *uctx) noexcept {
+  __try {
+    fn(uctx);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return true;
+  }
+  return false;
+}
+
 // Thunk колеса: ctx — id таймера (колесо уже сняло узел и зовёт на тике).
 void KernelTimerFireThunk(void *ctx) noexcept {
   const uint64_t id = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ctx));
@@ -372,10 +384,13 @@ void KernelTimerFireThunk(void *ctx) noexcept {
     return;
   }
   // Вложенные вербы из колбэка атрибутируются модулю (песочница Io_*).
-  host::PluginDispatchGuard guard(env);
-  __try {
-    fn(uctx);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  // SEH — в InvokeTimerCallbackSeh (C2712 запрещает __try рядом с guard).
+  bool faulted = false;
+  {
+    host::PluginDispatchGuard guard(env);
+    faulted = InvokeTimerCallbackSeh(fn, uctx);
+  }
+  if (faulted) {
     char note[128]{};
     std::snprintf(note, sizeof(note),
                   "[Fentanyl] kernel timer %llu faulted, cancelled\n",
