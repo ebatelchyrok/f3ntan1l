@@ -57,12 +57,12 @@ inline constexpr std::size_t kGenericPos = 65;
 // Now из generic-ветки убирает неоднозначность перегрузки и проверки
 // доступа к приватному конструктору Now из SFINAE-контекста).
 template <std::size_t I, std::size_t Pos> struct ProbeAt {
-  template <class U,
-            std::enable_if_t<I != Pos &&
-                                 !::dota::IsNowTick<std::remove_cvref_t<U>>::value,
-                             int> = 0>
+  template <class U>
+    requires (I != Pos &&
+              !::dota::IsNowTick<std::remove_cvref_t<U>>::value)
   operator U &&() const noexcept;
-  template <class T, std::enable_if_t<I == Pos, int> = 0>
+  template <class T>
+    requires (I == Pos)
   operator ::dota::Now<T> &&() const noexcept;
 };
 
