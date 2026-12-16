@@ -70,22 +70,29 @@ def check_two_releases():
         _write(base, _doc(100.0, "baseline"))
         _write(ok_doc, _doc(100.0, "current"))
         _write(slow_doc, _doc(100.0 * (1.0 + SLOW_PCT / 100.0), "current"))
+        # perf_gate печатает отчёт в UTF-8 («было/стало», «Итог»); на раннере
+        # Windows консоль держит cp1252, и text=True без явной кодировки ронял
+        # фоновые reader-потоки с UnicodeDecodeError (0x81), после чего stdout
+        # становился None и падал TypeError. Декодируем как UTF-8 с заменой.
+        run_kw = {"capture_output": True, "text": True, "cwd": REPO,
+                  "encoding": "utf-8", "errors": "replace"}
         r_ok = subprocess.run(
             [sys.executable, PERF_GATE, "--baseline", base,
              "--current", ok_doc, "--enforce"],
-            capture_output=True, text=True, cwd=REPO)
+            **run_kw)
         r_slow = subprocess.run(
             [sys.executable, PERF_GATE, "--baseline", base,
              "--current", slow_doc, "--enforce"],
-            capture_output=True, text=True, cwd=REPO)
+            **run_kw)
     print("two releases: current rc=%d (want 0), slowed(+%.0f%%) rc=%d (want 1)"
           % (r_ok.returncode, SLOW_PCT, r_slow.returncode))
+    slow_out = (r_slow.stdout or "") + (r_slow.stderr or "")
     good = (r_ok.returncode == 0 and r_slow.returncode == 1
-            and "FAIL" in (r_slow.stdout + r_slow.stderr))
+            and "FAIL" in slow_out)
     print("two releases: %s" % ("PASS" if good else "FAIL"))
     if not good:
-        print("--- current out ---\n%s" % r_ok.stdout[-2000:])
-        print("--- slowed out ---\n%s" % r_slow.stdout[-2000:])
+        print("--- current out ---\n%s" % (r_ok.stdout or "")[-2000:])
+        print("--- slowed out ---\n%s" % (r_slow.stdout or "")[-2000:])
     return good
 
 
@@ -101,6 +108,7 @@ def _commit():
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
                              capture_output=True, text=True,
+                             encoding="utf-8", errors="replace",
                              cwd=REPO, timeout=10)
         return out.stdout.strip() or "unknown"
     except Exception:
