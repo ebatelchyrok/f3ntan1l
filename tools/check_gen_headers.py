@@ -51,20 +51,21 @@ SDK_INCLUDE = REPO / "sdk" / "include"
 THIRD_PARTY = REPO / "third_party"
 HERO_ENTRY = "dota/heroes/lion.hpp"
 
-# R3 pin (measured 2026-12-15): one-hero quoted-include closure in bytes,
-# keyed by resolved path (per-edge resolution). Re-pin from this tool's
-# output when red, with the task/PR that justified it.
-# Baseline 10563295 -> 10564134 (+839 B, file count unchanged at 76):
-# upstream drift already present on origin/dev (SAM-166 fn:: growth,
-# SAM-170 layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no
-# sdk/include or third_party files).
-# Dev side 10564134 -> 10571119 (+6985): SAM-158 task headers (R-01 pool
-# metrics: pool_stats/JobsPoolStats/PoolStats verb in jobs.hpp,
-# jobs_abi.hpp, bridge_def.hpp, abi_autogen.hpp). Total 10563295 ->
-# 10571119 (+7824). Merged SAM-169 tree re-measures exactly 10571119 at
-# 76 files (only same-size IR-hash lines, headers outside the lion
-# closure); merged SAM-171 tree likewise re-measures 10571119 at 76
-# files: neither adds bytes here.
+# R3 pin (merge SAM-163 + dev, measured 2026-12-15): one-hero
+# quoted-include closure in bytes, keyed by resolved path (per-edge
+# resolution). Re-pin from this tool's output when red, with the task/PR
+# that justified it.
+# 10563295 -> 10564134 (+839 B, file count unchanged at 76) is upstream
+# drift already present on origin/dev (SAM-166 fn:: growth, SAM-170
+# layout; re-pinned as 10564134 by SAM-168, SAM-168 touches no sdk/include
+# or third_party files).
+# 10564134 -> 10571119 (+6985): SAM-158 task headers (R-01 pool metrics:
+# pool_stats/JobsPoolStats/PoolStats verb in jobs.hpp, jobs_abi.hpp,
+# bridge_def.hpp, abi_autogen.hpp). Total 10563295 -> 10571119 (+7824).
+# Merged SAM-169 tree re-measures exactly 10571119 at 76 files (only
+# same-size IR-hash lines, headers outside the lion closure); merged
+# SAM-171 tree likewise re-measures 10571119 at 76 files: neither adds
+# bytes here (both histories kept).
 # SAM-175 side: +223 B (abi_autogen.hpp 0x001E.1 bump +124, bridge_def.hpp
 # Service_* verbs +99) then round-1 10564357 -> 10566123 (+1766 B):
 # review-mandated per-verb K-08 caps (DOTA_VERB annotations on ~170
@@ -77,15 +78,25 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # gate). Merged tree re-measures exactly 10573190 at 76 files (SAM-171
 # clock/estimate/units add nothing to this closure; re-measured
 # 2026-12-15 on the SAM-175/dev merge).
-# Dev-side SAM-174 (B2-8) growth on top of the 10571119 base, measured as
-# union 10578555 at 78 files (no header removed): bridge_def.hpp grows by
-# the 10 trailing [Group:Memory] verbs, abi_autogen.hpp by version/pin
+# 10571119 -> 10577989 (+6870): SAM-163 task priorities/EDF/inheritance
+# (TaskPriority, Lane::Inherit, LaneOf/WithPriority in jobs_abi.hpp and
+# jobs.hpp; +3 Jobs verbs in bridge_def.hpp/api_verbs_gen.hpp/abi_autogen.hpp),
+# file count unchanged at 76 (rule R3: growth justified by plan_v3 R-02/R-03).
+# CI-fix-1: LaneOf moved before TaskDesc (MSVC C3861) + What/Low-level/Cost/
+# Thread doc blocks on TaskDesc builders required by tools/api_docs.py --check
+# (docs-check parses struct members once the namespace-reopen quirk is gone).
+# SAM-174 (B2-8) growth on top of the 10571119 base, measured as union
+# 10578555 at 78 files (no header removed): bridge_def.hpp grows by the
+# trailing Memory verbs, abi_autogen.hpp by version/pin
 # history, plus 2 new headers entering the closure via bridge_def.hpp
 # (dota/mem_abi.hpp + fn/mem_class_id.hpp), plus dev-side
 # pool_stats/JobsPoolStats verbs.
 # 10578555 -> 10581197 -> 10581349: SAM-174 review fix 2 (+152 B at
 # 78 files): dev guard-page routing in fn/mem_class.hpp (BasicHeap<Plugin>)
 # + Coroutine-frame comment in fn/mem.hpp.
+# Merge SAM-163 + SAM-174: union of both growths above, re-measured
+# via this tool's output on the merged tree: 10581349 -> 10588582 (+7233,
+# SAM-163 headers + merged bridge/api_verbs/abi history) at 78 files.
 # Merged tree (this merge) re-measures 10581349 at 78 files via this
 # tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
 # (same-size IR-hash header lines, tools/ outside the closure).
@@ -123,6 +134,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # hiding Traits..Unsafe + appendix from check_abi_groups (23 missing
 # sections) and truncating the compiled table; reworded as a `\`-continued
 # `/* */` note with identical meaning -> 10583924 (+40 B, still 78 files).
+# Merge SAM-163 + dev (attempt 2): union of both growths above (SAM-163
+# headers + SAM-175 DOTA_VERB caps + 0x001E0006 bump comment), re-pinned
+# to fact via this tool's output on the merged tree: 10588870 -> 10592023
+# (+3153 B at 78 files: SAM-175 DOTA_VERB caps annotations + kCapBenign +
+# 0x001E0006 merge comment; SAM-174/SAM-173 growth already in both pins).
+
 # Dev side (this merge): merged tree re-measured 10581349 at 78 files —
 # origin/dev tip (SAM-169 IR schema) adds 0 bytes here (same-size IR-hash
 # header lines, tools/ outside the closure); then 10581349 -> 10581442
@@ -167,6 +184,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # the only closure-member delta vs origin/dev (algo.hpp/par headers stay
 # outside the lion closure). Re-pinned to fact.
 # Merge SAM-177 + dev SAM-180 (this merge): union of both sides' deltas
+# Merge SAM-163 + dev (SAM-163 side of this merge): union of task
+# priority/EDF/inheritance headers + merged bridge/api_verbs/abi history
+# on top of the SAM-180/SAM-175/SAM-173 dev closure), re-measured via
+# this tool's output on the merged tree: 10615162 -> 10622670 (+7508)
+# at 79 files; re-pinned to fact.
+# Merge SAM-177 + dev SAM-180 (dev side of this merge): union of both sides' deltas
 # above re-measures 10619134 at 79 files via this tool's output
 # (10615162 dev + 3202 entities.hpp canonical names Hp/MaxHp/Facing +
 # 770 core_entities.hpp CAbilityBase::Is/IsItem forwarders + doc gate;
@@ -178,7 +201,20 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # core_entities.hpp Is/IsItem forwarders + 34 result_ops.hpp drift that the
 # HEAD pin predates; 80 files: fault.hpp in via fn.hpp, enum_info.hpp and
 # manifest.hpp stay outside this closure); re-pinned to fact.
-CLOSURE_BYTES_PIN = 10659268
+# Merge SAM-163 + dev (this merge, union): 10615162 + 7508 (SAM-163
+# TaskPriority/Lane::Inherit/LaneOf/WithPriority + Jobs verbs) + 3972
+# (SAM-177 entities.hpp canonical names + Is/IsItem forwarders + doc gate)
+# = 10626642 at 79 files, re-measured via this tool's output on the
+# merged tree; re-pinned to fact.
+# Merge SAM-184 + dev SAM-163 (this merge, union): 10659268 (HEAD pin) +
+# 7508 (dev SAM-163 TaskPriority/Lane::Inherit/WithPriority + Jobs verbs:
+# jobs.hpp +3455, jobs_abi.hpp +1921, bridge_def.hpp +1309,
+# abi_autogen.hpp +823) + 135 (result_ops.hpp 36306 -> 36441 measured fact
+# on the merged tree; both pins predated the drift) = 10666911 at 80 files,
+# re-measured via this tool's output on the merged tree (80 files: fault.hpp
+# in via fn.hpp, enum_info.hpp and manifest.hpp stay outside this closure);
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 10666911
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

@@ -1024,7 +1024,20 @@ enum class GlobalKind : std::uint8_t;
     (uint64_t *out_hits, uint64_t *out_misses))                               \
   X(void, Entity_CacheStatsArm, (bool enable))                                 \
   X(void *, Mem_AllocGuardedAt, (size_t size, size_t align,                   \
-     uint32_t file_hash, uint32_t line))
+     uint32_t file_hash, uint32_t line)) \
+                                                                              \
+  /* Merge SAM-163 + SAM-174: Jobs_PoolStats keeps base index 572; 11-verb Memory appendix from dev stays at 573-583 (dev indices stable); 3-verb Jobs appendix from SAM-163 appended last at 584-586. Total 587. */ \
+  /* Appendix [Group:Jobs] SAM-163 (plan_v3 R-03): наследование приоритета.   \
+   * Вербы логически группы Jobs, физически в конце таблицы: append-only      \
+   * (как Jobs_PoolStats выше). Jobs_CurrentTask — id задачи текущего потока  \
+   * пула (0 вне пула); Jobs_BoostTask — отдать свой эффективный приоритет    \
+   * цели (sticky, min-wins; queued-цель поднимается в очередь, бегущая —     \
+   * только донация для транзитивных join); Jobs_UnboostTask — снять донацию  \
+   * и вернуть queued-цель на исходную полосу. */                              \
+  X(uint64_t, Jobs_CurrentTask, ())                                            \
+  X(void, Jobs_BoostTask, (uint64_t target))                                  \
+  X(void, Jobs_UnboostTask, (uint64_t target))
+
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1082,7 +1095,7 @@ enum class GlobalKind : std::uint8_t;
   G(Runtime, 30, 0, 0)                                                         \
   G(Umbrella, 30, 0, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
-  G(Jobs, 30, 1, 0)                                                            \
+  G(Jobs, 30, 2, 0)                                                            \
   G(Reload, 30, 0, 0)                                                          \
   G(Inspector, 30, 0, 0)                                                       \
   G(Snapshot, 30, 0, 0)                                                        \

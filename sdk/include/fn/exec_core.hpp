@@ -1328,6 +1328,12 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
     const double t0 = detail::ExecNowSec();
     const double budget =
         timeout.seconds >= 0.0f ? static_cast<double>(timeout.seconds) : -1.0;
+    // SAM-163 (R-03): helping вместо чистого _mm_pause — ждущий воркер
+    // исполняет чужие задачи пула (канал/слот целевую задачу не называет,
+    // поэтому донация приоритетом невозможна — помогаем исполнением).
+    // Контракт stop — как у SpinLock: true гасит помощь навсегда, ожидание
+    // продолжается до готовности/таймаута (семантика не меняется).
+    bool stop_seen = false;
     for (;;) {
         if (slot.IsReady())
             break;
@@ -1338,7 +1344,13 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
                     detail::ToWireError<ErrT>(ExecError::Timeout));
             }
         }
-        _mm_pause();
+        if (!stop_seen && ::dota::detail::g_Api &&
+            ::dota::detail::g_Api->Jobs_YieldNow) {
+            if (::dota::detail::g_Api->Jobs_YieldNow())
+                stop_seen = true;
+        } else {
+            _mm_pause();
+        }
     }
     auto taken = slot.TakeResult();
     if (taken.HasValue()) {

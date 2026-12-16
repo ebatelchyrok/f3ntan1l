@@ -844,6 +844,8 @@ FENTANYL_HOST_API bool FentanylJobsSetOwnerWeight(uint64_t owner,
                                                  uint32_t weight);
 FENTANYL_HOST_API uint64_t FentanylJobsOwnerCpuNsForTest(uint64_t owner);
 FENTANYL_HOST_API uint64_t FentanylJobsOwnerExpiredForTest(uint64_t owner);
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerLateForTest(uint64_t owner);
+FENTANYL_HOST_API uint64_t FentanylJobsOwnerLateTicksForTest(uint64_t owner);
 FENTANYL_HOST_API uint64_t FentanylJobsAgedPromotedForTest();
 
 // --- Engine interface resolver (host-only, additive exports) ---
