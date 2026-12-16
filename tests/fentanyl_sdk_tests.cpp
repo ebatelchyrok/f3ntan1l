@@ -22490,10 +22490,10 @@ bool RunSuiteSam185() {
     }
     // Дисперсии Beta/Gamma по замкнутым формулам.
     {
-      CHECK_NEAR(fn::stats::Gamma{2.0f, 1.0f}.Var(), 2.0f, 1e-6f);
-      CHECK_NEAR(fn::stats::Gamma{2.0f, 2.0f}.Var(), 0.5f, 1e-6f);
-      CHECK_NEAR(fn::stats::Beta{2.0f, 5.0f}.Var(), 10.0f / 392.0f, 1e-6f);
-      CHECK_NEAR(fn::stats::Beta{1.0f, 1.0f}.Var(), 1.0f / 12.0f, 1e-6f);
+      CHECK_NEAR((fn::stats::Gamma{2.0f, 1.0f}.Var()), 2.0f, 1e-6f);
+      CHECK_NEAR((fn::stats::Gamma{2.0f, 2.0f}.Var()), 0.5f, 1e-6f);
+      CHECK_NEAR((fn::stats::Beta{2.0f, 5.0f}.Var()), 10.0f / 392.0f, 1e-6f);
+      CHECK_NEAR((fn::stats::Beta{1.0f, 1.0f}.Var()), 1.0f / 12.0f, 1e-6f);
     }
     // Категориальное {1, 2, 3, 4}: доли 0.1/0.2/0.3/0.4 +- 0.03.
     {
