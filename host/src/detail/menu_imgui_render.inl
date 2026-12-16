@@ -1138,13 +1138,16 @@ void RenderPerfPage() {
     if (row.over_budget)
       ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
     ImGui::Text("%s  cpu/tick %.3fms  p50 %.3fms  p99 %.3fms  "
-                "q [%u %u %u]  rej %llu  def %llu  quota %llu/%llu",
+                "q [%u %u %u]  rej %llu  def %llu  late %llu (+%llu ticks)  "
+                "quota %llu/%llu",
                 name, row.cpu_per_tick_ns / 1e6,
                 static_cast<double>(row.p50_ns) / 1e6,
                 static_cast<double>(row.p99_ns) / 1e6, row.queued[0],
                 row.queued[1], row.queued[2],
                 static_cast<unsigned long long>(row.admission_rejects),
                 static_cast<unsigned long long>(row.deferred),
+                static_cast<unsigned long long>(row.late),
+                static_cast<unsigned long long>(row.late_ticks),
                 static_cast<unsigned long long>(row.quota_used),
                 static_cast<unsigned long long>(row.quota_limit));
     if (row.over_budget)

@@ -136,6 +136,8 @@ struct HostBindings {
   bool (*JobsSetOwnerWeight)(uint64_t owner, uint32_t weight) = nullptr;
   uint64_t (*JobsOwnerCpuNs)(uint64_t owner) = nullptr;
   uint64_t (*JobsOwnerExpired)(uint64_t owner) = nullptr;
+  uint64_t (*JobsOwnerLate)(uint64_t owner) = nullptr;
+  uint64_t (*JobsOwnerLateTicks)(uint64_t owner) = nullptr;
   uint64_t (*JobsAgedPromoted)() = nullptr;
   void (*PoolTraceCountersForTest)(host::PoolTraceCountersSnapshot *out) =
       nullptr;
@@ -380,6 +382,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.JobsOwnerCpuNs) &&
          BindProc(h.module, "FentanylJobsOwnerExpiredForTest",
                   h.JobsOwnerExpired) &&
+         BindProc(h.module, "FentanylJobsOwnerLateForTest",
+                  h.JobsOwnerLate) &&
+         BindProc(h.module, "FentanylJobsOwnerLateTicksForTest",
+                  h.JobsOwnerLateTicks) &&
          BindProc(h.module, "FentanylJobsAgedPromotedForTest",
                   h.JobsAgedPromoted) &&
          BindProc(h.module, "FentanylTickAllocCountForTest",
@@ -20471,6 +20477,8 @@ bool RunSuite121_R6(const HostBindings &host,
   CHECK(host.JobsSetOwnerWeight != nullptr);
   CHECK(host.JobsOwnerCpuNs != nullptr);
   CHECK(host.JobsOwnerExpired != nullptr);
+  CHECK(host.JobsOwnerLate != nullptr);
+  CHECK(host.JobsOwnerLateTicks != nullptr);
   CHECK(host.JobsAgedPromoted != nullptr);
 
   host.JobsRestartPool();
@@ -20535,8 +20543,8 @@ bool RunSuite121_R6(const HostBindings &host,
     api->Jobs_CancelByOwner(0xE003ULL);
   }
 
-  // 2. Просрочка: задача с прошедшим дедлайном не вызывает fn, handle —
-  // cancelled (join возвращается), счётчик просрочек owner растёт; submit с
+  // 2. Просрочка (SAM-163 R-03): задача с прошедшим дедлайном ВЫЗЫВАЕТ fn
+  // (не сбрасывается), owner видит late/late_ticks вместо expired; submit с
   // прошедшим дедлайном — отказ + Expired (и в SDK-обёртках).
   {
     CHECK(host.JobsSetScheduling(8, 1, 4096));
@@ -20564,9 +20572,11 @@ bool RunSuite121_R6(const HostBindings &host,
     host.Tick(200005, 0.033f); // дедлайн прошёл, пока задача в очереди
     gate.store(1, std::memory_order_release);
     api->Jobs_Join2(gh, 0);
-    api->Jobs_Join2(h, 0); // cancelled-handle: возвращается, не висит
-    CHECK(ran.load(std::memory_order_acquire) == 0); // fn не вызван
-    CHECK(host.JobsOwnerExpired(0xE101ULL) >= 1);
+    api->Jobs_Join2(h, 0); // выполнена, не сброшена: возвращается, не висит
+    CHECK(ran.load(std::memory_order_acquire) == 1); // fn вызван несмотря на дедлайн
+    CHECK(host.JobsOwnerExpired(0xE101ULL) == 0); // сброса нет — вместо него пометка late
+    CHECK(host.JobsOwnerLate(0xE101ULL) >= 1);
+    CHECK(host.JobsOwnerLateTicks(0xE101ULL) >= 200005 - 200001);
     // Submit с уже прошедшим дедлайном — честный отказ без очереди.
     dota::JobsTaskDesc d2{};
     d2.fn = &suite121::FlagThunk;
@@ -20883,6 +20893,575 @@ bool RunSuite121_R6(const HostBindings &host,
   CHECK(host.JobsSetWorkerCountForTest(4));
   host.MockReset();
   std::printf("[Suite 121] PASSED\\n");
+  return true;
+}
+
+// ==================== SUITE 163: SAM-163 priorities/EDF/inheritance ===========
+// QA-приёмка задачи (plan_v3 R-02/R-03/R-04): шкала в дескрипторе, EDF внутри
+// приоритета, наследование через Join/Mutex/подписку (Channel — helping'ом,
+// без handle цели), строгая топология. Все подтесты детерминированы, кроме
+// замера ожидания в инверсии (щедрые границы 100мс..60с при холде 1000мс).
+namespace suite163 {
+struct SubSpawnCtx {
+  const dota::detail::CoreApiTable* api = nullptr;
+  dota::JobsTaskDesc* desc = nullptr; // живёт во фрейме сьюта до Join'ов
+  uint64_t* out_handle = nullptr;
+};
+dota::Enum::Flow SubSpawnThunk(void* ctx, const void* /*payload*/,
+                               size_t /*size*/) noexcept {
+  auto* c = static_cast<SubSpawnCtx*>(ctx);
+  const uint64_t h = c->api->Jobs_Spawn(c->desc);
+  if (c->out_handle)
+    *c->out_handle = h;
+  return dota::Enum::Flow::Continue;
+}
+struct BoostVerbCtx {
+  const dota::detail::CoreApiTable* api = nullptr;
+  dota::JobsTaskDesc* q_desc = nullptr;
+  dota::JobsTaskDesc* c_desc = nullptr;
+  std::atomic<uint64_t>* out_q = nullptr;
+  std::atomic<uint64_t>* out_c = nullptr;
+  std::atomic<uint64_t>* out_self = nullptr;
+  bool unboost = false; // true: Boost тут же снять (возврат на исходную полосу)
+};
+void BoostVerbThunk(void* ctx) noexcept {
+  auto* c = static_cast<BoostVerbCtx*>(ctx);
+  if (c->out_self)
+    c->out_self->store(c->api->Jobs_CurrentTask(), std::memory_order_release);
+  const uint64_t q = c->api->Jobs_Spawn(c->q_desc);
+  const uint64_t cc = c->api->Jobs_Spawn(c->c_desc);
+  if (c->out_q)
+    c->out_q->store(q, std::memory_order_release);
+  if (c->out_c)
+    c->out_c->store(cc, std::memory_order_release);
+  if (q != 0) {
+    c->api->Jobs_BoostTask(q);
+    if (c->unboost)
+      c->api->Jobs_UnboostTask(q);
+  }
+}
+// Спавн пары из задачи пула (порядок постановки — first, затем second).
+// Нужен ветке Inherit-от-создателя: оба спавна видят tl_CurrentNode.
+struct SpawnPairCtx {
+  const dota::detail::CoreApiTable* api = nullptr;
+  dota::JobsTaskDesc* first = nullptr;
+  dota::JobsTaskDesc* second = nullptr;
+  std::atomic<uint64_t>* out_first = nullptr;
+  std::atomic<uint64_t>* out_second = nullptr;
+};
+void SpawnPairThunk(void* ctx) noexcept {
+  auto* c = static_cast<SpawnPairCtx*>(ctx);
+  const uint64_t a = c->api->Jobs_Spawn(c->first);
+  const uint64_t b = c->api->Jobs_Spawn(c->second);
+  if (c->out_first)
+    c->out_first->store(a, std::memory_order_release);
+  if (c->out_second)
+    c->out_second->store(b, std::memory_order_release);
+}
+// Держатель H (Background): берёт мьютекс, ждёт входа официанта в slow path
+// (Yields — после донации в цикле Lock, значит донация уже выдана), затем
+// спавнит ПОСРЕДНИКА S (SpawnPairThunk, Inherit → эффективная полоса H,
+// т.е. Critical при активной донации) и чисто спинится без helping до
+// постановки обоих хендлов. S исполняется re-entrant на потоке официанта
+// внутри его Jobs_YieldNow и спавнит D (Default) и C (Inherit → полоса S =
+// Critical) back-to-back: в этот момент НИКТО не опрашивает очередь (H
+// спинится, официант исполняет S, тест-поток блокирующе ждёт в Join2 без
+// helping), поэтому оба узла наблюдаются выборщиком только вместе —
+// гонки «D украден до постановки C» нет. Дальше выборщик видит оба узла и
+// берёт C первым по полосе. Порядок C<D доказывает, что H временно был
+// Critical, — донация была ровно одна (мьютексная). Без донации S ушёл бы в
+// Background, C — тоже, и порядок был бы D,C.
+struct Hold2Ctx {
+  const dota::detail::CoreApiTable* api = nullptr;
+  fn::Mutex* m = nullptr;
+  std::atomic<int>* holding = nullptr;
+  dota::JobsTaskDesc* d_desc = nullptr; // Default-конкурент (спавнит S)
+  dota::JobsTaskDesc* c_desc = nullptr; // Inherit-проверяемый (спавнит S)
+  dota::JobsTaskDesc* s_desc = nullptr; // посредник (Inherit → полоса H)
+  std::atomic<uint64_t>* out_d = nullptr;
+  std::atomic<uint64_t>* out_c = nullptr;
+  std::atomic<uint64_t>* out_s = nullptr;
+  std::atomic<int>* saw_waiter = nullptr; // 1 — официант в slow path
+  std::atomic<int>* done = nullptr;
+};
+void Hold2Thunk(void* ctx) noexcept {
+  auto* c = static_cast<Hold2Ctx*>(ctx);
+  c->m->Lock(fn::OnWorker());
+  c->holding->store(1, std::memory_order_release);
+  Sleep(200); // дать официанту добежать до Lock
+  const uint64_t t0 = GetTickCount64();
+  while (c->m->YieldCount() == 0 && GetTickCount64() - t0 < 10000)
+    Sleep(1); // slow path официанта: донация уже выдана
+  c->saw_waiter->store(c->m->YieldCount() > 0 ? 1 : 0,
+                       std::memory_order_release);
+  // S наследует полосу H (Critical при донации, иначе Background) и ставит
+  // пару изнутри — постановка атомарна относительно выборки (см. выше).
+  SpawnPairCtx pctx{c->api, c->d_desc, c->c_desc, c->out_d, c->out_c};
+  c->s_desc->ctx = &pctx;
+  const uint64_t hs = c->api->Jobs_Spawn(c->s_desc);
+  if (c->out_s)
+    c->out_s->store(hs, std::memory_order_release);
+  // Чистый спин без helping: H сам очередь не разбирает (иначе мог бы взять
+  // D раньше C), S гарантированно исполняется официантом — он единственный
+  // активный выборщик, а в очереди только S. Спин с таймаутом — без виса,
+  // если постановка S была отклонена (hs == 0): дальше громкие CHECK.
+  const uint64_t t1 = GetTickCount64();
+  while ((c->out_d->load(std::memory_order_acquire) == 0 ||
+          c->out_c->load(std::memory_order_acquire) == 0) &&
+         GetTickCount64() - t1 < 10000)
+    Sleep(1); // ждём постановку пары посредником
+  Sleep(800); // очередь разбирает только helping официанта: C, затем D
+  c->api->Jobs_Join2(hs, 0);
+  c->api->Jobs_Join2(c->out_c->load(std::memory_order_acquire), 0);
+  c->api->Jobs_Join2(c->out_d->load(std::memory_order_acquire), 0);
+  c->m->Unlock();
+  c->done->store(1, std::memory_order_release);
+}
+struct Wait2Ctx {
+  fn::Mutex* m = nullptr;
+  std::atomic<int64_t>* wait_ms = nullptr;
+  std::atomic<int>* done = nullptr;
+};
+void Wait2Thunk(void* ctx) noexcept {
+  auto* c = static_cast<Wait2Ctx*>(ctx);
+  const uint64_t t0 = GetTickCount64();
+  c->m->Lock(fn::OnWorker()); // Reflex ждёт: донирует держателя
+  c->m->Unlock();
+  c->wait_ms->store(static_cast<int64_t>(GetTickCount64() - t0),
+                    std::memory_order_release);
+  c->done->store(1, std::memory_order_release);
+}
+} // namespace suite163
+
+bool RunSuite163Sam163(const HostBindings& host,
+                       const dota::detail::CoreApiTable* api) {
+  using suite120::FakeHomogeneous8;
+  using suite120::FakeHybrid8P16E;
+  using suite121::WaitDone;
+  std::printf("[Suite 163] SAM-163 priorities, EDF, inheritance, topology...\\n");
+  CHECK(api->Jobs_Spawn != nullptr);
+  CHECK(api->Jobs_Join2 != nullptr);
+  CHECK(api->Jobs_CancelByOwner != nullptr);
+  CHECK(api->Jobs_CurrentTask != nullptr);
+  CHECK(api->Jobs_BoostTask != nullptr);
+  CHECK(api->Jobs_UnboostTask != nullptr);
+  CHECK(api->Hook_Subscribe != nullptr);
+  CHECK(api->Hook_Unsubscribe != nullptr);
+  CHECK(api->Hook_Publish != nullptr);
+  CHECK(host.JobsRestartPool != nullptr);
+  CHECK(host.JobsSetWorkerCountForTest != nullptr);
+  CHECK(host.JobsSetScheduling != nullptr);
+  dota::JobsPoolInfo gpi{};
+  api->Jobs_PoolInfo(&gpi);
+  const uint32_t saved_workers = gpi.worker_count;
+
+  // 1. Шкала в дескрипторе (R-02): маппинг, дефолт Inherit, сроки по умолчанию.
+  {
+    using dota::TaskPriority;
+    using dota::Lane;
+    CHECK(dota::jobs::LaneOf(TaskPriority::Reflex) == Lane::Critical);
+    CHECK(dota::jobs::LaneOf(TaskPriority::Tactic) == Lane::Default);
+    CHECK(dota::jobs::LaneOf(TaskPriority::Strategy) == Lane::Default);
+    CHECK(dota::jobs::LaneOf(TaskPriority::Background) == Lane::Background);
+    const auto inh =
+        dota::jobs::TaskDesc::Single(&suite121::NoopThunk, nullptr, 0xE600ULL);
+    CHECK(inh.lane == dota::kInheritLane); // дефолт — наследовать от создателя
+    const auto r = dota::jobs::TaskDesc::Single(&suite121::NoopThunk, nullptr,
+                                                0xE600ULL)
+                       .WithPriority(TaskPriority::Reflex, 700000u);
+    CHECK(r.lane == static_cast<uint8_t>(Lane::Critical));
+    CHECK(r.deadline_tick == 700000u); // Reflex — до применения ордеров тика N
+    const auto t = dota::jobs::TaskDesc::Single(&suite121::NoopThunk, nullptr,
+                                                0xE600ULL)
+                       .WithPriority(TaskPriority::Tactic, 700000u);
+    CHECK(t.lane == static_cast<uint8_t>(Lane::Default));
+    CHECK(t.deadline_tick == 700001u); // Tactic — до N+1
+    const auto s = dota::jobs::TaskDesc::Single(&suite121::NoopThunk, nullptr,
+                                                0xE600ULL)
+                       .WithPriority(TaskPriority::Strategy, 700000u);
+    CHECK(s.lane == static_cast<uint8_t>(Lane::Default));
+    CHECK(s.deadline_tick == 0u); // Strategy/Background — без срока
+    const auto b = dota::jobs::TaskDesc::Single(&suite121::NoopThunk, nullptr,
+                                                0xE600ULL)
+                       .WithPriority(TaskPriority::Background, 700000u);
+    CHECK(b.lane == static_cast<uint8_t>(Lane::Background));
+    CHECK(b.deadline_tick == 0u);
+  }
+
+  // 2. Строгое правило топологии (R-04) на поддельных картах.
+  {
+    CHECK(FakeHybrid8P16E().Heterogeneous()); // есть E-ядра
+    CHECK(!FakeHomogeneous8().Heterogeneous()); // нет E-ядер — все быстрые
+    CHECK(host::LaneAllowedForWorker(true, true, true, 0));
+    CHECK(!host::LaneAllowedForWorker(false, true, true, 0)); // Reflex — не E
+    CHECK(host::LaneAllowedForWorker(false, true, true, 1));
+    CHECK(host::LaneAllowedForWorker(false, true, true, 2));
+    CHECK(host::LaneAllowedForWorker(false, false, true, 0)); // флаг выкл
+    CHECK(host::LaneAllowedForWorker(false, true, false, 0)); // однородный CPU
+  }
+
+  // 3. EDF внутри Default (Tactic vs Strategy): один класс, разные сроки.
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(1));
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(710000, 0.033f);
+    std::atomic<int> gate{0}, started{0}, gdone{0};
+    suite57::GateCtx gctx{&gate, &started, &gdone};
+    dota::JobsTaskDesc dg{};
+    dg.fn = &suite57::GateThunk;
+    dg.ctx = &gctx;
+    dg.owner_token = 0xE610ULL;
+    dg.lane = 0;
+    const uint64_t gh = api->Jobs_Spawn(&dg);
+    CHECK(gh != 0);
+    CHECK(WaitDone(started, 1, 10000));
+    std::atomic<int> global{0}, s_late{-1}, s_early{-1};
+    suite121::SeqCtx c_late{&global, &s_late, nullptr},
+        c_early{&global, &s_early, nullptr};
+    dota::JobsTaskDesc d_late{};
+    d_late.fn = &suite121::SeqThunk; // сабмит ПЕРВЫМ, срок позже
+    d_late.ctx = &c_late;
+    d_late.owner_token = 0xE611ULL; // один owner — один слот, порядок по сроку
+    d_late.lane = 1;
+    d_late.deadline_tick = 710007;
+    const uint64_t h_late = api->Jobs_Spawn(&d_late);
+    dota::JobsTaskDesc d_early{};
+    d_early.fn = &suite121::SeqThunk; // сабмит вторым, срок раньше
+    d_early.ctx = &c_early;
+    d_early.owner_token = 0xE611ULL;
+    d_early.lane = 1;
+    d_early.deadline_tick = 710002;
+    const uint64_t h_early = api->Jobs_Spawn(&d_early);
+    CHECK(h_late != 0 && h_early != 0);
+    gate.store(1, std::memory_order_release);
+    api->Jobs_Join2(gh, 0);
+    api->Jobs_Join2(h_late, 0);
+    api->Jobs_Join2(h_early, 0);
+    CHECK(s_early.load(std::memory_order_acquire) == 0);
+    CHECK(s_late.load(std::memory_order_acquire) == 1);
+    api->Jobs_CancelByOwner(0xE610ULL);
+    api->Jobs_CancelByOwner(0xE611ULL);
+  }
+
+  // 4. Вербы наследования (R-03): CurrentTask + Boost/Unboost из задачи пула.
+  // Один воркер: R бежит первой и единственной — порядок полностью детерминирован.
+  for (int round = 0; round < 2; ++round) {
+    const bool unboost = (round == 1);
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(1));
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(720000 + static_cast<uint32_t>(round) * 1000u, 0.033f);
+    const uint32_t base = 720000 + static_cast<uint32_t>(round) * 1000u;
+    std::atomic<int> global{0}, s_q{-1}, s_c{-1};
+    std::atomic<uint64_t> self{0}, qh{0}, ch{0};
+    suite121::SeqCtx c_q{&global, &s_q, nullptr}, c_c{&global, &s_c, nullptr};
+    dota::JobsTaskDesc dq{};
+    dq.fn = &suite121::SeqThunk;
+    dq.ctx = &c_q;
+    dq.owner_token = 0xE621ULL;
+    dq.lane = 2; // Background с ранним сроком
+    dq.deadline_tick = base + 1;
+    dota::JobsTaskDesc dc{};
+    dc.fn = &suite121::SeqThunk;
+    dc.ctx = &c_c;
+    dc.owner_token = 0xE621ULL;
+    dc.lane = 0; // Critical без срока
+    suite163::BoostVerbCtx bctx{api, &dq, &dc, &qh, &ch, &self, unboost};
+    dota::JobsTaskDesc dr{};
+    dr.fn = &suite163::BoostVerbThunk;
+    dr.ctx = &bctx;
+    dr.owner_token = 0xE620ULL;
+    dr.lane = 0;
+    const uint64_t rh = api->Jobs_Spawn(&dr);
+    CHECK(rh != 0);
+    api->Jobs_Join2(rh, 0);
+    const uint64_t qhv = qh.load(std::memory_order_acquire);
+    const uint64_t chv = ch.load(std::memory_order_acquire);
+    CHECK(self.load(std::memory_order_acquire) == rh); // CurrentTask — handle задачи
+    CHECK(qhv != 0 && chv != 0);
+    api->Jobs_Join2(qhv, 0);
+    api->Jobs_Join2(chv, 0);
+    if (!unboost) {
+      CHECK(s_q.load(std::memory_order_acquire) == 0); // поднят — раньше C
+      CHECK(s_c.load(std::memory_order_acquire) == 1);
+    } else {
+      CHECK(s_c.load(std::memory_order_acquire) == 0); // возврат — позже C
+      CHECK(s_q.load(std::memory_order_acquire) == 1);
+    }
+    api->Jobs_CancelByOwner(0xE620ULL);
+    api->Jobs_CancelByOwner(0xE621ULL);
+  }
+
+  // 4b. Inherit от создателя-задачи (R-02): Critical-создатель спавнит D
+  // (Default) и Q (Inherit → полоса создателя), один owner — один слот.
+  // Порядок решают полосы: Q раньше D. Без наследования обе Default —
+  // FIFO дал бы D первым.
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(1));
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(725000, 0.033f);
+    std::atomic<int> global{0}, s_d{-1}, s_q{-1};
+    suite121::SeqCtx c_d{&global, &s_d, nullptr}, c_q{&global, &s_q, nullptr};
+    dota::JobsTaskDesc dd{};
+    dd.fn = &suite121::SeqThunk;
+    dd.ctx = &c_d;
+    dd.owner_token = 0xE622ULL;
+    dd.lane = 1; // Default
+    dota::JobsTaskDesc dqq{};
+    dqq.fn = &suite121::SeqThunk;
+    dqq.ctx = &c_q;
+    dqq.owner_token = 0xE622ULL; // тот же owner — один слот, FIFO при ничьей
+    dqq.lane = dota::kInheritLane;
+    std::atomic<uint64_t> hd{0}, hq{0};
+    suite163::SpawnPairCtx pctx{api, &dd, &dqq, &hd, &hq};
+    dota::JobsTaskDesc dr{};
+    dr.fn = &suite163::SpawnPairThunk;
+    dr.ctx = &pctx;
+    dr.owner_token = 0xE620ULL;
+    dr.lane = 0; // Critical-создатель
+    const uint64_t hr = api->Jobs_Spawn(&dr);
+    CHECK(hr != 0);
+    api->Jobs_Join2(hr, 0);
+    const uint64_t hdv = hd.load(std::memory_order_acquire);
+    const uint64_t hqv = hq.load(std::memory_order_acquire);
+    CHECK(hdv != 0 && hqv != 0);
+    api->Jobs_Join2(hdv, 0);
+    api->Jobs_Join2(hqv, 0);
+    CHECK(s_q.load(std::memory_order_acquire) == 0); // Inherit → Critical
+    CHECK(s_d.load(std::memory_order_acquire) == 1);
+    api->Jobs_CancelByOwner(0xE620ULL);
+    api->Jobs_CancelByOwner(0xE622ULL);
+  }
+
+  // 5. Подписка берёт приоритет из подписки (R-02): срочная — в Critical,
+  // обычная — в Default (не Critical и не Background).
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(1));
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    // 5a. Urgent-подписка (>=1000): Inherit-задача обгоняет Default при
+    // более позднем сабмите — значит, уехала в Critical.
+    {
+      host.Tick(730000, 0.033f);
+      std::atomic<int> gate{0}, started{0}, gdone{0};
+      suite57::GateCtx gctx{&gate, &started, &gdone};
+      dota::JobsTaskDesc dg{};
+      dg.fn = &suite57::GateThunk;
+      dg.ctx = &gctx;
+      dg.owner_token = 0xE630ULL;
+      dg.lane = 0;
+      const uint64_t gh = api->Jobs_Spawn(&dg);
+      CHECK(gh != 0);
+      CHECK(WaitDone(started, 1, 10000));
+      std::atomic<int> global{0}, s_d{-1}, s_q{-1};
+      suite121::SeqCtx c_d{&global, &s_d, nullptr}, c_q{&global, &s_q, nullptr};
+      dota::JobsTaskDesc dd{};
+      dd.fn = &suite121::SeqThunk;
+      dd.ctx = &c_d;
+      dd.owner_token = 0xE631ULL;
+      dd.lane = 1;
+      const uint64_t hd = api->Jobs_Spawn(&dd);
+      CHECK(hd != 0);
+      dota::JobsTaskDesc dqq{};
+      dqq.fn = &suite121::SeqThunk;
+      dqq.ctx = &c_q;
+      dqq.owner_token = 0xE631ULL;
+      dqq.lane = dota::kInheritLane; // резолвится в полосу подписки
+      uint64_t hq{0};
+      suite163::SubSpawnCtx sctx{api, &dqq, &hq};
+      const uint64_t sub =
+          api->Hook_Subscribe(dota::Topic::OnFrame, &suite163::SubSpawnThunk,
+                              &sctx, 1500);
+      CHECK(sub != 0);
+      api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0);
+      api->Hook_Unsubscribe(sub);
+      CHECK(hq != 0);
+      gate.store(1, std::memory_order_release);
+      api->Jobs_Join2(gh, 0);
+      api->Jobs_Join2(hd, 0);
+      api->Jobs_Join2(hq, 0);
+      CHECK(s_q.load(std::memory_order_acquire) == 0);
+      CHECK(s_d.load(std::memory_order_acquire) == 1);
+      api->Jobs_CancelByOwner(0xE630ULL);
+      api->Jobs_CancelByOwner(0xE631ULL);
+    }
+    // 5b. Обычная подписка: Inherit-задача с РАННИМ сроком всё равно после
+    // Critical — значит, не Critical.
+    {
+      host.Tick(731000, 0.033f);
+      std::atomic<int> gate{0}, started{0}, gdone{0};
+      suite57::GateCtx gctx{&gate, &started, &gdone};
+      dota::JobsTaskDesc dg{};
+      dg.fn = &suite57::GateThunk;
+      dg.ctx = &gctx;
+      dg.owner_token = 0xE632ULL;
+      dg.lane = 0;
+      const uint64_t gh = api->Jobs_Spawn(&dg);
+      CHECK(gh != 0);
+      CHECK(WaitDone(started, 1, 10000));
+      std::atomic<int> global{0}, s_c{-1}, s_q{-1};
+      suite121::SeqCtx c_c{&global, &s_c, nullptr}, c_q{&global, &s_q, nullptr};
+      dota::JobsTaskDesc dcc{};
+      dcc.fn = &suite121::SeqThunk;
+      dcc.ctx = &c_c;
+      dcc.owner_token = 0xE633ULL;
+      dcc.lane = 0;
+      const uint64_t hc = api->Jobs_Spawn(&dcc);
+      CHECK(hc != 0);
+      dota::JobsTaskDesc dqq{};
+      dqq.fn = &suite121::SeqThunk;
+      dqq.ctx = &c_q;
+      dqq.owner_token = 0xE633ULL;
+      dqq.lane = dota::kInheritLane;
+      dqq.deadline_tick = 731001; // ранний срок: в Critical обогнал бы C
+      uint64_t hq{0};
+      suite163::SubSpawnCtx sctx{api, &dqq, &hq};
+      const uint64_t sub =
+          api->Hook_Subscribe(dota::Topic::OnFrame, &suite163::SubSpawnThunk,
+                              &sctx, 0);
+      CHECK(sub != 0);
+      api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0);
+      api->Hook_Unsubscribe(sub);
+      CHECK(hq != 0);
+      gate.store(1, std::memory_order_release);
+      api->Jobs_Join2(gh, 0);
+      api->Jobs_Join2(hc, 0);
+      api->Jobs_Join2(hq, 0);
+      CHECK(s_c.load(std::memory_order_acquire) == 0);
+      CHECK(s_q.load(std::memory_order_acquire) == 1);
+      api->Jobs_CancelByOwner(0xE632ULL);
+      api->Jobs_CancelByOwner(0xE633ULL);
+    }
+    // 5c. Обычная подписка: Inherit-задача раньше Default при более раннем
+    // сабмите — значит, не Background (Background проиграл бы полосе).
+    {
+      host.Tick(732000, 0.033f);
+      std::atomic<int> gate{0}, started{0}, gdone{0};
+      suite57::GateCtx gctx{&gate, &started, &gdone};
+      dota::JobsTaskDesc dg{};
+      dg.fn = &suite57::GateThunk;
+      dg.ctx = &gctx;
+      dg.owner_token = 0xE634ULL;
+      dg.lane = 0;
+      const uint64_t gh = api->Jobs_Spawn(&dg);
+      CHECK(gh != 0);
+      CHECK(WaitDone(started, 1, 10000));
+      std::atomic<int> global{0}, s_q{-1}, s_d{-1};
+      suite121::SeqCtx c_q{&global, &s_q, nullptr}, c_d{&global, &s_d, nullptr};
+      dota::JobsTaskDesc dqq{};
+      dqq.fn = &suite121::SeqThunk;
+      dqq.ctx = &c_q;
+      dqq.owner_token = 0xE635ULL;
+      dqq.lane = dota::kInheritLane;
+      uint64_t hq{0};
+      suite163::SubSpawnCtx sctx{api, &dqq, &hq};
+      const uint64_t sub =
+          api->Hook_Subscribe(dota::Topic::OnFrame, &suite163::SubSpawnThunk,
+                              &sctx, 0);
+      CHECK(sub != 0);
+      api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0); // Q — раньше D
+      api->Hook_Unsubscribe(sub);
+      CHECK(hq != 0);
+      dota::JobsTaskDesc dd{};
+      dd.fn = &suite121::SeqThunk;
+      dd.ctx = &c_d;
+      dd.owner_token = 0xE635ULL; // тот же owner — один слот, FIFO при ничьей
+      dd.lane = 1;
+      const uint64_t hd = api->Jobs_Spawn(&dd);
+      CHECK(hd != 0);
+      gate.store(1, std::memory_order_release);
+      api->Jobs_Join2(gh, 0);
+      api->Jobs_Join2(hq, 0);
+      api->Jobs_Join2(hd, 0);
+      CHECK(s_q.load(std::memory_order_acquire) == 0);
+      CHECK(s_d.load(std::memory_order_acquire) == 1);
+      api->Jobs_CancelByOwner(0xE634ULL);
+      api->Jobs_CancelByOwner(0xE635ULL);
+    }
+  }
+
+  // 6. Инверсия через Mutex (R-03): Background держит, Reflex ждёт.
+  // Доказательство — порядком, а не замером: C (Inherit от держателя через
+  // посредника S) должен обогнать D (Default) — это возможно, только если
+  // держатель временно был Critical, то есть мьютексная донация сработала.
+  // Без донации S и C уехали бы в Background и порядок был бы D,C. Замер
+  // ожидания — только no-starvation. Пара ставится посредником S изнутри
+  // helping официанта, поэтому оба узла наблюдаются выборщиком только
+  // вместе (без гонки «D украден до постановки C»).
+  {
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(2));
+    CHECK(host.JobsSetScheduling(8, 1, 4096));
+    host.Tick(740000, 0.033f);
+    fn::Mutex m;
+    std::atomic<int> holding{0}, done_b{0}, done_r{0}, saw_waiter{0};
+    std::atomic<int64_t> wait_ms{-1};
+    std::atomic<int> global{0}, s_d{-1}, s_c{-1};
+    suite121::SeqCtx c_d{&global, &s_d, nullptr}, c_c{&global, &s_c, nullptr};
+    dota::JobsTaskDesc dd{};
+    dd.fn = &suite121::SeqThunk;
+    dd.ctx = &c_d;
+    dd.owner_token = 0xE641ULL;
+    dd.lane = 1; // Default-конкурент
+    dota::JobsTaskDesc dc{};
+    dc.fn = &suite121::SeqThunk;
+    dc.ctx = &c_c;
+    dc.owner_token = 0xE641ULL; // тот же owner — один слот, FIFO при ничьей
+    dc.lane = dota::kInheritLane; // резолвится в эффективную полосу держателя
+    std::atomic<uint64_t> hd{0}, hc{0}, hsv{0};
+    // Посредник S: Inherit — полоса держателя H (Critical при донации);
+    // ctx подставит сам H (контекст пары живёт во фрейме H дольше S).
+    dota::JobsTaskDesc ds{};
+    ds.fn = &suite163::SpawnPairThunk;
+    ds.ctx = nullptr;
+    ds.owner_token = 0xE640ULL;
+    ds.lane = dota::kInheritLane; // резолвится в эффективную полосу H
+    suite163::Hold2Ctx hctx{api, &m, &holding, &dd, &dc, &ds,
+                            &hd, &hc, &hsv, &saw_waiter, &done_b};
+    suite163::Wait2Ctx wctx{&m, &wait_ms, &done_r};
+    dota::JobsTaskDesc dh{};
+    dh.fn = &suite163::Hold2Thunk;
+    dh.ctx = &hctx;
+    dh.owner_token = 0xE640ULL;
+    dh.lane = 2; // Background-держатель
+    const uint64_t hh = api->Jobs_Spawn(&dh);
+    CHECK(hh != 0);
+    CHECK(WaitDone(holding, 1, 10000));
+    dota::JobsTaskDesc dw{};
+    dw.fn = &suite163::Wait2Thunk;
+    dw.ctx = &wctx;
+    dw.owner_token = 0xE642ULL;
+    dw.lane = 0; // Reflex-официант: донирует держателя
+    const uint64_t hw = api->Jobs_Spawn(&dw);
+    CHECK(hw != 0);
+    api->Jobs_Join2(hh, 0);
+    api->Jobs_Join2(hw, 0);
+    CHECK(done_b.load(std::memory_order_acquire) == 1);
+    CHECK(done_r.load(std::memory_order_acquire) == 1);
+    CHECK(saw_waiter.load(std::memory_order_acquire) == 1); // официант донировал
+    const uint64_t hdv = hd.load(std::memory_order_acquire);
+    const uint64_t hcv = hc.load(std::memory_order_acquire);
+    CHECK(hsv.load(std::memory_order_acquire) != 0); // посредник встал в очередь
+    CHECK(hdv != 0 && hcv != 0);
+    CHECK(s_c.load(std::memory_order_acquire) == 0); // держатель был Critical
+    CHECK(s_d.load(std::memory_order_acquire) == 1);
+    const int64_t w = wait_ms.load(std::memory_order_acquire);
+    std::printf("[Suite 163] mutex inversion: Reflex wait=%lld ms\\n",
+                static_cast<long long>(w));
+    CHECK(w >= 100); // реально блокировался
+    CHECK(w <= 60000); // без голодания
+    api->Jobs_CancelByOwner(0xE640ULL);
+    api->Jobs_CancelByOwner(0xE641ULL);
+    api->Jobs_CancelByOwner(0xE642ULL);
+  }
+
+  CHECK(host.JobsSetScheduling(8, 1, 4096));
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(saved_workers));
+  host.MockReset();
+  std::printf("[Suite 163] PASSED\\n");
   return true;
 }
 
@@ -23446,7 +24025,13 @@ bool RunSuiteSam164(const HostBindings &host,
   // appendix + 11 SAM-174 Memory appendix (review round 1: the Memory tail
   // moved behind Jobs_PoolStats, so Jobs keeps its base index 572) = 584.
   // SAM-179: +8 Appendix [Group:Runtime] verbs (Io_*/Timer_*) = 592.
-  CHECK(kApiVerbCount == 592u);
+  // Merge SAM-163 + SAM-174 + SAM-158 + SAM-164: 572 dev verbs +
+  // Jobs_PoolStats appendix + 11 SAM-174 Memory appendix (review round 1:
+  // the Memory tail moved behind Jobs_PoolStats, so Jobs keeps its base
+  // index 572) + 3 SAM-163 Jobs appendix (Current/Boost/UnboostTask) = 587.
+  // Merge SAM-179 + dev SAM-163 (this merge, union): 584 + 3 Jobs (584-586)
+  // + 8 Runtime (587-594) = 595.
+  CHECK(kApiVerbCount == 595u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -24557,6 +25142,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite94Sam94(host, api);
   ok = ok && RunSuite113Sam113();
   ok = ok && RunSuite121_R6(host, api);
+  ok = ok && RunSuite163Sam163(host, api);
   ok = ok && RunSuite117Sam117(host, api);
   ok = ok && RunSuite147OwnersTiming();
   ok = ok && RunSuite147Counters(host, api);

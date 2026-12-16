@@ -744,7 +744,8 @@ struct alignas(64) JobNode {
   const volatile uint32_t *stop_flag = nullptr;
   uint64_t owner_token = 0;
   uint64_t scope_id = 0; // scope Jobs_ScopeEnter владельца, 0 = вне scope
-  uint64_t wait_id = 0;  // handle задачи (индекс+generation), Range — 0 (учёт по батчу)
+  uint64_t wait_id = 0;  // handle задачи (индекс+generation); у Range — тоже
+                       // (виден через Jobs_CurrentTask), учёт срезов — по батчу
   uint32_t deadline_tick = 0; // 0 = без дедлайна (тики хоста)
   // Полоса — атомик: читается конкурентно (MaybeBoost по DecodeHandle,
   // urgent-peek) и пишется держателем узла вне слот-замка (промоция,
@@ -762,11 +763,30 @@ struct alignas(64) JobNode {
   // на которую посчитан резерв.
   uint8_t adm_lane = 1;
   bool adm_reserved = false;
-  // Флаг наследования для узлов в деках воров (сплиты Range): laneq_-Remove
-  // мимо — deque произвольного узла не вынимает. Min-семантика: меньшее
-  // значение (выше полоса) побеждает. 0xFF = нет. Сбрасывается в ResetPayload
-  // и при потреблении (промоция/перекладка).
+  // Исходная полоса на submit (база наследования и возврата Unboost).
+  // Пишется один раз до публикации узла, читается после — plain достаточно.
+  uint8_t orig_lane = 1;
+  // Донация приоритета от ждущих (SAM-163, R-03): минимальная полоса среди
+  // доноров, 0xFF = нет. Min-семантика: выигрывает высшая полоса. Липкая:
+  // живёт до конца задачи (нужна транзитивным join: поднятый узел донирует
+  // дальше свой эффективный приоритет); сбрасывается в ResetPayload и
+  // Jobs_UnboostTask. Для узлов в деках воров laneq_-Remove мимо — deque
+  // произвольного узла не вынимает, поэтому флаг подхватывается при взятии
+  // (RequeueBoosted).
+  // Учёт доноров: каждый MaybeBoost добавляет одного (даже без CAS — донор
+  // outstanding, пока не Unboost или пока узел не переработан), каждый
+  // UnboostTask снимает одного; флаг гаснет только на нуле. Поэтому один
+  // unlock при нескольких вейтерах чужие донации не стирает. Несбалансированные
+  // MaybeBoost (host-Join2 никогда не Unboost) держат флаг до переработки
+  // узла — безопасное направление (повышенный приоритет, не инверсия).
   std::atomic<uint8_t> boost_lane{0xFF};
+  std::atomic<uint32_t> boost_donors{0};
+  // Эффективная полоса узла: своя или донированная (минимальная).
+  uint8_t EffLane() const noexcept {
+    const uint8_t d = boost_lane.load(std::memory_order_relaxed);
+    const uint8_t l = lane.load(std::memory_order_relaxed);
+    return d < l ? d : l;
+  }
   // Kind::Range: полуинтервал [range_lo, range_hi), батч для учёта.
   void (*range_fn)(void *ctx, uint32_t idx) = nullptr;
   void *range_ctx = nullptr;
@@ -803,6 +823,8 @@ struct alignas(64) JobNode {
     wait_id = 0;
     deadline_tick = 0;
     lane.store(1, std::memory_order_relaxed);
+    boost_donors.store(0, std::memory_order_relaxed);
+    orig_lane = 1;
     enqueue_tick = 0;
     enqueue_seq = 0;
     sched_next = nullptr;
@@ -849,6 +871,11 @@ struct OwnerState {
   // inflight/cancelled при создании эры (см. ResolveAccountingLocked).
   std::atomic<uint64_t> cpu_ns{0};
   std::atomic<uint64_t> expired{0};
+  // SAM-163 (R-03): опоздавшие задачи НЕ отменяются, а выполняются с пометкой.
+  // late — число задач, взятых/стартовавших после дедлайна; late_ticks —
+  // суммарное опоздание в тиках. Та же эра, что cpu_ns/expired.
+  std::atomic<uint64_t> late{0};
+  std::atomic<uint64_t> late_ticks{0};
   // SAM-121 (R6, round-1): точный admission на (owner, полоса) — задачи в
   // очередях (laneq_ + деки). Резерв/освобождение — lock-free RMW из
   // SubmitNode/RunRange и выходов из очередей; сброс — при создании эры.
@@ -1019,6 +1046,9 @@ struct RangeBatch {
   uint32_t min_batch = 0;
   uint64_t owner_token = 0;
   std::atomic<uint32_t> done{0};
+  // SAM-163 (R-03): опоздание считается раз на ParallelFor-вызов, а не на
+  // срез — первый опоздавший срез ставит флаг, остальные пропускают MarkLate.
+  std::atomic<uint32_t> late_reported{0};
   std::mutex mtx;
   std::condition_variable done_cv;
   bool finished = false; // под mtx
@@ -1275,8 +1305,8 @@ struct ActiveJobExec {
   uint8_t lane = 1;
   void (*fn)(void *ctx) = nullptr;
   uint64_t enqueue_ns = 0;
-  // Handle Single-узла (индекс+generation, уникален на пул); 0 — нет узла
-  // (main-tick, ParallelFor-срезы вызывающего, Range-срезы). Поле
+  // Handle узла (индекс+generation, уникален на пул, у Range — тоже);
+  // 0 — нет узла (main-tick, ParallelFor-срезы вызывающего). Поле
   // диагностическое: снятие exec идёт по active-слоту потока, а не по ключу.
   uint64_t wait_id = 0;
 };
@@ -1509,6 +1539,11 @@ extern thread_local uint8_t tl_ActiveSlotDepth;
 // SAM-121 (R6): причина последнего отказа Spawn/LaneSubmit — на поток
 // вызывающего. Хост хранит в своём TLS, плагин свой TLS не использует.
 extern thread_local uint8_t tl_LastReject;
+// SAM-163 (R-02): полоса текущей подписки (EventBus::Publish ставит вокруг
+// вызова колбэка, см. SubLaneForPriority); 0xFF — вне подписки. Inherit
+// резолвится в неё, когда спавн идёт не из задачи пула. Хост хранит в своём
+// TLS, плагин свой TLS не использует.
+extern thread_local uint8_t tl_SubLane;
 extern HostJobSystem g_JobSystem;
 extern std::mutex g_DynSchemaMtx;
 extern std::unordered_map<const void *, DynamicClassMeta> g_DynClassCache;
@@ -2450,6 +2485,8 @@ private:
         op->cancelled.store(0, std::memory_order_relaxed);
         op->cpu_ns.store(0, std::memory_order_relaxed); // SAM-121: та же эра
         op->expired.store(0, std::memory_order_relaxed);
+        op->late.store(0, std::memory_order_relaxed); // SAM-163: та же эра
+        op->late_ticks.store(0, std::memory_order_relaxed);
         for (auto &q : op->queued)
           q.store(0, std::memory_order_relaxed); // admission: та же эра
         for (auto &r : op->rejected)
@@ -2604,14 +2641,46 @@ private:
     return lane > 2 ? 1 : lane;
   }
 
+  // SAM-163 (plan_v3 R-02): приоритет подписки (int-порядок колбэков) в
+  // транспортную полосу задач, спавнящихся из её хендлера. Дефолты подписок
+  // (AutoWire/ScopedHook — 500, ScopedNetTap — 100) едут Default; явно
+  // срочная подписка (>=1000) — Critical; отрицательная — Background.
+  // Чистая функция: пороги — решение задачи ([decision]: явная срочность
+  // только от +1000, тихие подписки не вытесняют Reflex чужого плагина).
+  // Публична: нужна EventBus::Publish (schema_bridge.cpp) и юнит-тестам.
+ public:
+  static uint8_t SubLaneForPriority(int32_t sub_priority) noexcept {
+    if (sub_priority >= 1000)
+      return 0;
+    if (sub_priority < 0)
+      return 2;
+    return 1;
+  }
+
+ private:
   // SAM-119: ключ задачи для стыковки Submit/Steal со Start/End в экспорте.
-  // У Range-узлов wait_id общий 0 — ключом служит адрес узла (уникален, пока
-  // узел жив; FreeNode — после End). У Single — wait_id (handle задачи).
+  // У Range-узлов ключом служит адрес узла (уникален, пока узел жив;
+  // FreeNode — после End): параллельные срезы делили бы один wait_id.
+  // У Single — wait_id (handle задачи).
   static uint64_t TraceJobKey(const JobNode *n) noexcept {
     if (!n)
       return 0;
     return (n->kind == JobNode::Kind::Range) ? reinterpret_cast<uint64_t>(n)
                                              : n->wait_id;
+  }
+
+  // SAM-163 (R-03, minor): handle узла (индекс+generation). Single — в
+  // SubmitDesc/EnqueueAsync; Range — тоже: срезы ParallelFor видят его через
+  // Jobs_CurrentTask (донация Mutex внутри среза; 0 там означал бы «вне
+  // пула» вопреки контракту верба). Наружу handle не утекает (ParallelFor
+  // возвращает void), стыковка трейса срезов — по-прежнему по адресу узла.
+  static void AssignWaitId(JobNode *n) noexcept {
+    if (!n)
+      return;
+    n->wait_id = (static_cast<uint64_t>(
+                      n->generation.load(std::memory_order_relaxed))
+                  << 32) |
+                 n->slab_index;
   }
 
   std::atomic<uint32_t> *QueueCounter(JobNode *n, uint8_t lane) noexcept {
@@ -2706,17 +2775,13 @@ private:
       JobNode *n = nullptr;
       if (!laneq_[2].TakeAgedHead(i, now_tick, p.aging_k, n))
         continue;
-      if (IsExpiredAt(n, now_tick)) { // состарилась и протухла — сброс
-        ReleaseQueueSlot(n);
-        DropExpired(n);
-        continue;
-      }
+      // SAM-163 (R-03): протухшая здесь НЕ метится — пометка late ставится
+      // ровно один раз при старте исполнения в RunNode (иначе очередь+старт
+      // считали бы её дважды, sweep-путь — трижды).
       uint8_t target = 1;
       const uint8_t b = n->boost_lane.load(std::memory_order_relaxed);
-      if (b <= 1) { // наследование ждёт дольше старения — сразу к цели boost
+      if (b <= 1) // наследование ждёт дольше старения — сразу к цели boost
         target = b;
-        n->boost_lane.store(0xFF, std::memory_order_relaxed);
-      }
       TransferQueueSlot(n, target);
       n->lane.store(target, std::memory_order_relaxed);
       if (target == 0)
@@ -2725,17 +2790,27 @@ private:
         laneq_[1].PushHead(n, owner_weights_);
       aged_promoted_.fetch_add(1, std::memory_order_relaxed);
     }
+    // SAM-163 (R-03): EDF-сортировка Default (Tactic с ранним дедлайном
+    // впереди) хоронит состарившиеся INF-узлы Strategy за потоком ранних —
+    // urgent-peek голов (TakeUrgentLower/SlotHeadAged) их не видит. Раз в тик
+    // поднимаем первый состарившийся узел каждого непустого слота Default в
+    // голову; дальше его забирает обычный urgent-путь. Внутренняя
+    // переупорядоченность, не промоция: aged_promoted_ не трогаем.
+    for (size_t i = 0; i < LaneQueue<JobNode>::kSlotCount; ++i)
+      laneq_[1].PromoteAgedToHead(i, now_tick, p.aging_k);
   }
 
   // Выборка из полосы R6: Critical — глобальный EDF по головам всех слотов
   // (порядок по deadline_tick не зависит от owner/slot/cursor), Default/
-  // Background — DRR между шардами owner. Протухшие дропаются со счётчиком
-  // owner, состарившиеся Background поднимаются в Default (узел уже посчитан —
+  // Background — DRR между шардами owner. Протухшие НЕ дропаются (SAM-163,
+  // R-03): задача выполняется, пометку late ставит RunNode при старте;
+  // состарившиеся Background поднимаются в Default (узел уже посчитан —
   // лимит не перепроверяется, счётчик переносится). Резерв admission снимается
   // внутри PopLane (kTask/kExpired) либо переносится (kAged): вызывающий
   // учётом резерва не занимается. Возвращает только исполнимую задачу.
   JobNode *PopLane(uint8_t lane) {
-    MaybeSweepAged(pool_tick_.load(std::memory_order_acquire));
+    const uint32_t pop_now = pool_tick_.load(std::memory_order_acquire);
+    MaybeSweepAged(pop_now);
     // SAM-117: окно кадра (эксперимент): Background выпускается только в окне
     // после тика. Исключение (защита от голодания, намеренно): состарившийся
     // (>K) Background исполняется и вне окна — свип выше уже поднял такие в
@@ -2750,8 +2825,7 @@ private:
     const SchedParams p = LoadSchedParams();
     for (;;) {
       JobNode *n = nullptr;
-      const auto r = laneq_[lane].Pop(pool_tick_.load(std::memory_order_acquire),
-                                      p, owner_weights_, edf, age, n);
+      const auto r = laneq_[lane].Pop(pop_now, p, owner_weights_, edf, age, n);
       if (r == LaneQueue<JobNode>::PopOutcome::kTask) {
         ReleaseQueueSlot(n);
         return n;
@@ -2759,17 +2833,19 @@ private:
       if (r == LaneQueue<JobNode>::PopOutcome::kEmpty)
         return nullptr;
       if (r == LaneQueue<JobNode>::PopOutcome::kExpired) {
+        // SAM-163 (R-03): просрочка в очереди — не сброс: задача выполняется,
+        // пометку late ставит RunNode при старте (ровно один раз).
         ReleaseQueueSlot(n);
-        DropExpired(n);
-        continue;
+        return n;
       }
       // kAged: только Background (age=true). Наследование старше: цель boost.
+      // Донация липкая (как в SweepAged/MaybeBoost/RequeueBoosted): поднятый
+      // узел донирует дальше свой эффективный приоритет (транзит); сброс —
+      // в ResetPayload/UnboostTask.
       uint8_t target = 1;
       const uint8_t b = n->boost_lane.load(std::memory_order_relaxed);
-      if (b <= 1) {
+      if (b <= 1)
         target = b;
-        n->boost_lane.store(0xFF, std::memory_order_relaxed);
-      }
       TransferQueueSlot(n, target);
       n->lane.store(target, std::memory_order_relaxed);
       if (target == 0)
@@ -2786,25 +2862,18 @@ private:
   // граница «Background завершается за ≤ K+1 тиков» при любом потоке Critical.
   // SAM-120: порядок полос зависит от класса воркера (см. WorkerLaneOrder).
   // Быстрые — как раньше (Critical первым); эффективные — состарившиеся
-  // нижние, затем Default, Background, и только потом Critical (быстрые
-  // заняты — очередь Critical не разобрали).
+  // нижние, затем Default, Background. Хвостовой Critical для E запрещён
+  // строгим правилом LaneAllowedForWorker (SAM-163, R-04): Reflex — только
+  // P-ядра, очередь Critical разбирают быстрые.
   JobNode *PopTopImpl(bool fast) {
     const uint32_t now = pool_tick_.load(std::memory_order_acquire);
     MaybeSweepAged(now); // состарившиеся — в голову Default до urgent-проверки
     const uint32_t k = sched_aging_k_.load(std::memory_order_relaxed);
     if (k != 0) {
-      // До двух попыток: взятый срочный кандидат мог оказаться протухшим
-      // (сбрасывается тут же, опрос повторяется), вторая попытка — обычный
-      // порядок полос ниже.
-      for (int attempt = 0; attempt < 2; ++attempt) {
-        JobNode *aged = TakeUrgentLower(now, k);
-        if (!aged)
-          break;
-        if (IsExpiredAt(aged, now)) { // протухла раньше старения — сброс
-          ReleaseQueueSlot(aged);
-          DropExpired(aged);
-          continue;
-        }
+      // SAM-163: срочный кандидат возвращается сразу; протухший — тоже
+      // (не сбрасывается, пометку late ставит RunNode при старте).
+      if (JobNode *aged = TakeUrgentLower(now, k)) {
+        ReleaseQueueSlot(aged);
         return aged;
       }
     }
@@ -2814,6 +2883,12 @@ private:
       return n;
     if (JobNode *n = PopLane(2))
       return n;
+    // SAM-163 (R-04): E-воркер полосу 0 не берёт даже последним средством
+    // (строгое правило; очередь Critical разбирают быстрые). Однородный CPU
+    // и выключенный флаг сюда не попадают: там все воркеры быстрые.
+    if (!LaneAllowedForWorker(fast, topology_aware_.load(std::memory_order_relaxed),
+                              cpu_topo_.Heterogeneous(), 0))
+      return nullptr;
     return PopLane(0);
   }
 
@@ -2849,15 +2924,22 @@ private:
     return nullptr;
   }
 
-  // Сброс протухшей задачи: выполнение пропускается, handle — cancelled,
-  // счётчик просрочек на owner (R6). Резерв admission уже снят вызывающим
-  // (PopLane) либо отсутствовал (RunNode: узел снят при взятии).
-  void DropExpired(JobNode *n) {
+  // SAM-163 (R-03): опоздавшая задача НЕ отменяется, а выполняется с пометкой
+  // «опоздала на N тиков». Единственная точка учёта — старт исполнения в
+  // RunNode (ровно один раз на исполнение; сброшенные/отменённые узлы сюда
+  // не попадают). Учёт — по owner_ptr той же эры (пояс безопасности, как в
+  // DetachCounted); owner 0 (анонимные задачи) — выполнение без счётчика.
+  void MarkLate(JobNode *n, uint32_t now_tick) noexcept {
     if (!n)
       return;
-    if (n->owner_ptr)
-      n->owner_ptr->expired.fetch_add(1, std::memory_order_relaxed);
-    DropNode(n);
+    uint32_t late = 0;
+    if (n->deadline_tick != 0 && now_tick > n->deadline_tick)
+      late = now_tick - n->deadline_tick;
+    if (n->owner_ptr &&
+        n->owner_ptr->gen.load(std::memory_order_acquire) == n->owner_gen) {
+      n->owner_ptr->late.fetch_add(1, std::memory_order_relaxed);
+      n->owner_ptr->late_ticks.fetch_add(late, std::memory_order_relaxed);
+    }
   }
 
   // Учёт CPU по owner: rdtsc-дельта границ задачи в нс калибровкой трейса
@@ -2873,48 +2955,54 @@ private:
         std::memory_order_relaxed);
   }
 
-  // Наследование приоритета при join (R6): задача полосы L ждёт задачу,
-  // стоящую в очереди с полосой ниже L — та поднимается до L (перенос узла).
-  // Уже взятые воркером не трогаются (их ускоряет помогающий join).
+  // Наследование приоритета при join (R6 + SAM-163, R-03): задача ждёт задачу,
+  // стоящую в очереди с полосой ниже своей ЭФФЕКТИВНОЙ — та поднимается
+  // (перенос узла). Донация липкая (min-wins): пишется всегда, даже если цель
+  // уже взята — поднятый узел донирует дальше свой эффективный приоритет
+  // (транзитивное наследование через цепочки join/mutex). Уже взятые воркером
+  // узлы очередью не трогаются (их ускоряет помогающий join).
   // Сплиты Range живут в деках воров (произвольный узел оттуда не вынуть) —
-  // для них ставится флаг boost_lane: deque-pop пути поднимут узел до цели
-  // при взятии. Min-семантика флага: выигрывает высшая полоса.
-  // Вызывать только из задачи пула (tl_CurrentNode != nullptr).
+  // для них работает только донация: deque-pop пути поднимут узел до цели
+  // при взятии (RequeueBoosted). Вызывать только из задачи пула
+  // (tl_CurrentNode != nullptr).
   void MaybeBoost(uint64_t h) {
     JobNode *self = tl_CurrentNode;
     if (!self || h == 0)
       return;
-    const uint8_t want =
-        ClampLane(self->lane.load(std::memory_order_relaxed));
+    const uint8_t want = ClampLane(self->EffLane());
     JobNode *target = DecodeHandle(h);
     if (!target)
       return;
     const uint32_t hg = static_cast<uint32_t>(h >> 32);
     if (target->generation.load(std::memory_order_relaxed) != hg)
       return; // stale handle
+    // Учёт донора: outstanding до Unboost/переработки (пару держит вызывающий;
+    // host-Join2 не снимает — его доля держит флаг до конца задачи).
+    target->boost_donors.fetch_add(1, std::memory_order_relaxed);
+    // Донация — всегда (min-победа): нужна и бегущей/ждущей цели для транзита.
+    uint8_t b = target->boost_lane.load(std::memory_order_relaxed);
+    while (want < b) {
+      if (target->boost_lane.compare_exchange_weak(b, want,
+                                                   std::memory_order_relaxed,
+                                                   std::memory_order_relaxed))
+        break;
+    }
     const uint8_t from =
         ClampLane(target->lane.load(std::memory_order_relaxed));
     if (from <= want)
       return; // уже не ниже
     if (target->state.load(std::memory_order_acquire) != JobNode::kQueued)
-      return; // исполняется/завершена — поможет helping
+      return; // исполняется/завершена — поможет helping, донация записана
     if (laneq_[from].Remove(target, h)) {
-      target->boost_lane.store(0xFF, std::memory_order_relaxed);
+      // Липкая донация НЕ сбрасывается: поднятый узел донирует дальше свой
+      // эффективный приоритет (транзитив). Сброс — в ResetPayload/Unboost.
       TransferQueueSlot(target, want);
       target->lane.store(want, std::memory_order_relaxed);
-      laneq_[want].Push(target, owner_weights_, want == 0);
-    } else {
-      // Не в laneq_ (дек вора либо гонка взятия): флаг срочности, min-победа.
-      uint8_t b = target->boost_lane.load(std::memory_order_relaxed);
-      while (want < b) {
-        if (target->boost_lane.compare_exchange_weak(b, want,
-                                                     std::memory_order_relaxed,
-                                                     std::memory_order_relaxed))
-          break;
-      }
-      // Гонка взятия безвредна: взятый узел сейчас исполнится (быстрее любого
-      // подъёма), флаг сотрётся в ResetPayload при reuse.
+      laneq_[want].Push(target, owner_weights_, want <= 1);
     }
+    // Не в laneq_ (дек вора либо гонка взятия): донации достаточно —
+    // RequeueBoosted поднимет узел при взятии, взятый — исполнится как есть
+    // (быстрее любого подъёма).
   }
 
   // Подъём deque-узла с флагом boost при взятии: вместо исполнения в низкой
@@ -2927,15 +3015,13 @@ private:
       return false;
     const uint8_t b = n->boost_lane.load(std::memory_order_relaxed);
     const uint8_t cur = ClampLane(n->lane.load(std::memory_order_relaxed));
-    if (b == 0xFF || b >= cur) {
-      if (b == cur)
-        n->boost_lane.store(0xFF, std::memory_order_relaxed);
+    if (b == 0xFF || b >= cur)
       return false;
-    }
-    n->boost_lane.store(0xFF, std::memory_order_relaxed);
+    // Липкая донация сохраняется (транзитивные join поднятого узла донируют
+    // дальше); сброс — в ResetPayload/Unboost.
     TransferQueueSlot(n, b);
     n->lane.store(b, std::memory_order_relaxed);
-    laneq_[b].Push(n, owner_weights_, b == 0);
+    laneq_[b].Push(n, owner_weights_, b <= 1);
     return true;
   }
 
@@ -2961,7 +3047,10 @@ private:
     if (n) {
       const uint8_t lane =
           ClampLane(n->lane.load(std::memory_order_relaxed));
-      laneq_[lane].Push(n, owner_weights_, lane == 0);
+      // SAM-163: EDF-вставка внутри шарда для Critical и Default (Tactic vs
+      // Strategy различаются дедлайном); Background — FIFO. Выборка Default
+      // остаётся DRR между шардами (PopLane), глобальный EDF — только Critical.
+      laneq_[lane].Push(n, owner_weights_, lane <= 1);
     }
     return AnnounceNode(n);
   }
@@ -3197,8 +3286,12 @@ private:
       rest->owner_token = n->owner_token;
       rest->lane.store(n->lane.load(std::memory_order_relaxed),
                        std::memory_order_relaxed);
+      // SAM-163 (round-1 minor): сплит наследует и исходную полосу, иначе
+      // UnboostTask вернул бы queued-сплит с lane≠1 в Default вместо неё.
+      rest->orig_lane = n->orig_lane;
       rest->deadline_tick = n->deadline_tick;
       rest->enqueue_ns = n->enqueue_ns;
+      AssignWaitId(rest); // SAM-163: у сплитов тоже handle (см. AssignWaitId)
       // SAM-121: сплит идёт мимо SubmitNode — ключи планировщика ставим сами.
       rest->enqueue_tick = pool_tick_.load(std::memory_order_relaxed);
       rest->enqueue_seq = sched_seq_.fetch_add(1, std::memory_order_relaxed);
@@ -3265,9 +3358,9 @@ private:
     else if (n->scope_ptr &&
              n->scope_ptr->stop_requested.load(std::memory_order_acquire) != 0)
       hard_cancelled = true;
-    // Кооперативные границы (зеркало Jobs_YieldNow): stop уже поднят или
-    // дедлайн прошёл до старта — не исполняем. Протухание между PopLane и
-    // стартом считает просрочки (R6), остальные сбросы — молча, как раньше.
+    // Кооперативные границы (зеркало Jobs_YieldNow): stop уже поднят —
+    // не исполняем. SAM-163 (R-03): дедлайн, прошедший между PopLane и
+    // стартом, — не сброс, а пометка late (задача выполняется).
     else if (n->stop_flag && *n->stop_flag != 0)
       hard_cancelled = true;
     else if (n->deadline_tick != 0 &&
@@ -3277,10 +3370,14 @@ private:
       DropNode(n);
       return;
     }
-    if (expired) {
-      DropExpired(n);
-      return;
-    }
+    // SAM-163 (round-1 minor): late — раз на задачу: у Range-узлов один
+    // ParallelFor-вызов — один учёт (первый опоздавший срез ставит флаг
+    // батча), а не по числу срезов.
+    if (expired &&
+        (n->kind != JobNode::Kind::Range || n->batch == nullptr ||
+         n->batch->late_reported.exchange(1, std::memory_order_acq_rel) ==
+             0))
+      MarkLate(n, pool_tick_.load(std::memory_order_acquire));
     ActiveJobExec exec{};
     exec.tid = std::this_thread::get_id();
     exec.owner_token = n->owner_token;
@@ -3289,7 +3386,7 @@ private:
     exec.lane = n->lane.load(std::memory_order_relaxed);
     exec.fn = (n->kind == JobNode::Kind::Range) ? nullptr : n->fn;
     exec.enqueue_ns = n->enqueue_ns;
-    exec.wait_id = n->wait_id; // handle (Range: 0 → кортеж, как раньше)
+    exec.wait_id = n->wait_id; // handle узла (у Range — тоже, SAM-163)
     const uint16_t slot = ClaimActiveSlot(exec);
 
     // SAM-120: EcoQoS на время Background-задачи, обратно — на
@@ -3309,8 +3406,8 @@ private:
 
     // Трейс start: номер процессора (нужен задаче топологии), CPU
     // запрашивается только при включённом трейсе. Поведение не меняем.
-    // SAM-119: у Range-узлов wait_id общий 0 — параллельные срезы перезаписали
-    // бы друг друга при стыковке Start/End по job_id в экспорте, поэтому ключом
+    // SAM-119: параллельные срезы делили бы один wait_id и перезаписали бы
+    // друг друга при стыковке Start/End по job_id в экспорте, поэтому ключом
     // служит адрес узла (уникален, пока узел жив; FreeNode — после End).
     const uint64_t trace_job = (n->kind == JobNode::Kind::Range)
                                    ? reinterpret_cast<uint64_t>(n)
@@ -3357,15 +3454,16 @@ private:
   // Переложенный по boost узел НЕ возвращается (снова подберётся опросом из
   // laneq_); снятый из дека — уже без admission-резерва, как в PopLane.
   // Возвращает узел или nullptr.
-  // Хвост опроса: нижние полосы порядком WorkerLaneOrder без Critical
-  // (Critical уже разобран PopTopImpl выше). Для быстрых и при выключенном
+  // Хвост опроса: нижние полосы порядком WorkerLaneOrder, lane 0 — строгим
+  // правилом LaneAllowedForWorker (E при hetero+topo-aware его не берёт;
+  // Critical уже разобран PopTopImpl выше). Для быстрых и при выключенном
   // флаге/однородном CPU — ровно старый порядок (Default, Background).
   JobNode *PopLowerFor(bool fast) {
-    const auto order = WorkerLaneOrder(
-        fast, topology_aware_.load(std::memory_order_relaxed),
-        cpu_topo_.Heterogeneous());
+    const bool aware = topology_aware_.load(std::memory_order_relaxed);
+    const bool hetero = cpu_topo_.Heterogeneous();
+    const auto order = WorkerLaneOrder(fast, aware, hetero);
     for (uint8_t lane : order) {
-      if (lane == 0)
+      if (!LaneAllowedForWorker(fast, aware, hetero, lane))
         continue;
       if (JobNode *n = PopLane(lane))
         return n;
@@ -3617,6 +3715,7 @@ public:
       n->owner_token = batch.owner_token;
       n->lane.store(1, std::memory_order_relaxed);
       n->enqueue_ns = SteadyNs();
+      AssignWaitId(n); // SAM-163: у срезов тоже handle (см. AssignWaitId)
       const SubmitResult sr = SubmitNode(n);
       if (sr != SubmitResult::kOk) {
         // Останов или лимит admission: чанк — инлайн, как остаток выше.
@@ -3669,9 +3768,11 @@ public:
     ReleaseActiveSlot(help_slot);
   }
 
-  // Старый путь Jobs_EnqueueAsync поверх Spawn: полоса Default, без inline-state.
-  // Быстрый путь — без mtx_ (started_/worker_count_ — атомики); инлайн при
-  // останове/admission — как раньше.
+  // Путь Jobs_EnqueueAsync поверх Spawn без inline-state: явной полосы в
+  // сигнатуре нет, поэтому Inherit-резолв как в SubmitDesc — полоса создателя
+  // (эффективная, с учётом донаций), вне задачи пула — полоса текущей
+  // подписки, иначе Default. Быстрый путь — без mtx_ (started_/
+  // worker_count_ — атомики); инлайн при останове/admission — как раньше.
   void EnqueueAsync(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
     if (!fn || g_InDllDetach.load(std::memory_order_acquire))
       return;
@@ -3693,7 +3794,15 @@ public:
       n->fn = fn;
       n->ctx = ctx;
       n->owner_token = owner_token;
-      n->lane.store(1, std::memory_order_relaxed);
+      // SAM-163 (R-02): без явной полосы — наследование как Inherit в
+      // SubmitDesc (создатель/подписка/Default). orig_lane — база Unboost.
+      uint8_t async_lane = 1;
+      if (JobNode *creator = tl_CurrentNode)
+        async_lane = ClampLane(creator->EffLane());
+      else if (tl_SubLane != 0xFF)
+        async_lane = ClampLane(tl_SubLane);
+      n->lane.store(async_lane, std::memory_order_relaxed);
+      n->orig_lane = async_lane;
       n->wait_id = (static_cast<uint64_t>(
                         n->generation.load(std::memory_order_relaxed))
                     << 32) |
@@ -4556,7 +4665,10 @@ public:
       if (reject)
         *reject = r;
     };
-    if (!desc || !desc->fn || lane > 2 || desc->state_size > 64) {
+    // SAM-163: 0xFF (kInheritLane) — не отброс: резолвится ниже в полосу
+    // создателя / текущей подписки / Default.
+    if (!desc || !desc->fn || (lane > 2 && lane != 0xFF) ||
+        desc->state_size > 64) {
       set_reject(SchedReject::kBadDesc);
       return 0;
     }
@@ -4610,7 +4722,20 @@ public:
     n->stop_flag = desc->stop_flag;
     n->owner_token = desc->owner_token;
     n->deadline_tick = desc->deadline_tick;
-    n->lane.store(lane, std::memory_order_relaxed);
+    // SAM-163 (R-02): Inherit (0xFF) — полоса создателя (эффективная, с учётом
+    // донаций); вне задачи пула — полоса текущей подписки (EventBus::Publish
+    // ставит tl_SubLane вокруг колбэка), иначе Default. orig_lane — база
+    // возврата Unboost.
+    uint8_t resolved_lane = lane;
+    if (resolved_lane == 0xFF) {
+      resolved_lane = 1;
+      if (JobNode *creator = tl_CurrentNode)
+        resolved_lane = ClampLane(creator->EffLane());
+      else if (tl_SubLane != 0xFF)
+        resolved_lane = ClampLane(tl_SubLane);
+    }
+    n->lane.store(resolved_lane, std::memory_order_relaxed);
+    n->orig_lane = resolved_lane;
     n->enqueue_ns = SteadyNs();
     n->wait_id = (static_cast<uint64_t>(
                       n->generation.load(std::memory_order_relaxed))
@@ -4640,10 +4765,11 @@ public:
   }
 
   // Невалидная полоса — честный отказ (0), как LaneSubmit: тихого маппинга
-  // в Default нет, SubmitDesc отклоняет lane>2.
+  // в Default нет, SubmitDesc отклоняет lane>2 (кроме 0xFF-Inherit).
   // SAM-121: исход — в TLS вызывающего (потоковый LastRejectReason).
   uint64_t Spawn(const dota::JobsTaskDesc *desc) {
-    if (!desc || desc->lane > 2) {
+    // SAM-163: 0xFF (Inherit) резолвится в SubmitDesc, здесь — не отброс.
+    if (!desc || (desc->lane > 2 && desc->lane != 0xFF)) {
       tl_LastReject = SchedReject::kBadDesc;
       return 0;
     }
@@ -4655,7 +4781,8 @@ public:
 
   // Полоса — явный параметр (побеждает desc->lane); Spawn читает desc->lane.
   uint64_t LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc) {
-    if (lane > 2) {
+    // SAM-163: 0xFF (Inherit) резолвится в SubmitDesc, здесь — не отброс.
+    if (lane > 2 && lane != 0xFF) {
       tl_LastReject = SchedReject::kBadDesc;
       return 0;
     }
@@ -4880,6 +5007,23 @@ public:
                : 0;
   }
 
+  // SAM-163 (R-03): опоздавшие задачи (выполнены после дедлайна, не сброшены).
+  uint64_t OwnerLate(uint64_t owner) const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    auto it = owner_states_.find(owner);
+    return (it != owner_states_.end())
+               ? it->second->late.load(std::memory_order_relaxed)
+               : 0;
+  }
+
+  uint64_t OwnerLateTicks(uint64_t owner) const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    auto it = owner_states_.find(owner);
+    return (it != owner_states_.end())
+               ? it->second->late_ticks.load(std::memory_order_relaxed)
+               : 0;
+  }
+
   uint64_t AgedPromoted() const noexcept {
     return aged_promoted_.load(std::memory_order_relaxed);
   }
@@ -4946,6 +5090,9 @@ public:
       uint32_t q[3] = {0, 0, 0};
       uint64_t rej = 0;
       uint64_t def = 0;
+      // SAM-163 (R-03): опоздавшие задачи — живой учёт, как queued/rejected.
+      uint64_t late = 0;
+      uint64_t late_ticks = 0;
     };
     std::unordered_map<uint64_t, Live> live;
     {
@@ -4956,6 +5103,8 @@ public:
           l.q[i] = kv.second->queued[i].load(std::memory_order_relaxed);
           l.rej += kv.second->rejected[i].load(std::memory_order_relaxed);
         }
+        l.late = kv.second->late.load(std::memory_order_relaxed);
+        l.late_ticks = kv.second->late_ticks.load(std::memory_order_relaxed);
         live[kv.first] = l;
       }
       // Pending main-tick continuations — пойдут в следующий тик.
@@ -4989,6 +5138,8 @@ public:
           row.queued[i] = l->q[i];
         row.admission_rejects = l->rej;
         row.deferred = l->def;
+        row.late = l->late;
+        row.late_ticks = l->late_ticks;
       }
       auto qit = quotas.find(owner);
       if (qit != quotas.end()) {
@@ -5067,6 +5218,11 @@ public:
     JobNode *node = DecodeHandle(h);
     if (!node)
       return;
+    // SAM-163: join себя — no-op. Своя задача не завершена по построению, а
+    // helping её не подберёт (узел Running снят с очередей): без этого
+    // воркер ждал бы сам себя до конца тика/пула.
+    if (node == tl_CurrentNode)
+      return;
     const uint32_t hg = static_cast<uint32_t>(h >> 32);
     if (IsHandleTerminal(node, hg))
       return;
@@ -5112,6 +5268,87 @@ public:
     if (b != 0 && b != a)
       WaitHandle(b);
     // Таблицы больше нет: узел переиспользуется сам, stale-handle безопасны.
+  }
+
+  // SAM-163 (R-03): явные вербы наследования приоритета (ABI Jobs_CurrentTask /
+  // Jobs_BoostTask / Jobs_UnboostTask). Тонкие: вся механика — в MaybeBoost /
+  // laneq_ выше, здесь только декодирование handle и границы no-op.
+  // CurrentTask — handle задачи текущего воркера (wait_id узла), 0 вне пула.
+  // Чтение wait_id своего узла во время исполнения: узел принадлежит воркеру
+  // до Complete, гонки нет.
+  uint64_t CurrentTask() const noexcept {
+    const JobNode *n = tl_CurrentNode;
+    return n ? n->wait_id : 0;
+  }
+
+  // BoostTask — отдать свой эффективный приоритет цели: та же донация, что в
+  // Join2 (липкая min-wins; queued-цель поднимается, бегущей — только донация
+  // для транзитивных join). Вне пула — no-op (MaybeBoost требует донора).
+  void BoostTask(uint64_t target) { MaybeBoost(target); }
+
+  // UnboostTask — снять ОДНУ донацию вызывающего и, когда доноров не осталось,
+  // вернуть queued-цель на исходную полосу (orig_lane на submit).
+  // Stale/невалидный handle — no-op. Пока доноры есть — флаг и полоса
+  // сохраняются: один unlock при нескольких вейтерах чужие донации не стирает
+  // (round-2 minor). Несбалансированный вызов (счётчик уже ноль — чужая доля,
+  // например host-Join2) — тоже no-op, флаг не трогаем. Цель в деке вора
+  // (lane там не менялась) или уже взята воркером — только учёт счётчика;
+  // RequeueBoosted с активным флагом по-прежнему поднимет узел при взятии.
+  void UnboostTask(uint64_t h) {
+    if (h == 0)
+      return;
+    JobNode *target = DecodeHandle(h);
+    if (!target)
+      return;
+    const uint32_t hg = static_cast<uint32_t>(h >> 32);
+    if (target->generation.load(std::memory_order_relaxed) != hg)
+      return; // stale handle
+    // Снять одну долю с полом на нуле (защита от несбалансированных вызовов).
+    uint32_t donors = target->boost_donors.load(std::memory_order_relaxed);
+    while (donors > 0) {
+      if (target->boost_donors.compare_exchange_weak(donors, donors - 1,
+                                                    std::memory_order_relaxed,
+                                                    std::memory_order_relaxed))
+        break;
+    }
+    if (donors == 0)
+      return; // снимать нечего — чужие донации (и флаг) не трогаем
+    if (donors > 1)
+      return; // остались доноры — флаг и полоса сохраняются
+    target->boost_lane.store(0xFF, std::memory_order_relaxed);
+    const uint8_t orig = ClampLane(target->orig_lane);
+    const uint8_t cur =
+        ClampLane(target->lane.load(std::memory_order_relaxed));
+    // SAM-163: возврат сохраняет законный aging-промоушн: состарившийся
+    // Background, поднятый свипом в Default, по чужому Unboost не уезжает в
+    // хвост исходной полосы — остаётся в Default (в голову, как при свипе).
+    // enqueue_tick после публикации только читается — гонки нет.
+    uint8_t dest = orig;
+    bool dest_head = false;
+    if (orig == 2) {
+      const SchedParams sp = LoadSchedParams();
+      if (sp.aging_k != 0 &&
+          static_cast<int32_t>(pool_tick_.load(std::memory_order_relaxed) -
+                               target->enqueue_tick) >
+              static_cast<int32_t>(sp.aging_k)) {
+        dest = 1;
+        dest_head = true;
+      }
+    }
+    if (cur == dest)
+      return;
+    if (target->state.load(std::memory_order_acquire) != JobNode::kQueued)
+      return; // исполняется/завершена: полоса уже не важна
+    if (laneq_[cur].Remove(target, h)) {
+      TransferQueueSlot(target, dest);
+      target->lane.store(dest, std::memory_order_relaxed);
+      if (dest_head)
+        laneq_[dest].PushHead(target, owner_weights_);
+      else
+        laneq_[dest].Push(target, owner_weights_, dest <= 1);
+    }
+    // Remove мимо (дек вора / гонка взятия): доноров больше нет, узел исполнится
+    // как есть — быстрее любой перекладки (как в MaybeBoost).
   }
 
   // Кооперативная уступка внутри длинной задачи: исполняет один чужой узел
@@ -5498,6 +5735,9 @@ uint64_t Jobs_SnapshotAcquire(uint32_t tick);
 void Jobs_SnapshotRelease(uint64_t snap_handle);
 uint64_t Jobs_LaneSubmit(uint8_t lane, const dota::JobsTaskDesc *desc);
 uint8_t Jobs_LastRejectReason(); // SAM-121 (реализация — schema_bridge_abi_services.cpp)
+uint64_t Jobs_CurrentTask(); // SAM-163 (реализация — schema_bridge_abi_services.cpp)
+void Jobs_BoostTask(uint64_t target); // SAM-163 (реализация — schema_bridge_abi_services.cpp)
+void Jobs_UnboostTask(uint64_t target); // SAM-163 (реализация — schema_bridge_abi_services.cpp)
 int32_t Render_LoadFont(std::string_view /*name*/, uint32_t /*flags*/,
                         int32_t /*weight*/);                  // L7578
 dota::Vec2 Render_ScreenSize();                               // L7583

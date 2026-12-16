@@ -286,7 +286,12 @@ def self_test() -> int:
     # Merge SAM-174 + SAM-158: 572 (dev, SAM-164) + 10 хвостовых
     # [Group:Memory] вербов SAM-174 + Jobs_PoolStats appendix SAM-158 = 584.
     # SAM-179: +8 Appendix [Group:Runtime] вербов (Io_*/Timer_*) = 592.
-    check(len(rows) == 592, "count", f"{len(rows)}")
+    # Merge SAM-163 + SAM-174 + SAM-158: 572 (dev, SAM-164) +
+    # Jobs_PoolStats appendix SAM-158 + 11 Memory appendix SAM-174
+    # (dev, индексы 573-583) + 3 Jobs appendix SAM-163 (584-586) = 587.
+    # Merge SAM-179 + dev SAM-163 (this merge, union): 584 + 3 Jobs (584-586)
+    # + 8 Runtime (587-594) = 595.
+    check(len(rows) == 595, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"

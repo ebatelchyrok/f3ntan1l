@@ -640,6 +640,8 @@ struct PoolTraceOwnerRow {
   uint64_t p99_ns = 0;
   uint32_t queued[3] = {0, 0, 0}; // задачи в очереди по полосам (живой счёт)
   uint64_t admission_rejects = 0; // отказы admission суммарно по полосам
+  uint64_t late = 0;       // задач выполнено после дедлайна (SAM-163, R-03)
+  uint64_t late_ticks = 0; // суммарное опоздание в тиках (SAM-163, R-03)
   uint64_t deferred = 0; // pending main-tick continuations (пойдут в след. тик)
   uint64_t quota_used = 0;   // байты квоты модуля (0 — owner без модуля)
   uint64_t quota_limit = 0;
