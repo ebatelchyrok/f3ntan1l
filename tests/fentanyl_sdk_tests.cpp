@@ -22930,7 +22930,8 @@ bool RunSuiteSam164(const HostBindings &host,
   // Merge SAM-174 + SAM-158 + SAM-164: 572 dev verbs + Jobs_PoolStats
   // appendix + 11 SAM-174 Memory appendix (review round 1: the Memory tail
   // moved behind Jobs_PoolStats, so Jobs keeps its base index 572) = 584.
-  CHECK(kApiVerbCount == 584u);
+  // SAM-179: +8 Appendix [Group:Runtime] verbs (Io_*/Timer_*) = 592.
+  CHECK(kApiVerbCount == 592u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
