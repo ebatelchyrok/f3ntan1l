@@ -1100,13 +1100,15 @@ vscript-coverage-check:
 # SAM-178 review fix 1: +899 B manifest.hpp 14792 -> 15691 (BadModes reject +
 # ManifestExportsMatch + CheckManifest modes gate, task K-15); T0 lean/T1
 # unchanged -> all = 1050753 re-measured on this tree; re-pinned to fact.
+# SAM-191 CI fix 2: +156 B manifest.hpp 17340 -> 17496 (RestartStrategy
+# OTP-supervision K-09; T0 lean/T1 unchanged) -> all = 1052558; re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85336
     $t1max = 256476
-    $allmax = 1052402
+    $allmax = 1052558
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

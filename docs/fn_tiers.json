@@ -1,7 +1,7 @@
 {
   "t0_lean": 85336,
   "t1": 256476,
-  "all": 1052402,
+  "all": 1052558,
   "files": {
     "algo": 30914,
     "bits": 5854,
@@ -34,7 +34,7 @@
     "inplace_vec": 20530,
     "interner": 4204,
     "lru_cache": 8145,
-    "manifest": 17340,
+    "manifest": 17496,
     "match": 4614,
     "math": 11453,
     "mem": 10488,
