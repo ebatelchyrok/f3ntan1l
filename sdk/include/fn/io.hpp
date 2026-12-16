@@ -3,11 +3,12 @@
 // fn::io — файловые запросы плагина через ядро (plan_v3 K-12, SAM-179).
 //
 // Плагин не трогает файловую систему напрямую: чтение, запись и дописывание
-// идут вербами Io_* в каталог плагина, ядро объединяет мелкие записи
-// (Append буферизуется, сброс — Io_Flush или выгрузка) и никогда не пишет
-// на диск из игрового потока. Пути — относительные файлы внутри песочницы
-// хоста; валидация одна на обе стороны (ValidatePluginPath ниже): хост
-// ею же режет побеги, поэтому обход песочницы невозможен по построению.
+// идут вербами Io_* в каталог плагина. Записи асинхронны: Write ставит
+// операцию фоновому писарю ядра, мелкие Append копятся в ядерном буфере,
+// сброс — Io_Flush или выгрузка; диск трогает только поток писаря, игровой
+// не ждёт и не пишет. Пути — относительные файлы внутри песочницы хоста;
+// валидация одна на обе стороны (ValidatePluginPath ниже): хост ею же режет
+// побеги, поэтому обход песочницы невозможен по построению.
 //
 // Права: вербы открыты всем (cap 0, как Hook_Subscribe), право проверяется
 // по пути внутри верба: свой каталог — всегда, вне своего — только с
@@ -58,8 +59,11 @@ constexpr const char *Describe(IoResult r) noexcept {
 }
 
 // Каноническая форма пути (K-12): 1..128 байт, только '/' как разделитель,
-// без абсолютных путей, дисков, NUL, '.'/'..'-сегментов и пустых сегментов.
-// Строгость — намеренно: один канон на плагин и хост, нормализации нет.
+// без абсолютных путей, дисков, NUL, пустых сегментов, сегментов из одних
+// точек ("...", ".. .") и сегментов с точкой/пробелом на конце (".. ", "x ").
+// Win32-нормализация CreateFileW сводит такие хвосты к "." / ".." /
+// совпадающему имени, поэтому канон режет их заранее: нормализации нет,
+// один канон на плагин и хост.
 inline constexpr size_t kMaxIoPathLen = 128;
 
 // What: проверить путь до обращения к ядру (та же функция режет побеги в хосте).
@@ -72,6 +76,8 @@ constexpr IoResult ValidatePluginPath(std::string_view path) noexcept {
   if (path.front() == '/' || path.back() == '/')
     return IoResult::BadPath;
   size_t seg = 0;
+  bool all_dots = true; // сегмент пока состоит из одних точек
+  char last = '\0';     // последний байт сегмента (хвосты Win32)
   for (size_t i = 0; i <= path.size(); ++i) {
     const char c = i < path.size() ? path[i] : '/';
     if (c == '\\' || c == ':' || c == '\0')
@@ -79,14 +85,19 @@ constexpr IoResult ValidatePluginPath(std::string_view path) noexcept {
     if (c == '/') {
       if (seg == 0)
         return IoResult::BadPath; // пустой сегмент ("a//b")
-      if (seg == 1 && path[i - 1] == '.')
-        return IoResult::BadPath; // "."-сегмент
-      if (seg == 2 && path[i - 1] == '.' && path[i - 2] == '.')
-        return IoResult::BadPath; // ".."-сегмент (побег из песочницы)
+      if (all_dots)
+        return IoResult::BadPath; // ".", "..", "..." (побег из песочницы)
+      if (last == '.' || last == ' ')
+        return IoResult::BadPath; // ".. ", ".. .", "x " сводит CreateFileW
       seg = 0;
+      all_dots = true;
+      last = '\0';
       continue;
     }
     ++seg;
+    if (c != '.')
+      all_dots = false;
+    last = c;
     if (seg > kMaxIoPathLen)
       return IoResult::BadPath;
   }
@@ -118,7 +129,8 @@ inline IoPathBuf MakeIoPath(std::string_view path) noexcept {
 }
 
 // What: прочитать файл плагина; out == nullptr — только узнать размер.
-// Low-level: один верб Io_Load (ядро читает вне игрового потока).
+// Low-level: один верб Io_Load (сначала ждёт очередь писаря — чтение
+// после Write/Append видит свежее — затем читает синхронно).
 // Cost: одна копия в буфер вызывающего; блокировок плагина нет.
 // Thread: любой поток; колбэк ядра не требуется.
 inline IoResult Load(std::string_view path, void *out, size_t cap,
@@ -133,8 +145,10 @@ inline IoResult Load(std::string_view path, void *out, size_t cap,
 }
 
 // What: перезаписать файл плагина целиком (settings.json пишет этим).
-// Low-level: один верб Io_Write (ядро пишет вне игрового потока).
-// Cost: одна запись; ядро не читает файл обратно.
+// Low-level: один верб Io_Write (операция ставится фоновому писарю ядра;
+// диск трогает только его поток, игровой не ждёт). Видимость на диске —
+// после Flush/выгрузки; Load после Write видит свежее (ждёт очередь).
+// Cost: одна копия в очередь ядра; диска может не быть до Flush.
 // Thread: любой поток; колбэк ядра не требуется.
 inline IoResult Write(std::string_view path, const void *data,
                       size_t size) noexcept {
@@ -184,6 +198,14 @@ static_assert(ValidatePluginPath("../escape") == IoResult::BadPath);
 static_assert(ValidatePluginPath("a/../../b") == IoResult::BadPath);
 static_assert(ValidatePluginPath("a//b") == IoResult::BadPath);
 static_assert(ValidatePluginPath("a/./b") == IoResult::BadPath);
+static_assert(ValidatePluginPath("...") == IoResult::BadPath);
+static_assert(ValidatePluginPath("a/.../b") == IoResult::BadPath);
+static_assert(ValidatePluginPath(".. ") == IoResult::BadPath);
+static_assert(ValidatePluginPath("a/.. /b") == IoResult::BadPath);
+static_assert(ValidatePluginPath("a/.. ./b") == IoResult::BadPath);
+static_assert(ValidatePluginPath("a/b ") == IoResult::BadPath);
+static_assert(ValidatePluginPath("a/b.") == IoResult::BadPath);
+static_assert(ValidatePluginPath("a/b c/d.json") == IoResult::Ok);
 static_assert(ValidatePluginPath("a\\b") == IoResult::BadPath);
 static_assert(ValidatePluginPath("dir/") == IoResult::BadPath);
 static_assert(Describe(IoResult::Ok) == std::string_view("ok"));

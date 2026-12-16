@@ -433,13 +433,25 @@ inline JsonError SliceValue(Cursor &c, const char *&begin,
   begin = c.p;
   const char ch = *c.p;
   if (ch == '"') {
-    char tmp[4]{};
-    size_t nl = 0;
-    const JsonError e = ParseString(c, tmp, sizeof(tmp), &nl);
-    if (e != JsonError::Ok)
-      return e;
-    finish = c.p;
-    return JsonError::Ok;
+    // Строки любой длины: ищем закрывающую кавычку проходом (эскейпы
+    // пропускаем), без копирования в счётный буфер — иначе active_profile
+    // длиннее буфера ронял весь Load.
+    ++c.p;
+    while (c.p < c.end) {
+      const char k = *c.p++;
+      if (k == '\\') {
+        if (c.p >= c.end)
+          return JsonError::Truncated;
+        ++c.p;
+      } else if (k == '"') {
+        finish = c.p;
+        return JsonError::Ok;
+      } else if (k == '\n') {
+        ++c.line;
+        return JsonError::BadString;
+      }
+    }
+    return JsonError::Truncated;
   }
   if (ch == '{' || ch == '[') {
     const char open = ch, close = ch == '{' ? '}' : ']';
@@ -941,7 +953,10 @@ template <typename Schema> struct Registry {
     need += EmitEscaped(w, ActiveProfileName(), put);
     need_put("\",\"values\":{");
     bool first = true;
-    ::fn::reflect::ForEachField(live, [&](std::string_view name, auto &field) {
+    // Секция values — БАЗА, не live: иначе значения активного профиля
+    // прикипали бы к базе на диске и переживали удаление профиля.
+    // Профили едут своими снимками в секции profiles ниже.
+    ::fn::reflect::ForEachField(base_, [&](std::string_view name, auto &field) {
       using F = std::remove_cvref_t<decltype(field)>;
       if constexpr (!IsSetting<F>::value)
         return;
@@ -1000,11 +1015,24 @@ template <typename Schema> struct Registry {
   }
 
   // What: сохранить settings.json в каталог плагина.
-  // Low-level: Save выше + верб Io_Write.
+  // Low-level: виджеты в live, live — в базу (без профиля) или в снимок
+  // активного профиля, затем Save выше + верб Io_Write.
   // Cost: одна запись файла; нет аллокаций.
   // Thread: любой поток.
   bool SaveFile() noexcept {
     SyncFromWidgets();
+    if (active_ >= 0 &&
+        static_cast<size_t>(active_) < kMaxProfiles &&
+        profiles_[static_cast<size_t>(active_)].used) {
+      // Правка под профилем пишется в ЕГО снимок, база не трогается.
+      ProfileSlot &s = profiles_[static_cast<size_t>(active_)];
+      s.snap = live;
+      s.present = AllSettingsMask();
+      ClearWidgets(s.snap);
+    } else {
+      base_ = live;
+      ClearWidgets(base_);
+    }
     const size_t need = Save(file_, kSettingsFileCap);
     if (need + 1 > kSettingsFileCap)
       return false;
@@ -1213,6 +1241,10 @@ private:
   // Low-level: reflect-обход двух схем, без вербов хоста.
   // Cost: O(поля); нет аллокаций, нет блокировок.
   // Thread: любой поток.
+  //
+  // Значения копируются, привязки виджетов dst НЕ трогаются: RebuildLive
+  // обязан сохранять меню-подписки живой схемы (иначе меню отваливалось
+  // от значений). Снимки чистят виджеты сами, явно (StoreProfile и ниже).
   static void CopyMasked(Schema &dst, const Schema &src,
                          uint64_t mask) noexcept {
     size_t idx = 0;
@@ -1236,7 +1268,6 @@ private:
         }
       }
     });
-    ClearWidgets(dst);
   }
 
   // What: перестроить живую схему (база + активный профиль).

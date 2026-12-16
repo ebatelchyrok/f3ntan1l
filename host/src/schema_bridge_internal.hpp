@@ -6260,7 +6260,8 @@ int32_t Io_Write(const char *path, const void *data, size_t size) noexcept; // S
 int32_t Io_Append(const char *path, const void *data, size_t size) noexcept; // SAM-179
 int32_t Io_Flush() noexcept; // SAM-179
 uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
-                   void (*fn)(void *ctx), void *ctx, uint64_t owner) noexcept; // SAM-179
+                   void (*fn)(void *ctx), void *ctx, uint64_t owner,
+                   uint8_t level) noexcept; // SAM-179
 bool Timer_Cancel(uint64_t timer_id) noexcept; // SAM-179
 uint32_t Timer_CancelByOwner(uint64_t owner) noexcept; // SAM-179
 uint32_t Timer_AliveCount(uint64_t owner) noexcept; // SAM-179
@@ -6272,4 +6273,5 @@ namespace host {
 void TimerCancelForModule(uint64_t module_id) noexcept;
 void KernelTimersPump(uint32_t tick_count) noexcept;
 void IoFlushAll() noexcept;
+void IoShutdown() noexcept;
 } // namespace host

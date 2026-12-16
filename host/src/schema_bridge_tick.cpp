@@ -79,6 +79,9 @@ void SchemaBridge::Shutdown() {
   const bool terminating =
       g_HostProcessTerminating.load(std::memory_order_acquire);
   g_JobSystem.Shutdown(in_detach, terminating);
+  // SAM-179: фоновый писарь останавливается после осушения очереди
+  // (join без лоадер-лока: поток ждёт только condition_variable).
+  host::IoShutdown();
   if (terminating) {
     return;
   }

@@ -1044,7 +1044,7 @@ enum class GlobalKind : std::uint8_t;
   X(int32_t, Io_Flush, ())                                                       \
   X(uint64_t, Timer_Arm,                                                         \
     (uint8_t clock, uint64_t delay_units, uint64_t period_units,                 \
-     void (*fn)(void *ctx), void *ctx, uint64_t owner))                          \
+     void (*fn)(void *ctx), void *ctx, uint64_t owner, uint8_t level))           \
   X(bool, Timer_Cancel, (uint64_t timer_id))                                     \
   X(uint32_t, Timer_CancelByOwner, (uint64_t owner))                             \
   X(uint32_t, Timer_AliveCount, (uint64_t owner))

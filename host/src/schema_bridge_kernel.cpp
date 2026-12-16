@@ -21,11 +21,16 @@
 #include "fn/timers.hpp"
 #include "kernel_process.hpp"
 
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
+#include <deque>
 #include <filesystem>
+#include <map>
 #include <mutex>
+#include <new>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -53,6 +58,23 @@ std::wstring PluginStem(const std::wstring &path) {
   return dot == std::wstring::npos ? base : base.substr(0, dot);
 }
 
+// Что: stem обязан быть обычным именем каталога: непустой, не "."/"..",
+// без разделителей. Модуль ".dll" даёт stem "" (свой каталог = корень),
+// "...dll" — stem ".." (выход за корень): оба отклоняются здесь, а не
+// префиксом ниже.
+bool IsValidStem(const std::wstring &stem) noexcept {
+  if (stem.empty() || stem == L"." || stem == L"..")
+    return false;
+  return stem.find_first_of(L"/\\") == std::wstring::npos;
+}
+
+// Что: итог обязан лежать под корнем песочницы (пояс и подтяжки поверх
+// канона ValidatePluginPath, не нормализация).
+bool UnderRoot(const std::wstring &root, const std::wstring &out) noexcept {
+  return out.size() > root.size() && out.compare(0, root.size(), root) == 0 &&
+         out[root.size()] == L'\\';
+}
+
 // Разрешить путь: 0 = свой каталог, 1 = корень (нужен kCapFiles), -1 = отказ.
 int ResolveIoPath(const wchar_t *rel_wide, host::CoffEnvironment *env,
                   std::wstring &out) noexcept {
@@ -72,19 +94,25 @@ int ResolveIoPath(const wchar_t *rel_wide, host::CoffEnvironment *env,
     if (!env) {
       // Хост/тест без модуля: доверенный вызывающий, корень песочницы.
       out = root + L'\\' + rel;
-      return 1;
+      return UnderRoot(root, out) ? 1 : -1;
     }
-    const std::wstring own = root + L'\\' + PluginStem(env->path);
+    const std::wstring stem = PluginStem(env->path);
+    if (!IsValidStem(stem))
+      return -1;
+    const std::wstring own = root + L'\\' + stem;
+    if (!UnderRoot(root, own))
+      return -1;
     if (has_files) {
       out = root + L'\\' + rel;
       // Держать внутри корня: канон уже вырезал "..", префикс — пояс и
       // подтяжки (defense in depth, не нормализация).
-      if (out.size() < root.size() ||
-          out.compare(0, root.size(), root) != 0)
+      if (!UnderRoot(root, out))
         return -1;
       return 1;
     }
     out = own + L'\\' + rel;
+    if (!UnderRoot(root, out))
+      return -1;
     return 0;
   } catch (...) {
     return -1;
@@ -99,7 +127,9 @@ int32_t IoCode(fn::io::IoResult r) noexcept {
 bool WriteWholeFile(const std::wstring &path, const char *data,
                     size_t size) noexcept {
   try {
-    const size_t slash = path.find_last_of(L"\\/ ");
+    // Набор разделителей — только каталоги: пробел здесь обрезал бы путь
+    // с пробелом в имени файла и создал чужой каталог.
+    const size_t slash = path.find_last_of(L"\\/");
     if (slash != std::wstring::npos) {
       std::error_code ec;
       std::filesystem::create_directories(path.substr(0, slash), ec);
@@ -124,6 +154,128 @@ bool WriteWholeFile(const std::wstring &path, const char *data,
 
 } // namespace
 
+// --- Фоновый писарь (K-12): диск трогает только свой поток ---
+//
+// Io_Write/Append лишь ставят операции в очередь и возвращаются: игровой
+// поток никогда не ждёт диска. Один поток-писарь разгребает очередь FIFO;
+// Io_Flush ждёт её осушения, Io_Load — тоже (чтение после записи видит
+// свежее). Поток переживает выгрузки (очередь общая); останавливает его
+// IoShutdown из SchemaBridge::Shutdown после финального осушения.
+
+struct FileOp {
+  std::wstring path;
+  std::string bytes;
+  bool append = false; // false = перезаписать целиком, true = дописать
+};
+
+std::mutex g_FileMtx;
+std::condition_variable g_FileCv;
+std::deque<FileOp> g_FileQueue;
+uint64_t g_FileInflight = 0; // поставлено, но не дописано писарем
+uint64_t g_FileErrors = 0;   // неуспехи операций текущего Flush
+bool g_FileStop = false;
+bool g_FileThreadOn = false;
+std::thread g_FileThread;
+
+// Одна операция — на диске, в потоке писаря. Каталоги создаются и для
+// дописок (вложенные пути Append), ошибки копятся вызывающим Flush.
+bool RunFileOp(const FileOp &op) noexcept {
+  try {
+    if (!op.append)
+      return WriteWholeFile(op.path, op.bytes.data(), op.bytes.size());
+    const size_t slash = op.path.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) {
+      std::error_code ec;
+      std::filesystem::create_directories(op.path.substr(0, slash), ec);
+    }
+    HANDLE h = CreateFileW(op.path.c_str(), FILE_APPEND_DATA,
+                           FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+      return false;
+    DWORD written = 0;
+    const bool ok =
+        op.bytes.empty() ||
+        (WriteFile(h, op.bytes.data(), static_cast<DWORD>(op.bytes.size()),
+                   &written, nullptr) &&
+         written == static_cast<DWORD>(op.bytes.size()));
+    CloseHandle(h);
+    return ok;
+  } catch (...) {
+    return false;
+  }
+}
+
+void FileThreadMain() noexcept {
+  for (;;) {
+    FileOp op;
+    try {
+      std::unique_lock<std::mutex> lock(g_FileMtx);
+      g_FileCv.wait(lock,
+                    [] { return g_FileStop || !g_FileQueue.empty(); });
+      if (g_FileQueue.empty()) {
+        if (g_FileStop)
+          return; // очередь пуста и велено стоять: писарь уходит
+        continue;
+      }
+      op = std::move(g_FileQueue.front());
+      g_FileQueue.pop_front();
+    } catch (...) {
+      return;
+    }
+    const bool ok = RunFileOp(op);
+    try {
+      std::lock_guard<std::mutex> lock(g_FileMtx);
+      if (!ok)
+        ++g_FileErrors;
+      if (g_FileInflight > 0)
+        --g_FileInflight;
+    } catch (...) {
+    }
+    g_FileCv.notify_all();
+  }
+}
+
+// Писарь ленивый: первый вызов из любого потока. Вызывающий держит g_FileMtx.
+void EnsureFileThreadLocked() noexcept {
+  if (g_FileThreadOn)
+    return;
+  try {
+    g_FileThread = std::thread(&FileThreadMain);
+    g_FileThreadOn = true;
+  } catch (...) {
+    // Нет потока — вызывающий пишет синхронно (деградация, не отказ).
+  }
+}
+
+// Поставить операцию писарю; false = нет потока, пишите сами.
+// Принимает по константной ссылке: при отказе очередь не тронута и
+// вызывающий дописывает тем же объектом синхронно.
+bool EnqueueFileOp(const FileOp &op) noexcept {
+  try {
+    std::lock_guard<std::mutex> lock(g_FileMtx);
+    if (g_FileStop)
+      return false;
+    EnsureFileThreadLocked();
+    if (!g_FileThreadOn)
+      return false;
+    g_FileQueue.push_back(op);
+    ++g_FileInflight;
+  } catch (...) {
+    return false;
+  }
+  g_FileCv.notify_one();
+  return true;
+}
+
+// Дождаться осушения очереди (Flush и Load: чтение видит свои записи).
+void WaitFileIdle() noexcept {
+  try {
+    std::unique_lock<std::mutex> lock(g_FileMtx);
+    g_FileCv.wait(lock, [] { return g_FileInflight == 0; });
+  } catch (...) {
+  }
+}
+
 int32_t Io_Load(const char *path, void *out, size_t cap,
                 size_t *out_used) noexcept {
   if (out_used)
@@ -136,6 +288,8 @@ int32_t Io_Load(const char *path, void *out, size_t cap,
   if (ResolveIoPath(ToWide(path).c_str(), host::ResolveCallerCoffEnv(),
                     full) < 0)
     return IoCode(fn::io::IoResult::Denied);
+  // Свои недописанные — дождаться: чтение после записи видит свежее.
+  WaitFileIdle();
   HANDLE h =
       CreateFileW(full.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                   nullptr, OPEN_EXISTING, 0, nullptr);
@@ -174,7 +328,23 @@ int32_t Io_Write(const char *path, const void *data, size_t size) noexcept {
     return IoCode(fn::io::IoResult::Denied);
   if (size > 0 && !data)
     return IoCode(fn::io::IoResult::IoError);
-  return IoCode(WriteWholeFile(full, static_cast<const char *>(data), size)
+  // Асинхронно: ставит операцию писарю и возвращается; диск будет тронут
+  // только потоком писаря. Гарантия видимости — Io_Flush/выгрузка.
+  std::string bytes;
+  try {
+    bytes.assign(static_cast<const char *>(data),
+                 static_cast<const char *>(data) + size);
+  } catch (...) {
+    return IoCode(fn::io::IoResult::IoError);
+  }
+  FileOp op;
+  op.path = full;
+  op.bytes = bytes;
+  op.append = false;
+  if (EnqueueFileOp(op))
+    return IoCode(fn::io::IoResult::Ok);
+  // Деградация без писаря: синхронно в вызывающем потоке.
+  return IoCode(WriteWholeFile(full, bytes.data(), bytes.size())
                     ? fn::io::IoResult::Ok
                     : fn::io::IoResult::IoError);
 }
@@ -205,6 +375,9 @@ int32_t Io_Append(const char *path, const void *data, size_t size) noexcept {
 }
 
 int32_t Io_Flush() noexcept {
+  // Сериализация Flush: счётчик ошибок относится к осушению целиком.
+  static std::mutex flush_mtx;
+  std::lock_guard<std::mutex> flush_guard(flush_mtx);
   std::unordered_map<std::wstring, std::string> pending;
   try {
     std::lock_guard<std::mutex> lock(g_IoAppendMtx);
@@ -212,23 +385,56 @@ int32_t Io_Flush() noexcept {
   } catch (...) {
     return IoCode(fn::io::IoResult::IoError);
   }
-  for (const auto &[path, bytes] : pending) {
+  // Дописки — писарю пачкой (каталоги создаст он, вложенные пути тоже).
+  for (auto &[path, bytes] : pending) {
     if (bytes.empty())
       continue;
-    HANDLE h = CreateFileW(path.c_str(), FILE_APPEND_DATA,
-                           FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE)
-      return IoCode(fn::io::IoResult::IoError);
-    DWORD written = 0;
-    const bool ok =
-        WriteFile(h, bytes.data(), static_cast<DWORD>(bytes.size()),
-                  &written, nullptr) &&
-        written == static_cast<DWORD>(bytes.size());
-    CloseHandle(h);
-    if (!ok)
-      return IoCode(fn::io::IoResult::IoError);
+    FileOp op;
+    op.path = path;
+    op.bytes = bytes;
+    op.append = true;
+    if (!EnqueueFileOp(op)) {
+      // Деградация без писаря: дописать синхронно, остальные не терять.
+      const bool ok = RunFileOp(op);
+      if (!ok)
+        return IoCode(fn::io::IoResult::IoError);
+    }
   }
-  return IoCode(fn::io::IoResult::Ok);
+  try {
+    std::lock_guard<std::mutex> lock(g_FileMtx);
+    g_FileErrors = 0;
+  } catch (...) {
+  }
+  WaitFileIdle();
+  // Терпимый итог: дописано всё поставленное; первая же ошибка лишь
+  // красит код, уже изъятые из буфера дописки не теряются.
+  uint64_t errors = 0;
+  try {
+    std::lock_guard<std::mutex> lock(g_FileMtx);
+    errors = g_FileErrors;
+  } catch (...) {
+  }
+  return IoCode(errors == 0 ? fn::io::IoResult::Ok
+                            : fn::io::IoResult::IoError);
+}
+
+// Останов писаря: осушить, велеть стоять, дождаться. Вызывается один раз
+// из SchemaBridge::Shutdown (писарь не берёт лоадер-лок, join в detach
+// безопасен: поток ждёт только на condition_variable).
+void IoShutdownFileThread() noexcept {
+  WaitFileIdle();
+  try {
+    std::unique_lock<std::mutex> lock(g_FileMtx);
+    if (!g_FileThreadOn)
+      return;
+    g_FileStop = true;
+    lock.unlock();
+    g_FileCv.notify_all();
+    if (g_FileThread.joinable())
+      g_FileThread.join();
+    g_FileThreadOn = false;
+  } catch (...) {
+  }
 }
 
 namespace kernel {
@@ -250,19 +456,29 @@ struct KernelTimerWheels {
 struct KernelTimer {
   uint64_t id = 0;
   uint8_t clock = 0; // fn::timers::ClockKind
+  uint8_t level = 0; // fn::timers::FireLevel (0 = тик, 1 = воркер)
   uint64_t period = 0; // 0 = one-shot (в единицах шкалы)
   void (*fn)(void *) = nullptr;
   void *ctx = nullptr;
   uint64_t owner = 0;  // owner_token (CancelByOwner/AliveCount)
-  uint64_t module = 0; // module_id (CloseOwner)
+  uint64_t module = 0; // module_id (CloseOwner + проверка Cancel)
   const host::CoffEnvironment *env = nullptr; // dispatch на fire (null = тест)
   int8_t scale = -1; // 0 tick, 1 game, 2 engine, 3 wall
   fn::TimerNode nodes[4];
 };
 
+// Два замка, строгий порядок взятия: сначала g_TimerMtx, потом g_WheelMtx
+// (обратного порядка нет нигде — дедлока нет по построению). Карта живёт
+// под g_TimerMtx; колёса и список сработавших — под g_WheelMtx. Колбэки
+// вызываются БЕЗ обоих замков: FireThunk лишь записывает id, разбор и
+// вызов — позже, в KernelTimersPump/WorkerFireThunk.
 std::mutex g_TimerMtx;
+std::mutex g_WheelMtx;
 KernelTimerWheels g_Wheels;
-std::unordered_map<uint64_t, KernelTimer> g_Timers;
+// std::map, а не unordered_map: адреса узлов колеса обязаны стоять
+// (rehash unordered_map двигал бы запланированные TimerNode).
+std::map<uint64_t, KernelTimer> g_Timers;
+std::vector<uint64_t> g_FiredIds; // только поток прокачки, под g_WheelMtx
 uint64_t g_NextTimerId = 1;
 constexpr size_t kMaxKernelTimers = 4096;
 
@@ -287,27 +503,31 @@ uint64_t NowForClock(uint8_t clock) noexcept {
   }
 }
 
-// Отмена под замком + снятие трека ядра. Вызывающие держат g_TimerMtx.
+// Отмена + снятие трека ядра. Вызывающий держит g_TimerMtx (карту);
+// колесо берётся внутри (порядок map -> wheel един везде).
 void CancelTimerLocked(uint64_t id) noexcept {
   auto it = g_Timers.find(id);
   if (it == g_Timers.end())
     return;
   KernelTimer &tm = it->second;
-  switch (tm.scale) {
-  case 0:
-    g_Wheels.ticks.Cancel(&tm.nodes[0]);
-    break;
-  case 1:
-    g_Wheels.game.Cancel(&tm.nodes[1]);
-    break;
-  case 2:
-    g_Wheels.engine.Cancel(&tm.nodes[2]);
-    break;
-  case 3:
-    g_Wheels.wall.Cancel(&tm.nodes[3]);
-    break;
-  default:
-    break;
+  {
+    std::lock_guard<std::mutex> wlock(g_WheelMtx);
+    switch (tm.scale) {
+    case 0:
+      g_Wheels.ticks.Cancel(&tm.nodes[0]);
+      break;
+    case 1:
+      g_Wheels.game.Cancel(&tm.nodes[1]);
+      break;
+    case 2:
+      g_Wheels.engine.Cancel(&tm.nodes[2]);
+      break;
+    case 3:
+      g_Wheels.wall.Cancel(&tm.nodes[3]);
+      break;
+    default:
+      break;
+    }
   }
   host::KernelObjects().ReleaseByPayload(host::KernelObjectType::Timer, id);
   g_Timers.erase(it);
@@ -325,88 +545,88 @@ bool InvokeTimerCallbackSeh(void (*fn)(void *), void *uctx) noexcept {
   return false;
 }
 
-// Thunk колеса: ctx — id таймера (колесо уже сняло узел и зовёт на тике).
+// Thunk колеса: ctx — id таймера. Вызывается колесом синхронно из Advance
+// под g_WheelMtx: замков и карты здесь НЕТ, только запись id в список
+// сработавших — разбор (one-shot/period, уровень) и сам вызов позже, уже
+// без замков, иначе первый же сработавший таймер вешал игровой поток.
 void KernelTimerFireThunk(void *ctx) noexcept {
   const uint64_t id = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ctx));
+  try {
+    g_FiredIds.push_back(id);
+  } catch (...) {
+  }
+}
+
+// Один готовый вызов (снимок под g_TimerMtx, исполнение — без замков).
+struct ReadyFire {
   void (*fn)(void *) = nullptr;
   void *uctx = nullptr;
   const host::CoffEnvironment *env = nullptr;
-  bool armed_env = false;
-  {
-    std::lock_guard<std::mutex> lock(g_TimerMtx);
-    auto it = g_Timers.find(id);
-    if (it == g_Timers.end())
-      return; // отменили между срабатыванием и вызовом
-    KernelTimer &tm = it->second;
-    fn = tm.fn;
-    uctx = tm.ctx;
-    env = tm.env;
-    armed_env = tm.module != 0;
-    if (tm.period == 0) {
-      // One-shot: снять трек ядра (выгрузка уже не найдёт id — и не должна).
-      host::KernelObjects().ReleaseByPayload(host::KernelObjectType::Timer,
-                                             id);
-      g_Timers.erase(it);
-    } else {
-      // Периодический: перевзвод от огневого штампа (дрейф не копится).
-      const uint64_t now = NowForClock(tm.clock);
-      fn::TimerNode *node = &tm.nodes[tm.scale];
-      switch (tm.scale) {
-      case 0:
-        g_Wheels.ticks.Schedule(node, now + tm.period, ctx,
-                                &KernelTimerFireThunk);
-        break;
-      case 1:
-        g_Wheels.game.Schedule(node, now + tm.period, ctx,
-                               &KernelTimerFireThunk);
-        break;
-      case 2:
-        g_Wheels.engine.Schedule(node, now + tm.period, ctx,
-                                 &KernelTimerFireThunk);
-        break;
-      case 3:
-        g_Wheels.wall.Schedule(node, now + tm.period, ctx,
-                               &KernelTimerFireThunk);
-        break;
-      default:
-        break;
-      }
-    }
-  }
-  if (!fn)
+  uint64_t module = 0;
+  uint64_t owner = 0;
+  uint64_t id = 0;
+};
+
+// Общий финал вызова: проверка живости кода, dispatch-атрибуция модулю,
+// SEH, отмена при падении. Замков не держит; отмена берёт g_TimerMtx.
+void FinishFire(const ReadyFire &r) noexcept {
+  if (!r.fn)
     return;
-  if (armed_env && !host::GetModuleManager().IsLiveCodeAddress(
-                        reinterpret_cast<const void *>(fn))) {
+  if (r.module != 0 && !host::GetModuleManager().IsLiveCodeAddress(
+                           reinterpret_cast<const void *>(r.fn))) {
     // Образ уже выгружен, а CloseOwner почему-то не снял таймер: не зовём
     // в освобождённый код, добираем отмену (defense in depth).
-    std::lock_guard<std::mutex> lock(g_TimerMtx);
-    CancelTimerLocked(id);
+    try {
+      std::lock_guard<std::mutex> lock(g_TimerMtx);
+      CancelTimerLocked(r.id);
+    } catch (...) {
+    }
     return;
   }
   // Вложенные вербы из колбэка атрибутируются модулю (песочница Io_*).
   // SEH — в InvokeTimerCallbackSeh (C2712 запрещает __try рядом с guard).
   bool faulted = false;
   {
-    host::PluginDispatchGuard guard(env);
-    faulted = InvokeTimerCallbackSeh(fn, uctx);
+    host::PluginDispatchGuard guard(r.env);
+    faulted = InvokeTimerCallbackSeh(r.fn, r.uctx);
   }
   if (faulted) {
     char note[128]{};
     std::snprintf(note, sizeof(note),
                   "[Fentanyl] kernel timer %llu faulted, cancelled\n",
-                  static_cast<unsigned long long>(id));
+                  static_cast<unsigned long long>(r.id));
     OutputDebugStringA(note);
-    std::lock_guard<std::mutex> lock(g_TimerMtx);
-    CancelTimerLocked(id);
+    try {
+      std::lock_guard<std::mutex> lock(g_TimerMtx);
+      CancelTimerLocked(r.id);
+    } catch (...) {
+    }
   }
+}
+
+// Пакет воркер-уровня: FinishFire в пуле задач (владелец — tm.owner,
+// выгрузка всё равно чистится по модулю через CloseOwner).
+struct WorkerFire {
+  ReadyFire ready;
+};
+
+void WorkerFireThunk(void *p) noexcept {
+  WorkerFire *w = static_cast<WorkerFire *>(p);
+  const ReadyFire r = w->ready;
+  delete w;
+  FinishFire(r);
 }
 
 } // namespace kernel
 
 uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
-                   void (*fn)(void *ctx), void *ctx, uint64_t owner) noexcept {
+                   void (*fn)(void *ctx), void *ctx, uint64_t owner,
+                   uint8_t level) noexcept {
   using fn::timers::ClockKind;
+  using fn::timers::FireLevel;
   if (!fn || clock > static_cast<uint8_t>(ClockKind::Wall))
+    return 0;
+  if (level > static_cast<uint8_t>(FireLevel::Worker))
     return 0;
   if (delay_units == 0)
     delay_units = 1;
@@ -431,48 +651,65 @@ uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
     id = kernel::g_NextTimerId++;
     if (id == 0)
       id = kernel::g_NextTimerId++; // 0 — invalid id, пропускаем
-    id_ctx = reinterpret_cast<void *>(static_cast<uintptr_t>(id));
-    kernel::KernelTimer tm;
+    // Сначала запись в карте (std::map: адрес стоит), потом Schedule —
+    // колесо хранит указатель на узел КАРТЫ, не на стековый временный.
+    kernel::KernelTimer &tm = kernel::g_Timers[id];
     tm.id = id;
     tm.clock = clock;
+    tm.level = level;
     tm.period = period_units;
     tm.fn = fn;
     tm.ctx = ctx;
     tm.owner = owner;
     tm.module = module;
     tm.env = env;
+    id_ctx = reinterpret_cast<void *>(static_cast<uintptr_t>(id));
     const uint64_t now = kernel::NowForClock(clock);
     bool ok = false;
     // deadline насыщаем: переполнение -> дальний горизонт колеса.
     const uint64_t at = now > UINT64_MAX - delay_units ? UINT64_MAX
                                                       : now + delay_units;
-    switch (static_cast<ClockKind>(clock)) {
-    case ClockKind::Tick:
-      tm.scale = 0;
-      ok = kernel::g_Wheels.ticks.Schedule(&tm.nodes[0], at, id_ctx,
-                                   &kernel::KernelTimerFireThunk);
-      break;
-    case ClockKind::Game:
-      tm.scale = 1;
-      ok = kernel::g_Wheels.game.Schedule(&tm.nodes[1], at, id_ctx,
-                                  &kernel::KernelTimerFireThunk);
-      break;
-    case ClockKind::Engine:
-      tm.scale = 2;
-      ok = kernel::g_Wheels.engine.Schedule(&tm.nodes[2], at, id_ctx,
-                                    &kernel::KernelTimerFireThunk);
-      break;
-    case ClockKind::Wall:
-    default:
-      tm.scale = 3;
-      ok = kernel::g_Wheels.wall.Schedule(&tm.nodes[3], at, id_ctx,
-                                  &kernel::KernelTimerFireThunk);
-      break;
+    {
+      // Порядок map -> wheel един везде (см. CancelTimerLocked).
+      std::lock_guard<std::mutex> wlock(kernel::g_WheelMtx);
+      switch (static_cast<ClockKind>(clock)) {
+      case ClockKind::Tick:
+        tm.scale = 0;
+        ok = kernel::g_Wheels.ticks.Schedule(&tm.nodes[0], at, id_ctx,
+                                             &kernel::KernelTimerFireThunk);
+        break;
+      case ClockKind::Game:
+        tm.scale = 1;
+        ok = kernel::g_Wheels.game.Schedule(&tm.nodes[1], at, id_ctx,
+                                            &kernel::KernelTimerFireThunk);
+        break;
+      case ClockKind::Engine:
+        tm.scale = 2;
+        ok = kernel::g_Wheels.engine.Schedule(&tm.nodes[2], at, id_ctx,
+                                              &kernel::KernelTimerFireThunk);
+        break;
+      case ClockKind::Wall:
+      default:
+        tm.scale = 3;
+        ok = kernel::g_Wheels.wall.Schedule(&tm.nodes[3], at, id_ctx,
+                                            &kernel::KernelTimerFireThunk);
+        break;
+      }
     }
-    if (!ok)
+    if (!ok) {
+      kernel::g_Timers.erase(id);
       return 0;
-    kernel::g_Timers.emplace(id, tm);
+    }
   } catch (...) {
+    // Недозапланированная запись не остаётся: erase под своим замком
+    // (прошлый lock_guard уже отпущен размоткой).
+    try {
+      if (id != 0) {
+        std::lock_guard<std::mutex> lock(kernel::g_TimerMtx);
+        kernel::g_Timers.erase(id);
+      }
+    } catch (...) {
+    }
     return 0;
   }
   if (env && module != 0)
@@ -480,13 +717,24 @@ uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
   return id;
 }
 
+// Чужой ли вызывающий этому таймеру: модуль из ResolveCallerCoffEnv
+// против tm.module. Хост/тест (env == null) — доверенный, видит все.
+bool IsForeignTimer(const host::CoffEnvironment *env,
+                    const kernel::KernelTimer &tm) noexcept {
+  return env && env->module_id != 0 && tm.module != env->module_id;
+}
+
 bool Timer_Cancel(uint64_t timer_id) noexcept {
   if (timer_id == 0)
     return false;
   try {
+    const host::CoffEnvironment *env = host::ResolveCallerCoffEnv();
     std::lock_guard<std::mutex> lock(kernel::g_TimerMtx);
-    if (kernel::g_Timers.find(timer_id) == kernel::g_Timers.end())
-      return false;
+    auto it = kernel::g_Timers.find(timer_id);
+    if (it == kernel::g_Timers.end())
+      return true; // идемпотентно: нет (уже сработал/отменён) = no-op
+    if (IsForeignTimer(env, it->second))
+      return false; // чужой таймер: id не перебираются
     kernel::CancelTimerLocked(timer_id);
     return true;
   } catch (...) {
@@ -496,11 +744,15 @@ bool Timer_Cancel(uint64_t timer_id) noexcept {
 
 uint32_t Timer_CancelByOwner(uint64_t owner) noexcept {
   try {
+    const host::CoffEnvironment *env = host::ResolveCallerCoffEnv();
     std::lock_guard<std::mutex> lock(kernel::g_TimerMtx);
     std::vector<uint64_t> ids;
     for (const auto &[id, tm] : kernel::g_Timers) {
-      if (tm.owner == owner)
-        ids.push_back(id);
+      if (tm.owner != owner)
+        continue;
+      if (IsForeignTimer(env, tm))
+        continue; // свой модуль чистит только своё
+      ids.push_back(id);
     }
     for (uint64_t id : ids)
       kernel::CancelTimerLocked(id);
@@ -512,11 +764,16 @@ uint32_t Timer_CancelByOwner(uint64_t owner) noexcept {
 
 uint32_t Timer_AliveCount(uint64_t owner) noexcept {
   try {
+    const host::CoffEnvironment *env = host::ResolveCallerCoffEnv();
     std::lock_guard<std::mutex> lock(kernel::g_TimerMtx);
     uint32_t n = 0;
     for (const auto &[id, tm] : kernel::g_Timers) {
       (void)id;
-      n += tm.owner == owner ? 1u : 0u;
+      if (tm.owner != owner)
+        continue;
+      if (IsForeignTimer(env, tm))
+        continue;
+      ++n;
     }
     return n;
   } catch (...) {
@@ -547,9 +804,17 @@ void TimerCancelForModule(uint64_t module_id) noexcept {
 
 // Прокачка ядерных колёс на игровом тике: все масштабы — к своим чтениям.
 // Вызывается из SchemaBridge::BeginTick (игровой поток).
+//
+// Три фазы, замки не держатся через вызовы: (1) Advance под g_WheelMtx —
+// thunk лишь складывает id в g_FiredIds; (2) разбор под g_TimerMtx —
+// one-shot стираются, периодические перевзводятся, готовятся ReadyFire;
+// (3) исполнение БЕЗ замков: Game — здесь же, Worker — в пул задач.
+// Отмена между (1) и (2) подавляет вызов: Cancel выигрывает гонку.
 void KernelTimersPump(uint32_t tick_count) noexcept {
+  using fn::timers::FireLevel;
+  std::vector<uint64_t> fired;
   try {
-    std::lock_guard<std::mutex> lock(host_impl::kernel::g_TimerMtx);
+    std::lock_guard<std::mutex> wlock(host_impl::kernel::g_WheelMtx);
     host_impl::kernel::g_Wheels.ticks.Advance(tick_count);
     host_impl::kernel::g_Wheels.game.Advance(host_impl::kernel::NowForClock(
         static_cast<uint8_t>(fn::timers::ClockKind::Game)));
@@ -557,13 +822,118 @@ void KernelTimersPump(uint32_t tick_count) noexcept {
         static_cast<uint8_t>(fn::timers::ClockKind::Engine)));
     host_impl::kernel::g_Wheels.wall.Advance(host_impl::kernel::NowForClock(
         static_cast<uint8_t>(fn::timers::ClockKind::Wall)));
+    fired.swap(host_impl::kernel::g_FiredIds);
   } catch (...) {
+    return;
+  }
+  if (fired.empty())
+    return;
+  std::vector<host_impl::kernel::ReadyFire> game;
+  std::vector<host_impl::kernel::ReadyFire> worker;
+  try {
+    std::lock_guard<std::mutex> lock(host_impl::kernel::g_TimerMtx);
+    for (uint64_t id : fired) {
+      try {
+        auto it = host_impl::kernel::g_Timers.find(id);
+        if (it == host_impl::kernel::g_Timers.end())
+          continue; // отменили между срабатыванием и разбором
+        host_impl::kernel::KernelTimer &tm = it->second;
+        host_impl::kernel::ReadyFire r;
+        r.fn = tm.fn;
+        r.uctx = tm.ctx;
+        r.env = tm.env;
+        r.module = tm.module;
+        r.owner = tm.owner;
+        r.id = id;
+        // Уровень — до стирания: one-shot ниже инвалидирует ссылку tm.
+        const uint8_t fire_level = tm.level;
+        const uint64_t fire_period = tm.period;
+        if (fire_period == 0) {
+          // One-shot: снять трек ядра (выгрузка уже не найдёт id).
+          host::KernelObjects().ReleaseByPayload(
+              host::KernelObjectType::Timer, id);
+          host_impl::kernel::g_Timers.erase(it);
+        } else {
+          // Периодический: перевзвод от штампа разбора (не копится).
+          const uint64_t now = host_impl::kernel::NowForClock(tm.clock);
+          const uint64_t at =
+              now > UINT64_MAX - tm.period ? UINT64_MAX : now + tm.period;
+          void *id_ctx =
+              reinterpret_cast<void *>(static_cast<uintptr_t>(id));
+          fn::TimerNode *node = &tm.nodes[tm.scale];
+          bool ok = false;
+          {
+            // Порядок map -> wheel един везде.
+            std::lock_guard<std::mutex> wlock(host_impl::kernel::g_WheelMtx);
+            switch (tm.scale) {
+            case 0:
+              ok = host_impl::kernel::g_Wheels.ticks.Schedule(
+                  node, at, id_ctx, &host_impl::kernel::KernelTimerFireThunk);
+              break;
+            case 1:
+              ok = host_impl::kernel::g_Wheels.game.Schedule(
+                  node, at, id_ctx, &host_impl::kernel::KernelTimerFireThunk);
+              break;
+            case 2:
+              ok = host_impl::kernel::g_Wheels.engine.Schedule(
+                  node, at, id_ctx, &host_impl::kernel::KernelTimerFireThunk);
+              break;
+            case 3:
+              ok = host_impl::kernel::g_Wheels.wall.Schedule(
+                  node, at, id_ctx, &host_impl::kernel::KernelTimerFireThunk);
+              break;
+            default:
+              break;
+            }
+          }
+          if (!ok) {
+            // Колесо переполнено: таймер умирает, как при отмене.
+            host::KernelObjects().ReleaseByPayload(
+                host::KernelObjectType::Timer, id);
+            host_impl::kernel::g_Timers.erase(it);
+            continue;
+          }
+        }
+        if (fire_level == static_cast<uint8_t>(FireLevel::Worker))
+          worker.push_back(r);
+        else
+          game.push_back(r);
+      } catch (...) {
+        // Исключение здесь — только bad_alloc: пропускаем id, остальные
+        // разбираются (процесс при этом уже обречён).
+        continue;
+      }
+    }
+  } catch (...) {
+    return;
+  }
+  for (const auto &r : game)
+    host_impl::kernel::FinishFire(r);
+  for (const auto &r : worker) {
+    // Best-effort async: пакет в пул; не встал — добить здесь же.
+    host_impl::kernel::WorkerFire *w = nullptr;
+    try {
+      w = new (std::nothrow) host_impl::kernel::WorkerFire{r};
+    } catch (...) {
+      w = nullptr;
+    }
+    if (w) {
+      host::g_JobSystem.EnqueueAsync(&host_impl::kernel::WorkerFireThunk, w,
+                                     r.owner);
+    } else {
+      host_impl::kernel::FinishFire(r);
+    }
   }
 }
 
 // Сброс счётных дописок (выгрузка/shutdown): лучшее усилие, не бросает.
 void IoFlushAll() noexcept {
   host_impl::Io_Flush();
+}
+
+// Останов фонового писаря после осушения (ровно один раз, из Shutdown).
+void IoShutdown() noexcept {
+  host_impl::IoShutdownFileThread();
 }
 
 } // namespace host

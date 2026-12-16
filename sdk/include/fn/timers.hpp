@@ -39,6 +39,15 @@ inline constexpr uint64_t kMaxTimerDelayNs = 86400ULL * 1000000000ULL;
 inline constexpr uint64_t kMaxTimerPeriodNs = 86400ULL * 1000000000ULL;
 inline constexpr uint64_t kMaxTimerDelayTicks = 30ULL * 86400ULL;
 
+// What: уровень, на котором срабатывает колбэк (K-13).
+// Low-level: чистый enum, едет младшим байтом верба Timer_Arm.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+enum class FireLevel : uint8_t {
+  Game = 0,  // на игровом тике, в BeginTick (детерминизм, порядок тика)
+  Worker = 1, // в пуле задач хоста (тяжёлое, вне игрового потока)
+};
+
 // What: ручка ядерного таймера (invalidate-on-close, не индекс колеса).
 // Low-level: тонкая обёртка id верба Timer_Arm (0 = отказ/пусто).
 // Cost: 8 байт; отписка — один верб Timer_Cancel.
@@ -56,8 +65,14 @@ struct Timer {
   constexpr bool Alive() const noexcept { return id_ != 0; }
   constexpr explicit operator bool() const noexcept { return Alive(); }
 
+  // What: отметить ручку мёртвой без верба (свой one-shot уже сработал).
+  // Low-level: запись поля, ни во что не lowers.
+  // Cost: 0 байт в .obj; один регистр.
+  // Thread: любой поток.
+  constexpr void Invalidate() noexcept { id_ = 0; }
+
   // What: отменить таймер (повторная отмена — no-op, true).
-  // Low-level: один верб Timer_Cancel.
+  // Low-level: один верб Timer_Cancel (ядро идемпотентно: нет id = true).
   // Cost: O(1) в ядерной таблице.
   // Thread: любой поток.
   bool Cancel() noexcept {
@@ -75,9 +90,10 @@ struct Timer {
 // What: поставить одно-shot срабатывание на точку часов (тип точки = часы).
 // Low-level: один верб Timer_Arm (задержка = точка минус сейчас, минимум 1).
 // Cost: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
-// Thread: любой поток; колбэк — игровой тик.
+// Thread: любой поток; колбэк — уровень level.
 inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx,
-                   uint64_t owner = dota::detail::g_PluginOwnerToken) noexcept {
+                   uint64_t owner = dota::detail::g_PluginOwnerToken,
+                   FireLevel level = FireLevel::Game) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
     return Timer{};
   const float now =
@@ -89,15 +105,17 @@ inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx,
     dt = 1.0f / kDefaultTickHz;
   const uint64_t ns = static_cast<uint64_t>(static_cast<double>(dt) * 1e9);
   return Timer{dota::detail::g_Api->Timer_Arm(
-      static_cast<uint8_t>(ClockKind::Game), ns, 0, fn, ctx, owner)};
+      static_cast<uint8_t>(ClockKind::Game), ns, 0, fn, ctx, owner,
+      static_cast<uint8_t>(level))};
 }
 
 // What: поставить одно-shot срабатывание на тик (тип точки = часы Tick).
 // Low-level: один верб Timer_Arm (задержка — в тиках, минимум 1).
 // Cost: O(1) в колесе; срабатывает на тике BeginTick.
-// Thread: любой поток; колбэк — игровой тик.
+// Thread: любой поток; колбэк — уровень level.
 inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx,
-                   uint64_t owner = dota::detail::g_PluginOwnerToken) noexcept {
+                   uint64_t owner = dota::detail::g_PluginOwnerToken,
+                   FireLevel level = FireLevel::Game) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
     return Timer{};
   const uint32_t now =
@@ -110,15 +128,16 @@ inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx,
     dt = 1;
   return Timer{dota::detail::g_Api->Timer_Arm(
       static_cast<uint8_t>(ClockKind::Tick), static_cast<uint64_t>(dt), 0, fn,
-      ctx, owner)};
+      ctx, owner, static_cast<uint8_t>(level))};
 }
 
 // What: поставить одно-shot срабатывание на точку движка.
 // Low-level: один верб Timer_Arm (задержка = точка минус сейчас, минимум тик).
 // Cost: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
-// Thread: любой поток; колбэк — игровой тик.
+// Thread: любой поток; колбэк — уровень level.
 inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx,
-                   uint64_t owner = dota::detail::g_PluginOwnerToken) noexcept {
+                   uint64_t owner = dota::detail::g_PluginOwnerToken,
+                   FireLevel level = FireLevel::Game) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
     return Timer{};
   const float now =
@@ -130,15 +149,17 @@ inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx,
     dt = 1.0f / kDefaultTickHz;
   const uint64_t ns = static_cast<uint64_t>(static_cast<double>(dt) * 1e9);
   return Timer{dota::detail::g_Api->Timer_Arm(
-      static_cast<uint8_t>(ClockKind::Engine), ns, 0, fn, ctx, owner)};
+      static_cast<uint8_t>(ClockKind::Engine), ns, 0, fn, ctx, owner,
+      static_cast<uint8_t>(level))};
 }
 
 // What: поставить одно-shot срабатывание на точку монотонных часов.
 // Low-level: один верб Timer_Arm (задержка = точка минус сейчас, минимум тик).
 // Cost: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
-// Thread: любой поток; колбэк — игровой тик.
+// Thread: любой поток; колбэк — уровень level.
 inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx,
-                   uint64_t owner = dota::detail::g_PluginOwnerToken) noexcept {
+                   uint64_t owner = dota::detail::g_PluginOwnerToken,
+                   FireLevel level = FireLevel::Game) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
     return Timer{};
   const double now =
@@ -150,32 +171,33 @@ inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx,
     dt = 1.0 / static_cast<double>(kDefaultTickHz);
   return Timer{dota::detail::g_Api->Timer_Arm(
       static_cast<uint8_t>(ClockKind::Wall),
-      static_cast<uint64_t>(dt * 1e9), 0, fn, ctx, owner)};
+      static_cast<uint64_t>(dt * 1e9), 0, fn, ctx, owner,
+      static_cast<uint8_t>(level))};
 }
 
 // What: задержка на игровых часах (точка = сейчас + d).
 // Low-level: After(GameTime) поверх GameRules_GetGameTime.
 // Cost: O(1) в колесе.
-// Thread: любой поток; колбэк — игровой тик.
+// Thread: любой поток; колбэк — уровень level.
 inline Timer AfterGame(Duration d, void (*fn)(void *ctx), void *ctx,
-                       uint64_t owner =
-                           dota::detail::g_PluginOwnerToken) noexcept {
+                       uint64_t owner = dota::detail::g_PluginOwnerToken,
+                       FireLevel level = FireLevel::Game) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
     return Timer{};
   const float now =
       dota::detail::g_Api->GameRules_GetGameTime
           ? dota::detail::g_Api->GameRules_GetGameTime()
           : 0.0f;
-  return After(GameTime::FromSeconds(now + d.Raw()), fn, ctx, owner);
+  return After(GameTime::FromSeconds(now + d.Raw()), fn, ctx, owner, level);
 }
 
 // What: периодический таймер на игровых часах (первое срабатывание через d).
 // Low-level: один верб Timer_Arm с периодом; остановка — Cancel/выгрузка.
 // Cost: O(1) на срабатывание; дрейф не копится (от огневого штампа).
-// Thread: любой поток; колбэк — игровой тик.
+// Thread: любой поток; колбэк — уровень level.
 inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx,
-                       uint64_t owner =
-                           dota::detail::g_PluginOwnerToken) noexcept {
+                       uint64_t owner = dota::detail::g_PluginOwnerToken,
+                       FireLevel level = FireLevel::Game) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
     return Timer{};
   float sec = d.Raw();
@@ -183,7 +205,111 @@ inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx,
     sec = 1.0f / kDefaultTickHz;
   const uint64_t ns = static_cast<uint64_t>(static_cast<double>(sec) * 1e9);
   return Timer{dota::detail::g_Api->Timer_Arm(
-      static_cast<uint8_t>(ClockKind::Game), ns, ns, fn, ctx, owner)};
+      static_cast<uint8_t>(ClockKind::Game), ns, ns, fn, ctx, owner,
+      static_cast<uint8_t>(level))};
+}
+
+// What: задержка в тиках (точка = сейчас + d).
+// Low-level: Timer_Arm на шкале Tick (минимум 1 тик).
+// Cost: O(1) в колесе.
+// Thread: любой поток; колбэк — уровень level.
+inline Timer AfterTick(Duration d, void (*fn)(void *ctx), void *ctx,
+                       uint64_t owner = dota::detail::g_PluginOwnerToken,
+                       FireLevel level = FireLevel::Game) noexcept {
+  if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
+    return Timer{};
+  const uint32_t now =
+      dota::detail::g_Api->GameRules_GetTick
+          ? dota::detail::g_Api->GameRules_GetTick()
+          : 0;
+  return After(Tick{static_cast<int32_t>(now) + Tick::FromDuration(d).Count()},
+               fn, ctx, owner, level);
+}
+
+// What: задержка на часах движка (точка = сейчас + d).
+// Low-level: Timer_Arm на шкале Engine (идёт на паузе).
+// Cost: O(1) в колесе.
+// Thread: любой поток; колбэк — уровень level.
+inline Timer AfterEngine(Duration d, void (*fn)(void *ctx), void *ctx,
+                         uint64_t owner = dota::detail::g_PluginOwnerToken,
+                         FireLevel level = FireLevel::Game) noexcept {
+  if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
+    return Timer{};
+  const float now =
+      dota::detail::g_Api->Clock_GetEngineTime
+          ? dota::detail::g_Api->Clock_GetEngineTime()
+          : 0.0f;
+  return After(EngineTime::FromSeconds(now + d.Raw()), fn, ctx, owner, level);
+}
+
+// What: задержка на монотонных часах (точка = сейчас + d).
+// Low-level: Timer_Arm на шкале Wall.
+// Cost: O(1) в колесе.
+// Thread: любой поток; колбэк — уровень level.
+inline Timer AfterWall(Duration d, void (*fn)(void *ctx), void *ctx,
+                       uint64_t owner = dota::detail::g_PluginOwnerToken,
+                       FireLevel level = FireLevel::Game) noexcept {
+  if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
+    return Timer{};
+  const double now =
+      dota::detail::g_Api->Clock_GetRealTime
+          ? static_cast<double>(dota::detail::g_Api->Clock_GetRealTime())
+          : 0.0;
+  return After(WallTime::FromSeconds(now + d.Raw()), fn, ctx, owner, level);
+}
+
+// What: периодический таймер на тиках (первое срабатывание через d).
+// Low-level: один верб Timer_Arm с периодом в тиках.
+// Cost: O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Thread: любой поток; колбэк — уровень level.
+inline Timer EveryTick(Duration d, void (*fn)(void *ctx), void *ctx,
+                       uint64_t owner = dota::detail::g_PluginOwnerToken,
+                       FireLevel level = FireLevel::Game) noexcept {
+  if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
+    return Timer{};
+  int32_t ticks = Tick::FromDuration(d).Count();
+  if (ticks < 1)
+    ticks = 1;
+  return Timer{dota::detail::g_Api->Timer_Arm(
+      static_cast<uint8_t>(ClockKind::Tick), static_cast<uint64_t>(ticks),
+      static_cast<uint64_t>(ticks), fn, ctx, owner,
+      static_cast<uint8_t>(level))};
+}
+
+// What: периодический таймер на часах движка (первое срабатывание через d).
+// Low-level: один верб Timer_Arm с периодом в наносекундах.
+// Cost: O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Thread: любой поток; колбэк — уровень level.
+inline Timer EveryEngine(Duration d, void (*fn)(void *ctx), void *ctx,
+                         uint64_t owner = dota::detail::g_PluginOwnerToken,
+                         FireLevel level = FireLevel::Game) noexcept {
+  if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
+    return Timer{};
+  float sec = d.Raw();
+  if (!(sec > 0.0f))
+    sec = 1.0f / kDefaultTickHz;
+  const uint64_t ns = static_cast<uint64_t>(static_cast<double>(sec) * 1e9);
+  return Timer{dota::detail::g_Api->Timer_Arm(
+      static_cast<uint8_t>(ClockKind::Engine), ns, ns, fn, ctx, owner,
+      static_cast<uint8_t>(level))};
+}
+
+// What: периодический таймер на монотонных часах (первое через d).
+// Low-level: один верб Timer_Arm с периодом в наносекундах.
+// Cost: O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Thread: любой поток; колбэк — уровень level.
+inline Timer EveryWall(Duration d, void (*fn)(void *ctx), void *ctx,
+                       uint64_t owner = dota::detail::g_PluginOwnerToken,
+                       FireLevel level = FireLevel::Game) noexcept {
+  if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_Arm || !fn)
+    return Timer{};
+  float sec = d.Raw();
+  if (!(sec > 0.0f))
+    sec = 1.0f / kDefaultTickHz;
+  const uint64_t ns = static_cast<uint64_t>(static_cast<double>(sec) * 1e9);
+  return Timer{dota::detail::g_Api->Timer_Arm(
+      static_cast<uint8_t>(ClockKind::Wall), ns, ns, fn, ctx, owner,
+      static_cast<uint8_t>(level))};
 }
 
 // What: отменить все таймеры владельца (аварийный/тестовый путь выгрузки).

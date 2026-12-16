@@ -81,7 +81,9 @@ namespace dota::detail {
 // (физический конец таблицы, атрибуция группе по тегу) -> 0x001E'0005;
 // группа Runtime 30.0 -> 30.1. Настройки K-14 — поверх Io_*/Menu_* из
 // fn/settings.hpp, вербов не требуют.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0005u;
+// SAM-179 review раунд 1: Timer_Arm + уровень колбэка K-13 (Game/Worker)
+// в конце сигнатуры (порядок записей стабилен) -> 0x001E'0006.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0006u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -141,7 +143,8 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // как на базе; порядок записей — часть ABI) → 0xCF39A55A при 584.
 // SAM-179 (+8 вербов Appendix [Group:Runtime] в конце таблицы, порядок базы
 // стабилен) → 0x62BBB98F при 592.
-inline constexpr uint32_t kPinnedApiPin = 0x62BBB98Fu;
+// SAM-179 review раунд 1 (Timer_Arm + uint8_t level) → 0x1CAD09F2 при 592.
+inline constexpr uint32_t kPinnedApiPin = 0x1CAD09F2u;
 inline constexpr uint32_t kPinnedApiCount = 592u;
 static_assert(kApiPin == 0x62BBB98Fu,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
