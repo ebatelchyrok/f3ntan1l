@@ -5,6 +5,9 @@
 
 #include <optional>
 
+// WAVE3-REMOVE (plan_v3 B2-1): static clock surface stays for this wave;
+// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
+// do not remove it here.
 namespace dota::Clocks {
 
 inline GameTime Game() noexcept {
