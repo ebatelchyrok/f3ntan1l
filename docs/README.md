@@ -4,6 +4,7 @@
 - [Руководство автора плагинов](plugin-authoring.md) — модель мира, lifecycle, API, COFF, hot reload, UI, async, встроенные модули хоста.
 - [Кулинарная книга](cookbook.md) — готовые рецепты: ластхит, комбо, эвейд, руны, варды, покупки, UI, события.
 - [Базовые игровые объекты](core-objects.md) — `CGameRules`, `CPlayerResource`, `CPlayerController`, `CInventory` и data-driven `dota::fields` script-surface.
+- [Как устроено ядро после волны 0](wave0_core.md) — загрузчик, X-таблица, исполнитель, кольцо снимков, шлюз (1 страница, SAM-167).
 - [Оптимизация сборки](build-optimization.md) — области `just build*`, sccache, Ninja-путь для кодогена, sparse-профиль.
 - `script.hpp` — краткая карта API (внутри `sdk/include/dota/script.hpp`).
 - Doxygen-справочник по заголовкам — напрямую `doxygen docs/doxygen/Doxyfile` (`just docs` удалён вместе с Python-слоем).
