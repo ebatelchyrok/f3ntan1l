@@ -121,12 +121,29 @@ inline WorkerTag OnWorker() noexcept {
 // (§2.8: ждать там нечему — только `TryLock`).
 class Mutex {
     std::atomic_flag flag_ = ATOMIC_FLAG_INIT;
+    // Задача пула, удерживающая мьютекс (handle через Jobs_CurrentTask в
+    // момент захвата; 0 — свободен либо держатель вне пула). Ждущий воркер
+    // читает его и донирует свой эффективный приоритет держателю
+    // (Jobs_BoostTask), снимает донацию после захвата (Jobs_UnboostTask).
+    // Без вербов (g_Api) — обычный спин без донации, корректность та же.
+    std::atomic<uint64_t> holder_task_{0};
     // Сколько раз ожидание доходило до Jobs_YieldNow (релаксированный:
     // наблюдаемость, не синхронизация). Нужен стресс-тесту: доказывает, что
     // воркеры помогали пулу, а не простаивали в спине.
     std::atomic<uint64_t> yields_{0};
 
     static constexpr uint32_t kPauseSpins = 256;
+
+    // What: handle текущей задачи пула (0 вне пула/без верба) для holder_task_.
+    // Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
+    // Cost: один предикат + верб при захвате/освобождении, без локов и аллокаций.
+    // Thread: воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
+    static uint64_t CurrentTask() noexcept {
+        const auto* api = ::dota::detail::g_Api;
+        if (api && api->Jobs_CurrentTask)
+            return api->Jobs_CurrentTask();
+        return 0;
+    }
 
 public:
     Mutex() noexcept = default;
@@ -144,9 +161,40 @@ public:
                       "fn::Mutex::Lock is worker-only; on the game thread "
                       "only TryLock() exists (blocking wait is not a signature there)");
         }
+        // Быстрый путь без донаций: не захватили — дальше медленный путь.
+        if (!flag_.test_and_set(std::memory_order_acquire)) {
+            holder_task_.store(CurrentTask(), std::memory_order_release);
+            return;
+        }
+        // Медленный путь: донируем держателю свой эффективный приоритет
+        // (SAM-163, R-03: наследование через Mutex — Background-держатель
+        // временно выполняется как Reflex-ждущий). Донация — один эпизод на
+        // смену держателя: смена holder_task_ снимает старую донацию и
+        // ставит новую (транзит к новому держателю после handoff).
+        uint64_t donated_to = 0;
+        const auto undonate = [&](uint64_t holder) noexcept {
+            if (holder == 0)
+                return;
+            const auto* a = ::dota::detail::g_Api;
+            if (a && a->Jobs_UnboostTask)
+                a->Jobs_UnboostTask(holder);
+        };
         uint32_t spins = 0;
         bool stop_seen = false;
         while (flag_.test_and_set(std::memory_order_acquire)) {
+            // Донация — до пауз: держатель должен подняться как можно раньше.
+            const uint64_t holder =
+                holder_task_.load(std::memory_order_acquire);
+            if (holder != donated_to) {
+                undonate(donated_to);
+                donated_to = 0;
+                const auto* a = ::dota::detail::g_Api;
+                if (a && a->Jobs_CurrentTask && a->Jobs_BoostTask &&
+                    holder != 0 && holder != a->Jobs_CurrentTask()) {
+                    a->Jobs_BoostTask(holder);
+                    donated_to = holder;
+                }
+            }
             if (spins < kPauseSpins) {
                 _mm_pause();
                 ++spins;
@@ -161,6 +209,11 @@ public:
                 _mm_pause();
             }
         }
+        // Захватили: фиксируем себя держателем (release — пара к acquire
+        // чтению ждущих) и снимаем свою донацию с предшественника (хост
+        // считает доноров — чужие донации целы).
+        holder_task_.store(CurrentTask(), std::memory_order_release);
+        undonate(donated_to);
     }
 
     // Подсказка вместо сигнатуры: блокирующего Lock() без тега воркера не
@@ -173,10 +226,19 @@ public:
     void Lock() = delete;
 
     bool TryLock() noexcept {
-        return !flag_.test_and_set(std::memory_order_acquire);
+        if (flag_.test_and_set(std::memory_order_acquire))
+            return false;
+        holder_task_.store(CurrentTask(), std::memory_order_release);
+        return true;
     }
 
-    void Unlock() noexcept { flag_.clear(std::memory_order_release); }
+    void Unlock() noexcept {
+        // Держателя снимаем до флага: ждущий видит либо 0 (донация
+        // пропускается), либо уже нового держателя — stale-донация
+        // ушедшему не ставится (хост отбрасывает stale-handle).
+        holder_task_.store(0, std::memory_order_release);
+        flag_.clear(std::memory_order_release);
+    }
 
     uint64_t YieldCount() const noexcept {
         return yields_.load(std::memory_order_relaxed);

@@ -100,7 +100,8 @@ namespace fn::exec {
 // Scheduler affinity: part of the scheduler type.
 enum class Affinity : uint8_t { Any = 0, MainTick = 1, Pool = 2 };
 
-// Pool priority lanes (design M4); no Jobs_LaneSubmit yet, the lane rides in Env.
+// Pool priority lanes (design M4); LaneScheduler<L> submits via Jobs_LaneSubmit,
+// WorkerPoolScheduler inherits (Jobs_Spawn with Inherit); the lane also rides in Env.
 enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 
 struct WorkerPoolScheduler {
@@ -115,9 +116,23 @@ struct WorkerPoolScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
-        if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_EnqueueAsync) {
+        const auto* api = ::dota::detail::g_Api;
+        // SAM-163 (R-02): дефолт — наследовать от создателя: хост резолвит
+        // Inherit в полосу создателя/подписки/Default. Отказ admission —
+        // инлайн (гарантия EnqueueAsync: постановка не теряет задачу).
+        if (api && api->Jobs_Spawn) {
+            ::dota::JobsTaskDesc desc{};
             void (*raw_fn)(void*) = fn;
-            ::dota::detail::g_Api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
+            desc.fn = raw_fn;
+            desc.ctx = ctx;
+            desc.owner_token = owner;
+            desc.lane = ::dota::kInheritLane;
+            if (api->Jobs_Spawn(&desc) != 0)
+                return;
+        }
+        if (api && api->Jobs_EnqueueAsync) {
+            void (*raw_fn)(void*) = fn;
+            api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
         } else {
             fn(ctx);
         }
@@ -152,7 +167,7 @@ struct GameTickScheduler {
 
 constexpr GameTickScheduler GameTick() noexcept { return {}; }
 
-// Priority lane of the pool (design M4); same enqueue path until Jobs_LaneSubmit lands.
+// Priority lane of the pool (design M4): the lane rides the LaneSubmit path.
 template <Lane L>
 struct LaneScheduler {
     static constexpr bool kIsMainTick = false;
@@ -166,9 +181,23 @@ struct LaneScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
-        if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_EnqueueAsync) {
+        const auto* api = ::dota::detail::g_Api;
+        // SAM-163 (R-02): L едет явной полосой LaneSubmit, а не дефолтом
+        // EnqueueAsync. Отказ admission — фолбэк EnqueueAsync/инлайн
+        // (постановка не теряет задачу).
+        if (api && api->Jobs_LaneSubmit) {
+            ::dota::JobsTaskDesc desc{};
             void (*raw_fn)(void*) = fn;
-            ::dota::detail::g_Api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
+            desc.fn = raw_fn;
+            desc.ctx = ctx;
+            desc.owner_token = owner;
+            desc.lane = static_cast<uint8_t>(L);
+            if (api->Jobs_LaneSubmit(static_cast<uint8_t>(L), &desc) != 0)
+                return;
+        }
+        if (api && api->Jobs_EnqueueAsync) {
+            void (*raw_fn)(void*) = fn;
+            api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
         } else {
             fn(ctx);
         }
