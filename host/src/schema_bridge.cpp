@@ -880,11 +880,30 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
         snapshot.push_back(s);
     }
   }
+  // SAM-178: fast-path for the hot tick path — no subscribers means no
+  // delivery and no scan at all; otherwise one lock+scan per Publish, not
+  // per subscriber, and an atomic "none suspended" hint skips the scan when
+  // nothing is suspended (no IsSuspended call runs).
+  if (snapshot.empty())
+    return dota::Enum::Flow::Continue;
+  const bool any_suspended = GetModuleManager().AnySuspended();
   for (const auto &s : snapshot) {
     if (!GetModuleManager().IsLiveCodeAddress(
             reinterpret_cast<const void *>(s.cb))) {
       // Stale subscriber from an unloaded/failed plugin image. Dropping it is
       // safer than invoking code that may already be unmapped.
+      continue;
+    }
+    // SAM-178 (plan_v3 K-02/K-15): a mode-suspended module receives no ticks
+    // or data events; the host resumes it with a state hop. The two notices
+    // bypass the gate: OnModeChanged tells the freshly suspended module why
+    // it stopped (cleanup on leaving Match is impossible without it), and
+    // OnServiceLost tells a suspended consumer its provider died.
+    const bool suspend_gated = topic != dota::Topic::OnModeChanged &&
+                               topic != dota::Topic::OnServiceLost;
+    if (suspend_gated && any_suspended &&
+        GetModuleManager().IsSuspendedCodeAddress(
+            reinterpret_cast<const void *>(s.cb))) {
       continue;
     }
     PluginDispatchGuard guard(
@@ -965,6 +984,15 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
                         static_cast<unsigned long long>(elapsed_us), budget_us,
                         static_cast<unsigned long long>(topic));
           OutputDebugStringA(msg);
+          // SAM-178 (plan_v3 K-16): an overrun is one LongTick journal event
+          // (module 0 when the callback is not module-owned).
+          {
+            const CoffEnvironment *tick_env = CoffEnvForAddress(
+                reinterpret_cast<const void *>(s.cb));
+            HostJournal().Record(g_Runtime.tick_count, CoreEvent::LongTick,
+                                tick_env != nullptr ? tick_env->module_id : 0,
+                                0, elapsed_us);
+          }
           std::lock_guard<std::mutex> ilock(g_Ind.mtx);
           dota::FlightRecordEntry rec{};
           rec.tick = g_Runtime.tick_count;

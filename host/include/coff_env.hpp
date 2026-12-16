@@ -76,6 +76,8 @@ struct CoffEnvironment {
     declared_caps_found = o.declared_caps_found;
     declared_caps_optional = o.declared_caps_optional;
     abi_requires = o.abi_requires;
+    manifest_modes = o.manifest_modes;
+    manifest_name = std::move(o.manifest_name);
     quota_used.store(o.quota_used.load(std::memory_order_relaxed),
                      std::memory_order_relaxed);
     quota_limit.store(o.quota_limit.load(std::memory_order_relaxed),
@@ -107,6 +109,11 @@ struct CoffEnvironment {
   // "Group>=MAJOR.MINOR,..."). Указатель в образ модуля, читается через
   // AbiRequiresImageView; nullptr — плагин без манифеста (legacy).
   const char *abi_requires = nullptr;
+  // SAM-178: режимы/имя (экспорты DotaPluginModes/DotaPluginName).
+  // Отсутствие = kModeAny / stem файла (legacy без переимен). Зависимости
+  // (DotaPluginDeps) читаются только до загрузки (порядок), копия не хранится.
+  uint32_t manifest_modes = ::fn::kModeAny; // отсутствие экспорта = везде
+  std::string manifest_name; // копия имени для `f3n ps` (образ может уйти)
   // SAM-159: детуры/VMT-хуки, подписки, виджеты и перехваты модуля живут в
   // KernelObjectManager под owner module_id (см. Track* в coff_loader.cpp);
   // здесь остаётся только журнал загрузки (K-04, задел под K-16).

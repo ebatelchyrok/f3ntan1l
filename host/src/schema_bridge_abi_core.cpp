@@ -527,16 +527,76 @@ void Planner_ReleaseScope(uint64_t scope_id) {
 
 bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
                                const void *api_table) {
+  // SAM-178 (plan_v3 K-11): the versioned entry carries the same caller
+  // owner as the unversioned one below, so unload erases both tables and no
+  // Query keeps pointing into the freed image. A live id owned by another
+  // module is never overwritten: same-owner re-expose (reload) is allowed,
+  // cross-owner is a refusal (false), like Service_Register.
+  // Owner is resolved ONCE up front by the shared helper (DLL/manual-map
+  // override, else calling COFF module, else 0: read-only caller state, no
+  // locks), so both halves below carry it by construction — no
+  // resolved-vs-owner mismatch can arise, and unload erases both halves.
+  // The whole check+write sequence runs under g_ServiceRegMtx (outermost,
+  // never nested): concurrent registers serialize, and a racing
+  // Service_QueryVersioned (which takes the same mutex) observes pre- or
+  // post-register state, never a hybrid of the two. BOTH tables are checked
+  // BEFORE either is written: a refusal leaves both untouched.
+  host::CoffEnvironment *owner_env = nullptr;
+  const uint64_t owner = host::ResolveServiceOwner(&owner_env);
   {
-    std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-    host::g_Ind.versioned_services[service_id] = {ver, api_table};
+    std::lock_guard<std::mutex> reg(host::g_ServiceRegMtx);
+    {
+      // Check 1 (versioned, read-only): a live other owner's id is refused
+      // here, before either table is touched. Dead-owner staleness uses the
+      // same LiveCount rule as the unversioned half (owner 0 never dead).
+      std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+      auto it = host::g_Ind.versioned_services.find(service_id);
+      if (it != host::g_Ind.versioned_services.end() &&
+          it->second.owner_module_id != owner) {
+        const uint64_t prev = it->second.owner_module_id;
+        if (prev == 0 || host::KernelObjects().LiveCount(prev) != 0) {
+          OutputDebugStringA(
+              "[Fentanyl] Service_RegisterVersioned: id owned by another "
+              "module, refused.\n");
+          return false;
+        }
+      }
+    }
+    {
+      // Check 2 (unversioned, read-only) + both writes: the unversioned
+      // refusal is tested first, then the unversioned half is written and
+      // the versioned half follows back-to-back, all without releasing
+      // g_ServiceRegMtx.
+      std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
+      if (host::IsServiceIdHeldByLiveOwnerLocked(service_id, owner)) {
+        OutputDebugStringA(
+            "[Fentanyl] Service_RegisterVersioned: id owned by another "
+            "module, refused.\n");
+        return false;
+      }
+      host::WriteServiceEntryLocked(service_id, api_table, owner, owner_env);
+    }
+    {
+      // Write (versioned): evicts a dead owner's stale entry by overwrite.
+      std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+      host::g_Ind.versioned_services[service_id] = {ver, api_table, owner};
+    }
   }
-  return Service_Register(service_id, api_table);
+  // SAM-178 (plan_v3 K-16): каждый зарегистрированный сервис — Service-событие
+  // (code 0; 1 — потеря в Service_UnregisterByOwner).
+  host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Service,
+                             owner, 0);
+  return true;
 }
 
 const void *Service_QueryVersioned(dota::Hash64 service_id,
                                    dota::SemVer min_ver,
                                    dota::SemVer *out_actual_ver) {
+  // Serialized against Service_RegisterVersioned via g_ServiceRegMtx
+  // (outermost, same order as the register path): a query racing a register
+  // sees the pre- or post-register row, never a hybrid of new unversioned +
+  // old versioned tables.
+  std::lock_guard<std::mutex> reg(host::g_ServiceRegMtx);
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
   auto it = host::g_Ind.versioned_services.find(service_id);
   if (it == host::g_Ind.versioned_services.end()) {

@@ -456,9 +456,14 @@ struct OmniRuntimeState {
 };
 
 // moved verbatim: schema_bridge.cpp:775-787
+// SAM-178 (plan_v3 K-11): versioned services carry their provider owner like
+// g_Services entries (owner 0 = host defaults that survive unload), so
+// Service_UnregisterByOwner can erase both tables on unload and no
+// Service_QueryVersioned keeps pointing into a freed COFF image.
 struct VersionedServiceEntry {
   dota::SemVer ver{};
   const void *table = nullptr;
+  uint64_t owner_module_id = 0;
 };
 
 struct ChannelClaim {
@@ -1491,6 +1496,14 @@ extern std::mutex g_StringMtx;
 extern std::deque<std::string> g_InternedStrings;
 extern std::unordered_map<std::string, std::string_view> g_InternLookup;
 extern std::mutex g_ServiceMtx;
+// SAM-178 (K-11): serializes every register check+write sequence (plain and
+// versioned) against Service_QueryVersioned. Taken outermost, never nested
+// inside other locks: versioned register/query paths take it first, the
+// unversioned query takes only g_ServiceMtx (the unversioned write holds it).
+// This closes the race where two concurrent registers left the versioned and
+// unversioned tables disagreeing, and the one where a query between the two
+// writes saw a hybrid of new unversioned + old versioned rows.
+extern std::mutex g_ServiceRegMtx;
 // SAM-159: every service has an owner (K-06). Owner 0 = host defaults that
 // survive unload; plugin services are removed with their PluginProcess.
 struct ServiceEntry {
@@ -1498,8 +1511,35 @@ struct ServiceEntry {
   uint64_t owner_module_id = 0;
 };
 extern std::unordered_map<dota::Hash64, ServiceEntry> g_Services;
+// SAM-178 (K-11): unversioned-table half of a registration. Resolves the
+// caller owner (DLL/manual-map override, else calling COFF module, else 0),
+// refuses a LIVE other owner's id, evicts a dead owner's stale entry (owner 0
+// is never dead), creates the kernel Service object BEFORE the map insert and
+// writes the entry. Requires g_ServiceRegMtx AND g_ServiceMtx held by the
+// caller; the Create-before-insert order is what makes the LiveCount liveness
+// check sound (a live owner always has its kernel object before its map entry
+// becomes visible, so no racing register can mistake it for dead).
+// Returns false with the tables untouched on refusal; *out_owner always
+// receives the resolved owner. Implemented in kernel_process.cpp.
+bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                                uint64_t *out_owner);
+// Owner attribution shared by the plain and versioned register (see above).
+// Implemented in kernel_process.cpp.
+uint64_t ResolveServiceOwner(CoffEnvironment **out_env);
+// Read-only refusal test for the unversioned table (requires g_ServiceMtx):
+// true when a live other owner holds service_id. Implemented in
+// kernel_process.cpp.
+bool IsServiceIdHeldByLiveOwnerLocked(dota::Hash64 service_id, uint64_t owner);
+// Unchecked write half (requires g_ServiceMtx, refusal checks passed):
+// evicts a dead owner's stale entry, creates the kernel object, inserts.
+// Implemented in kernel_process.cpp.
+void WriteServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                             uint64_t owner, CoffEnvironment *owner_env);
 // SAM-159: removes every service owned by module_id (unload path, K-06).
 // Owner 0 (host defaults) is never removed. Implemented in kernel_process.cpp.
+// SAM-178: erases g_Services AND IndustrialState::versioned_services (kept in
+// lockstep: every versioned register writes both tables), one OnServiceLost
+// per lost id so consumers observe the loss and their next Query returns null.
 void Service_UnregisterByOwner(uint64_t owner_module_id);
 extern std::mutex g_MenuMtx;
 extern uint64_t g_NextMenuId;
@@ -4222,7 +4262,15 @@ public:
       // Main-tick задачи — не узлы пула: YieldNow внутри них — false.
       JobNode *prev_node = tl_CurrentNode;
       tl_CurrentNode = nullptr;
-      if (job.fn) {
+      // SAM-178 (K-15): задача приостановленного модуля не выполняется —
+      // тот же гейт, что в EventBus::Publish (задача сбрасывается, очередь
+      // дренируется дальше). Проверка после снятия mtx_ (IsSuspended берёт
+      // lock менеджера), host-код вне образов модулей гейт не проходит.
+      const bool suspended =
+          job.fn != nullptr && GetModuleManager().AnySuspended() &&
+          GetModuleManager().IsSuspendedCodeAddress(
+              reinterpret_cast<const void *>(job.fn));
+      if (job.fn && !suspended) {
         tl_CurrentOwner = job.owner_token;
         InvokeJobVoidSEH(job.fn, job.ctx);
         tl_CurrentOwner = 0;

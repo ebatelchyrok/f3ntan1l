@@ -45,6 +45,36 @@ FENTANYL_HOST_API bool FentanylReloadPlugin(const wchar_t *path) {
   return path ? host::GetModuleManager().ReloadPlugin(path) : false;
 }
 
+// SAM-178 (plan_v3 K-15): host mode gate. Single known bit only; anything
+// else is a no-op inside ModuleManager::SetHostMode.
+FENTANYL_HOST_API uint32_t FentanylGetHostMode() {
+  return host::GetModuleManager().GetHostMode();
+}
+
+FENTANYL_HOST_API void FentanylSetHostMode(uint32_t mode) {
+  host::GetModuleManager().SetHostMode(mode);
+}
+
+// SAM-178 (plan_v3 K-01): ordered batch load (manifests, topo order, load).
+FENTANYL_HOST_API bool FentanylLoadPluginsOrdered(const wchar_t *const *paths,
+                                                 size_t count) {
+  if (count != 0 && !paths)
+    return false;
+  std::vector<std::wstring> tmp;
+  tmp.reserve(count);
+  for (size_t i = 0; i < count; ++i) {
+    if (!paths[i])
+      return false;
+    tmp.emplace_back(paths[i]);
+  }
+  return host::GetModuleManager().LoadPluginsOrdered(tmp.data(), tmp.size());
+}
+
+// SAM-178 (plan_v3 K-16/K-19): `f3n ps` snapshot over live modules.
+FENTANYL_HOST_API size_t FentanylPluginsPsJson(char *out, size_t cap) {
+  return host::GetModuleManager().WritePsJson(out, cap);
+}
+
 FENTANYL_HOST_API bool FentanylCoffCheckExternal(const char *name,
                                                  uint32_t *out_category) {
   return name ? host::CoffLoader::CheckExternal(name, out_category) : false;
@@ -718,7 +748,54 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     DisableThreadLibraryCalls(hModule);
     dota::detail::InitCompatHost(host_impl::GetHostApiTable());
     dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
+    // SAM-178 (plan_v3 K-01): host-side boot steps land in BootLog/journal
+    // here; ReadManifests/SortDeps/LoadPackages follow in LoadPluginsOrdered,
+    // EnterMode in SetHostMode. CheckGame/CheckPatterns stay Skipped in this
+    // path BY DESIGN (not silently zero: BootLog marks them Skipped): the
+    // K-01 game-build/schema-fingerprint check needs the live game version
+    // (no source for it at attach/headless time), and the fast pattern
+    // re-check runs on game update, which has no signal here either. Dump
+    // freshness is enforced at codegen time instead (the CI codegen pipeline
+    // builds from the source2-dump/EXPECTED_REVISION pin), and stale
+    // patterns/fields fail loudly per verb at runtime with E-codes. The
+    // linked X-table self-consistency check below is a build/link gate, so
+    // it is honestly attributed to BuildXTable, not to K-01.
+    host::HostBootLog().Record(host::BootStep::CheckGame, 0,
+                               host::BootStatus::Skipped);
+    host::HostBootLog().Record(host::BootStep::CheckPatterns, 0,
+                               host::BootStatus::Skipped);
+    // BuildBridges is the bridge Initialize; BuildXTable validates the
+    // linked table (version/pin vs compiled headers) in ~zero time.
+    LARGE_INTEGER bfreq{}, bt0{}, bt1{};
+    QueryPerformanceFrequency(&bfreq);
+    QueryPerformanceCounter(&bt0);
     host::GetSchemaBridge().Initialize();
+    QueryPerformanceCounter(&bt1);
+    const uint64_t bridges_us = host::QpcDeltaUs(bt0, bt1, bfreq);
+    host::HostBootLog().Record(host::BootStep::BuildBridges, bridges_us,
+                               host::BootStatus::Ran);
+    host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
+                               static_cast<uint32_t>(host::BootStep::BuildBridges),
+                               bridges_us);
+    // The linked X-table self-consistency gate (a build/link mismatch
+    // fails here, not later at first verb call).
+    {
+      LARGE_INTEGER xt0{}, xt1{};
+      QueryPerformanceCounter(&xt0);
+      const auto *table = host_impl::GetHostApiTable();
+      const bool xt_ok =
+          table && table->version == dota::detail::kCurrentApiVersion &&
+          table->pin == dota::detail::kApiPin;
+      QueryPerformanceCounter(&xt1);
+      const uint64_t xt_us = host::QpcDeltaUs(xt0, xt1, bfreq);
+      host::HostBootLog().Record(host::BootStep::BuildXTable, xt_us,
+                                 xt_ok ? host::BootStatus::Ran
+                                       : host::BootStatus::Failed);
+      host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
+                                 static_cast<uint32_t>(
+                                     host::BootStep::BuildXTable),
+                                 xt_us);
+    }
     // Builtins are compiled-in and non-fatal: report a declined module to the
     // debugger and keep the host running. Failed builtins stay inactive and
     // receive no later lifecycle calls.
