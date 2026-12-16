@@ -142,6 +142,10 @@ jobs:
       - name: layer dependency gate
         if: ${{ !cancelled() }}
         run: just check-layers
+      # SAM-183: долг волны 3 (plugins/.migrate-pending) виден CI.
+      - name: migrate pending list gate
+        if: ${{ !cancelled() }}
+        run: just migrate-pending-check
       # SAM-172 (plan_v3 D-05): схема KV — неизвестный ключ уходит в отчёт
       # патча и raw IR, смена типа ключа роняет гейт красным звеном.
       - name: KV schema gate

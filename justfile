@@ -1951,6 +1951,19 @@ check-layers:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-183: долг волны 3 виден CI — plugins/.migrate-pending читает
+# tools/check_migrate_pending.py (формат, stale-записи, счётчик).
+# Stdlib-only python, секунды.
+# just migrate-pending-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+migrate-pending-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/check_migrate_pending.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check_migrate_pending.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
 # DotaPluginCaps, причина у каждого вызова, подключение только из
 # plugins/experimental и plugins/unsafe. Stdlib-only python.
