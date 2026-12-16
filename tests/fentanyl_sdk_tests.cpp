@@ -20444,18 +20444,28 @@ void SpawnPairThunk(void* ctx) noexcept {
     c->out_second->store(b, std::memory_order_release);
 }
 // Держатель H (Background): берёт мьютекс, ждёт входа официанта в slow path
-// (Yields — после донации в цикле Lock, значит донация уже выдана), спавнит
-// D (Default) и C (Inherit → эффективная полоса H), даёт официанту разобрать
-// очередь helping'ом, дожидается, отпускает. Порядок C<D доказывает, что H
-// временно был Critical, — донация была ровно одна (мьютексная).
+// (Yields — после донации в цикле Lock, значит донация уже выдана), затем
+// спавнит ПОСРЕДНИКА S (SpawnPairThunk, Inherit → эффективная полоса H,
+// т.е. Critical при активной донации) и чисто спинится без helping до
+// постановки обоих хендлов. S исполняется re-entrant на потоке официанта
+// внутри его Jobs_YieldNow и спавнит D (Default) и C (Inherit → полоса S =
+// Critical) back-to-back: в этот момент НИКТО не опрашивает очередь (H
+// спинится, официант исполняет S, тест-поток блокирующе ждёт в Join2 без
+// helping), поэтому оба узла наблюдаются выборщиком только вместе —
+// гонки «D украден до постановки C» нет. Дальше выборщик видит оба узла и
+// берёт C первым по полосе. Порядок C<D доказывает, что H временно был
+// Critical, — донация была ровно одна (мьютексная). Без донации S ушёл бы в
+// Background, C — тоже, и порядок был бы D,C.
 struct Hold2Ctx {
   const dota::detail::CoreApiTable* api = nullptr;
   fn::Mutex* m = nullptr;
   std::atomic<int>* holding = nullptr;
-  dota::JobsTaskDesc* d_desc = nullptr; // Default-конкурент
-  dota::JobsTaskDesc* c_desc = nullptr; // Inherit-проверяемый
+  dota::JobsTaskDesc* d_desc = nullptr; // Default-конкурент (спавнит S)
+  dota::JobsTaskDesc* c_desc = nullptr; // Inherit-проверяемый (спавнит S)
+  dota::JobsTaskDesc* s_desc = nullptr; // посредник (Inherit → полоса H)
   std::atomic<uint64_t>* out_d = nullptr;
   std::atomic<uint64_t>* out_c = nullptr;
+  std::atomic<uint64_t>* out_s = nullptr;
   std::atomic<int>* saw_waiter = nullptr; // 1 — официант в slow path
   std::atomic<int>* done = nullptr;
 };
@@ -20469,15 +20479,26 @@ void Hold2Thunk(void* ctx) noexcept {
     Sleep(1); // slow path официанта: донация уже выдана
   c->saw_waiter->store(c->m->YieldCount() > 0 ? 1 : 0,
                        std::memory_order_release);
-  const uint64_t hd = c->api->Jobs_Spawn(c->d_desc);
-  const uint64_t hc = c->api->Jobs_Spawn(c->c_desc);
-  if (c->out_d)
-    c->out_d->store(hd, std::memory_order_release);
-  if (c->out_c)
-    c->out_c->store(hc, std::memory_order_release);
+  // S наследует полосу H (Critical при донации, иначе Background) и ставит
+  // пару изнутри — постановка атомарна относительно выборки (см. выше).
+  SpawnPairCtx pctx{c->api, c->d_desc, c->c_desc, c->out_d, c->out_c};
+  c->s_desc->ctx = &pctx;
+  const uint64_t hs = c->api->Jobs_Spawn(c->s_desc);
+  if (c->out_s)
+    c->out_s->store(hs, std::memory_order_release);
+  // Чистый спин без helping: H сам очередь не разбирает (иначе мог бы взять
+  // D раньше C), S гарантированно исполняется официантом — он единственный
+  // активный выборщик, а в очереди только S. Спин с таймаутом — без виса,
+  // если постановка S была отклонена (hs == 0): дальше громкие CHECK.
+  const uint64_t t1 = GetTickCount64();
+  while ((c->out_d->load(std::memory_order_acquire) == 0 ||
+          c->out_c->load(std::memory_order_acquire) == 0) &&
+         GetTickCount64() - t1 < 10000)
+    Sleep(1); // ждём постановку пары посредником
   Sleep(800); // очередь разбирает только helping официанта: C, затем D
-  c->api->Jobs_Join2(hc, 0);
-  c->api->Jobs_Join2(hd, 0);
+  c->api->Jobs_Join2(hs, 0);
+  c->api->Jobs_Join2(c->out_c->load(std::memory_order_acquire), 0);
+  c->api->Jobs_Join2(c->out_d->load(std::memory_order_acquire), 0);
   c->m->Unlock();
   c->done->store(1, std::memory_order_release);
 }
@@ -20847,10 +20868,13 @@ bool RunSuite163Sam163(const HostBindings& host,
   }
 
   // 6. Инверсия через Mutex (R-03): Background держит, Reflex ждёт.
-  // Доказательство — порядком, а не замером: C (Inherit от держателя) должен
-  // обогнать D (Default) — это возможно, только если держатель временно был
-  // Critical, то есть мьютексная донация сработала. Без донации C уехал бы в
-  // Background и порядок был бы D,C. Замер ожидания — только no-starvation.
+  // Доказательство — порядком, а не замером: C (Inherit от держателя через
+  // посредника S) должен обогнать D (Default) — это возможно, только если
+  // держатель временно был Critical, то есть мьютексная донация сработала.
+  // Без донации S и C уехали бы в Background и порядок был бы D,C. Замер
+  // ожидания — только no-starvation. Пара ставится посредником S изнутри
+  // helping официанта, поэтому оба узла наблюдаются выборщиком только
+  // вместе (без гонки «D украден до постановки C»).
   {
     host.JobsRestartPool();
     CHECK(host.JobsSetWorkerCountForTest(2));
@@ -20871,9 +20895,16 @@ bool RunSuite163Sam163(const HostBindings& host,
     dc.ctx = &c_c;
     dc.owner_token = 0xE641ULL; // тот же owner — один слот, FIFO при ничьей
     dc.lane = dota::kInheritLane; // резолвится в эффективную полосу держателя
-    std::atomic<uint64_t> hd{0}, hc{0};
-    suite163::Hold2Ctx hctx{api, &m, &holding, &dd, &dc,
-                            &hd, &hc, &saw_waiter, &done_b};
+    std::atomic<uint64_t> hd{0}, hc{0}, hsv{0};
+    // Посредник S: Inherit — полоса держателя H (Critical при донации);
+    // ctx подставит сам H (контекст пары живёт во фрейме H дольше S).
+    dota::JobsTaskDesc ds{};
+    ds.fn = &suite163::SpawnPairThunk;
+    ds.ctx = nullptr;
+    ds.owner_token = 0xE640ULL;
+    ds.lane = dota::kInheritLane; // резолвится в эффективную полосу H
+    suite163::Hold2Ctx hctx{api, &m, &holding, &dd, &dc, &ds,
+                            &hd, &hc, &hsv, &saw_waiter, &done_b};
     suite163::Wait2Ctx wctx{&m, &wait_ms, &done_r};
     dota::JobsTaskDesc dh{};
     dh.fn = &suite163::Hold2Thunk;
@@ -20897,6 +20928,7 @@ bool RunSuite163Sam163(const HostBindings& host,
     CHECK(saw_waiter.load(std::memory_order_acquire) == 1); // официант донировал
     const uint64_t hdv = hd.load(std::memory_order_acquire);
     const uint64_t hcv = hc.load(std::memory_order_acquire);
+    CHECK(hsv.load(std::memory_order_acquire) != 0); // посредник встал в очередь
     CHECK(hdv != 0 && hcv != 0);
     CHECK(s_c.load(std::memory_order_acquire) == 0); // держатель был Critical
     CHECK(s_d.load(std::memory_order_acquire) == 1);
