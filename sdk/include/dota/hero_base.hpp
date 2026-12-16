@@ -80,14 +80,60 @@ struct HeroOf : CHero {
         if (TalentIsLearned(b)) return b;
         return {};
     }
+    // Base buff/applies queries stay visible next to the talent overload
+    // below (a derived Has would otherwise hide CNPC::Has<Buff>).
+    using CNPC::Has;
     // Typed talent check (talents::X): is this talent learned?
     // What: Typed check: is the talent type T (talents::X) learned on this hero.
-    // Low-level: TalentIsLearned(T::kId).
+    // The hero binding is checked at compile time: a foreign hero's talent
+    // type fails here with [SAM181-E01] instead of silently reading false.
+    // Buffs and kApplies-carriers are excluded from this overload so the
+    // CNPC::Has<Buff>/Has<Applies> spellings keep resolving to the base.
+    // Low-level: db::HasTalent (constexpr membership) + TalentIsLearned(T::kId).
+    // Cost: no allocation; one level read.
+    // Thread: game thread, tick phase that may read entities.
+    template <typename Talent>
+    requires(std::is_convertible_v<decltype(Talent::kId), AbilityId> &&
+             !AbilityWithApplies<Talent>)
+    bool Has() const noexcept {
+        static_assert(db::HasTalent(kHeroId, Talent::kId),
+            "[SAM181-E01] foreign talent: this hero cannot learn this talent type, use the talent's own hero");
+        return TalentIsLearned(Talent::kId);
+    }
+    // What: Same typed check under the historical name.
+    // Low-level: Has<Talent>.
     // Cost: no allocation; one level read.
     // Thread: game thread, tick phase that may read entities.
     template <typename Talent>
     bool Talent() const noexcept {
-        return TalentIsLearned(Talent::kId);
+        return Has<Talent>();
+    }
+    // Talent tier (unlock level 10/15/20/25) of one talent id, 0 when the
+    // hero has no such talent. Position in db::TalentsFor is the tier:
+    // entries 2i/2i+1 are the level 10+5i pair (npc_heroes Ability10..17).
+    // What: Unlock level of a talent id for this hero (10/15/20/25, else 0).
+    // Low-level: constexpr scan of at most 8 table entries; no verbs.
+    // Cost: no allocation; constant data.
+    // Thread: any thread; static table data.
+    static constexpr int TalentTierOf(AbilityId talent) noexcept {
+        std::span<const AbilityId> list = db::TalentsFor(kHeroId);
+        for (size_t i = 0; i < list.size(); ++i) {
+            if (list[i] == talent) return 10 + 5 * static_cast<int>(i / 2);
+        }
+        return 0;
+    }
+    // What: Unlock level of the talent type T for this hero (10/15/20/25).
+    // Foreign talent types fail with [SAM181-E01], same as Has<T>.
+    // Low-level: TalentTierOf(T::kId).
+    // Cost: no allocation; constant data.
+    // Thread: any thread; static table data.
+    template <typename Talent>
+    static constexpr int TalentTier() noexcept {
+        static_assert(std::is_convertible_v<decltype(Talent::kId), AbilityId>,
+            "[SAM181-E01] talent type must carry kId convertible to AbilityId");
+        static_assert(db::HasTalent(kHeroId, Talent::kId),
+            "[SAM181-E01] foreign talent: this hero cannot learn this talent type, use the talent's own hero");
+        return TalentTierOf(Talent::kId);
     }
     // What: Lists the facet ids of this hero from the static tables.
     // Low-level: db::FacetsFor span copied into a SmallVec; no verbs.
