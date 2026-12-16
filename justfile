@@ -981,6 +981,13 @@ vscript-coverage-check:
 # SAM-178: all 805584 -> 808588 (+3004: manifest.hpp 11039 -> 14043 =
 # kMode* host modes + DepEntryTarget for typed plugin links; T0/T1 unchanged);
 # re-pinned to fact.
+# SAM-179: all 805584 -> 900285 (+94701: io.hpp 9942 + timers.hpp 10689 +
+# settings.hpp 71206 + clock.hpp EngineClock/EngineTime 2864; T0 lean 72769
+# and T1 196131 unchanged, tier/dota edges unchanged); re-pinned to fact.
+# SAM-179 CI fix 5: all 900285 -> 910429 (+10144 review fix 1: io.hpp +1558 +
+# timers.hpp +6801 + settings.hpp +1785; T0/T1 unchanged, tier/dota edges unchanged);
+# re-pinned to fact (measured locally 910429 = CI 910429).
+# Merge SAM-177 + SAM-175/dev (this merge): all 794518 (dev) + 1342
 # SAM-163 (CI fix 3): all 805584 -> 811600 (+6016: sync.hpp +4055 priority-
 # donation holder_task_/Boost/Unboost + fast path, task.hpp +1116 helping in
 # Join/Wait helpers, exec_core.hpp +845 helping in SyncWaitTimeout; T0 lean
@@ -1019,6 +1026,17 @@ vscript-coverage-check:
 # HEAD 979448 + dev fn/enum_info.hpp 1342 (untiered EnumInfo<E> descriptor)
 # = 980790 measured on the merged tree (exact; T0 lean 74540 exact,
 # T1 253475 exact, tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-179 + SAM-180/dev (this merge): union of both sides -
+# HEAD SAM-179 (io.hpp/timers.hpp/settings.hpp + clock EngineClock/EngineTime,
+# all 910429) + dev-only SAM-180 fn growth + manifest (874704 - 805584 = 69120).
+# all 910429 + 69120 = 979549 measured on the merged tree (exact; T0 lean 74540
+# exact, T1 236466 exact, tier/dota edges unchanged); re-pinned to fact.
+# SAM-179 budget fix (fn-budget FAIL all=999276 > max 979549): реестр K-14
+# (Registry + JSON-парсер, ~78 КБ) переехал из микро-STL fn/settings.hpp в
+# доменный dota/settings_registry.hpp как dota::settings::Registry (словарь
+# fn::Setting остался в fn/; тела байт-в-байт, тесты — на dota::settings).
+# all 999276 - 77656 = 921620 измерено на этом дереве (exact; T0 lean 74540
+# exact, T1 236466 exact, tier/dota edges unchanged); пин ОПУЩЕН к факту.
 # Merge SAM-178 + dev SAM-180 r2 (SAM-178 side of this merge): all 874704
 # (dev) + 3753 (manifest.hpp 11039 -> 14792: SAM-178 kMode* host modes +
 # DepEntryTarget for typed plugin links + follow-up growth; T0 74540 / T1
@@ -1046,6 +1064,10 @@ vscript-coverage-check:
 # SAM-184 CI fix 1: all 928162 -> 928307 to fact (committed tree measured 928320, +158 past the pin; algo.hpp MSVC fix -13).
 # Merge SAM-177 + dev SAM-180 (this merge): all 874704 (dev) + 1342
 # (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) = 876046
+# measured on the merged tree (exact; T0 lean 74540 exact, T1 236466 exact,
+# tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-179 + dev SAM-177/SAM-180 (this merge): union of both sides -
+# 921620 (HEAD) + 1342 (dev-only untiered fn/enum_info.hpp) = 922962
 # measured on the merged tree (exact; T0 lean 74540 exact, T1 236466 exact,
 # tier/dota edges unchanged); re-pinned to fact.
 # Merge SAM-184 + dev SAM-177/SAM-180 (this merge): union of both sides,
@@ -1082,6 +1104,10 @@ vscript-coverage-check:
 # fn:: aliases for kv Parse/Write, json WriteDoubleRaw qualification, reflect
 # single-arg SettingLo/Hi, hash Combine disambiguation (T0 lean 74540 -> 74745
 # = +205, all 1045530 -> 1045950 = +420 measured on this tree); re-pinned to fact.
+# Merge SAM-179 + dev SAM-163 (this merge, union): 922962 (HEAD) + 12758
+# (dev-only SAM-163 priority-donation growth: sync/sync_send/task/exec_core/
+# exec_sched) = 935720 measured on the merged tree (exact; T0 lean 74540
+# exact, T1 236466 exact, tier/dota edges unchanged); re-pinned to fact.
 # Merge SAM-178 + dev (this merge, union): all 888804 (dev: SAM-163 + SAM-177)
 # + 3753 (SAM-178 manifest.hpp 11039 -> 14792 kMode* host modes +
 # DepEntryTarget for typed plugin links) = 892557 measured on the merged tree
@@ -1103,6 +1129,13 @@ vscript-coverage-check:
 # fault, +46 result_core, +131 result_ops, -40 algo), T1 247270 -> 247230
 # (-40 algo GroupBy/Filter simplification); closure pin likewise to fact.
 # Re-pinned to fact.
+# Merge SAM-179 + dev SAM-184/SAM-163/SAM-177 (this merge, union): 944006
+# (dev: SAM-184 fault/option/result/parallel/algo + SAM-163 priority donation
+# + dev enum_info.hpp) + 42567 (SAM-179-only fn files: io 11571 + settings
+# 13506 + timers 17490) + 2864 (clock EngineClock/EngineTime 13429 -> 16293)
+# + 1485 (timer_wheel 13151 -> 14636) = 990922 measured on the merged tree
+# (exact; T0 lean 85336 = dev fact, T1 247230 = dev fact, tier/dota edges
+# unchanged); re-pinned to fact.
 # Merge SAM-178 + dev SAM-184/SAM-163/SAM-177 (this merge, union): all 944006
 # (dev) + 3753 (SAM-178 manifest.hpp 11039 -> 14792 kMode* host modes +
 # DepEntryTarget for typed plugin links + follow-up growth) = 947759 measured
@@ -1114,6 +1147,13 @@ vscript-coverage-check:
 # math +3927, rand +9246) = 1046101 measured on the merged tree (exact;
 # T0 lean 85336 = dev fact, SAM-185 touches no lean file; T1 247230 + 9246
 # rand = 256476, tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-179 + dev SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
+# 1046101 (dev) + 48347 (SAM-179-only fn files: io 11571 + settings 14937
+# + timers 17490 + clock EngineClock/EngineTime delta 2864 + timer_wheel
+# delta 1485; settings measures 14937 here vs the 13506 HEAD pin, +1431)
+# = 1094448 measured on the merged tree (exact; T0 lean 85336 = dev fact,
+# T1 256476 = dev fact, SAM-179 touches no T1 file, tier/dota edges
+# unchanged); re-pinned to fact.
 # Merge SAM-178 + dev SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
 # all 1046101 (dev: SAM-185 geom/stats/simd/math/rand + SAM-184 CI-fix-4 +
 # SAM-163 priority donation + SAM-177 enum_info.hpp) + 3753 (SAM-178
@@ -1158,9 +1198,19 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
+    # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
+    # 1050753 (dev) + 49969 (SAM-179-only fn growth: io 11571 + settings 15381
+    # + timers 17490 + clock delta 2864 + timer_wheel delta 2663) = 1100722 measured
+    # on the merged tree (exact; T0 lean 85336 / T1 256476 carry dev exact,
+    # tier/dota edges unchanged); re-pinned to fact (dev-side history kept).
+    # Merge SAM-186 + dev SAM-179 (this merge, union): 1224916 (HEAD SAM-186) +
+    # 49969 (dev-only SAM-179 growth: io 11571 + settings 15381 + timers 17490 +
+    # clock delta 2864 + timer_wheel delta 2663) = 1274885 measured on the merged
+    # tree (exact; T0 lean 85541 / T1 294314 carry HEAD exact, tier/dota edges
+    # unchanged); re-pinned to fact.
     $t0max = 85541
     $t1max = 294314
-    $allmax = 1224916
+    $allmax = 1274885
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

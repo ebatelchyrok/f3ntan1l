@@ -69,9 +69,9 @@ namespace host_impl {
 // ====================
 
 float Clock_GetEngineTime() {
-  return host::g_Runtime.game_time > 0.0f
-             ? host::g_Runtime.game_time
-             : static_cast<float>(GetTickCount64()) * 0.001f;
+  // Время движка идёт и на паузе: аптайм процесса, а не время матча
+  // (иначе на паузе эпоха Engine сливалась бы с Game).
+  return static_cast<float>(static_cast<double>(GetTickCount64()) * 0.001);
 }
 
 float Clock_GetRealTime() {

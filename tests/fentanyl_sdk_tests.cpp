@@ -14,6 +14,7 @@
 #include <dota/proto_wire.hpp>
 #include <dota/services.hpp>
 #include <dota/units.hpp>
+#include <dota/settings_registry.hpp>
 #include <dota/unsafe.hpp>
 #include <fn/clock.hpp>
 #include <fn/deque.hpp>
@@ -42,8 +43,10 @@
 #include <fn/json.hpp>
 #include <fn/kv.hpp>
 #include <fn/ser.hpp>
+#include <fn/settings.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
+#include <fn/timers.hpp>
 #include <fn/units.hpp>
 #include <fn/views.hpp>
 #include "scenario_dsl.hpp"
@@ -244,6 +247,14 @@ struct HostBindings {
                           uint64_t *out_closed) = nullptr;
   // SAM-159: crash containment without a real crash (Suite 159f).
   bool (*FaultModuleForTest)(const wchar_t *path) = nullptr;
+  // SAM-179 QA: Io_Write / Timer_Arm от имени загруженного модуля (реальная
+  // атрибуция вызывающего через guard, а не доверенный путь хоста).
+  int32_t (*IoWriteModuleForTest)(const wchar_t *module_path, const char *rel,
+                                  const void *data, size_t size) = nullptr;
+  uint64_t (*TimerArmModuleForTest)(const wchar_t *module_path, uint8_t clock,
+                                    uint64_t delay_units,
+                                    uint64_t period_units, uint64_t owner,
+                                    uint8_t level) = nullptr;
   // SAM-178: host mode gate + ordered load + ps snapshot (host-only).
   uint32_t (*GetHostMode)() = nullptr;
   void (*SetHostMode)(uint32_t mode) = nullptr;
@@ -500,6 +511,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffKernelStats", h.CoffKernelStats) &&
          BindProc(h.module, "FentanylFaultModuleForTest",
                   h.FaultModuleForTest) &&
+         BindProc(h.module, "FentanylIoWriteModuleForTest",
+                  h.IoWriteModuleForTest) &&
+         BindProc(h.module, "FentanylTimerArmModuleForTest",
+                  h.TimerArmModuleForTest) &&
          BindProc(h.module, "FentanylEngineInterfaceResolve",
                   h.EngineInterfaceResolve) &&
          BindProc(h.module, "FentanylEngineInterfaceStatus",
@@ -24883,11 +24898,19 @@ bool RunSuiteSam164(const HostBindings &host,
   using namespace dota::abi;
 
   // 1. Descriptor table: one row per X entry, same order as the pin.
+  // Merge SAM-174 + SAM-158 + SAM-164: 572 dev verbs + Jobs_PoolStats
+  // appendix + 11 SAM-174 Memory appendix (review round 1: the Memory tail
+  // moved behind Jobs_PoolStats, so Jobs keeps its base index 572) = 584.
+  // SAM-179: +8 Appendix [Group:Runtime] verbs (Io_*/Timer_*) = 592.
   // Merge SAM-163 + SAM-174 + SAM-158 + SAM-164: 572 dev verbs +
   // Jobs_PoolStats appendix + 11 SAM-174 Memory appendix (review round 1:
   // the Memory tail moved behind Jobs_PoolStats, so Jobs keeps its base
   // index 572) + 3 SAM-163 Jobs appendix (Current/Boost/UnboostTask) = 587.
-  CHECK(kApiVerbCount == 587u);
+  // Merge SAM-179 + dev SAM-163 (this merge, union): 584 + 3 Jobs (584-586)
+  // + 8 Runtime (Io_*/Timer_*, 587-594) = 595.
+  // SAM-179 review round 2: +3 хоткей-верба Appendix [Group:Runtime]
+  // (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
+  CHECK(kApiVerbCount == 598u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -25468,6 +25491,249 @@ bool RunSuiteSam175(const HostBindings &host,
   host.MockReset();
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite SAM-175] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE SAM-179: Io через ядро, таймеры, реестр =======
+// plan_v3 K-12 (файлы плагина только через ядро, песочница по путям),
+// K-13 (таймеры — объекты ядра на общем колесе, смерть с выгрузкой),
+// K-14 (настройки — реестр settings.json: схема, меню, хоткеи, команда).
+namespace suite179 {
+struct Sam179Settings {
+  fn::settings::Setting<bool> enabled{true, "Enabled"};
+  fn::settings::Setting<int32_t> retries{
+      3, "Retries", fn::settings::Range<int32_t>{0, 10}};
+  fn::settings::Setting<float> scale{1.5f, "Scale"};
+  fn::settings::Setting<fn::settings::Hotkey> toggle{{65, 0}, "Toggle"};
+  fn::settings::RenamedFrom<"old_retries", "retries"> migrate_retries{};
+};
+using Sam179Registry = dota::settings::Registry<Sam179Settings>;
+
+bool g_key_pressed = false;
+uint32_t g_key_vk = 0;
+bool FakeWasKeyPressed(uint32_t vk) noexcept {
+  return g_key_pressed && vk == g_key_vk;
+}
+
+struct ChangeCap {
+  int calls = 0;
+  char last[64]{};
+};
+void ChangeCapThunk(void *ctx, std::string_view name) noexcept {
+  auto *c = static_cast<ChangeCap *>(ctx);
+  ++c->calls;
+  size_t n = name.size() < sizeof(c->last) - 1 ? name.size()
+                                               : sizeof(c->last) - 1;
+  for (size_t k = 0; k < n; ++k)
+    c->last[k] = name[k];
+  c->last[n] = '\0';
+}
+} // namespace suite179
+
+bool RunSuiteSam179(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api,
+                    const TestPaths &paths) {
+  std::printf("[Suite SAM-179] kernel IO, timers, settings registry...\\n");
+  using namespace fn::settings;
+  using dota::settings::JsonError;
+  using dota::settings::LoadReport;
+
+  // QA-1: невалидный settings.json не роняет плагин — значения по умолчанию
+  // плюс отчёт с номером строки.
+  {
+    suite179::Sam179Registry reg;
+    const char *bad =
+        "{\n  \"values\": {\n    \"enabled\": truX\n  }\n}";
+    const LoadReport rep = reg.Load(bad);
+    CHECK(!rep.ok);
+    CHECK(rep.error == JsonError::BadLiteral);
+    CHECK(rep.error_line == 3);
+    CHECK(reg.Current().enabled.value == true);
+    CHECK(reg.Current().retries.value == 3);
+    CHECK(reg.Current().scale.value == 1.5f);
+  }
+  // QA-1b: структурная ошибка после валидного файла — в live дефолты, а не
+  // старые значения (Fail сбрасывает базу и перестраивает живую схему).
+  {
+    suite179::Sam179Registry reg;
+    CHECK(reg.Load("{\"values\":{\"retries\":7}}").ok);
+    CHECK(reg.Current().retries.value == 7);
+    const LoadReport rep = reg.Load("{bad");
+    CHECK(!rep.ok);
+    CHECK(rep.error == JsonError::ExpectedKey);
+    CHECK(rep.error_line == 1);
+    CHECK(reg.Current().retries.value == 3);
+    CHECK(reg.Current().enabled.value == true);
+    CHECK(reg.ActiveProfileName().empty());
+  }
+  // Пустой вход и висячий active_profile — тоже дефолты, не старые значения.
+  {
+    suite179::Sam179Registry reg;
+    CHECK(reg.Load("{\"values\":{\"retries\":7}}").ok);
+    const LoadReport rep = reg.Load("");
+    CHECK(rep.ok);
+    CHECK(reg.Current().retries.value == 3);
+    const LoadReport ghost =
+        reg.Load("{\"active_profile\":\"ghost\",\"values\":{}}");
+    CHECK(!ghost.ok);
+    CHECK(ghost.error_line == 1);
+    CHECK(reg.ActiveProfileName().empty());
+    CHECK(reg.Current().retries.value == 3);
+  }
+  // Round-trip с хоткеем: Save пишет ровно need байт (без NUL/мусора в
+  // хвосте), повторный Load чист; отрицательный vk едет минусом, не uint64.
+  // Save сериализует базу, поэтому значения сначала заводятся через Load.
+  {
+    suite179::Sam179Registry reg;
+    CHECK(reg.Load("{\"values\":{\"toggle\":{\"vk\":66,\"mode\":1},"
+                   "\"retries\":7}}")
+              .ok);
+    char buf[4096]{};
+    const size_t need = reg.Save(buf, sizeof(buf));
+    CHECK(need > 0 && need < sizeof(buf));
+    suite179::Sam179Registry re;
+    const LoadReport rep = re.Load({buf, need});
+    CHECK(rep.ok);
+    CHECK(re.Current().toggle.value.vk == 66);
+    CHECK(re.Current().toggle.value.mode == 1);
+    CHECK(re.Current().retries.value == 7);
+    CHECK(reg.Load("{\"values\":{\"toggle\":{\"vk\":-5,\"mode\":0}}}").ok);
+    const size_t need2 = reg.Save(buf, sizeof(buf));
+    CHECK(need2 > 0 && need2 < sizeof(buf));
+    const LoadReport rep2 = re.Load({buf, need2});
+    CHECK(rep2.ok);
+    CHECK(re.Current().toggle.value.vk == -5);
+  }
+  // Миграция RenamedFrom: старое имя едет в новое, defaulted считает без
+  // двойного вычета migrated (4 поля, 1 загружено => 3 по умолчанию).
+  {
+    suite179::Sam179Registry reg;
+    const LoadReport rep = reg.Load("{\"values\":{\"old_retries\":5}}");
+    CHECK(rep.ok);
+    CHECK(rep.migrated == 1);
+    CHECK(rep.loaded == 1);
+    CHECK(rep.defaulted == 3);
+    CHECK(reg.Current().retries.value == 5);
+  }
+  // Привязки виджетов переживают RebuildLive: Get/Set продолжают ходить в
+  // Menu_* после Load/SetActiveProfile, а не падают в локальные поля.
+  {
+    suite179::Sam179Registry reg;
+    reg.Current().retries.widget_ = 12345;
+    reg.Current().enabled.widget_ = 777;
+    CHECK(reg.StoreProfile("p1"));
+    CHECK(reg.SetActiveProfile("p1"));
+    CHECK(reg.Current().retries.widget_ == 12345);
+    CHECK(reg.Current().enabled.widget_ == 777);
+    CHECK(reg.Load("{\"values\":{\"retries\":9}}").ok);
+    CHECK(reg.Current().retries.value == 9);
+    CHECK(reg.Current().retries.widget_ == 12345);
+    CHECK(reg.Current().enabled.widget_ == 777);
+  }
+  // П.3: событие изменений + консольная команда реестра + RAII-отписка.
+  {
+    suite179::Sam179Registry reg;
+    suite179::ChangeCap cap{};
+    CHECK(reg.SubscribeChanges(&suite179::ChangeCapThunk, &cap));
+    CHECK(reg.HandleCommand("set retries 7"));
+    CHECK(reg.Current().retries.value == 7);
+    CHECK(cap.calls == 1);
+    CHECK(std::string_view(cap.last) == "retries");
+    const int before = cap.calls;
+    CHECK(!reg.HandleCommand("set nope 1"));
+    CHECK(!reg.HandleCommand("bogus command"));
+    CHECK(!reg.HandleCommand("set retries"));
+    CHECK(cap.calls == before);
+    CHECK(reg.StoreProfile("sniper"));
+    CHECK(reg.HandleCommand("profile sniper"));
+    CHECK(reg.ActiveProfileName() == "sniper");
+    CHECK(cap.calls > before);
+    CHECK(reg.HandleCommand("profile base"));
+    CHECK(reg.ActiveProfileName().empty());
+    CHECK(reg.HandleCommand("reset"));
+    CHECK(reg.Current().retries.value == 3);
+    {
+      suite179::Sam179Registry::ChangeGuard guard(
+          &reg, &suite179::ChangeCapThunk, &cap);
+      CHECK(static_cast<bool>(guard));
+      const int inner = cap.calls;
+      CHECK(reg.HandleCommand("set retries 4"));
+      CHECK(cap.calls == inner + 1);
+    }
+    const int outer = cap.calls;
+    reg.UnsubscribeChanges(&suite179::ChangeCapThunk, &cap);
+    CHECK(reg.HandleCommand("set retries 5"));
+    CHECK(cap.calls == outer);
+    CHECK(reg.Current().retries.value == 5);
+  }
+  // П.3: хоткей циклического переключения профилей (фейковый Input-верб).
+  {
+    suite179::Sam179Registry reg;
+    CHECK(reg.StoreProfile("alpha"));
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::CoreApiTable fake{};
+    fake.version = dota::detail::kCurrentApiVersion;
+    fake.Input_WasKeyPressed = &suite179::FakeWasKeyPressed;
+    dota::detail::g_Api = &fake;
+    reg.BindProfileHotkey(Hotkey{113, 0});
+    suite179::g_key_pressed = false;
+    suite179::g_key_vk = 113;
+    CHECK(!reg.PollProfileHotkey());
+    CHECK(reg.ActiveProfileName().empty());
+    suite179::g_key_pressed = true;
+    CHECK(reg.PollProfileHotkey());
+    CHECK(reg.ActiveProfileName() == "alpha");
+    CHECK(reg.PollProfileHotkey());
+    CHECK(reg.ActiveProfileName().empty());
+    dota::detail::g_Api = saved;
+    suite179::g_key_pressed = false;
+  }
+
+  // QA-2: запись вне каталога без kCapFiles отклоняется с кодом (реальная
+  // атрибуция вызывающего: верб видит модуль без прав, а не хост).
+  // Маска — все заявленные плагином права, кроме файлового.
+  {
+    host.UnloadAll();
+    const uint64_t kNoFiles =
+        dota::coff::kCapRaw | dota::coff::kCapServices |
+        dota::coff::kCapOrders | dota::coff::kCapDraw | dota::coff::kCapNet;
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kNoFiles, 0));
+    CHECK(host.IoWriteModuleForTest != nullptr);
+    const char payload[] = "sam179-probe";
+    const int32_t rc_escape = host.IoWriteModuleForTest(
+        paths.test_obj.c_str(), "../sam179_escape.txt", payload,
+        sizeof(payload));
+    CHECK(rc_escape ==
+          static_cast<int32_t>(fn::io::IoResult::BadPath));
+    const int32_t rc_deep = host.IoWriteModuleForTest(
+        paths.test_obj.c_str(), "a/../../sam179_escape.txt", payload,
+        sizeof(payload));
+    CHECK(rc_deep != static_cast<int32_t>(fn::io::IoResult::Ok));
+    host.UnloadAll();
+  }
+  // QA-3: таймеры — объекты ядра: выгрузка закрывает все таймеры модуля
+  // (счётчик владельца = 0 после выгрузки).
+  {
+    host.UnloadAll();
+    const uint64_t kNoFiles =
+        dota::coff::kCapRaw | dota::coff::kCapServices |
+        dota::coff::kCapOrders | dota::coff::kCapDraw | dota::coff::kCapNet;
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), kNoFiles, 0));
+    CHECK(host.TimerArmModuleForTest != nullptr);
+    constexpr uint64_t kOwner = 0x179u;
+    CHECK(api->Timer_AliveCount(kOwner) == 0);
+    const uint64_t id = host.TimerArmModuleForTest(
+        paths.test_obj.c_str(),
+        static_cast<uint8_t>(fn::timers::ClockKind::Tick), 3600, 0, kOwner,
+        static_cast<uint8_t>(fn::timers::FireLevel::Game));
+    CHECK(id != 0);
+    CHECK(api->Timer_AliveCount(kOwner) == 1);
+    host.UnloadAll();
+    CHECK(api->Timer_AliveCount(kOwner) == 0);
+    host.MockReset();
+  }
+
+  std::printf("[Suite SAM-179] PASSED\\n");
   return true;
 }
 
@@ -27645,6 +27911,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam187(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
+  ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);
   ok = ok && RunSuite186Sam186(host, api);
