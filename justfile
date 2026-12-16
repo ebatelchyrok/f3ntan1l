@@ -966,14 +966,15 @@ vscript-coverage-check:
 # (PushBack(Front())/PushFront(Back())/Emplace build-before-relocate)
 # + InplaceVec ExtendFrom empty Bump guard (T1 234197 -> 236466 = +2269
 # deque, all 872415 -> 874704 = +2289 measured on this tree); re-pinned to fact.
+# SAM-184 (B3-19 Option/Result/Fault, pipelines, par): t1 236466 -> 247283 (+algo), all 874704 -> 928162 (+fault/option/result/parallel/test); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 74540
-    $t1max = 236466
-    $allmax = 874704
-    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
+    $t0max = 84404
+    $t1max = 247283
+    $allmax = 928162
+    $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')

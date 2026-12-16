@@ -52,10 +52,32 @@ namespace detail {
 
     // Report step of the crash path, factored out so tests can observe the
     // (msg, file, line) forwarding without executing the abort that follows.
+    // SAM-184: in release FN_ASSERT must still tell the author where and why
+    // even when the host bound Log/FormatStr but no Panic verb: fall back to
+    // one Error log line (manual copy, no CRT). With Panic bound the verb
+    // carries (msg, file, line) as before.
     inline void PanicReport(const char* msg, const char* file, int32_t line) noexcept {
         const CrtApi* crt = LoadCrt();
         if (crt && crt->Panic) {
             crt->Panic(msg, file, line);
+            return;
+        }
+        if (crt && crt->Log) {
+            char buf[256];
+            size_t n = 0;
+            if (crt->FormatStr) {
+                const int32_t w = crt->FormatStr(buf, sizeof(buf), "FN_ASSERT %s:%d: %s",
+                    file ? file : "", line, msg ? msg : "");
+                if (w > 0) n = static_cast<size_t>(w) < sizeof(buf) ? static_cast<size_t>(w) : sizeof(buf);
+            }
+            if (n == 0) {
+                const char* m = msg ? msg : "";
+                while (n + 1 < sizeof(buf) && m[n] != '\0') {
+                    buf[n] = m[n];
+                    ++n;
+                }
+            }
+            if (n > 0) crt->Log(3u /* Error: LogLevel declared below */, buf, n);
         }
     }
 
