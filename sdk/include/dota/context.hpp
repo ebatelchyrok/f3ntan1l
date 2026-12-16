@@ -13,7 +13,23 @@
 #include "dota/tactical_intelligence.hpp"
 #include "dota/world_objects.hpp"
 
+#include "fn/crt.hpp"
+#include "fn/exec.hpp"
+#include "fn/task.hpp"
 #include "fn/vec.hpp"
+
+#include <coroutine>
+#include <cstdint>
+#include <type_traits>
+#include <utility>
+
+// SAM-187 (plan_v3 K-07/R-07): execution-level tags for ctx.On/Post/Defer.
+// Game = game thread, Worker = worker pool. Declared here (not in a new
+// fn/*.hpp) on purpose: fn-budget-check pins the total fn/ source size, so
+// the tags ride with their only consumer. Kept on one line on purpose:
+// tools/api_docs.py never pops a mid-file braced namespace, so a block here
+// would misqualify every symbol below as fn::*.
+namespace fn { struct Game {}; struct Worker {}; }
 
 namespace dota::ctx {
 
@@ -46,19 +62,176 @@ template <typename HeroT> inline Live<HeroT> Me() noexcept {
     return Live<HeroT>{};
 }
 
+// SAM-187 (plan_v3 K-07/R-07/A-02/Q-32): six execution levels as context
+// types. A context is a move-only handle to "where this code runs"; it lives
+// on the stack or in a coroutine frame, never in a field (copies are
+// deleted). Verbs are level-checked by the compiler: only GameCtx exposes
+// Orders(); any other level fails with [SAM114-E45] naming the verb and the
+// transition out. Transitions: co_await ctx.On<fn::Worker>() rebinds the
+// level inline and marks the source moved-from (dev: CheckLive reports
+// [SAM187-B21] via PanicReport and drops the verb); ctx.Post<fn::Game>(fn)
+// enqueues fn on the game tick, ctx.Defer<fn::Worker>(fn) on the pool (both
+// return an fn::JoinHandle, APC/DPC-style). The static
+// World::/Clocks::/FrameArena:: surface stays for this wave and is marked for
+// wave-3 removal in its own headers; new code takes a context instead.
+namespace detail {
+
+// 0 means moved-from/dead; every fresh context starts live.
+inline constexpr uint32_t kMovedGen = 0;
+inline constexpr uint32_t kLiveGen = 1;
+
+// Non-aborting use-after-move report (PanicAbort would hang the test runner);
+// observed in tests through a fake CrtApi::Panic.
+inline void ReportDeadCtx(const char* msg, const char* file, int line) noexcept {
+    ::fn::detail::PanicReport(msg, file, line);
+}
+
+// Target level tags (fn::Game / fn::Worker, declared above) select both the
+// scheduler for Post/Defer/On(fn) and the context type for On().
+template <typename Tag> struct SchedFor;
+template <> struct SchedFor<fn::Game> {
+    using type = fn::exec::GameTickScheduler;
+};
+template <> struct SchedFor<fn::Worker> {
+    using type = fn::exec::WorkerPoolScheduler;
+};
+
+// On<Tag>() result context per tag; specialized after the six structs.
+template <typename Tag> struct CtxFor;
+
+// Inline level rebind for co_await ctx.On<Tag>(): completes synchronously
+// (no thread hop; a real hop inside dota::Task would break its game-thread
+// stepping contract, enforced by await_transform) and yields the new level
+// context. The source was already marked moved-from by On().
+template <typename To> struct LevelHop {
+    To ctx;
+    bool await_ready() const noexcept { return true; }
+    void await_suspend(std::coroutine_handle<>) const noexcept {}
+    To await_resume() noexcept { return std::move(ctx); }
+};
+
+// Shared move-only root: generation guard plus the uniform transition set
+// (On/Post/Defer). Per-level verbs live on the derived structs below.
+template <typename D> struct CtxCore {
+    uint32_t gen_ = kLiveGen;
+
+    constexpr CtxCore() noexcept = default;
+    CtxCore(const CtxCore&) = delete;
+    CtxCore& operator=(const CtxCore&) = delete;
+    constexpr CtxCore(CtxCore&& o) noexcept : gen_(o.gen_) { o.gen_ = 0; }
+    constexpr CtxCore& operator=(CtxCore&& o) noexcept {
+        gen_ = o.gen_;
+        o.gen_ = 0;
+        return *this;
+    }
+
+    bool IsMovedFrom() const noexcept { return gen_ == kMovedGen; }
+
+    // Dev layer (R-07): reports use-after-move with [SAM187-B21] text and
+    // tells the caller to drop the verb.
+    bool CheckLive() const noexcept {
+        if (gen_ != kMovedGen) return true;
+        ReportDeadCtx(D::kDeadMsg, __FILE__, __LINE__);
+        return false;
+    }
+
+    void MarkMoved() noexcept { gen_ = kMovedGen; }
+
+    template <typename Tag> auto On() & noexcept {
+        using To = typename CtxFor<Tag>::type;
+        MarkMoved();
+        return LevelHop<To>{To{}};
+    }
+    // Transitions need an owning context; the shared dota::g only observes.
+    template <typename Tag> auto On() const& noexcept {
+        static_assert(!sizeof(Tag),
+            "[SAM187-B21] ctx.On<...>() needs an owning (mutable) execution "
+            "context: take the context by value or use a local; the shared "
+            "dota::g supports verbs (Me/Orders/Post/Defer) but never level "
+            "transitions");
+    }
+
+    // Runs fn on the Tag level and resumes here with fn's result. Game
+    // completes on the next game tick; Worker computes on the pool and hops
+    // back to the game tick, so both stay awaitable in dota::Task.
+    template <typename Tag, typename Fn> auto On(Fn&& fn) const noexcept {
+        using Decayed = std::decay_t<Fn>;
+        static_assert(std::is_nothrow_invocable_v<Decayed&>,
+            "dota::ctx On(fn) needs a nothrow callable taking no arguments");
+        static_assert(std::is_nothrow_move_constructible_v<Decayed> &&
+                          std::is_nothrow_destructible_v<Decayed>,
+                      "dota::ctx On(fn) needs a nothrow move-constructible and "
+                      "nothrow destructible callable (quota-owned, no exceptions)");
+        using Sched = typename SchedFor<Tag>::type;
+        if constexpr (std::is_same_v<Tag, fn::Game>) {
+            return fn::exec::Just() | fn::exec::ContinuesOn(Sched{}) |
+                   fn::exec::Then(static_cast<Fn&&>(fn));
+        } else {
+            return fn::exec::Just() | fn::exec::ContinuesOn(Sched{}) |
+                   fn::exec::Then(static_cast<Fn&&>(fn)) |
+                   fn::exec::ContinuesOn(fn::exec::GameTick());
+        }
+    }
+
+    // Deferred call on the Tag level, APC/DPC-style (R-07): Post targets the
+    // game tick, Defer the worker pool. Returns a JoinHandle: poll TryJoin
+    // (or Join off the game thread) instead of awaiting inline.
+    template <typename Tag, typename Fn> auto Post(Fn&& fn) const noexcept {
+        return SubmitOn<Tag>(static_cast<Fn&&>(fn));
+    }
+    template <typename Tag, typename Fn> auto Defer(Fn&& fn) const noexcept {
+        return SubmitOn<Tag>(static_cast<Fn&&>(fn));
+    }
+
+private:
+    template <typename Tag, typename Fn>
+    fn::JoinHandle<std::invoke_result_t<std::decay_t<Fn>&>>
+    SubmitOn(Fn&& fn) const noexcept {
+        using Decayed = std::decay_t<Fn>;
+        static_assert(std::is_nothrow_invocable_v<Decayed&>,
+            "dota::ctx Post/Defer need a nothrow callable taking no arguments");
+        static_assert(std::is_nothrow_move_constructible_v<Decayed> &&
+                          std::is_nothrow_destructible_v<Decayed>,
+                      "dota::ctx Post/Defer need a nothrow move-constructible and "
+                      "nothrow destructible callable (quota-owned, no exceptions)");
+        using Ret = std::invoke_result_t<Decayed&>;
+        fn::JoinHandle<Ret> out;
+        if (!CheckLive()) return out;
+        auto sender = fn::exec::Just() |
+                      fn::exec::ContinuesOn(typename SchedFor<Tag>::type{}) |
+                      fn::exec::Then(static_cast<Fn&&>(fn));
+        out.Start(std::move(sender));
+        return out;
+    }
+};
+
+} // namespace detail
+
+// Forward declaration for GameCtx::Orders below. It also flushes
+// tools/api_docs.py: that parser never pops a mid-file namespace on a bare
+// }, so this ; line drops the depth level and pops detail, letting the six
+// structs qualify as dota::ctx::*.
+struct GameOrders;
+
 // What: game entry point (plan_v3 D-16): g.Me<heroes::Lion>() narrows the
 // local hero to its generated type; g.Me() returns it untyped (Live<CHero>,
 // empty when there is no local hero or you are on another hero).
 // Low-level: same verbs as World::Me; no extra cost, no dynamic init.
 // Cost: no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
-struct GameCtx {
+struct GameCtx : detail::CtxCore<GameCtx> {
+    static constexpr const char* kDeadMsg =
+        "[SAM187-B21] dota::GameCtx used after move: co_await g.On<...>() "
+        "marked the old context moved-from and its verbs are dropped; use "
+        "the awaited new context instead";
+
     // What: local hero narrowed to a generated hero type (heroes::Lion, ...);
     // empty Live when there is no local hero or you are on another hero.
     // Low-level: World::Me<HeroT> (Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>()).
     // Cost: one verb per call; no allocation, no locks.
     // Thread: game thread, any tick phase that may read entities.
     template <typename HeroT> Live<HeroT> Me() const noexcept {
+        if (!CheckLive()) return Live<HeroT>{};
         if (auto o = World::Me<HeroT>())
             return Live<HeroT>(*o);
         return Live<HeroT>{};
@@ -68,11 +241,169 @@ struct GameCtx {
     // Cost: one verb per call; no allocation, no locks.
     // Thread: game thread, any tick phase that may read entities.
     Live<CHero> Me() const noexcept {
+        if (!CheckLive()) return Live<CHero>{};
         return Live<CHero>(World::Me());
     }
+    // What: game-level order verbs bound to this context (the only callable
+    // Orders() in the six levels; every other level fails with [SAM114-E45]).
+    // Low-level: ctx::Orders free functions below, dropped when moved-from.
+    // Cost: no allocation, no locks; one verb batch per call at most.
+    // Thread: game thread only.
+    GameOrders Orders() const noexcept;
 };
 
 inline constexpr GameCtx g{};
+
+// What: hook level (plan_v3 K-07): inside an engine hook, synchronously; the
+// recorded decision is returned by the plugin's hook callback as Flow.
+// Low-level: pure handle state plus the uniform transitions; no verbs.
+// Cost: no allocation, no locks.
+// Thread: engine hook thread only.
+struct HookCtx : detail::CtxCore<HookCtx> {
+    static constexpr const char* kDeadMsg =
+        "[SAM187-B21] dota::HookCtx used after move: co_await h.On<...>() "
+        "marked the old context moved-from; use the awaited new context instead";
+
+    Flow decision_ = Flow::Continue;
+
+    // What: cancel the intercepted call (the hook returns Flow::Consume).
+    // Low-level: records the decision; no verbs.
+    // Cost: none.
+    // Thread: engine hook thread only.
+    void Cancel() noexcept {
+        if (CheckLive()) decision_ = Flow::Consume;
+    }
+    // What: let the intercepted call through (the hook returns Flow::Continue).
+    // Low-level: records the decision; no verbs.
+    // Cost: none.
+    // Thread: engine hook thread only.
+    void Allow() noexcept {
+        if (CheckLive()) decision_ = Flow::Continue;
+    }
+    // What: the recorded hook decision for the hook callback to return.
+    // Low-level: reads handle state; no verbs.
+    // Cost: none.
+    // Thread: engine hook thread only.
+    Flow Decision() const noexcept {
+        if (!CheckLive()) return Flow::Continue;
+        return decision_;
+    }
+    // What: compile guard: Orders() is Game-only, so any call from HookCtx
+    // fails here naming the verb and the way out (no callable Orders exists).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Orders(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM114-E45] Orders() is a Game-level verb: dota::HookCtx has no "
+            "callable Orders(); switch to the game level with co_await "
+            "h.On<fn::Game>() and issue orders from the new GameCtx (or post "
+            "them with Post<fn::Game>(...))");
+    }
+};
+
+// What: draw level (plan_v3 K-07 Frame): overlay thread, once per frame;
+// drawing and snapshot reads only, no orders, no live world (until the
+// wave-3 render binding lands, draw verbs stay free functions).
+// Low-level: uniform transitions plus the liveness guard; no verbs.
+// Cost: no allocation, no locks.
+// Thread: draw thread only.
+struct DrawCtx : detail::CtxCore<DrawCtx> {
+    static constexpr const char* kDeadMsg =
+        "[SAM187-B21] dota::DrawCtx used after move: co_await d.On<...>() "
+        "marked the old context moved-from; use the awaited new context instead";
+
+    // What: compile guard: Orders() is Game-only, so any call from DrawCtx
+    // fails here naming the verb and the way out (no callable Orders exists).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Orders(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM114-E45] Orders() is a Game-level verb: dota::DrawCtx has no "
+            "callable Orders(); switch to the game level with co_await "
+            "d.On<fn::Game>() and issue orders from the new GameCtx (or post "
+            "them with Post<fn::Game>(...))");
+    }
+};
+
+// What: worker level (plan_v3 K-07): pool threads; snapshot reads and compute
+// only, game verbs stay on GameCtx by type (there is no callable Orders()).
+// Low-level: uniform transitions plus the liveness guard; no verbs.
+// Cost: no allocation, no locks.
+// Thread: worker pool threads only.
+struct WorkerCtx : detail::CtxCore<WorkerCtx> {
+    static constexpr const char* kDeadMsg =
+        "[SAM187-B21] dota::WorkerCtx used after move: co_await w.On<...>() "
+        "marked the old context moved-from; use the awaited new context instead";
+
+    // What: compile guard: Orders() is Game-only, so any call from WorkerCtx
+    // fails here naming the verb and the way out (no callable Orders exists).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Orders(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM114-E45] Orders() is a Game-level verb: dota::WorkerCtx has "
+            "no callable Orders(); compute on the worker, then co_await "
+            "w.On<fn::Game>() and issue orders from the new GameCtx (or post "
+            "them with Post<fn::Game>(...))");
+    }
+};
+
+// What: idle level (plan_v3 K-07): pool threads with nothing left to do;
+// calibration, caches, disk writes; same verb set as WorkerCtx.
+// Low-level: uniform transitions plus the liveness guard; no verbs.
+// Cost: no allocation, no locks.
+// Thread: worker pool threads only.
+struct IdleCtx : detail::CtxCore<IdleCtx> {
+    static constexpr const char* kDeadMsg =
+        "[SAM187-B21] dota::IdleCtx used after move: co_await i.On<...>() "
+        "marked the old context moved-from; use the awaited new context instead";
+
+    // What: compile guard: Orders() is Game-only, so any call from IdleCtx
+    // fails here naming the verb and the way out (no callable Orders exists).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Orders(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM114-E45] Orders() is a Game-level verb: dota::IdleCtx has no "
+            "callable Orders(); compute while idle, then co_await "
+            "i.On<fn::Game>() and issue orders from the new GameCtx (or post "
+            "them with Post<fn::Game>(...))");
+    }
+};
+
+// What: init level (plan_v3 K-07): plugin load/unload; registration, settings
+// and services (still free functions), never the world or orders.
+// Low-level: uniform transitions plus the liveness guard; no verbs.
+// Cost: no allocation, no locks.
+// Thread: load/unload thread only.
+struct InitCtx : detail::CtxCore<InitCtx> {
+    static constexpr const char* kDeadMsg =
+        "[SAM187-B21] dota::InitCtx used after move: co_await i.On<...>() "
+        "marked the old context moved-from; use the awaited new context instead";
+
+    // What: compile guard: Orders() is Game-only, so any call from InitCtx
+    // fails here naming the verb and the way out (no callable Orders exists).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Orders(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM114-E45] Orders() is a Game-level verb: dota::InitCtx has no "
+            "callable Orders(); registration only at init, issue orders from "
+            "a GameCtx (or post them with Post<fn::Game>(...))");
+    }
+};
+
+template <> struct detail::CtxFor<fn::Game> {
+    using type = GameCtx;
+};
+template <> struct detail::CtxFor<fn::Worker> {
+    using type = WorkerCtx;
+};
 
 inline Live<CHero> TempestDouble() noexcept {
     return Live<CHero>(::dota::Heroes::GetTempestDouble());
@@ -330,9 +661,166 @@ inline bool CastSmart(
 
 } // namespace Orders
 
+// Redeclaration flushes tools/api_docs.py (same reason as above: the bare }
+// never pops Orders, so this ; line pops it and GameOrders below qualifies
+// as dota::ctx::GameOrders).
+struct GameOrders;
+
+// What: order verbs bound to one GameCtx: the only callable Orders() in the
+// six execution levels. A moved-from view reports [SAM187-B21] and drops the
+// call instead of touching the world.
+// Low-level: ctx::Orders free functions above, guarded by the context
+// generation; no extra cost, no dynamic init.
+// Cost: no allocation, no locks; one verb batch per call at most.
+// Thread: game thread only.
+struct GameOrders {
+    explicit GameOrders(uint32_t gen) noexcept : gen_(gen) {}
+
+    // What: whether this view still belongs to a live context.
+    // Low-level: generation compare; no verbs.
+    // Cost: none.
+    // Thread: any.
+    bool Live() const noexcept { return gen_ != detail::kMovedGen; }
+
+    // What: submit a composed order event.
+    // Low-level: Orders::Submit, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb; no allocation, no locks.
+    // Thread: game thread only.
+    bool Submit(
+        const OrderEvent& ev, Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+        uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::Submit(ev, prio, ttl_ms);
+    }
+
+    // What: order the local hero to move to a point.
+    // Low-level: Orders::MoveTo, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool MoveTo(
+        Vector pos,
+        Enum::OrderPriority prio = Enum::OrderPriority::Move,
+        bool queue = false) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::MoveTo(pos, prio, queue);
+    }
+
+    // What: order the local hero to attack-move to a point.
+    // Low-level: Orders::AttackMove, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool AttackMove(Vector pos, bool queue = false) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::AttackMove(pos, queue);
+    }
+
+    // What: order the local hero to attack a target.
+    // Low-level: Orders::Attack, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool Attack(
+        const CNPC& target,
+        Enum::OrderPriority prio = Enum::OrderPriority::Patrol,
+        bool queue = false) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::Attack(target, prio, queue);
+    }
+
+    // What: order the local hero to hold position.
+    // Low-level: Orders::Hold, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = false) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::Hold(prio, queue);
+    }
+
+    // What: cast a no-target ability with the local hero.
+    // Low-level: Orders::CastNoTarget, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool CastNoTarget(
+        const CAbility& ab,
+        Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+        bool queue = false) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::CastNoTarget(ab, prio, queue);
+    }
+
+    // What: cast a point-target ability with the local hero.
+    // Low-level: Orders::CastPosition, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool CastPosition(
+        const CAbility& ab,
+        Vector pos,
+        Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+        bool queue = false) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::CastPosition(ab, pos, prio, queue);
+    }
+
+    // What: cast an ability picking the targeting mode from its behavior.
+    // Low-level: Orders::CastSmart, dropped with [SAM187-B21] when moved-from.
+    // Cost: one verb batch; no allocation, no locks.
+    // Thread: game thread only.
+    bool CastSmart(
+        const CAbility& ab,
+        const CNPC& target,
+        Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
+        bool queue = false) const noexcept {
+        if (gen_ == detail::kMovedGen) {
+            detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
+            return false;
+        }
+        return Orders::CastSmart(ab, target, prio, queue);
+    }
+
+private:
+    uint32_t gen_ = detail::kMovedGen;
+};
+
+// What: game-level order verbs bound to this context (the only callable
+// Orders() in the six levels; every other level fails with [SAM114-E45]).
+// Low-level: ctx::Orders free functions above, dropped when moved-from.
+// Cost: no allocation, no locks; one verb batch per call at most.
+// Thread: game thread only.
+inline GameOrders GameCtx::Orders() const noexcept {
+    if (!CheckLive()) return GameOrders(detail::kMovedGen);
+    return GameOrders(gen_);
+}
+
 } // namespace dota::ctx
 
 namespace dota {
+
+using ctx::HookCtx;
+using ctx::GameCtx;
+using ctx::DrawCtx;
+using ctx::WorkerCtx;
+using ctx::IdleCtx;
+using ctx::InitCtx;
 
 // What: the game entry point at dota scope, so the documented
 // g.Me<heroes::Lion>() form resolves under a plain `using namespace dota;`

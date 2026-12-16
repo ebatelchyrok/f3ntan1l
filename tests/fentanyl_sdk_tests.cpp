@@ -25438,6 +25438,197 @@ bool RunSuiteSam175(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-187: six execution levels as context types
+// plan_v3 K-07/R-07/A-02/Q-32 (B2-1): HookCtx/GameCtx/DrawCtx/WorkerCtx/
+// IdleCtx/InitCtx, transitions On/Post/Defer, use-after-move protection.
+
+dota::Task<void> Sam187HopTask(int *out_result, bool *out_moved) noexcept {
+  dota::ctx::GameCtx g0;
+  const int plan = 21 * 2;
+  auto w = co_await g0.On<fn::Worker>();
+  const bool m1 = g0.IsMovedFrom();
+  const int pick = plan + 1;
+  auto g2 = co_await w.On<fn::Game>();
+  const bool m2 = w.IsMovedFrom();
+  if (out_moved != nullptr) *out_moved = m1 && m2 && !g2.IsMovedFrom();
+  if (out_result != nullptr) *out_result = pick;
+}
+
+dota::Task<void> Sam187OnGameTask(int *out) noexcept {
+  dota::ctx::GameCtx g0;
+  auto r = co_await g0.On<fn::Game>([]() noexcept { return 20 + 22; });
+  if (out != nullptr && r.IsOk()) *out = r.Value();
+}
+
+dota::Task<void> Sam187OnWorkerTask(int *out) noexcept {
+  dota::ctx::GameCtx g0;
+  auto r = co_await g0.On<fn::Worker>([]() noexcept { return 6 * 7; });
+  if (out != nullptr && r.IsOk()) *out = r.Value();
+}
+
+bool RunSuiteSam187(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-187] six execution levels as context types...\n");
+  (void)api;
+  host.MockReset();
+
+  // 1. Types: six move-only levels; tags select scheduler and result context.
+  {
+    static_assert(!std::is_copy_constructible_v<dota::ctx::HookCtx>);
+    static_assert(!std::is_copy_constructible_v<dota::ctx::GameCtx>);
+    static_assert(!std::is_copy_constructible_v<dota::ctx::DrawCtx>);
+    static_assert(!std::is_copy_constructible_v<dota::ctx::WorkerCtx>);
+    static_assert(!std::is_copy_constructible_v<dota::ctx::IdleCtx>);
+    static_assert(!std::is_copy_constructible_v<dota::ctx::InitCtx>);
+    static_assert(!std::is_copy_assignable_v<dota::ctx::WorkerCtx>);
+    static_assert(std::is_move_constructible_v<dota::ctx::GameCtx>);
+    static_assert(std::is_same_v<dota::ctx::detail::SchedFor<fn::Game>::type,
+                                 fn::exec::GameTickScheduler>);
+    static_assert(std::is_same_v<dota::ctx::detail::SchedFor<fn::Worker>::type,
+                                 fn::exec::WorkerPoolScheduler>);
+    static_assert(std::is_same_v<dota::ctx::detail::CtxFor<fn::Game>::type,
+                                 dota::ctx::GameCtx>);
+    static_assert(std::is_same_v<dota::ctx::detail::CtxFor<fn::Worker>::type,
+                                 dota::ctx::WorkerCtx>);
+    static_assert(std::is_same_v<dota::GameCtx, dota::ctx::GameCtx>);
+    static_assert(std::is_same_v<decltype(dota::g), const dota::ctx::GameCtx &>);
+  }
+
+  // 2. Coroutine Game -> Worker -> Game: same value, old level unavailable.
+  {
+    int result = 0;
+    bool moved = false;
+    auto t = Sam187HopTask(&result, &moved);
+    t.Step();
+    CHECK(t.IsDone());
+    CHECK(result == 43);
+    CHECK(moved);
+  }
+
+  // 3. On(fn): run on the Game tick, resume here with the result.
+  {
+    int game_res = 0;
+    auto tg = Sam187OnGameTask(&game_res);
+    uint32_t tick = 100;
+    tg.Step();
+    for (int i = 0; i < 4 && tg.IsRunning(); ++i) {
+      tg.Step();
+      host.Tick(++tick, 0.033f);
+    }
+    CHECK(tg.IsDone());
+    CHECK(game_res == 42);
+  }
+
+  // 4. On(fn): compute on the Worker pool, hop back to the game tick.
+  {
+    int worker_res = 0;
+    auto tw = Sam187OnWorkerTask(&worker_res);
+    uint32_t tick = 200;
+    tw.Step();
+    const uint64_t t0 = GetTickCount64();
+    while (tw.IsRunning()) {
+      tw.Step();
+      host.Tick(++tick, 0.033f);
+      if (GetTickCount64() - t0 > 10000) break;
+      Sleep(1);
+    }
+    CHECK(tw.IsDone());
+    CHECK(worker_res == 42);
+  }
+
+  // 5. Post<Game> runs on the game tick; Defer<Worker> runs on the pool.
+  {
+    dota::ctx::GameCtx g0;
+    int n = 0;
+    auto h = g0.Post<fn::Game>([&n]() noexcept { ++n; });
+    CHECK(h.IsStarted());
+    host.Tick(300, 0.033f);
+    auto got = h.TryJoin();
+    CHECK(got.HasValue());
+    CHECK(n == 1);
+  }
+  {
+    dota::ctx::GameCtx g0;
+    auto h = g0.Defer<fn::Worker>([]() noexcept { return 6 * 7; });
+    CHECK(h.IsStarted());
+    const uint64_t t0 = GetTickCount64();
+    fn::Option<fn::Result<int, fn::exec::ExecError>> got;
+    while (!(got = h.TryJoin()).HasValue()) {
+      if (GetTickCount64() - t0 > 10000) break;
+      Sleep(1);
+    }
+    CHECK(got.HasValue() && got.Value().IsOk() && got.Value().Value() == 42);
+  }
+
+  // 6. Live GameOrders submits through the mock world; the view is usable.
+  {
+    dota::ctx::GameCtx g0;
+    auto ord = g0.Orders();
+    CHECK(ord.Live());
+    dota::OrderEvent ev{};
+    CHECK(ord.Submit(ev));
+    auto orders = PopAllOrders(host);
+    CHECK(orders.size() == 1u);
+  }
+
+  // 7. Dev: use after co_await g.On<Worker>() reports [SAM187-B21] text and
+  // drops the verb instead of touching the world.
+  {
+    const fn::CrtApi *saved = fn::CrtApiTable();
+    CHECK(saved != nullptr);
+    struct Sam187Capture {
+      const char *msg = nullptr;
+      int calls = 0;
+    };
+    static Sam187Capture cap{};
+    static fn::CrtApi fake{};
+    fake = *saved;
+    fake.Panic = [](const char *m, const char *, int32_t) noexcept {
+      cap.msg = m;
+      cap.calls++;
+    };
+    fn::InitCrt(&fake);
+    cap = Sam187Capture{};
+    bool moved = false;
+    bool live = true;
+    bool submitted = true;
+    {
+      dota::ctx::GameCtx g0;
+      auto hop = g0.On<fn::Worker>();
+      (void)hop;
+      moved = g0.IsMovedFrom();
+      (void)g0.Me();
+      auto ord = g0.Orders();
+      live = ord.Live();
+      dota::OrderEvent ev{};
+      submitted = ord.Submit(ev);
+      (void)ord;
+    }
+    fn::InitCrt(saved);
+    CHECK(moved);
+    CHECK(!live);
+    CHECK(!submitted);
+    CHECK(cap.calls == 3);
+    CHECK(cap.msg != nullptr &&
+          std::strstr(cap.msg, "SAM187-B21") != nullptr &&
+          std::strstr(cap.msg, "moved-from") != nullptr);
+  }
+
+  // 8. HookCtx records a pure hook decision (no verbs involved).
+  {
+    dota::ctx::HookCtx h0;
+    CHECK(h0.Decision() == dota::Flow::Continue);
+    h0.Cancel();
+    CHECK(h0.Decision() == dota::Flow::Consume);
+    h0.Allow();
+    CHECK(h0.Decision() == dota::Flow::Continue);
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-187] PASSED\n");
+  return true;
+}
+
 // Suite SAM-177: B1-8 entity wrappers, canonical names, hero-as-type,
 // schema/KV enums with unknown-value preservation, dump-checked string ids.
 // ---------------------------------------------------------------------------
@@ -26288,6 +26479,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite127Sam127(host, api);
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
+  ok = ok && RunSuiteSam187(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);
   ok = ok && RunSuiteSam181(host, api);
