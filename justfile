@@ -1143,7 +1143,11 @@ gen-budget:
     # not 23344265; enum_strings.gen.hpp delta +1508838) -> 24855935 re-pinned to fact.
     # SAM-177 CI fix 1: +948 B MSVC string-literal overloads in enum_strings.gen.hpp
     # (generator-faithful, tools/gen_enum_strings.py) -> 24856883 re-pinned to fact.
-    $genMax = 24856883
+    # SAM-181 (plan_v3 B1-9 talents/facets): +35107 B re-measured on the merged tree
+    # (new generated heroes/facets.gen.hpp, 35115 B, generator-faithful via
+    # tools/gen_facet_enums.py --check clean, 339 facets; sole generated/ delta
+    # since the pin) -> 24891990 re-pinned to fact.
+    $genMax = 24891990
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by

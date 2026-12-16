@@ -193,7 +193,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # (SAM-177 entities.hpp canonical names + Is/IsItem forwarders + doc gate)
 # = 10626642 at 79 files, re-measured via this tool's output on the
 # merged tree; re-pinned to fact.
-CLOSURE_BYTES_PIN = 10626642
+# SAM-181 (plan_v3 B1-9 talents/facets): 10626642 -> 10629210 (+2568 at
+# 79 files: hero_base.hpp typed Has<Talent>/TalentTierOf/TalentTier + using
+# CNPC::Has + api_docs doc blocks, in the lion closure via lion.gen.hpp;
+# new facets.gen.hpp and talent_bonus.hpp stay outside this closure, file
+# count unchanged); re-pinned to fact via this tool's output.
+CLOSURE_BYTES_PIN = 10629210
 
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
