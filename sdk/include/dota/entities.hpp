@@ -565,6 +565,18 @@ public:
     return ::dota::Health{MissingHealth()};
   }
 
+  // What: canonical short spellings of Health()/MaxHealth() (D-14: one name
+  // per notion: Hp, MaxHp, Mana, Pos, Team, Facing, MoveSpeed, AttackRange).
+  // Low-level: same verbs as Health()/MaxHealth(); no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  fn::Option<int32_t> Hp() const noexcept { return Health(); }
+  // What: canonical short spelling of MaxHealth() (see Hp()).
+  // Low-level: same verb as MaxHealth(); no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  fn::Option<int32_t> MaxHp() const noexcept { return MaxHealth(); }
+
   fn::Option<Vector> Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -674,6 +686,39 @@ public:
     return Read<Id>();
   }
 };
+
+// What: human-readable entity print for Format (A-25): Lion#3 (Radiant).
+// Uses the internal name tail (after the last separator), capitalized.
+// Low-level: Entity_GetUnitName + Entity_GetIndex + Team() verbs.
+// Cost: no allocation, no locks; bounded stack sink writes.
+// Thread: game thread, tick phase that may read entities.
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int, const CEntity &e) {
+  std::string_view tail = e.Name();
+  if (const size_t p = tail.rfind('_');
+      p != std::string_view::npos && p + 1 < tail.size())
+    tail = tail.substr(p + 1);
+  if (!tail.empty()) {
+    const char c = tail[0];
+    const char up = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
+    char first[2] = {up, '\0'};
+    sb.Append(std::string_view(first, 1));
+    sb.Append(tail.substr(1));
+  } else {
+    sb.Append("Unknown");
+  }
+  sb.Append("#");
+  sb.AppendInt(static_cast<int64_t>(e.Index()));
+  sb.Append(" (");
+  switch (e.Team()) {
+  case Enum::TeamNum::Radiant: sb.Append("Radiant"); break;
+  case Enum::TeamNum::Dire: sb.Append("Dire"); break;
+  case Enum::TeamNum::Neutral: sb.Append("Neutral"); break;
+  default: sb.Append("None"); break;
+  }
+  sb.Append(")");
+}
 
 class CModifier {
 protected:
@@ -1633,6 +1678,11 @@ public:
       return AngleDeg{snap->yaw};
     return AngleDeg{0.0f};
   }
+  // What: canonical short spelling of Yaw() (D-14: Facing, not Yaw/Rotation).
+  // Low-level: same read as Yaw(); no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  AngleDeg Facing() const noexcept { return Yaw(); }
   Vector Forward2D() const noexcept {
     float rad = Yaw().AsRadians().value();
     return Vector{std::cos(rad), std::sin(rad), 0.0f};
@@ -3522,5 +3572,25 @@ public:
     return false;
   }
 };
+
+// SAM-177 (plan_v3 D-13): every domain wrapper stays a thin handle pair
+// (Handle + module scope, no vtable, no extra members); generated
+// per-hero/per-ability/per-item wrappers assert the same in their own
+// files (check_gen_headers.py R2).
+static_assert(sizeof(CEntity) == sizeof(CObject));
+static_assert(std::is_trivially_copyable_v<CEntity>);
+static_assert(!std::is_polymorphic_v<CEntity>);
+static_assert(sizeof(CNPC) == sizeof(CObject));
+static_assert(std::is_trivially_copyable_v<CNPC>);
+static_assert(!std::is_polymorphic_v<CNPC>);
+static_assert(sizeof(CHero) == sizeof(CObject));
+static_assert(std::is_trivially_copyable_v<CHero>);
+static_assert(!std::is_polymorphic_v<CHero>);
+static_assert(sizeof(CAbility) == sizeof(CObject));
+static_assert(std::is_trivially_copyable_v<CAbility>);
+static_assert(!std::is_polymorphic_v<CAbility>);
+static_assert(sizeof(CItem) == sizeof(CObject));
+static_assert(std::is_trivially_copyable_v<CItem>);
+static_assert(!std::is_polymorphic_v<CItem>);
 
 } // namespace dota

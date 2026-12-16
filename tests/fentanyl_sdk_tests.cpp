@@ -24404,6 +24404,139 @@ bool RunSuiteSam175(const HostBindings &host,
   return true;
 }
 
+// Suite SAM-177: B1-8 entity wrappers, canonical names, hero-as-type,
+// schema/KV enums with unknown-value preservation, dump-checked string ids.
+// ---------------------------------------------------------------------------
+
+bool RunSuiteSam177(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-177] wrappers, canonical names, enums, ids...\n");
+  (void)api;
+
+  // 1. Wrapper shape: thin handle pairs, no vtable (per-wrapper asserts
+  // also live in the headers, enforced by check_gen_headers.py R2); here
+  // the Lion chain plus the canonical-name member types (D-13/D-14).
+  {
+    static_assert(sizeof(heroes::Lion) == sizeof(CHero));
+    static_assert(std::is_trivially_copyable_v<heroes::Lion>);
+    static_assert(!std::is_polymorphic_v<heroes::Lion>);
+    static_assert(std::is_same_v<decltype(heroes::Lion{}.Hp()),
+                                 fn::Option<int32_t>>);
+    static_assert(std::is_same_v<decltype(heroes::Lion{}.MaxHp()),
+                                 fn::Option<int32_t>>);
+    static_assert(std::is_same_v<decltype(heroes::Lion{}.Facing()),
+                                 AngleDeg>);
+    static_assert(std::is_same_v<decltype(heroes::Lion{}.Pos()),
+                                 fn::Option<Vector>>);
+    CHECK(heroes::Lion::kHeroId == HeroId::Lion);
+  }
+
+  // 2. Enums: known names round-trip; an unknown value from a newer patch
+  // is preserved (never dropped) and prints as Type(value) (D-20).
+  {
+    CHECK(EnumToString(Enum::TeamNum::Radiant).View() == "Radiant");
+    CHECK(EnumNameOf(Enum::TeamNum::Dire).ValueOr("") == "Dire");
+    CHECK(EnumFromString<Enum::TeamNum>("Radiant").ValueOr(Enum::TeamNum::None) ==
+          Enum::TeamNum::Radiant);
+    CHECK(!EnumFromString<Enum::TeamNum>("NoSuchTeam").HasValue());
+    constexpr auto unk = EnumFromUnderlying<Enum::TeamNum>(uint8_t{99});
+    static_assert(static_cast<uint8_t>(unk) == 99);
+    CHECK(!EnumNameOf(unk).HasValue());
+    CHECK(EnumToString(unk).View() == "TeamNum(99)");
+  }
+
+  // 2b. Hash-valued enums round-trip too (regression: strip_strings used
+  // to blank Hash("...") so every kRaw collapsed to 2166136261 and
+  // EnumNameOf(AttachmentId::Head) returned "Origin").
+  {
+    CHECK(EnumNameOf(Enum::AttachmentId::Head).ValueOr("") == "Head");
+    CHECK(EnumFromString<Enum::AttachmentId>("Head").ValueOr(
+              Enum::AttachmentId::Origin) == Enum::AttachmentId::Head);
+    CHECK(EnumToString(Enum::AttachmentId::Head).View() == "Head");
+    CHECK(EnumNameOf(Enum::PanelId::Shop).ValueOr("") == "Shop");
+    CHECK(EnumFromString<Enum::PanelId>("Dashboard").ValueOr(
+              Enum::PanelId::Shop) == Enum::PanelId::Dashboard);
+    constexpr auto attach_unk =
+        EnumFromUnderlying<Enum::AttachmentId>(uint32_t{1});
+    CHECK(!EnumNameOf(attach_unk).HasValue());
+    CHECK(EnumToString(attach_unk).View() == "AttachmentId(1)");
+  }
+
+  // 2c. Particle/sound ids: hash-only (no dump table committed), Of() and
+  // Parse agree on the same script name and differ across names.
+  {
+    CHECK(ParticleId::Of("particles/units/heroes/hero_lion/lion_finger.vpcf")
+              .value ==
+          ParseParticleId("particles/units/heroes/hero_lion/lion_finger.vpcf")
+              .value);
+    CHECK(SoundId::Of("Hero_Lion.FingerOfDeath").value ==
+          ParseSoundId("Hero_Lion.FingerOfDeath").value);
+    CHECK(ParticleId::Of("a").value != ParticleId::Of("b").value);
+  }
+
+  // 3. String ids: compile-time literals (dump-checked, [SAM177-E01] on a
+  // wrong spelling) plus runtime Parse for data-driven input (D-21).
+  {
+    static_assert("lion_finger_of_death"_ability == AbilityId::LionFingerOfDeath);
+    static_assert("modifier_lion_finger_of_death"_mod == BuffId::Modifier_LionFingerOfDeath);
+    static_assert("npc_dota_hero_lion"_hero == HeroId::Lion);
+    static_assert("item_blink"_item == ItemId::Blink);
+    const auto parsed = ParseAbilityId("lion_finger_of_death");
+    CHECK(parsed.IsOk() && parsed.Value() == AbilityId::LionFingerOfDeath);
+    CHECK(ParseAbilityId("no_such_ability_xyz").IsErr());
+    CHECK(ParseBuffId("modifier_lion_finger_of_death").IsOk());
+    const auto hero_parsed = ParseHeroId("npc_dota_hero_lion");
+    CHECK(hero_parsed.IsOk() && hero_parsed.Value() == HeroId::Lion);
+  }
+
+  // 4. Hero-as-type, canonical names and Format against the mock world.
+  host.MockReset();
+  host.MockSetTime(600.0f, 570.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  HeroInfo info{};
+  info.kind = EntityKind::Hero;
+  info.team = Enum::TeamNum::Radiant;
+  info.is_alive = true;
+  info.is_dormant = false;
+  info.pos = {0.0f, 0.0f, 128.0f};
+  info.hp = 1000.0f;
+  info.max_hp = 1200.0f;
+  const uint64_t lion_raw = host.MockSpawnUnit(&info, "npc_dota_hero_lion",
+                                              "C_DOTA_BaseNPC_Hero", true);
+  ActionInfo finger_info{};
+  finger_info.slot = 0;
+  finger_info.level = 1;
+  finger_info.is_learned = true;
+  finger_info.is_ready = true;
+  finger_info.behavior = Enum::AbilityBehavior::UnitTarget;
+  host.MockAddAction(lion_raw, &finger_info, "lion_finger_of_death", 0, 0);
+  ActionInfo item_info{};
+  item_info.slot = 0;
+  item_info.level = 1;
+  item_info.is_learned = true;
+  item_info.is_ready = true;
+  item_info.behavior = Enum::AbilityBehavior::Point | Enum::AbilityBehavior::Item;
+  host.MockAddAction(lion_raw, &item_info, "item_blink", 0, 2250);
+  host.Tick(1, 0.033f);
+  {
+    auto lion = ctx::g.Me<heroes::Lion>();
+    CHECK(lion.HasValue());
+    CHECK(lion->FingerOfDeath());
+    CHECK(lion->FingerOfDeath().Is(AbilityId::LionFingerOfDeath));
+    const auto blink = lion->Item<items::Blink>();
+    CHECK(blink.HasValue() && blink->IsItem(ItemId::Blink));
+    CHECK(lion->Hp().ValueOr(-1) == 1000);
+    CHECK(lion->MaxHp().ValueOr(-1) == 1200);
+    const auto printed = fn::Format<64>("{}", *lion);
+    CHECK(printed.View().starts_with("Lion#"));
+    CHECK(printed.View().ends_with(" (Radiant)"));
+    CHECK(!ctx::g.Me<heroes::Tinker>().HasValue());
+  }
+
+  std::printf("[Suite SAM-177] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -24573,6 +24706,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam175(host, api, paths);
+  ok = ok && RunSuiteSam177(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();
