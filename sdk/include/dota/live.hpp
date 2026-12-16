@@ -27,14 +27,16 @@ namespace ctx {
 struct GameCtx;
 } // namespace ctx
 
-// Ручка сущности: 8-байтная обёртка над Handle с проверкой живости.
+// Ручка сущности: обёртка над Handle с проверкой живости (сами сущности —
+// CObject-наследники с module scope, поэтому шире 8 байт; 8-байтным
+// остаётся только Live<T>).
 // Выполняют: CEntity/CNPC/CHero/CAbility/CItem/CModifier/CPlayerController,
 // CCourier и сгенерированные HeroOf/AbilityOf/ItemOf. Abi-снимки
 // (CTree/CRune/CWard/CThinker/CPlayer) конструируются не из Handle и сюда
 // не входят: они живут по значению и в проверке живости не нуждаются.
 template <typename T>
 concept HandleEntity =
-    (sizeof(T) == 8) && std::is_trivially_copyable_v<T> &&
+    std::is_trivially_copyable_v<T> &&
     std::constructible_from<T, Handle> && requires(const T &t) {
       { t.Id() } -> std::same_as<Handle>;
       { static_cast<bool>(t) } -> std::convertible_to<bool>;
@@ -168,14 +170,14 @@ public:
   // Low-level: IsLive сущности (снапшот/кэш действий по полному Handle).
   // Cost: одна проверка живости, без аллокаций и локов.
   // Thread: только игровой поток в фазе чтения тика (аргумент tick).
-  fn::Option<Now<T>> Now(const ctx::GameCtx &tick) const noexcept {
+  fn::Option<::dota::Now<T>> Now(const ctx::GameCtx &tick) const noexcept {
     (void)tick;
     if (!h_.IsValid())
-      return fn::Option<Now<T>>{};
+      return fn::Option<::dota::Now<T>>{};
     const T probe(h_);
     if (!detail_live::ProbeAlive(probe))
-      return fn::Option<Now<T>>{};
-    return fn::Option<Now<T>>(Now<T>(probe));
+      return fn::Option<::dota::Now<T>>{};
+    return fn::Option<::dota::Now<T>>(::dota::Now<T>(probe));
   }
 
   // What: возвращает хранимый Handle (сериал включён: индекс + поколение).
@@ -216,7 +218,7 @@ public:
   // Low-level: конструктор Live из Id вида, без обращения к хосту.
   // Cost: ноль; без аллокаций и локов.
   // Thread: игровой поток в пределах тика, где вид открыт.
-  Live<T> Live() const noexcept { return Live<T>(val_); }
+  ::dota::Live<T> Live() const noexcept { return ::dota::Live<T>(val_); }
 };
 
 // What: запрет хранения Now<T> в долгоживущем состоянии (поле структуры,
