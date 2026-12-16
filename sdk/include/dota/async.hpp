@@ -1251,9 +1251,11 @@ public:
         }
     };
 
-    ChildAwaiter operator co_await(
-        std::source_location loc = std::source_location::current()) && noexcept {
-        return ChildAwaiter{Release(), loc};
+    // Member operator co_await takes no operands by language rule (MSVC
+    // C2808/C2831 reject parameters and defaults here); the call-site
+    // location therefore defaults to this header.
+    ChildAwaiter operator co_await() && noexcept {
+        return ChildAwaiter{Release()};
     }
 
     static Task Completed(T val) noexcept {
@@ -1430,9 +1432,11 @@ public:
         }
     };
 
-    ChildAwaiter operator co_await(
-        std::source_location loc = std::source_location::current()) && noexcept {
-        return ChildAwaiter{Release(), loc};
+    // Member operator co_await takes no operands by language rule (MSVC
+    // C2808/C2831 reject parameters and defaults here); the call-site
+    // location therefore defaults to this header.
+    ChildAwaiter operator co_await() && noexcept {
+        return ChildAwaiter{Release()};
     }
 
     static Task Completed() noexcept {

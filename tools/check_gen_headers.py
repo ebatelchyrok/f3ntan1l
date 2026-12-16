@@ -143,7 +143,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # InplaceVec ExtendFrom empty Bump guard (`if (size_ != start) Bump()`)
 # in inplace_vec.hpp, in the lion closure via vec.hpp; deque.hpp
 # GrowBack/GrowFront deltas stay outside this closure. Re-pinned to fact.
-CLOSURE_BYTES_PIN = 10615162
+# SAM-186: 10615162 -> 10615215 (+53, still 79 files): `using value_type = T`
+# in vec.hpp/inplace_vec.hpp, in the lion closure; required by the new
+# fn/json + fn/ser range paths (`Raw::value_type`). Re-pinned to fact.
+CLOSURE_BYTES_PIN = 10615215
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
