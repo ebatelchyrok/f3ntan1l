@@ -151,6 +151,16 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merge SAM-175 (10583924) + dev SAM-173: 10583924 -> 10584212 (+288 B,
 # still 78 files), re-pinned to fact via this tool's output on the merged
 # tree.
+# SAM-179: 10584212 -> 10587030 (+2818 B, still 78 files): +8 Appendix
+# [Group:Runtime] verbs (Io_Load/Write/Append/Flush +
+# Timer_Arm/Cancel/CancelByOwner/AliveCount) grow bridge_def.hpp (+2227 B)
+# and abi_autogen.hpp (+591 B, 0x001E0005 bump); no new headers enter the
+# lion closure. Re-pinned to fact via this tool's output.
+# SAM-179 review round 1: 10587030 -> 10587310 (+280 B, still 78 files):
+# Timer_Arm gains the trailing uint8_t level (K-13 Game/Worker callback
+# level, 0x001E0006 bump) plus the review comment block in bridge_def.hpp
+# / abi_autogen.hpp; both files are in the lion closure. Re-pinned to fact
+# via this tool's output.
 # Merge SAM-177 + SAM-175/dev (this merge): union of both sides' deltas
 # above re-measures 10587414 at 78 files via this tool's output
 # (10584644 HEAD line + 2770 dev SAM-175 caps carried over; 78 files:
@@ -177,6 +187,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # InplaceVec ExtendFrom empty Bump guard (`if (size_ != start) Bump()`)
 # in inplace_vec.hpp, in the lion closure via vec.hpp; deque.hpp
 # GrowBack/GrowFront deltas stay outside this closure. Re-pinned to fact.
+# Merge SAM-179 + SAM-180/dev (this merge): union of both sides -
+# HEAD SAM-179 Appendix [Group:Runtime] verbs (10587310 at 78 files)
+# on top of dev SAM-180 fn growth (10615162 at 79 files):
+# 10615162 -> 10618260 (+3098, still 79 files), re-measured via this
+# tool's output on the merged tree; re-pinned to fact.
 # SAM-184 (B3-19 Option/Result/Fault, pipelines, par CI fix 1):
 # 10615162 -> 10655262 (+40100 at 80 files): new fn/fault.hpp (Fault
 # carrier, in the closure via fn.hpp) + task growth in option_ops.hpp /
@@ -189,12 +204,16 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on top of the SAM-180/SAM-175/SAM-173 dev closure), re-measured via
 # this tool's output on the merged tree: 10615162 -> 10622670 (+7508)
 # at 79 files; re-pinned to fact.
-# Merge SAM-177 + dev SAM-180 (dev side of this merge): union of both sides' deltas
+# Merge SAM-177 + dev SAM-180 (this merge): union of both sides' deltas
 # above re-measures 10619134 at 79 files via this tool's output
 # (10615162 dev + 3202 entities.hpp canonical names Hp/MaxHp/Facing +
 # 770 core_entities.hpp CAbilityBase::Is/IsItem forwarders + doc gate;
 # 79 files: manifest.hpp and enum_info.hpp stay outside this closure);
 # re-pinned to fact.
+# Merge SAM-179 + dev SAM-177/SAM-180 (this merge): union of both sides -
+# 10619134 (dev) + 3098 (SAM-179 Appendix [Group:Runtime] verbs, disjoint
+# files) = 10622232 at 79 files, re-measured via this tool's output on
+# the merged tree; re-pinned to fact.
 # Merge SAM-184 + dev SAM-177/SAM-180 (this merge): union of both sides,
 # re-measured via this tool's output on the merged tree: 10659268 at 80
 # files (10655262 HEAD + 3202 entities.hpp canonical names + 770
@@ -206,6 +225,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # (SAM-177 entities.hpp canonical names + Is/IsItem forwarders + doc gate)
 # = 10626642 at 79 files, re-measured via this tool's output on the
 # merged tree; re-pinned to fact.
+# Merge SAM-179 + dev SAM-163 (this merge, union): 10626642 (dev) + 4262
+# (8 Runtime appendix verbs + union history comments in bridge_def.hpp /
+# abi_autogen.hpp, disjoint files) = 10630904 at 79 files, re-measured via
+# this tool's output on the merged tree; re-pinned to fact.
 # Merge SAM-184 + dev SAM-163 (this merge, union): 10659268 (HEAD pin) +
 # 7508 (dev SAM-163 TaskPriority/Lane::Inherit/WithPriority + Jobs verbs:
 # jobs.hpp +3455, jobs_abi.hpp +1921, bridge_def.hpp +1309,
@@ -218,6 +241,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # deltas in closure members (+886 crt manual file:line fallback, +407 fault
 # Because msg adoption, +46 result_core, +131 result_ops; algo/par stay
 # outside the lion closure); re-pinned to fact.
+# Merge SAM-179 + dev SAM-184/SAM-163/SAM-177 (this merge, union):
+# 10668381 (dev: SAM-184 fault/option/result/crt growth at 80 files) + 4262
+# (SAM-179-only 8 Runtime appendix verbs + union history comments in
+# bridge_def.hpp / abi_autogen.hpp, disjoint files) = 10672643 at 80 files,
+# re-measured via this tool's output on the merged tree (80 files: fault.hpp
+# in via fn.hpp, enum_info.hpp and manifest.hpp stay outside this closure);
+# re-pinned to fact.
 # SAM-181 (plan_v3 B1-9 talents/facets): 10626642 -> 10629210 (+2568 at
 # 79 files: hero_base.hpp typed Has<Talent>/TalentTierOf/TalentTier + using
 # CNPC::Has + api_docs doc blocks, in the lion closure via lion.gen.hpp;
@@ -246,7 +276,25 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # option_core/option_ops/result_core/result_ops; no new files, no new
 # closure edges, omni ratio steady at ~2.20x); re-pinned to fact via this
 # tool's output.
-CLOSURE_BYTES_PIN = 11733373
+# Merge SAM-179 + dev SAM-181/SAM-184/SAM-163 (this merge, union):
+# 11731032 (dev) + 4262 (SAM-179-only 8 Runtime appendix verbs + union
+# history comments in bridge_def.hpp / abi_autogen.hpp, disjoint files)
+# = 11735294 at 82 files, re-measured via this tool's output on the merged
+# tree (82 files: SAM-181's 81 + fault.hpp in via fn.hpp; enum_info.hpp and
+# manifest.hpp stay outside this closure; omni ratio steady at 2.19x);
+# re-pinned to fact.
+# SAM-179 review round 2: 11735294 -> 11736193 (+899 at 82 files): +3
+# хоткей-верба Appendix [Group:Runtime] (Menu_GetHotkeyVk/Mode/SetHotkey,
+# kind=4 хранит vk/key_mode отдельно от ival) + Runtime 30.1 -> 30.2 +
+# history comments in bridge_def.hpp / abi_autogen.hpp / api_verbs_gen.hpp
+# (all closure members, file count unchanged); re-pinned to fact.
+# Merge SAM-188 + dev SAM-179/SAM-181 (this merge, union):
+# 11736193 (dev: SAM-179 verbs + round 2) + 2341 (SAM-188-only fn/ closure
+# growth — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# option_core/option_ops/result_core/result_ops, disjoint files)
+# = 11738534 at 82 files, re-measured via this tool's output on the merged
+# tree; re-pinned to fact.
+CLOSURE_BYTES_PIN = 11738534
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

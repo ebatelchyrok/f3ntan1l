@@ -79,6 +79,9 @@ void SchemaBridge::Shutdown() {
   const bool terminating =
       g_HostProcessTerminating.load(std::memory_order_acquire);
   g_JobSystem.Shutdown(in_detach, terminating);
+  // SAM-179: фоновый писарь останавливается после осушения очереди
+  // (join без лоадер-лока: поток ждёт только condition_variable).
+  host::IoShutdown();
   if (terminating) {
     return;
   }
@@ -137,6 +140,8 @@ void SchemaBridge::Shutdown() {
 void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
   // SAM-57: тик пула (бюджет тика для Jobs_TickRemainingNs, метка снапшотов).
   g_JobSystem.BeginTick(tick_count, frame_dt);
+  // SAM-179 (K-13): прокачка ядерных колёс таймеров (игровой поток).
+  host::KernelTimersPump(tick_count);
   // Lazy engine interface resolution: the only production trigger. Never in
   // DllMain, so a missing module / faulting CreateInterface cannot break
   // attach; failures are retried with a coarse tick backoff.
