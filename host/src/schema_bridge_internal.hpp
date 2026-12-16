@@ -4643,7 +4643,10 @@ public:
       if (reject)
         *reject = r;
     };
-    if (!desc || !desc->fn || lane > 2 || desc->state_size > 64) {
+    // SAM-163: 0xFF (kInheritLane) — не отброс: резолвится ниже в полосу
+    // создателя / текущей подписки / Default.
+    if (!desc || !desc->fn || (lane > 2 && lane != 0xFF) ||
+        desc->state_size > 64) {
       set_reject(SchedReject::kBadDesc);
       return 0;
     }
@@ -4740,7 +4743,7 @@ public:
   }
 
   // Невалидная полоса — честный отказ (0), как LaneSubmit: тихого маппинга
-  // в Default нет, SubmitDesc отклоняет lane>2.
+  // в Default нет, SubmitDesc отклоняет lane>2 (кроме 0xFF-Inherit).
   // SAM-121: исход — в TLS вызывающего (потоковый LastRejectReason).
   uint64_t Spawn(const dota::JobsTaskDesc *desc) {
     // SAM-163: 0xFF (Inherit) резолвится в SubmitDesc, здесь — не отброс.
