@@ -1,7 +1,6 @@
 #pragma once
 
 #include "dota/query.hpp"
-#include "dota/reliability.hpp"
 
 namespace dota {
 
@@ -759,7 +758,13 @@ namespace svc {
 template <typename T>
 struct Need {
     static const T* Get() noexcept {
-        return SDK::UseVersioned<T>(T::kMinVersion);
+        // MSVC C3878: явный вызов SDK::UseVersioned<T> здесь не собирается,
+        // поэтому прямой верб без template-id (семантика та же).
+        if (!detail::g_Api || !detail::g_Api->Service_QueryVersioned)
+            return nullptr;
+        SemVer actual{};
+        return static_cast<const T*>(detail::g_Api->Service_QueryVersioned(
+            T::kServiceId, T::kMinVersion, &actual));
     }
 };
 
