@@ -1103,12 +1103,20 @@ vscript-coverage-check:
 # side: geom 32529 + stats 34832 new, simd +21561, math +3927, rand +9246)
 # measured on the merged tree (exact; T0 lean 85541 exact, T1 280650 + 9246
 # rand = 289896, tier/dota edges unchanged); re-pinned to fact.
+# SAM-186 CI fix 3: re-pin T1 289896 -> 290176 (+280) and all 1204183 ->
+# 1205312 (+1129) to fact (CI + local measure agree). The delta is exactly
+# the fix-1 correctness hunk byte-for-byte: reflect.hpp +280 (T1: ProbeArg
+# operator T&& for move-only members + comment), inplace_vec.hpp +715
+# (Data()/const Data() for json InternStr Slot migration), fault.hpp +67
+# (FaultFrame operator==), option_ops.hpp +61 (portable noinline for
+# MSVC/clang), json.hpp +6 (Slot -> Data, same logic). T0 lean 85541
+# unchanged (exactly at max); tier/dota edges unchanged.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85541
-    $t1max = 289896
-    $allmax = 1204183
+    $t1max = 290176
+    $allmax = 1205312
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
