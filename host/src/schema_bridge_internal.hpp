@@ -701,7 +701,8 @@ struct IndustrialState {
   std::vector<uint64_t> preempted_scopes;
 
   std::unordered_map<dota::Hash64, VersionedServiceEntry> versioned_services;
-  uint32_t watchdog_budget_us = 4000;
+  // SAM-191 (Q-30): per-plugin time budgets removed; the field is gone, the
+  // verb stays ABI-compatible and is ignored (fixed 250 ms / 3 s policy).
   uint32_t last_elapsed_us = 0;
   uint64_t last_tick_qpc = 0;
 

@@ -3350,6 +3350,11 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     found->faulted = true;
     found->fault_code = code;
     found->fault_tick = CurrentTickCount();
+    // SAM-191: единая лестница — счёт на модуль, решение и срок повтора.
+    found->last_decision = found->recovery.NoteFault();
+    if (found->last_decision.action == RecoveryAction::RestartAfterPause)
+      found->recover_not_before_ms =
+          GetTickCount64() + found->last_decision.pause_ms;
     image_base = found->image.image_base;
     image_size = found->image.image_size;
     module_id = found->env.module_id;

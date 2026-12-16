@@ -921,32 +921,97 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
                                              payload_size, &flow, &exc_code);
     QueryPerformanceCounter(&t1);
     tl_SubLane = prev_sub_lane;
-    if (!invoked) {
+    // SAM-191 (plan_v3 K-09; Q-30: budgets removed): one fixed watchdog.
+    // 250 ms marks the profile (log + LongTick journal + recorder, no
+    // fault); 3 s is a hang and rides the fault path below with the
+    // synthetic hang code (single ladder, docs/recovery.md).
+    uint64_t elapsed_us = 0;
+    {
+      uint64_t freq = 0;
+      {
+        std::lock_guard<std::mutex> ilock(g_Ind.mtx);
+        freq = g_Ind.qpc_freq;
+      }
+      if (freq != 0) {
+        elapsed_us = static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) *
+                     1000000ULL / freq;
+      }
+    }
+    const WatchdogPolicy::Verdict wv = WatchdogPolicy::Classify(elapsed_us);
+    if (wv == WatchdogPolicy::Verdict::ProfileMark) {
+      // Callback overrun: preemption is impossible in-process, so it is
+      // diagnosed (log + flight recorder), not aborted.
+      char msg[192]{};
+      std::snprintf(msg, sizeof(msg),
+                    "[Fentanyl] EventBus subscriber overran 250 ms "
+                    "(%llu us, topic=0x%llX); profile mark, no fault\n",
+                    static_cast<unsigned long long>(elapsed_us),
+                    static_cast<unsigned long long>(topic));
+      OutputDebugStringA(msg);
+      // SAM-178 (plan_v3 K-16): an overrun is one LongTick journal event
+      // (module 0 when the callback is not module-owned).
+      {
+        const CoffEnvironment *tick_env = CoffEnvForAddress(
+            reinterpret_cast<const void *>(s.cb));
+        HostJournal().Record(g_Runtime.tick_count, CoreEvent::LongTick,
+                            tick_env != nullptr ? tick_env->module_id : 0, 0,
+                            elapsed_us);
+      }
+      std::lock_guard<std::mutex> ilock(g_Ind.mtx);
+      dota::FlightRecordEntry rec{};
+      rec.tick = g_Runtime.tick_count;
+      rec.game_time = g_Runtime.game_time;
+      rec.category = 3; // Anomaly
+      rec.tag_hash =
+          static_cast<uint32_t>(topic ^ (elapsed_us & 0xFFFFFFFFULL));
+      RecordInternalLocked(rec);
+    }
+    const bool hang = (wv == WatchdogPolicy::Verdict::Hang);
+    if (!invoked || hang) {
       // SAM-125: полный Faulted вместо точечного unsub. Первый крэш модуля
       // отписывает все его тики/события, отменяет задачи и пишет отчёт.
-      uint32_t code = exc_code;
+      // SAM-191: зависший (3 с) идёт тем же путём с синтетическим кодом.
+      uint32_t code = hang ? WatchdogPolicy::kHangFaultCode : exc_code;
       const void *fault_addr = nullptr;
-      TakeLastSehFault(&code, &fault_addr);
+      if (!hang)
+        TakeLastSehFault(&code, &fault_addr);
       CoffEnvironment *fault_env =
           CoffEnvForAddress(reinterpret_cast<const void *>(s.cb));
       if (fault_env &&
           HostOnPluginFault(fault_env, code, fault_addr)) {
         char msg[192]{};
-        std::snprintf(
-            msg, sizeof(msg),
-            "[Fentanyl] SEH exception 0x%08lX in EventBus subscriber "
-            "(topic=0x%llX); plugin stopped with error, report queued\n",
-            static_cast<unsigned long>(code),
-            static_cast<unsigned long long>(topic));
+        if (hang) {
+          std::snprintf(msg, sizeof(msg),
+                        "[Fentanyl] hang (3 s, %llu us) in EventBus "
+                        "subscriber (topic=0x%llX); plugin stopped with "
+                        "error, report queued\n",
+                        static_cast<unsigned long long>(elapsed_us),
+                        static_cast<unsigned long long>(topic));
+        } else {
+          std::snprintf(msg, sizeof(msg),
+                        "[Fentanyl] SEH exception 0x%08lX in EventBus "
+                        "subscriber (topic=0x%llX); plugin stopped with "
+                        "error, report queued\n",
+                        static_cast<unsigned long>(code),
+                        static_cast<unsigned long long>(topic));
+        }
         OutputDebugStringA(msg);
         continue;
       }
       char msg[192]{};
-      std::snprintf(msg, sizeof(msg),
-                    "[Fentanyl] SEH exception 0x%08lX in EventBus subscriber "
-                    "(topic=0x%llX); unsubscribing the crashing callback\n",
-                    static_cast<unsigned long>(code),
-                    static_cast<unsigned long long>(topic));
+      if (hang) {
+        std::snprintf(msg, sizeof(msg),
+                      "[Fentanyl] hang (3 s) in EventBus subscriber "
+                      "(topic=0x%llX); unsubscribing the hanging callback\n",
+                      static_cast<unsigned long long>(topic));
+      } else {
+        std::snprintf(msg, sizeof(msg),
+                      "[Fentanyl] SEH exception 0x%08lX in EventBus "
+                      "subscriber (topic=0x%llX); unsubscribing the crashing "
+                      "callback\n",
+                      static_cast<unsigned long>(code),
+                      static_cast<unsigned long long>(topic));
+      }
       OutputDebugStringA(msg);
       Unsubscribe(s.id); // disable the crashing plugin callback
       if (!fault_env)
@@ -961,48 +1026,6 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
           static_cast<uint32_t>(topic ^ static_cast<uint64_t>(code));
       RecordInternalLocked(rec);
       continue;
-    }
-    {
-      // Callback time limit: preemption is impossible in-process, so an
-      // overrun is diagnosed (log + flight recorder), not aborted.
-      uint32_t budget_us = 0;
-      uint64_t freq = 0;
-      {
-        std::lock_guard<std::mutex> ilock(g_Ind.mtx);
-        budget_us = g_Ind.watchdog_budget_us;
-        freq = g_Ind.qpc_freq;
-      }
-      if (budget_us != 0 && freq != 0) {
-        const uint64_t elapsed_us =
-            static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1000000ULL /
-            freq;
-        if (elapsed_us > budget_us) {
-          char msg[192]{};
-          std::snprintf(msg, sizeof(msg),
-                        "[Fentanyl] EventBus subscriber overran watchdog "
-                        "budget (%llu us > %u us, topic=0x%llX)\n",
-                        static_cast<unsigned long long>(elapsed_us), budget_us,
-                        static_cast<unsigned long long>(topic));
-          OutputDebugStringA(msg);
-          // SAM-178 (plan_v3 K-16): an overrun is one LongTick journal event
-          // (module 0 when the callback is not module-owned).
-          {
-            const CoffEnvironment *tick_env = CoffEnvForAddress(
-                reinterpret_cast<const void *>(s.cb));
-            HostJournal().Record(g_Runtime.tick_count, CoreEvent::LongTick,
-                                tick_env != nullptr ? tick_env->module_id : 0,
-                                0, elapsed_us);
-          }
-          std::lock_guard<std::mutex> ilock(g_Ind.mtx);
-          dota::FlightRecordEntry rec{};
-          rec.tick = g_Runtime.tick_count;
-          rec.game_time = g_Runtime.game_time;
-          rec.category = 3; // Anomaly
-          rec.tag_hash = static_cast<uint32_t>(
-              topic ^ (elapsed_us & 0xFFFFFFFFULL));
-          RecordInternalLocked(rec);
-        }
-      }
     }
     // SAM-175: an unentitled subscriber's Consume on a lifecycle topic is not
     // middleware, it is tick starvation — degrade to Continue. Entitled

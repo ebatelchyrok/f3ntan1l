@@ -64,6 +64,15 @@ inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullpt
 
 namespace Watchdog {
 
+// What: legacy персональных бюджетов времени (Q-30: бюджетов нет).
+// Low-level: верб Watchdog_SetBudgetUs (ABI-совместимость, хост игнорирует).
+// Cost: один верб, без аллокаций.
+// Thread: любой поток.
+//
+// Бюджетов нет: сторож один для всех — 250 мс метка в профиле, 3 с зависание
+// по лестнице (host::WatchdogPolicy, docs/recovery.md). Вызов сохранён ради
+// старых плагинов и ничего не меняет.
+[[deprecated("No time budgets (Q-30): fixed 250ms/3s watchdog, see docs/recovery.md")]]
 inline void SetBudgetUs(uint32_t max_microseconds) noexcept {
     if (detail::g_Api && detail::g_Api->Watchdog_SetBudgetUs) {
         detail::g_Api->Watchdog_SetBudgetUs(max_microseconds);

@@ -120,6 +120,128 @@ inline bool PluginStateTryEnter(PluginState &state, PluginState to) noexcept {
   return true;
 }
 
+// --- Hang watchdog (SAM-191, plan_v3 K-09; Q-30: budgets removed) ---
+//
+// No quotas: a plugin gets no time slice. One fixed policy for every entry
+// (hook, tick, task, callback, middleware): past kProfileUs the overrun is
+// a profile mark (CoreEvent::LongTick + FlightRecorder, no fault); past
+// kHangUs it is a hang and rides the single recovery ladder below through
+// the normal fault path (synthetic code kHangFaultCode).
+struct WatchdogPolicy {
+  static constexpr uint64_t kProfileUs = 250000;   // 250 ms: profile mark
+  static constexpr uint64_t kHangUs = 3000000;     // 3 s: hang, fault path
+  static constexpr uint32_t kHangFaultCode = 0xE191u; // synthetic hang code
+
+  enum class Verdict : uint8_t { Ok = 0, ProfileMark = 1, Hang = 2 };
+
+  static constexpr Verdict Classify(uint64_t elapsed_us) noexcept {
+    if (elapsed_us >= kHangUs)
+      return Verdict::Hang;
+    if (elapsed_us >= kProfileUs)
+      return Verdict::ProfileMark;
+    return Verdict::Ok;
+  }
+
+  static const char *VerdictName(Verdict v) noexcept {
+    switch (v) {
+    case Verdict::Ok:
+      return "ok";
+    case Verdict::ProfileMark:
+      return "profile-mark";
+    case Verdict::Hang:
+      return "hang";
+    }
+    return "?";
+  }
+};
+
+// --- One recovery ladder (SAM-191, plan_v3 K-09; Q-33: single policy) ---
+//
+// The only policy for every fault (SEH crash, hang, component fault).
+// Counters and thresholds live here and nowhere else; the full text is in
+// docs/recovery.md. Wiring: ModuleManager feeds NoteFault/NoteMatchBoundary
+// on the fault path; restart itself rides ReloadPlugin.
+enum class RecoveryAction : uint8_t {
+  RestartAfterPause = 0, // restart, pause in Decision.pause_ms
+  DisableTillMatchEnd = 1, // off till match end, report saved
+  DisableTillUpdate = 2,   // broken till plugin update (user may force-enable)
+};
+
+inline const char *RecoveryActionName(RecoveryAction a) noexcept {
+  switch (a) {
+  case RecoveryAction::RestartAfterPause:
+    return "restart";
+  case RecoveryAction::DisableTillMatchEnd:
+    return "disabled-till-match-end";
+  case RecoveryAction::DisableTillUpdate:
+    return "disabled-till-update";
+  }
+  return "?";
+}
+
+struct RecoveryPolicy {
+  // Thresholds (single place, see docs/recovery.md).
+  static constexpr uint32_t kFaultsToDisable = 3;  // 3rd fault in a match
+  static constexpr uint32_t kMatchesToBreak = 3;   // faults in 3 matches in a row
+  static constexpr uint64_t kRestartPauseMs1 = 100;
+  static constexpr uint64_t kRestartPauseMs2 = 2000;
+
+  struct Decision {
+    RecoveryAction action = RecoveryAction::RestartAfterPause;
+    uint64_t pause_ms = 0;
+  };
+
+  uint32_t faults_in_match = 0;
+  uint32_t matches_with_faults_row = 0;
+  bool broken_till_update = false;
+
+  // One fault: first two restart with a growing pause, third disables.
+  // A broken module stays broken (action only, no counter motion).
+  constexpr Decision NoteFault() noexcept {
+    if (broken_till_update)
+      return {RecoveryAction::DisableTillUpdate, 0};
+    ++faults_in_match;
+    if (faults_in_match == 1)
+      return {RecoveryAction::RestartAfterPause, kRestartPauseMs1};
+    if (faults_in_match == 2)
+      return {RecoveryAction::RestartAfterPause, kRestartPauseMs2};
+    return {RecoveryAction::DisableTillMatchEnd, 0};
+  }
+
+  // Match boundary: the per-match counter resets here (fresh ladder next
+  // match); the row of faulty matches grows only on faulty matches and a
+  // clean match resets it. Three faulty matches in a row break the module
+  // till its update; an update (NoteUpdated) clears everything.
+  constexpr void NoteMatchBoundary(bool had_fault) noexcept {
+    if (had_fault) {
+      if (++matches_with_faults_row >= kMatchesToBreak)
+        broken_till_update = true;
+    } else {
+      matches_with_faults_row = 0;
+    }
+    faults_in_match = 0;
+  }
+
+  constexpr void NoteUpdated() noexcept {
+    faults_in_match = 0;
+    matches_with_faults_row = 0;
+    broken_till_update = false;
+  }
+
+  // Short user text; the full report is the crash-report file (recovery.md).
+  static const char *UserText(RecoveryAction a) noexcept {
+    switch (a) {
+    case RecoveryAction::RestartAfterPause:
+      return "plugin restarted after a fault";
+    case RecoveryAction::DisableTillMatchEnd:
+      return "plugin disabled till match end, report saved";
+    case RecoveryAction::DisableTillUpdate:
+      return "plugin broken, waiting for update";
+    }
+    return "?";
+  }
+};
+
 // --- Load errors: E1xxx codes (K-04; index owned by the wave-2 error task) ---
 
 enum class LoadError : uint16_t {

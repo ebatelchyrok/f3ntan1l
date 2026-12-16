@@ -621,8 +621,9 @@ const void *Service_QueryVersioned(dota::Hash64 service_id,
 }
 
 void Watchdog_SetBudgetUs(uint32_t max_microseconds) {
-  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  host::g_Ind.watchdog_budget_us = max_microseconds;
+  // SAM-191 (Q-30): budgets removed, one fixed policy (250 ms / 3 s).
+  // The verb stays for ABI compatibility and is ignored.
+  (void)max_microseconds;
 }
 
 uint32_t Watchdog_GetLastElapsedUs() {

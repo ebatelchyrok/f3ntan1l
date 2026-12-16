@@ -464,6 +464,11 @@ struct CoffModule {
   uint32_t fault_code = 0; // GetExceptionCode() первого крэша
   uint32_t fault_tick = 0; // g_Runtime.tick_count на момент крэша
   std::string fault_report; // UTF-8 путь к файлу отчёта (пусто — отчёта нет)
+  // SAM-191: единая лестница (K-09): счёт на модуль, решение — в
+  // last_decision, исполнение — PollHotReload (пауза) / Disabled.
+  RecoveryPolicy recovery;
+  RecoveryPolicy::Decision last_decision;
+  uint64_t recover_not_before_ms = 0; // GetTickCount64, 0 — срок вышел
 };
 
 // SAM-125: снимок статуса плагина для меню (Status page). POD-копия, меню

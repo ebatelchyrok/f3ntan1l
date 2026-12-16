@@ -165,7 +165,37 @@ struct Manifest {
   // цикл среди известных отказывает весь батч (E1019). Версии в записях
   // на порядок не влияют (только грамматика).
   std::string_view deps{};
+  // Супервизия компонентов (OTP, K-09): кого перезапускает лестница при
+  // сбое одного компонента. Лестницу задержек поле не меняет (защита
+  // пользователя); дефолт — только упавший.
+  RestartStrategy restart = RestartStrategy::OneForOne;
 };
+
+// What: стратегия перезапуска компонентов плагина (OTP-супервизия, K-09).
+// Low-level: чистое enum, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+enum class RestartStrategy : uint8_t {
+  OneForOne = 0, // падает только упавший компонент (дефолт)
+  OneForAll = 1, // падают все компоненты (общее состояние)
+  RestForOne = 2, // упавший и все, что стартовали после него
+};
+
+// What: короткое имя стратегии перезапуска для журнала и ошибок.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view RestartName(RestartStrategy s) noexcept {
+  switch (s) {
+  case RestartStrategy::OneForOne:
+    return "one_for_one";
+  case RestartStrategy::OneForAll:
+    return "one_for_all";
+  case RestartStrategy::RestForOne:
+    return "rest_for_one";
+  }
+  return "unknown-restart-strategy";
+}
 
 // What: код проверки манифеста (машина + текст, без исключений).
 // Low-level: чистое enum, без вербов хоста.

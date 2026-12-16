@@ -12843,6 +12843,133 @@ bool RunSuite159(const HostBindings &host, const dota::detail::CoreApiTable *api
   return ok;
 }
 
+bool RunSuite191a_TickPhases() {
+  std::printf("[Suite 191a] R-10 tick phases, bands, late mark...\n");
+  using dota::TickPhase;
+  // Legacy values are stable: old SDK code keeps its numbers.
+  CHECK(static_cast<uint8_t>(TickPhase::Unknown) == 0);
+  CHECK(static_cast<uint8_t>(TickPhase::Think) == 2);
+  CHECK(static_cast<uint8_t>(TickPhase::Orders) == 3);
+  CHECK(static_cast<uint8_t>(TickPhase::Draw) == 5);
+  // R-10 phases exist and each names its own profiler band.
+  CHECK(dota::TickPhaseName(TickPhase::Hook) == std::string_view{"hook"});
+  CHECK(dota::TickPhaseName(TickPhase::Ingest) == std::string_view{"ingest"});
+  CHECK(dota::TickPhaseName(TickPhase::Events) == std::string_view{"events"});
+  CHECK(dota::TickPhaseName(TickPhase::Think) == std::string_view{"think"});
+  CHECK(dota::TickPhaseName(TickPhase::Decide) == std::string_view{"decide"});
+  CHECK(dota::TickPhaseName(TickPhase::Arbitrate) ==
+        std::string_view{"arbitrate"});
+  CHECK(dota::TickPhaseName(TickPhase::Apply) == std::string_view{"apply"});
+  CHECK(dota::TickPhaseName(TickPhase::Frame) == std::string_view{"frame"});
+  CHECK(dota::TickPhaseName(TickPhase::Idle) == std::string_view{"idle"});
+  // Late-by-N mark: work deferred from tick N returning in N+1.
+  const dota::TickLate late{100};
+  CHECK(late.LateByTicks(100) == 0);
+  CHECK(late.LateByTicks(101) == 1);
+  CHECK(late.LateByTicks(105) == 5);
+  std::printf("[Suite 191a] PASSED\n");
+  return true;
+}
+
+bool RunSuite191b_Watchdog() {
+  std::printf("[Suite 191b] Hang watchdog: 250 ms mark, 3 s hang...\n");
+  using host::WatchdogPolicy;
+  using V = WatchdogPolicy::Verdict;
+  CHECK(WatchdogPolicy::kProfileUs == 250000);
+  CHECK(WatchdogPolicy::kHangUs == 3000000);
+  CHECK(WatchdogPolicy::Classify(0) == V::Ok);
+  CHECK(WatchdogPolicy::Classify(249999) == V::Ok);
+  CHECK(WatchdogPolicy::Classify(250000) == V::ProfileMark);
+  CHECK(WatchdogPolicy::Classify(300000) == V::ProfileMark); // 300 ms: mark
+  CHECK(WatchdogPolicy::Classify(2999999) == V::ProfileMark);
+  CHECK(WatchdogPolicy::Classify(3000000) == V::Hang); // 3 s: ladder
+  CHECK(WatchdogPolicy::Classify(9000000) == V::Hang);
+  CHECK(std::string_view{WatchdogPolicy::VerdictName(V::Hang)} ==
+        std::string_view{"hang"});
+  std::printf("[Suite 191b] PASSED\n");
+  return true;
+}
+
+bool RunSuite191c_Ladder() {
+  std::printf("[Suite 191c] One recovery ladder, reset rules...\n");
+  using host::RecoveryAction;
+  using host::RecoveryPolicy;
+  RecoveryPolicy p;
+  // Faults 1-2 restart with a growing pause, 3rd disables till match end.
+  const auto d1 = p.NoteFault();
+  CHECK(d1.action == RecoveryAction::RestartAfterPause);
+  CHECK(d1.pause_ms == RecoveryPolicy::kRestartPauseMs1);
+  const auto d2 = p.NoteFault();
+  CHECK(d2.action == RecoveryAction::RestartAfterPause);
+  CHECK(d2.pause_ms == RecoveryPolicy::kRestartPauseMs2);
+  CHECK(d2.pause_ms > d1.pause_ms);
+  const auto d3 = p.NoteFault();
+  CHECK(d3.action == RecoveryAction::DisableTillMatchEnd);
+  // Further faults stay disabled (no counter motion past the ladder top).
+  const auto d4 = p.NoteFault();
+  CHECK(d4.action == RecoveryAction::DisableTillMatchEnd);
+  // Match boundary resets the per-match counter: fresh ladder next match.
+  p.NoteMatchBoundary(true);
+  CHECK(p.faults_in_match == 0);
+  const auto d5 = p.NoteFault();
+  CHECK(d5.action == RecoveryAction::RestartAfterPause);
+  CHECK(d5.pause_ms == RecoveryPolicy::kRestartPauseMs1);
+  // Clean match resets the faulty-matches row.
+  p.NoteMatchBoundary(false);
+  CHECK(p.matches_with_faults_row == 0);
+  // Faults in three matches in a row break the module till its update.
+  p.NoteMatchBoundary(true);
+  p.NoteMatchBoundary(true);
+  CHECK(!p.broken_till_update);
+  p.NoteMatchBoundary(true);
+  CHECK(p.broken_till_update);
+  const auto d6 = p.NoteFault();
+  CHECK(d6.action == RecoveryAction::DisableTillUpdate);
+  // Update clears everything.
+  p.NoteUpdated();
+  CHECK(!p.broken_till_update);
+  const auto d7 = p.NoteFault();
+  CHECK(d7.action == RecoveryAction::RestartAfterPause);
+  CHECK(std::string_view{RecoveryPolicy::UserText(d7.action)}[0] != '\0');
+  CHECK(std::string_view{
+            host::RecoveryActionName(RecoveryAction::DisableTillUpdate)}[0] !=
+        '\0');
+  std::printf("[Suite 191c] PASSED\n");
+  return true;
+}
+
+bool RunSuite191d_Supervision() {
+  std::printf("[Suite 191d] OTP restart strategy in the manifest...\n");
+  using fn::RestartStrategy;
+  fn::Manifest m{};
+  m.name = "probe";
+  m.version = {1, 0, 0};
+  CHECK(m.restart == RestartStrategy::OneForOne); // default: only the fallen
+  CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+  m.restart = RestartStrategy::RestForOne;
+  CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+  CHECK(fn::RestartName(RestartStrategy::OneForOne) ==
+        std::string_view{"one_for_one"});
+  CHECK(fn::RestartName(RestartStrategy::OneForAll) ==
+        std::string_view{"one_for_all"});
+  CHECK(fn::RestartName(RestartStrategy::RestForOne) ==
+        std::string_view{"rest_for_one"});
+  std::printf("[Suite 191d] PASSED\n");
+  return true;
+}
+
+bool RunSuite191() {
+  std::printf("[Suite 191] Tick phases, watchdog, ladder, supervision...\n");
+  bool ok = true;
+  ok = ok && RunSuite191a_TickPhases();
+  ok = ok && RunSuite191b_Watchdog();
+  ok = ok && RunSuite191c_Ladder();
+  ok = ok && RunSuite191d_Supervision();
+  if (ok)
+    std::printf("[Suite 191] PASSED\n");
+  return ok;
+}
+
 bool RunSuite30(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
   std::printf(
@@ -26880,6 +27007,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite21(host, api, paths);
   ok = ok && RunSuite174(host, api, paths);
   ok = ok && RunSuite159(host, api, paths);
+  ok = ok && RunSuite191();
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
