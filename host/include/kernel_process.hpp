@@ -851,6 +851,7 @@ inline size_t WritePluginPsJson(const PsRow *rows, size_t n, char *out,
   PsJsonWriter w{out, cap, 0};
   w.emit_lit("{\"plugins\":[");
   bool any_written = false;
+  size_t dropped = 0;
   for (size_t i = 0; i < n; ++i) {
     // Measure first (no buffer touched), then commit the row only whole.
     PsJsonWriter m{nullptr, 0, 0};
@@ -867,13 +868,16 @@ inline size_t WritePluginPsJson(const PsRow *rows, size_t n, char *out,
       w.row(rows[i]);
       any_written = true;
     } else {
-      w.pos += need; // dropped rows still count toward the needed length
+      // Dropped rows count toward the needed length but must not move the
+      // write cursor: w.pos drives the tail emit, so advancing it here
+      // would skip the closing "]}" and leave truncated JSON unterminated.
+      dropped += need;
     }
   }
   w.emit_lit("]}");
   if (out && cap > 0)
     out[w.pos < cap ? w.pos : cap - 1] = '\0';
-  return w.pos;
+  return w.pos + dropped;
 }
 
 // --- Kernel object manager (host side; definition in kernel_process.cpp) ---
