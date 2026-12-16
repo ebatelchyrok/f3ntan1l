@@ -966,16 +966,22 @@ vscript-coverage-check:
 # (PushBack(Front())/PushFront(Back())/Emplace build-before-relocate)
 # + InplaceVec ExtendFrom empty Bump guard (T1 234197 -> 236466 = +2269
 # deque, all 872415 -> 874704 = +2289 measured on this tree); re-pinned to fact.
+# SAM-186 (B3-21 fn coroutines/reflect/serialization): tier fixed_string +
+# enum_map as T1 (reflect FieldKind/Doc/Since/Group require them per TASK.md;
+# both were untiered T1-types from 9d2ca7aca, deps hash/crt+option already tiered).
+# T1 236466 -> 253475 (+7655 reflect Option/Vec/InplaceVec/EnumMap support +
+# annotations, +4088 fixed_string, +5266 enum_map), all 874704 -> 979448
+# (+104744: new coro/json/kv/ser headers); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 74540
-    $t1max = 236466
-    $allmax = 874704
+    $t1max = 253475
+    $allmax = 979448
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
+    $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
