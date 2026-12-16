@@ -33,6 +33,7 @@
 #include <dota/detail/runtime_bind.hpp>
 #include <dota/query.hpp>
 #include <dota/units.hpp>
+#include <fn/algo.hpp>
 #include <fn/flat_map.hpp>
 #include <fn/option.hpp>
 #include <fn/result.hpp>
@@ -49,6 +50,7 @@
 #include <cstring>
 #include <malloc.h>
 #include <new>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -815,6 +817,49 @@ AllocSample ProbeStrictDamage() {
   return FinishProbe(qp, a0);
 }
 
+// Eager fn::SumBy vs ручной цикл (SAM-184, приёмка «не хуже ручного цикла»:
+// ratio виден в таблице, гейт — perf_gate по overhead_fn_over_raw сценария).
+Times BenchAlgoSumBy() {
+  constexpr uint64_t kIters = 20000;
+  int data[64];
+  for (int i = 0; i < 64; ++i) data[i] = i;
+  auto fn = [&]() {
+    auto t0 = Clock::now();
+    int64_t acc = 0;
+    for (uint64_t k = 0; k < kIters; ++k)
+      acc += fn::SumBy(std::span<const int>(data),
+                       [](const int &v) { return v; });
+    g_sink += static_cast<uint64_t>(acc);
+    return Clock::now() - t0;
+  };
+  auto raw = [&]() {
+    auto t0 = Clock::now();
+    int64_t acc = 0;
+    for (uint64_t k = 0; k < kIters; ++k) {
+      int s = 0;
+      for (int v : data) s += v;
+      acc += s;
+    }
+    g_sink += static_cast<uint64_t>(acc);
+    return Clock::now() - t0;
+  };
+  return {MedianNs(fn, kIters), MedianNs(raw, kIters)};
+}
+
+AllocSample ProbeAlgoSumBy() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    int data[64];
+    for (int i = 0; i < 64; ++i) data[i] = i;
+    const int s = fn::SumBy(std::span<const int>(data),
+                            [](const int &v) { return v; });
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(s);
+  }
+  return FinishProbe(qp, a0);
+}
+
 struct Scenario {
   const char *name = nullptr;
   uint64_t tasks = 0;
@@ -899,6 +944,7 @@ int main(int argc, char **argv) {
        &ProbeStrictDamage},
       {"quantity_speed_dist", 1024, true, &BenchQuantitySpeedDist,
        &ProbeQuantitySpeedDist},
+      {"algo_sumby", 64, true, &BenchAlgoSumBy, &ProbeAlgoSumBy},
   };
 
   std::printf("%-20s %10s %12s %12s %8s %14s\n", "scenario", "tasks",
