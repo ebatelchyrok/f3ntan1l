@@ -1,0 +1,124 @@
+#pragma once
+
+// Per-hero data packs (plan_v3 D-24): one on-demand view per hero.
+//
+// A pack is typed data about a hero, not behavior: base spec, roles,
+// talents, facets, plus the live spell list ordered as a combo seed for
+// combo::PlanCombo. It composes only committed sources (constexpr db::
+// tables, live CNPC::AbilitiesInto); per-hero code still lives in the
+// on-demand dota/heroes/<name>.hpp split, this header only aggregates.
+//
+// Honest gaps (no fabricated data, AGENTS.md §2): per-hero particle/sound
+// script names have no committed table (ParticleId/SoundId are hash-only
+// and arrive live via OnParticleCreate/OnGameSound), and buffs arrive live
+// via CNPC::ModifiersInto — the pack carries no invented script names.
+
+#include "dota/ability_traits.hpp"
+#include "dota/core_entities.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+namespace dota::pack {
+
+// What: Non-owning view of one hero's static data pack (spec, roles, talents, facets).
+// Low-level: constexpr db:: lookups over the committed game tables; borrows table memory.
+// Cost: no allocation; binary searches, free at runtime after const-eval.
+// Thread: any thread; table rows are immutable for the process lifetime.
+struct HeroPack {
+  HeroId hero = HeroId{};
+  const db::HeroSpec *spec = nullptr;
+  const db::HeroRoleSpec *roles = nullptr;
+  std::span<const AbilityId> talents{};
+  std::span<const db::HeroFacetSpec> facets{};
+
+  // What: Reports whether the pack holds a known hero (spec row present).
+  // Low-level: null check on the spec pointer; no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any.
+  constexpr bool valid() const noexcept { return spec != nullptr; }
+
+  constexpr bool operator==(const HeroPack &) const noexcept = default;
+};
+
+// What: Returns the static data pack for a hero id (invalid view when the hero is unknown).
+// Low-level: db::FindHero/FindHeroRoles/TalentsFor/FacetsFor over constexpr tables.
+// Cost: no allocation; binary searches, free at runtime after const-eval.
+// Thread: any thread; table rows are immutable for the process lifetime.
+inline HeroPack For(HeroId hero) noexcept {
+  HeroPack out{};
+  out.hero = hero;
+  out.spec = db::FindHero(hero);
+  if (out.spec == nullptr) {
+    return out;
+  }
+  out.roles = db::FindHeroRoles(hero);
+  out.talents = db::TalentsFor(hero);
+  out.facets = db::FacetsFor(hero);
+  return out;
+}
+
+// What: Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId).
+// Low-level: forwards to For(HeroT::kHeroId); no verbs beyond the id overload.
+// Cost: no allocation; same as For(HeroId).
+// Thread: any thread; table rows are immutable for the process lifetime.
+template <typename HeroT> inline HeroPack For() noexcept {
+  return For(HeroT::kHeroId);
+}
+
+// What: Fills out with the hero's combo-ready abilities (caller storage), disables first and ultimate last.
+// Low-level: CNPC::AbilitiesInto into a fixed stack buffer, then traits::SpecOf flags;
+//   talents and non-active/unknown abilities are skipped, order is stable per rank.
+// Cost: no allocation; one entity read plus one spec lookup per ability, all caller-owned buffers.
+// Thread: game thread, tick phase that may read entities.
+inline size_t ComboSeed(HeroId hero, CHero me, CAbility *out,
+                        size_t cap) noexcept {
+  if (out == nullptr || cap == 0 || !me) {
+    return 0;
+  }
+  CAbility buf[32]{};
+  const size_t n = me.AbilitiesInto(std::span<CAbility>(buf, 32));
+  const std::span<const AbilityId> talents = db::TalentsFor(hero);
+  size_t m = 0;
+  // Rank: 0 disables, 1 nukes, 2 other active spells, 3 ultimates.
+  // The order is a documented heuristic seed for combo::PlanCombo, not a
+  // per-patch combo table (plan_v3 D-24 lists typical combos as pack data;
+  // the committed KV dump carries no per-hero combo rows yet).
+  for (int pass = 0; pass < 4 && m < cap; ++pass) {
+    for (size_t i = 0; i < n && m < cap; ++i) {
+      if (!buf[i]) {
+        continue;
+      }
+      const AbilityId id = static_cast<AbilityId>(buf[i].NameHash());
+      bool is_talent = false;
+      for (AbilityId t : talents) {
+        if (t == id) {
+          is_talent = true;
+          break;
+        }
+      }
+      if (is_talent) {
+        continue;
+      }
+      const db::AbilitySpec *s = traits::SpecOf(id);
+      if (s == nullptr || !s->is_active) {
+        continue;
+      }
+      int rank = 2;
+      if (s->is_ultimate) {
+        rank = 3;
+      } else if (s->is_stun_or_disable) {
+        rank = 0;
+      } else if (s->is_nuke) {
+        rank = 1;
+      }
+      if (rank == pass) {
+        out[m++] = buf[i];
+      }
+    }
+  }
+  return m;
+}
+
+} // namespace dota::pack
