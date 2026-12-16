@@ -288,10 +288,12 @@ struct Branch {
   constexpr const void *Token() const noexcept { return tok_; }
 
   // What: вводит ручку в ветвь (сущности нет в ветви — пусто).
-  // Low-level: копия Handle-обёртки + заморозка строки колонок на входе в
-  // ветвь; без обращения к вербам мира (проверка живости внутри ветви —
-  // волна 6; сейчас пусто только при мёртвой ручке/ветви).
-  // Cost: копия T + скан окна колонок, без аллокаций и локов.
+  // Low-level: копия значения + заморозка строки колонок на входе в ветвь;
+  // типы-данные из сторов (CTree/CRune/CWard) подтягиваются из живого стора
+  // тем же окном, что Live::Now (голый probe(h) несёт только id).
+  // Проверка живости внутри ветви — волна 6; сейчас пусто только при
+  // мёртвой ручке/ветви.
+  // Cost: копия T + скан окна стора/колонок, без аллокаций и локов.
   // Thread: worker pool, внутри ветви.
   template <typename T> fn::Option<Sim<T>> Of(const Live<T> &live) const noexcept;
 
@@ -565,6 +567,14 @@ public:
 template <typename T> fn::Option<Sim<T>> Branch::Of(const Live<T> &live) const noexcept {
   if (!IsLive() || !live)
     return fn::Option<Sim<T>>{};
+  // Типы-данные из сторов (CTree/CRune/CWard): голый probe(h) несёт только
+  // id — полный вид подтягиваем из живого стора тем же окном, что Live::Now,
+  // иначе Value().TreeId() и подобные вернут нули. Мимо стора — честный
+  // probe, как раньше.
+  if constexpr (LiveStoreLookup<T>::kHasStore) {
+    if (auto full = LiveStoreLookup<T>::Find(live.Id()); full.HasValue())
+      return fn::Option<Sim<T>>(Sim<T>(*full, tok_, FreezeRow(live.Id())));
+  }
   return fn::Option<Sim<T>>(Sim<T>(T(live.Id()), tok_, FreezeRow(live.Id())));
 }
 

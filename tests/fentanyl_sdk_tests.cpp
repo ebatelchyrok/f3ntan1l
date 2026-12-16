@@ -26125,6 +26125,9 @@ bool RunSuiteSam190(const HostBindings &host,
     tabs.tree_id = 42u;
     tabs.pos = {200.0f, 200.0f, 0.0f};
     tabs.is_alive = true;
+    // Дерево должно жить в сторе мока: Live держит только Handle, а полный
+    // вид (Now/Sim) подтягивается из стора по id (LiveStoreLookup).
+    host.MockAddTree(&tabs);
     const CTree tree{tabs};
     Snap<CTree> tspan = CaptureSnap(tree);
     CHECK(tspan.IsPinned());
