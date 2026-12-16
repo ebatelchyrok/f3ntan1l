@@ -26,9 +26,9 @@ BUCK = os.path.join(ROOT, "tests", "BUCK")
 SDK = os.path.join(ROOT, "sdk", "include")
 
 INC_RE = re.compile(r'#\s*include\s+"([^"]+)"')
-TARGET_RE = re.compile('name\s*=\s*"(gen_self_[^"]+)"')
+TARGET_RE = re.compile(r'name\s*=\s*"(gen_self_[^"]+)"')
 TARGET_SRCS_RE = re.compile(
-    'name\s*=\s*"(gen_self_[^"]+)"\s*,\s*srcs\s*=\s*\[([^\]]*)\]',
+    r'name\s*=\s*"(gen_self_[^"]+)"\s*,\s*srcs\s*=\s*\[([^\]]*)\]',
     re.DOTALL,
 )
 

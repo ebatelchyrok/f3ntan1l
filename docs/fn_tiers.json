@@ -1,7 +1,7 @@
 {
   "t0_lean": 74540,
   "t1": 236466,
-  "all": 878457,
+  "all": 879799,
   "files": {
     "algo": 20150,
     "bits": 5854,
@@ -11,6 +11,7 @@
     "defer": 1043,
     "deque": 20014,
     "enum_flags": 1881,
+    "enum_info": 1342,
     "enum_map": 5266,
     "error_traits": 988,
     "estimate": 13535,
