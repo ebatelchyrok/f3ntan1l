@@ -278,7 +278,17 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # in closure members via vec.hpp / fn option+result) = 11731475 at
 # 82 files, re-measured via this tool's output on the merged tree
 # (omni ratio steady at ~2.20x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11731475
+# SAM-186 CI fix 2: 11731475 -> 11732318 (+843 at 82 files): remainder of
+# the same SAM-186 closure-member growth the +443 pin undercounted. Full
+# SAM-186 delta on the merged tree is +1286 (fault.hpp +67, inplace_vec
+# +742, option_core +69, option_ops +122, result_core +138, result_ops
+# +122, vec.hpp +26; per-file git-blob diff, no member left the closure):
+# the +443 pin covered `using value_type = T` (+53) and the portable
+# noinline guards (+390), the +843 here covers the rest (InplaceVec
+# Data() overloads + comments, FaultFrame::operator==, second
+# Option<T&>::FromCoro guard). No new header enters the lion closure
+# (json/kv/ser/coro stay outside it); re-pinned to this tool's output.
+CLOSURE_BYTES_PIN = 11732318
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

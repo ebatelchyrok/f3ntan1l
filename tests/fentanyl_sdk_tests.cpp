@@ -25934,10 +25934,13 @@ bool RunSuite186Sam186(const HostBindings &host,
       CHECK(r.ok && Sam186SameBits(r.value, 1.7976931348623157e308));
       CHECK(!fn::detail_str::ScanFloat("2e308").ok);
     }
-    // float: 9 цифр round-trip через ParseFloat.
+    // float: 9 цифр round-trip через ParseFloat. FLT_MAX в списке нет:
+    // его правильно округлённые 9 цифр (3.40282347e+38) уже вне диапазона
+    // float, поэтому fail-closed ParseFloat возвращает Overflow, а не
+    // FLT_MAX; граница пинится отдельно ниже.
     {
       const float fcases[] = {0.1f, 1.0f / 3.0f, 123.456f, 1e20f,
-                              3.402823466e38f, 1.175494351e-38f, -0.0f};
+                              3.4028231e38f, 1.175494351e-38f, -0.0f};
       for (float f : fcases) {
         char tmp[40]{};
         const uint32_t n = fn::json::FormatDouble(
@@ -25945,6 +25948,16 @@ bool RunSuite186Sam186(const HostBindings &host,
         CHECK(n > 0u && n < 40u);
         const auto r = fn::ParseFloat(std::string_view(tmp, n));
         CHECK(r.IsOk() && Sam186SameBits32(r.Value(), f));
+      }
+      // Граница: 9-значный текст FLT_MAX не влезает во float — только
+      // ошибка (fail-closed), без clamping до FLT_MAX.
+      {
+        char tmp[40]{};
+        const uint32_t n = fn::json::FormatDouble(
+            static_cast<double>(std::numeric_limits<float>::max()),
+            std::span<char>(tmp, 40), 9);
+        CHECK(n > 0u && n < 40u);
+        CHECK(fn::ParseFloat(std::string_view(tmp, n)).IsErr());
       }
     }
   }
