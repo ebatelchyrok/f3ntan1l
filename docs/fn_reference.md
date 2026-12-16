@@ -55,6 +55,10 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 | `fn/persist.hpp` | KV-ключи и Store (constexpr) | `PersistKey`, `Store<K,V>`, `Put/Get/Remove` |
 | `fn/reflect.hpp` | поля агрегата без макросов (≤64) | `Reflectable`, `FieldCount/FieldName`, `Tie`, `ForEachField` |
 | `fn/temporal.hpp` | состояние-таймеры опросом (untiered) | `Edge`, `Latch`, `Hysteresis`, `StableFor`, `Confirm` |
+| `fn/compat.hpp` | переносимость MSVC/Clang (untiered) | `kHasDeducingThis/kHasAssumeAttr/kHasBitCast`, `ToUnderlying`, `BitCast`, `Unreachable` |
+| `fn/test.hpp` | тесты плагина без макросов (untiered, T2) | `Suite/Case/Ctx`, `Expect/ExpectEq/ExpectNear/ExpectThat`, `InRange`, `Run/Summary` |
+| `fn/bench.hpp` | микробенчи в формат шлюза (untiered, T2) | `Case/Options/Result`, `RunOne`, `WriteGatewayJson`, `IsRegression`, `SetClockForTests` |
+| `fn/log.hpp` | структурные логи без макросов (untiered) | `Info/Warn/Error/Debug`, `Value/Field/Record`, `Site`, `Throttle/Allow`, `SetModuleLevel`, `InstallSink` |
 
 ## T2 exec и математика — асинхронность без блокировок
 

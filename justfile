@@ -1038,13 +1038,16 @@ vscript-coverage-check:
 # fault, +46 result_core, +131 result_ops, -40 algo), T1 247270 -> 247230
 # (-40 algo GroupBy/Filter simplification); closure pin likewise to fact.
 # Re-pinned to fact.
+# SAM-188 (plan v3 F-19/F-20/F-21): all 944006 -> 977195 (+33189: untiered
+# compat 5236 + test 8664 + bench 7960 + log 11329; T0/T1 unchanged, tier/dota
+# edges untouched); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85336
     $t1max = 247230
-    $allmax = 944006
+    $allmax = 977195
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
