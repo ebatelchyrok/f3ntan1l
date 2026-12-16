@@ -177,7 +177,6 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
   // their own locks (EventBus, menu, omni, unsafe, services).
   std::vector<uint64_t> subs, widgets, intercepts, unsafe_hooks;
   std::vector<std::string> leaked_names;
-  bool has_services = false;
   size_t closed = 0;
   {
     std::lock_guard<std::mutex> lock(g_KernelObjectsMtx);
@@ -209,7 +208,6 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
         unsafe_hooks.push_back(e.payload);
         break;
       case KernelObjectType::Service:
-        has_services = true;
         break;
       case KernelObjectType::Timer:
       case KernelObjectType::Task:
@@ -228,8 +226,9 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
     ClearMenuWidgetsForModule(owner_module_id, widgets);
   if (!intercepts.empty())
     UninterceptNetForModule(intercepts);
-  if (has_services)
-    Service_UnregisterByOwner(owner_module_id);
+  // Always revoke: the table entry must die with the owner even when the
+  // bookkeeping already dropped it (no-op when nothing is registered).
+  Service_UnregisterByOwner(owner_module_id);
   // A leftover here is a plugin leak: the plugin never closed the handle
   // itself, so the kernel closed it on unload (K-06). Names go to the debug
   // channel (visible in dev; release keeps the channel too, debugger-only).

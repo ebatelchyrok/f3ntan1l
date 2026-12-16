@@ -3286,7 +3286,6 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
   std::vector<uint64_t> widgets;
   std::vector<uint64_t> intercepts;
   std::vector<uint64_t> unsafe_hooks;
-  bool has_services = false;
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
     CoffModule *found = nullptr;
@@ -3319,8 +3318,6 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
                              intercepts);
     CollectAllKernelPayloads(module_id, KernelObjectType::UnsafeHook,
                              unsafe_hooks);
-    has_services = KernelObjects().LiveCountFor(
-                       module_id, KernelObjectType::Service) != 0;
     KernelObjects().RevokeOwner(module_id);
     CrashReportSnapshot snap{};
     snap.plugin_path = found->env.path;
@@ -3357,8 +3354,9 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
   if (module_id != 0) {
     ClearMenuWidgetsForModule(module_id, widgets);
     UninterceptNetForModule(intercepts);
-    if (has_services)
-      Service_UnregisterByOwner(module_id);
+    // Always revoke: the table entry must die with the module even when the
+    // bookkeeping already dropped it (no-op when nothing is registered).
+    Service_UnregisterByOwner(module_id);
   }
   CancelJobsByOwner(owner_token);
   // Стек и FN_ASSERT забирает HostOnPluginFault (тот же поток) до/после нас.
@@ -3400,28 +3398,43 @@ void ModuleManager::MarkDllFaulted(const void *cb_addr,
                                    uint32_t code) noexcept {
   if (!cb_addr)
     return;
-  std::lock_guard<std::recursive_mutex> lock(mtx_);
-  for (auto &d : dll_modules_) {
-    if (d.faulted)
-      continue;
-    // HMODULE — база образа; точный размер без psapi неизвестен, поэтому
-    // сверяем окрестность: адрес в пределах первых 64 МБ от базы (модули в
-    // памяти далеко друг от друга), а точное равенство — ниже.
-    const uintptr_t base = reinterpret_cast<uintptr_t>(d.hmod);
-    const uintptr_t addr = reinterpret_cast<uintptr_t>(cb_addr);
-    const bool near_image = addr >= base && addr < base + 0x4000000ULL;
-    const bool known_cb =
-        cb_addr == reinterpret_cast<const void *>(d.callbacks.OnLoad) ||
-        cb_addr == reinterpret_cast<const void *>(d.callbacks.OnUnload);
-    if (near_image || known_cb) {
-      d.faulted = true;
-      d.fault_code = code;
-      // SAM-178 (plan_v3 K-16): DLL containment has no module_id (host-wide).
-      const uint32_t tick = CurrentTickCount();
-      HostJournal().Record(tick, CoreEvent::Fault, 0, code);
-      HostJournal().Record(tick, CoreEvent::StateChange, 0,
-                           static_cast<uint32_t>(PluginState::Faulted));
-      return;
+  uint64_t fault_owner = 0;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    for (auto &d : dll_modules_) {
+      if (d.faulted)
+        continue;
+      // HMODULE — база образа; точный размер без psapi неизвестен, поэтому
+      // сверяем окрестность: адрес в пределах первых 64 МБ от базы (модули в
+      // памяти далеко друг от друга), а точное равенство — ниже.
+      const uintptr_t base = reinterpret_cast<uintptr_t>(d.hmod);
+      const uintptr_t addr = reinterpret_cast<uintptr_t>(cb_addr);
+      const bool near_image = addr >= base && addr < base + 0x4000000ULL;
+      const bool known_cb =
+          cb_addr == reinterpret_cast<const void *>(d.callbacks.OnLoad) ||
+          cb_addr == reinterpret_cast<const void *>(d.callbacks.OnUnload);
+      if (near_image || known_cb) {
+        d.faulted = true;
+        d.fault_code = code;
+        // SAM-178 (plan_v3 K-16): DLL containment has no module_id
+        // (host-wide).
+        const uint32_t tick = CurrentTickCount();
+        HostJournal().Record(tick, CoreEvent::Fault, 0, code);
+        HostJournal().Record(tick, CoreEvent::StateChange, 0,
+                             static_cast<uint32_t>(PluginState::Faulted));
+        fault_owner = d.service_owner;
+        break;
+      }
+    }
+  }
+  // Like the COFF fault path (manager lock already released): the service
+  // entry must not outlive the faulted image (same UAF), even though the
+  // image stays mapped. Best-effort: containment must stay noexcept.
+  if (fault_owner != 0) {
+    KernelObjects().RevokeOwner(fault_owner);
+    try {
+      Service_UnregisterByOwner(fault_owner);
+    } catch (...) {
     }
   }
 }

@@ -1583,10 +1583,18 @@ bool Service_Register(dota::Hash64 service_id, const void *api_table) {
     std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
     auto it = host::g_Services.find(service_id);
     if (it != host::g_Services.end() && it->second.owner_module_id != owner) {
-      OutputDebugStringA(
-          "[Fentanyl] Service_Register: id owned by another module, "
-          "refused.\n");
-      return false;
+      // A dead owner's entry is stale (unload/fault already dropped its
+      // bookkeeping): evict it so the live module can expose the id.
+      // Owner 0 (host) is never dead: hijack of a live provider stays
+      // refused.
+      const uint64_t prev = it->second.owner_module_id;
+      if (prev == 0 || host::KernelObjects().LiveCount(prev) != 0) {
+        OutputDebugStringA(
+            "[Fentanyl] Service_Register: id owned by another module, "
+            "refused.\n");
+        return false;
+      }
+      host::g_Services.erase(it);
     }
     host::g_Services[service_id] = {api_table, owner};
   }

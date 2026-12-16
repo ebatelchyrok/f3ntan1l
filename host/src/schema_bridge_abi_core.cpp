@@ -546,10 +546,15 @@ bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
     auto it = host::g_Ind.versioned_services.find(service_id);
     if (it != host::g_Ind.versioned_services.end() &&
         it->second.owner_module_id != owner) {
-      OutputDebugStringA(
-          "[Fentanyl] Service_RegisterVersioned: id owned by another module, "
-          "refused.\n");
-      return false;
+      // Same dead-owner eviction as Service_Register: a dead owner's entry
+      // is stale, the live module may expose the id. Owner 0 stays refused.
+      const uint64_t prev = it->second.owner_module_id;
+      if (prev == 0 || host::KernelObjects().LiveCount(prev) != 0) {
+        OutputDebugStringA(
+            "[Fentanyl] Service_RegisterVersioned: id owned by another "
+            "module, refused.\n");
+        return false;
+      }
     }
   }
   if (!Service_Register(service_id, api_table))
