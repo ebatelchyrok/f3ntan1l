@@ -23,6 +23,18 @@ dota_plugin(
     src = "test_omni_plugin.cpp",
 )
 
+# SAM-178 (plan_v3 K-11/K-01): ordered-load fixtures - the consumer declares
+# DotaPluginDeps on the provider and opens its versioned service in OnLoad.
+dota_plugin(
+    name = "sam178_provider",
+    src = "sam178_provider.cpp",
+)
+
+dota_plugin(
+    name = "sam178_consumer",
+    src = "sam178_consumer.cpp",
+)
+
 cxx_binary(
     name = "fentanyl_sdk_tests",
     srcs = ["fentanyl_sdk_tests.cpp"],

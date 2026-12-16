@@ -75,6 +75,21 @@ struct ProbeService {
     uint64_t lifecycle_sub = 0;   // плагин → тест: id подписки OnUpdate
     uint64_t middleware_sub = 0;  // плагин → тест: id подписки OnEntityCreate
     uint32_t consume_flag = 0;    // тест → плагин: lifecycle-колбэк вернёт Consume
+    // SAM-178 (K-11, порядок загрузки): 1 — OnLoad увидел чужой versioned
+    // сервис (тест регистрирует Sam178Peer до загрузки). В конце, чтобы не
+    // сдвинуть смещения старых полей (зеркало — ProbeServiceMirror).
+    uint32_t peer_seen_in_onload = 0; // плагин → тест: сервис был виден в OnLoad
+};
+
+// SAM-178 (K-11): versioned-сервис «другого плагина» для end-to-end теста
+// порядка: потребитель открывает его в OnLoad через Need. В проде
+// регистрирует соседний плагин; в сьюте — сам тест (owner 0) уникальным id.
+struct Sam178PeerService {
+    static constexpr dota::Hash64 kServiceId =
+        dota::Hash64Str("Sam178/PeerProbe");
+    static constexpr dota::SemVer kMinVersion{1, 0, 0};
+    static constexpr dota::SemVer kVersion{1, 0, 0};
+    uint32_t magic = 0x1780;
 };
 
 // SAM-175: тривиальные колбэки зонда (возвращают Continue, видимого эффекта
@@ -225,6 +240,19 @@ public:
         // attributes the Register to our env); Suite 159f asserts it dies
         // with the module. Best-effort: load must not depend on it.
         (void)dota::SDK::Expose<ProbeService>(&probe_service_);
+        // SAM-178 (K-11/K-01, порядок загрузки): открыть чужой versioned
+        // сервис в OnLoad — через общий detail-хелпер без template-id
+        // (MSVC C3878). Флаг читает сьют через ProbeService; порядок файлов
+        // на результат не влияет, это и проверяет end-to-end тест.
+        {
+            dota::SemVer actual{};
+            probe_service_.peer_seen_in_onload =
+                dota::detail::ServiceQueryVersionedRaw(
+                    Sam178PeerService::kServiceId,
+                    Sam178PeerService::kMinVersion, &actual) != nullptr
+                    ? 1u
+                    : 0u;
+        }
         // SAM-175: K-08 contract probes (Suite SAM-175 reads them back
         // through the service): the lifecycle sub must succeed without
         // kCapIntercept, the middleware sub only with it. The lifecycle
@@ -625,5 +653,10 @@ DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps =
 // через FentanylCoffReducedCapsForTest.
 DOTA_EXPORT_ATTR const uint64_t DotaPluginCapsOptional =
     dota::coff::kCapServices;
+
+// SAM-178 (K-15, режимы): плагин матча — в Lobby он Suspended, в Match
+// снова Running (см. end-to-end тест в Suite SAM-178). Остальные сьюты
+// режим не меняют (дефолт хоста — Match), поэтому их поведение прежнее.
+DOTA_EXPORT_ATTR const uint32_t DotaPluginModes = ::fn::kModeMatch;
 
 DOTA_SCRIPT(TestOmniPlugin)

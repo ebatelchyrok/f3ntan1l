@@ -80,6 +80,54 @@ namespace fn {
 // Режимы игры, в которых работает плагин; kModeAny — в любых.
 inline constexpr uint32_t kModeAny = 0xFFFFFFFFu;
 
+// plan_v3 K-15: режимы хоста. Lobby покрывает драфт (в клиенте драфт — часть
+// лобби). Хост объявляет режим; плагин вне своих режимов — Suspended
+// (см. dota::Topic::OnModeChanged). Отсутствие экспорта DotaPluginModes в
+// образе = kModeAny (legacy-плагины работают везде, как раньше).
+inline constexpr uint32_t kModeMenu = 1u << 0;     // меню, настройки, статистика
+inline constexpr uint32_t kModeLobby = 1u << 1;    // лобби и драфт, мира ещё нет
+inline constexpr uint32_t kModeMatch = 1u << 2;    // обычный матч
+inline constexpr uint32_t kModeDemo = 1u << 3;     // реплей: мир есть, ордеров нет
+inline constexpr uint32_t kModeSpectate = 1u << 4; // наблюдатель: мир есть, ордеров нет
+inline constexpr uint32_t kModeTest = 1u << 5;      // записанный/синтетический мир
+
+// Все известные биты режимов: чужой бит в DotaPluginModes — ошибка загрузки.
+inline constexpr uint32_t kModeKnownMask = kModeMenu | kModeLobby | kModeMatch |
+                                           kModeDemo | kModeSpectate |
+                                           kModeTest;
+
+// What: работает ли плагин с маской `modes` в режиме хоста `mode`.
+// Low-level: чистая битовая проверка, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
+  return (modes & mode) != 0;
+}
+
+// What: короткое имя одного бита режима для ошибок и журнала.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view ModeName(uint32_t mode) noexcept {
+  switch (mode) {
+  case kModeMenu:
+    return "Menu";
+  case kModeLobby:
+    return "Lobby";
+  case kModeMatch:
+    return "Match";
+  case kModeDemo:
+    return "Demo";
+  case kModeSpectate:
+    return "Spectate";
+  case kModeTest:
+    return "Test";
+  default:
+    break;
+  }
+  return "unknown-mode";
+}
+
 // What: версия манифеста плагина (major.minor.patch, сравнение покомпонентно).
 // Low-level: чистый value-тип, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
@@ -97,8 +145,9 @@ struct ManifestVersion {
 struct Manifest {
   std::string_view name{};
   ManifestVersion version{};
-  // SAM-175: v1 deferred — заявлено автором, хостом пока не фильтруется
-  // (все загрузки ведут себя как kModeAny); вступает в силу волной f3n.
+  // Режимы из DotaPluginModes (план v3 K-15): хост держит плагин вне своих
+  // режимов Suspended (без тиков/событий, кроме OnModeChanged) и показывает
+  // состояние в `f3n ps`; отсутствие экспорта = kModeAny (legacy везде).
   uint32_t modes = kModeAny;
   // Группы вербов в грамматике DotaPluginAbiRequires ("Net>=29.1,...");
   // пусто — любой хост того же мажора (legacy).
@@ -111,8 +160,10 @@ struct Manifest {
   uint64_t caps_required = 0;
   uint64_t caps_optional = 0;
   // Зависимости: "имя[>=major.minor],..." (пусто — нет зависимостей).
-  // SAM-175: v1 deferred — проверяется только грамматика (CheckManifest),
-  // хост зависимости не разрешает; разрешение — волной f3n.
+  // Хост сортирует загрузку топологически (Kahn) по именам известных
+  // модулей; неизвестные имена — внешние сервисы и на порядок не влияют;
+  // цикл среди известных отказывает весь батч (E1019). Версии в записях
+  // на порядок не влияют (только грамматика).
   std::string_view deps{};
 };
 
@@ -127,6 +178,7 @@ enum class ManifestError : uint8_t {
   UnknownCaps,      // бит вне fn::caps::kKnownMask
   OptionalNotSubset, // optional вне required
   BadDeps,          // deps не в грамматике "имя[>=версия],..."
+  BadModes,         // modes 0 (вечный Suspended) или чужой бит
 };
 
 // What: текст кода проверки манифеста для ошибок и журнала.
@@ -147,6 +199,8 @@ constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
     return "caps_optional is not a subset of caps_required";
   case ManifestError::BadDeps:
     return "malformed deps entry (want name[>=major.minor[.patch]],...)";
+  case ManifestError::BadModes:
+    return "bad modes mask (0 suspends forever, unknown bits rejected)";
   }
   return "unknown manifest error";
 }
@@ -195,6 +249,16 @@ constexpr std::string_view Trim(std::string_view s) noexcept {
   return s;
 }
 
+// What: имя цели одной зависимости ("evade" из "evade[>=2.1]" или "evade").
+// Low-level: чистый constexpr поверх Trim, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view DepEntryTarget(std::string_view s) noexcept {
+  s = Trim(s);
+  const size_t ge = s.find(">=");
+  return Trim(ge == std::string_view::npos ? s : s.substr(0, ge));
+}
+
 // Одна зависимость: имя[>=версия].
 constexpr bool IsDepEntry(std::string_view s) noexcept {
   s = Trim(s);
@@ -223,6 +287,11 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
     return ManifestError::EmptyName;
   if (m.version.major == 0 && m.version.minor == 0 && m.version.patch == 0)
     return ManifestError::BadVersion;
+  // modes 0 = ни один режим не разрешён (вечный Suspended без диагностики),
+  // чужой бит = отказ загрузки; kModeAny — валидный wildcard по построению.
+  if (m.modes != kModeAny &&
+      (m.modes == 0 || (m.modes & ~kModeKnownMask) != 0))
+    return ManifestError::BadModes;
   if (((m.caps_required | m.caps_optional) & ~caps::kKnownMask) != 0)
     return ManifestError::UnknownCaps;
   if ((m.caps_optional & ~m.caps_required) != 0)
@@ -243,6 +312,20 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
     }
   }
   return ManifestError::Ok;
+}
+
+// What: tie the raw pre-load exports (DotaPluginName/DotaPluginDeps, read by
+// the host without executing code) to the single-source fn::Manifest: both
+// strings must equal kManifest.name/deps, else the dep graph and the
+// declared manifest silently diverge. Enforce with static_assert at the
+// export site (see dota/coff_caps.hpp).
+// Low-level: чистое constexpr-сравнение строк, без вербов хоста.
+// Cost: compile time only.
+// Thread: compile time.
+constexpr bool ManifestExportsMatch(std::string_view name_export,
+                                    std::string_view deps_export,
+                                    const Manifest &m) noexcept {
+  return name_export == m.name && deps_export == m.deps;
 }
 
 } // namespace fn
