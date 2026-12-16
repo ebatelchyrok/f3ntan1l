@@ -933,6 +933,21 @@ template <class T, class C>
 struct StripSetting<::fn::Setting<T, C>> {
     using Type = typename StripSetting<T>::Type;
 };
+// value_type контейнеров может быть const-квалифицированным
+// (Option<const Setting<...>> / Vec<const Setting<...>>): без этих веток
+// Type оставался Setting-обёрткой и запреты E01/E02 её не видели.
+template <class T, class C>
+struct StripSetting<const ::fn::Setting<T, C>> {
+    using Type = typename StripSetting<T>::Type;
+};
+template <class T, class C>
+struct StripSetting<volatile ::fn::Setting<T, C>> {
+    using Type = typename StripSetting<T>::Type;
+};
+template <class T, class C>
+struct StripSetting<const volatile ::fn::Setting<T, C>> {
+    using Type = typename StripSetting<T>::Type;
+};
 template <class T>
 using StripSettingT = typename StripSetting<T>::Type;
 template <class T>

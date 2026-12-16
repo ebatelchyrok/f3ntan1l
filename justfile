@@ -1111,12 +1111,18 @@ vscript-coverage-check:
 # (FaultFrame operator==), option_ops.hpp +61 (portable noinline for
 # MSVC/clang), json.hpp +6 (Slot -> Data, same logic). T0 lean 85541
 # unchanged (exactly at max); tier/dota edges unchanged.
+# SAM-186 review fix 3 (round 3): re-pin T1 290176 -> 294314 (+4138)
+# and all 1205312 -> 1220264 (+14952) to fact. The delta is the
+# review-fix-2 drift (+3453/+14267: coro +2329, json +4719, reflect
+# +521, ser +3766, str +2932) plus the StripSetting const/volatile
+# specializations (reflect.hpp +685, T1). T0 lean 85541 unchanged
+# (exactly at max); tier/dota edges unchanged.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85541
-    $t1max = 290176
-    $allmax = 1205312
+    $t1max = 294314
+    $allmax = 1220264
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
