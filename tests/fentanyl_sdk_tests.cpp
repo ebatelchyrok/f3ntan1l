@@ -25777,6 +25777,20 @@ dota::Task<int> Sam186Consume(fn::Stream<int> &s) {
   co_return sum;
 }
 
+// Round-5 regression: a pre-stepped Middle parked by the legacy Step poll on
+// its own in-flight leaf. The leaf waits two ticks, then completes with 7;
+// each wrapper adds 1 past its co_await.
+dota::Task<int> Sam186LeafTicks() {
+  auto r = co_await dota::WaitTicks{2};
+  (void)r;
+  co_return 7;
+}
+
+dota::Task<int> Sam186AddOne(dota::Task<int> inner) {
+  const int v = co_await std::move(inner);
+  co_return v + 1;
+}
+
 bool RunSuite186Sam186(const HostBindings &host,
                       const dota::detail::CoreApiTable * /*api*/) {
   std::printf("[Suite 186] fn coroutines, reflect codecs (json/kv/ser)...\n");
@@ -26207,6 +26221,57 @@ bool RunSuite186Sam186(const HostBindings &host,
     s.Close();
     CHECK(c.IsDone());
     CHECK(c.Result().HasValue() && *c.Result() == 30);
+  }
+
+  // 10. Пред-шагнутый Middle (legacy-полл на in-flight Leaf): прямой случай
+  // доводится опросом владельца, вложенный — только прямой связью
+  // завершения parent/final_suspend. Без линка вложенная цепочка висит:
+  // Scheduler Step-ит только Grandparent, а тот паркуется в awaiting_child.
+  {
+    host.MockReset();
+    host.MockSetTime(500.0f, 470.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    // Прямой случай: Outer опрашивает пред-шагнутый Middle.
+    auto leaf = Sam186LeafTicks();
+    leaf.Step();
+    CHECK(leaf.IsRunning());
+    auto middle = Sam186AddOne(std::move(leaf));
+    middle.Step();
+    CHECK(middle.IsRunning());
+    auto outer = Sam186AddOne(std::move(middle));
+    uint32_t tick_no = 0;
+    int guard = 0;
+    while (!outer.IsDone() && guard < 10) {
+      outer.Step();
+      host.Tick(++tick_no, 0.033f);
+      ++guard;
+    }
+    CHECK(outer.IsDone());
+    CHECK(outer.Result().HasValue() && *outer.Result() == 9);
+    // Вложенный случай: Grandparent симметрично ждёт Outer, Outer и Middle
+    // висят на legacy-полле. Двигает только Step Grandparent + тики.
+    host.MockReset();
+    host.MockSetTime(500.0f, 470.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    auto leaf2 = Sam186LeafTicks();
+    leaf2.Step();
+    CHECK(leaf2.IsRunning());
+    auto middle2 = Sam186AddOne(std::move(leaf2));
+    middle2.Step();
+    CHECK(middle2.IsRunning());
+    auto outer2 = Sam186AddOne(std::move(middle2));
+    auto grand = Sam186AddOne(std::move(outer2));
+    uint32_t tick_no2 = 0;
+    int guard2 = 0;
+    while (!grand.IsDone() && guard2 < 10) {
+      grand.Step();
+      host.Tick(++tick_no2, 0.033f);
+      ++guard2;
+    }
+    CHECK(grand.IsDone());
+    CHECK(grand.Result().HasValue() && *grand.Result() == 10);
   }
 
   std::printf("[Suite 186] PASSED\n");

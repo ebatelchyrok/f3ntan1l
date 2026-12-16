@@ -591,8 +591,20 @@ inline bool StepChildHandle(void* p) noexcept {
         pr.child_step = nullptr;
         pr.child_ctx = nullptr;
     }
+    // The child may carry a completion link to its parent (legacy in-flight
+    // branch sets parent for dispatch-driven completion). A poll-driven
+    // resume must not take that link: the transfer would resume the parent
+    // inline while the owner's Step() resumes it explicitly below (double
+    // resume plus use-after-free of the destroyed child). Park the link
+    // across the poll; the dispatch path (no poll active) keeps it.
+    auto saved_parent = pr.parent;
+    pr.parent = {};
     h.resume();
-    return !h.done();
+    if (!h.done()) {
+        pr.parent = saved_parent;
+        return true;
+    }
+    return false;
 }
 
 } // namespace detail_async
@@ -1237,13 +1249,18 @@ public:
                     // keep the legacy Step poll instead of resuming a frame
                     // parked in co_await (its dispatch will resume it). The
                     // frame still records the call site (R-16), like the
-                    // symmetric path below.
+                    // symmetric path below. Completion is linked to this
+                    // frame as well: when the owner never polls us (we are
+                    // a symmetric child parked in awaiting_child), the child
+                    // dispatch resumes us directly via final_suspend.
+                    child_pr.parent = h;
                     child_pr.frame.parent = &parent_pr.frame;
                     child_pr.frame.file = site_file_;
                     child_pr.frame.line = site_line_;
                     parent_pr.SetChild(
                         &detail_async::StepChildHandle<HandleType>,
                         &child_coro);
+                    linked_parent_ = &parent_pr;
                     return std::noop_coroutine();
                 }
                 child_pr.parent = h;
@@ -1296,6 +1313,14 @@ public:
                 child_coro = {};
             }
             if (linked_parent_) {
+                // Dispatch-driven completion (no Step poll ran): the legacy
+                // poll link still points at this awaiter — drop it so a
+                // later Step() never polls a destroyed frame.
+                if (linked_parent_->child_ctx ==
+                    static_cast<void*>(&child_coro)) {
+                    linked_parent_->child_step = nullptr;
+                    linked_parent_->child_ctx = nullptr;
+                }
                 linked_parent_->active_child = {};
                 linked_parent_->awaiting_child = false;
                 linked_parent_ = nullptr;
@@ -1476,13 +1501,18 @@ public:
                     // keep the legacy Step poll instead of resuming a frame
                     // parked in co_await (its dispatch will resume it). The
                     // frame still records the call site (R-16), like the
-                    // symmetric path below.
+                    // symmetric path below. Completion is linked to this
+                    // frame as well: when the owner never polls us (we are
+                    // a symmetric child parked in awaiting_child), the child
+                    // dispatch resumes us directly via final_suspend.
+                    child_pr.parent = h;
                     child_pr.frame.parent = &parent_pr.frame;
                     child_pr.frame.file = site_file_;
                     child_pr.frame.line = site_line_;
                     parent_pr.SetChild(
                         &detail_async::StepChildHandle<HandleType>,
                         &child_coro);
+                    linked_parent_ = &parent_pr;
                     return std::noop_coroutine();
                 }
                 child_pr.parent = h;
@@ -1524,6 +1554,14 @@ public:
                 child_coro = {};
             }
             if (linked_parent_) {
+                // Dispatch-driven completion (no Step poll ran): the legacy
+                // poll link still points at this awaiter — drop it so a
+                // later Step() never polls a destroyed frame.
+                if (linked_parent_->child_ctx ==
+                    static_cast<void*>(&child_coro)) {
+                    linked_parent_->child_step = nullptr;
+                    linked_parent_->child_ctx = nullptr;
+                }
                 linked_parent_->active_child = {};
                 linked_parent_->awaiting_child = false;
                 linked_parent_ = nullptr;
