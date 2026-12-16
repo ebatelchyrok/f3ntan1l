@@ -79,7 +79,7 @@ InplaceMerge(std::span<T> s, size_t lo, size_t mid, size_t hi,
 template <typename T, typename Proj>
 constexpr decltype(auto) ProjVal(const T &v, Proj &&p) noexcept(
     std::is_member_object_pointer_v<std::remove_cvref_t<Proj>> ||
-    noexcept(std::declval<Proj>()(std::declval<const T &>()))) {
+    std::is_nothrow_invocable_v<Proj, const T &>) {
   if constexpr (std::is_member_object_pointer_v<std::remove_cvref_t<Proj>>) {
     return v.*p;
   } else {
@@ -299,16 +299,6 @@ constexpr size_t Filter(std::span<const T> in, std::span<T> out,
   return w;
 }
 
-// What: eager transform into out (F-08 Map over spans, no lazy views).
-// Low-level: none (plain loop, same engine as Transform).
-// Cost: one fn call per written element.
-// Thread: any.
-template <typename T, typename U, typename F>
-constexpr size_t Map(std::span<const T> src, std::span<U> dst,
-                     F &&f) noexcept(std::is_nothrow_invocable_v<F, const T &>) {
-  return Transform(src, dst, std::forward<F>(f));
-}
-
 // What: first n elements as a span (eager O(1) slice, no allocation).
 // Low-level: none (pointer arithmetic).
 // Cost: zero.
@@ -342,6 +332,16 @@ constexpr void Transform(std::span<T> s,
                          F &&f) noexcept(std::is_nothrow_invocable_v<F, T &>) {
   for (auto &e : s)
     e = f(e);
+}
+
+// What: eager transform into out (F-08 Map over spans, no lazy views).
+// Low-level: none (plain loop, same engine as Transform).
+// Cost: one fn call per written element.
+// Thread: any.
+template <typename T, typename U, typename F>
+constexpr size_t Map(std::span<const T> src, std::span<U> dst,
+                     F &&f) noexcept(std::is_nothrow_invocable_v<F, const T &>) {
+  return Transform(src, dst, std::forward<F>(f));
 }
 
 template <typename T, typename Pred>

@@ -1,9 +1,9 @@
 {
   "t0_lean": 84404,
-  "t1": 247283,
-  "all": 928162,
+  "t1": 247270,
+  "all": 928307,
   "files": {
-    "algo": 30967,
+    "algo": 30954,
     "bits": 5854,
     "bitset": 5268,
     "clock": 13429,
@@ -50,7 +50,7 @@
     "reflect": 39049,
     "result": 260,
     "result_core": 24388,
-    "result_ops": 36114,
+    "result_ops": 36272,
     "ring_buffer": 8570,
     "scratch": 6490,
     "scratch_kv": 4453,

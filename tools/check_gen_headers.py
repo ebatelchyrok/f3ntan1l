@@ -143,7 +143,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # InplaceVec ExtendFrom empty Bump guard (`if (size_ != start) Bump()`)
 # in inplace_vec.hpp, in the lion closure via vec.hpp; deque.hpp
 # GrowBack/GrowFront deltas stay outside this closure. Re-pinned to fact.
-CLOSURE_BYTES_PIN = 10615162
+# SAM-184 (B3-19 Option/Result/Fault, pipelines, par CI fix 1):
+# 10615162 -> 10655262 (+40100 at 80 files): new fn/fault.hpp (Fault
+# carrier, in the closure via fn.hpp) + task growth in option_ops.hpp /
+# result_ops.hpp / result_core.hpp / option_core.hpp / crt.hpp. Verified
+# the only closure-member delta vs origin/dev (algo.hpp/par headers stay
+# outside the lion closure). Re-pinned to fact.
+CLOSURE_BYTES_PIN = 10655262
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
