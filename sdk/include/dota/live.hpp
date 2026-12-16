@@ -4,10 +4,11 @@
 // ручки сущностей. Live хранится где угодно (поле, воркер через Snap — позже),
 // Now живёт только в пределах тика на игровом потоке и не хранится в полях:
 // у Now нет конструктора по умолчанию и копирования, а RequireTickLocal и
-// RegisterPlugin ловят его и внутри вложенных агрегатов (свои зонды поверх
-// fn::reflect-идеи, без structured bindings: только валидность
-// brace-инициализации в requires, поэтому работает и для агрегатов без
-// конструктора по умолчанию).
+// RegisterPlugin ловят его и внутри вложенных агрегатов (свои brace-зонды
+// в requires без structured bindings, поэтому работает и для агрегатов без
+// конструктора по умолчанию: AnyProbe затыкает остальные позиции, а
+// NowOnly-зонд принимает только Now-содержащие типы и рекурсирует вглубь
+// с лимитом глубины).
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только Handle,
 // типизированные enum-ID, fn::Option; без исключений/RTTI/STL-аллокаторов,
@@ -50,57 +51,62 @@ template <typename T> struct IsNowTick<Now<T>> : std::true_type {};
 namespace detail_live {
 
 inline constexpr std::size_t kMaxFields = 64;
-inline constexpr std::size_t kGenericPos = 65;
+inline constexpr std::size_t kMaxDepth = 8;
 
-// Зонд для поиска Now в полях. Позиция Pos — единственное место, куда можно
-// отдать Now; остальные позиции принимают что угодно КРОМЕ Now (исключение
-// Now из generic-ветки убирает неоднозначность перегрузки и проверки
-// доступа к приватному конструктору Now из SFINAE-контекста).
-template <std::size_t I, std::size_t Pos> struct ProbeAt {
-  template <class U>
-    requires (I != Pos &&
-              !::dota::IsNowTick<std::remove_cvref_t<U>>::value)
-  operator U &&() const noexcept;
-  template <class T>
-    requires (I == Pos)
-  operator ::dota::Now<T> &&() const noexcept;
+template <class R, std::size_t D = 0> constexpr bool ContainsNowTick();
+
+// Зонд, принимающий что угодно (rvalue: дружит с move-only Now и его
+// агрегатами-носителями). Нужен для остальных позиций перебора.
+struct AnyProbe {
+  template <class U> operator U &&() const noexcept;
 };
 
-template <class R, std::size_t Pos, std::size_t... I>
-constexpr bool ProbeInit(std::index_sequence<I...>) {
-  return requires { R{ProbeAt<I, Pos>{}...}; };
+// Зонд, принимающий ТОЛЬКО Now-содержащие типы. Позиционный перебор
+// R{..., NowOnly, ...} успешен ровно тогда, когда поле/элемент в этой
+// позиции сам содержит Now (прямо, в массиве или во вложенном агрегате):
+// остальные поля честно затыкаются AnyProbe, а подмена целого вложенного
+// агрегата через AnyProbe здесь невозможна — на проверяемой позиции стоит
+// только NowOnly. Рекурсия идёт через constraint с наращиванием глубины.
+template <std::size_t D> struct NowOnlyProbe {
+  template <class U>
+    requires (::dota::detail_live::ContainsNowTick<std::remove_cvref_t<U>,
+                                                   D + 1>())
+  operator U &&() const noexcept;
+};
+
+template <std::size_t I, std::size_t Pos, std::size_t D>
+using ProbeFor = std::conditional_t<I == Pos, NowOnlyProbe<D>, AnyProbe>;
+
+template <class R, std::size_t D, std::size_t Pos, std::size_t... I>
+constexpr bool ProbeWithNowAt(std::index_sequence<I...>) {
+  return requires { R{ProbeFor<I, Pos, D>{}...}; };
 }
 
-template <class R, std::size_t N> constexpr bool CountValid() {
-  return ProbeInit<R, kGenericPos>(std::make_index_sequence<N>{});
+template <class R, std::size_t D, std::size_t Pos, std::size_t N>
+constexpr bool ProbeWithNowN() {
+  return ProbeWithNowAt<R, D, Pos>(std::make_index_sequence<N>{});
 }
 
-template <class R, std::size_t N, std::size_t... Is>
-constexpr bool SweepPositions(std::index_sequence<Is...>) {
-  return (... || ProbeInit<R, Is>(std::make_index_sequence<N>{}));
+template <class R, std::size_t D, std::size_t N, std::size_t... Ps>
+constexpr bool SweepPosForN(std::index_sequence<Ps...>) {
+  return (... || ProbeWithNowN<R, D, Ps, N>());
 }
 
-template <class R, std::size_t... Ns>
-constexpr bool SweepAllCounts(std::index_sequence<Ns...>) {
-  return (... || SweepPositions<R, Ns>(std::make_index_sequence<Ns>{}));
-}
-
-template <class R> constexpr bool SweepAll() {
-  return SweepAllCounts<R>(std::make_index_sequence<kMaxFields + 1>{});
-}
-
-// Первый подходящий N: успех подсчёта одними не-Now зондами доказывает
-// отсутствие Now (Now-лист таким зондом не построить: конструктор приватный,
-// generic-ветка для Now выключена). Иначе — полный перебор: Now найдётся
-// позиционным зондом, остальное даст false.
-template <class R, std::size_t N> constexpr bool FindCount() {
-  if constexpr (N > kMaxFields) {
-    return SweepAll<R>();
-  } else if constexpr (CountValid<R, N>()) {
+template <class R, std::size_t D, std::size_t N> constexpr bool SweepForN() {
+  if constexpr (N == 0) {
     return false;
   } else {
-    return FindCount<R, N + 1>();
+    return SweepPosForN<R, D, N>(std::make_index_sequence<N>{});
   }
+}
+
+template <class R, std::size_t D, std::size_t... Ns>
+constexpr bool SweepAllN(std::index_sequence<Ns...>) {
+  return (... || SweepForN<R, D, Ns>());
+}
+
+template <class R, std::size_t D> constexpr bool SweepAll() {
+  return SweepAllN<R, D>(std::make_index_sequence<kMaxFields + 1>{});
 }
 
 // Живость без знания конкретного типа: сначала собственный IsLive, иначе
@@ -124,12 +130,14 @@ template <typename T> constexpr bool ProbeAlive(const T &probe) noexcept {
   }
 }
 
-template <class R> constexpr bool ContainsNowTick() {
+template <class R, std::size_t D> constexpr bool ContainsNowTick() {
   using Raw = std::remove_cvref_t<R>;
   if constexpr (IsNowTick<Raw>::value) {
     return true;
+  } else if constexpr (D > kMaxDepth) {
+    return false;
   } else if constexpr (std::is_array_v<Raw>) {
-    return ContainsNowTick<std::remove_extent_t<Raw>>();
+    return ContainsNowTick<std::remove_extent_t<Raw>, D + 1>();
   } else if constexpr (!std::is_class_v<Raw> || std::is_union_v<Raw> ||
                        !std::is_aggregate_v<Raw>) {
     // Не агрегат (приватные поля, пользовательские конструкторы), union
@@ -138,7 +146,7 @@ template <class R> constexpr bool ContainsNowTick() {
     // что у E17 для указателей).
     return false;
   } else {
-    return FindCount<Raw, 0>();
+    return SweepAll<Raw, D>();
   }
 }
 
