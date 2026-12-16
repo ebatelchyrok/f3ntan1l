@@ -3,6 +3,7 @@
 
 #include "fn/bits.hpp"
 #include "fn/crt.hpp"
+#include "fn/option.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -46,6 +47,21 @@ public:
   constexpr bool Test(size_t i) const noexcept {
     return i < N && (words_[WordOf(i)] & BitOf(i)) != 0;
   }
+
+  // What: checked bit test, empty Option when out of range.
+  // Low-level: bounds compare plus one word test, no host verbs.
+  // Cost: O(1), no locks.
+  // Thread: any thread.
+  Option<bool> At(size_t i) const noexcept {
+    if (i >= N) return {};
+    return Option<bool>{Test(i)};
+  }
+
+  // What: bit count, fn spelling of Size().
+  // Low-level: constant, no host verbs.
+  // Cost: free.
+  // Thread: any thread.
+  static constexpr size_t Len() noexcept { return N; }
 
   constexpr void Reset() noexcept {
     for (size_t w = 0; w < kWords; ++w)

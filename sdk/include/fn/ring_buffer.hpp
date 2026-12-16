@@ -25,6 +25,13 @@ class RingBuffer {
     Slot   slots_[Capacity]{};
     size_t head_  = 0;
     size_t count_ = 0;
+    uint32_t mut_ = 0;
+
+    // What: bump the mutation generation after a mutating op.
+    // Low-level: counter increment, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    void Bump() noexcept { ++mut_; }
 
     T* SlotAt(size_t phys) noexcept {
         return reinterpret_cast<T*>(slots_[phys].mem);
@@ -58,6 +65,16 @@ public:
         using RbPtr = std::conditional_t<IsConst, const RingBuffer*, RingBuffer*>;
         RbPtr  rb_  = nullptr;
         size_t idx_ = 0;
+        uint32_t gen_ = 0;
+
+        // What: trap on use after the buffer was mutated.
+        // Low-level: generation compare, no host verbs.
+        // Cost: one branch, no locks.
+        // Thread: owning thread only.
+        void Check() const noexcept {
+            FN_ASSERT(rb_ != nullptr, "RingBuffer iterator is null");
+            FN_ASSERT(gen_ == rb_->mut_, "RingBuffer iterator invalidated by mutation");
+        }
 
         friend class RingBuffer;
         friend class BasicIterator<true>;
@@ -71,18 +88,25 @@ public:
         using pointer           = std::conditional_t<IsConst, const T*, T*>;
 
         constexpr BasicIterator() noexcept = default;
-        constexpr BasicIterator(RbPtr rb, size_t idx) noexcept : rb_(rb), idx_(idx) {}
+        constexpr BasicIterator(RbPtr rb, size_t idx) noexcept
+            : rb_(rb), idx_(idx), gen_(rb ? rb->mut_ : 0) {}
 
         template <bool OtherConst>
         requires (IsConst && !OtherConst)
         constexpr BasicIterator(const BasicIterator<OtherConst>& o) noexcept
-            : rb_(o.rb_), idx_(o.idx_) {}
+            : rb_(o.rb_), idx_(o.idx_), gen_(o.gen_) {}
 
-        reference operator*() const noexcept { return rb_->ElemAt(idx_); }
-        pointer   operator->() const noexcept { return &rb_->ElemAt(idx_); }
+        // What: snapshot generation of this iterator for debug comparison.
+        // Low-level: field load, no host verbs.
+        // Cost: O(1), no locks.
+        // Thread: any thread.
+        uint32_t Gen() const noexcept { return gen_; }
 
-        BasicIterator& operator++() noexcept { ++idx_; return *this; }
-        BasicIterator  operator++(int) noexcept { auto tmp = *this; ++idx_; return tmp; }
+        reference operator*() const noexcept { Check(); return rb_->ElemAt(idx_); }
+        pointer   operator->() const noexcept { Check(); return &rb_->ElemAt(idx_); }
+
+        BasicIterator& operator++() noexcept { Check(); ++idx_; return *this; }
+        BasicIterator  operator++(int) noexcept { auto tmp = *this; ++(*this); return tmp; }
 
         bool operator==(const BasicIterator& o) const noexcept {
             return rb_ == o.rb_ && idx_ == o.idx_;
@@ -106,6 +130,7 @@ public:
             ++count_;
         ::new (static_cast<void*>(SlotAt(head_))) T(val);
         head_ = (head_ + 1) % Capacity;
+        Bump();
     }
 
     void Push(T&& val) noexcept(std::is_nothrow_move_constructible_v<T>) {
@@ -115,6 +140,7 @@ public:
             ++count_;
         ::new (static_cast<void*>(SlotAt(head_))) T(std::move(val));
         head_ = (head_ + 1) % Capacity;
+        Bump();
     }
 
     template <typename... Args>
@@ -125,6 +151,7 @@ public:
             ++count_;
         T* p = ::new (static_cast<void*>(SlotAt(head_))) T(std::forward<Args>(args)...);
         head_ = (head_ + 1) % Capacity;
+        Bump();
         return *p;
     }
 
@@ -136,10 +163,50 @@ public:
     }
 
     size_t Size() const noexcept { return count_; }
+
+    // What: live element count, fn spelling.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread.
+    size_t Len() const noexcept { return count_; }
+
+    // What: checked element access, empty Option when out of range.
+    // Low-level: bounds compare, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    Option<T*> At(size_t idx) noexcept {
+        if (idx >= count_) return {};
+        return Option<T*>{&ElemAt(idx)};
+    }
+
+    // What: checked const element access, empty Option when out of range.
+    // Low-level: bounds compare, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread while the buffer is not mutated.
+    Option<const T*> At(size_t idx) const noexcept {
+        if (idx >= count_) return {};
+        return Option<const T*>{&ElemAt(idx)};
+    }
+
+    // What: mutation generation, bumps on every mutating op.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread.
+    uint32_t Mutation() const noexcept { return mut_; }
+
     static constexpr size_t MaxCapacity() noexcept { return Capacity; }
     bool   Empty() const noexcept { return count_ == 0; }
     bool   Full() const noexcept { return count_ == Capacity; }
-    void   Clear() noexcept { DestroyAll(); head_ = 0; count_ = 0; }
+    // What: destroy all elements, keep capacity.
+    // Low-level: T dtors only, no host verbs.
+    // Cost: O(count) destructor calls, no locks.
+    // Thread: owning thread only.
+    void   Clear() noexcept {
+        if (count_ > 0) Bump();
+        DestroyAll();
+        head_ = 0;
+        count_ = 0;
+    }
 
     const T& Latest() const {
         FN_ASSERT(count_ > 0, "RingBuffer::Latest on empty buffer");
