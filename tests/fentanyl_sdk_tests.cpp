@@ -16868,7 +16868,7 @@ bool RunSuite40Sam65(const HostBindings &host,
       CHECK(!stored.Now(ctx::g).HasValue()); // старый сериал мёртв...
       auto fresh_view = fresh.Now(ctx::g);
       CHECK(fresh_view.HasValue()); // ...новый жив...
-      CHECK(fresh_view->Hp().ValueOr(0) == 500); // ...и со своими данными
+      CHECK((*fresh_view)->Hp().ValueOr(0) == 500); // ...и со своими данными
       host.MockDestroyEntity(raw2);
       host.Tick(903, 0.033f);
       CHECK(!fresh.Now(ctx::g).HasValue());
@@ -16885,24 +16885,24 @@ bool RunSuite40Sam65(const HostBindings &host,
       const Live<CTree> tl{trees[0]};
       auto tree_view = tl.Now(ctx::g);
       CHECK(tree_view.HasValue());
-      CHECK(tree_view->IsStanding());
-      CHECK(tree_view->TreeId() == 42);
-      CHECK(tree_view->Pos().x == 200.0f && tree_view->Pos().y == 200.0f);
+      CHECK((*tree_view)->IsStanding());
+      CHECK((*tree_view)->TreeId() == 42);
+      CHECK((*tree_view)->Pos().x == 200.0f && (*tree_view)->Pos().y == 200.0f);
       const ObjectStream<CRune, 32> runes = World::Runes();
       CHECK(!runes.Empty());
       const Live<CRune> rl{runes[0]};
       auto rune_view = rl.Now(ctx::g);
       CHECK(rune_view.HasValue());
-      CHECK(rune_view->Type() == Enum::RuneType::Bounty);
-      CHECK(rune_view->Pos().x == 180.0f);
+      CHECK((*rune_view)->Type() == Enum::RuneType::Bounty);
+      CHECK((*rune_view)->Pos().x == 180.0f);
       const ObjectStream<CWard, 64> wards = World::Wards();
       CHECK(!wards.Empty());
       const Live<CWard> wl{wards[0]};
       CHECK(static_cast<bool>(wl));
       auto ward_view = wl.Now(ctx::g);
       CHECK(ward_view.HasValue());
-      CHECK(ward_view->Team() == Enum::TeamNum::Radiant);
-      CHECK(ward_view->Pos().x == -100.0f && ward_view->Pos().y == 200.0f);
+      CHECK((*ward_view)->Team() == Enum::TeamNum::Radiant);
+      CHECK((*ward_view)->Pos().x == -100.0f && (*ward_view)->Pos().y == 200.0f);
       CHECK(!Live<CWard>{}.Now(ctx::g).HasValue());
       // CProjectile производят из видимых записей стора — вид не пуст сразу.
       TrackingProjectile tp_buf[8]{};
