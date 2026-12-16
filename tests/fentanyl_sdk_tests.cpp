@@ -516,6 +516,8 @@ struct TestPaths {
   std::filesystem::path sam68_stacker_obj;
   std::filesystem::path sam68_ward_dll;
   std::filesystem::path sam68_ward_obj;
+  // SAM-167: wave-0 acceptance subject (COFF via the new loader).
+  std::filesystem::path sam98_obj;
 };
 
 std::filesystem::path FindArtifactFallback(const std::filesystem::path &exe_dir,
@@ -576,6 +578,8 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
       out.sam68_ward_dll = argv[++i];
     else if (arg == "--sam68-ward-obj")
       out.sam68_ward_obj = argv[++i];
+    else if (arg == "--sam98-obj")
+      out.sam98_obj = argv[++i];
   }
 
   wchar_t exe_buf[MAX_PATH]{};
@@ -607,6 +611,9 @@ bool ParseArgs(int argc, char **argv, TestPaths &out) {
     out.sam68_ward_dll = FindArtifactFallback(exe_dir, "sam68_ward_tri_dll.dll");
   if (out.sam68_ward_obj.empty())
     out.sam68_ward_obj = FindArtifactFallback(exe_dir, "sam68_ward_tri.cpp.obj");
+  if (out.sam98_obj.empty())
+    out.sam98_obj =
+        FindArtifactFallback(exe_dir, "sam98_industrial_typed.cpp.obj");
 
   return !out.host_dll.empty() && !out.test_dll.empty() &&
          !out.test_obj.empty() && !out.farmer_obj.empty();
@@ -24724,6 +24731,60 @@ bool RunSuiteSam177(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-167: wave-0 acceptance ====================
+// plan_v3 Z-02 волна 0 (признак готовности): sam98_industrial_typed как
+// COFF-образ грузится новым загрузчиком (процесс плагина, handle модуля,
+// импорты только через дескрипторы X-таблицы — отказ чужим импортам покрыт
+// Suite 159d/21c), отрабатывает 1000 тиков на исполнителе с приоритетами
+// (шкала R-02/EDF — отдельно в Suite 163) и выгружается без утечек
+// (объекты ядра, квота, лики — тем же приёмом, что Suite 159e).
+bool RunSuiteSam167(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api,
+                    const std::filesystem::path &sam98_obj) {
+  std::printf(
+      "[Suite SAM-167] sam98 via new loader, 1000 ticks, clean unload...\\n");
+  CHECK(!sam98_obj.empty());
+  CHECK(host.LoadPluginEx != nullptr && host.CoffModuleStats != nullptr &&
+        host.CoffKernelStats != nullptr);
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  CHECK(api->Mem_LeakCount() == 0);
+  uint64_t live0 = 0, created0 = 0, closed0 = 0;
+  host.CoffKernelStats(&live0, &created0, &closed0);
+
+  PopulateOmniMockWorld(host, 200.0f);
+  CHECK(host.LoadPluginEx(sam98_obj.c_str(), dota::coff::kCapAll, 0));
+  uint64_t gen = 0, mid = 0;
+  CHECK(host.CoffModuleStats(sam98_obj.c_str(), &gen, &mid, nullptr, nullptr,
+                             nullptr, nullptr));
+  CHECK(mid != 0 && gen != 0);
+
+  for (uint32_t i = 0; i < 1000; ++i)
+    host.Tick(800000u + i, 0.033f);
+  (void)PopAllOrders(host);
+  host.UnloadAll();
+  // SAM-118: арена кадра — два полукольца; коммиты последнего тика плагина
+  // (sam98 делает FrameArena::AllocSpan каждый OnUpdate) лежат в активной
+  // половине, а flip перерабатывает только спящую. После выгрузки эти байты
+  // остаются в глобальной квоте, поэтому нужен второй тик — иначе
+  // Crt_GetQuotaUsedBytes() > 0. Модули без арены (test_omni, Suite 159e)
+  // обходятся одним тиком.
+  host.Tick(801000, 0.033f);
+  host.Tick(801001, 0.033f);
+
+  uint64_t live1 = 0, created1 = 0, closed1 = 0;
+  host.CoffKernelStats(&live1, &created1, &closed1);
+  CHECK(live1 == live0);
+  CHECK(created1 > created0 && closed1 > closed0);
+  CHECK(created1 - closed1 == live1);
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  CHECK(api->Mem_LeakCount() == 0);
+  std::printf("[Suite SAM-167] PASSED (1000 ticks, kernel live=%llu)\\n",
+              static_cast<unsigned long long>(live1));
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -24894,6 +24955,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);
+  ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();
