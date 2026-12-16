@@ -23,8 +23,11 @@
 //     the K-06 namespace; live per-handle tracking for them arrives with the
 //     K-08 capability wave (no host registry to migrate today).
 
+#include "fn/manifest.hpp"
+
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 
 namespace host {
 
@@ -399,6 +402,502 @@ struct LoadJournal {
   void Reset() noexcept { count = 0; }
 };
 
+// --- Host modes (SAM-178, plan_v3 K-15) ---
+//
+// Pure transition rule for mode gating. Ready modules are left alone here:
+// the first tick promotes Ready -> Running (MarkTicked) and immediately
+// suspends when the modes mismatch, so the transition table needs no new
+// edge (Ready -> Suspended stays illegal by construction).
+inline PluginState ModeTargetState(PluginState cur, uint32_t modes,
+                                   uint32_t host_mode) noexcept {
+  const bool allowed = ::fn::ModeAllowed(modes, host_mode);
+  if (!allowed && cur == PluginState::Running)
+    return PluginState::Suspended;
+  if (allowed && cur == PluginState::Suspended)
+    return PluginState::Running;
+  return cur;
+}
+
+// --- Core journal (SAM-178, plan_v3 K-16) ---
+//
+// ETW-like ring: fixed capacity, overwrites the oldest, never grows.
+// seq orders events; tick stamps the host tick (0 when tickless).
+// Index of a single capability bit (kCapIntercept -> 10); 0 for empty.
+constexpr uint32_t CapBitIndex(uint64_t cap) noexcept {
+  uint32_t i = 0;
+  while (cap > 1u) {
+    cap >>= 1;
+    ++i;
+  }
+  return i;
+}
+
+enum class CoreEvent : uint8_t {
+  Boot = 0,       // boot step finished (code = BootStep)
+  Load = 1,       // module loaded/unloaded (code = LoadError)
+  StateChange = 2, // PluginState transition (code = new state)
+  Fault = 3,      // crash contained (code = exception code)
+  Handle = 4, // kernel object open/close (open: code = KernelObjectType;
+               // owner drain: code = closed count)
+  Deny = 5,       // capability/right refused (code = CapBitIndex(right))
+  LongTick = 6,   // tick over the watchdog threshold (пишет сторож K-09)
+  Override = 7,   // чужое действие перебито (пишет конвейер ордеров M)
+  Service = 8,    // service registered/lost (code = 0 register, 1 lost)
+};
+
+inline const char *CoreEventName(CoreEvent e) noexcept {
+  switch (e) {
+  case CoreEvent::Boot:
+    return "boot";
+  case CoreEvent::Load:
+    return "load";
+  case CoreEvent::StateChange:
+    return "state";
+  case CoreEvent::Fault:
+    return "fault";
+  case CoreEvent::Handle:
+    return "handle";
+  case CoreEvent::Deny:
+    return "deny";
+  case CoreEvent::LongTick:
+    return "longtick";
+  case CoreEvent::Override:
+    return "override";
+  case CoreEvent::Service:
+    return "service";
+  }
+  return "?";
+}
+
+struct CoreEventRecord {
+  uint64_t seq = 0;        // 1-based, strictly increasing
+  uint32_t tick = 0;       // host tick at record time
+  CoreEvent kind = CoreEvent::Boot;
+  uint64_t plugin_hash = 0; // module_id, 0 for host-wide events
+  uint32_t code = 0;       // kind-specific code (see CoreEvent)
+  uint64_t duration_us = 0; // step time for Boot, elapsed ms for LongTick
+};
+
+class CoreJournal {
+public:
+  static constexpr size_t kCap = 256;
+
+  // Locking (std::mutex), so deliberately NOT noexcept: a lock failure must
+  // propagate instead of terminating the host from a noexcept boundary.
+  void Record(uint32_t tick, CoreEvent kind, uint64_t plugin_hash,
+              uint32_t code, uint64_t duration_us = 0) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    CoreEventRecord r{};
+    r.seq = seq_next_++;
+    r.tick = tick;
+    r.kind = kind;
+    r.plugin_hash = plugin_hash;
+    r.code = code;
+    r.duration_us = duration_us;
+    ring_[head_] = r;
+    head_ = (head_ + 1) % kCap;
+    if (count_ < kCap)
+      ++count_;
+  }
+
+  size_t Count() const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    return count_;
+  }
+  static constexpr size_t Cap() noexcept { return kCap; }
+
+  // Copies records oldest-first into out (up to cap), returns copied count.
+  // The same order feeds the match-recording save (K-16). Locking, so not
+  // noexcept (see Record).
+  size_t Snapshot(CoreEventRecord *out, size_t cap) const {
+    if (!out || cap == 0)
+      return 0;
+    std::lock_guard<std::mutex> lock(mtx_);
+    const size_t n = count_ < cap ? count_ : cap;
+    const size_t start = (head_ + kCap - count_) % kCap;
+    for (size_t i = 0; i < n; ++i)
+      out[i] = ring_[(start + i) % kCap];
+    return n;
+  }
+
+  // Clears buffered records; seq stays strictly increasing across resets
+  // (seq_next_ is preserved), so a seq still orders records host-wide and a
+  // post-reset record never collides with a pre-reset one. Locking, so not
+  // noexcept (see Record).
+  void Reset() {
+    std::lock_guard<std::mutex> lock(mtx_);
+    count_ = 0;
+    head_ = 0;
+  }
+
+  CoreJournal(const CoreJournal &) = delete;
+  CoreJournal &operator=(const CoreJournal &) = delete;
+  CoreJournal() = default;
+
+private:
+  mutable std::mutex mtx_;
+  CoreEventRecord ring_[kCap]{};
+  size_t head_ = 0;
+  size_t count_ = 0;
+  uint64_t seq_next_ = 1;
+};
+
+// --- Boot steps (SAM-178, plan_v3 K-01) ---
+//
+// Fixed host start steps; every step writes one CoreEvent::Boot record with
+// its duration, so the journal shows the time of each step. Steps the build
+// does not perform stay Skipped (never silently zero).
+enum class BootStep : uint8_t {
+  CheckGame = 0,   // версия игры и отпечаток схем
+  CheckPatterns = 1, // быстрая проверка паттернов при обновлении
+  BuildBridges = 2,  // мосты к схемам/движку
+  BuildXTable = 3,   // сборка X-таблицы
+  ReadManifests = 4, // чтение манифестов до выполнения кода
+  SortDeps = 5,      // топосорт по DotaPluginDeps
+  LoadPackages = 6,  // загрузка пакетов
+  EnterMode = 7,     // переход в рабочий режим
+};
+
+inline const char *BootStepName(BootStep s) noexcept {
+  switch (s) {
+  case BootStep::CheckGame:
+    return "check-game";
+  case BootStep::CheckPatterns:
+    return "check-patterns";
+  case BootStep::BuildBridges:
+    return "bridges";
+  case BootStep::BuildXTable:
+    return "xtable";
+  case BootStep::ReadManifests:
+    return "manifests";
+  case BootStep::SortDeps:
+    return "sort-deps";
+  case BootStep::LoadPackages:
+    return "load";
+  case BootStep::EnterMode:
+    return "enter-mode";
+  }
+  return "?";
+}
+
+enum class BootStatus : uint8_t { Skipped = 0, Ran = 1, Failed = 2 };
+
+struct BootLog {
+  static constexpr size_t kSteps = 8;
+  uint64_t duration_us[kSteps]{};
+  BootStatus status[kSteps]{};
+
+  void Record(BootStep step, uint64_t dur_us,
+              BootStatus st) noexcept {
+    const size_t i = static_cast<size_t>(step);
+    if (i >= kSteps)
+      return;
+    duration_us[i] = dur_us;
+    status[i] = st;
+  }
+
+  uint64_t TotalRanUs() const noexcept {
+    uint64_t total = 0;
+    for (size_t i = 0; i < kSteps; ++i)
+      if (status[i] == BootStatus::Ran)
+        total += duration_us[i];
+    return total;
+  }
+
+  void Reset() noexcept {
+    for (size_t i = 0; i < kSteps; ++i) {
+      duration_us[i] = 0;
+      status[i] = BootStatus::Skipped;
+    }
+  }
+};
+
+// --- Dependency-ordered load (SAM-178, plan_v3 K-01) ---
+//
+// Kahn over manifest names; unknown dep targets are external services and
+// do not constrain the order; a cycle among KNOWN modules (self-dep counts)
+// refuses the whole batch. Deterministic: independent modules keep their
+// input order. No allocation: the caller owns out_order/scratch (all size
+// n). Returns true with out_order filled (input indices in load order);
+// false with *out_cycle0/*out_cycle1 naming two inputs of the cycle.
+struct ManifestNode {
+  std::string_view name{};
+  std::string_view deps{}; // "имя[>=версия],..." (может быть пусто)
+};
+
+inline bool OrderByManifestDeps(const ManifestNode *nodes, size_t n,
+                                size_t *out_order, size_t *scratch_indeg,
+                                size_t *scratch_queue,
+                                size_t *out_cycle0 = nullptr,
+                                size_t *out_cycle1 = nullptr) noexcept {
+  if (n == 0)
+    return true;
+  if (!nodes || !out_order || !scratch_indeg || !scratch_queue)
+    return false;
+  auto find = [&](std::string_view name) -> size_t {
+    if (name.empty())
+      return n;
+    for (size_t i = 0; i < n; ++i)
+      if (!nodes[i].name.empty() && nodes[i].name == name)
+        return i;
+    return n;
+  };
+  // Counts segs of node i that target module u (with multiplicity; the
+  // release phase decrements by the same count, so duplicates are safe).
+  auto count_to = [&](size_t i, size_t u) -> size_t {
+    size_t cnt = 0;
+    std::string_view rest = nodes[i].deps;
+    while (!rest.empty()) {
+      size_t comma = rest.find(',');
+      std::string_view seg = ::fn::detail_manifest::Trim(
+          comma == std::string_view::npos ? rest : rest.substr(0, comma));
+      if (comma == std::string_view::npos)
+        rest = {};
+      else
+        rest = rest.substr(comma + 1);
+      if (seg.empty())
+        continue;
+      if (find(::fn::detail_manifest::DepEntryTarget(seg)) == u)
+        ++cnt;
+    }
+    return cnt;
+  };
+  for (size_t i = 0; i < n; ++i) {
+    scratch_indeg[i] = 0;
+    std::string_view rest = nodes[i].deps;
+    while (!rest.empty()) {
+      size_t comma = rest.find(',');
+      std::string_view seg = ::fn::detail_manifest::Trim(
+          comma == std::string_view::npos ? rest : rest.substr(0, comma));
+      if (comma == std::string_view::npos)
+        rest = {};
+      else
+        rest = rest.substr(comma + 1);
+      if (seg.empty())
+        continue;
+      const size_t t = find(::fn::detail_manifest::DepEntryTarget(seg));
+      if (t == i) {
+        // Self-dep is a one-node cycle; report it directly.
+        if (out_cycle0)
+          *out_cycle0 = i;
+        if (out_cycle1)
+          *out_cycle1 = i;
+        return false;
+      }
+      if (t == n)
+        continue; // external service: no order constraint
+      ++scratch_indeg[i];
+    }
+  }
+  size_t qh = 0, qt = 0, placed = 0;
+  for (size_t i = 0; i < n; ++i)
+    if (scratch_indeg[i] == 0)
+      scratch_queue[qt++] = i;
+  while (qh < qt) {
+    const size_t u = scratch_queue[qh++];
+    out_order[placed++] = u;
+    for (size_t i = 0; i < n; ++i) {
+      if (i == u || scratch_indeg[i] == 0)
+        continue;
+      const size_t cnt = count_to(i, u);
+      if (cnt > 0) {
+        scratch_indeg[i] -= cnt;
+        if (scratch_indeg[i] == 0)
+          scratch_queue[qt++] = i;
+      }
+    }
+  }
+  if (placed == n)
+    return true;
+  // Cycle: first leftover node + one of its leftover deps.
+  for (size_t i = 0; i < n; ++i) {
+    if (scratch_indeg[i] == 0)
+      continue;
+    std::string_view rest = nodes[i].deps;
+    while (!rest.empty()) {
+      size_t comma = rest.find(',');
+      std::string_view seg =
+          ::fn::detail_manifest::Trim(comma == std::string_view::npos
+                                          ? rest
+                                          : rest.substr(0, comma));
+      if (comma == std::string_view::npos)
+        rest = {};
+      else
+        rest = rest.substr(comma + 1);
+      if (seg.empty())
+        continue;
+      const size_t t = find(::fn::detail_manifest::DepEntryTarget(seg));
+      if (t != n && scratch_indeg[t] > 0) {
+        if (out_cycle0)
+          *out_cycle0 = i;
+        if (out_cycle1)
+          *out_cycle1 = t;
+        return false;
+      }
+    }
+    if (out_cycle0)
+      *out_cycle0 = i;
+    if (out_cycle1)
+      *out_cycle1 = i;
+    return false;
+  }
+  return false;
+}
+
+// --- `f3n ps` JSON (SAM-178, plan_v3 K-16/K-19, задел) ---
+//
+// Schema: {"plugins":[{"name":..,"state":..,"loaded":..,"faulted":..,
+// "fault_code":..,"widgets":..,"hooks":..,"quota_used":..,"quota_limit":..}]}.
+// Always NUL-terminated. A row is written only when it fits whole (with the
+// separating comma when needed); rows that do not fit are dropped, never
+// torn, so a truncated buffer is still valid JSON. The return is always the
+// needed length (snprintf semantics): out == nullptr || cap == 0 counts
+// without writing, and dropped rows still count.
+struct PsRow {
+  const char *name = "";
+  const char *state = "";
+  bool loaded = false;
+  bool faulted = false;
+  uint32_t fault_code = 0;
+  size_t widgets = 0;
+  size_t hooks = 0;
+  size_t quota_used = 0;
+  size_t quota_limit = 0;
+};
+
+// Writer core shared by the measuring and the writing pass: with out ==
+// nullptr it only counts into pos.
+struct PsJsonWriter {
+  char *out = nullptr;
+  size_t cap = 0;
+  size_t pos = 0;
+
+  void emit(const char *s, size_t len) noexcept {
+    if (out && cap > 0 && pos < cap) {
+      const size_t room = cap - pos - 1; // keep one byte for NUL
+      const size_t w = len < room ? len : room;
+      for (size_t i = 0; i < w; ++i)
+        out[pos + i] = s[i];
+    }
+    pos += len; // pos always counts the needed length
+  }
+  void emit_c(char c) noexcept { emit(&c, 1); }
+  void emit_lit(const char *s) noexcept {
+    for (const char *p = s; *p; ++p)
+      emit_c(*p);
+  }
+  void emit_u64(uint64_t v) noexcept {
+    char buf[20]{};
+    size_t len = 0;
+    if (v == 0) {
+      buf[0] = '0';
+      len = 1;
+    } else {
+      char rev[20]{};
+      while (v > 0 && len < sizeof(rev)) {
+        rev[len++] = static_cast<char>('0' + (v % 10));
+        v /= 10;
+      }
+      for (size_t i = 0; i < len; ++i)
+        buf[i] = rev[len - 1 - i];
+    }
+    emit(buf, len);
+  }
+  void emit_str(const char *s) noexcept {
+    emit_c('"');
+    if (s) {
+      for (const char *p = s; *p; ++p) {
+        const char c = *p;
+        if (c == '"' || c == '\\') {
+          emit_c('\\');
+          emit_c(c);
+        } else if (static_cast<unsigned char>(c) < 0x20) {
+          char esc[6]{'\\', 'u', '0', '0', '0', '0'};
+          const char *hex = "0123456789abcdef";
+          esc[4] = hex[(static_cast<unsigned char>(c) >> 4) & 0xF];
+          esc[5] = hex[static_cast<unsigned char>(c) & 0xF];
+          emit(esc, 6);
+        } else {
+          emit_c(c);
+        }
+      }
+    }
+    emit_c('"');
+  }
+  void row(const PsRow &r) noexcept {
+    emit_lit("{\"name\":");
+    emit_str(r.name);
+    emit_lit(",\"state\":");
+    emit_str(r.state);
+    emit_lit(",\"loaded\":");
+    emit(r.loaded ? "true" : "false", r.loaded ? 4 : 5);
+    emit_lit(",\"faulted\":");
+    emit(r.faulted ? "true" : "false", r.faulted ? 4 : 5);
+    emit_lit(",\"fault_code\":");
+    emit_u64(r.fault_code);
+    emit_lit(",\"widgets\":");
+    emit_u64(static_cast<uint64_t>(r.widgets));
+    emit_lit(",\"hooks\":");
+    emit_u64(static_cast<uint64_t>(r.hooks));
+    emit_lit(",\"quota_used\":");
+    emit_u64(static_cast<uint64_t>(r.quota_used));
+    emit_lit(",\"quota_limit\":");
+    emit_u64(static_cast<uint64_t>(r.quota_limit));
+    emit_c('}');
+  }
+};
+
+inline size_t WritePluginPsJson(const PsRow *rows, size_t n, char *out,
+                                size_t cap) noexcept {
+  if (n != 0 && !rows) {
+    // Fail closed instead of dereferencing: no rows, no output.
+    if (out && cap > 0)
+      out[0] = '\0';
+    return 0;
+  }
+  PsJsonWriter w{out, cap, 0};
+  w.emit_lit("{\"plugins\":[");
+  bool any_written = false;
+  size_t dropped = 0;
+  for (size_t i = 0; i < n; ++i) {
+    // Measure first (no buffer touched), then commit the row only whole.
+    // The separator belongs to position i > 0 in the FULL output, not to
+    // the written prefix: a dropped row 0 followed by a kept row 1 still
+    // needs no comma in the buffer, but the returned length must count the
+    // full output (snprintf semantics), which HAS that comma.
+    PsJsonWriter m{nullptr, 0, 0};
+    if (i > 0)
+      m.emit_c(',');
+    m.row(rows[i]);
+    const size_t need = m.pos;
+    // The first written row carries no comma even when i > 0 (nothing
+    // precedes it in the buffer): do not reserve it, but count it as
+    // dropped - it exists in the full output.
+    const size_t reserve = need - ((i > 0 && !any_written) ? 1 : 0);
+    // Reserve the 2-byte tail plus NUL whenever a real buffer is present,
+    // so the closing "]}" always fits after an accepted row.
+    const bool fits = !out || cap == 0 || w.pos + reserve + 3 <= cap;
+    if (fits) {
+      if (any_written) {
+        w.emit_c(',');
+      } else if (i > 0) {
+        dropped += 1;
+      }
+      w.row(rows[i]);
+      any_written = true;
+    } else {
+      // Dropped rows count toward the needed length but must not move the
+      // write cursor: w.pos drives the tail emit, so advancing it here
+      // would skip the closing "]}" and leave truncated JSON unterminated.
+      dropped += need;
+    }
+  }
+  w.emit_lit("]}");
+  if (out && cap > 0)
+    out[w.pos < cap ? w.pos : cap - 1] = '\0';
+  return w.pos + dropped;
+}
+
 // --- Kernel object manager (host side; definition in kernel_process.cpp) ---
 //
 // Single table for all plugin-owned resources. Every Track* path creates one
@@ -454,5 +953,10 @@ private:
 };
 
 KernelObjectManager &KernelObjects() noexcept;
+
+// SAM-178: process-wide core journal (K-16) and boot log (K-01). Defined in
+// kernel_process.cpp; header-only tests use local CoreJournal/BootLog.
+CoreJournal &HostJournal() noexcept;
+BootLog &HostBootLog() noexcept;
 
 } // namespace host

@@ -9,6 +9,38 @@
 
 namespace dota {
 
+namespace detail {
+
+// What: сырой unversioned-запрос (есть ли провайдер вообще, без версий).
+// Нужен только Handle<T>::Get для различения NoProvider/VersionMismatch:
+// хост заполняет out_actual только для найденной записи, поэтому провайдер
+// с версией 0.0.0 по actual отличить от отсутствия нельзя, а по наличию
+// unversioned-записи — можно.
+// Low-level: один верб Service_Query, без копирования.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+inline const void* ServiceQueryRaw(Hash64 id) noexcept {
+    return detail::g_Api && detail::g_Api->Service_Query
+               ? detail::g_Api->Service_Query(id)
+               : nullptr;
+}
+
+// What: единственный сырой versioned-запрос для всех svc-обёрток
+// (svc::Need/Want/Handle и SDK::UseVersioned ниже): одна семантика,
+// без template-id в точке вызова (MSVC C3878 на SDK::UseVersioned<T>).
+// Low-level: один верб Service_QueryVersioned, без копирования.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+inline const void* ServiceQueryVersionedRaw(Hash64 id, SemVer min_version,
+                                            SemVer* out_actual) noexcept {
+    return detail::g_Api && detail::g_Api->Service_QueryVersioned
+               ? detail::g_Api->Service_QueryVersioned(id, min_version,
+                                                      out_actual)
+               : nullptr;
+}
+
+} // namespace detail
+
 namespace SDK {
 
 template <typename T>
@@ -20,10 +52,12 @@ inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
 
 template <typename T>
 inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullptr) noexcept {
-    return detail::g_Api && detail::g_Api->Service_QueryVersioned
-               ? static_cast<const T*>(
-                     detail::g_Api->Service_QueryVersioned(T::kServiceId, min_version, out_actual_ver))
-               : nullptr;
+    SemVer actual{};
+    const void* raw =
+        detail::ServiceQueryVersionedRaw(T::kServiceId, min_version, &actual);
+    if (out_actual_ver)
+        *out_actual_ver = actual;
+    return static_cast<const T*>(raw);
 }
 
 } // namespace SDK

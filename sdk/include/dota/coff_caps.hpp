@@ -101,6 +101,50 @@ inline constexpr char kManifestSymbol[] = "DotaPluginCaps";
 // (пользователь вправе его не выдавать, K-08). Отсутствие = всё required.
 inline constexpr char kManifestOptionalSymbol[] = "DotaPluginCapsOptional";
 
+// SAM-178 (plan_v3 K-15): `const uint32_t DotaPluginModes` — биты fn::kMode*
+// из манифеста. Отсутствие экспорта = fn::kModeAny (legacy работает везде).
+inline constexpr char kManifestModesSymbol[] = "DotaPluginModes";
+
+// SAM-178 (plan_v3 K-01): `const char DotaPluginName[]` — имя плагина для
+// dep-порядка загрузки. Отсутствие = stem имени файла (legacy без переимен).
+inline constexpr char kManifestNameSymbol[] = "DotaPluginName";
+
+// SAM-178 (plan_v3 K-01): `const char DotaPluginDeps[]` — зависимости
+// "имя[>=версия],..." (грамматика fn::CheckManifest). Отсутствие/пусто =
+// зависимостей нет. Все записи жёсткие (Need); неизвестные хосту имена —
+// внешние сервисы, на порядок не влияют; цикл среди известных — отказ
+// загрузки участников (E1019).
+// Single-source rule: когда у плагина есть constexpr fn::Manifest,
+// оба сырых экспорта обязаны повторять kManifest.name/kManifest.deps —
+// зафиксировать через static_assert рядом с экспортами СТРОКОВЫМИ
+// ЛИТЕРАЛАМИ: static_assert(fn::ManifestExportsMatch("<имя>", "<deps>",
+// kManifest)). Читать сами dllexport-переменные (DotaPluginName,
+// DotaPluginDeps) в static_assert нельзя: переменная с dllexport не
+// является константным выражением (MSVC C2131) — дрейф литералов от
+// экспортов ловит ревью, а не компилятор.
+inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
+
+// What: предикат ошибки загрузки E1019 для бит режимов — тот же код, что
+// хост выполняет в MapAndProtect: чужой бит в DotaPluginModes.
+// fn::kModeAny (дефолт отсутствующего экспорта, legacy без переимен) —
+// валидный wildcard, а не чужой бит.
+// Возвращает текст ошибки или nullptr, когда маска чиста.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
+  if (modes == ::fn::kModeAny)
+    return nullptr;
+  // modes 0 не разрешает ни один режим: модуль грузился бы вечно Suspended
+  // без диагностики — это отказ загрузки, а не рабочий wildcard.
+  if (modes == 0)
+    return "empty mode mask in plugin manifest (DotaPluginModes): "
+           "no host mode allowed, the module would stay Suspended forever";
+  if ((modes & ~::fn::kModeKnownMask) != 0)
+    return "unknown mode bit in plugin manifest (DotaPluginModes)";
+  return nullptr;
+}
+
 // SAM-175: право -> группы API (проверка при загрузке модуля).
 //   kCapDraw -> kCapUI, kCapFiles -> kCapConfig (группы уже есть);
 //   kCapNet/kCapRaw -> сами себе (общий бит);
