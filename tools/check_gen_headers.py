@@ -89,6 +89,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merged tree (this merge) re-measures 10581349 at 78 files via this
 # tool's output — origin/dev tip (SAM-169 IR schema) adds 0 bytes here
 # (same-size IR-hash header lines, tools/ outside the closure).
+# SAM-180 (B3-18 fn containers/strings/functions): 10581349 -> 10610236
+# (+28887 at 79 files): vec.hpp now includes the new inplace_vec.hpp
+# (task-required Len/At/Mutation/checked-iterator contract) plus Len/At
+# contract additions on span/flat_map/ring/enum_map/bitset/slot_map/str;
+# the other new headers (deque.hpp, utf8.hpp) stay outside the lion
+# closure. Re-pinned to fact.
 # 10581349 -> 10581442 (+93, still 78 files): SAM-173 [plan v3 B1-6]
 # typed columns add the kNoField sentinel to field_traits.hpp (in the
 # lion closure via the generated schema headers; verified the only
@@ -101,6 +107,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # fn/enum_info.hpp stays outside the lion closure). On the 10581442 dev
 # line the union re-measures 10584644 at 78 files (+3202 over 10581442,
 # i.e. 10584356 + 288 B SAM-173 kNoField sentinel in field_traits.hpp).
+# Merge SAM-180 + SAM-173 (this merge): 10610236 + 288 -> 10610524 at
+# 79 files. The working tree keeps dev's field_traits.hpp (8218 B vs
+# the 7930 B on SAM-180, +288 for the kNoField sentinel) on top of the
+# SAM-180 closure (inplace_vec.hpp via vec.hpp); columns.hpp /
+# column_ids.hpp / snapshot.hpp stay outside the lion closure, so the
+# file count is unchanged from SAM-180. Re-pinned from this tool's
+# output on the merged tree.
 # Merge SAM-175 + SAM-174 (attempt 2): union of both sides, re-pinned to
 # fact 10581349 -> 10583884 (+2535 B at 78 files: SAM-175 DOTA_VERB caps
 # annotations on the shared bridge_def rows + 0x001E0004 bump comment +
@@ -132,7 +145,28 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # item_aliases.hpp and enum_strings.gen.hpp stay outside this closure.
 # +316 B: repo doc gate (api_docs.py --check) needs a full
 # What/Low-level/Cost/Thread block on each of Is/IsItem.
-CLOSURE_BYTES_PIN = 10588184
+# Merge SAM-180 + dev (this merge): union of both sides (SAM-180 fn
+# growth via vec.hpp -> inplace_vec.hpp + Len/At contract additions +
+# SAM-175 DOTA_VERB caps / 0x001E0004 bump / kCapBenign alias /
+# semantic `/* */` fix + SAM-173 kNoField, present on both sides),
+# re-measured via this tool's output on the merged tree: 10613294
+# at 79 files; re-pinned to fact.
+# SAM-180 review fix 1: 10613294 -> 10615142 (+1848, still 79 files):
+# InplaceVec self-insert aliasing guard (OwnIndexOf) + First/Last/
+# Contains + ExtendFrom partial-fill Bump fix in inplace_vec.hpp, which
+# is in the lion closure via vec.hpp; deque.hpp / flat_map.hpp deltas
+# stay outside this closure (file count unchanged). Re-pinned to fact.
+# SAM-180 review fix 2: 10615142 -> 10615162 (+20, still 79 files):
+# InplaceVec ExtendFrom empty Bump guard (`if (size_ != start) Bump()`)
+# in inplace_vec.hpp, in the lion closure via vec.hpp; deque.hpp
+# GrowBack/GrowFront deltas stay outside this closure. Re-pinned to fact.
+# Merge SAM-177 + dev SAM-180 (this merge): union of both sides' deltas
+# above re-measures 10619134 at 79 files via this tool's output
+# (10615162 dev + 3202 entities.hpp canonical names Hp/MaxHp/Facing +
+# 770 core_entities.hpp CAbilityBase::Is/IsItem forwarders + doc gate;
+# 79 files: manifest.hpp and enum_info.hpp stay outside this closure);
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 10619134
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

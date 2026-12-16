@@ -25,6 +25,13 @@ class FlatMap {
     uint32_t cap_     = 0;
     uint32_t count_   = 0;
     uint32_t used_slots_ = 0;
+    uint32_t mut_ = 0;
+
+    // What: bump the mutation generation after a mutating op.
+    // Low-level: counter increment, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: owning thread only.
+    void Bump() noexcept { ++mut_; }
 
     static uint64_t HashKey(const K& k) noexcept {
         if constexpr (std::is_integral_v<K> || std::is_enum_v<K>) {
@@ -67,6 +74,7 @@ class FlatMap {
         cap_        = new_cap;
         count_      = next_count;
         used_slots_ = next_count;
+        Bump();
     }
 
     uint32_t ProbeForInsert(const K& key, bool& out_found) {
@@ -103,6 +111,7 @@ class FlatMap {
         }
         buckets_[target].state = State::Filled;
         ++count_;
+        Bump();
         return buckets_[target].val;
     }
 
@@ -126,14 +135,26 @@ public:
             const RefType* operator->() const noexcept { return &entry; }
         };
 
+        using MapPtr = std::conditional_t<IsConst, const FlatMap*, FlatMap*>;
         BucketPtr buckets_ = nullptr;
         uint32_t  cap_     = 0;
         uint32_t  idx_     = 0;
+        MapPtr    map_     = nullptr;
+        uint32_t  gen_     = 0;
 
         void SkipEmpty() noexcept {
             while (idx_ < cap_ && buckets_[idx_].state != State::Filled) {
                 ++idx_;
             }
+        }
+
+        // What: trap on use after the map was mutated.
+        // Low-level: generation compare, no host verbs.
+        // Cost: one branch, no locks.
+        // Thread: owning thread only.
+        void Check() const noexcept {
+            FN_ASSERT(map_ != nullptr, "FlatMap iterator is null");
+            FN_ASSERT(gen_ == map_->mut_, "FlatMap iterator invalidated by mutation");
         }
 
         friend class FlatMap;
@@ -148,17 +169,25 @@ public:
         using pointer           = ArrowProxy;
 
         constexpr BasicIterator() noexcept = default;
-        BasicIterator(BucketPtr buckets, uint32_t cap, uint32_t idx) noexcept
-            : buckets_(buckets), cap_(cap), idx_(idx) {
+        BasicIterator(BucketPtr buckets, uint32_t cap, uint32_t idx, MapPtr map) noexcept
+            : buckets_(buckets), cap_(cap), idx_(idx), map_(map), gen_(map ? map->mut_ : 0) {
             SkipEmpty();
         }
 
         template <bool OtherConst>
         requires (IsConst && !OtherConst)
         BasicIterator(const BasicIterator<OtherConst>& other) noexcept
-            : buckets_(other.buckets_), cap_(other.cap_), idx_(other.idx_) {}
+            : buckets_(other.buckets_), cap_(other.cap_), idx_(other.idx_),
+              map_(other.map_), gen_(other.gen_) {}
+
+        // What: snapshot generation of this iterator for debug comparison.
+        // Low-level: field load, no host verbs.
+        // Cost: O(1), no locks.
+        // Thread: any thread.
+        uint32_t Gen() const noexcept { return gen_; }
 
         RefType operator*() const noexcept {
+            Check();
             FN_ASSERT(idx_ < cap_, "FlatMap iterator out of bounds");
             return RefType{buckets_[idx_].key, buckets_[idx_].val};
         }
@@ -168,6 +197,7 @@ public:
         }
 
         BasicIterator& operator++() noexcept {
+            Check();
             if (idx_ < cap_) {
                 ++idx_;
                 SkipEmpty();
@@ -200,6 +230,7 @@ public:
 
     void Clear() noexcept {
         if (!buckets_) return;
+        if (count_ > 0) Bump();
         for (uint32_t i = 0; i < cap_; ++i) {
             if (buckets_[i].state == State::Filled) {
                 buckets_[i].key.~K();
@@ -214,7 +245,10 @@ public:
     V& operator[](const K& key) {
         bool found = false;
         uint32_t target = ProbeForInsert(key, found);
-        if (found) return buckets_[target].val;
+        if (found) {
+            Bump();
+            return buckets_[target].val;
+        }
         return InitSlot(target, key);
     }
 
@@ -223,6 +257,7 @@ public:
         uint32_t target = ProbeForInsert(key, found);
         if (found) {
             buckets_[target].val = std::move(val);
+            Bump();
             return buckets_[target].val;
         }
         return InitSlot(target, key, std::move(val));
@@ -235,12 +270,12 @@ public:
         return InitSlot(target, key, std::move(default_val));
     }
 
-    Iterator      begin() noexcept { return Iterator(buckets_, cap_, 0); }
-    Iterator      end() noexcept { return Iterator(buckets_, cap_, cap_); }
-    ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0); }
-    ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_); }
-    ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0); }
-    ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_); }
+    Iterator      begin() noexcept { return Iterator(buckets_, cap_, 0, this); }
+    Iterator      end() noexcept { return Iterator(buckets_, cap_, cap_, this); }
+    ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+    ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
+    ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+    ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
 
     template <typename FnT>
     const FlatMap& ForEach(FnT&& fn) const noexcept(
@@ -293,6 +328,7 @@ public:
                 buckets_[idx].val.~V();
                 buckets_[idx].state = State::Tombstone;
                 --count_;
+                Bump();
                 return true;
             }
             idx = (idx + 1) & mask;
@@ -328,10 +364,44 @@ public:
                 ++removed;
             }
         }
+        if (removed > 0) Bump();
         return removed;
     }
 
     uint32_t Size() const noexcept { return count_; }
+
+    // What: live entry count, fn spelling.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread.
+    uint32_t Len() const noexcept { return count_; }
+
+    // What: checked value access, empty Option when the key is missing.
+    // Low-level: open-addressing probe, no host verbs.
+    // Cost: amortized O(1), no locks.
+    // Thread: owning thread only.
+    Option<V*> At(const K& key) noexcept {
+        V* p = Find(key);
+        if (p == nullptr) return {};
+        return Option<V*>{p};
+    }
+
+    // What: checked const value access, empty Option when the key is missing.
+    // Low-level: open-addressing probe, no host verbs.
+    // Cost: amortized O(1), no locks.
+    // Thread: any thread while the map is not mutated.
+    Option<const V*> At(const K& key) const noexcept {
+        const V* p = Find(key);
+        if (p == nullptr) return {};
+        return Option<const V*>{p};
+    }
+
+    // What: mutation generation, bumps on every mutating op.
+    // Low-level: header load, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread.
+    uint32_t Mutation() const noexcept { return mut_; }
+
     bool     Empty() const noexcept { return count_ == 0; }
     uint32_t Capacity() const noexcept { return cap_; }
 };
