@@ -272,8 +272,11 @@ jobs:
         run: just verify
 
       # Дальше — инкрементальные вызовы того же buck-демона: пересборки нет.
-      - name: SDK tests with reference plugins
-        run: just test
+      # SAM-167: приёмка волны 0 вместо голого just test: тот же набор +
+      # sam98 (Suite 167: загрузка → 1000 тиков → выгрузка), шлюз на двух
+      # выпусках, геометрия снимка и отчёт (bench/wave0_accept.md).
+      - name: Wave-0 acceptance (tests + sam98 + report)
+        run: just wave0-accept
 
       # SAM-99: короткий fuzz-прогон (корпус из реальных .obj + оба драйвера).
       - name: Fuzz short run
