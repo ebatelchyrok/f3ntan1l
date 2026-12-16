@@ -81,7 +81,9 @@ namespace dota::detail {
 // Jobs 30.2 + Memory 30.2 (пин 0x7D542465 при 587: caps — метаданные вне
 // троек ret|name|args). Промежуточная попытка поверх 0x001E0003 без caps
 // давала 0x001E0005 — superseded вливанием caps (попыткой 2).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0006u;
+// SAM-189 (plan_v3 R-08 wave-1): level inventory for 395 verbs (Any/Game/
+// Draw); no signature or layout change — patch bump 0x001E0006 -> 0x001E0007.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0007u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

@@ -240,7 +240,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on the merged tree (82 files: SAM-181's 81 + fault.hpp in via fn.hpp;
 # enum_info.hpp and manifest.hpp stay outside this closure; omni ratio
 # steady at 2.19x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11731032
+# SAM-189 wave-1: 395 DOTA_VERB level annotations in bridge_def.hpp
+# (in the lion closure) + kVerbAllows/level_tag in api_verbs.hpp/context.hpp
+# = 11740078 at 82 files (file count unchanged); annotations are the R-08
+# inventory itself, so re-pinned to fact.
+CLOSURE_BYTES_PIN = 11740078
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

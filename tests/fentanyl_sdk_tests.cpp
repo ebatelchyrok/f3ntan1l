@@ -24907,9 +24907,34 @@ bool RunSuiteSam164(const HostBindings &host,
     CHECK(EffectiveLevel(*led) == ApiVerbLevel::Any);
     const ApiVerbDesc *lat = FindVerbDesc("Unsafe_LedgerAt");
     CHECK(lat != nullptr && lat->level == ApiVerbLevel::Any);
+    // SAM-189 wave-1: Engine time reads are inventoried as Game; the
+    // Unmarked default (R-08/Q-07: game thread only) is now covered by a
+    // wave-2 remainder verb (Mem_Alloc: per-plugin heap).
     const ApiVerbDesc *eng = FindVerbDesc("Engine_IsInGame");
-    CHECK(eng != nullptr && eng->level == ApiVerbLevel::Unmarked);
-    CHECK(EffectiveLevel(*eng) == ApiVerbLevel::Game); // R-08/Q-07 default
+    CHECK(eng != nullptr && eng->level == ApiVerbLevel::Game);
+    CHECK(EffectiveLevel(*eng) == ApiVerbLevel::Game);
+    const ApiVerbDesc *mem = FindVerbDesc("Mem_Alloc");
+    CHECK(mem != nullptr && mem->level == ApiVerbLevel::Unmarked);
+    CHECK(EffectiveLevel(*mem) == ApiVerbLevel::Game); // R-08/Q-07 default
+    // SAM-189: codegen level carried into the type gate (kVerbAllows).
+    static_assert(kVerbAllows<ApiVerbLevel::Any, fn::Game>);
+    static_assert(kVerbAllows<ApiVerbLevel::Any, fn::Worker>);
+    static_assert(kVerbAllows<ApiVerbLevel::Game, fn::Game>);
+    static_assert(!kVerbAllows<ApiVerbLevel::Game, fn::Worker>);
+    static_assert(kVerbAllows<ApiVerbLevel::Draw, fn::Draw>);
+    static_assert(!kVerbAllows<ApiVerbLevel::Draw, fn::Worker>);
+    static_assert(
+        kVerbAllows<ApiVerbLevel::Game, dota::ctx::GameCtx::level_tag>);
+    static_assert(
+        !kVerbAllows<ApiVerbLevel::Game, dota::ctx::WorkerCtx::level_tag>);
+    static_assert(EffectiveLevel(*FindVerbDesc("Order_Submit")) ==
+                  ApiVerbLevel::Game);
+    static_assert(EffectiveLevel(*FindVerbDesc("Jobs_NowNs")) ==
+                  ApiVerbLevel::Any);
+    static_assert(EffectiveLevel(*FindVerbDesc("Snapshot_FilterUnits")) ==
+                  ApiVerbLevel::Any);
+    static_assert(EffectiveLevel(*FindVerbDesc("Menu_GetBool")) ==
+                  ApiVerbLevel::Draw);
     CHECK(FindVerbDesc("NoSuchVerb") == nullptr);
     for (uint32_t i = 0; i < kApiVerbCount; ++i)
       for (uint32_t j = i + 1; j < kApiVerbCount; ++j)

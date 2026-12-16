@@ -251,6 +251,8 @@ struct GameOrders;
 // Cost: no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
 struct GameCtx : detail::CtxCore<GameCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Game;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::GameCtx used after move: co_await g.On<...>() "
         "marked the old context moved-from and its verbs are dropped; use "
@@ -291,6 +293,8 @@ inline constexpr GameCtx g{};
 // Cost: no allocation, no locks.
 // Thread: engine hook thread only.
 struct HookCtx : detail::CtxCore<HookCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Hook;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::HookCtx used after move: co_await h.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -341,6 +345,8 @@ private:
 // Cost: no allocation, no locks.
 // Thread: draw thread only.
 struct DrawCtx : detail::CtxCore<DrawCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Draw;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::DrawCtx used after move: co_await d.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -365,6 +371,8 @@ struct DrawCtx : detail::CtxCore<DrawCtx> {
 // Cost: no allocation, no locks.
 // Thread: worker pool threads only.
 struct WorkerCtx : detail::CtxCore<WorkerCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Worker;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::WorkerCtx used after move: co_await w.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -389,6 +397,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
 // Cost: no allocation, no locks.
 // Thread: worker pool threads only.
 struct IdleCtx : detail::CtxCore<IdleCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Idle;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::IdleCtx used after move: co_await i.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -413,6 +423,8 @@ struct IdleCtx : detail::CtxCore<IdleCtx> {
 // Cost: no allocation, no locks.
 // Thread: load/unload thread only.
 struct InitCtx : detail::CtxCore<InitCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Init;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::InitCtx used after move: co_await i.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";

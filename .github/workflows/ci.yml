@@ -124,6 +124,10 @@ jobs:
       - name: API verb descriptors snapshot
         if: ${{ !cancelled() }}
         run: just api-verbs-check
+      # SAM-189 (plan_v3 R-08/Q-07/B2-2): verb level inventory + ratchet.
+      - name: API verb levels ratchet
+        if: ${{ !cancelled() }}
+        run: just verb-levels-check
       # AGENTS.md section 5: новые функциональные макросы в sdk/include и plugins/ запрещены.
       - name: no syntactic user macros
         if: ${{ !cancelled() }}
