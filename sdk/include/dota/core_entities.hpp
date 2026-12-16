@@ -207,6 +207,36 @@ public:
                         ? detail::g_Api->Ability_GetCooldown(h_)
                         : 0.0f};
   }
+  // Instance-level Aghanim's upgrade view (SAM-181, plan_v3 D-17): the same
+  // table math as values::AtGains, chained off this handle, e.g.
+  // FingerOfDeath().WithScepter().Special(SpecialKey::Damage, 3).
+  // What: upgrade view with the scepter gain applied to this ability handle.
+  // Low-level: constructs UpgradedAbility from NameHash; no verbs.
+  // Cost: no allocation; constant data.
+  // Thread: any thread.
+  UpgradedAbility WithScepter() const noexcept {
+    return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
+                           true, false);
+  }
+  // What: upgrade view with the shard gain applied to this ability handle.
+  // Low-level: constructs UpgradedAbility from NameHash; no verbs.
+  // Cost: no allocation; constant data.
+  // Thread: any thread.
+  UpgradedAbility WithShard() const noexcept {
+    return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
+                           false, true);
+  }
+  // Live: the owner currently carries this ability's scepter/shard upgrade
+  // (no handle or no table delta reads as false).
+  // What: whether the owner currently carries this ability's scepter/shard upgrade.
+  // Low-level: UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
+  // Cost: up to three verbs, no allocation.
+  // Thread: any tick phase that may read entities.
+  bool Upgraded() const noexcept {
+    return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
+                           true, true)
+        .Upgraded();
+  }
   Duration CooldownTotal() const noexcept {
     return Duration{(detail::g_Api && detail::g_Api->Ability_GetCooldownTotal)
                         ? detail::g_Api->Ability_GetCooldownTotal(h_)
