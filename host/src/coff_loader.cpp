@@ -2688,11 +2688,17 @@ bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
   }
   // Step 3 (K-01.5): load in dependency order. Direct LoadPluginEx with the
   // LoadPlugin defaults (LoadPlugin itself routes here; calling it would
-  // recurse).
+  // recurse), plus kCapServices: ordered boot is the production path for
+  // K-11 inter-plugin services (a plugin opening another's service in
+  // OnLoad, and its own Expose). K-08 default «Нет» stays in kCapDefault;
+  // the per-module gate still requires DotaPluginCaps to declare the bit,
+  // so undeclared modules keep null Service_* verbs.
   QueryPerformanceCounter(&t0);
+  const uint64_t ordered_caps =
+      dota::coff::kCapDefault | dota::coff::kCapServices;
   bool all_ok = true;
   for (size_t k = 0; k < count; ++k) {
-    if (!LoadPluginEx(paths[order[k]], dota::coff::kCapDefault,
+    if (!LoadPluginEx(paths[order[k]], ordered_caps,
                       static_cast<size_t>(
                           dota::coff::kDefaultModuleQuotaBytes)))
       all_ok = false;
