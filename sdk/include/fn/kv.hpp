@@ -83,7 +83,26 @@ struct Kv1Parser {
             if (s[i] == '\\') {
                 Advance();
                 if (i >= s.size()) return Fail(::fn::json::Err::Truncated);
-                Advance();
+                // Как в JSON SAX (ParseString): \u требует ровно 4 hex-цифры;
+                // битый escape — ошибка, а не молчаливый U+FFFD + литералы
+                // из UnescapeTo.
+                if (s[i] == 'u') {
+                    for (int k = 0; k < 4; ++k) {
+                        Advance();
+                        if (i >= s.size())
+                            return Fail(::fn::json::Err::Truncated);
+                        const char c = s[i];
+                        const bool hex =
+                            (c >= '0' && c <= '9') ||
+                            (c >= 'a' && c <= 'f') ||
+                            (c >= 'A' && c <= 'F');
+                        if (!hex)
+                            return Fail(::fn::json::Err::UnterminatedString);
+                    }
+                    Advance();
+                } else {
+                    Advance();
+                }
             } else if (s[i] == '\n') {
                 return Fail(::fn::json::Err::UnterminatedString);
             } else {

@@ -208,7 +208,16 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # vec.hpp/inplace_vec.hpp, in the lion closure via vec.hpp) = 10626695
 # at 79 files, re-measured via this tool's output on the merged tree;
 # re-pinned to fact.
-CLOSURE_BYTES_PIN = 10626695
+# SAM-186 review fix 3 (round 3): 10626695 -> 10627085 (+390, still
+# 79 files): portable noinline guards on FromCoro in the lion closure
+# (option_core.hpp +69, option_ops.hpp +61, result_core.hpp +138,
+# result_ops.hpp +122 — `__declspec(noinline)` -> `#if _MSC_VER` /
+# `__attribute__((noinline))`, 6 sites, reached via enum_strings/
+# game_event_payloads .gen.hpp -> fn/option.hpp + fn/result.hpp); bare
+# __declspec breaks the Linux GCC/Clang CI gate, so the portable guard is
+# required for the SAM-186 coro Task/Option/Result interop. Re-pinned to
+# fact via this tool's output on this tree.
+CLOSURE_BYTES_PIN = 10627085
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

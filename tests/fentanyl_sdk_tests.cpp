@@ -25214,6 +25214,26 @@ bool RunSuite186Sam186(const HostBindings &host,
       fn::json::Doc<16, 128> bad2;
       CHECK(fn::ParseKeyValues(bad2, "\"a\"\n{\n\"b\" \"c\"\n").code !=
             fn::json::Err::None);
+      // Битый \u-escape — ошибка (как в JSON SAX), а не U+FFFD + литералы.
+      fn::json::Doc<16, 128> bad3;
+      CHECK(fn::ParseKeyValues(bad3, "\"a\" \"\\u00ZZ\"").code !=
+            fn::json::Err::None);
+      fn::json::Doc<16, 128> bad4;
+      CHECK(fn::ParseKeyValues(bad4, "\"a\" \"\\u12\"").code !=
+            fn::json::Err::None);
+    }
+    // Валидный \u разворачивается, как в JSON.
+    {
+      fn::json::Doc<16, 128> doc_u;
+      CHECK(fn::ParseKeyValues(doc_u, "\"a\" \"\\u0041\\u00e9\"").code ==
+            fn::json::Err::None);
+      const fn::json::Node *u = nullptr;
+      for (uint32_t i = 0, nk = doc_u.Children(doc_u.Root()); i < nk; ++i) {
+        const fn::json::Node *m = doc_u.At(doc_u.ChildAt(doc_u.Root(), i));
+        if (m != nullptr && m->key == "a")
+          u = m;
+      }
+      CHECK(u != nullptr && u->str == "A\xC3\xA9");
     }
   }
 
