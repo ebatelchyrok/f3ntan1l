@@ -398,14 +398,6 @@ std::string WithLoadCode(LoadError e, const std::string &msg) {
   return std::string(code) + " " + msg;
 }
 
-uint64_t QpcDeltaUs(const LARGE_INTEGER &t0, const LARGE_INTEGER &t1,
-                    const LARGE_INTEGER &freq) noexcept {
-  if (freq.QuadPart <= 0 || t1.QuadPart < t0.QuadPart)
-    return 0;
-  return static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1000000ULL /
-         static_cast<uint64_t>(freq.QuadPart);
-}
-
 // SAM-159: one-line load report to the debug channel (K-04 step timings,
 // the K-16 journal seed). The per-module journal lives on CoffEnvironment.
 void PrintLoadJournal(const CoffEnvironment &env, bool ok, LoadError code) {
@@ -767,6 +759,17 @@ struct MappedSection {
 // the DLL and manual-map paths). Lives at host scope — not in the anonymous
 // namespace above — so unqualified calls below resolve unambiguously.
 void SetLastErrorStr(const std::string &msg) { tl_LastError = msg; }
+
+// Definition of host::QpcDeltaUs (declared in host_core.hpp). Single host-scope
+// definition: previously a duplicate lived in the anonymous namespace above,
+// which made unqualified host-scope calls ambiguous on MSVC (C2668).
+uint64_t QpcDeltaUs(const LARGE_INTEGER &t0, const LARGE_INTEGER &t1,
+                    const LARGE_INTEGER &freq) noexcept {
+  if (freq.QuadPart <= 0 || t1.QuadPart < t0.QuadPart)
+    return 0;
+  return static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) * 1000000ULL /
+         static_cast<uint64_t>(freq.QuadPart);
+}
 
 // --- host:: dispatch + env registry ---
 
