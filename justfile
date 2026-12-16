@@ -1146,11 +1146,11 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 85336
     $t1max = 256476
-# Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
-# 1050753 (dev) + 49969 (SAM-179-only fn growth: io 11571 + settings 15381
-# + timers 17490 + clock delta 2864 + timer_wheel delta 2663) = 1100722 measured
-# on the merged tree (exact; T0 lean 85336 / T1 256476 carry dev exact,
-# tier/dota edges unchanged); re-pinned to fact.
+    # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
+    # 1050753 (dev) + 49969 (SAM-179-only fn growth: io 11571 + settings 15381
+    # + timers 17490 + clock delta 2864 + timer_wheel delta 2663) = 1100722 measured
+    # on the merged tree (exact; T0 lean 85336 / T1 256476 carry dev exact,
+    # tier/dota edges unchanged); re-pinned to fact.
     $allmax = 1100722
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
