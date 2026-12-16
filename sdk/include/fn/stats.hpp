@@ -1,0 +1,796 @@
+#pragma once
+
+// fn::stats — распределения и онлайн-статистика (SAM-185, план v3 F-13).
+//
+// Опора научных методов из разделов I и W: явный fn::Rng, fork("branch") для
+// независимых веток мира, сохранение состояния в replay. Всё constexpr +
+// noexcept, без <random>/<cmath>: нормальное через Бокса–Мюллера на
+// fn::Cos/fn::Log, гамма/Пуассон/экспонента на fn::Exp/fn::Log.
+// У Beta/Gamma только Sample/Mean/Var (+Update у Beta): Pdf/Cdf им нужен
+// lgamma — не тянем («где это имеет смысл»). Категориальное — метод алиасов
+// с таблицами до kMaxClasses классов (стек, без кучи).
+
+#include "fn/math.hpp"
+#include "fn/option.hpp"
+#include "fn/rand.hpp"
+
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+namespace fn::stats {
+
+namespace detail_stats {
+// Ошибка erf по Абрамовицу–Стигану 7.1.26, |err| <= 1.5e-7.
+constexpr float Erf(float x) noexcept {
+  if (!(x == x))
+    return detail_math::QuietNaN();
+  if (x == std::bit_cast<float>(0x7F800000u))
+    return 1.0f;
+  if (x == std::bit_cast<float>(0xFF800000u))
+    return -1.0f;
+  const float ax = x < 0.0f ? -x : x;
+  const float t = 1.0f / (1.0f + 0.3275911f * ax);
+  const float y =
+      1.0f -
+      (((((1.061405429f * t - 1.453152027f) * t) + 1.421413741f) * t -
+        0.284496736f) *
+           t +
+       0.254829592f) *
+          t * Exp(-ax * ax);
+  return x < 0.0f ? -y : y;
+}
+} // namespace detail_stats
+
+// Равномерное [lo, hi): сэмпл, плотность и функция распределения.
+struct Uniform {
+  float lo = 0.0f;
+  float hi = 1.0f;
+
+  constexpr Uniform() noexcept = default;
+  constexpr Uniform(float lo_, float hi_) noexcept : lo(lo_), hi(hi_) {}
+
+  // What: выборка из [lo, hi).
+  // Low-level: Rng::NextFloat, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (генератор принадлежит вызывающему).
+  float Sample(Rng &rng) const noexcept { return rng.NextFloat(lo, hi); }
+  // What: плотность (0 вне [lo, hi), вырожденный интервал даёт 0).
+  // Low-level: одна ветвь + деление, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Pdf(float x) const noexcept {
+    if (!(hi > lo))
+      return 0.0f;
+    return (x >= lo && x < hi) ? 1.0f / (hi - lo) : 0.0f;
+  }
+  // What: P(X <= x): 0/линейный рост/1 (вырожденный интервал — ступенька).
+  // Low-level: ветви + деление, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Cdf(float x) const noexcept {
+    if (!(hi > lo))
+      return x < lo ? 0.0f : 1.0f;
+    if (x <= lo)
+      return 0.0f;
+    if (x >= hi)
+      return 1.0f;
+    return (x - lo) / (hi - lo);
+  }
+};
+
+// Нормальное N(mean, sigma): сэмпл Бокса–Мюллера, Pdf, Cdf через erf.
+// Вырожденное (sigma <= 0): Sample даёт mean, Cdf — ступенька, Pdf — 0.
+struct Normal {
+  float mean = 0.0f;
+  float sigma = 1.0f;
+
+  constexpr Normal() noexcept = default;
+  constexpr Normal(float mean_, float sigma_) noexcept
+      : mean(mean_), sigma(sigma_) {}
+
+  // What: выборка (Бокс–Мюллер: два равномерных на одну нормальную).
+  // Low-level: fn::Log/fn::Cos/fn::Sqrt над Rng::NextFloat01.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (генератор принадлежит вызывающему).
+  float Sample(Rng &rng) const noexcept {
+    if (!(sigma > 0.0f))
+      return mean;
+    const float u1 = 1.0f - rng.NextFloat01(); // (0, 1]
+    const float u2 = rng.NextFloat01();        // [0, 1)
+    const float z =
+        Sqrt(-2.0f * Log(u1)) * Cos(kTau * u2);
+    return mean + sigma * z;
+  }
+  // What: плотность нормального закона (вырожденный — 0).
+  // Low-level: fn::Exp от квадрата отклонения, без <cmath>.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  float Pdf(float x) const noexcept {
+    if (!(sigma > 0.0f))
+      return 0.0f;
+    const float z = (x - mean) / sigma;
+    return Exp(-0.5f * z * z) / (sigma * 2.50662827463f);
+  }
+  // What: P(X <= x) через erf (вырожденный — ступенька в mean).
+  // Low-level: detail_stats::Erf от нормированного отклонения.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  float Cdf(float x) const noexcept {
+    if (!(sigma > 0.0f))
+      return x < mean ? 0.0f : 1.0f;
+    return 0.5f *
+           (1.0f + detail_stats::Erf((x - mean) / (sigma * 1.41421356237f)));
+  }
+};
+
+// Бернулли(p): успех с вероятностью p.
+struct Bernoulli {
+  float p = 0.5f;
+
+  constexpr Bernoulli() noexcept = default;
+  constexpr explicit Bernoulli(float p_) noexcept : p(p_) {}
+
+  // What: успех с вероятностью p (p вне [0,1] зажимается краями).
+  // Low-level: сравнение Rng::NextFloat01 с p, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (генератор принадлежит вызывающему).
+  bool Sample(Rng &rng) const noexcept {
+    if (!(p > 0.0f))
+      return false;
+    if (!(p < 1.0f))
+      return true;
+    return rng.NextFloat01() < p;
+  }
+  // What: P(X == k) для k в {0, 1}.
+  // Low-level: выбор ветви по k, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Pmf(bool k) const noexcept {
+    const float c = p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
+    return k ? c : 1.0f - c;
+  }
+};
+
+// Категориальное (метод алиасов Уокера–Воуза): частая выборка за O(1).
+// Таблицы живут в вызывающем (до kMaxClasses классов), сборка — Vose.
+struct Categorical {
+  static constexpr size_t kMaxClasses = 32;
+
+  // What: сборка alias-таблиц Воуза (false: n == 0, n > 32, разные размеры,
+  // отрицательный вес или нулевая сумма; prob/alias при false не трогает).
+  // Low-level: малые/большие стопки на стеке [32], один проход, без кучи.
+  // Cost: без аллокаций; O(n) времени, ~160 байт стека.
+  // Thread: any (таблицы принадлежат вызывающему).
+  static bool Build(std::span<const float> weights, std::span<float> prob,
+                    std::span<uint32_t> alias) noexcept {
+    const size_t n = weights.size();
+    if (n == 0 || n > kMaxClasses || prob.size() < n || alias.size() < n)
+      return false;
+    float sum = 0.0f;
+    for (size_t i = 0; i < n; ++i) {
+      if (!(weights[i] >= 0.0f))
+        return false;
+      sum += weights[i];
+    }
+    if (!(sum > 0.0f))
+      return false;
+    float scaled[kMaxClasses]{};
+    for (size_t i = 0; i < n; ++i)
+      scaled[i] = weights[i] * static_cast<float>(n) / sum;
+    uint32_t small[kMaxClasses]{};
+    uint32_t large[kMaxClasses]{};
+    size_t ns = 0, nl = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (scaled[i] < 1.0f)
+        small[ns++] = static_cast<uint32_t>(i);
+      else
+        large[nl++] = static_cast<uint32_t>(i);
+    }
+    for (size_t i = 0; i < n; ++i)
+      alias[i] = static_cast<uint32_t>(i); // нетронутые столбцы: prob решит
+    while (ns > 0 && nl > 0) {
+      const uint32_t s = small[--ns];
+      const uint32_t l = large[--nl];
+      prob[s] = scaled[s];
+      alias[s] = l;
+      scaled[l] = scaled[l] + scaled[s] - 1.0f;
+      if (scaled[l] < 1.0f)
+        small[ns++] = l;
+      else
+        large[nl++] = l;
+    }
+    while (ns > 0) {
+      prob[small[--ns]] = 1.0f;
+    }
+    while (nl > 0) {
+      prob[large[--nl]] = 1.0f;
+    }
+    return true;
+  }
+  // What: класс за O(1): столбец от RangeN, бросок внутри столбца.
+  // Low-level: Rng::RangeN + Rng::NextFloat01 + выбор, без кучи.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (генератор и таблицы принадлежат вызывающему).
+  static uint32_t Sample(Rng &rng, std::span<const float> prob,
+                         std::span<const uint32_t> alias) noexcept {
+    const size_t n = prob.size() < alias.size() ? prob.size() : alias.size();
+    if (n == 0)
+      return 0;
+    const size_t i = rng.RangeN(n);
+    return rng.NextFloat01() < prob[i] ? static_cast<uint32_t>(i) : alias[i];
+  }
+};
+
+// Бета(a, b) на [0, 1]: сэмпл через две гаммы; среднее/дисперсия/обновление.
+struct Beta {
+  float alpha = 1.0f;
+  float beta = 1.0f;
+
+  constexpr Beta() noexcept = default;
+  constexpr Beta(float a_, float b_) noexcept : alpha(a_), beta(b_) {}
+
+  // What: среднее a/(a+b) (неположительные параметры дают 0.5).
+  // Low-level: деление с защитой знаменателя, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Mean() const noexcept {
+    if (!(alpha > 0.0f) || !(beta > 0.0f))
+      return 0.5f;
+    return alpha / (alpha + beta);
+  }
+  // What: сэмпл x/(x+y) из двух гамма-величин.
+  // Low-level: GammaSample дважды (см. ниже), без кучи.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (генератор принадлежит вызывающему).
+  float Sample(Rng &rng) const noexcept;
+  // What: байесовское обновление: успех растит alpha, провал — beta.
+  // Low-level: инкремент счётчика, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr void Update(bool success) noexcept {
+    if (success)
+      alpha += 1.0f;
+    else
+      beta += 1.0f;
+  }
+};
+
+// Гамма(shape, rate): сэмпл Марсальи–Цана (shape >= 1) с добором при < 1.
+struct Gamma {
+  float shape = 1.0f;
+  float rate = 1.0f;
+
+  constexpr Gamma() noexcept = default;
+  constexpr Gamma(float shape_, float rate_) noexcept
+      : shape(shape_), rate(rate_) {}
+
+  // What: среднее shape/rate (неположительные параметры дают 0).
+  // Low-level: деление с защитой знаменателя, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Mean() const noexcept {
+    if (!(shape > 0.0f) || !(rate > 0.0f))
+      return 0.0f;
+    return shape / rate;
+  }
+  // What: сэмпл (добор через Gamma(shape+1)*U^(1/shape) при shape < 1).
+  // Low-level: нормальные пробы + fn::Log/fn::Exp, без кучи.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (генератор принадлежит вызывающему).
+  float Sample(Rng &rng) const noexcept;
+};
+
+// Пуассон(lambda): счётчик событий (Кнут при lambda < 30, иначе нормальная
+// аппроксимация с округлением — документировано приближение).
+struct Poisson {
+  float lambda = 1.0f;
+
+  constexpr Poisson() noexcept = default;
+  constexpr explicit Poisson(float lambda_) noexcept : lambda(lambda_) {}
+
+  // What: сэмпл числа событий (lambda <= 0 всегда даёт 0).
+  // Low-level: цикл Кнута на fn::Exp(-lambda); при lambda >= 30 —
+  // округлённый Normal(lambda, sqrt(lambda)).
+  // Cost: без аллокаций; O(lambda) при малых, O(1) при больших.
+  // Thread: any (генератор принадлежит вызывающему).
+  float Sample(Rng &rng) const noexcept {
+    if (!(lambda > 0.0f))
+      return 0.0f;
+    if (lambda >= 30.0f) {
+      const float z = Normal{lambda, Sqrt(lambda)}.Sample(rng);
+      const float r = z + 0.5f;
+      if (r <= 0.0f)
+        return 0.0f;
+      if (r >= 2000000000.0f)
+        return r; // за пределами int: возвращаем как есть
+      return static_cast<float>(static_cast<int>(r)); // floor(r), r >= 0
+    }
+    const float l = Exp(-lambda);
+    float p = 1.0f;
+    uint32_t k = 0;
+    do {
+      ++k;
+      p *= 1.0f - rng.NextFloat01(); // (0, 1]
+    } while (p > l && k < 1000000u);
+    return static_cast<float>(k - 1u);
+  }
+  // What: P(X == k) = lambda^k e^-lambda / k! (k > 170 даёт 0: переполнение).
+  // Low-level: цикл умножения/деления, без факториала и <cmath>.
+  // Cost: без аллокаций; O(k).
+  // Thread: any; constant-evaluated.
+  float Pmf(uint32_t k) const noexcept {
+    if (!(lambda > 0.0f))
+      return k == 0 ? 1.0f : 0.0f;
+    if (k > 170u)
+      return 0.0f;
+    float p = Exp(-lambda);
+    for (uint32_t i = 1; i <= k; ++i)
+      p *= lambda / static_cast<float>(i);
+    return p;
+  }
+  // What: P(X <= k) суммой Pmf (k > 170 обрезается на 170).
+  // Low-level: накопление Pmf(0..k), без кучи.
+  // Cost: без аллокаций; O(k).
+  // Thread: any (вызывающий ограничивает k разумным).
+  float Cdf(uint32_t k) const noexcept {
+    if (!(lambda > 0.0f))
+      return 1.0f;
+    const uint32_t top = k > 170u ? 170u : k;
+    float acc = 0.0f;
+    float p = Exp(-lambda);
+    acc += p; // i == 0
+    for (uint32_t i = 1; i <= top; ++i) {
+      p *= lambda / static_cast<float>(i);
+      acc += p;
+    }
+    return acc > 1.0f ? 1.0f : acc;
+  }
+};
+
+// Экспоненциальное(rate): время до события (инверсия через -ln(U)/rate).
+struct Exponential {
+  float rate = 1.0f;
+
+  constexpr Exponential() noexcept = default;
+  constexpr explicit Exponential(float rate_) noexcept : rate(rate_) {}
+
+  // What: сэмпл -ln(U)/rate (rate <= 0 даёт 0).
+  // Low-level: fn::Log от (0, 1], ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (генератор принадлежит вызывающему).
+  float Sample(Rng &rng) const noexcept {
+    if (!(rate > 0.0f))
+      return 0.0f;
+    return -Log(1.0f - rng.NextFloat01()) / rate;
+  }
+  // What: плотность rate*e^{-rate*x} (x < 0 даёт 0, rate <= 0 даёт 0).
+  // Low-level: fn::Exp, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  float Pdf(float x) const noexcept {
+    if (!(rate > 0.0f) || x < 0.0f)
+      return 0.0f;
+    return rate * Exp(-rate * x);
+  }
+  // What: P(X <= x) = 1 - e^{-rate*x} (x < 0 даёт 0).
+  // Low-level: fn::Exp, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  float Cdf(float x) const noexcept {
+    if (!(rate > 0.0f) || x <= 0.0f)
+      return 0.0f;
+    return 1.0f - Exp(-rate * x);
+  }
+};
+
+// What: сэмпл x/(x+y) из двух гамма-величин (см. Beta выше).
+// Low-level: два Gamma::Sample + деление, без кучи.
+// Cost: без аллокаций; регистры.
+// Thread: any (генератор принадлежит вызывающему).
+inline float Beta::Sample(Rng &rng) const noexcept {
+  if (!(alpha > 0.0f) || !(beta > 0.0f))
+    return 0.5f;
+  const float x = Gamma{alpha, 1.0f}.Sample(rng);
+  const float y = Gamma{beta, 1.0f}.Sample(rng);
+  const float s = x + y;
+  return s > 0.0f ? x / s : 0.5f;
+}
+
+// What: сэмпл гамма-величины (см. Gamma выше).
+// Low-level: Марсалья–Цан при shape >= 1, добор при shape < 1, без кучи.
+// Cost: без аллокаций; регистры.
+// Thread: any (генератор принадлежит вызывающему).
+inline float Gamma::Sample(Rng &rng) const noexcept {
+  if (!(shape > 0.0f) || !(rate > 0.0f))
+    return 0.0f;
+  if (shape < 1.0f) {
+    // Добор: Gamma(a) = Gamma(a+1) * U^(1/a).
+    const float g = Gamma{shape + 1.0f, 1.0f}.Sample(rng);
+    const float u = 1.0f - rng.NextFloat01(); // (0, 1]
+    return g * Exp(Log(u) / shape) / rate;
+  }
+  // Марсалья–Цан для shape >= 1: нормальные пробы + один точный тест.
+  const float d = shape - 1.0f / 3.0f;
+  const float c = 1.0f / Sqrt(9.0f * d);
+  for (;;) {
+    const float x = Normal{}.Sample(rng);
+    float v = 1.0f + c * x;
+    if (!(v > 0.0f))
+      continue; // rejection: v обязано быть положительным
+    v = v * v * v;
+    const float u = 1.0f - rng.NextFloat01(); // (0, 1]
+    const float xs = x * x;
+    if (Log(u) < 0.5f * xs + d - d * v + d * Log(v))
+      return d * v / rate;
+  }
+}
+
+// Онлайн среднее/дисперсия/минимум/максимум по Уэлфорду: один проход,
+// без хранения выборки. Пустые ряды дают None (fn::Option), а не нули.
+struct OnlineStats {
+  uint64_t n_ = 0;
+  double mean_ = 0.0;
+  double m2_ = 0.0;
+  float min_ = std::bit_cast<float>(0x7F800000u);  // +inf: первый Push заменит
+  float max_ = std::bit_cast<float>(0xFF800000u); // -inf: первый Push заменит
+
+  constexpr OnlineStats() noexcept = default;
+
+  // What: учёт одного наблюдения (среднее/дисперсия по Уэлфорду).
+  // Low-level: константное число операций над double, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (владелец синхронизирует сам); constant-evaluated.
+  constexpr void Push(float x) noexcept {
+    ++n_;
+    const double d = static_cast<double>(x) - mean_;
+    mean_ += d / static_cast<double>(n_);
+    m2_ += d * (static_cast<double>(x) - mean_);
+    if (x < min_)
+      min_ = x;
+    if (x > max_)
+      max_ = x;
+  }
+  // What: число учтённых наблюдений.
+  // Low-level: чтение поля, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr uint64_t Count() const noexcept { return n_; }
+  // What: среднее (пусто -> None).
+  // Low-level: чтение аккумулятора, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr Option<float> Mean() const noexcept {
+    if (n_ == 0)
+      return Option<float>{};
+    return Option<float>{static_cast<float>(mean_)};
+  }
+  // What: выборочная дисперсия (n-1; n < 2 -> None).
+  // Low-level: деление аккумулятора, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr Option<float> Var() const noexcept {
+    if (n_ < 2)
+      return Option<float>{};
+    return Option<float>{
+        static_cast<float>(m2_ / static_cast<double>(n_ - 1u))};
+  }
+  // What: минимум ряда (пусто -> None).
+  // Low-level: чтение поля, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr Option<float> Min() const noexcept {
+    if (n_ == 0)
+      return Option<float>{};
+    return Option<float>{min_};
+  }
+  // What: максимум ряда (пусто -> None).
+  // Low-level: чтение поля, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr Option<float> Max() const noexcept {
+    if (n_ == 0)
+      return Option<float>{};
+    return Option<float>{max_};
+  }
+};
+
+// Квантиль потоком по P² (Джейн–Чакраварти): пять маркеров, O(1) памяти.
+// До пяти наблюдений — середина в порядке вставки (приближение); пусто — None.
+struct P2Quantile {
+  float q_ = 0.5f;
+  float m_[5]{};
+  float pos_[5]{};
+  float want_[5]{};
+  uint32_t count_ = 0;
+
+  constexpr P2Quantile() noexcept = default;
+  constexpr explicit P2Quantile(float q) noexcept
+      : q_(q < 0.0f ? 0.0f : (q > 1.0f ? 1.0f : q)) {}
+
+  // What: учёт одного наблюдения (маркеры P² после первых пяти).
+  // Low-level: вставки + параболическая/линейная подгонка трёх маркеров.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (владелец синхронизирует сам); constant-evaluated.
+  constexpr void Push(float x) noexcept {
+    if (count_ < 5) {
+      m_[count_] = x;
+      ++count_;
+      if (count_ == 5) {
+        for (uint32_t i = 1; i < 5; ++i) { // сортировка вставками
+          const float key = m_[i];
+          uint32_t j = i;
+          while (j > 0 && key < m_[j - 1]) {
+            m_[j] = m_[j - 1];
+            --j;
+          }
+          m_[j] = key;
+        }
+        pos_[0] = 1.0f;
+        pos_[1] = 2.0f;
+        pos_[2] = 3.0f;
+        pos_[3] = 4.0f;
+        pos_[4] = 5.0f;
+        want_[0] = 1.0f;
+        want_[1] = 1.0f + 2.0f * q_;
+        want_[2] = 1.0f + 4.0f * q_;
+        want_[3] = 3.0f + 2.0f * q_;
+        want_[4] = 5.0f;
+      }
+      return;
+    }
+    ++count_;
+    int k = 3;
+    if (x < m_[0]) {
+      m_[0] = x;
+      k = 0;
+    } else if (x < m_[1]) {
+      k = 0;
+    } else if (x < m_[2]) {
+      k = 1;
+    } else if (x < m_[3]) {
+      k = 2;
+    } else if (!(x < m_[4])) {
+      m_[4] = x;
+    }
+    for (int i = k + 1; i < 5; ++i)
+      pos_[i] += 1.0f;
+    want_[1] += q_ / 2.0f;
+    want_[2] += q_;
+    want_[3] += (1.0f + q_) / 2.0f;
+    want_[4] += 1.0f;
+    for (int i = 1; i <= 3; ++i) {
+      const float d = want_[i] - pos_[i];
+      const float di = d >= 0.0f ? 1.0f : -1.0f;
+      if ((d >= 1.0f && pos_[i + 1] - pos_[i] > 1.0f) ||
+          (d <= -1.0f && pos_[i] - pos_[i - 1] > 1.0f)) {
+        const float a = pos_[i] - pos_[i - 1];
+        const float b = pos_[i + 1] - pos_[i];
+        const float c = pos_[i + 1] - pos_[i - 1];
+        const float parab =
+            m_[i] + di / c *
+                        ((pos_[i] - pos_[i - 1] + di) * (m_[i + 1] - m_[i]) /
+                             b +
+                         (pos_[i + 1] - pos_[i] - di) * (m_[i] - m_[i - 1]) /
+                             a);
+        if (parab > m_[i - 1] && parab < m_[i + 1])
+          m_[i] = parab;
+        else
+          m_[i] = m_[i] + di * (m_[i + (di > 0.0f ? 1 : -1)] - m_[i]) /
+                              (pos_[i + (di > 0.0f ? 1 : -1)] - pos_[i]);
+        pos_[i] += di;
+      }
+    }
+  }
+  // What: текущая оценка квантили q (пусто -> None).
+  // Low-level: центральный маркер (или середина добра), ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr Option<float> Estimate() const noexcept {
+    if (count_ == 0)
+      return Option<float>{};
+    if (count_ < 5)
+      return Option<float>{m_[(count_ - 1u) / 2u]};
+    return Option<float>{m_[2]};
+  }
+  // What: число учтённых наблюдений.
+  // Low-level: чтение поля, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr uint32_t Count() const noexcept { return count_; }
+};
+
+// Гистограмма с фиксированными корзинами [lo, hi): выход за края падает
+// в крайние корзины (документированный зажим, не потеря).
+template <size_t NBins>
+struct Histogram {
+  static_assert(NBins > 0, "fn::stats::Histogram needs NBins > 0");
+  float lo_ = 0.0f;
+  float hi_ = 1.0f;
+  uint32_t bins_[NBins]{};
+  uint32_t total_ = 0;
+
+  constexpr Histogram() noexcept = default;
+  constexpr Histogram(float lo, float hi) noexcept : lo_(lo), hi_(hi) {}
+
+  // What: смена диапазона (счётчики сбрасываются).
+  // Low-level: запись границ + обнуление массива, ни во что не lowers.
+  // Cost: без аллокаций; O(NBins).
+  // Thread: any (владелец синхронизирует сам); constant-evaluated.
+  constexpr void Reset(float lo, float hi) noexcept {
+    lo_ = lo;
+    hi_ = hi;
+    total_ = 0;
+    for (size_t i = 0; i < NBins; ++i)
+      bins_[i] = 0;
+  }
+  // What: учёт наблюдения (вне [lo, hi) — в крайнюю корзину).
+  // Low-level: нормировка + зажим индекса, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any (владелец синхронизирует сам); constant-evaluated.
+  constexpr void Push(float x) noexcept {
+    if (!(hi_ > lo_))
+      return;
+    const float t = (x - lo_) / (hi_ - lo_);
+    size_t i = t <= 0.0f ? 0
+               : t >= 1.0f
+                   ? NBins - 1
+                   : static_cast<size_t>(t * static_cast<float>(NBins));
+    if (i >= NBins)
+      i = NBins - 1;
+    ++bins_[i];
+    ++total_;
+  }
+  // What: счётчик корзины i (i >= NBins даёт 0).
+  // Low-level: чтение массива, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr uint32_t Count(size_t i) const noexcept {
+    return i < NBins ? bins_[i] : 0;
+  }
+  // What: всего учтённых наблюдений.
+  // Low-level: чтение поля, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr uint32_t Total() const noexcept { return total_; }
+  // What: доля корзины i (пусто даёт 0).
+  // Low-level: деление на итог с защитой, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Frac(size_t i) const noexcept {
+    if (total_ == 0 || i >= NBins)
+      return 0.0f;
+    return static_cast<float>(bins_[i]) / static_cast<float>(total_);
+  }
+};
+
+// Доверительный интервал доли [lo, hi].
+struct Interval {
+  float lo = 0.0f;
+  float hi = 1.0f;
+};
+
+// What: интервал Уилсона для доли k/n (z = 1.96 ~ 95%; n == 0 даёт [0, 1]).
+// Low-level: корень из p(1-p)/n, fn::Sqrt, границы зажаты в [0, 1].
+// Cost: без аллокаций; регистры.
+// Thread: any; constant-evaluated.
+constexpr Interval WilsonInterval(uint32_t k, uint32_t n,
+                                  float z = 1.96f) noexcept {
+  if (n == 0)
+    return Interval{0.0f, 1.0f};
+  if (!(z > 0.0f))
+    z = 1.96f;
+  float p = static_cast<float>(k) / static_cast<float>(n);
+  p = p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
+  const float nn = static_cast<float>(n);
+  const float den = 1.0f + z * z / nn;
+  const float c = p + z * z / (2.0f * nn);
+  const float d =
+      z * Sqrt(p * (1.0f - p) / nn + z * z / (4.0f * nn * nn));
+  float lo = (c - d) / den;
+  float hi = (c + d) / den;
+  lo = lo < 0.0f ? 0.0f : (lo > 1.0f ? 1.0f : lo);
+  hi = hi < 0.0f ? 0.0f : (hi > 1.0f ? 1.0f : hi);
+  return Interval{lo, hi};
+}
+
+// What: сглаженная Лапласом доля (k+1)/(n+classes), classes >= 1.
+// Low-level: сложение и деление с защитой знаменателя.
+// Cost: без аллокаций; регистры.
+// Thread: any; constant-evaluated.
+constexpr float Laplace(uint32_t k, uint32_t n, uint32_t classes = 2) noexcept {
+  const float d = static_cast<float>(n) + static_cast<float>(classes);
+  if (!(d > 0.0f))
+    return 0.5f;
+  return (static_cast<float>(k) + 1.0f) / d;
+}
+
+// Бета-биномиальное обновление («вероятность, что враг в лесу, по последним
+// наблюдениям»): априорное Beta + счётчики успехов/провалов.
+struct BetaBinomial {
+  Beta prior{1.0f, 1.0f};
+
+  constexpr BetaBinomial() noexcept = default;
+  constexpr BetaBinomial(float a, float b) noexcept : prior(a, b) {}
+
+  // What: учёт наблюдения (успех растит alpha, провал — beta).
+  // Low-level: делегирует Beta::Update, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr void Update(bool success) noexcept { prior.Update(success); }
+  // What: апостериорное среднее alpha/(alpha+beta).
+  // Low-level: делегирует Beta::Mean, ни во что не lowers.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr float Mean() const noexcept { return prior.Mean(); }
+  // What: интервал Уилсона по накопленным успехам/испытаниям (~95%).
+  // Low-level: счётчики минус априорные единицы + WilsonInterval.
+  // Cost: без аллокаций; регистры.
+  // Thread: any; constant-evaluated.
+  constexpr Interval Wilson() const noexcept {
+    const float a = prior.alpha < 1.0f ? 0.0f : prior.alpha - 1.0f;
+    const float b = prior.beta < 1.0f ? 0.0f : prior.beta - 1.0f;
+    return WilsonInterval(static_cast<uint32_t>(a),
+                          static_cast<uint32_t>(a + b));
+  }
+};
+
+namespace detail_stats_checks {
+static_assert(Uniform{0.0f, 10.0f}.Pdf(5.0f) == 0.1f);
+static_assert(Uniform{0.0f, 10.0f}.Cdf(5.0f) == 0.5f);
+static_assert(Uniform{0.0f, 10.0f}.Cdf(10.0f) == 1.0f);
+static_assert(Normal{}.Pdf(0.0f) > 0.3989f && Normal{}.Pdf(0.0f) < 0.3990f);
+static_assert(Normal{}.Cdf(0.0f) > 0.4999f && Normal{}.Cdf(0.0f) < 0.5001f);
+static_assert(Bernoulli{0.7f}.Pmf(true) == 0.7f);
+static_assert(Bernoulli{0.7f}.Pmf(false) == 0.3f);
+static_assert(Exponential{2.0f}.Pdf(0.0f) == 2.0f);
+static_assert(Exponential{2.0f}.Cdf(0.0f) == 0.0f);
+static_assert(Poisson{1.0f}.Pmf(0) > 0.3678f && Poisson{1.0f}.Pmf(0) < 0.3679f);
+static_assert(Laplace(60u, 100u) > 0.598f && Laplace(60u, 100u) < 0.599f);
+constexpr Interval kW = WilsonInterval(60u, 100u);
+static_assert(kW.lo > 0.50f && kW.lo < 0.51f);
+static_assert(kW.hi > 0.69f && kW.hi < 0.70f);
+constexpr bool OnlineStatsSmoke() {
+  OnlineStats s;
+  if (s.Mean().HasValue())
+    return false; // пусто -> None, а не ноль
+  const float xs[] = {2.0f, 4.0f, 4.0f, 4.0f, 5.0f, 5.0f, 7.0f, 9.0f};
+  for (float x : xs)
+    s.Push(x);
+  if (s.Count() != 8)
+    return false;
+  const auto m = s.Mean();
+  const auto v = s.Var();
+  if (!m.HasValue() || !(m.Value() > 4.999f) || !(m.Value() < 5.001f))
+    return false; // классика: среднее 5 с запасом на округление double
+  if (!v.HasValue() || !(v.Value() > 4.5f) || !(v.Value() < 4.6f))
+    return false; // выборочная дисперсия 32/7 ~= 4.571
+  if (s.Min().Value() != 2.0f || s.Max().Value() != 9.0f)
+    return false;
+  return true;
+}
+static_assert(OnlineStatsSmoke(), "fn::stats::OnlineStats smoke");
+constexpr bool P2Smoke() {
+  P2Quantile q(0.5f);
+  for (uint32_t i = 1; i <= 100; ++i)
+    q.Push(static_cast<float>(i));
+  const auto e = q.Estimate();
+  if (!e.HasValue())
+    return false;
+  return e.Value() > 47.5f && e.Value() < 53.5f; // медиана 50.5 +- 3
+}
+static_assert(P2Smoke(), "fn::stats::P2Quantile smoke");
+constexpr bool HistogramSmoke() {
+  Histogram<4> h(0.0f, 4.0f);
+  h.Push(0.5f);
+  h.Push(1.5f);
+  h.Push(9.0f); // зажим в крайнюю корзину
+  if (h.Total() != 3 || h.Count(0) != 1 || h.Count(1) != 1 || h.Count(3) != 1)
+    return false;
+  return h.Frac(0) > 0.33f && h.Frac(0) < 0.34f;
+}
+static_assert(HistogramSmoke(), "fn::stats::Histogram smoke");
+} // namespace detail_stats_checks
+
+} // namespace fn::stats

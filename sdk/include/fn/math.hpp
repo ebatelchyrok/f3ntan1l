@@ -24,6 +24,8 @@ inline constexpr double kPiD = 3.14159265358979323846;
 inline constexpr double kHalfPiD = 1.57079632679489661923;
 inline constexpr double kInvTauD = 0.15915494309189533577; // 1/(2*pi)
 inline constexpr double kTanPi8D = 0.41421356237309504880; // tan(pi/8)
+inline constexpr double kLn2D = 0.69314718055994530942;   // ln(2)
+inline constexpr double kED = 2.71828182845904523536;     // e
 
 // Quiet NaN without <cmath>: bit pattern only, no FP trap, constexpr-safe.
 constexpr float QuietNaN() noexcept {
@@ -88,6 +90,28 @@ constexpr double AtanCore(double t) noexcept {
   if (t > kTanPi8D)
     return 2.0 * AtanSmall(t / (1.0 + SqrtD(1.0 + t * t)));
   return AtanSmall(t);
+}
+
+// exp on |r| <= ln2/2: degree-6 Taylor in r (Horner), rel err < 2e-7 there.
+constexpr double ExpPoly(double r) noexcept {
+  return 1.0 +
+         r * (1.0 + r * (0.5 + r * (0.16666666666666666 +
+                                   r * (0.041666666666666664 +
+                                        r * (0.008333333333333333 +
+                                             r * 0.001388888888888889)))));
+}
+
+// atanh series for Log: 2*t*(1 + t^2/3 + t^4/5 + ... + t^10/11),
+// |t| <= 1/3 after the mantissa split, abs err < 2e-7 there.
+constexpr double AtanhPoly(double t) noexcept {
+  const double t2 = t * t;
+  return 2.0 * t *
+         (1.0 +
+          t2 * (0.33333333333333331 +
+                t2 * (0.2 + t2 * (0.14285714285714285 +
+                                  t2 * (0.11111111111111110 +
+                                        t2 * (0.090909090909090909 +
+                                              t2 * 0.076923076923076923))))));
 }
 
 } // namespace detail_math
@@ -189,6 +213,55 @@ constexpr float AngleLerp(float a, float b, float t) noexcept {
   return a + WrapPi(b - a) * t;
 }
 
+// What: e^x, overflow to +inf, underflow flushes to +0, NaN propagates.
+// Low-level: range reduction x = k*ln2 + r + degree-6 Taylor, 2^k via bits.
+// Cost: no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+constexpr float Exp(float x) noexcept {
+  if (!(x == x))
+    return detail_math::QuietNaN();
+  if (x >= 88.722839f)
+    return std::bit_cast<float>(0x7F800000u);
+  if (x <= -104.0f)
+    return 0.0f;
+  const double xd = static_cast<double>(x);
+  const long long k =
+      static_cast<long long>(xd / detail_math::kLn2D + (xd >= 0.0 ? 0.5 : -0.5));
+  const double p =
+      detail_math::ExpPoly(xd - static_cast<double>(k) * detail_math::kLn2D);
+  const double s = std::bit_cast<double>(
+      static_cast<uint64_t>(1023 + k) << 52); // exact 2^k, |k| <= 151
+  return static_cast<float>(p * s);
+}
+
+// What: natural log; Log(0) is -inf, negatives and NaN give quiet NaN.
+// Low-level: exponent/mantissa bit split + atanh series in double.
+// Cost: no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+constexpr float Log(float x) noexcept {
+  if (!(x == x) || x < 0.0f)
+    return detail_math::QuietNaN();
+  if (x == 0.0f)
+    return std::bit_cast<float>(0xFF800000u); // -inf
+  if (x == std::bit_cast<float>(0x7F800000u))
+    return std::bit_cast<float>(0x7F800000u); // +inf
+  int e = 0;
+  float m = x;
+  uint32_t u = std::bit_cast<uint32_t>(m);
+  int exp = static_cast<int>((u >> 23) & 0xFFu) - 127;
+  if (exp == -127) { // subnormal: scale into the normal range first
+    m = x * 33554432.0f; // exact 2^25
+    u = std::bit_cast<uint32_t>(m);
+    exp = static_cast<int>((u >> 23) & 0xFFu) - 127 - 25;
+  }
+  e = exp;
+  u = (u & 0x7FFFFFu) | (127u << 23); // mantissa in [1, 2)
+  const double md = static_cast<double>(std::bit_cast<float>(u));
+  const double t = (md - 1.0) / (md + 1.0);
+  const double y = detail_math::AtanhPoly(t);
+  return static_cast<float>(static_cast<double>(e) * detail_math::kLn2D + y);
+}
+
 } // namespace fn
 
 // Compile-time proof the core is CRT-free: constant evaluation cannot call
@@ -203,5 +276,18 @@ static_assert(!(::fn::Hypot(::fn::detail_math::QuietNaN(), 1.0f) ==
                 ::fn::Hypot(::fn::detail_math::QuietNaN(), 1.0f)),
               "fn::Hypot propagates NaN");
 static_assert(::fn::WrapPi(0.0f) == 0.0f, "fn::WrapPi zero");
+static_assert(::fn::Exp(0.0f) == 1.0f, "fn::Exp zero");
+static_assert(::fn::Exp(1.0f) > 2.718281f && ::fn::Exp(1.0f) < 2.718283f,
+              "fn::Exp one is e");
+static_assert(::fn::Exp(-1.0f) > 0.367879f && ::fn::Exp(-1.0f) < 0.367880f,
+              "fn::Exp minus one");
+static_assert(::fn::Exp(100.0f) == 0x1p128f, "fn::Exp overflow is +inf");
+static_assert(::fn::Exp(-1000.0f) == 0.0f, "fn::Exp underflow flushes to zero");
+static_assert(::fn::Log(1.0f) == 0.0f, "fn::Log one");
+static_assert(::fn::Log(2.718281828f) > 0.999999f &&
+                  ::fn::Log(2.718281828f) < 1.000001f,
+              "fn::Log of e is one");
+static_assert(::fn::Log(0.0f) == 0x1p128f * -1.0f, "fn::Log zero is -inf");
+static_assert(!(::fn::Log(-1.0f) == ::fn::Log(-1.0f)), "fn::Log negative is NaN");
 static_assert(::fn::Clamp(2.0f, 0.0f, 1.0f) == 1.0f, "fn::Clamp via algo");
 static_assert(::fn::Lerp(0.0f, 10.0f, 0.5f) == 5.0f, "fn::Lerp via algo");
