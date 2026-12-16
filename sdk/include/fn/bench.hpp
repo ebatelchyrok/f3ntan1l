@@ -70,7 +70,7 @@ inline void SetClockForTests(ClockFn c) noexcept { detail::g_clock = c; }
 inline double NowNs() noexcept {
   if (detail::g_clock != nullptr)
     return detail::g_clock();
-  const CrtApi* crt = detail::LoadCrt();
+  const ::fn::CrtApi* crt = ::fn::detail::LoadCrt();
   if (crt != nullptr && crt->NanoTime != nullptr)
     return crt->NanoTime() * 1e9;
   return 0.0;
@@ -83,7 +83,7 @@ inline double NowNs() noexcept {
 inline bool HasClock() noexcept {
   if (detail::g_clock != nullptr)
     return true;
-  const CrtApi* crt = detail::LoadCrt();
+  const ::fn::CrtApi* crt = ::fn::detail::LoadCrt();
   return crt != nullptr && crt->NanoTime != nullptr;
 }
 
