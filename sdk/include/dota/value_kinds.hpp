@@ -9,18 +9,22 @@
 //              (см. RequireTickLocal в live.hpp).
 //   Live<T>  — хранимая ручка с поколением; вид открывается только из GameCtx.
 //   Snap<T>  — пин эпохи кольца версий (В0-2): копия значения + замороженные
-//              поля колонок SoA на момент захвата (FrozenRow); читается из
-//              GameCtx/WorkerCtx/DrawCtx. Publish следующего тика её не меняет:
-//              Value() отдаёт пин идентификатора (геттеры через T читают живой
-//              мир, как в Now), а Frozen() — поля тика N.
+//              поля колонок SoA на момент захвата (FrozenRow). Publish
+//              следующего тика её не меняет: Frozen() — поля тика N, доступен
+//              без контекста из GameCtx/WorkerCtx/DrawCtx (свои байты, вербов
+//              нет); Value() — только GameCtx и только пин идентификатора
+//              (геттеры через T читают живой мир, как в Now, — воркеру/кадру
+//              он недоступен, иначе верб ушёл бы вне игрового потока).
+//              Строится только через CaptureSnap (ctor закрыт).
 //   Sim<T>   — значение внутри ветви мира; читается только через Branch
-//              (токен своей живой ветви), ветвь выдаётся из WorkerCtx
-//              (полноценные ветви — волна 6).
+//              (токен своей живой ветви): и Value(branch), и Frozen(branch),
+//              ветвь выдаётся из WorkerCtx (полноценные ветви — волна 6).
 //   Ghost<T> — последнее известное + предсказание с уверенностью
 //              (fn::Estimate); читается везде; замороженные поля — через
 //              Frozen(), Last() отдаёт пин идентификатора.
-// Преобразования только явные: live.Now(g), now.Value(g), now.Live(),
-// snap.Live(), snap.Frozen(), ghost.Last()/Now(g), branch.Of(live).
+// Преобразования только явные: CaptureSnap(v), live.Now(g), now.Value(g),
+// now.Live(), snap.Value(g), snap.Live(), snap.Frozen(), ghost.Last()/Now(g),
+// branch.Of(live), sim.Value(b), sim.Frozen(b).
 // Полная таблица — docs/value_kinds.md.
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только Handle,
@@ -262,11 +266,14 @@ template <class R, std::size_t D> constexpr bool ContainsSim() {
 
 // Ветвь мира (заготовка; полноценные ветви — волна 6). Выдаётся только из
 // WorkerCtx, поэтому Sim<T> транзитивно доступен только на воркере. Токен —
-// адрес выдавшего контекста, он же заимствование: ветвь не живёт дольше него;
-// две ветви из одного контекста делят ветвь (общий токен), мёртвая ветвь —
-// Branch{} по умолчанию. Токен приватный: подделать ветвь присваиванием из
-// чужого контекста нельзя, сверка — через Token().
+// адрес выдавшего контекста, он же заимствование: ветвь не живёт дольше него
+// (как string_view не живёт дольше строки — висячая ветвь ловится только
+// этой конвенцией, IsLive видит лишь ненулевой указатель); две ветви из
+// одного контекста делят ветвь (общий токен), мёртвая ветвь — Branch{} по
+// умолчанию. Токен приватный: сверка только внутри Sim<T>, наружу не отдаётся.
 struct Branch {
+  template <typename T> friend class Sim;
+
   constexpr Branch() noexcept = default;
 
   // What: открывает ветвь на воркерском контексте (токен — его адрес).
@@ -275,17 +282,11 @@ struct Branch {
   // Thread: worker pool; вызывать на живом WorkerCtx, ветвь не дольше него.
   explicit Branch(const ctx::WorkerCtx &w) noexcept : tok_(&w) {}
 
-  // What: жива ли ветвь (не Branch{} по умолчанию).
+  // What: жива ли ветвь (не Branch{} по умолчанию; висячую не ловит).
   // Low-level: сравнение указателя, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
   constexpr bool IsLive() const noexcept { return tok_ != nullptr; }
-
-  // What: токен ветви для сверки внутри Sim<T>::Value.
-  // Low-level: чтение поля, ни во что не lowers.
-  // Cost: ноль; без аллокаций и локов.
-  // Thread: any.
-  constexpr const void *Token() const noexcept { return tok_; }
 
   // What: вводит ручку в ветвь (сущности нет в ветви — пусто).
   // Low-level: копия значения + заморозка строки колонок на входе в ветвь;
@@ -299,6 +300,12 @@ struct Branch {
 
 private:
   const void *tok_ = nullptr;
+
+  // What: токен ветви для сверки внутри Sim<T> (только friend-доступ).
+  // Low-level: чтение поля, ни во что не lowers.
+  // Cost: ноль; без аллокаций и локов.
+  // Thread: any.
+  constexpr const void *Token() const noexcept { return tok_; }
 };
 
 // Неизменяемое значение закреплённой эпохи кольца версий (В0-2).
@@ -306,12 +313,14 @@ private:
 //   - val_: копия значения (для типов-данных из сторов — CTree/CRune/CWard —
 //     копия несёт данные целиком; для ручек-сущностей — CHero/CNPC/... —
 //     копия фиксирует идентификатор и эпоху, а геттеры через T читают живой
-//     мир, как в Now);
+//     мир, как в Now, — поэтому Value() отдан только GameCtx);
 //   - frozen_: замороженная строка колонок SoA на момент захвата — поля тика
 //     N (Hp/MaxHp/Mana/Pos/Team/...), Publish следующего тика её не меняет;
+//     читается без контекста (воркер/кадр — только так);
 //   - epoch_/pinned_: тик захвата и факт привязки к часам хоста.
-// Сеттеров нет специально. Снимок владеет своими байтами: память кольца он не
-// заимствует, поэтому безопасен дольше grace-периода SnapshotView (тик + 1).
+// Строится только через CaptureSnap (ctor закрыт), сеттеров нет специально.
+// Снимок владеет своими байтами: память кольца он не заимствует, поэтому
+// безопасен дольше grace-периода SnapshotView (тик + 1).
 template <typename T> class Snap {
   static_assert(HandleEntity<T>,
                 "[SAM190-E10] Snap<T> работает только с ручками сущностей "
@@ -326,13 +335,6 @@ template <typename T> class Snap {
 
 public:
   constexpr Snap() noexcept = default;
-
-  // What: закрепляет копию вида за эпохой и морозит строку колонок.
-  // Low-level: копия T + тик + FreezeRow(Id()) в момент вызова.
-  // Cost: копия T + скан окна колонок, без аллокаций и локов.
-  // Thread: game thread в фазе чтения тика (колонки — снимок этого тика).
-  explicit Snap(const T &v, uint32_t epoch, bool pinned = true) noexcept
-      : val_(v), epoch_(epoch), pinned_(pinned), frozen_(FreezeRow(v.Id())) {}
 
   // What: эпоха закрепления (тик кольца В0-2).
   // Low-level: чтение поля, ни во что не lowers.
@@ -352,30 +354,25 @@ public:
   // Thread: any.
   const FrozenRow &Frozen() const noexcept { return frozen_; }
 
-  // What: пин идентификатора из GameCtx (поля через T читают живой мир).
+  // What: пин идентификатора из GameCtx (геттеры через T читают живой мир,
+  // как в Now, — легально только на игровом потоке).
   // Low-level: ссылка на поле, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
-  // Thread: game thread, worker pool или кадр (по типу контекста).
+  // Thread: game thread only.
   const T &Value(const ctx::GameCtx &) const noexcept { return val_; }
 
-  // What: пин идентификатора на воркере (см. GameCtx-перегрузку).
-  // Low-level: ссылка на поле, ни во что не lowers.
-  // Cost: ноль; без аллокаций и локов.
-  // Thread: worker pool only.
-  const T &Value(const ctx::WorkerCtx &) const noexcept { return val_; }
-
-  // What: пин идентификатора в кадре (см. GameCtx-перегрузку).
-  // Low-level: ссылка на поле, ни во что не lowers.
-  // Cost: ноль; без аллокаций и локов.
-  // Thread: кадр (OnFrame/OnDraw) only.
-  const T &Value(const ctx::DrawCtx &) const noexcept { return val_; }
-
-  // What: запрет чтения снимка из остальных контекстов (см. RequireSnapIn).
+  // What: запрет пина вне GameCtx (см. RequireSnapIn): воркер/кадр читают
+  // снимок только через Frozen() (свои байты тика N, без вербов).
   // Low-level: только компиляция; рантайм-кода нет.
   // Cost: только компиляция; рантайм-кода нет.
-  // Thread: любая (отвергается везде, кроме Game/Worker/Draw).
+  // Thread: любая (отвергается везде, кроме GameCtx).
   template <typename Ctx> const T &Value(const Ctx &) const noexcept {
-    RequireSnapIn<Ctx>();
+    static_assert(std::is_same_v<Ctx, ctx::GameCtx>,
+                  "[SAM190-E13] Snap<T>::Value — только dota::GameCtx (пин "
+                  "идентификатора; геттеры через T читают живой мир, как в "
+                  "Now). На воркере/кадре снимок читается через Frozen() "
+                  "(поля тика N без контекста и без вербов). Хук/инит/ожидание "
+                  "— через Live/Ghost. См. docs/value_kinds.md.");
     return val_;
   }
 
@@ -384,6 +381,16 @@ public:
   // Cost: ноль; без аллокаций и локов.
   // Thread: any (вид открывается позже через live.Now(g)).
   ::dota::Live<T> Live() const noexcept { return ::dota::Live<T>(val_); }
+
+private:
+  // What: единственный путь сборки — CaptureSnap (эпоха только с часов хоста).
+  // Low-level: копия T + тик + FreezeRow(Id()) в момент вызова.
+  // Cost: копия T + скан окна колонок, без аллокаций и локов.
+  // Thread: game thread в фазе чтения тика (колонки — снимок этого тика).
+  explicit Snap(const T &v, uint32_t epoch, bool pinned) noexcept
+      : val_(v), epoch_(epoch), pinned_(pinned), frozen_(FreezeRow(v.Id())) {}
+
+  template <typename U> friend Snap<U> CaptureSnap(const U &) noexcept;
 };
 
 // What: закрепляет копию вида за текущей эпохой хоста и морозит поля.
@@ -496,11 +503,11 @@ public:
 // Сущность внутри ветви мира (заготовка; полноценные ветви — волна 6).
 // Тривиально копируема, без vtable (AGENTS.md §4). Состав: пин ручки +
 // замороженная строка колонок на входе в ветвь (Frozen()). Без токена своей
-// живой ветви доступа нет: Value(branch) сверяет токен в рантайме (токен —
-// рантайм-значение, ошибкой компиляции это быть не может), а чтение через
-// любой контекст отвергается компилятором (см. ниже). Геттеры через T в
-// заготовке читают живой мир, как в Now, — веточного стора ещё нет (волна 6);
-// замороженные поля входа в ветвь — через Frozen().
+// живой ветви доступа нет: Value(branch) и Frozen(branch) сверяют токен в
+// рантайме (токен — рантайм-значение, ошибкой компиляции это быть не может),
+// а чтение через любой контекст отвергается компилятором (см. ниже).
+// Геттеры через T в заготовке читают живой мир, как в Now, — веточного стора
+// ещё нет (волна 6); замороженные поля входа в ветвь — через Frozen(branch).
 template <typename T> class Sim {
   static_assert(HandleEntity<T>,
                 "[SAM190-E10] Sim<T> работает только с ручками сущностей "
@@ -518,11 +525,29 @@ template <typename T> class Sim {
 public:
   constexpr Sim() noexcept = default;
 
-  // What: замороженные поля на входе в ветвь (ветвь их не меняет).
-  // Low-level: ссылка на поле, вербов не вызывает.
+  // What: замороженные поля на входе в ветвь (только с токеном своей ветви).
+  // Low-level: сверка токена + ссылка на поле, вербов не вызывает.
   // Cost: ноль; без аллокаций и локов.
   // Thread: worker pool, внутри ветви.
-  const FrozenRow &Frozen() const noexcept { return frozen_; }
+  const FrozenRow &Frozen(const Branch &b) const noexcept {
+    if (!(b.IsLive() && b.Token() == branch_))
+      FN_ASSERT(false, "Sim<T>::Frozen needs its own live Branch");
+    return frozen_;
+  }
+
+  // What: запрет чтения полей ветви как обычного контекста (см. ниже).
+  // Low-level: только компиляция; рантайм-кода нет (см. RequireTickLocal
+  // и docs/value_kinds.md: Sim<T> читается только через Branch).
+  // Cost: только компиляция; рантайм-кода нет.
+  // Thread: любая (отвергается везде, включая WorkerCtx: контекст — не ветвь).
+  template <typename Ctx> const FrozenRow &Frozen(const Ctx &) const noexcept {
+    static_assert(!sizeof(Ctx),
+                  "[SAM190-E14] Sim<T> через контекст не читается вообще — "
+                  "только Frozen(branch) с токеном своей живой ветви (ветвь "
+                  "выдаётся из dota::WorkerCtx; полноценные ветви — волна 6). "
+                  "См. docs/value_kinds.md.");
+    return frozen_;
+  }
 
   // What: значение внутри ветви (только с токеном своей живой ветви).
   // Low-level: сверка токена + ссылка на поле, вербов не вызывает.

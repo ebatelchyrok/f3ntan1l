@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- |
 | `Now<T>` | Проверено в этом тике, читает живую игру через `Value(g)` | Стек вызова | Нет, ошибка компиляции (`RequireTickLocal`, `[SAM183-E01]`) | Тик |
 | `Live<T>` | Ручка с поколением; после смерти безопасно пустеет | Где угодно | Да | — |
-| `Snap<T>` | Пин эпохи кольца (В0-2): копия значения + замороженные поля тика N (`Frozen()`) | Задача, пока жива задача | Да (`IsPinned()` — привязка к часам хоста) | `Epoch()` |
+| `Snap<T>` | Пин эпохи кольца (В0-2): копия значения + замороженные поля тика N (`Frozen()`); `Value(g)` — только пин идентификатора на игровом потоке | Задача, пока жива задача | Да (`IsPinned()` — привязка к часам хоста) | `Epoch()` |
 | `Sim<T>` | Значение внутри ветви мира (заготовка; ветви — волна 6) | Только внутри ветви | Нет (`RequireSimLocal`, `[SAM190-E15]`) | Ветвь |
 | `Ghost<T>` | Последнее известное + предсказание с уверенностью (`fn::Estimate`) | Где угодно | Да | `SeenTick()` |
 
@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `Now<T>` | `GameCtx`, через `now.Value(g)` | `[SAM190-E11]` |
 | `Live<T>` | `GameCtx` (`live.Now(g)`) | `[SAM190-E12]` |
-| `Snap<T>` | `GameCtx`, `WorkerCtx`, `DrawCtx` (Frame = кадр: `OnFrame`/`OnDraw`) | `[SAM190-E13]` |
+| `Snap<T>` | `Value` — только `GameCtx`; `Frozen()` — без контекста из `GameCtx`/`WorkerCtx`/`DrawCtx` (Frame = кадр: `OnFrame`/`OnDraw`) | `[SAM190-E13]` |
 | `Sim<T>` | Ни один контекст напрямую; только `Value(branch)` | `[SAM190-E14]` |
 | `Ghost<T>` | Везде (ограничений нет) | — |
 
@@ -34,11 +34,13 @@
 
 | Из → в | Как | Что может не получиться |
 | --- | --- | --- |
+| `T` → `Snap` | `CaptureSnap(v)` (единственный путь, ctor закрыт) | Часов хоста нет: `IsPinned() == false`, эпоха неизвестна |
 | `Live` → `Now` | `live.Now(g)` | Сущность умерла/исчезла: пустой `fn::Option` |
 | `Now` → `T` | `now.Value(g)` | Только в `GameCtx`, иначе `[SAM190-E11]` |
 | `Now` → `Live` | `now.Live()` | Всегда успешно |
+| `Snap` → `T` (пин) | `snap.Value(g)` | Только в `GameCtx`, иначе `[SAM190-E13]`; геттеры через `T` читают живой мир, как в `Now` |
 | `Snap` → `Live` | `snap.Live()` | Всегда успешно |
-| `Snap/Ghost/Sim` → поля тика | `snap.Frozen().Hp()`, `ghost.Frozen().Pos()`, `sim.Frozen().Hp()` | Строки не было в колонках при захвате: нули (`HasRow() == false`) |
+| `Snap/Ghost/Sim` → поля тика | `snap.Frozen().Hp()`, `ghost.Frozen().Pos()`, `sim.Frozen(b).Hp()` | Строки не было в колонках при захвате: нули (`HasRow() == false`) |
 | `Live` → `Sim` | `branch.Of(live)` | Мёртвая ручка/ветвь: пустой `fn::Option` |
 | `Ghost` → `Now` | `ghost.Now(g)` | Не видна сейчас: пустой `fn::Option` |
 | `Now` → `Ghost` | хост ведёт сам при уходе в туман (`Ghost::FromSeen`) | — |
@@ -47,7 +49,7 @@
 Чего нет (и не будет до волны 6): `Snap` → `Now` (снимок
 переоткрывается через `snap.Live().Now(g)`), `Now` → `Snap` (снимок
 закрепляется эпохой на старте тика через `CaptureSnap`, а не из вида),
-`Sim` → наружу (из ветви читается только `Value(branch)`).
+`Sim` → наружу (из ветви читаются только `Value(branch)`/`Frozen(branch)`).
 
 ## Что именно фиксирует `Snap<T>` ([decision])
 
@@ -57,11 +59,13 @@
 - Для типов-данных из сторов (`CTree`/`CRune`/`CWard`) копия несёт данные
   целиком: `Value()` сам по себе заморожен.
 - Для ручек-сущностей (`CHero`/`CNPC/...`) копия фиксирует идентификатор и
-  эпоху, а геттеры через `T` читают живой мир, как в `Now`. Приёмка «`Snap`
-  не меняется при `Publish`» держится на `Frozen()`: поля тика N (`Hp`,
-  `MaxHp`, `Mana`, `Pos`, `Team`, ...) переживают и `Publish`, и смерть
-  сущности, а расхождение «мир ушёл вперёд» ловится контрастом
-  `snap.Frozen()` vs `live.Now(g)`.
+  эпоху, а геттеры через `T` читают живой мир, как в `Now`, — поэтому
+  `Value()` отдан только `GameCtx` (на воркере/кадре не скомпилируется,
+  иначе верб ушёл бы вне игрового потока). Приёмка «`Snap` не меняется при
+  `Publish`» держится на `Frozen()`: поля тика N (`Hp`, `MaxHp`, `Mana`,
+  `Pos`, `Team`, ...) переживают и `Publish`, и смерть сущности, а
+  расхождение «мир ушёл вперёд» ловится контрастом `snap.Frozen()` vs
+  `live.Now(g)`.
 - Пин материальный (свои байты), а не заимствование кольца: держать можно
   дольше grace-периода `SnapshotView`, счётчик `SnapshotAcquire` не трогаем —
   заимствованной памяти у снимка нет. `IsPinned() == false` — часов хоста не
@@ -79,11 +83,13 @@ void Think(dota::GameCtx g, const dota::Live<dota::CHero> &target) {
   }
 }
 
-// Worker: пин эпохи и замороженные поля тика N (Hook/Init/Idle не компилируются).
+// Worker: замороженные поля тика N без контекста (Value(w) не скомпилируется:
+// пин идентификатора читает живой мир — только GameCtx).
 void Work(dota::WorkerCtx w, const dota::Snap<dota::CHero> &s) {
-  const dota::CHero &h = s.Value(w);
+  (void)w;
   if (s.Frozen().Hp() < 300.0f) { /* ... */ }
-  (void)h;
+  dota::Live<dota::CHero> id = s.Live();
+  (void)id;
 }
 
 // Ветвь (заготовка): только через токен ветви.
@@ -91,7 +97,9 @@ void SimStep(dota::WorkerCtx &w, const dota::Live<dota::CHero> &target) {
   dota::Branch b(w);
   if (auto st = b.Of(target)) {
     const dota::CHero &h = st->Value(b);  // без b — [SAM190-E14]
+    const float hp = st->Frozen(b).Hp();  // Frozen тоже только через b
     (void)h;
+    (void)hp;
   }
 }
 

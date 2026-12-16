@@ -26193,8 +26193,9 @@ bool RunSuiteSam190(const HostBindings &host,
   CHECK(static_cast<bool>(stored));
 
   // 2. Snap pins the epoch AND freezes the SoA row: identity + epoch + fields
-  // fixed at capture (see docs/value_kinds.md). Value() gives the pinned
-  // identity (getters through T read live, as in Now); Frozen() — tick-N data.
+  // fixed at capture (see docs/value_kinds.md). Value(g) gives the pinned
+  // identity (game thread only: getters through T read live, as in Now);
+  // Frozen() — tick-N data, no context, no verbs (worker/draw read it too).
   const CHero hero_now(Handle{s.hero});
   Snap<CHero> snap = CaptureSnap(hero_now);
   const uint32_t pinned_epoch = snap.Epoch();
@@ -26261,8 +26262,20 @@ bool RunSuiteSam190(const HostBindings &host,
   CHECK(snap.Epoch() == pinned_epoch); // Publish does not move the pin
   CHECK(snap.Value(dota::g).Id() == stored.Id());
   CHECK(snap.Frozen().Hp() == 850.0f); // ...frozen fields stay at tick N...
+  // Identity pin reads live on the game thread by design (same as Now);
+  // the snapshot itself is Frozen() above.
   CHECK(snap.Value(dota::g).Hp().ValueOr(0) == 100); // ...identity reads live
   CHECK(ghost.Frozen().Hp() == 850.0f); // fog does not move either
+  {
+    // Frozen bytes need no context and no verbs: readable on worker/draw.
+    dota::ctx::WorkerCtx w;
+    dota::ctx::DrawCtx d;
+    (void)w;
+    (void)d;
+    CHECK(snap.Frozen().Hp() == 850.0f);
+    CHECK(snap.Frozen().Id() == stored.Id());
+    CHECK(ghost.Frozen().Hp() == 850.0f);
+  }
   {
     auto live_view = stored.Now(ctx::g);
     CHECK(live_view.HasValue());
@@ -26275,7 +26288,8 @@ bool RunSuiteSam190(const HostBindings &host,
     CHECK(reacquired->Value(ctx::g).Hp().ValueOr(0) == 100);
   }
 
-  // 5. Sim stub: branch from WorkerCtx, Of(), Branch-gated read only.
+  // 5. Sim stub: branch from WorkerCtx, Of(), Branch-gated read only
+  // (both Value(b) and Frozen(b); contexts rejected at compile time).
   {
     dota::ctx::WorkerCtx w;
     dota::Branch b(w);
@@ -26283,11 +26297,12 @@ bool RunSuiteSam190(const HostBindings &host,
     auto sim = b.Of(stored);
     CHECK(sim.HasValue());
     CHECK(sim->Value(b).Id() == stored.Id());
-    CHECK(sim->Frozen().HasRow());
-    CHECK(sim->Frozen().Hp() == 100.0f); // froze branch-entry fields
+    CHECK(sim->Frozen(b).HasRow());
+    CHECK(sim->Frozen(b).Hp() == 100.0f); // froze branch-entry fields
     CHECK(sim->Value(b).Hp().ValueOr(0) == 100);
     Sim<CHero> copy = *sim; // trivially copyable inside the branch
     CHECK(copy.Value(b).Id() == stored.Id());
+    CHECK(copy.Frozen(b).Hp() == 100.0f); // the copy shares the branch gate
     const dota::Branch dead;
     CHECK(!dead.IsLive());
     CHECK(!dead.Of(stored).HasValue());
@@ -26338,6 +26353,8 @@ bool RunSuiteSam190(const HostBindings &host,
   CHECK(snap.Epoch() == pinned_epoch);
   CHECK(snap.Value(dota::g).Id() == stored.Id());
   CHECK(snap.Frozen().Hp() == 850.0f); // frozen outlives death
+  CHECK(ghost.Last().Id() == stored.Id()); // identity pin is verb-free, survives
+  CHECK(ghost.Frozen().Hp() == 850.0f); // ...and so do the fog fields
   CHECK(!snap.Live().Now(ctx::g).HasValue());
 
   // 8. Store types (CTree): the T copy carries data, so Value() itself is
@@ -26371,7 +26388,7 @@ bool RunSuiteSam190(const HostBindings &host,
     auto tsim = tb.Of(Live<CTree>{tree});
     CHECK(tsim.HasValue());
     CHECK(tsim->Value(tb).TreeId() == 42u);
-    CHECK(!tsim->Frozen().HasRow());
+    CHECK(!tsim->Frozen(tb).HasRow());
     const dota::Branch dead;
     CHECK(!dead.Of(Live<CTree>{tree}).HasValue());
   }

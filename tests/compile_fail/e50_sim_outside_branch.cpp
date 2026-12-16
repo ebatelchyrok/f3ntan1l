@@ -1,6 +1,6 @@
 // SAM-190: Sim<T> читается только внутри ветви через Branch (ветвь выдаётся
-// из WorkerCtx). Чтение из любого контекста напрямую не соберётся — включая
-// WorkerCtx: контекст — не ветвь, нужен токен Branch.
+// из WorkerCtx): и Value, и Frozen — только с токеном. Чтение из любого
+// контекста напрямую не соберётся — включая WorkerCtx: контекст — не ветвь.
 // EXPECT: [SAM190-E14]
 #include "dota/context.hpp"
 #include "dota/entities.hpp"
@@ -20,4 +20,6 @@ void Sam190E50SimCtx() {
   (void)sim.Value(w);
   (void)sim.Value(i);
   (void)sim.Value(n);
+  (void)sim.Frozen(g);
+  (void)sim.Frozen(w);
 }
