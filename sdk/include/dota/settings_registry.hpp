@@ -996,6 +996,12 @@ template <typename Schema> struct Registry {
     if (cb == nullptr)
       return false;
     for (size_t i = 0; i < kMaxChangeSubs; ++i) {
+      if (subs_[i].used && subs_[i].cb == cb && subs_[i].ctx == ctx)
+        return true; // пара уже подписана: второй слот не занимаем, иначе
+                     // одно событие давало бы два вызова на тот же ctx
+                     // (UnsubscribeChanges выше тоже снимает пару целиком).
+    }
+    for (size_t i = 0; i < kMaxChangeSubs; ++i) {
       if (!subs_[i].used) {
         subs_[i].cb = cb;
         subs_[i].ctx = ctx;
