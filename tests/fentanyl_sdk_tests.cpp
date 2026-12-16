@@ -11,6 +11,7 @@
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
 #include <dota/units.hpp>
+#include <dota/settings_registry.hpp>
 #include <dota/unsafe.hpp>
 #include <fn/clock.hpp>
 #include <fn/deque.hpp>
@@ -24039,7 +24040,7 @@ struct Sam179Settings {
   fn::settings::Setting<fn::settings::Hotkey> toggle{{65, 0}, "Toggle"};
   fn::settings::RenamedFrom<"old_retries", "retries"> migrate_retries{};
 };
-using Sam179Registry = fn::settings::Registry<Sam179Settings>;
+using Sam179Registry = dota::settings::Registry<Sam179Settings>;
 
 bool g_key_pressed = false;
 uint32_t g_key_vk = 0;
@@ -24067,6 +24068,8 @@ bool RunSuiteSam179(const HostBindings &host,
                     const TestPaths &paths) {
   std::printf("[Suite SAM-179] kernel IO, timers, settings registry...\\n");
   using namespace fn::settings;
+  using dota::settings::JsonError;
+  using dota::settings::LoadReport;
 
   // QA-1: невалидный settings.json не роняет плагин — значения по умолчанию
   // плюс отчёт с номером строки.

@@ -977,13 +977,19 @@ vscript-coverage-check:
 # all 910429) + dev-only SAM-180 fn growth + manifest (874704 - 805584 = 69120).
 # all 910429 + 69120 = 979549 measured on the merged tree (exact; T0 lean 74540
 # exact, T1 236466 exact, tier/dota edges unchanged); re-pinned to fact.
+# SAM-179 budget fix (fn-budget FAIL all=999276 > max 979549): реестр K-14
+# (Registry + JSON-парсер, ~78 КБ) переехал из микро-STL fn/settings.hpp в
+# доменный dota/settings_registry.hpp как dota::settings::Registry (словарь
+# fn::Setting остался в fn/; тела байт-в-байт, тесты — на dota::settings).
+# all 999276 - 77656 = 921620 измерено на этом дереве (exact; T0 lean 74540
+# exact, T1 236466 exact, tier/dota edges unchanged); пин ОПУЩЕН к факту.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 74540
     $t1max = 236466
-    $allmax = 979549
+    $allmax = 921620
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
