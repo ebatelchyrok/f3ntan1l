@@ -93,14 +93,29 @@ inline bool ReadTopologyAwareEnv() noexcept {
 
 // Порядок опроса полос воркером: быстрые (P) и все при выключенном флаге или
 // однородном CPU — как сейчас (Critical первым); эффективные (E) —
-// Default, Background, и только потом Critical (быстрые заняты — очередь
-// Critical не разобрали). Чистая функция для тестов на поддельной топологии.
+// Default, Background, затем Critical. Хвост Critical для E — только порядок
+// предпочтения: брать lane 0 им запрещает LaneAllowedForWorker ниже (строгое
+// правило R-04), опрос применяет оба. Чистая функция для тестов на
+// поддельной топологии.
 inline std::array<uint8_t, 3> WorkerLaneOrder(bool worker_fast,
                                               bool topology_aware,
                                               bool heterogeneous) noexcept {
   if (worker_fast || !topology_aware || !heterogeneous)
     return {0, 1, 2};
   return {1, 2, 0};
+}
+
+// SAM-163 (plan_v3 R-04): строгое правило топологии. Reflex (lane 0) — только
+// P-ядра: E-воркер при hetero+topo-aware полосу 0 не берёт даже последним
+// средством (очередь Critical разбирают быстрые; AssignWorkerFastFlags при
+// n>1 гарантирует >=1 быстрого, при n==1 все быстрые). При выключенном флаге
+// или однородном CPU все воркеры быстрые (см. WorkerIsFast) — разрешено всё.
+// Чистая функция для тестов на поддельной топологии.
+inline bool LaneAllowedForWorker(bool worker_fast, bool topology_aware,
+                                 bool heterogeneous, uint8_t lane) noexcept {
+  if (worker_fast || !topology_aware || !heterogeneous)
+    return true;
+  return lane != 0;
 }
 
 // Раскладка воркеров по классам: пропорционально долям P/E-наборов с

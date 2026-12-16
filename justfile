@@ -961,11 +961,22 @@ vscript-coverage-check:
 # measured on the merged tree (exact; T0 lean 72742 -> 72769 = +27 fn.hpp
 # line, T1 193589 -> 196131 carried from dev = +2542 slot_map growth exact);
 # re-pinned to fact.
-# Merge SAM-177 + SAM-175/dev (this merge): all 794518 (dev) + 1342
+# SAM-163 (CI fix 3): all 805584 -> 811600 (+6016: sync.hpp +4055 priority-
+# donation holder_task_/Boost/Unboost + fast path, task.hpp +1116 helping in
+# Join/Wait helpers, exec_core.hpp +845 helping in SyncWaitTimeout; T0 lean
+# 72769 and T1 196131 unchanged, measured on this tree exact); re-pinned to fact.
+# SAM-163 (CI fix 5): all 811600 -> 818342 (+6742: review fix 1 priority-
+# donation over Channel: sync_send.hpp +5370 RecvOp boosted_to_/Undonate +
+# producer_task_ donation in Start/Send, exec_sched.hpp +1372; T0 lean 72769
+# and T1 196131 unchanged, measured on this tree exact = runner value 818342);
+# re-pinned to fact.
+# Merge SAM-177 + SAM-175/dev (dev side of this merge): all 794518 (dev) + 1342
 # (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) + 11066
 # (dev side: manifest.hpp 11039 + fn.hpp include line 27) = 806926 measured
 # on the merged tree (exact; T0 lean 72769 exact, T1 196131 exact,
-# tier/dota edges unchanged); re-pinned to fact.
+# tier/dota edges unchanged); re-pinned to fact (history kept, both lines above
+# describe pre-SAM-180 bases already folded into the 874704 line below).
+
 # Merge SAM-180 + dev SAM-175/SAM-174 (this merge): all 859423 (HEAD: fn
 # containers/strings/functions + inplace_vec) + 11066 (dev: manifest.hpp
 # 11039 + fn.hpp include line 27) = 870489 measured on the merged tree
@@ -978,17 +989,25 @@ vscript-coverage-check:
 # (PushBack(Front())/PushFront(Back())/Emplace build-before-relocate)
 # + InplaceVec ExtendFrom empty Bump guard (T1 234197 -> 236466 = +2269
 # deque, all 872415 -> 874704 = +2289 measured on this tree); re-pinned to fact.
-# Merge SAM-177 + dev SAM-180 (this merge): all 874704 (dev) + 1342
+# Merge SAM-163 + dev SAM-180 (SAM-163 side of this merge): all 874704 (dev) + 12758
+# (SAM-163 side: +6016 CI fix 3 +6742 CI fix 5) = 887462 measured on the
+# merged tree (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
+# Merge SAM-177 + dev SAM-180 (dev side of this merge): all 874704 (dev) + 1342
 # (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) = 876046
 # measured on the merged tree (exact; T0 lean 74540 exact, T1 236466 exact,
 # tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-163 + dev (this merge, union): all 874704 + 12758 (SAM-163
+# priority-donation growth: sync/sync_send/task/exec_core/exec_sched) + 1342
+# (SAM-177 untiered fn/enum_info.hpp) = 888804 measured on the merged tree
+# (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
+
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 74540
     $t1max = 236466
-    $allmax = 876046
+    $allmax = 888804
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
