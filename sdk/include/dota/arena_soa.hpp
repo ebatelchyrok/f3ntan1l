@@ -10,6 +10,9 @@
 
 namespace dota {
 
+// WAVE3-REMOVE (plan_v3 B2-1): static per-frame surface stays for this wave;
+// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
+// do not remove it here.
 // Linear per-frame arena allocator: O(1) pointer bump, zero free() calls
 class FrameArena {
 public:
@@ -77,6 +80,9 @@ public:
     bool   IsActive() const noexcept { return active_; }
 };
 
+// WAVE3-REMOVE (plan_v3 B2-1): static world surface stays for this wave;
+// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
+// do not remove it here.
 namespace World {
 
 inline SoAEntityView SoA() noexcept {
