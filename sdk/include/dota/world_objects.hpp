@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/entities.hpp"
+#include "dota/live.hpp"
 
 #include <array>
 #include <cstddef>
@@ -41,6 +42,23 @@ bool StoreContainsId(size_t (*verb)(Abi *out_buf, size_t max_count),
   return false;
 }
 
+// SAM-183: полный снапшот по id для Live::Now тех же сторов. Пусто мимо
+// окна — окно вида не шире окна World::Trees/Runes/Wards.
+template <typename Abi, typename Wrap, std::size_t N>
+fn::Option<Wrap> StoreFindById(size_t (*verb)(Abi *out_buf, size_t max_count),
+                               Handle id) noexcept {
+  if (!verb || !id.IsValid())
+    return fn::Option<Wrap>{};
+  Abi buf[N]{};
+  const size_t n = verb(buf, N);
+  const size_t m = n < N ? n : N;
+  for (size_t i = 0; i < m; ++i) {
+    if (buf[i].id.raw == id.raw)
+      return fn::Option<Wrap>{Wrap(buf[i])};
+  }
+  return fn::Option<Wrap>{};
+}
+
 } // namespace detail_world
 
 class CTree {
@@ -49,7 +67,8 @@ class CTree {
 public:
   constexpr CTree() noexcept = default;
   constexpr explicit CTree(const TreeInfoAbi &abi) noexcept : raw_(abi) {}
-  // SAM-183: ручка для Live<T>/Now<T>: только id, остальное подтянет вид.
+  // SAM-183: ручка для Live<T>/Now<T>: только id, полный вид подтягивает
+  // LiveStoreLookup<CTree>::Find из живого стора при Live::Now.
   constexpr explicit CTree(Handle h) noexcept : raw_{h} {}
 
   // SAM-183: живость для Live<T>. Сущностный путь — сериальный
@@ -122,7 +141,8 @@ class CRune {
 public:
   constexpr CRune() noexcept = default;
   constexpr explicit CRune(const RuneInfoAbi &abi) noexcept : raw_(abi) {}
-  // SAM-183: ручка для Live<T>/Now<T>: только id, остальное подтянет вид.
+  // SAM-183: ручка для Live<T>/Now<T>: только id, полный вид подтягивает
+  // LiveStoreLookup<CRune>::Find из живого стора при Live::Now.
   constexpr explicit CRune(Handle h) noexcept : raw_{h} {}
 
   // SAM-183: живость для Live<T>. Без id сигнала о поднятии нет — доверие
@@ -318,7 +338,8 @@ public:
 
   constexpr CWard() noexcept = default;
   constexpr explicit CWard(const WardInfoAbi &abi) noexcept : raw_(abi) {}
-  // SAM-183: ручка для Live<T>/Now<T>: только id, остальное подтянет вид.
+  // SAM-183: ручка для Live<T>/Now<T>: только id, полный вид подтягивает
+  // LiveStoreLookup<CWard>::Find из живого стора при Live::Now.
   constexpr explicit CWard(Handle h) noexcept : raw_{h} {}
 
   // SAM-183: живость для Live<T>. С id — сериальный entity-путь плюс
@@ -379,6 +400,45 @@ public:
   }
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
+  }
+};
+
+// SAM-183: store-снапшоты для Live::Now. probe(h) этих типов несёт только id,
+// полный вид подтягивает LiveStoreLookup::Find из живого стора тем же окном,
+// что читает World::Trees/Runes/Wards (капы ниже — те же).
+template <> struct LiveStoreLookup<CTree> {
+  static constexpr bool kHasStore = true;
+  // What: полный снапшот дерева по id для Live::Now (вид с данными, не probe).
+  // Low-level: StoreFindById по World_GetTrees, окно 128, как World::Trees.
+  // Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Thread: игровой поток в фазе чтения тика.
+  static fn::Option<CTree> Find(Handle id) noexcept {
+    return detail_world::StoreFindById<TreeInfoAbi, CTree, 128>(
+        detail::g_Api ? detail::g_Api->World_GetTrees : nullptr, id);
+  }
+};
+
+template <> struct LiveStoreLookup<CRune> {
+  static constexpr bool kHasStore = true;
+  // What: полный снапшот руны по id для Live::Now (вид с данными, не probe).
+  // Low-level: StoreFindById по World_GetRunes, окно 32, как World::Runes.
+  // Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Thread: игровой поток в фазе чтения тика.
+  static fn::Option<CRune> Find(Handle id) noexcept {
+    return detail_world::StoreFindById<RuneInfoAbi, CRune, 32>(
+        detail::g_Api ? detail::g_Api->World_GetRunes : nullptr, id);
+  }
+};
+
+template <> struct LiveStoreLookup<CWard> {
+  static constexpr bool kHasStore = true;
+  // What: полный снапшот варда по id для Live::Now (вид с данными, не probe).
+  // Low-level: StoreFindById по World_GetWards, окно 64, как World::Wards.
+  // Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Thread: игровой поток в фазе чтения тика.
+  static fn::Option<CWard> Find(Handle id) noexcept {
+    return detail_world::StoreFindById<WardInfoAbi, CWard, 64>(
+        detail::g_Api ? detail::g_Api->World_GetWards : nullptr, id);
   }
 };
 

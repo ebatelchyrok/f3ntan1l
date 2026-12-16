@@ -2,26 +2,28 @@
 
 Хранить можно только `dota::Live<T>` (поколенческая ручка, 8 байт);
 читать мир — только через `dota::Now<T>` в пределах тика.
-Код с сырыми указателями на сущности больше не собирается
-(`plugins/sam76_sugar_reference.cpp` переведён на индекс), фасад
-`dota::ctx` отдаёт только `Live<T>`/`fn::Vec<Live<T>>`, хранение
-`Now<T>` в полях запрещено типом `[SAM183-E01]`, хранение сырых
-`CHero/…`/`Option<…>` в полях — `[SAM183-E03]`.
+Сырые ручки сущностей (`CHero`/`CNPC`/… и `fn::Option<…>` на них) больше
+не хранятся в полях агрегатов — компилятор: `[SAM183-E03]`
+(`plugins/sam76_sugar_reference.cpp` переведён на индекс; не-агрегаты
+с приватными полями гард не видит — они в `plugins/.migrate-pending`
+до кодмода волны 3). Фасад `dota::ctx` отдаёт только
+`Live<T>`/`fn::Vec<Live<T>>`, хранение `Now<T>` в полях запрещено
+типом `[SAM183-E01]`.
 
 ## Старое → новое
 
 | Старое | Новое | Примечание |
 | --- | --- | --- |
-| `CHero* p` / `CNPC*` в поле или локально | индекс в `UnitStream`/`fn::Vec<Live<T>>`; в поле — `Live<T>` | Сырых указателей на сущности в репозитории не осталось |
-| `fn::Option<CHero>` в поле состояния | `Live<CHero>` | Компилятор: `[SAM183-E03]` (агрегаты; приватные поля — попольно, как у E17) |
+| `CHero* p` / `CNPC*` в поле или локально | в поле — `Live<T>`; локально — тиковое чтение (`World::`/`dx::` до волны 3) | Запрет компилятором — только поля агрегатов (`[SAM183-E03]`); локальные сырые чтения и не-агрегаты — волна 3 |
+| `fn::Option<CHero>` в поле состояния | `Live<CHero>` | Компилятор: `[SAM183-E03]` (агрегаты; приватные поля — попольно, как у E17, или в pending) |
 | `CHero me = ctx::Me()` | `Live<CHero> me = ctx::Me()` | Фасад `ctx::` переведён в этом выпуске |
 | `for (CHero e : ctx::Enemies())` | `for (Live<CHero> l : ctx::Enemies())` + `l.Now(g)` | `ctx::Enemies()` отдаёт `fn::Vec<Live<CHero>, 32>` |
 | `if (auto t = target.Now(g)) t->Hp()` | так же | После смерти — пустой `Option`, не UB |
 | `Now<T>` в поле структуры / состояния | `Live<T>` + `RequireTickLocal` | Компилятор: `[SAM183-E01]` (агрегаты, `Option<Now>`, `std::array<Now>`; C-массивы-члены и приватные поля — попольно) |
-| `Live<T>` / `Now<T>` над `CTree`, `CRune`, `CWard`, `CProjectile` | разрешено: ручка из `Handle` + `IsLive` | `CTree`/`CRune`/`CWard` — entity-путь + стор-фолбэк; `CProjectile` — presence-скан сторов |
+| `Live<T>` / `Now<T>` над `CTree`, `CRune`, `CWard`, `CProjectile` | разрешено: ручка из `Handle` + `IsLive`; вид `Tree/Rune/Ward` — полный снапшот стора (`LiveStoreLookup::Find`) | `CTree`/`CRune`/`CWard` — стор-хит тем же окном, что `World::Trees/Runes/Wards`, иначе entity-путь; `CProjectile` — производить из `TrackingProjectile`/`LinearProjectile` или `ctx::IncomingProjectiles`, `IsLive` — presence-скан окна 128/стор |
 | `Live` над `CThinker`, `CPlayer`, `CPhysicalItem`, `TrackingProjectile`, `LinearProjectile` | без изменений, хранить снимок по значению | Компилятор: `[SAM183-E02]`; handle-обёрток для этих видов нет |
 | `live.Now(g)` на воркере / вне тика | запрещено дисциплиной: нужен `GameCtx` тика | Тип фазу не доказывает (`GameCtx` — токен; фазу сторожит `PhaseBeacon`); передача между потоками — только через `Snap` (волна 2, R-06) |
-| `dx::`/`World::` `UnitStream<CHero/…>`-итерации тика | без изменений до кодмода | Тиковые локальные чтения; удаление — волна 3 (`f3n migrate`, список `plugins/.migrate-pending`, гейт `just migrate-pending-check`) |
+| `dx::`/`World::` `UnitStream<CHero/…>`/`ObjectStream<…>`-итерации тика | без изменений до кодмода | Тиковые локальные чтения; в этом выпуске удалены только старые возвраты `dota::ctx`-фасада, удаление `World::`/`dx::` — волна 3 (`f3n migrate`, список `plugins/.migrate-pending`, гейт `just migrate-pending-check`) |
 
 ## Переходы (R-06)
 

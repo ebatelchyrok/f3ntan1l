@@ -1917,8 +1917,11 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         WireFn &&wire_fn) noexcept {
   // SAM-183 E01: Now<T> в состоянии плагина запрещён (и старый DOTA_SCRIPT,
   // и новый dota::Plugin — оба идут сюда). Хранить — только Live<T>.
-  // Ограничение зонда (как у E17): приватные поля не-агрегатов не видны —
-  // такие поля проверяйте попольно через dota::RequireTickLocal.
+  // Ограничение зонда (как у E17): whole-class проверка точна для агрегатов;
+  // приватные поля не-агрегатов ей не видны (static_assert ниже для них
+  // no-op) — такие поля проверяйте попольно через dota::RequireTickLocal,
+  // а до кодмода держите класс в plugins/.migrate-pending
+  // (исполнение — гейт just migrate-pending-check).
   static_assert(!::dota::detail_live::ContainsNowTick<ScriptClass>(),
                 "[SAM183-E01] Now<T> нельзя хранить в состоянии плагина: это "
                 "вид на сущность в текущем тике, после смерти сущности он "
@@ -1927,7 +1930,8 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                 "docs/migration_live.md.");
   // SAM-183 E03: сырые ручки без поколения (CHero/... и Option<...>) в
   // состоянии плагина запрещены — храните dota::Live<T>. То же ограничение
-  // зонда: приватные поля не-агрегатов — попольно через RequireLiveStorage.
+  // зонда: приватные поля не-агрегатов — попольно через RequireLiveStorage,
+  // до кодмода — plugins/.migrate-pending (гейт just migrate-pending-check).
   static_assert(!::dota::detail_live_stale::ContainsStaleHandle<ScriptClass>(),
                 "[SAM183-E03] Сырую ручку сущности (CHero/CNPC/... или "
                 "fn::Option<...> на ней) нельзя хранить в состоянии плагина: "

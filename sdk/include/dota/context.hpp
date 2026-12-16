@@ -204,6 +204,20 @@ inline fn::Vec<Live<CNPC>, 64> AllyCreepsInRadius(Distance radius) noexcept {
     return out;
 }
 
+// SAM-183: тиковые снаряды, летящие в цель, как поколенческие ручки.
+// Произведены из видимых записей стора — вид не пуст уже при рождении.
+// What: incoming tracking projectiles on a unit as Live handles.
+// Low-level: Projectiles::IncomingToStream (up to 64 of the 128-entry scan
+// window that IsLive also reads, so every produced handle starts in-window).
+// Cost: one verb batch + one Vec; no allocation, no locks.
+// Thread: game thread, any tick phase that may read projectiles.
+inline fn::Vec<Live<CProjectile>, 64> IncomingProjectiles(CEntity target) noexcept {
+    fn::Vec<Live<CProjectile>, 64> out;
+    for (const TrackingProjectile &p : ::dota::Projectiles::IncomingToStream(target))
+        out.Push(Live<CProjectile>(CProjectile{p}));
+    return out;
+}
+
 inline Live<CHero> SelectTarget(
     Distance range,
     combat::TargetPriority prio = combat::TargetPriority::LowestEffectiveHp) noexcept {

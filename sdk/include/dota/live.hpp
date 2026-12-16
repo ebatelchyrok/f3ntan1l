@@ -11,6 +11,11 @@
 // с лимитом глубины; Option<Now> ловится отдельной строкой IsNowTick).
 // Сырые ручки без поколения (CHero/... и Option<...>) в полях запрещены
 // отдельным гардом RequireLiveStorage [SAM183-E03].
+// shortcut: brace-зонды не видят приватные поля не-агрегатов (таковы все
+// канонические DOTA_SCRIPT-классы) — whole-class гарды для них no-op;
+// такие поля проверяйте попольно через RequireTickLocal/RequireLiveStorage,
+// а до кодмода держите класс в plugins/.migrate-pending
+// (гейт just migrate-pending-check). То же ограничение, что у E17.
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только Handle,
 // типизированные enum-ID, fn::Option; без исключений/RTTI/STL-аллокаторов,
@@ -54,6 +59,15 @@ template <typename T> class Now;
 
 template <typename T> struct IsNowTick : std::false_type {};
 template <typename T> struct IsNowTick<Now<T>> : std::true_type {};
+
+// SAM-183: снимки-по-значению (CTree/CRune/CWard) хранят данные в Abi-сторе,
+// а не читают мир по Handle: голый probe(h) даёт нулевые поля. Специализации
+// ниже (world_objects.hpp) подтягивают полный снапшот по id тем же окном,
+// что читает World::Trees/Runes/Wards. Остальным типам probe(h) достаточен —
+// мир читается по Handle вживую (CEntity::Snapshot и кэши действий).
+template <typename T> struct LiveStoreLookup {
+  static constexpr bool kHasStore = false;
+};
 
 namespace detail_live {
 
@@ -212,14 +226,22 @@ public:
   constexpr bool operator==(const Live &) const noexcept = default;
 
   // What: открывает вид на сущность в текущем тике; пусто, если ручка пустая
-  // или сущность умерла/исчезла (сериальная проверка хоста).
-  // Low-level: IsLive сущности (снапшот/кэш действий по полному Handle).
-  // Cost: одна проверка живости, без аллокаций и локов.
+  // или сущность умерла/исчезла (сериальная проверка хоста). Виды
+  // CTree/CRune/CWard несут полные данные стора, а не нулевой probe(h).
+  // Low-level: store-хит по полному Handle (присутствие в живом сторе и есть
+  // проверка), иначе IsLive сущности (снапшот/кэш действий по полному Handle).
+  // Cost: один-два скана окна стора в холодном пути, без аллокаций и локов.
   // Thread: только игровой поток в фазе чтения тика (аргумент tick).
   fn::Option<::dota::Now<T>> Now(const ctx::GameCtx &tick) const noexcept {
     (void)tick;
     if (!h_.IsValid())
       return fn::Option<::dota::Now<T>>{};
+    if constexpr (LiveStoreLookup<T>::kHasStore) {
+      if (auto full = LiveStoreLookup<T>::Find(h_); full.HasValue())
+        return fn::Option<::dota::Now<T>>(::dota::Now<T>(*full));
+      // Мимо стора (окно капа): entity-путь ниже. Данные probe тогда могут
+      // быть нулевыми — окно вида не шире окна World::Trees/Runes/Wards.
+    }
     const T probe(h_);
     if (!detail_live::ProbeAlive(probe))
       return fn::Option<::dota::Now<T>>{};

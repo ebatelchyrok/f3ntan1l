@@ -431,6 +431,19 @@ class CProjectile {
 // Thread: любой; IsLive вызывать в игровом потоке в фазе чтения тика.
 public:
   constexpr explicit CProjectile(Handle h) noexcept : h_(h) {}
+  // What: ручка из видимой записи трекинг-стора (производить — только так
+  // или из LinearProjectile: запись уже в окне IsLive, вид не пуст сразу).
+  // Low-level: копия handle_id записи; вербов нет.
+  // Cost: нет; тривиальное копирование.
+  // Thread: любой.
+  constexpr explicit CProjectile(const TrackingProjectile &p) noexcept
+      : h_{static_cast<uint64_t>(p.Id())} {}
+  // What: ручка из видимой записи линеек-стора (окно то же, что у IsLive).
+  // Low-level: копия handle_id записи; вербов нет.
+  // Cost: нет; тривиальное копирование.
+  // Thread: любой.
+  constexpr explicit CProjectile(const LinearProjectile &p) noexcept
+      : h_{static_cast<uint64_t>(p.HandleId())} {}
   constexpr Handle Id() const noexcept { return h_; }
   // What: сырой host handle_id, лежащий в основе ручки.
   // Low-level: реинтерпретация бит stored Handle; совпадает с TrackingProjectile::Id.
@@ -445,25 +458,27 @@ public:
 
   // What: жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек).
   // Low-level: presence-скан Projectiles::TrackingInto/LinearInto по
-  // handle_id, кап 64/стор (как IncomingToStream).
-  // Cost: до 128 чтений Abi без аллокаций; холодный путь (проверка при Now).
+  // handle_id, окно 128/стор — то же, что видят TrackingStream/LinearStream.
+  // Cost: до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
   // Thread: игровой поток в фазе чтения тика.
-  // shortcut: стор шире капа не виден — апгрейд до host-верба на ручку
-  // в волне 3.
+  // shortcut: стор шире окна (host держит до 1024) не виден — точная проверка
+  // по ручке требует host-верба, это волна 3. Производить CProjectile —
+  // только из видимых записей (конструкторы выше, ctx::IncomingProjectiles):
+  // такая ручка в окне IsLive уже при рождении.
   bool IsLive() const noexcept {
     if (!h_.IsValid())
       return false;
     const uint32_t hid = HandleId();
-    TrackingProjectile tb[64]{};
+    TrackingProjectile tb[128]{};
     const size_t tn =
-        Projectiles::TrackingInto(std::span<TrackingProjectile>(tb, 64));
+        Projectiles::TrackingInto(std::span<TrackingProjectile>(tb, 128));
     for (size_t i = 0; i < tn; ++i) {
       if (tb[i].Id() == hid)
         return true;
     }
-    LinearProjectile lb[64]{};
+    LinearProjectile lb[128]{};
     const size_t ln =
-        Projectiles::LinearInto(std::span<LinearProjectile>(lb, 64));
+        Projectiles::LinearInto(std::span<LinearProjectile>(lb, 128));
     for (size_t i = 0; i < ln; ++i) {
       if (lb[i].HandleId() == hid)
         return true;
