@@ -839,6 +839,54 @@ inline float reduce_unordered_f32(std::span<const float> items, float init = 0.0
         [](float a, float b) noexcept { return a + b; }, min_batch);
 }
 
+// What: parallel Map (out-of-place transform); thin host-executor call (F-08/F-15).
+// Low-level: ForIndex over Jobs_ParallelFor(Ex); Grain{n} passes as the split hint.
+// Cost: one executor dispatch (amortized over batches).
+// Thread: worker pool; map_fn must be read-only w.r.t. game state.
+template <typename T, typename U, typename MapFn>
+requires std::invocable<MapFn&, const T&>
+inline void Map(std::span<const T> in, std::span<U> out, MapFn&& map_fn,
+                size_t min_batch = kDefaultMinBatch) noexcept {
+    par_map(in, out, std::forward<MapFn>(map_fn), min_batch);
+}
+
+// What: parallel MapReduce; deterministic only for an associative combine (R-18).
+// Low-level: MapReduce over Jobs_ParallelFor; Grain{n} passes as the split hint.
+// Cost: one executor dispatch (amortized over batches).
+// Thread: worker pool; both fns must be read-only w.r.t. game state.
+template <typename T, typename IdentityT, typename MapFn, typename ReduceFn>
+requires (std::invocable<MapFn&, const T&> &&
+          std::invocable<ReduceFn&, IdentityT&, std::invoke_result_t<MapFn&, const T&>> &&
+          std::invocable<ReduceFn&, IdentityT&, IdentityT&>)
+inline IdentityT Reduce(std::span<const T> items, IdentityT init, MapFn&& map_fn,
+                        ReduceFn&& reduce_fn, size_t min_batch = kDefaultMinBatch) noexcept {
+    return MapReduce(items, std::move(init), std::forward<MapFn>(map_fn),
+                     std::forward<ReduceFn>(reduce_fn), min_batch);
+}
+
+// What: parallel Reduce with identity map; associative combine required (R-18).
+// Low-level: MapReduce over Jobs_ParallelFor; Grain{n} passes as the split hint.
+// Cost: one executor dispatch (amortized over batches).
+// Thread: worker pool; reduce_fn must be read-only w.r.t. game state.
+template <typename T, typename ReduceFn>
+requires (std::invocable<ReduceFn&, T&, T> &&
+          std::invocable<ReduceFn&, T&, T&>)
+inline T Reduce(std::span<const T> items, T init, ReduceFn&& reduce_fn,
+                size_t min_batch = kDefaultMinBatch) noexcept {
+    return par_reduce(items, std::move(init), std::forward<ReduceFn>(reduce_fn), min_batch);
+}
+
+// What: parallel Sort, deterministic by result (fixed merge order, R-18).
+// Low-level: par_sort over Jobs_ParallelFor(Ex); Grain{n} passes as the split hint.
+// Cost: one executor dispatch per merge level (amortized).
+// Thread: worker pool; cmp must be read-only w.r.t. game state.
+template <typename T, typename Cmp = ::fn::Less>
+requires std::invocable<Cmp&, const T&, const T&>
+inline void Sort(std::span<T> items, Cmp cmp = Cmp{},
+                 size_t min_batch = kDefaultMinBatch) noexcept {
+    par_sort(items, cmp, min_batch);
+}
+
 } // namespace fn::par
 
 namespace dota {
