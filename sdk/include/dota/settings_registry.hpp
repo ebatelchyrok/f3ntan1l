@@ -755,15 +755,15 @@ template <typename Schema> struct Registry {
     // Профили едут своими снимками в секции profiles ниже.
     ::fn::reflect::ForEachField(base_, [&](std::string_view name, auto &field) {
       using F = std::remove_cvref_t<decltype(field)>;
-      if constexpr (!IsSetting<F>::value)
-        return;
-      if (!first)
-        need_ch(',');
-      first = false;
-      need_ch('"');
-      need_put(name);
-      need_put("\":");
-      need += EmitSetting(w, field, put);
+      if constexpr (IsSetting<F>::value) {
+        if (!first)
+          need_ch(',');
+        first = false;
+        need_ch('"');
+        need_put(name);
+        need_put("\":");
+        need += EmitSetting(w, field, put);
+      }
     });
     for (uint8_t i = 0; i < unknown_count_; ++i) {
       need_ch(',');
@@ -788,15 +788,15 @@ template <typename Schema> struct Registry {
       ::fn::reflect::ForEachField(
           snap, [&](std::string_view name, const auto &field) {
             using F = std::remove_cvref_t<decltype(field)>;
-            if constexpr (!IsSetting<F>::value)
-              return;
-            if (!ffirst)
-              need_ch(',');
-            ffirst = false;
-            need_ch('"');
-            need_put(name);
-            need_put("\":");
-            need += EmitSetting(w, field, put);
+            if constexpr (IsSetting<F>::value) {
+              if (!ffirst)
+                need_ch(',');
+              ffirst = false;
+              need_ch('"');
+              need_put(name);
+              need_put("\":");
+              need += EmitSetting(w, field, put);
+            }
           });
       need_ch('}');
     }
@@ -947,24 +947,23 @@ template <typename Schema> struct Registry {
     ::fn::reflect::ForEachField(live, [&](std::string_view name, auto &field) {
       using F = std::remove_cvref_t<decltype(field)>;
       const size_t my = idx++;
-      if constexpr (!IsSetting<F>::value)
-        return;
-      else
+      if constexpr (IsSetting<F>::value) {
         BuildOne(group_id, name, field, show_advanced);
-      // Правка меню — тоже изменение настроек: событие с именем поля.
-      if (field.widget_ != 0 &&
-          dota::detail::g_Api->Menu_SetWidgetCallback != nullptr &&
-          my < kMaxSchemaFields) {
-        WidgetRoute &r = routes_[my];
-        r.reg = this;
-        r.index = static_cast<uint8_t>(my);
-        r.name_len = name.size() < sizeof(r.name)
-                         ? static_cast<uint8_t>(name.size())
-                         : static_cast<uint8_t>(sizeof(r.name));
-        for (size_t k = 0; k < r.name_len; ++k)
-          r.name[k] = name[k];
-        dota::detail::g_Api->Menu_SetWidgetCallback(
-            field.widget_, &Registry::WidgetChangedThunk, &r, false);
+        // Правка меню — тоже изменение настроек: событие с именем поля.
+        if (field.widget_ != 0 &&
+            dota::detail::g_Api->Menu_SetWidgetCallback != nullptr &&
+            my < kMaxSchemaFields) {
+          WidgetRoute &r = routes_[my];
+          r.reg = this;
+          r.index = static_cast<uint8_t>(my);
+          r.name_len = name.size() < sizeof(r.name)
+                           ? static_cast<uint8_t>(name.size())
+                           : static_cast<uint8_t>(sizeof(r.name));
+          for (size_t k = 0; k < r.name_len; ++k)
+            r.name[k] = name[k];
+          dota::detail::g_Api->Menu_SetWidgetCallback(
+              field.widget_, &Registry::WidgetChangedThunk, &r, false);
+        }
       }
     });
   }
@@ -1545,20 +1544,20 @@ private:
     ::fn::reflect::ForEachField(dst, [&](std::string_view name, auto &field) {
       using F = std::remove_cvref_t<decltype(field)>;
       const size_t my = idx++;
-      if constexpr (!IsSetting<F>::value)
-        return;
-      for (size_t i = 0; i < count; ++i) {
-        if (used[i])
-          continue;
-        if (name == std::string_view(entries[i].name, entries[i].name_len)) {
-          used[i] = true;
-          if (DecodeInto(field,
-                         {entries[i].raw, entries[i].raw_len},
-                         entries[i].line, rep)) {
-            seen |= 1ULL << (my % 64);
-            ++rep.loaded;
+      if constexpr (IsSetting<F>::value) {
+        for (size_t i = 0; i < count; ++i) {
+          if (used[i])
+            continue;
+          if (name == std::string_view(entries[i].name, entries[i].name_len)) {
+            used[i] = true;
+            if (DecodeInto(field,
+                           {entries[i].raw, entries[i].raw_len},
+                           entries[i].line, rep)) {
+              seen |= 1ULL << (my % 64);
+              ++rep.loaded;
+            }
+            break;
           }
-          break;
         }
       }
     });
