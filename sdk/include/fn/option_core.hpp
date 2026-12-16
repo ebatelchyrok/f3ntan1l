@@ -107,7 +107,11 @@ public:
     struct MutAwaiter;
     struct MoveAwaiter;
 
-    __declspec(noinline) static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+    // What: drain an Option coroutine ramp into a value (CoroCarrier conversion).
+    // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+    // Cost: zero (one resume + destroy, no allocation).
+    // Thread: any (synchronous ramp: resumes inline on the caller thread).
+    FN_NOINLINE static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     ConstAwaiter operator co_await() const& noexcept;
     MutAwaiter   operator co_await() & noexcept;

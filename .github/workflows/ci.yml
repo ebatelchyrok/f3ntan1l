@@ -136,6 +136,23 @@ jobs:
       - name: layer dependency gate
         if: ${{ !cancelled() }}
         run: just check-layers
+      # SAM-188 (plan_v3 F-21): новые fn/-заголовки собираются каждый
+      # отдельно, без исключений и RTTI, под Clang и GCC (требование
+      # CRT-free COFF из AGENTS.md §3; MSVC-сторону покрывает build-test).
+      - name: fn headers standalone (clang/gcc, -fno-exceptions -fno-rtti)
+        if: ${{ !cancelled() }}
+        run: |
+          found=0
+          for cxx in clang++ g++; do
+            command -v "$cxx" >/dev/null 2>&1 || continue
+            found=1
+            for h in compat test bench log; do
+              printf '#include "fn/%s.hpp"\nint main() { return 0; }\n' "$h" > "/tmp/sam188_$h.cpp"
+              "$cxx" -std=c++20 -fsyntax-only -fno-exceptions -fno-rtti -Wall \
+                -I sdk/include "/tmp/sam188_$h.cpp"
+            done
+          done
+          [ "$found" -eq 1 ]
       # SAM-183: долг волны 3 (plugins/.migrate-pending) виден CI.
       - name: migrate pending list gate
         if: ${{ !cancelled() }}

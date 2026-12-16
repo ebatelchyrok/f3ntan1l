@@ -124,17 +124,6 @@ constexpr uint64_t HashCombine(uint64_t seed, uint64_t lane) noexcept {
 ## `fn::HashCombine`
 
 ```cpp
-constexpr uint64_t HashCombine(uint64_t seed, uint32_t lane) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `fn::HashCombine`
-
-```cpp
 constexpr uint64_t HashCombine(uint64_t seed, std::string_view lane) noexcept {
 ```
 

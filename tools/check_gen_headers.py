@@ -270,6 +270,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on the merged tree (82 files: SAM-181's 81 + fault.hpp in via fn.hpp;
 # enum_info.hpp and manifest.hpp stay outside this closure; omni ratio
 # steady at 2.19x); re-pinned to fact.
+# SAM-188 (plan_v3 F-19/F-20/F-21 test/bench/log): 11731032 -> 11733373
+# (+2341 at 82 files: growth inside existing fn/ closure members from this
+# branch — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# option_core/option_ops/result_core/result_ops; no new files, no new
+# closure edges, omni ratio steady at ~2.20x); re-pinned to fact via this
+# tool's output.
 # Merge SAM-179 + dev SAM-181/SAM-184/SAM-163 (this merge, union):
 # 11731032 (dev) + 4262 (SAM-179-only 8 Runtime appendix verbs + union
 # history comments in bridge_def.hpp / abi_autogen.hpp, disjoint files)
@@ -293,7 +299,20 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # this tool's output on the merged tree (union of both comment histories
 # above; file count unchanged, omni ratio steady at 2.20x); re-pinned to
 # fact.
-CLOSURE_BYTES_PIN = 11746027
+# Merge SAM-188 + dev SAM-179/SAM-181 (dev side of this merge, union):
+# 11736193 (dev: SAM-179 verbs + round 2) + 2341 (SAM-188-only fn/ closure
+# growth — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# option_core/option_ops/result_core/result_ops, disjoint files)
+# = 11738534 at 82 files, re-measured via this tool's output on the merged
+# tree; re-pinned to fact.
+# Merge SAM-189 + dev SAM-188 (this merge, union of both sides above):
+# 11736193 (shared base) + 9834 (SAM-189 DOTA_VERB level annotations in
+# bridge_def.hpp / abi_autogen.hpp / api_verbs_gen.hpp) + 2341 (SAM-188 fn/
+# closure growth in crt.hpp / option_core / option_ops / result_core /
+# result_ops, disjoint files) = 11748368 at 82 files, re-measured via this
+# tool's output on the merged tree (file count unchanged, omni ratio steady
+# at 2.20x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11748368
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
