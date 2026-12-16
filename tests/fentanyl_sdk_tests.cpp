@@ -295,10 +295,10 @@ void ReportFailure(const char *expr, int line) {
   std::fprintf(stderr, "[FAIL] line %d: %s\n", line, expr);
 }
 
-#define CHECK(expr)                                                            \
+#define CHECK(...)                                                             \
   do {                                                                         \
-    if (!(expr)) {                                                             \
-      ReportFailure(#expr, __LINE__);                                          \
+    if (!(__VA_ARGS__)) {                                                       \
+      ReportFailure(#__VA_ARGS__, __LINE__);                                   \
       return false;                                                            \
     }                                                                          \
   } while (0)

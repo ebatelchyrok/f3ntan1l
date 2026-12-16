@@ -971,13 +971,16 @@ vscript-coverage-check:
 # math.hpp (T2), simd div/min/max/masked-store/reductions + i32x8/Mask8 +
 # fn::simd aliases, new untiered geom.hpp (Vec/Point/Quat/shapes, 31531) +
 # stats.hpp (distributions/OnlineStats/P2/Histogram/Wilson, 32329)).
+# SAM-185 CI-fix-1 re-pin to measured fact: t1 244692 -> 245249 (+557),
+# all 972208 -> 973861 (+1653); includes MSVC fixes (bit_cast inf,
+# constexpr Pdf/Cdf/Pmf, Option-free smoke checks).
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 74540
-    $t1max = 244692
-    $allmax = 972208
+    $t1max = 245249
+    $allmax = 973861
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

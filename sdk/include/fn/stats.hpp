@@ -107,7 +107,7 @@ struct Normal {
   // Low-level: fn::Exp от квадрата отклонения, без <cmath>.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
-  float Pdf(float x) const noexcept {
+  constexpr float Pdf(float x) const noexcept {
     if (!(sigma > 0.0f))
       return 0.0f;
     const float z = (x - mean) / sigma;
@@ -117,7 +117,7 @@ struct Normal {
   // Low-level: detail_stats::Erf от нормированного отклонения.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
-  float Cdf(float x) const noexcept {
+  constexpr float Cdf(float x) const noexcept {
     if (!(sigma > 0.0f))
       return x < mean ? 0.0f : 1.0f;
     return 0.5f *
@@ -320,7 +320,7 @@ struct Poisson {
   // Low-level: цикл умножения/деления, без факториала и <cmath>.
   // Cost: без аллокаций; O(k).
   // Thread: any; constant-evaluated.
-  float Pmf(uint32_t k) const noexcept {
+  constexpr float Pmf(uint32_t k) const noexcept {
     if (!(lambda > 0.0f))
       return k == 0 ? 1.0f : 0.0f;
     if (k > 170u)
@@ -334,7 +334,7 @@ struct Poisson {
   // Low-level: накопление Pmf(0..k), без кучи.
   // Cost: без аллокаций; O(k).
   // Thread: any (вызывающий ограничивает k разумным).
-  float Cdf(uint32_t k) const noexcept {
+  constexpr float Cdf(uint32_t k) const noexcept {
     if (!(lambda > 0.0f))
       return 1.0f;
     const uint32_t top = k > 170u ? 170u : k;
@@ -369,7 +369,7 @@ struct Exponential {
   // Low-level: fn::Exp, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
-  float Pdf(float x) const noexcept {
+  constexpr float Pdf(float x) const noexcept {
     if (!(rate > 0.0f) || x < 0.0f)
       return 0.0f;
     return rate * Exp(-rate * x);
@@ -378,7 +378,7 @@ struct Exponential {
   // Low-level: fn::Exp, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
-  float Cdf(float x) const noexcept {
+  constexpr float Cdf(float x) const noexcept {
     if (!(rate > 0.0f) || x <= 0.0f)
       return 0.0f;
     return 1.0f - Exp(-rate * x);
@@ -752,33 +752,38 @@ constexpr Interval kW = WilsonInterval(60u, 100u);
 static_assert(kW.lo > 0.50f && kW.lo < 0.51f);
 static_assert(kW.hi > 0.69f && kW.hi < 0.70f);
 constexpr bool OnlineStatsSmoke() {
+  // Через сырые аккумуляторы: fn::Option не constexpr на MSVC (C2131),
+  // пусто -> None покрыто рантаймом Suite 185.
   OnlineStats s;
-  if (s.Mean().HasValue())
-    return false; // пусто -> None, а не ноль
+  if (s.Count() != 0)
+    return false; // пусто -> Count 0, а не ноль
   const float xs[] = {2.0f, 4.0f, 4.0f, 4.0f, 5.0f, 5.0f, 7.0f, 9.0f};
   for (float x : xs)
     s.Push(x);
   if (s.Count() != 8)
     return false;
-  const auto m = s.Mean();
-  const auto v = s.Var();
-  if (!m.HasValue() || !(m.Value() > 4.999f) || !(m.Value() < 5.001f))
+  if (!(s.mean_ > 4.999) || !(s.mean_ < 5.001))
     return false; // классика: среднее 5 с запасом на округление double
-  if (!v.HasValue() || !(v.Value() > 4.5f) || !(v.Value() < 4.6f))
+  const double var = s.m2_ / static_cast<double>(s.Count() - 1u);
+  if (!(var > 4.5) || !(var < 4.6))
     return false; // выборочная дисперсия 32/7 ~= 4.571
-  if (s.Min().Value() != 2.0f || s.Max().Value() != 9.0f)
+  if (s.min_ != 2.0f || s.max_ != 9.0f)
     return false;
   return true;
 }
 static_assert(OnlineStatsSmoke(), "fn::stats::OnlineStats smoke");
 constexpr bool P2Smoke() {
+  // Через центральный маркер: fn::Option не constexpr на MSVC (C2131),
+  // Estimate() при Count >= 5 возвращает m_[2], пусто -> None покрыто рантаймом.
+  P2Quantile qe;
+  if (qe.Count() != 0)
+    return false;
   P2Quantile q(0.5f);
   for (uint32_t i = 1; i <= 100; ++i)
     q.Push(static_cast<float>(i));
-  const auto e = q.Estimate();
-  if (!e.HasValue())
+  if (q.Count() != 100)
     return false;
-  return e.Value() > 47.5f && e.Value() < 53.5f; // медиана 50.5 +- 3
+  return q.m_[2] > 47.5f && q.m_[2] < 53.5f; // медиана 50.5 +- 3
 }
 static_assert(P2Smoke(), "fn::stats::P2Quantile smoke");
 constexpr bool HistogramSmoke() {

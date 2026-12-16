@@ -281,13 +281,15 @@ static_assert(::fn::Exp(1.0f) > 2.718281f && ::fn::Exp(1.0f) < 2.718283f,
               "fn::Exp one is e");
 static_assert(::fn::Exp(-1.0f) > 0.367879f && ::fn::Exp(-1.0f) < 0.367880f,
               "fn::Exp minus one");
-static_assert(::fn::Exp(100.0f) == 0x1p128f, "fn::Exp overflow is +inf");
+static_assert(::fn::Exp(100.0f) == std::bit_cast<float>(0x7F800000u),
+              "fn::Exp overflow is +inf");
 static_assert(::fn::Exp(-1000.0f) == 0.0f, "fn::Exp underflow flushes to zero");
 static_assert(::fn::Log(1.0f) == 0.0f, "fn::Log one");
 static_assert(::fn::Log(2.718281828f) > 0.999999f &&
                   ::fn::Log(2.718281828f) < 1.000001f,
               "fn::Log of e is one");
-static_assert(::fn::Log(0.0f) == 0x1p128f * -1.0f, "fn::Log zero is -inf");
+static_assert(::fn::Log(0.0f) == std::bit_cast<float>(0xFF800000u),
+              "fn::Log zero is -inf");
 static_assert(!(::fn::Log(-1.0f) == ::fn::Log(-1.0f)), "fn::Log negative is NaN");
 static_assert(::fn::Clamp(2.0f, 0.0f, 1.0f) == 1.0f, "fn::Clamp via algo");
 static_assert(::fn::Lerp(0.0f, 10.0f, 0.5f) == 5.0f, "fn::Lerp via algo");
