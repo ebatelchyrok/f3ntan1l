@@ -25,6 +25,8 @@
 
 #include "fn/manifest.hpp"
 
+#include "dota/phase.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -185,6 +187,9 @@ struct RecoveryPolicy {
   static constexpr uint32_t kMatchesToBreak = 3;   // faults in 3 matches in a row
   static constexpr uint64_t kRestartPauseMs1 = 100;
   static constexpr uint64_t kRestartPauseMs2 = 2000;
+  // Synthetic fault code for a component fault escalated to the module
+  // (OnComponentFault at the ladder top, same path as a hang).
+  static constexpr uint32_t kComponentFaultCode = 0xE192u;
 
   struct Decision {
     RecoveryAction action = RecoveryAction::RestartAfterPause;
@@ -196,10 +201,13 @@ struct RecoveryPolicy {
   bool broken_till_update = false;
 
   // One fault: first two restart with a growing pause, third disables.
-  // A broken module stays broken (action only, no counter motion).
+  // A broken module stays broken (action only, no counter motion); past the
+  // ladder top the counter clamps at kFaultsToDisable (no 4, 5, ...).
   constexpr Decision NoteFault() noexcept {
     if (broken_till_update)
       return {RecoveryAction::DisableTillUpdate, 0};
+    if (faults_in_match >= kFaultsToDisable)
+      return {RecoveryAction::DisableTillMatchEnd, 0};
     ++faults_in_match;
     if (faults_in_match == 1)
       return {RecoveryAction::RestartAfterPause, kRestartPauseMs1};
@@ -240,6 +248,217 @@ struct RecoveryPolicy {
     }
     return "?";
   }
+};
+
+// --- Watchdog in-flight registry (SAM-191, plan_v3 K-09) ---
+//
+// A return measurement alone never sees a true hang (hung code never
+// returns), so every entry into plugin code (hook, tick, task, callback,
+// net intercept) registers here and unregisters on exit. A poll
+// (ModuleManager::PollWatchdog, every tick) faults entries older than
+// kHangUs with fault_addr = the hung callback (symbolication names the
+// "завис в функции Y" function); the 250 ms mark stays on the exit path.
+// Clock is caller-provided microseconds (QPC in prod, fake in tests), so the
+// whole registry is deterministic without sleeps. Fixed slots, one mutex,
+// no allocation; game thread only drains, workers only enter/exit.
+class WatchdogFlight {
+public:
+  static constexpr size_t kSlots = 16;
+
+  struct Slot {
+    bool active = false;
+    const void *addr = nullptr; // hung callback for fault_addr/symbolication
+    uint32_t tag = 0;           // topic or entry kind hash (profile line)
+    uint64_t start_us = 0;      // caller clock
+  };
+
+  // Token is the slot index, -1 when full (caller still runs unguarded;
+  // full means 16 hung entries, the poll is already faulting them).
+  // Locking, so not noexcept (same rule as CoreJournal below).
+  int EnterAt(const void *addr, uint32_t tag, uint64_t now_us) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    for (size_t i = 0; i < kSlots; ++i) {
+      if (!slots_[i].active) {
+        slots_[i].active = true;
+        slots_[i].addr = addr;
+        slots_[i].tag = tag;
+        slots_[i].start_us = now_us;
+        return static_cast<int>(i);
+      }
+    }
+    return -1;
+  }
+
+  // False for a stale token (already dropped with its faulted module).
+  bool ExitAt(int token, uint64_t now_us, uint64_t *out_elapsed_us) {
+    if (out_elapsed_us)
+      *out_elapsed_us = 0;
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (token < 0 || static_cast<size_t>(token) >= kSlots ||
+        !slots_[token].active)
+      return false;
+    if (out_elapsed_us)
+      *out_elapsed_us = now_us >= slots_[token].start_us
+                            ? now_us - slots_[token].start_us
+                            : 0;
+    slots_[token].active = false;
+    return true;
+  }
+
+  // Entries at/over the hang threshold (oldest first, at most cap).
+  // They stay active: the faulter drops them after containment.
+  size_t CollectHung(uint64_t now_us, Slot *out, size_t cap) {
+    if (!out || cap == 0)
+      return 0;
+    std::lock_guard<std::mutex> lock(mtx_);
+    size_t n = 0;
+    for (size_t i = 0; i < kSlots && n < cap; ++i) {
+      if (!slots_[i].active)
+        continue;
+      const uint64_t elapsed = now_us >= slots_[i].start_us
+                                   ? now_us - slots_[i].start_us
+                                   : 0;
+      if (elapsed >= WatchdogPolicy::kHangUs)
+        out[n++] = slots_[i];
+    }
+    return n;
+  }
+
+  void DropAddr(const void *addr) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    for (auto &s : slots_)
+      if (s.active && s.addr == addr)
+        s.active = false;
+  }
+
+  void DropAll() {
+    std::lock_guard<std::mutex> lock(mtx_);
+    for (auto &s : slots_)
+      s.active = false;
+  }
+
+  size_t ActiveCount() const {
+    std::lock_guard<std::mutex> lock(mtx_);
+    size_t n = 0;
+    for (const auto &s : slots_)
+      n += s.active ? 1 : 0;
+    return n;
+  }
+
+  WatchdogFlight(const WatchdogFlight &) = delete;
+  WatchdogFlight &operator=(const WatchdogFlight &) = delete;
+  WatchdogFlight() = default;
+
+private:
+  mutable std::mutex mtx_;
+  Slot slots_[kSlots]{};
+};
+
+// --- OTP supervision scope (SAM-191, plan_v3 K-09) ---
+//
+// The component tree lives in the image; the host keeps the declared
+// strategy, counts the fault on the single ladder and computes which
+// components restart. Physical restart runs in-image (it reads its own
+// manifest); the ladder top escalates to a module fault.
+struct SuperviseScope {
+  uint32_t begin = 0; // first component index to restart
+  uint32_t count = 0; // how many (0 = nothing to restart)
+};
+
+constexpr SuperviseScope
+SuperviseRestartSet(fn::RestartStrategy strategy, uint32_t failed,
+                    uint32_t total) noexcept {
+  if (total == 0)
+    return {};
+  if (failed >= total)
+    failed = total - 1;
+  switch (strategy) {
+  case fn::RestartStrategy::OneForAll:
+    return {0, total};
+  case fn::RestartStrategy::RestForOne:
+    return {failed, total - failed};
+  case fn::RestartStrategy::OneForOne:
+  default:
+    return {failed, 1};
+  }
+}
+
+// --- Tick phase driver (SAM-191, plan_v3 R-10) ---
+//
+// The host owns the phase clock: FentanylTick enters Ingest/Think/Decide/
+// Frame/Idle around the real stages (profile band + OnTickPhase topic per
+// transition so each plugin mirrors it into its own PhaseBeacon). Work that
+// misses tick N returns in Decide of N+1 with a TickLate mark; DrainDecide
+// reports how late it was (profile + FlightRecord, no Ticket type yet —
+// order receipts belong to the order-pipeline wave). Fixed ring, no
+// allocation; game thread only.
+class TickPhaseDriver {
+public:
+  static constexpr size_t kDeferredCap = 48;
+
+  struct Deferred {
+    void (*fn)(void *, ::dota::TickLate) noexcept = nullptr;
+    void *ctx = nullptr;
+    uint32_t from_tick = 0;
+  };
+
+  struct DrainStats {
+    uint32_t ran = 0;
+    uint32_t late = 0;     // items with LateByTicks > 0
+    uint32_t max_late = 0; // worst LateByTicks this drain
+    uint32_t dropped = 0;  // cumulative overflow drops
+  };
+
+  void EnterPhase(::dota::TickPhase p) noexcept { phase_ = p; }
+  ::dota::TickPhase Current() const noexcept { return phase_; }
+
+  // False when the ring is full (dropped_ grows; the caller logs it).
+  bool Defer(void (*fn)(void *, ::dota::TickLate) noexcept, void *ctx,
+             uint32_t from_tick) noexcept {
+    if (!fn || count_ >= kDeferredCap) {
+      ++dropped_;
+      return false;
+    }
+    ring_[tail_] = Deferred{fn, ctx, from_tick};
+    tail_ = (tail_ + 1) % kDeferredCap;
+    ++count_;
+    return true;
+  }
+
+  size_t Pending() const noexcept { return count_; }
+
+  DrainStats DrainDecide(uint32_t now_tick) noexcept {
+    DrainStats st{};
+    st.dropped = dropped_;
+    while (count_ > 0) {
+      Deferred d = ring_[head_];
+      head_ = (head_ + 1) % kDeferredCap;
+      --count_;
+      const ::dota::TickLate late{d.from_tick};
+      const uint32_t by = late.LateByTicks(now_tick);
+      if (by > 0) {
+        ++st.late;
+        if (by > st.max_late)
+          st.max_late = by;
+      }
+      ++st.ran;
+      if (d.fn)
+        d.fn(d.ctx, late);
+    }
+    return st;
+  }
+
+  TickPhaseDriver(const TickPhaseDriver &) = delete;
+  TickPhaseDriver &operator=(const TickPhaseDriver &) = delete;
+  TickPhaseDriver() = default;
+
+private:
+  ::dota::TickPhase phase_ = ::dota::TickPhase::Unknown;
+  Deferred ring_[kDeferredCap]{};
+  size_t head_ = 0;
+  size_t tail_ = 0;
+  size_t count_ = 0;
+  uint32_t dropped_ = 0;
 };
 
 // --- Load errors: E1xxx codes (K-04; index owned by the wave-2 error task) ---

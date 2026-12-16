@@ -1815,6 +1815,36 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       return false;
     }
   }
+  // SAM-191: стратегия супервизии (`const uint32_t DotaPluginRestart`).
+  // Отсутствие = OneForOne; чужое значение — E1019, как режимы выше.
+  env.restart_strategy = 0;
+  {
+    auto it_rs = global_defined_syms.find(dota::coff::kManifestRestartSymbol);
+    if (it_rs != global_defined_syms.end()) {
+      // Crafted symbol near the image end must not read past it (same shape
+      // as DotaPluginModes above).
+      const uintptr_t raddr = it_rs->second;
+      const uintptr_t rbase = reinterpret_cast<uintptr_t>(image);
+      if (raddr < rbase ||
+          raddr + sizeof(uint32_t) > rbase + alloc_size) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = "plugin manifest restart symbol outside image (DotaPluginRestart)";
+        set_code(LoadError::BadManifest);
+        return false;
+      }
+      uint32_t v = 0;
+      std::memcpy(&v, reinterpret_cast<const void *>(raddr), sizeof(v));
+      if (const char *bad = dota::coff::ValidateManifestRestart(v)) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = bad;
+        set_code(LoadError::BadManifest);
+        return false;
+      }
+      env.restart_strategy = v;
+    }
+  }
 
   // W^X: code RX, data RW without execute, const RO after relocations.
   // The layout guarantees page-aligned group bases, so no page is both
@@ -2546,6 +2576,17 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       FreeLibrary(hmod);
       return false;
     }
+    // SAM-191: стратегия супервизии едина для COFF и DLL: чужое значение —
+    // отказ загрузки, как режимы выше (лестницы у DLL нет, значение не
+    // хранится).
+    if (const auto *pr = reinterpret_cast<const uint32_t *>(
+            GetProcAddress(hmod, dota::coff::kManifestRestartSymbol))) {
+      if (const char *bad = dota::coff::ValidateManifestRestart(*pr)) {
+        host::SetLastErrorStr(bad);
+        FreeLibrary(hmod);
+        return false;
+      }
+    }
     if (cb.OnLoad) {
       PluginDispatchGuard guard;
       if (!CallOnLoadSEH(cb.OnLoad, cb.instance, nullptr)) {
@@ -2965,9 +3006,24 @@ bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
   return false;
 }
 
-bool ModuleManager::ReloadCoffAt(size_t index) {
+bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   if (index >= coff_modules_.size())
     return false;
+  // SAM-191: the gate runs before any image work. FileChanged always reloads
+  // (new bits are an update). Ladder restarts a faulted RestartAfterPause
+  // module past its pause and reloads a healthy module plain (no counter
+  // motion, e.g. the Suite 159f quarantine retry). Anything Disabled refuses
+  // without touching the image; MatchBoundary only fits disabled-till-match-
+  // end modules. Success clears Faulted; only FileChanged clears the ladder.
+  CoffModule &gate = *coff_modules_[index];
+  if (reason != ReloadReason::FileChanged && gate.faulted) {
+    if (gate.recovery.broken_till_update ||
+        gate.last_decision.action != RecoveryAction::RestartAfterPause)
+      return false; // disabled till match end / update: no silent restart
+    if (reason == ReloadReason::Ladder &&
+        GetTickCount64() < gate.recover_not_before_ms)
+      return false; // pause not elapsed: caller (poll) retries later
+  }
   std::wstring path = coff_modules_[index]->env.path;
   uint64_t module_id = coff_modules_[index]->env.module_id;
   uint32_t generation = coff_modules_[index]->env.generation + 1;
@@ -3054,11 +3110,16 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
                          slot.env.module_id,
                          static_cast<uint32_t>(PluginState::Ready));
   PublishEnvRange(slot);
+  if (reason == ReloadReason::FileChanged)
+    slot.recovery.NoteUpdated(); // new bits = plugin update: ladder clears
   // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
+  // Ladder/MatchBoundary keep the counters (fresh pauses still apply to the
+  // next fault in this match); only FileChanged resets them above.
   slot.faulted = false;
   slot.fault_code = 0;
   slot.fault_tick = 0;
   slot.fault_report.clear();
+  slot.recover_not_before_ms = 0;
   return true;
 }
 
@@ -3068,8 +3129,16 @@ bool ModuleManager::ReloadPlugin(const std::wstring &path) {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   std::wstring canon = CanonicalPath(path);
   for (size_t i = 0; i < coff_modules_.size(); ++i) {
-    if (coff_modules_[i]->env.path == canon)
-      return ReloadCoffAt(i);
+    if (coff_modules_[i]->env.path == canon) {
+      // SAM-191: a changed file is an update (FileChanged, ladder clears);
+      // the same file rides the ladder gate (pause / Disabled refuse).
+      const FileSnap snap = SnapshotFile(canon);
+      const ReloadReason reason =
+          SnapChanged(snap, coff_modules_[i]->env)
+              ? ReloadReason::FileChanged
+              : ReloadReason::Ladder;
+      return ReloadCoffAt(i, reason);
+    }
   }
   // DLL path: unload + fresh load (new shadow copy).
   for (size_t i = 0; i < dll_modules_.size(); ++i) {
@@ -3110,14 +3179,36 @@ void ModuleManager::EnableHotReload(bool enable) {
 int ModuleManager::PollHotReload() {
   uint64_t now = GetTickCount64();
   std::lock_guard<std::recursive_mutex> lock(mtx_);
-  if (!hot_reload_enabled_)
-    return 0;
-  if (now - last_poll_ms_ < 200)
-    return 0;
-  last_poll_ms_ = now;
   if (PluginDispatchDepth() > 0)
     return 0;
   int changed = 0;
+  // SAM-191: due ladder restarts ride no file change, so they skip the
+  // 200 ms file debounce below: the pause (100 ms / 2 s) is the schedule.
+  // Disabled modules (till match end / update) never restart here.
+  for (size_t i = 0; i < coff_modules_.size();) {
+    const CoffModule &m = *coff_modules_[i];
+    if (m.loaded && m.faulted &&
+        m.last_decision.action == RecoveryAction::RestartAfterPause &&
+        now >= m.recover_not_before_ms) {
+      if (ReloadCoffAt(i, ReloadReason::Ladder)) {
+        ++changed;
+        ++i;
+        continue;
+      }
+      if (i < coff_modules_.size() && coff_modules_[i]->loaded) {
+        ++i; // pause elapsed but drain stuck: retry after quarantine
+        continue;
+      }
+      // Reload failed: slot erased, do not advance.
+      continue;
+    }
+    ++i;
+  }
+  if (!hot_reload_enabled_)
+    return changed;
+  if (now - last_poll_ms_ < 200)
+    return changed;
+  last_poll_ms_ = now;
   for (size_t i = 0; i < coff_modules_.size();) {
     if (coff_modules_[i]->loaded && coff_modules_[i]->env.watched) {
       const auto qr = quarantine_retry_ms_.find(
@@ -3128,7 +3219,8 @@ int ModuleManager::PollHotReload() {
       }
       FileSnap snap = SnapshotFile(coff_modules_[i]->env.path);
       if (SnapChanged(snap, coff_modules_[i]->env)) {
-        if (ReloadCoffAt(i)) {
+        // New bits are a plugin update: success clears the ladder.
+        if (ReloadCoffAt(i, ReloadReason::FileChanged)) {
           ++changed;
           ++i;
           continue;
