@@ -54,6 +54,18 @@ KernelObjectManager &KernelObjects() noexcept {
   return mgr;
 }
 
+// SAM-178 [B2-12]: process-wide core journal (K-16) and boot log (K-01).
+// Declared in kernel_process.hpp; tests use local CoreJournal/BootLog.
+CoreJournal &HostJournal() noexcept {
+  static CoreJournal journal;
+  return journal;
+}
+
+BootLog &HostBootLog() noexcept {
+  static BootLog log;
+  return log;
+}
+
 // SAM-159: plugin services die with their PluginProcess (K-06). Runs on the
 // unload path from CloseOwner (manager lock already released) and on the
 // legacy fault sweep; host defaults (owner 0) are never removed.
