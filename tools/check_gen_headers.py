@@ -112,6 +112,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # closure-member delta vs origin/dev, +288 B). The new columns.hpp /
 # column_ids.hpp / snapshot.hpp deltas stay outside this closure
 # (file count unchanged), so this re-pins the task's own growth.
+# SAM-177 canonical names in entities.hpp (Hp/MaxHp/Facing, CEntity FnFormat,
+# wrapper static_asserts): task tree on the 10581349 line re-measured
+# 10584356 at 78 files (+3007, all inside the lion closure via entities.hpp;
+# fn/enum_info.hpp stays outside the lion closure). On the 10581442 dev
+# line the union re-measures 10584644 at 78 files (+3202 over 10581442,
+# i.e. 10584356 + 288 B SAM-173 kNoField sentinel in field_traits.hpp).
 # Merge SAM-180 + SAM-173 (this merge): 10610236 + 288 -> 10610524 at
 # 79 files. The working tree keeps dev's field_traits.hpp (8218 B vs
 # the 7930 B on SAM-180, +288 for the kNoField sentinel) on top of the
@@ -145,6 +151,17 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Merge SAM-175 (10583924) + dev SAM-173: 10583924 -> 10584212 (+288 B,
 # still 78 files), re-pinned to fact via this tool's output on the merged
 # tree.
+# Merge SAM-177 + SAM-175/dev (this merge): union of both sides' deltas
+# above re-measures 10587414 at 78 files via this tool's output
+# (10584644 HEAD line + 2770 dev SAM-175 caps carried over; 78 files:
+# manifest.hpp and enum_info.hpp stay outside this closure); re-pinned
+# to fact.
+# SAM-177 CI fix 1: 10587414 -> 10587868 (+454 B, still 78 files):
+# CAbilityBase::Is/IsItem forwarders for the generated ability/item
+# wrappers (test uses FingerOfDeath().Is(...) and blink->IsItem(...));
+# item_aliases.hpp and enum_strings.gen.hpp stay outside this closure.
+# +316 B: repo doc gate (api_docs.py --check) needs a full
+# What/Low-level/Cost/Thread block on each of Is/IsItem.
 # Merge SAM-180 + dev (this merge): union of both sides (SAM-180 fn
 # growth via vec.hpp -> inplace_vec.hpp + Len/At contract additions +
 # SAM-175 DOTA_VERB caps / 0x001E0004 bump / kCapBenign alias /
@@ -160,12 +177,24 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # InplaceVec ExtendFrom empty Bump guard (`if (size_ != start) Bump()`)
 # in inplace_vec.hpp, in the lion closure via vec.hpp; deque.hpp
 # GrowBack/GrowFront deltas stay outside this closure. Re-pinned to fact.
-# Merge SAM-163 + dev (this merge): union of both sides (SAM-163 task
+# Merge SAM-163 + dev (SAM-163 side of this merge): union of task
 # priority/EDF/inheritance headers + merged bridge/api_verbs/abi history
 # on top of the SAM-180/SAM-175/SAM-173 dev closure), re-measured via
 # this tool's output on the merged tree: 10615162 -> 10622670 (+7508)
 # at 79 files; re-pinned to fact.
-CLOSURE_BYTES_PIN = 10622670
+# Merge SAM-177 + dev SAM-180 (dev side of this merge): union of both sides' deltas
+# above re-measures 10619134 at 79 files via this tool's output
+# (10615162 dev + 3202 entities.hpp canonical names Hp/MaxHp/Facing +
+# 770 core_entities.hpp CAbilityBase::Is/IsItem forwarders + doc gate;
+# 79 files: manifest.hpp and enum_info.hpp stay outside this closure);
+# re-pinned to fact.
+# Merge SAM-163 + dev (this merge, union): 10615162 + 7508 (SAM-163
+# TaskPriority/Lane::Inherit/LaneOf/WithPriority + Jobs verbs) + 3972
+# (SAM-177 entities.hpp canonical names + Is/IsItem forwarders + doc gate)
+# = 10626642 at 79 files, re-measured via this tool's output on the
+# merged tree; re-pinned to fact.
+CLOSURE_BYTES_PIN = 10626642
+
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
