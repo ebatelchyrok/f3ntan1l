@@ -1886,6 +1886,275 @@ bool RunSuite180(const dota::detail::CoreApiTable *api) {
   return true;
 }
 
+// ==================== SUITE 184: SAM-184 Option/Result/Fault + pipelines + par
+// ====================
+
+fn::Result<int, fn::Fault> Suite184InnerOk(int v) noexcept {
+  const int x = co_await fn::Result<int, fn::Fault>::MakeOk(v).Try();
+  co_return fn::Ok(x * 2);
+}
+
+fn::Result<int, fn::Fault> Suite184InnerFail() noexcept {
+  fn::Result<int, fn::Fault> bad = fn::Result<int, fn::Fault>::MakeErr(
+      fn::Fault::Make(fn::FaultCode::NotFound, "no target"));
+  const int x = co_await bad.Try();
+  (void)x;
+  co_return fn::Ok(0); // unreachable: Try() suspends out on Err
+}
+
+fn::Result<int, fn::Fault> Suite184Outer() noexcept {
+  fn::Result<int, fn::Fault> inner = Suite184InnerFail();
+  const int y = co_await inner.Try();
+  co_return fn::Ok(y + 1); // unreachable
+}
+
+fn::Option<int> Suite184OptChain(fn::Option<int> o) noexcept {
+  const int v = co_await o.Try();
+  co_return v + 1;
+}
+
+struct Suite184Unit {
+  int hp;
+  int id;
+};
+
+bool RunSuite184(const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 184] SAM-184 Option/Result/Fault + pipelines + par...\n");
+
+  // Fault: code/message/site, Because chains, ErrorTraits defaults.
+  {
+    fn::Fault f = fn::Fault::Make(fn::FaultCode::Timeout, "slow");
+    CHECK(f.code == fn::FaultCode::Timeout);
+    CHECK(std::string_view(f.msg) == "slow");
+    CHECK(f.line != 0 && f.file[0] != '\0');
+    CHECK(f.depth == 0 && f.cause == static_cast<fn::FaultCode>(0));
+    fn::Fault traced = f.At();
+    CHECK(traced.depth == 1);
+    fn::Fault inner = fn::Fault::Make(fn::FaultCode::NotFound, "gone");
+    fn::Fault chained = traced.Because(inner);
+    CHECK(chained.code == fn::FaultCode::Timeout);
+    CHECK(chained.cause == fn::FaultCode::NotFound);
+    CHECK(chained.depth >= 1);
+    // Empty outer msg adopts the inner reason; null file never dereferences.
+    fn::Fault nomsq = fn::Fault::Make(fn::FaultCode::Timeout, "");
+    CHECK(std::string_view(nomsq.Because(inner).msg) == "gone");
+    fn::Fault nullfile = inner;
+    nullfile.file = nullptr;
+    fn::Fault chained_null = traced.Because(nullfile);
+    CHECK(chained_null.cause == fn::FaultCode::NotFound);
+    CHECK(fn::ErrorTraits<fn::Fault>::EmptyOption().code == fn::FaultCode::EmptyOption);
+    CHECK(fn::FaultName(fn::FaultCode::HostDenied) == "host-denied");
+  }
+
+  // Expect: checked condition as Result<void, Fault>.
+  {
+    auto ok = fn::Expect(true, "never");
+    CHECK(ok.IsOk());
+    auto bad = fn::Expect(false, "boom");
+    CHECK(bad.IsErr() && bad.Error().code == fn::FaultCode::Assert);
+    CHECK(std::string_view(bad.Error().msg) == "boom");
+    auto bad2 = fn::Expect(false, fn::Fault::Make(fn::FaultCode::Cancelled, "stop"));
+    CHECK(bad2.IsErr() && bad2.Error().code == fn::FaultCode::Cancelled);
+  }
+
+  // Result chains: Map/AndThen/OrElse/Filter/Inspect/Ok/Err + Try coroutine.
+  {
+    fn::Result<int, fn::Fault> r = fn::Result<int, fn::Fault>::MakeOk(21);
+    auto doubled = r.Map([](const int &v) { return v * 2; });
+    CHECK(doubled.IsOk() && doubled.Value() == 42);
+    auto kept = r.Filter([](const int &v) { return v > 20; },
+                         [](const int &) { return fn::Fault::Make(fn::FaultCode::InvalidArg, "small"); });
+    CHECK(kept.IsOk());
+    auto dropped = r.Filter([](const int &v) { return v > 100; },
+                            [](const int &v) {
+                              (void)v;
+                              return fn::Fault::Make(fn::FaultCode::InvalidArg, "small");
+                            });
+    CHECK(dropped.IsErr() && dropped.Error().code == fn::FaultCode::InvalidArg);
+    // Filter on an rvalue observes (const T&): a kept Ok stays intact, and a
+    // rejected value moves into make_err exactly once.
+    auto kept_rv = fn::Result<int, fn::Fault>::MakeOk(21).Filter(
+        [](const int &v) { return v > 20; },
+        [](int &&) { return fn::Fault::Make(fn::FaultCode::InvalidArg, "small"); });
+    CHECK(kept_rv.IsOk() && kept_rv.Value() == 21);
+    int seen_moved = 0;
+    auto dropped_rv = fn::Result<int, fn::Fault>::MakeOk(21).Filter(
+        [](const int &v) { return v > 100; },
+        [&](int &&v) {
+          seen_moved = v;
+          return fn::Fault::Make(fn::FaultCode::InvalidArg, "small");
+        });
+    CHECK(dropped_rv.IsErr() && seen_moved == 21);
+    int seen = 0;
+    int seen_err = 0;
+    r.Inspect([&](const int &v) { seen = v; })
+        .InspectErr([&](const fn::Fault &) { seen_err = 1; });
+    CHECK(seen == 21 && seen_err == 0);
+    dropped.InspectErr([&](const fn::Fault &e) { seen_err = static_cast<int>(e.code); });
+    CHECK(seen_err == static_cast<int>(fn::FaultCode::InvalidArg));
+    CHECK(r.Ok().HasValue() && r.Ok().Value() == 21);
+    CHECK(!r.Err().HasValue());
+    CHECK(dropped.Err().HasValue());
+    auto chained = r.AndThen([](const int &v) {
+      return fn::Result<int, fn::Fault>::MakeOk(v + 1);
+    });
+    CHECK(chained.Value() == 22);
+    auto recovered = dropped.OrElse([](const fn::Fault &) {
+      return fn::Result<int, fn::Fault>::MakeOk(-1);
+    });
+    CHECK(recovered.Value() == -1);
+    auto ok_res = Suite184InnerOk(21);
+    CHECK(ok_res.IsOk() && ok_res.Value() == 42);
+    auto outer = Suite184Outer();
+    CHECK(outer.IsErr() && outer.Error().code == fn::FaultCode::NotFound);
+    CHECK(outer.Error().depth == 2); // inner Try site + outer Try site
+  }
+
+  // Option chains + Option<T&> borrowing.
+  {
+    fn::Option<int> o(7);
+    CHECK(o.Filter([](const int &v) { return v > 5; }).Value() == 7);
+    CHECK(!o.Filter([](const int &v) { return v > 50; }).HasValue());
+    CHECK(o.Map([](const int &v) { return v * 3; }).Value() == 21);
+    int tapped = 0;
+    o.Inspect([&](const int &v) { tapped = v; });
+    CHECK(tapped == 7);
+    auto co = Suite184OptChain(o);
+    CHECK(co.HasValue() && co.Value() == 8);
+    auto ce = Suite184OptChain(fn::Option<int>{});
+    CHECK(!ce.HasValue());
+
+    int x = 5;
+    fn::Option<int &> ref(x);
+    CHECK(ref.HasValue() && ref.Value() == 5);
+    ref.Value() = 6;
+    CHECK(x == 6);
+    CHECK(ref.Map([](const int &v) { return v * 2; }).Value() == 12);
+    CHECK(ref.Filter([](const int &v) { return v == 6; }).HasValue());
+    CHECK(!ref.Filter([](const int &v) { return v == 7; }).HasValue());
+    fn::Option<int &> empty;
+    CHECK(!empty.HasValue() && empty.ValueOr(x) == 6);
+    int fb = 9;
+    CHECK(empty.ValueOr(fb) == 9);
+    CHECK(empty.OrElse([] { return fn::Option<int &>{}; }).HasValue() == false);
+  }
+
+  // Greedy pipelines vs reference loops.
+  {
+    int a[8] = {7, 2, 5, 1, 8, 3, 6, 4};
+    fn::PartialSort(std::span<int>(a), 3);
+    int ref[8] = {7, 2, 5, 1, 8, 3, 6, 4};
+    fn::Sort(std::span<int>(ref));
+    for (int i = 0; i < 3; ++i) CHECK(a[i] == ref[i]);
+    for (int i = 0; i < 3; ++i)
+      for (int j = 3; j < 8; ++j) CHECK(!(a[j] < a[i]));
+
+    Suite184Unit us[4] = {{30, 0}, {10, 1}, {20, 2}, {10, 3}};
+    const std::span<const Suite184Unit> su(us);
+    const Suite184Unit *mn = fn::MinBy(su, &Suite184Unit::hp);
+    const Suite184Unit *mx = fn::MaxBy(su, &Suite184Unit::hp);
+    CHECK(mn && mx && mn->hp == 10 && mx->hp == 30);
+    const Suite184Unit *mn2 = fn::MinBy(su, [](const Suite184Unit &u) { return u.hp; });
+    CHECK(mn2 && mn2->id == mn->id);
+    int total = 0;
+    for (const auto &u : us) total += u.hp;
+    CHECK(fn::SumBy(su, &Suite184Unit::hp) == total);
+
+    int in[6] = {1, 2, 3, 4, 5, 6};
+    int out[6] = {};
+    const size_t n = fn::Filter(std::span<const int>(in), std::span<int>(out),
+                                [](const int &v) { return v % 2 == 0; });
+    CHECK(n == 3 && out[0] == 2 && out[2] == 6);
+    // Regression: matches past a smaller out's capacity must still be found —
+    // the scan covers the whole input and stops only when out is full.
+    int tin[6] = {1, 3, 5, 2, 4, 6};
+    int tout[3] = {};
+    const size_t tn = fn::Filter(std::span<const int>(tin), std::span<int>(tout),
+                                 [](const int &v) { return v % 2 == 0; });
+    CHECK(tn == 3 && tout[0] == 2 && tout[1] == 4 && tout[2] == 6);
+    auto t = fn::Take(std::span<int>(in), 2);
+    auto k = fn::Skip(std::span<int>(in), 4);
+    CHECK(t.size() == 2 && t[1] == 2 && k.size() == 2 && k[0] == 5);
+    size_t bounds[4] = {};
+    int runs[5] = {1, 1, 2, 2, 2};
+    const size_t g = fn::GroupBy(std::span<const int>(runs), std::span<size_t>(bounds),
+                                 [](const int &x, const int &y) { return x == y; });
+    CHECK(g == 2 && bounds[0] == 0 && bounds[1] == 2 && bounds[2] == 5);
+  }
+
+  // par:: canonical names vs sequential reference + determinism.
+  {
+    int in[64];
+    for (int i = 0; i < 64; ++i) in[i] = 64 - i;
+    int out[64] = {};
+    fn::par::Map(std::span<const int>(in), std::span<int>(out),
+                 [](const int &v) { return v + 1; }, fn::par::Grain{8});
+    for (int i = 0; i < 64; ++i) CHECK(out[i] == in[i] + 1);
+    const int sum = fn::par::Reduce(
+        std::span<const int>(in), 0,
+        [](const int &v) { return v; },
+        [](int a, int b) { return a + b; }, fn::par::Grain{8});
+    int expect = 0;
+    for (int v : in) expect += v;
+    CHECK(sum == expect);
+    const int sum2 = fn::par::Reduce(
+        std::span<const int>(in), 0,
+        [](int a, int b) { return a + b; }, fn::par::Grain{8});
+    CHECK(sum2 == expect);
+
+    int s1[64];
+    int s2[64];
+    for (int i = 0; i < 64; ++i) s1[i] = s2[i] = ((i * 37) % 64);
+    fn::par::Sort(std::span<int>(s1), fn::Less{}, fn::par::Grain{8});
+    fn::par::Sort(std::span<int>(s2), fn::Less{}, fn::par::Grain{8});
+    int sref[64];
+    for (int i = 0; i < 64; ++i) sref[i] = ((i * 37) % 64);
+    fn::Sort(std::span<int>(sref));
+    for (int i = 0; i < 64; ++i) CHECK(s1[i] == s2[i] && s1[i] == sref[i]);
+    // Determinism with duplicate keys: two runs over equal inputs agree and
+    // the result is sorted.
+    int d1[64];
+    int d2[64];
+    for (int i = 0; i < 64; ++i) d1[i] = d2[i] = ((i * 37) % 16);
+    fn::par::Sort(std::span<int>(d1), fn::Less{}, fn::par::Grain{8});
+    fn::par::Sort(std::span<int>(d2), fn::Less{}, fn::par::Grain{8});
+    for (int i = 0; i < 64; ++i) CHECK(d1[i] == d2[i]);
+    for (int i = 1; i < 64; ++i) CHECK(!(d1[i] < d1[i - 1]));
+  }
+
+  // Bench: eager SumBy must stay within a loose factor of the manual loop
+  // (same shape as the Suite 180 benches; tight gates live in perf_gate).
+  {
+    constexpr int kIters = 20000;
+    int data[64];
+    for (int i = 0; i < 64; ++i) data[i] = i;
+    volatile int sink = 0;
+    auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < kIters; ++i) {
+      int acc = 0;
+      for (int v : data) acc += v;
+      sink += acc;
+    }
+    auto t1 = std::chrono::steady_clock::now();
+    for (int i = 0; i < kIters; ++i) {
+      sink += fn::SumBy(std::span<const int>(data), [](const int &v) { return v; });
+    }
+    auto t2 = std::chrono::steady_clock::now();
+    const double manual_ns =
+        static_cast<double>((t1 - t0).count()) / static_cast<double>(kIters);
+    const double sumby_ns =
+        static_cast<double>((t2 - t1).count()) / static_cast<double>(kIters);
+    std::printf("[Suite 184] bench SumBy: %.2f ns/iter, manual: %.2f ns/iter\n",
+                sumby_ns, manual_ns);
+    CHECK(sumby_ns <= manual_ns * 10.0 + 100.0);
+    (void)sink;
+  }
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 184] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE 2: SDK Domain Facades via Mock World
 // ====================
 
@@ -25029,6 +25298,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite1(api);
   ok = ok && RunSuite83(api);
   ok = ok && RunSuite180(api);
+  ok = ok && RunSuite184(api);
   ok = ok && RunSuite2(host, api);
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_dll,
                                   "Suite 3 / Direct DLL", false);
