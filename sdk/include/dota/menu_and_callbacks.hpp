@@ -4,6 +4,7 @@
 #include "dota/config.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/events.hpp"
+#include "dota/live.hpp"
 #include "dota/monitors.hpp"
 #include "dota/net.hpp"
 #include "dota/phase.hpp"
@@ -1942,6 +1943,29 @@ template <typename ScriptClass, typename WireFn>
 bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         const char *name, int32_t priority,
                         WireFn &&wire_fn) noexcept {
+  // SAM-183 E01: Now<T> в состоянии плагина запрещён (и старый DOTA_SCRIPT,
+  // и новый dota::Plugin — оба идут сюда). Хранить — только Live<T>.
+  // Ограничение зонда (как у E17): whole-class проверка точна для агрегатов;
+  // приватные поля не-агрегатов ей не видны (static_assert ниже для них
+  // no-op) — такие поля проверяйте попольно через dota::RequireTickLocal,
+  // а до кодмода держите класс в plugins/.migrate-pending
+  // (исполнение — гейт just migrate-pending-check).
+  static_assert(!::dota::detail_live::ContainsNowTick<ScriptClass>(),
+                "[SAM183-E01] Now<T> нельзя хранить в состоянии плагина: это "
+                "вид на сущность в текущем тике, после смерти сущности он "
+                "пустеет, а после тика протухает. Храните dota::Live<T> и "
+                "открывайте вид в тике через live.Now(g). См. "
+                "docs/migration_live.md.");
+  // SAM-183 E03: сырые ручки без поколения (CHero/... и Option<...>) в
+  // состоянии плагина запрещены — храните dota::Live<T>. То же ограничение
+  // зонда: приватные поля не-агрегатов — попольно через RequireLiveStorage,
+  // до кодмода — plugins/.migrate-pending (гейт just migrate-pending-check).
+  static_assert(!::dota::detail_live_stale::ContainsStaleHandle<ScriptClass>(),
+                "[SAM183-E03] Сырую ручку сущности (CHero/CNPC/... или "
+                "fn::Option<...> на ней) нельзя хранить в состоянии плагина: "
+                "без поколения она протухает молча. Храните dota::Live<T> и "
+                "открывайте вид в тике через live.Now(g). См. "
+                "docs/migration_live.md.");
   // SAM-160: single-major gate. Same major with pin drift loads: the table
   // is append-only, so an older plugin only calls indices that still exist.
   // The other direction (new plugin on an old host) is rejected host-side
