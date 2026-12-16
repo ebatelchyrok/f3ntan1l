@@ -198,7 +198,15 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # CNPC::Has + api_docs doc blocks, in the lion closure via lion.gen.hpp;
 # new facets.gen.hpp and talent_bonus.hpp stay outside this closure, file
 # count unchanged); re-pinned to fact via this tool's output.
-CLOSURE_BYTES_PIN = 10629210
+# SAM-181 CI fix 3 (plan_v3 B1-9): 10629210 -> 11689293 (+1060083 at
+# 81 files). The delta is the feature's data, not accidental bloat:
+# special.hpp now samples the shared specials table (HasScepterData /
+# HasShardData / UpgradedAbility::SpecialRaw via ability_values.hpp ->
+# ability_specials.gen.hpp, ~1MB) for arbitrary (id, key) Aghanim's
+# upgrade queries; no per-ability fallback exists for that shape, and the
+# table stays a single shared copy (omni ratio steady at ~2.19x).
+# Re-pinned to fact via this tool's output.
+CLOSURE_BYTES_PIN = 11689293
 
 
 # R2: frozen families without per-wrapper asserts. Value = migration that

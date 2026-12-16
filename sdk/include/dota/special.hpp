@@ -253,6 +253,15 @@ public:
     constexpr SpecialType<Key> Special(uint32_t level) const noexcept {
         return detail::SpecialFromFloat<SpecialType<Key>>(SpecialRaw(Key, level));
     }
+    // Runtime-key table value with the view's gains (float: the C++ unit
+    // type is only known from the compile-time key, cf. CAbility::Special).
+    // What: table value of one special at 1-based `level` with the view's gains.
+    // Low-level: SpecialRaw over the generated specials table; no verbs.
+    // Cost: O(row scan), no allocation.
+    // Thread: any thread.
+    constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
+        return SpecialRaw(key, level);
+    }
     // Table cooldown at 1-based `level` (AbilityCooldown special; 0 when
     // the KV keeps this ability's cooldown outside the specials table).
     // What: table cooldown at 1-based `level` with the view's gains.

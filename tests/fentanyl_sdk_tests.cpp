@@ -24964,7 +24964,8 @@ bool RunSuiteSam181(const HostBindings &host,
     CHECK(!drain.Upgraded());
     CHECK_NEAR(finger.WithScepter().SpecialRaw(SpecialKey::Damage, 3),
                900.0f, 1e-4f);
-    CHECK(finger.WithScepter().Special(SpecialKey::Damage, 3) ==
+    CHECK(finger.WithScepter().Special(SpecialKey::Damage, 3) == 900.0f);
+    CHECK(finger.WithScepter().Special<SpecialKey::Damage>(3) ==
           Damage{900.0f});
     CHECK_NEAR(lion.Voodoo().WithScepter().Cooldown(4).seconds, 12.0f,
                1e-4f);
@@ -25004,7 +25005,7 @@ bool RunSuiteSam181(const HostBindings &host,
     const auto hex = lion.Get<buffs::SheepstickHex>();
     CHECK(hex.HasValue());
     CHECK(hex->States().Has(State::Hexed));
-    CHECK(hex->Dispel() == Dispel::Strong);
+    CHECK(hex->DispelLevel() == Dispel::Strong);
     CHECK(lion.Has(State::Hexed) && lion.Has(State::Stunned));
     CHECK(!lion.Has(State::Rooted) && !lion.Has(State::Sleep) &&
           !lion.Has(State::Invisible));

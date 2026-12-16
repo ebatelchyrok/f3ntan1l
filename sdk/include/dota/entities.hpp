@@ -820,11 +820,14 @@ template <typename Derived> struct BuffOf : CModifier {
     }
   }
   // Dispel level from the generated kDispel fact (None when absent).
+  // Named DispelLevel (not Dispel): a member named Dispel would hide the
+  // dota::Dispel type inside every generated buff carrying kDispel and
+  // break its `static constexpr Dispel kDispel` declaration (MSVC C3646).
   // What: dispel level from the generated kDispel fact for this buff.
   // Low-level: reads Derived::kDispel; no verbs.
   // Cost: O(1), no allocation.
   // Thread: any thread.
-  ::dota::Dispel Dispel() const noexcept {
+  ::dota::Dispel DispelLevel() const noexcept {
     if constexpr (requires { Derived::kDispel; }) {
       return Derived::kDispel;
     } else {
