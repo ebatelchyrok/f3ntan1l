@@ -217,6 +217,13 @@ void UninterceptNetForModule(const std::vector<uint64_t> &ids) noexcept;
 // (owner 0) are never removed. Runs on the unload path and on the fault path
 // (both after the manager table is already updated).
 void Service_UnregisterByOwner(uint64_t owner_module_id);
+// SAM-178 fix: LoadLibrary plugins have no CoffEnvironment, so their
+// entry/OnLoad ran with a null dispatch env and every Service_Register
+// landed in owner 0 — immortal by design, leaking past UnloadAll. While a
+// DLL load is on the stack this override attributes its registrations to
+// that DLL (a real nonzero owner); UnloadAll/ReloadPlugin revoke it.
+void SetDllServiceOwner(uint64_t owner) noexcept;
+uint64_t GetDllServiceOwner() noexcept;
 void SetDllDetachState(bool in_detach, bool process_terminating) noexcept;
 uint64_t GetRenderCallCount() noexcept;
 void ResetRenderTelemetry() noexcept;
@@ -551,6 +558,10 @@ class ModuleManager {
     // SAM-178: режимы/имя DLL (опциональные экспорты, как в COFF).
     uint32_t manifest_modes = ::fn::kModeAny;
     std::string manifest_name; // копия имени (для `f3n ps`)
+    // SAM-178 fix: owner для сервисов, зарегистрированных entry/OnLoad
+    // этого DLL (dispatch env у LoadLibrary-модулей нет, без этого всё
+    // падало в owner 0 и переживало выгрузку). 0 = нет (не грузится).
+    uint64_t service_owner = 0;
   };
 
   std::recursive_mutex mtx_;

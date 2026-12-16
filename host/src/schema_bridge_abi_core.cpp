@@ -534,9 +534,13 @@ bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
   // cross-owner is a refusal (false), like Service_Register. The unversioned
   // table is written first: if Service_Register refuses, the versioned table
   // stays untouched, so the two never disagree on ownership.
-  uint64_t owner = 0;
-  if (host::CoffEnvironment *env = host::ResolveCallerCoffEnv())
-    owner = env->module_id;
+  // SAM-178 fix: то же перекрытие DLL, что и в Service_Register — иначе
+  // versioned- и unversioned-таблицы разошлись бы во владельце.
+  uint64_t owner = host::GetDllServiceOwner();
+  if (owner == 0) {
+    if (host::CoffEnvironment *env = host::ResolveCallerCoffEnv())
+      owner = env->module_id;
+  }
   {
     std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
     auto it = host::g_Ind.versioned_services.find(service_id);

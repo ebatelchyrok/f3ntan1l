@@ -1567,11 +1567,17 @@ bool Service_Register(dota::Hash64 service_id, const void *api_table) {
   // never overwritten - same-owner re-expose (reload, idempotent) succeeds,
   // cross-owner returns false so a plugin cannot hijack another module's
   // (or the host's) service.
-  uint64_t owner = 0;
+  // SAM-178 fix: LoadLibrary-модуль грузится без dispatch env — его
+  // entry/OnLoad атрибутируются перекрытием (см. DllServiceOwnerScope),
+  // иначе всё падало в owner 0 и переживало UnloadAll, блокируя затем
+  // законную регистрацию того же id COFF-модулем (Suite 159f).
+  uint64_t owner = host::GetDllServiceOwner();
   host::CoffEnvironment *owner_env = nullptr;
-  if (auto *env = host::ResolveCallerCoffEnv()) {
-    owner = env->module_id;
-    owner_env = env;
+  if (owner == 0) {
+    if (auto *env = host::ResolveCallerCoffEnv()) {
+      owner = env->module_id;
+      owner_env = env;
+    }
   }
   {
     std::lock_guard<std::mutex> lock(host::g_ServiceMtx);

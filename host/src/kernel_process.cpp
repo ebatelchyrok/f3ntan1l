@@ -68,6 +68,11 @@ BootLog &HostBootLog() noexcept {
   return log;
 }
 
+// SAM-178 fix: атрибуция сервисов LoadLibrary-модулей (см. host_core.hpp).
+thread_local uint64_t tl_DllServiceOwner = 0;
+void SetDllServiceOwner(uint64_t owner) noexcept { tl_DllServiceOwner = owner; }
+uint64_t GetDllServiceOwner() noexcept { return tl_DllServiceOwner; }
+
 // SAM-159: plugin services die with their PluginProcess (K-06). Runs on the
 // unload path from CloseOwner (manager lock already released) and on the
 // legacy fault sweep; host defaults (owner 0) are never removed.

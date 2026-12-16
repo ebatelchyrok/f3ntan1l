@@ -2330,6 +2330,35 @@ bool PreReadDllManifest(const std::wstring &path, PreReadManifest &out) {
   return true;
 }
 
+// SAM-178 fix: атрибуция сервисов DLL-загрузки (см. host_core.hpp).
+// Перекрытие живёт только на время entry/OnLoad в этом потоке; RAII
+// гарантирует сброс на каждом раннем выходе. Commit — успешная загрузка
+// (чистка — в UnloadAll/ReloadPlugin по записи LoadedDll); без Commit
+// деструктор сразу откатывает регистрации неудавшейся загрузки, как
+// fail() делает CloseOwner для COFF.
+struct DllServiceOwnerScope {
+  uint64_t owner = 0;
+  bool committed = false;
+  explicit DllServiceOwnerScope(uint64_t o) : owner(o) {
+    host::SetDllServiceOwner(o);
+  }
+  void Commit() noexcept {
+    committed = true;
+    host::SetDllServiceOwner(0);
+  }
+  ~DllServiceOwnerScope() {
+    host::SetDllServiceOwner(0);
+    if (!committed && owner != 0) {
+      try {
+        host::KernelObjects().RevokeOwner(owner);
+        host::Service_UnregisterByOwner(owner);
+      } catch (...) {
+        // Best-effort откат: загрузка уже неуспешна.
+      }
+    }
+  }
+};
+
 } // namespace
 
 bool ModuleManager::LoadPlugin(const std::wstring &path) {
@@ -2427,6 +2456,12 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     if (!hmod)
       return false;
 
+    // SAM-178 fix: owner сервисов этой DLL-загрузки (домен отделён от
+    // ModuleIdForPath префиксом; shadow уникален счётчиком времени).
+    // Без Commit деструктор откатит регистрации неудавшейся загрузки.
+    DllServiceOwnerScope dll_services(
+        ModuleIdForPath(L"dll-svc-owner:" + shadow.wstring()));
+
     auto entry =
         reinterpret_cast<EntryFn>(GetProcAddress(hmod, "DotaPluginEntry"));
     if (!entry) {
@@ -2499,6 +2534,8 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     LoadedDll rec{hmod, cb, path, shadow.wstring()};
     rec.manifest_modes = dll_modes;
     rec.manifest_name = std::move(dll_name);
+    rec.service_owner = dll_services.owner;
+    dll_services.Commit();
     dll_modules_.push_back(std::move(rec));
     // A mode-mismatched DLL is suspended from birth (Publish filter): the
     // fast-path hint must see it without waiting for a mode switch.
@@ -2976,6 +3013,12 @@ bool ModuleManager::ReloadPlugin(const std::wstring &path) {
         PluginDispatchGuard guard;
         CallOnUnloadSEH(dll_modules_[i].callbacks.OnUnload,
                         dll_modules_[i].callbacks.instance, nullptr);
+      }
+      // SAM-178 fix: сервисы DLL умирают с ней (как COFF через CloseOwner),
+      // иначе owner-0 запись вечно блокировала бы тот же id (Suite 159f).
+      if (dll_modules_[i].service_owner != 0) {
+        KernelObjects().RevokeOwner(dll_modules_[i].service_owner);
+        Service_UnregisterByOwner(dll_modules_[i].service_owner);
       }
       if (dll_modules_[i].hmod)
         FreeLibrary(dll_modules_[i].hmod);
@@ -3477,6 +3520,11 @@ void ModuleManager::UnloadAll() {
     if (d.callbacks.OnUnload) {
       PluginDispatchGuard guard;
       CallOnUnloadSEH(d.callbacks.OnUnload, d.callbacks.instance, nullptr);
+    }
+    // SAM-178 fix: см. ReloadPlugin выше — сервисы DLL умирают с ней.
+    if (d.service_owner != 0) {
+      KernelObjects().RevokeOwner(d.service_owner);
+      Service_UnregisterByOwner(d.service_owner);
     }
     if (d.hmod)
       FreeLibrary(d.hmod);
