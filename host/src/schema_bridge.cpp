@@ -894,10 +894,14 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
       // safer than invoking code that may already be unmapped.
       continue;
     }
-    // SAM-178 (plan_v3 K-02/K-15): a mode-suspended module receives no events
-    // at all (no ticks, no orders, no notifications); the host resumes it with
-    // a state hop, the plugin itself needs no event to wake up.
-    if (any_suspended &&
+    // SAM-178 (plan_v3 K-02/K-15): a mode-suspended module receives no ticks
+    // or data events; the host resumes it with a state hop. The two notices
+    // bypass the gate: OnModeChanged tells the freshly suspended module why
+    // it stopped (cleanup on leaving Match is impossible without it), and
+    // OnServiceLost tells a suspended consumer its provider died.
+    const bool suspend_gated = topic != dota::Topic::OnModeChanged &&
+                               topic != dota::Topic::OnServiceLost;
+    if (suspend_gated && any_suspended &&
         GetModuleManager().IsSuspendedCodeAddress(
             reinterpret_cast<const void *>(s.cb))) {
       continue;

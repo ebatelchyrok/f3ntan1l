@@ -83,6 +83,51 @@ uint64_t GetDllServiceOwner() noexcept { return tl_DllServiceOwner; }
 // (every versioned register writes both tables); ids present in both publish
 // OnServiceLost once. The two locks are taken sequentially, never nested -
 // like Service_RegisterVersioned - so no inversion is possible.
+std::mutex g_ServiceRegMtx;
+
+bool RegisterServiceEntryLocked(dota::Hash64 service_id, const void *api_table,
+                                uint64_t *out_owner) {
+  // Same caller attribution as the old Service_Register body: a LoadLibrary /
+  // manual-map load on this thread overrides the owner (those paths run
+  // entry/OnLoad with no dispatch env); otherwise the calling COFF module
+  // owns the entry, host/test callers land in owner 0.
+  uint64_t owner = GetDllServiceOwner();
+  CoffEnvironment *owner_env = nullptr;
+  if (owner == 0) {
+    if (CoffEnvironment *env = ResolveCallerCoffEnv()) {
+      owner = env->module_id;
+      owner_env = env;
+    }
+  }
+  if (out_owner != nullptr)
+    *out_owner = owner;
+  auto it = g_Services.find(service_id);
+  if (it != g_Services.end() && it->second.owner_module_id != owner) {
+    // A dead owner's entry is stale (unload/fault already dropped its
+    // bookkeeping): evict it so the live module can expose the id.
+    // Owner 0 (host) is never dead: hijack of a live provider stays refused.
+    // Sound because the kernel object is created BEFORE the map insert below:
+    // a racing register always observes a live owner's object here.
+    const uint64_t prev = it->second.owner_module_id;
+    if (prev == 0 || KernelObjects().LiveCount(prev) != 0) {
+      OutputDebugStringA(
+          "[Fentanyl] Service_Register: id owned by another module, "
+          "refused.\n");
+      return false;
+    }
+    g_Services.erase(it);
+  }
+  if (owner != 0) {
+    KernelObjects().Create(
+        KernelObjectType::Service, owner, static_cast<uint64_t>(service_id),
+        KernelObjectName(owner_env, KernelObjectType::Service,
+                         static_cast<uint64_t>(service_id))
+            .c_str());
+  }
+  g_Services[service_id] = {api_table, owner};
+  return true;
+}
+
 void Service_UnregisterByOwner(uint64_t owner_module_id) {
   if (owner_module_id == 0)
     return;

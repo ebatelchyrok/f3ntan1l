@@ -800,8 +800,16 @@ bool ManualMapLoad(const std::wstring &path,
     constexpr char kEntryName[] = "DotaPluginEntry";
     // SAM-160: the optional group manifest (data export, never called).
     constexpr char kRequiresName[] = "DotaPluginAbiRequires";
+    // SAM-178 (plan_v3 K-15): optional mode/name manifest (data exports,
+    // never called; same contract as the LoadLibrary path).
+    constexpr char kModesName[] = "DotaPluginModes";
+    constexpr char kPluginName[] = "DotaPluginName";
     EntryFn found = nullptr;
     const char *abi_requires = nullptr;
+    uint32_t modes_val = ::fn::kModeAny;
+    bool modes_done = false;
+    const char *plugin_name = nullptr;
+    bool name_done = false;
     for (DWORD i = 0; i < exp.NumberOfNames; ++i) {
       DWORD name_rva = 0;
       std::memcpy(&name_rva, image + exp.AddressOfNames + i * 4, 4);
@@ -811,7 +819,12 @@ bool ManualMapLoad(const std::wstring &path,
           BoundedStrlen(image, h.image_size, name_rva, sizeof(kEntryName));
       const size_t req_len = BoundedStrlen(image, h.image_size, name_rva,
                                            sizeof(kRequiresName));
-      if (entry_len == SIZE_MAX && req_len == SIZE_MAX)
+      const size_t modes_len = BoundedStrlen(image, h.image_size, name_rva,
+                                             sizeof(kModesName));
+      const size_t pname_len = BoundedStrlen(image, h.image_size, name_rva,
+                                             sizeof(kPluginName));
+      if (entry_len == SIZE_MAX && req_len == SIZE_MAX &&
+          modes_len == SIZE_MAX && pname_len == SIZE_MAX)
         continue;
       const bool is_entry =
           entry_len != SIZE_MAX &&
@@ -820,7 +833,13 @@ bool ManualMapLoad(const std::wstring &path,
           !is_entry && req_len != SIZE_MAX &&
           std::memcmp(image + name_rva, kRequiresName,
                       sizeof(kRequiresName)) == 0;
-      if (!is_entry && !is_requires)
+      const bool is_modes =
+          !is_entry && !is_requires && modes_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, kModesName, sizeof(kModesName)) == 0;
+      const bool is_pname =
+          !is_entry && !is_requires && !is_modes && pname_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, kPluginName, sizeof(kPluginName)) == 0;
+      if (!is_entry && !is_requires && !is_modes && !is_pname)
         continue;
       WORD ordinal = 0;
       std::memcpy(&ordinal, image + exp.AddressOfNameOrdinals + i * 2, 2);
@@ -847,17 +866,49 @@ bool ManualMapLoad(const std::wstring &path,
           continue;
         return fail(L"manualmap: export target out of image");
       }
-      if (is_entry)
+      if (is_entry) {
         found = reinterpret_cast<EntryFn>(image + func_rva);
-      else
+      } else if (is_requires) {
         abi_requires = reinterpret_cast<const char *>(image + func_rva);
-      if (found && abi_requires)
+      } else if (is_modes) {
+        // uint32 LE data export: out-of-image tail reads as absent, not
+        // as a truncated mask (a half-present mask must not gate modes).
+        if (InImage(h.image_size, func_rva, sizeof(uint32_t))) {
+          std::memcpy(&modes_val, image + func_rva, sizeof(modes_val));
+          modes_done = true;
+        }
+      } else {
+        plugin_name = reinterpret_cast<const char *>(image + func_rva);
+        name_done = true;
+      }
+      if (found && abi_requires && modes_done && name_done)
         break;
     }
     if (!found)
       return fail(L"manualmap: DotaPluginEntry not exported");
     mod.entry = found;
     mod.abi_requires = abi_requires;
+    mod.manifest_modes = modes_done ? modes_val : ::fn::kModeAny;
+    // Name export is a bounded NUL-terminated string like the LoadLibrary
+    // path (AbiRequiresImageView bounds it to the image); garbage names
+    // fall back to empty (ps then shows the file stem).
+    if (name_done && plugin_name != nullptr) {
+      const size_t n = BoundedStrlen(
+          reinterpret_cast<const uint8_t *>(plugin_name), h.image_size,
+          static_cast<uint64_t>(plugin_name - reinterpret_cast<const char *>(image)),
+          256);
+      bool ok = n != SIZE_MAX && n != 0;
+      for (size_t k = 0; ok && k < n; ++k) {
+        const char c = plugin_name[k];
+        const bool word = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '_' || c == '.' ||
+                          c == '-' || c == '+';
+        if (!word)
+          ok = false;
+      }
+      if (ok)
+        mod.manifest_name.assign(plugin_name, n);
+    }
   }
 
   // --- Optional header wipe (DOS + NT headers; entry already resolved) -----
@@ -990,6 +1041,17 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     return false;
   }
   {
+    // SAM-178 (plan_v3 K-15): режимы manual-map модуля (опциональный экспорт
+    // DotaPluginModes, как в LoadLibrary-пути). Проверяются ДО OnLoad: код
+    // плагина с битым манифестом не выполняется.
+    const char *bad = dota::coff::ValidateManifestModes(mod.manifest_modes);
+    if (bad != nullptr) {
+      host::SetLastErrorStr(bad);
+      ManualMapUnload(mod);
+      return false;
+    }
+  }
+  {
     // SAM-160: единый гейт DecideTableLoad; отказ виден и в LastError,
     // а не только в отладчике.
     const std::string_view req_text = host::AbiRequiresImageView(
@@ -1016,6 +1078,10 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
   mod.service_owner = manual_services.owner;
   manual_services.Commit();
   manual_modules_.push_back(std::move(mod));
+  // A mode-mismatched manual module is filtered from birth (Publish gate):
+  // the fast-path hint must see it without waiting for a mode switch.
+  any_suspended_hint_.store(ComputeAnySuspendedLocked(),
+                            std::memory_order_relaxed);
   return true;
 }
 

@@ -145,8 +145,9 @@ struct ManifestVersion {
 struct Manifest {
   std::string_view name{};
   ManifestVersion version{};
-  // SAM-175: v1 deferred — заявлено автором, хостом пока не фильтруется
-  // (все загрузки ведут себя как kModeAny); вступает в силу волной f3n.
+  // Режимы из DotaPluginModes (план v3 K-15): хост держит плагин вне своих
+  // режимов Suspended (без тиков/событий, кроме OnModeChanged) и показывает
+  // состояние в `f3n ps`; отсутствие экспорта = kModeAny (legacy везде).
   uint32_t modes = kModeAny;
   // Группы вербов в грамматике DotaPluginAbiRequires ("Net>=29.1,...");
   // пусто — любой хост того же мажора (legacy).
@@ -159,8 +160,10 @@ struct Manifest {
   uint64_t caps_required = 0;
   uint64_t caps_optional = 0;
   // Зависимости: "имя[>=major.minor],..." (пусто — нет зависимостей).
-  // SAM-175: v1 deferred — проверяется только грамматика (CheckManifest),
-  // хост зависимости не разрешает; разрешение — волной f3n.
+  // Хост сортирует загрузку топологически (Kahn) по именам известных
+  // модулей; неизвестные имена — внешние сервисы и на порядок не влияют;
+  // цикл среди известных отказывает весь батч (E1019). Версии в записях
+  // на порядок не влияют (только грамматика).
   std::string_view deps{};
 };
 
@@ -175,6 +178,7 @@ enum class ManifestError : uint8_t {
   UnknownCaps,      // бит вне fn::caps::kKnownMask
   OptionalNotSubset, // optional вне required
   BadDeps,          // deps не в грамматике "имя[>=версия],..."
+  BadModes,         // modes 0 (вечный Suspended) или чужой бит
 };
 
 // What: текст кода проверки манифеста для ошибок и журнала.
@@ -195,6 +199,8 @@ constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
     return "caps_optional is not a subset of caps_required";
   case ManifestError::BadDeps:
     return "malformed deps entry (want name[>=major.minor[.patch]],...)";
+  case ManifestError::BadModes:
+    return "bad modes mask (0 suspends forever, unknown bits rejected)";
   }
   return "unknown manifest error";
 }
@@ -281,6 +287,11 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
     return ManifestError::EmptyName;
   if (m.version.major == 0 && m.version.minor == 0 && m.version.patch == 0)
     return ManifestError::BadVersion;
+  // modes 0 = ни один режим не разрешён (вечный Suspended без диагностики),
+  // чужой бит = отказ загрузки; kModeAny — валидный wildcard по построению.
+  if (m.modes != kModeAny &&
+      (m.modes == 0 || (m.modes & ~kModeKnownMask) != 0))
+    return ManifestError::BadModes;
   if (((m.caps_required | m.caps_optional) & ~caps::kKnownMask) != 0)
     return ManifestError::UnknownCaps;
   if ((m.caps_optional & ~m.caps_required) != 0)

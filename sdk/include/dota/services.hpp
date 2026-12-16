@@ -784,13 +784,18 @@ public:
         const void* raw = detail::ServiceQueryVersionedRaw(
             T::kServiceId, T::kMinVersion, &actual);
         if (!raw) {
-            const bool versioned =
-                actual.major != 0 || actual.minor != 0 || actual.patch != 0;
+            // NoProvider vs VersionMismatch — по наличию unversioned-записи,
+            // а не по actual: хост заполняет out_actual только для найденной
+            // записи, и живой провайдер 0.0.0 иначе выглядел бы отсутствующим.
+            // Запись без versioned-пары (чистый Service_Register) для
+            // versioned-запроса — тоже VersionMismatch.
+            if (!detail::g_Api || !detail::g_Api->Service_QueryVersioned)
+                return fn::Result<const T*, SvcFault>::Err(SvcFault::NoApi);
+            const bool provider_present =
+                detail::ServiceQueryRaw(T::kServiceId) != nullptr;
             return fn::Result<const T*, SvcFault>::Err(
-                !detail::g_Api || !detail::g_Api->Service_QueryVersioned
-                    ? SvcFault::NoApi
-                    : (versioned ? SvcFault::VersionMismatch
-                                 : SvcFault::NoProvider));
+                provider_present ? SvcFault::VersionMismatch
+                                 : SvcFault::NoProvider);
         }
         return fn::Result<const T*, SvcFault>::Ok(
             static_cast<const T*>(raw));
@@ -805,8 +810,11 @@ private:
     constexpr Handle() noexcept = default;
 };
 
-// What: открыть обязательный сервис; null — провайдер отсутствует или
-// старше kMinVersion (без него грузиться нельзя, см. DotaPluginDeps).
+// What: открыть обязательный сервис; null — провайдера нет или версия
+// старше kMinVersion. Обязательность проверяет не Get, а загрузчик:
+// жёсткая запись в DotaPluginDeps ставит провайдера раньше в порядок
+// загрузки (и отказывает батч при цикле), так что в OnLoad Get уже видит
+// соседа. Сам Get — только запрос, загрузку не фейлит.
 // Сырой указатель НЕ кэшировать через OnLoad: для удержания есть Handle.
 // Low-level: один верб Service_QueryVersioned, без копирования.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
@@ -830,6 +838,10 @@ struct Need {
 };
 
 // What: открыть необязательный сервис; null — норма (провайдера нет).
+// От Need отличается только контрактом: Want не требует записи в
+// DotaPluginDeps (отсутствие провайдера — штатный путь), поэтому Get здесь
+// намеренно тот же запрос, что у Need — ветвление по обязательности живёт
+// в манифесте/загрузчике, а не в точке вызова.
 // Low-level: один верб Service_QueryVersioned, без копирования.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: любой уровень, где доступен API-таблица.

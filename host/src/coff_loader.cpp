@@ -2802,8 +2802,11 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
   std::vector<PsRow> rows;
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
-    names.reserve(coff_modules_.size() + dll_modules_.size());
-    rows.reserve(coff_modules_.size() + dll_modules_.size());
+    const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
+    names.reserve(coff_modules_.size() + dll_modules_.size() +
+                  manual_modules_.size());
+    rows.reserve(coff_modules_.size() + dll_modules_.size() +
+                 manual_modules_.size());
     for (auto &m : coff_modules_) {
       names.emplace_back(!m->env.manifest_name.empty()
                              ? m->env.manifest_name
@@ -2833,10 +2836,32 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
                                                             : ""));
       PsRow r{};
       r.name = names.back().c_str();
-      r.state = d.faulted ? "Faulted" : "Running";
+      // DLLs carry no PluginState: a mode-mismatched DLL is filtered in
+      // Publish exactly like Suspended, so ps reports it honestly.
+      r.state = d.faulted ? "Faulted"
+                          : (::fn::ModeAllowed(d.manifest_modes, mode)
+                                 ? "Running"
+                                 : "Suspended");
       r.loaded = true;
       r.faulted = d.faulted;
       r.fault_code = d.fault_code;
+      rows.push_back(r);
+    }
+    // Manual-map modules (FentanylLoadPluginManual): same mode gate as DLLs,
+    // otherwise a Match-only manual plugin kept ticking in Lobby stays
+    // invisible here while Publish filters it.
+    for (auto &m : manual_modules_) {
+      if (m.base == nullptr)
+        names.emplace_back("");
+      else if (!m.manifest_name.empty())
+        names.emplace_back(m.manifest_name);
+      else
+        names.emplace_back(NarrowStem(m.path));
+      PsRow r{};
+      r.name = names.back().c_str();
+      r.state = ::fn::ModeAllowed(m.manifest_modes, mode) ? "Running"
+                                                           : "Suspended";
+      r.loaded = m.base != nullptr;
       rows.push_back(r);
     }
   }
@@ -2851,6 +2876,12 @@ bool ModuleManager::ComputeAnySuspendedLocked() noexcept {
   }
   for (const auto &d : dll_modules_) {
     if (!d.faulted && !::fn::ModeAllowed(d.manifest_modes, mode))
+      return true;
+  }
+  // Manual-map modules carry no PluginState: like DLLs they are gated purely
+  // by the Publish filter, so a mode-mismatched one sets the hint too.
+  for (const auto &m : manual_modules_) {
+    if (m.base != nullptr && !::fn::ModeAllowed(m.manifest_modes, mode))
       return true;
   }
   return false;
@@ -2895,6 +2926,16 @@ bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
       hm) {
     for (const auto &d : dll_modules_) {
       if (d.hmod == hm && !::fn::ModeAllowed(d.manifest_modes, mode))
+        return true;
+    }
+  }
+  // Manual-map images are invisible to the loader, so the HMODULE lookup
+  // above never finds them: range-check them directly (same gate as DLLs).
+  for (const auto &m : manual_modules_) {
+    if (m.base != nullptr && m.image_size != 0 &&
+        !::fn::ModeAllowed(m.manifest_modes, mode)) {
+      const auto base = reinterpret_cast<uintptr_t>(m.base);
+      if (a >= base && a < base + m.image_size)
         return true;
     }
   }

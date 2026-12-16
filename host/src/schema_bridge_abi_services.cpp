@@ -89,11 +89,16 @@ bool InvokeMenuCallbackInner(void (*cb)(void *), void *ctx) noexcept {
 // erased or detached by the owning module's cleanup. Like EventBus
 // subscribers, a crashing plugin must not take the host down: on a crash the
 // offending widget's callback is cleared (disabled) so the fault does not
-// repeat on every update.
+// repeat on every update. SAM-178 (K-15): a mode-suspended module's callback
+// does not fire either (same gate as Publish; notices bypass it there, menu
+// callbacks are not notices).
 void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
   if (!cb)
     return;
   if (!host::GetModuleManager().IsLiveCodeAddress(
+          reinterpret_cast<const void *>(cb)))
+    return;
+  if (host::GetModuleManager().IsSuspendedCodeAddress(
           reinterpret_cast<const void *>(cb)))
     return;
   host::CoffEnvironment *fault_env =
@@ -1571,41 +1576,18 @@ bool Service_Register(dota::Hash64 service_id, const void *api_table) {
   // entry/OnLoad атрибутируются перекрытием (см. DllServiceOwnerScope),
   // иначе всё падало в owner 0 и переживало UnloadAll, блокируя затем
   // законную регистрацию того же id COFF-модулем (Suite 159f).
-  uint64_t owner = host::GetDllServiceOwner();
-  host::CoffEnvironment *owner_env = nullptr;
-  if (owner == 0) {
-    if (auto *env = host::ResolveCallerCoffEnv()) {
-      owner = env->module_id;
-      owner_env = env;
-    }
-  }
+  // The check+write sequence runs under g_ServiceRegMtx (outermost, never
+  // nested): concurrent registers serialize, so the versioned and unversioned
+  // tables cannot diverge between the two writes.
+  uint64_t owner = 0;
+  bool ok = false;
   {
+    std::lock_guard<std::mutex> reg(host::g_ServiceRegMtx);
     std::lock_guard<std::mutex> lock(host::g_ServiceMtx);
-    auto it = host::g_Services.find(service_id);
-    if (it != host::g_Services.end() && it->second.owner_module_id != owner) {
-      // A dead owner's entry is stale (unload/fault already dropped its
-      // bookkeeping): evict it so the live module can expose the id.
-      // Owner 0 (host) is never dead: hijack of a live provider stays
-      // refused.
-      const uint64_t prev = it->second.owner_module_id;
-      if (prev == 0 || host::KernelObjects().LiveCount(prev) != 0) {
-        OutputDebugStringA(
-            "[Fentanyl] Service_Register: id owned by another module, "
-            "refused.\n");
-        return false;
-      }
-      host::g_Services.erase(it);
-    }
-    host::g_Services[service_id] = {api_table, owner};
+    ok = host::RegisterServiceEntryLocked(service_id, api_table, &owner);
   }
-  if (owner != 0) {
-    host::KernelObjects().Create(
-        host::KernelObjectType::Service, owner,
-        static_cast<uint64_t>(service_id),
-        host::KernelObjectName(owner_env, host::KernelObjectType::Service,
-                               static_cast<uint64_t>(service_id))
-            .c_str());
-  }
+  if (!ok)
+    return false;
   // SAM-178 (plan_v3 K-16): каждый зарегистрированный сервис — Service-событие
   // (code 0; 1 — потеря в Service_UnregisterByOwner).
   host::HostJournal().Record(host::CurrentTickCount(), host::CoreEvent::Service,

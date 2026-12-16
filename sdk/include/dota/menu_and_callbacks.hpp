@@ -366,13 +366,19 @@ inline constexpr TopicId OnServiceLost = Hash64Str("OnServiceLost");
 // exactly these). Receiving them is not middleware, so the host allows them
 // without kCapIntercept; every other topic needs the right at subscribe time
 // (Hook_Subscribe returns 0) and injection needs it too (Hook_Publish gated).
-// What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx).
-// Low-level: pure constexpr equality over the four lifecycle TopicIds, no host verbs.
+// SAM-178: OnModeChanged/OnServiceLost join the set: a mode-suspended plugin
+// must still learn about the switch that suspended it (cleanup on leaving
+// Match), and a suspended consumer must learn its provider died. Ticks and
+// draw still stop while suspended (the host Publish filter skips everything
+// except these two notices).
+// What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
+// Low-level: pure constexpr equality over the six lifecycle TopicIds, no host verbs.
 // Cost: O(1) compares; no allocation, no locks, constexpr-evaluable.
 // Thread: any thread, any tick phase; no shared state.
 constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
   return topic == OnUpdate || topic == OnDraw || topic == OnFrame ||
-         topic == OnUpdateEx;
+         topic == OnUpdateEx || topic == OnModeChanged ||
+         topic == OnServiceLost;
 }
 
 } // namespace Topic

@@ -631,9 +631,12 @@ public:
   // can be invoked after unload.
   bool IsLiveCodeAddress(const void *addr) noexcept;
   // SAM-178: true when addr lands in a COFF module currently Suspended by
-  // mode gating, or in a DLL module whose manifest modes exclude the host
-  // mode (DLLs carry no PluginState, the Publish filter is their gating).
-  // Publish skips such subscribers (K-02: подписки не срабатывают).
+  // mode gating, or in a DLL/manual-map module whose manifest modes exclude
+  // the host mode (DLLs and manual maps carry no PluginState, the Publish
+  // filter is their gating).
+  // Publish skips such subscribers (K-02: подписки не срабатывают), except
+  // the mode/service notices (OnModeChanged/OnServiceLost) which are always
+  // delivered so a suspended module learns why it stopped.
   bool IsSuspendedCodeAddress(const void *addr) noexcept;
   // SAM-178: Publish fast-path — one lock+scan per Publish instead of one
   // per subscriber; false means IsSuspendedCodeAddress is pure overhead.

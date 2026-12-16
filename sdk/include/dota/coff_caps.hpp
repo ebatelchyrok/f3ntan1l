@@ -116,9 +116,12 @@ inline constexpr char kManifestNameSymbol[] = "DotaPluginName";
 // загрузки участников (E1019).
 // Single-source rule: когда у плагина есть constexpr fn::Manifest,
 // оба сырых экспорта обязаны повторять kManifest.name/kManifest.deps —
-// зафиксировать через static_assert(fn::ManifestExportsMatch(
-// DotaPluginName, DotaPluginDeps, kManifest)) рядом с экспортами, иначе
-// граф порядка и объявленный манифест молча разойдутся.
+// зафиксировать через static_assert рядом с экспортами СТРОКОВЫМИ
+// ЛИТЕРАЛАМИ: static_assert(fn::ManifestExportsMatch("<имя>", "<deps>",
+// kManifest)). Читать сами dllexport-переменные (DotaPluginName,
+// DotaPluginDeps) в static_assert нельзя: переменная с dllexport не
+// является константным выражением (MSVC C2131) — дрейф литералов от
+// экспортов ловит ревью, а не компилятор.
 inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 
 // What: предикат ошибки загрузки E1019 для бит режимов — тот же код, что
@@ -132,6 +135,11 @@ inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   if (modes == ::fn::kModeAny)
     return nullptr;
+  // modes 0 не разрешает ни один режим: модуль грузился бы вечно Suspended
+  // без диагностики — это отказ загрузки, а не рабочий wildcard.
+  if (modes == 0)
+    return "empty mode mask in plugin manifest (DotaPluginModes): "
+           "no host mode allowed, the module would stay Suspended forever";
   if ((modes & ~::fn::kModeKnownMask) != 0)
     return "unknown mode bit in plugin manifest (DotaPluginModes)";
   return nullptr;

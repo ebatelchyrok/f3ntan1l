@@ -33,6 +33,8 @@
 
 #include "dota/fentanyl.hpp"
 
+#include "fn/manifest.hpp"
+
 #include <Windows.h>
 
 #include <cstddef>
@@ -72,6 +74,12 @@ struct ManualMapModule {
   // landed in owner 0 and survived UnloadAll, like the LoadLibrary path
   // before its own service_owner). 0 = none attributed yet.
   uint64_t service_owner = 0;
+  // SAM-178 (plan_v3 K-15): режимы/имя manual-map модуля (опциональные
+  // экспорты DotaPluginModes/DotaPluginName, как в LoadLibrary-пути).
+  // Отсутствие = kModeAny/пусто (legacy работает везде). Читаются в
+  // ManualMapLoad из таблицы экспорта образа и проверяются ДО OnLoad.
+  uint32_t manifest_modes = ::fn::kModeAny;
+  std::string manifest_name; // копия имени для `f3n ps`
 };
 
 // Maps `path` and runs TLS callbacks + `DllMain(DLL_PROCESS_ATTACH)`.
