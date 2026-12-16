@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/query.hpp"
+#include "dota/reliability.hpp"
 
 namespace dota {
 
