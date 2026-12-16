@@ -1231,8 +1231,9 @@ public:
                     child_pr.stop = parent_pr.stop;
                 }
                 if (child_pr.pending || child_pr.await_parked ||
-                    child_pr.awaiting_child) {
-                    // In-flight child (parked op or nested symmetric await):
+                    child_pr.awaiting_child || child_pr.child_step) {
+                    // In-flight child (parked op, nested symmetric await, or
+                    // legacy Step poll on its own in-flight leaf):
                     // keep the legacy Step poll instead of resuming a frame
                     // parked in co_await (its dispatch will resume it). The
                     // frame still records the call site (R-16), like the
@@ -1469,8 +1470,9 @@ public:
                     child_pr.stop = parent_pr.stop;
                 }
                 if (child_pr.pending || child_pr.await_parked ||
-                    child_pr.awaiting_child) {
-                    // In-flight child (parked op or nested symmetric await):
+                    child_pr.awaiting_child || child_pr.child_step) {
+                    // In-flight child (parked op, nested symmetric await, or
+                    // legacy Step poll on its own in-flight leaf):
                     // keep the legacy Step poll instead of resuming a frame
                     // parked in co_await (its dispatch will resume it). The
                     // frame still records the call site (R-16), like the
