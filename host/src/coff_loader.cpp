@@ -816,12 +816,17 @@ PluginDispatchGuard::PluginDispatchGuard() noexcept {
 
 PluginDispatchGuard::PluginDispatchGuard(const CoffEnvironment *env) noexcept
     : PluginDispatchGuard() {
+  // Вложенный host->plugin переход сохраняет внешнее окружение: dtor
+  // вернёт его, а не nullptr (иначе внешний COFF-плагин после возврата из
+  // реентерабельного Publish/FireMenuCallback терял атрибуцию и его вербы
+  // шли доверенным путём хоста).
+  prev_ = tl_DispatchEnv;
   tl_DispatchEnv = env;
 }
 
 PluginDispatchGuard::~PluginDispatchGuard() {
   if (active_) {
-    tl_DispatchEnv = nullptr;
+    tl_DispatchEnv = prev_;
     g_DispatchDepth.fetch_sub(1, std::memory_order_acq_rel);
   }
 }

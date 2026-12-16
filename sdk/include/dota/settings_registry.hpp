@@ -56,6 +56,7 @@ enum class JsonError : uint8_t {
   TooDeep,        // вложенность глубже лимита (защита от рекурсии)
   TrailingGarbage, // мусор после корневого объекта
   TooLarge,        // вход больше файлового буфера реестра (см. LoadFile)
+  VersionMismatch, // файл новее схемы: миграция вперёд отсутствует
 };
 
 // What: итог загрузки settings.json (невалидный файл = ok=false + строка).
@@ -100,6 +101,8 @@ constexpr const char *Describe(JsonError e) noexcept {
     return "trailing garbage after root object";
   case JsonError::TooLarge:
     return "input larger than the registry file buffer";
+  case JsonError::VersionMismatch:
+    return "file version is newer than the schema";
   }
   return "unknown json error";
 }
@@ -177,7 +180,31 @@ inline JsonError ParseString(Cursor &c, char *out, size_t cap,
         v = '\n';
       else if (e == 't')
         v = '\t';
-      else
+      else if (e == 'r')
+        v = '\r';
+      else if (e == 'u') {
+        // Ревью-1 (m_escape): \u00XX — единственный вид, который эмитит
+        // EmitEscaped (control-символы имён). Старшие нибблы обязаны быть
+        // 00: имя живёт в однобайтовом буфере, UTF-8 идёт сырыми байтами.
+        unsigned v16 = 0;
+        for (int k = 0; k < 4; ++k) {
+          if (c.p >= c.end)
+            return JsonError::Truncated;
+          const char h = *c.p++;
+          v16 <<= 4;
+          if (h >= '0' && h <= '9')
+            v16 |= static_cast<unsigned>(h - '0');
+          else if (h >= 'a' && h <= 'f')
+            v16 |= static_cast<unsigned>(h - 'a' + 10);
+          else if (h >= 'A' && h <= 'F')
+            v16 |= static_cast<unsigned>(h - 'A' + 10);
+          else
+            return JsonError::BadString;
+        }
+        if (v16 > 0xff)
+          return JsonError::BadString;
+        v = static_cast<char>(v16);
+      } else
         return JsonError::BadString;
     }
     if (out) {
@@ -308,10 +335,15 @@ inline bool ParseNumber(std::string_view s, double &out) noexcept {
       eneg = s[i] == '-';
       ++i;
     }
+    // Ревью-1 (m_exp): цифры экспоненты насыщают счётчик, а не крутят int:
+    // `1e999999999999` раньше переполнял знаковый int (UB) на входе, который
+    // обязан мягко отдаваться в LoadReport. Цифры всё равно проходятся все
+    // (валидация хвоста ниже), значение душится лимитом 308 следом.
     int exp = 0;
     bool eany = false;
     while (i < s.size() && s[i] >= '0' && s[i] <= '9') {
-      exp = exp * 10 + (s[i] - '0');
+      if (exp < 1000000)
+        exp = exp * 10 + (s[i] - '0');
       ++i;
       eany = true;
     }
@@ -548,6 +580,7 @@ template <typename Schema> struct Registry {
     }
     ++c.p;
     uint32_t file_version = 1;
+    uint32_t version_line = 0;
     char active_name[kMaxProfileName]{};
     size_t active_len = 0;
     uint32_t active_line = 0;
@@ -578,9 +611,10 @@ template <typename Schema> struct Registry {
         if (detail_settings::SliceValue(c, b, f) != JsonError::Ok)
           return Fail(rep, JsonError::ExpectedValue, c.line);
         double v = 0;
-        if (detail_settings::ParseNumber({b, static_cast<size_t>(f - b)}, v))
+        if (detail_settings::ParseNumber({b, static_cast<size_t>(f - b)}, v)) {
           file_version = static_cast<uint32_t>(v);
-        else
+          version_line = key_line;
+        } else
           NoteError(rep, JsonError::BadNumber, key_line);
       } else if (k == std::string_view("active_profile")) {
         const char *b = nullptr, *f = nullptr;
@@ -652,7 +686,6 @@ template <typename Schema> struct Registry {
           return Fail(rep, JsonError::ExpectedValue, c.line);
         ++rep.unknown; // будущая секция: пропустить, остальные значения живы
       }
-      (void)file_version;
       detail_settings::SkipWs(c);
       if (c.p >= c.end)
         return Fail(rep, JsonError::Truncated, c.line);
@@ -669,6 +702,11 @@ template <typename Schema> struct Registry {
     detail_settings::SkipWs(c);
     if (c.p < c.end)
       return Fail(rep, JsonError::TrailingGarbage, c.line);
+    // Ревью-1 (m_version): файл новее схемы раньше грузился молча —
+    // миграции вперёд нет (только RenamedFrom), поэтому помечаем отчёт.
+    // Значения при этом применяются как обычно (graceful, не отказ).
+    if (file_version > SchemaVersion<Schema>())
+      NoteError(rep, JsonError::VersionMismatch, version_line);
     if (active_len > 0) {
       if (!SelectProfile({active_name, active_len})) {
         // Висячая ссылка на удалённый вручную профиль: база уже применена,
@@ -769,10 +807,17 @@ template <typename Schema> struct Registry {
         need += EmitSetting(w, field, put);
       }
     });
+    // Ревью-1 (m_escape): unknown-имена — через EmitEscaped (кавычка/бэкслеш
+    // в имени ломали JSON и следующий Load падал в дефолты), запятая — под
+    // тем же флагом first (при пустой секции values ведущая запятая давала
+    // невалидный JSON).
     for (uint8_t i = 0; i < unknown_count_; ++i) {
-      need_ch(',');
+      if (!first)
+        need_ch(',');
+      first = false;
       need_ch('"');
-      need_put({unknowns_[i].name, unknowns_[i].name_len});
+      need += EmitEscaped(
+          w, {unknowns_[i].name, unknowns_[i].name_len}, put);
       need_put("\":");
       need_put({unknowns_[i].raw, unknowns_[i].raw_len});
     }
@@ -785,7 +830,9 @@ template <typename Schema> struct Registry {
         need_ch(',');
       pfirst = false;
       need_ch('"');
-      need_put({profiles_[i].name, profiles_[i].name_len});
+      // Ревью-1 (m_escape): имя профиля — через EmitEscaped, иначе кавычка
+      // или control-символ в имени ломает Save→Load round-trip.
+      need += EmitEscaped(w, {profiles_[i].name, profiles_[i].name_len}, put);
       need_put("\":{");
       bool ffirst = true;
       const Schema &snap = profiles_[i].snap;
@@ -1520,9 +1567,16 @@ private:
             NoteError(rep, JsonError::BadNumber, he[i].line);
             return false;
           }
-          if (hk == std::string_view("vk"))
+          if (hk == std::string_view("vk")) {
+            // Ревью-1 (m_vk): каст double->int32 без проверки давал UB на
+            // `{"vk":1e12}` (в отличие от скалярной ветки выше): вне диапазона
+            // — дефолт с ошибкой, как требует QA-1.
+            if (d < -2147483648.0 || d > 2147483647.0) {
+              NoteError(rep, JsonError::BadNumber, he[i].line);
+              return false;
+            }
             vk = static_cast<int32_t>(d);
-          else if (hk == std::string_view("mode"))
+          } else if (hk == std::string_view("mode"))
             mode = static_cast<uint8_t>(d < 0 ? 0 : (d > 1 ? 1 : d));
         }
         s.Set(Hotkey{vk, mode});
@@ -1782,7 +1836,7 @@ private:
     return need;
   }
 
-  // What: эмиссия строки с escape (" и \) в счётный курсор.
+  // What: эмиссия строки с escape (", \, control-символы) в счётный курсор.
   // Low-level: ручной цикл, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток.
@@ -1790,23 +1844,48 @@ private:
   static size_t EmitEscaped(detail_settings::OutCursor &w, std::string_view s,
                             Put &put) noexcept {
     size_t need = 0;
-    for (size_t i = 0; i < s.size(); ++i) {
-      const char ch = s[i];
-      if (ch == '"' || ch == '\\') {
-        ++need;
-        if (w.p < w.end)
-          *w.p++ = '\\';
-      }
+    auto raw = [&](char ch) {
       ++need;
       if (w.p < w.end)
         *w.p++ = ch;
+    };
+    for (size_t i = 0; i < s.size(); ++i) {
+      const char ch = s[i];
+      const unsigned u = static_cast<unsigned char>(ch);
+      // Ревью-1 (m_escape): сырые control-символы/перевод строки в имени
+      // ломали Save→Load round-trip (ParseString их отвергает как BadString
+      // и реестр падал в дефолты): короткие формы для \n \t \r, остальное
+      // <0x20 и DEL — как \u00XX (парсер выше их понимает).
+      if (ch == '"' || ch == '\\') {
+        raw('\\');
+        raw(ch);
+      } else if (ch == '\n') {
+        raw('\\');
+        raw('n');
+      } else if (ch == '\t') {
+        raw('\\');
+        raw('t');
+      } else if (ch == '\r') {
+        raw('\\');
+        raw('r');
+      } else if (u < 0x20 || u == 0x7f) {
+        raw('\\');
+        raw('u');
+        raw('0');
+        raw('0');
+        const unsigned hi = (u >> 4) & 0xf, lo = u & 0xf;
+        raw(static_cast<char>(hi < 10 ? '0' + hi : 'A' + (hi - 10)));
+        raw(static_cast<char>(lo < 10 ? '0' + lo : 'A' + (lo - 10)));
+      } else {
+        raw(ch);
+      }
     }
     (void)put;
     return need;
   }
 
   // What: эмиссия float без CRT (6 знаков, нули справа режутся).
-  // Low-level: целая/дробь вручную; NaN/inf/громадные — как 0.
+  // Low-level: целая/дробь вручную; NaN/inf/вне int64 — как 0.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток.
   template <typename Put>
@@ -1817,7 +1896,11 @@ private:
       need += s.size();
       put(s);
     };
-    if (!(v < 1e30f && v > -1e30f)) {
+    // Ревью-1 (M3): гард обязан держать каст ниже в int64: при |v| в
+    // [2^63, 1e30) старый гард пропускал, а каст давал UB/мусор и Save
+    // ломал валидный JSON вместо обещанной санитизации в 0. 2^63 точно
+    // представима во float, сравнение на границе точное.
+    if (!(v < 9223372036854775808.0f && v > -9223372036854775808.0f)) {
       emit("0");
       return need;
     }
@@ -1920,6 +2003,10 @@ private:
     auto *api = dota::detail::g_Api;
     if (!api)
       return;
+    // Ревью-1 (m_label): подпись виджета — аннотация label (K-14), имя поля —
+    // запасной вариант. Метки обязаны быть уникальны в группе (тот же ключ
+    // Menu_CreateWidget, что раньше строился из имени).
+    const std::string_view disp = s.label.empty() ? name : s.label;
     char full[96]{};
     size_t fn = 0;
     if (!s.group.empty()) {
@@ -1930,8 +2017,8 @@ private:
         full[fn++] = ' ';
       }
     }
-    for (size_t i = 0; i < name.size() && fn + 1 < sizeof(full); ++i)
-      full[fn++] = name[i];
+    for (size_t i = 0; i < disp.size() && fn + 1 < sizeof(full); ++i)
+      full[fn++] = disp[i];
     const std::string_view wname(full, fn);
     if constexpr (std::is_same_v<T, bool>) {
       const bool def = s.value;

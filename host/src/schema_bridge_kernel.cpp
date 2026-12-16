@@ -27,6 +27,7 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <new>
@@ -117,7 +118,21 @@ int ResolveIoPath(const wchar_t *rel_wide, host::CoffEnvironment *env,
     const std::wstring stem = PluginStem(env->path);
     if (!IsValidStem(stem))
       return -1;
-    const std::wstring own = root + L'\\' + stem;
+    // Ревью-1 (m_stem): свой каталог = stem + "_" + 8 hex module_id (FNV-1a
+    // канонического пути): два модуля с одинаковым stem из разных каталогов
+    // (или отличающиеся регистром) больше не делят settings.json и логи без
+    // kCapFiles. module_id стабилен на путь — layout стабилен между
+    // запусками; смена layout одноразовая (старые файлы не мигрируют).
+    std::wstring own = root + L'\\' + stem + L'_';
+    {
+      uint64_t id = env->module_id;
+      wchar_t hex[8]{};
+      for (int i = 7; i >= 0; --i) {
+        hex[i] = L"0123456789abcdef"[id & 0xFULL];
+        id >>= 4;
+      }
+      own.append(hex, 8);
+    }
     if (!UnderRoot(root, own))
       return -1;
     if (has_files) {
@@ -184,6 +199,7 @@ struct FileOp {
   std::wstring path;
   std::string bytes;
   bool append = false; // false = перезаписать целиком, true = дописать
+  uint64_t err_tag = 0; // Flush-владелец для атрибуции ошибок (0 = ничей)
 };
 
 std::mutex g_FileMtx;
@@ -194,7 +210,22 @@ uint64_t g_FileInflight = 0; // поставлено, но не дописано
 // файл, а не осушения всего писаря (иначе чтение с игрового тика стоит за
 // чужими записями). Глобальный счётчик выше остаётся для Io_Flush.
 std::unordered_map<std::wstring, uint64_t> g_FileInflightPath;
-uint64_t g_FileErrors = 0;   // неуспехи операций текущего Flush
+// Ревью-1 (M8): ошибки писаря с тегом Flush-владельца, а не общим счётчиком
+// со сбросом: Io_Write возвращается оптимистично (Ok при постановке), и его
+// ошибка, случившаяся до чужого/своего Flush, раньше терялась в сбросе —
+// теперь она ждёт наблюдателя в g_FileErrUntagged. Flush забирает только
+// свои тегированные дописки + накопившиеся ничейные (sticky until observed:
+// два параллельных Flush увидят ничейную ошибку оба — она реальна).
+// Ревью-1 (m_queue): очередь писаря ограничена (иначе COFF-плагин одним
+// циклом 8МБ-записей забивал память хоста): сверх лимита EnqueueFileOp
+// отказывает и вызывающий пишет синхронно (Io_Write) или дописывает сам
+// (Io_Flush) — корректность та же, страдает только поток вызывающего.
+constexpr size_t kMaxFileQueueOps = 4096;
+constexpr uint64_t kMaxFileQueueBytes = 64ULL * 1024ULL * 1024ULL;
+uint64_t g_FileQueuedBytes = 0; // байты, ждущие писаря в g_FileQueue
+uint64_t g_FlushSeq = 0;        // счётчик владельцев Flush
+uint64_t g_FileErrUntagged = 0; // неуспехи прямых записей (ждут наблюдателя)
+std::unordered_map<uint64_t, uint64_t> g_FileErrTag; // тег -> неуспехи
 bool g_FileStop = false;
 bool g_FileThreadOn = false;
 std::thread g_FileThread;
@@ -240,6 +271,8 @@ void FileThreadMain() noexcept {
         continue;
       }
       op = std::move(g_FileQueue.front());
+      g_FileQueuedBytes -=
+          (std::min)(g_FileQueuedBytes, static_cast<uint64_t>(op.bytes.size()));
       g_FileQueue.pop_front();
     } catch (...) {
       return;
@@ -247,8 +280,17 @@ void FileThreadMain() noexcept {
     const bool ok = RunFileOp(op);
     try {
       std::lock_guard<std::mutex> lock(g_FileMtx);
-      if (!ok)
-        ++g_FileErrors;
+      if (!ok) {
+        if (op.err_tag != 0) {
+          try {
+            ++g_FileErrTag[op.err_tag];
+          } catch (...) {
+            ++g_FileErrUntagged; // карту не дали — ошибка всё равно не теряется
+          }
+        } else {
+          ++g_FileErrUntagged;
+        }
+      }
       if (g_FileInflight > 0)
         --g_FileInflight;
       auto itp = g_FileInflightPath.find(op.path);
@@ -287,7 +329,13 @@ bool EnqueueFileOp(const FileOp &op) noexcept {
     EnsureFileThreadLocked();
     if (!g_FileThreadOn)
       return false;
+    // Лимит очереди: сверх — отказ, вызывающий пишет синхронно сам.
+    if (g_FileQueue.size() >= kMaxFileQueueOps ||
+        g_FileQueuedBytes + static_cast<uint64_t>(op.bytes.size()) >
+            kMaxFileQueueBytes)
+      return false;
     g_FileQueue.push_back(op);
+    g_FileQueuedBytes += static_cast<uint64_t>(op.bytes.size());
     ++g_FileInflight;
     try {
       ++g_FileInflightPath[op.path];
@@ -339,11 +387,18 @@ int32_t Io_Load(const char *path, void *out, size_t cap,
   // Свои недописанные — дождаться, но только свой файл: чужые записи
   // писаря чтение не касаются (иначе Load с игрового тика стоит за диском).
   WaitFileIdleFor(full);
+  // Ревью-1 (M5): снимок хвоста дописок и чтение диска — под обоими замками
+  // (g_FileMtx, затем g_IoAppendMtx; вложенности в обратном порядке нет
+  // нигде — см. Io_Write/Io_Flush/FileThreadMain). Иначе Flush, закрывшийся
+  // между снимком и чтением, давал дубль хвоста, а Write после снимка —
+  // смесь новой записи со старым хвостом. Писарь на время чтения стоит
+  // (pop — под g_FileMtx), файлы песочницы малы, дедлока нет по построению.
+  std::lock_guard<std::mutex> file_lock(g_FileMtx);
+  std::lock_guard<std::mutex> append_lock(g_IoAppendMtx);
   // Недосброшенные дописки живут в памяти, а не в очереди писаря: слить их
   // в ответ, иначе Append-then-Load читает устаревший файл с диска.
   std::string tail;
   try {
-    std::lock_guard<std::mutex> lock(g_IoAppendMtx);
     auto it = g_IoAppend.find(full);
     if (it != g_IoAppend.end())
       tail = it->second;
@@ -370,9 +425,19 @@ int32_t Io_Load(const char *path, void *out, size_t cap,
     }
     return IoCode(fn::io::IoResult::Ok);
   }
-  const DWORD fsize = GetFileSize(h, nullptr);
+  // Ревью-1 (M7): размер — через GetFileSizeEx: файл >4 ГБ раньше усекался
+  // до младшего DWORD и возвращался как Ok, а ошибка чтения размера
+  // (INVALID_FILE_SIZE) была неотличима от валидного размера.
+  LARGE_INTEGER fsize{};
+  if (!GetFileSizeEx(h, &fsize) || fsize.QuadPart < 0) {
+    CloseHandle(h);
+    return IoCode(fn::io::IoResult::IoError);
+  }
+  const uint64_t disk = static_cast<uint64_t>(fsize.QuadPart);
   const size_t total =
-      static_cast<size_t>(fsize) + tail.size(); // диск + хвост дописок
+      disk > (std::numeric_limits<size_t>::max)() - tail.size()
+          ? (std::numeric_limits<size_t>::max)()
+          : static_cast<size_t>(disk) + tail.size(); // диск + хвост дописок
   if (out_used)
     *out_used = total;
   bool ok = true;
@@ -381,12 +446,24 @@ int32_t Io_Load(const char *path, void *out, size_t cap,
       CloseHandle(h);
       return IoCode(fn::io::IoResult::TooBig);
     }
-    DWORD read = 0;
-    ok = (fsize == 0) ||
-         (ReadFile(h, out, fsize, &read, nullptr) && read == fsize);
+    // Чтение чанками по <=1 ГБ: ReadFile берёт DWORD за вызов.
+    size_t done = 0;
+    while (done < disk) {
+      const uint64_t rest = disk - done;
+      const DWORD chunk =
+          rest > 0x40000000ULL ? 0x40000000UL : static_cast<DWORD>(rest);
+      DWORD read = 0;
+      if (!ReadFile(h, static_cast<char *>(out) + done, chunk, &read,
+                    nullptr) ||
+          read != chunk) {
+        ok = false;
+        break;
+      }
+      done += read;
+    }
     if (ok && !tail.empty()) {
       try {
-        std::memcpy(static_cast<char *>(out) + fsize, tail.data(),
+        std::memcpy(static_cast<char *>(out) + done, tail.data(),
                     tail.size());
       } catch (...) {
         ok = false;
@@ -479,12 +556,17 @@ int32_t Io_Flush() noexcept {
   } catch (...) {
     return IoCode(fn::io::IoResult::IoError);
   }
-  // Счётчик ошибок сбрасывается ДО постановки: писарь, успевший дописать и
-  // упасть между сбросом и чтением итога, иначе терял бы свою ошибку, а
-  // ошибка прошлого Flush красила бы чужой итог.
+  // Ревью-1 (M8): без общего сброса — свой тег владельца: дописки этого Flush
+  // едут писарю с тегом, итог забирает только свои + накопившиеся ничейные
+  // (ошибки прямых Io_Write, случившиеся до Flush, раньше терялись в сбросе
+  // и приписывались чужому итогу). Тег забирается и стирается под g_FileMtx;
+  // ничейные — sticky until observed.
+  uint64_t my_tag = 0;
   try {
     std::lock_guard<std::mutex> lock(g_FileMtx);
-    g_FileErrors = 0;
+    my_tag = ++g_FlushSeq;
+    if (my_tag == 0) // переполнение счётчика за время жизни процесса
+      my_tag = ++g_FlushSeq;
   } catch (...) {
   }
   // Дописки — писарю пачкой (каталоги создаст он, вложенные пути тоже).
@@ -498,8 +580,10 @@ int32_t Io_Flush() noexcept {
     op.path = path;
     op.bytes = bytes;
     op.append = true;
+    op.err_tag = my_tag;
     if (!EnqueueFileOp(op)) {
-      // Деградация без писаря: дописать синхронно, остальные не терять.
+      // Деградация без писаря/при переполнении очереди: дописать синхронно,
+      // остальные не терять.
       if (!RunFileOp(op))
         ++sync_errors;
     }
@@ -510,7 +594,15 @@ int32_t Io_Flush() noexcept {
   uint64_t errors = sync_errors;
   try {
     std::lock_guard<std::mutex> lock(g_FileMtx);
-    errors += g_FileErrors;
+    if (my_tag != 0) {
+      auto it = g_FileErrTag.find(my_tag);
+      if (it != g_FileErrTag.end()) {
+        errors += it->second;
+        g_FileErrTag.erase(it);
+      }
+    }
+    errors += g_FileErrUntagged;
+    g_FileErrUntagged = 0;
   } catch (...) {
   }
   return IoCode(errors == 0 ? fn::io::IoResult::Ok
@@ -587,8 +679,17 @@ uint64_t NowForClock(uint8_t clock) noexcept {
   case ClockKind::Tick:
     return host::g_Runtime.tick_count;
   case ClockKind::Game: {
-    const float t = host::g_Runtime.game_time;
-    return t > 0.0f ? static_cast<uint64_t>(static_cast<double>(t) * 1e9) : 0;
+    // Предматчевый отсчёт отрицателен: кламп в 0 сжимал бы шкалу, и таймеры,
+    // взведённые до старта, срабатывали бы позже срока на длину отсчёта.
+    // Вместо этого — биекция int64->uint64 через старший бит: порядок
+    // сохраняется, отрицательные метки живут легально, RebaseIfRewound и
+    // Advance работают как раньше (все читатели часов идут через эту точку).
+    const double t = static_cast<double>(host::g_Runtime.game_time) * 1e9;
+    const double lo = static_cast<double>((std::numeric_limits<int64_t>::min)());
+    const double hi = static_cast<double>((std::numeric_limits<int64_t>::max)());
+    const double c = t < lo ? lo : (t > hi ? hi : t);
+    const auto ns = static_cast<int64_t>(c);
+    return static_cast<uint64_t>(ns) ^ 0x8000000000000000ULL;
   }
   case ClockKind::Engine: {
     const float t = host_impl::Clock_GetEngineTime();
@@ -787,24 +888,38 @@ uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
     {
       // Порядок map -> wheel един везде (см. CancelTimerLocked).
       std::lock_guard<std::mutex> wlock(kernel::g_WheelMtx);
+      // Ревью-1 (M2): часы могли отмотать назад (новый матч) после прошлого
+      // KernelTimersPump: без перебазировки здесь Schedule клампит свежий
+      // deadline в now_+1 старого горизонта, а следующий Rebase сдвигает его
+      // обратно — таймер срабатывает почти сразу вместо своей задержки.
+      // Перебазировка тем же предикатом, что в KernelTimersPump, чинит
+      // порядок до клампа Schedule (он остаётся backstop на гонку часов).
       switch (static_cast<ClockKind>(clock)) {
       case ClockKind::Tick:
+        kernel::RebaseIfRewound(kernel::g_Wheels.ticks, now,
+                               kernel::kTickRewindTol);
         tm.scale = 0;
         ok = kernel::g_Wheels.ticks.Schedule(&tm.nodes[0], at, id_ctx,
                                              &kernel::KernelTimerFireThunk);
         break;
       case ClockKind::Game:
+        kernel::RebaseIfRewound(kernel::g_Wheels.game, now,
+                               kernel::kNanosRewindTol);
         tm.scale = 1;
         ok = kernel::g_Wheels.game.Schedule(&tm.nodes[1], at, id_ctx,
                                             &kernel::KernelTimerFireThunk);
         break;
       case ClockKind::Engine:
+        kernel::RebaseIfRewound(kernel::g_Wheels.engine, now,
+                               kernel::kNanosRewindTol);
         tm.scale = 2;
         ok = kernel::g_Wheels.engine.Schedule(&tm.nodes[2], at, id_ctx,
                                               &kernel::KernelTimerFireThunk);
         break;
       case ClockKind::Wall:
       default:
+        kernel::RebaseIfRewound(kernel::g_Wheels.wall, now,
+                               kernel::kNanosRewindTol);
         tm.scale = 3;
         ok = kernel::g_Wheels.wall.Schedule(&tm.nodes[3], at, id_ctx,
                                             &kernel::KernelTimerFireThunk);
@@ -815,6 +930,14 @@ uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
       kernel::g_Timers.erase(id);
       return 0;
     }
+    // Ревью-1 (M6): трек ядра — под тем же g_TimerMtx, что вставка в карту:
+    // выгрузка между вставкой и TrackTimer проходила CloseOwner мимо
+    // таймера (объекта ядра ещё нет, а map уже есть — и TimerCancelForModule
+    // не звали из-за if (!timers.empty())), затем TrackTimer создавал объект
+    // ядра мёртвого модуля до первого срабатывания. Порядок замков
+    // g_TimerMtx -> g_KernelObjectsMtx согласуется с CancelTimerLocked.
+    if (env && module != 0)
+      host::TrackTimer(const_cast<host::CoffEnvironment *>(env), id);
   } catch (...) {
     // Недозапланированная запись не остаётся: erase под своим замком
     // (прошлый lock_guard уже отпущен размоткой).
@@ -827,8 +950,6 @@ uint64_t Timer_Arm(uint8_t clock, uint64_t delay_units, uint64_t period_units,
     }
     return 0;
   }
-  if (env && module != 0)
-    host::TrackTimer(const_cast<host::CoffEnvironment *>(env), id);
   return id;
 }
 
@@ -1044,8 +1165,16 @@ void KernelTimersPump(uint32_t tick_count) noexcept {
       w = nullptr;
     }
     if (w) {
-      host::g_JobSystem.EnqueueAsync(&host_impl::kernel::WorkerFireThunk, w,
-                                     r.owner);
+      // Ревью-1 (m_worker): в отстыковке процесса пул не принимает задачи —
+      // EnqueueAsync дропнул бы пакет молча (утечка WorkerFire + невызов).
+      // Колбэк в умирающем процессе не зовём (код мог уже выгрузиться), пакет
+      // просто удаляем: с карты таймер уже снят выше, трек ядра закрыт там же.
+      if (g_InDllDetach.load(std::memory_order_acquire)) {
+        delete w;
+      } else {
+        host::g_JobSystem.EnqueueAsync(&host_impl::kernel::WorkerFireThunk, w,
+                                       r.owner);
+      }
     } else {
       host_impl::kernel::FinishFire(r);
     }

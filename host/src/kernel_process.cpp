@@ -117,7 +117,7 @@ size_t KernelObjectManager::ReleaseByPayload(KernelObjectType type,
 size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
   // Extract under the lock, release without it: subsystem closers take
   // their own locks (EventBus, menu, omni, unsafe, services).
-  std::vector<uint64_t> subs, widgets, intercepts, unsafe_hooks, timers;
+  std::vector<uint64_t> subs, widgets, intercepts, unsafe_hooks;
   std::vector<std::string> leaked_names;
   bool has_services = false;
   size_t closed = 0;
@@ -154,8 +154,7 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
         has_services = true;
         break;
       case KernelObjectType::Timer:
-        timers.push_back(e.payload);
-        break;
+        break; // карту чистит TimerCancelForModule ниже (по модулю, не по id)
       case KernelObjectType::Task:
       case KernelObjectType::Heap:
         break; // wave 0: no live per-handle state (see header); drop only
@@ -172,8 +171,12 @@ size_t KernelObjectManager::CloseOwner(uint64_t owner_module_id) {
     ClearMenuWidgetsForModule(owner_module_id, widgets);
   if (!intercepts.empty())
     UninterceptNetForModule(intercepts);
-  if (!timers.empty())
-    TimerCancelForModule(owner_module_id);
+  // Ревью-1 (M6): звать всегда, а не только при непустом timers: запись могла
+  // попасть в карту таймеров, но ещё не в реестр объектов ядра (окно между
+  // вставкой и TrackTimer сужено, но не убрано для чужих путей) — пропуск
+  // оставлял бы живой таймер мёртвого модуля. Сканирует карту по модулю,
+  // неизвестные id терпит.
+  TimerCancelForModule(owner_module_id);
   if (has_services)
     Service_UnregisterByOwner(owner_module_id);
   // A leftover here is a plugin leak: the plugin never closed the handle

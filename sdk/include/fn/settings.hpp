@@ -195,25 +195,47 @@ template <typename T> struct Setting {
   // Thread: любой поток; виджет — игровой тик.
   void PullFromWidget() noexcept { value = ClampRaw(Get()); }
 
-  // What: привести значение к диапазону (no-op без Range).
-  // Low-level: чистое сравнение, без вербов хоста.
+  // What: привести значение к диапазону и шагу (no-op без Range/Step).
+  // Low-level: чистое сравнение + квантование, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
   constexpr T ClampRaw(T v) const noexcept {
-    if (!has_range)
+    // Ревью-1 (m_step): шаг ползунка K-14 — не мёртвая аннотация: значение
+    // квантуется от базы (min при Range, иначе 0), чтобы программные Set и
+    // слайдер меню давали одни и те же позиции. Без Step — только кламп.
+    if constexpr (std::is_same_v<T, Hotkey> || std::is_same_v<T, bool>) {
       return v;
-    if constexpr (std::is_same_v<T, Hotkey>) {
-      return v;
-    } else if constexpr (std::is_same_v<T, bool>) {
-      return v;
-    } else if constexpr (std::is_same_v<T, Duration>) {
-      const float lo = min_.Raw(), hi = max_.Raw(), x = v.Raw();
-      return Duration{x < lo ? lo : (x > hi ? hi : x)};
-    } else if constexpr (std::is_same_v<T, Distance>) {
-      const float lo = min_.Raw(), hi = max_.Raw(), x = v.Raw();
-      return Distance{x < lo ? lo : (x > hi ? hi : x)};
-    } else {
+    } else if constexpr (std::is_same_v<T, int32_t>) {
+      if (has_step && step_ > 0) {
+        const int64_t base = has_range ? static_cast<int64_t>(min_) : 0;
+        const int64_t q =
+            static_cast<int64_t>(v) - base; // int64: края int32 безопасны
+        const int64_t st = static_cast<int64_t>(step_);
+        const int64_t n = q >= 0 ? (q + st / 2) / st : (q - st / 2) / st;
+        const int64_t s = base + n * st;
+        v = s < -2147483648LL ? -2147483647 - 1
+                              : (s > 2147483647LL ? 2147483647
+                                                  : static_cast<T>(s));
+      }
+      if (!has_range)
+        return v;
       return v < min_ ? min_ : (v > max_ ? max_ : v);
+    } else {
+      float x = ToFloat(v);
+      if (has_step && ToFloat(step_) > 0.0f) {
+        const float base = has_range ? ToFloat(min_) : 0.0f;
+        const float t = (x - base) / ToFloat(step_);
+        // Каст float->long за пределами ±1e6 — UB: там шаг неразличим во
+        // float, квантование пропускаем (значение держит кламп ниже).
+        if (t > -1000000.0f && t < 1000000.0f) {
+          const long n = static_cast<long>(t + (t >= 0 ? 0.5f : -0.5f));
+          x = base + static_cast<float>(n) * ToFloat(step_);
+        }
+      }
+      if (!has_range)
+        return FromFloat(x);
+      const float lo = ToFloat(min_), hi = ToFloat(max_);
+      return FromFloat(x < lo ? lo : (x > hi ? hi : x));
     }
   }
 

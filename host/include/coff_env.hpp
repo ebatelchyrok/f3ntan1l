@@ -144,6 +144,11 @@ public:
 
 private:
   bool active_ = false;
+  // SAM-179 review-1: вложенный dispatch обязан вернуть внешнее окружение,
+  // а не сбросить в nullptr (иначе внешний плагин теряет атрибуцию и его
+  // вербы идут доверенным путём хоста: Io_* без kCapFiles, Timer_Arm с
+  // module=0). Хранится предыдущее значение tl_DispatchEnv.
+  const CoffEnvironment *prev_ = nullptr;
 };
 
 // Thread-local override used when the host invokes a known module's code
