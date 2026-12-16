@@ -11,6 +11,11 @@
 
 namespace fn {
 
+// Plan-v3 canonical string view (F-04): non-owning borrowed text for every API
+// taking names, chat lines and KV values. Same layout as std::string_view,
+// so it converts at call sites without copies; new APIs spell fn::StringView.
+using StringView = std::string_view;
+
 enum class ParseError : uint8_t { Empty = 0, InvalidChar = 1, Overflow = 2 };
 
 // What: human-readable text for the error value (static string, never null).
