@@ -19,7 +19,31 @@ namespace dota {
 // Полосы приоритета пула (§6.7 М4). Значение — поле task_desc и свойство
 // сендера; хост обслуживает Critical первой, Background — только при пустых
 // остальных (первая жертва отмены).
-enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
+enum class Lane : uint8_t {
+  Critical = 0,
+  Default = 1,
+  Background = 2,
+  // SAM-163 (plan_v3 R-02): не полоса, а просьба наследовать полосу создателя
+  // (задача пула, породившая эту) либо Default вне пула. Разрешается хостом в
+  // SubmitDesc до постановки; в очередях и учёте значение 0xFF не встречается.
+  Inherit = 0xFF
+};
+
+// SAM-163 (plan_v3 R-02): одна шкала приоритетов задач и слоёв ИИ:
+// Reflex > Tactic > Strategy > Background. Не путать с приоритетами ордеров
+// (раздел M: Override > Reflex > Combo > ... — другая сущность).
+// Транспорт — три полосы Lane (D1): Reflex едет Critical, Tactic и Strategy —
+// Default (различаются сроком: у Tactic дедлайн есть, у Strategy нет —
+// внутри полосы EDF ставит Tactic раньше), Background — Background.
+// Явный срок задаёт только вызывающий через WithDeadline/WithPriority:
+// Reflex — текущий тик N, Tactic — N+1 (N = GameRules_GetTick),
+// Strategy/Background — без срока (deadline_tick 0).
+enum class TaskPriority : uint8_t { Reflex = 0, Tactic = 1, Strategy = 2, Background = 3 };
+
+// Значение поля JobsTaskDesc::lane «наследовать от создателя». Сырой
+// zero-init по-прежнему означает Critical(0) (legacy); SDK-билдеры
+// (dota::jobs::TaskDesc::Single/Inline) ставят Inherit по умолчанию.
+inline constexpr uint8_t kInheritLane = 0xFF;
 
 using JobHandle = uint64_t;   // 0 = пустой handle (no-op для Jobs_Join2)
 using SnapHandle = uint64_t;  // 0 = пустой handle
@@ -76,6 +100,8 @@ struct JobsTaskDesc {
   uint32_t deadline_tick = 0; // 0 = без дедлайна (тик хоста GameRules_GetTick)
   // Дефолт — Default(1): zero-init через {} не даёт Critical. Сырой memset(0)
   // по-прежнему означает Critical(0) — низкоуровневый код задаёт полосу явно.
+  // 0xFF (dota::Lane::Inherit / kInheritLane) — наследовать полосу создателя
+  // (SAM-163); SDK-билдеры ставят его по умолчанию, хост резолвит до очереди.
   uint8_t lane = 1;           // dota::Lane как uint8_t (Critical=0 …)
   uint8_t state_size = 0;     // 0..64
   uint8_t reserved[2]{};
