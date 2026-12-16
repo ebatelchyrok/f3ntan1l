@@ -258,6 +258,47 @@ int main() {
     hub.ArmPump();  // next wait re-arms
     CHECK(hub.pump_armed());
   }
+  // SAM-179 review раунд 2: Rebase снимает все цепочки до пересадки —
+  // послотовый цикл перебазировал узел дважды, когда Place клал его в ещё
+  // не посещённый слот (wrap того же уровня или старший уровень): remain
+  // считался от уже сдвинутого at_, таймер срабатывал раньше остатка.
+  {
+    fn::TimerWheel<2u, 2u> w;  // horizon 16, slots 4
+    fn::TimerNode a{}, b{}, c{};
+    int v = 0;
+    FireCtx ca{&v, 1}, cb{&v, 2}, cc{&v, 3};
+    CHECK(w.Schedule(&a, 16, &ca, &FireRec));  // d=16: overflow at now_=0
+    CHECK(w.Schedule(&b, 13, &cb, &FireRec));  // lvl1 slot3, после Advance сядет в lvl0
+    CHECK(w.Schedule(&c, 44, &cc, &FireRec));  // beyond horizon: overflow
+    CHECK(w.Pending() == 3u);
+    CHECK(w.Advance(12) == 0);  // now_=12, никто не due
+    CHECK(w.Pending() == 3u);
+    w.Rebase(2);  // откат 12 -> 2: остатки 4, 1, 32
+    CHECK(a.at_ == 6u);   // 2 + (16 - 12): двойной перебаз давал 3
+    CHECK(b.at_ == 3u);   // 2 + (13 - 12)
+    CHECK(c.at_ == 34u);  // 2 + (44 - 12), снова beyond horizon
+    CHECK(w.Pending() == 3u);
+    CHECK(w.Advance(2) == 0);
+    CHECK(w.Advance(3) == 1 && v == 2);
+    CHECK(w.Advance(6) == 1 && v == 1);
+    CHECK(w.Advance(34) == 1 && v == 3);
+    CHECK(w.Pending() == 0u);
+  }
+  // Rebase край: пустое колесо, ход вперёд (no-op), таймер в прошлом.
+  {
+    fn::TimerWheel<2u, 2u> w;
+    w.Rebase(0);  // now_=0: no-op без узлов
+    CHECK(w.Pending() == 0u);
+    fn::TimerNode a{};
+    int v = 0;
+    FireCtx ca{&v, 1};
+    CHECK(w.Schedule(&a, 5, &ca, &FireRec));
+    CHECK(w.Advance(10) == 1 && v == 1);  // now_=10, колесо пусто
+    CHECK(w.Pending() == 0u);
+    w.Rebase(3);  // пустое: нечего двигать, Pending стоит
+    CHECK(w.Pending() == 0u);
+    CHECK(w.Advance(4) == 0);  // вперёд после отката: тихий ход
+  }
   if (failures == 0) std::printf("timer_wheel: all passed\n");
   return failures == 0 ? 0 : 1;
 }

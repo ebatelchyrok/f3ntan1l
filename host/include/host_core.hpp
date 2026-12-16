@@ -202,6 +202,9 @@ std::string ReplayActivePath();
 void ReplayOnTickEnd(uint32_t tick_no); // хук конца FentanylTick
 void ReplayNoteOrder(const dota::OrderEvent &order); // хук Order_Submit
 bool CancelJobsByOwner(uint64_t owner_token) noexcept;
+// SAM-179 review раунд 2 (M4): отмена ядерных таймеров модуля (колесо +
+// реестр g_Timers). Вызывается из CloseOwner и из MarkFaultedByEnv.
+void TimerCancelForModule(uint64_t module_id) noexcept;
 // Quota/ownership primitives shared with the COFF controlled loader.
 // CoffEnvironment is fully defined via coff_env.hpp (included above).
 void *QuotaAllocForEnv(CoffEnvironment *env, size_t size,
