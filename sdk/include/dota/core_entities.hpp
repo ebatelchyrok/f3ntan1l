@@ -98,6 +98,19 @@ public:
   bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
     return HasFlag(Behavior(), flag);
   }
+  // What: identity check for generated ability wrappers
+  // (abilities::LionFingerOfDeath etc. derive CAbilityBase, not CAbility,
+  // so they need the same spelling).
+  // Low-level: same NameHash verb as CAbility::Is; no extra cost.
+  // Cost: no allocation, no locks.
+  // Thread: any tick phase that may read entities.
+  bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
+  // What: identity check for generated item wrappers (items::Blink etc.
+  // derive CAbilityBase through the C*Item bases, not CAbility).
+  // Low-level: same NameHash verb as CAbility::IsItem; no extra cost.
+  // Cost: no allocation, no locks.
+  // Thread: any tick phase that may read entities.
+  bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
 
   Damage EffectiveDamage(const CNPC &target) const noexcept {
     if (!h_.IsValid() || !target.Id().IsValid() || !detail::g_Api ||

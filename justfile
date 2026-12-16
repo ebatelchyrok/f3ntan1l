@@ -929,6 +929,9 @@ vscript-coverage-check:
 # SAM-171/dev merge: re-pin all 770817/745744 -> 773375 to fact (merged tree
 # carries both sides: dev drift +2558 atop the SAM-171 pin; measured T1 193589
 # exact, tier/dota edges unchanged).
+# SAM-177 (B1-8/D-20): re-pin all 773375 -> 774717 to fact (+1342: untiered
+# fn/enum_info.hpp EnumInfo<E> descriptor for generated enum ToString/FromString;
+# T0/T1 unchanged, tier/dota edges unchanged).
 # SAM-175/dev merge (attempt 3): re-pin all 756373/773375 -> 784004 to fact
 # (union: dev clock.hpp + estimate.hpp + units.hpp + SAM-175 manifest.hpp 10602
 # + fn.hpp include line 27; t1 193589 exact, s0 71452 within pin).
@@ -945,6 +948,10 @@ vscript-coverage-check:
 # release fallback to the tagged heap in mem_class.hpp; T0/T1 unchanged,
 # the stray blank line in crt.hpp reverted so T0 stays at pin);
 # re-pinned to fact.
+# Merge SAM-177 + dev (SAM-174 line): all 794518 (dev) + 1342
+# (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) = 795860
+# measured on the merged tree (exact; T0 lean 72742 exact, T1 196131
+# unchanged from dev, tier/dota edges unchanged).
 # SAM-180 (B3-18 fn containers/strings/functions): t0 72742 -> 74513 (+1771: span.hpp
 # Len/At contract), t1 196131 -> 234103 (+37972: deque/utf8 new + Vec/FlatMap/Ring
 # contract: Len/At/Mutation/checked iterators), all 794518 -> 859423 (+64905: inplace_vec
@@ -960,6 +967,11 @@ vscript-coverage-check:
 # SAM-179 CI fix 5: all 900285 -> 910429 (+10144 review fix 1: io.hpp +1558 +
 # timers.hpp +6801 + settings.hpp +1785; T0/T1 unchanged, tier/dota edges unchanged);
 # re-pinned to fact (measured locally 910429 = CI 910429).
+# Merge SAM-177 + SAM-175/dev (this merge): all 794518 (dev) + 1342
+# (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) + 11066
+# (dev side: manifest.hpp 11039 + fn.hpp include line 27) = 806926 measured
+# on the merged tree (exact; T0 lean 72769 exact, T1 196131 exact,
+# tier/dota edges unchanged); re-pinned to fact.
 # Merge SAM-180 + dev SAM-175/SAM-174 (this merge): all 859423 (HEAD: fn
 # containers/strings/functions + inplace_vec) + 11066 (dev: manifest.hpp
 # 11039 + fn.hpp include line 27) = 870489 measured on the merged tree
@@ -983,13 +995,21 @@ vscript-coverage-check:
 # fn::Setting остался в fn/; тела байт-в-байт, тесты — на dota::settings).
 # all 999276 - 77656 = 921620 измерено на этом дереве (exact; T0 lean 74540
 # exact, T1 236466 exact, tier/dota edges unchanged); пин ОПУЩЕН к факту.
+# Merge SAM-177 + dev SAM-180 (this merge): all 874704 (dev) + 1342
+# (SAM-177 side: untiered fn/enum_info.hpp EnumInfo<E> descriptor) = 876046
+# measured on the merged tree (exact; T0 lean 74540 exact, T1 236466 exact,
+# tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-179 + dev SAM-177/SAM-180 (this merge): union of both sides -
+# 921620 (HEAD) + 1342 (dev-only untiered fn/enum_info.hpp) = 922962
+# measured on the merged tree (exact; T0 lean 74540 exact, T1 236466 exact,
+# tier/dota edges unchanged); re-pinned to fact.
 # just fn-budget-check
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 74540
     $t1max = 236466
-    $allmax = 921620
+    $allmax = 922962
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
@@ -1117,7 +1137,15 @@ gen-budget:
     # Achieved fact: 23344265 at the dev merge + 98 B restoring the merge-dropped
     # HeroRoleSpec fields/FindHeroRoles close (generator-faithful bytes, CI run 49246653588).
     # +2734 B: consteval self-check of the convar/concommand registries (#122).
-    $genMax = 23347097
+    # SAM-177 (B1-8/D-20): +1380331 B new dota/generated/enum_strings.gen.hpp
+    # (enum ToString/FromString tables) -> 24727428 re-pinned to fact.
+    # SAM-177 fix 5: +608 B template literal operator + static_assert MSVC C2131
+    # fix (generator-faithful, tools/gen_enum_strings.py) -> 24728036 re-pinned to fact.
+    # SAM-177 fix 6: +127899 B re-measured on the merged tree (base 23347097,
+    # not 23344265; enum_strings.gen.hpp delta +1508838) -> 24855935 re-pinned to fact.
+    # SAM-177 CI fix 1: +948 B MSVC string-literal overloads in enum_strings.gen.hpp
+    # (generator-faithful, tools/gen_enum_strings.py) -> 24856883 re-pinned to fact.
+    $genMax = 24856883
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
@@ -1866,6 +1894,11 @@ gen:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Invoke-CodegenReport -DestReport 'build/codegen-report.md'
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # SAM-177: enum string tables + schema->SDK naming map (hermetic python).
+    python tools/gen_enum_strings.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/gen_naming_map.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $sw.Stop()
     $n = @(Get-ChildItem 'sdk/include/dota/generated' -Recurse -File).Count + 1  # + sdk/fentanyl.natvis
     Write-Host ('ok gen: {0} files in {1:N1}s, report: build/codegen-report.md (live families need oracles)' -f $n, $sw.Elapsed.TotalSeconds) -ForegroundColor Green
@@ -1908,6 +1941,11 @@ gen-check:
         Write-Error 'gen-check FAIL: sdk/fentanyl.natvis differs from regen, run just gen and commit'
         exit 1
     }
+    # SAM-177: enum string tables + naming map match their generators.
+    python tools/gen_enum_strings.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/gen_naming_map.py --check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # SAM-136: every generated header needs a gen_self probe + BUCK targets,
     # every per-hero shard a thin alias (new files must not slip in silently).
     python tools/gen_self_coverage.py
