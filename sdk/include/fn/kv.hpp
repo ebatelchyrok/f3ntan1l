@@ -3,13 +3,19 @@
 // fn::kv — разбор KeyValues и KV3 для своих данных плагина (план v3 F-18).
 // Оба формата складываются в fn::json::Doc (арена вызывающего, без
 // аллокаций); KV3-тело — это JSON, KeyValues — quoted-токены со скобками.
-// Запись — обратно в текст; файлы только через kCapFiles снаружи.
+// Строки разворачиваются (escapes, \u) в арену дерева — как в JSON, writer
+// экранирует обратно, round-trip стабилен. Вложенность ограничена 32
+// (TooDeep, как в JSON). Вложенные контейнеры пишутся блоками (массивы —
+// индексными; при перечитывании массив станет объектом: в KV1 массивы и
+// есть объекты с числовыми ключами). Запись — обратно в текст; файлы только
+// через kCapFiles снаружи.
 
 #include "fn/json.hpp"
 #include "fn/strbuf.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 namespace fn {
@@ -17,13 +23,14 @@ namespace kv {
 
 namespace detail_kv {
 
-template <std::size_t Cap>
+template <std::size_t Cap, std::size_t StrCap>
 struct Kv1Parser {
     std::string_view s{};
     std::size_t i = 0;
     uint32_t line = 1;
     uint32_t col = 1;
-    ::fn::json::Doc<Cap> *doc = nullptr;
+    ::fn::json::Doc<Cap, StrCap> *doc = nullptr;
+    ::fn::InplaceVec<char, StrCap> *strs = nullptr;
     ::fn::json::Error err{};
 
     void Advance() noexcept {
@@ -58,6 +65,14 @@ struct Kv1Parser {
         }
         return false;
     }
+    // What: развернуть сырой quoted-срез в арену дерева.
+    // Low-level: detail_json::InternStr, ни во что не lowers.
+    // Cost: O(n); переполнение — Overflow через Fail вызывающего.
+    // Thread: owning thread.
+    bool Intern(std::string_view raw, std::string_view &out) noexcept {
+        return ::fn::json::detail_json::InternStr(strs, raw, out,
+                                                 err.code);
+    }
     bool ParseQuoted(std::string_view &out) noexcept {
         SkipWs();
         if (i >= s.size() || s[i] != '"')
@@ -80,7 +95,11 @@ struct Kv1Parser {
         Advance();
         return true;
     }
-    bool ParseBlock(uint32_t parent) noexcept {
+    bool ParseBlock(uint32_t parent, int depth) noexcept {
+        // Рекурсия по каждой "{" — ограничить как в JSON, иначе вложенный
+        // на ~10^5 вход валит стек (DoS на fuzz-цели).
+        if (depth > ::fn::json::detail_json::kMaxDepth)
+            return Fail(::fn::json::Err::TooDeep);
         int guard = 0;
         while (true) {
             if (++guard > 100000) return Fail(::fn::json::Err::Truncated);
@@ -90,8 +109,10 @@ struct Kv1Parser {
                 Advance();
                 return true;
             }
+            std::string_view key_raw;
+            if (!ParseQuoted(key_raw)) return false;
             std::string_view key;
-            if (!ParseQuoted(key)) return false;
+            if (!Intern(key_raw, key)) return false;
             SkipWs();
             if (i < s.size() && s[i] == '{') {
                 Advance();
@@ -102,10 +123,12 @@ struct Kv1Parser {
                 n.col = col;
                 auto idx = doc->AppendChild(parent, n);
                 if (!idx.HasValue()) return Fail(::fn::json::Err::Overflow);
-                if (!ParseBlock(idx.Value())) return false;
+                if (!ParseBlock(idx.Value(), depth + 1)) return false;
             } else {
+                std::string_view val_raw;
+                if (!ParseQuoted(val_raw)) return false;
                 std::string_view val;
-                if (!ParseQuoted(val)) return false;
+                if (!Intern(val_raw, val)) return false;
                 ::fn::json::Node n;
                 n.type = ::fn::json::Type::String;
                 n.key = key;
@@ -124,8 +147,24 @@ void WriteIndent(Buf &buf, int indent) {
     for (int i = 0; i < indent; ++i) buf.Append("  ");
 }
 
-template <std::size_t Cap, typename Buf>
-void WriteScalarKv1(const ::fn::json::Doc<Cap> &doc, uint32_t idx,
+// What: дописать строку с KV1-экранированием (кавычки, backslash, \n\r\t).
+// Low-level: проход с заменами, ни во что не lowers.
+// Cost: O(n); усечение — дело буфера.
+// Thread: owning thread.
+template <typename Buf>
+void AppendKvEscaped(Buf &buf, std::string_view v) {
+    for (char c : v) {
+        if (c == '"') buf.Append("\\\"");
+        else if (c == '\\') buf.Append("\\\\");
+        else if (c == '\n') buf.Append("\\n");
+        else if (c == '\r') buf.Append("\\r");
+        else if (c == '\t') buf.Append("\\t");
+        else buf.Append(std::string_view(&c, 1));
+    }
+}
+
+template <std::size_t Cap, std::size_t StrCap, typename Buf>
+void WriteScalarKv1(const ::fn::json::Doc<Cap, StrCap> &doc, uint32_t idx,
                     Buf &buf) {
     const ::fn::json::Node *m = doc.At(idx);
     if (m == nullptr) {
@@ -139,61 +178,87 @@ void WriteScalarKv1(const ::fn::json::Doc<Cap> &doc, uint32_t idx,
         buf.Append(m->boolean ? "true" : "false");
         break;
     case ::fn::json::Type::Int: buf.AppendInt(m->integer); break;
-    case ::fn::json::Type::Double:
-        buf.AppendFloatFmt(static_cast<float>(m->number), 6);
+    case ::fn::json::Type::Double: {
+        char tmp[40]{};
+        const uint32_t n = ::fn::json::FormatDouble(
+            m->number, std::span<char>(tmp, 40), 17);
+        buf.Append(std::string_view(tmp, n <= 40u ? n : 40u));
         break;
-    case ::fn::json::Type::String: buf.Append(m->str); break;
+    }
+    case ::fn::json::Type::String: AppendKvEscaped(buf, m->str); break;
     case ::fn::json::Type::Array:
     case ::fn::json::Type::Object: break;
     }
     buf.Append("\"");
 }
 
-template <std::size_t Cap, typename Buf>
-void WriteChildrenKv1(const ::fn::json::Doc<Cap> &doc, uint32_t node,
-                      Buf &buf, int indent) {
+template <std::size_t Cap, std::size_t StrCap, typename Buf>
+void WriteKvEntry(const ::fn::json::Doc<Cap, StrCap> &doc, uint32_t idx,
+                  std::string_view key, Buf &buf, int indent);
+
+template <std::size_t Cap, std::size_t StrCap, typename Buf>
+void WriteChildrenKv1(const ::fn::json::Doc<Cap, StrCap> &doc, uint32_t node,
+                      Buf &buf, int indent, bool indexed) {
+    uint32_t n = 0;
     for (uint32_t k = doc.ChildAt(node, 0);
          k != ::fn::json::Node::kNone;) {
         const ::fn::json::Node *m = doc.At(k);
         if (m == nullptr) break;
         const uint32_t next = m->next_sibling;
-        WriteIndent(buf, indent);
-        buf.Append("\"");
-        buf.Append(m->key);
-        buf.Append("\"");
-        if (m->type == ::fn::json::Type::Object) {
-            buf.Append("\n");
-            WriteIndent(buf, indent);
-            buf.Append("{\n");
-            WriteChildrenKv1(doc, k, buf, indent + 1);
-            WriteIndent(buf, indent);
-            buf.Append("}\n");
-        } else if (m->type == ::fn::json::Type::Array) {
-            buf.Append("\n");
-            WriteIndent(buf, indent);
-            buf.Append("{\n");
-            uint32_t n = 0;
-            for (uint32_t c = doc.ChildAt(k, 0);
-                 c != ::fn::json::Node::kNone;) {
-                const ::fn::json::Node *e = doc.At(c);
-                if (e == nullptr) break;
-                const uint32_t enext = e->next_sibling;
-                WriteIndent(buf, indent + 1);
-                buf.Append("\"");
-                buf.AppendInt(static_cast<int64_t>(n++));
-                buf.Append("\" ");
-                WriteScalarKv1(doc, c, buf);
-                buf.Append("\n");
-                c = enext;
+        if (indexed) {
+            char nb[24]{};
+            int nn = 0;
+            uint32_t t = n++;
+            if (t == 0) {
+                nb[nn++] = '0';
+            } else {
+                char rev[10]{};
+                int rn = 0;
+                while (t > 0 && rn < 10) {
+                    rev[rn++] = static_cast<char>('0' + (t % 10u));
+                    t /= 10u;
+                }
+                while (rn > 0) nb[nn++] = rev[--rn];
             }
-            WriteIndent(buf, indent);
-            buf.Append("}\n");
+            WriteKvEntry(doc, k, std::string_view(nb, nn), buf, indent);
         } else {
-            buf.Append(" ");
-            WriteScalarKv1(doc, k, buf);
-            buf.Append("\n");
+            WriteKvEntry(doc, k, m->key, buf, indent);
         }
         k = next;
+    }
+}
+
+template <std::size_t Cap, std::size_t StrCap, typename Buf>
+void WriteKvEntry(const ::fn::json::Doc<Cap, StrCap> &doc, uint32_t idx,
+                  std::string_view key, Buf &buf, int indent) {
+    const ::fn::json::Node *m = doc.At(idx);
+    if (m == nullptr) return;
+    WriteIndent(buf, indent);
+    buf.Append("\"");
+    AppendKvEscaped(buf, key);
+    buf.Append("\"");
+    if (m->type == ::fn::json::Type::Object) {
+        // Вложенный блок; перечитывание даёт объект с теми же полями.
+        buf.Append("\n");
+        WriteIndent(buf, indent);
+        buf.Append("{\n");
+        WriteChildrenKv1(doc, idx, buf, indent + 1, false);
+        WriteIndent(buf, indent);
+        buf.Append("}\n");
+    } else if (m->type == ::fn::json::Type::Array) {
+        // Массивы в KV1 — индексные блоки; перечитывание даёт объект
+        // (в KV1 это одно и то же: массивы и есть объекты с числовыми
+        // ключами, значения при этом сохраняются).
+        buf.Append("\n");
+        WriteIndent(buf, indent);
+        buf.Append("{\n");
+        WriteChildrenKv1(doc, idx, buf, indent + 1, true);
+        WriteIndent(buf, indent);
+        buf.Append("}\n");
+    } else {
+        buf.Append(" ");
+        WriteScalarKv1(doc, idx, buf);
+        buf.Append("\n");
     }
 }
 
@@ -203,23 +268,27 @@ void WriteChildrenKv1(const ::fn::json::Doc<Cap> &doc, uint32_t node,
 // Low-level: quoted-токены + скобки, комментарии //, ни во что не lowers.
 // Cost: O(n + узлы); без аллокаций (переполнение -> Overflow).
 // Thread: owning thread.
-template <std::size_t Cap>
-::fn::json::Error ParseKeyValues(::fn::json::Doc<Cap> &doc,
+template <std::size_t Cap, std::size_t StrCap = Cap * 16>
+::fn::json::Error ParseKeyValues(::fn::json::Doc<Cap, StrCap> &doc,
                                  std::string_view text) noexcept {
     doc.nodes.Clear();
+    doc.strs.Clear();
     doc.root = ::fn::json::Node::kNone;
     ::fn::json::Node n;
     n.type = ::fn::json::Type::Object;
     auto root = doc.AppendChild(::fn::json::Node::kNone, n);
     if (!root.HasValue())
         return ::fn::json::Error{::fn::json::Err::Overflow, 1, 1};
-    detail_kv::Kv1Parser<Cap> p;
+    detail_kv::Kv1Parser<Cap, StrCap> p;
     p.s = text;
     p.doc = &doc;
+    p.strs = &doc.strs;
     p.SkipWs();
     while (p.i < p.s.size()) {
+        std::string_view key_raw;
+        if (!p.ParseQuoted(key_raw)) return p.err;
         std::string_view key;
-        if (!p.ParseQuoted(key)) return p.err;
+        if (!p.Intern(key_raw, key)) return p.err;
         p.SkipWs();
         if (p.i < p.s.size() && p.s[p.i] == '{') {
             p.Advance();
@@ -232,10 +301,12 @@ template <std::size_t Cap>
             if (!idx.HasValue())
                 return ::fn::json::Error{::fn::json::Err::Overflow, p.line,
                                          p.col};
-            if (!p.ParseBlock(idx.Value())) return p.err;
+            if (!p.ParseBlock(idx.Value(), 1)) return p.err;
         } else {
+            std::string_view val_raw;
+            if (!p.ParseQuoted(val_raw)) return p.err;
             std::string_view val;
-            if (!p.ParseQuoted(val)) return p.err;
+            if (!p.Intern(val_raw, val)) return p.err;
             ::fn::json::Node leaf;
             leaf.type = ::fn::json::Type::String;
             leaf.key = key;
@@ -255,8 +326,8 @@ template <std::size_t Cap>
 // Low-level: пропуск шапки до -->, затем Doc::Parse, ни во что не lowers.
 // Cost: O(n + узлы); без аллокаций.
 // Thread: owning thread.
-template <std::size_t Cap>
-::fn::json::Error ParseKv3(::fn::json::Doc<Cap> &doc,
+template <std::size_t Cap, std::size_t StrCap = Cap * 16>
+::fn::json::Error ParseKv3(::fn::json::Doc<Cap, StrCap> &doc,
                            std::string_view text) noexcept {
     std::size_t i = 0;
     while (i < text.size() && (text[i] == ' ' || text[i] == '\t' ||
@@ -274,19 +345,19 @@ template <std::size_t Cap>
 // Low-level: quoted-ключи и отступы, числа/bool как строки, ни во что не lowers.
 // Cost: O(узлы x глубина); без аллокаций (усечение — дело буфера).
 // Thread: owning thread.
-template <std::size_t Cap, typename Buf>
-void WriteKeyValues(const ::fn::json::Doc<Cap> &doc, Buf &buf) {
+template <std::size_t Cap, std::size_t StrCap, typename Buf>
+void WriteKeyValues(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
     const uint32_t root = doc.Root();
     if (root == ::fn::json::Node::kNone) return;
-    detail_kv::WriteChildrenKv1(doc, root, buf, 0);
+    detail_kv::WriteChildrenKv1(doc, root, buf, 0, false);
 }
 
 // What: записать дерево как KV3-текст (шапка + JSON-тело).
 // Low-level: шапка-константа + WriteDoc, ни во что не lowers.
 // Cost: O(узлы); без аллокаций.
 // Thread: owning thread.
-template <std::size_t Cap, typename Buf>
-void WriteKv3(const ::fn::json::Doc<Cap> &doc, Buf &buf) {
+template <std::size_t Cap, std::size_t StrCap, typename Buf>
+void WriteKv3(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
     buf.Append("<!-- kv3 encoding:text:version{fn-kv3:1} -->\n");
     const uint32_t root = doc.Root();
     if (root == ::fn::json::Node::kNone) {

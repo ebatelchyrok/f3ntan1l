@@ -3,7 +3,8 @@
 // fn::ser — бинарный формат с номерами полей и версией схемы (план v3 F-18).
 // Для снимков, replay, сохранений плагина и обмена контрактами между
 // плагинами. Правила: новые поля только в конце, старые не удаляются
-// (пропуск неизвестных по wire-типу), версия проверяется в CI.
+// (пропуск неизвестных по wire-типу); версия кадра новее Schema<T>::kVersion
+// отвергается кодом (SchemaMismatch), старая принимается по append-only.
 //
 // Кадр: magic u32 LE + version u16 LE, затем теги varint (field << 3 | wire).
 // Wire: 0 = varint, 1 = fixed32, 2 = fixed64, 3 = bytes (u32 LE длина).
@@ -17,6 +18,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -172,9 +174,11 @@ struct Writer {
     // Cost: O(байты).
     // Thread: owning thread.
     bool WriteZig32(int32_t v, uint32_t field = 0) noexcept {
+        // Каст до сдвига: v << 1 в int32_t при |v| >= 2^30 — знаковое
+        // переполнение/левые сдвиг отрицательного (UB, на MSVC молчит).
+        const uint32_t u = static_cast<uint32_t>(v);
         return WriteVarint((static_cast<uint64_t>(v) << 32 >> 63) ^
-                               (static_cast<uint64_t>(
-                                    static_cast<uint32_t>(v << 1))),
+                               (static_cast<uint64_t>(u << 1)),
                            field);
     }
 
@@ -429,6 +433,19 @@ template <typename T>
 constexpr bool IsStringViewV =
     std::is_same_v<std::remove_cvref_t<T>, std::string_view>;
 
+// Прямые объявления пути записи: двухфазный lookup (clang) связывает
+// не-ADL имена в шаблонах в точке определения, MSVC — в точке
+// инстанцирования; без них MeasureValue/WriteValue/WriteFields видят друг
+// друга только на снисходительности MSVC.
+template <class T>
+bool WriteValue(Writer &w, uint32_t field, const T &v);
+template <class T>
+bool WriteBareValue(Writer &w, const T &v);
+template <class T>
+uint32_t MeasureMessage(const T &v);
+template <class T>
+bool WriteFields(Writer &w, const T &v);
+
 template <class T>
 uint32_t MeasureValue(const T &v) {
     Writer c = Writer::Counting();
@@ -579,6 +596,11 @@ bool ReadBareValue(Reader &r, T &out, uint32_t field) {
     } else if constexpr (IsUnsignedIntV<Raw>) {
         uint64_t v = 0;
         if (!r.ReadVarint(v, field)) return false;
+        // Широкий varint в узкое поле — усечение: только BadWire.
+        if constexpr (sizeof(Raw) < 8) {
+            if (v > static_cast<uint64_t>(std::numeric_limits<Raw>::max()))
+                return r.Fail(Err::BadWire, field);
+        }
         out = static_cast<Raw>(v);
         return true;
     } else if constexpr (IsFloatV<Raw>) {
@@ -597,8 +619,23 @@ bool ReadBareValue(Reader &r, T &out, uint32_t field) {
     } else if constexpr (std::is_enum_v<Raw>) {
         uint64_t v = 0;
         if (!r.ReadVarint(v, field)) return false;
-        out = static_cast<Raw>(
-            static_cast<std::underlying_type_t<Raw>>(v));
+        using U = std::underlying_type_t<Raw>;
+        if constexpr (std::is_signed_v<U>) {
+            // Знаковый underlying: валидны [min..max] и их представление
+            // как беззнакового (дополнение до 2^64 для отрицательных).
+            constexpr uint64_t kHi =
+                static_cast<uint64_t>(std::numeric_limits<U>::max());
+            constexpr uint64_t kLo =
+                static_cast<uint64_t>(std::numeric_limits<U>::min());
+            if (v > kHi && v < kLo) return r.Fail(Err::BadWire, field);
+        } else {
+            if (v > static_cast<uint64_t>(std::numeric_limits<U>::max()))
+                return r.Fail(Err::BadWire, field);
+        }
+        out = static_cast<Raw>(static_cast<U>(v));
+        if (::fn::reflect::EnumNames<Raw>::kCount > 0 &&
+            !::fn::reflect::EnumIsValid(out))
+            return r.Fail(Err::BadWire, field);
         return true;
     } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
         uint64_t v = 0;
@@ -684,7 +721,11 @@ bool ReadValueInto(Reader &r, Wire wire, T &out, uint32_t field,
     if constexpr (::fn::reflect::IsAnnotationV<Raw>) {
         return r.Skip(wire, field);
     } else if constexpr (::fn::reflect::IsSettingV<Raw>) {
-        return ReadValueInto(r, wire, out.value, field, unknown);
+        if (!ReadValueInto(r, wire, out.value, field, unknown)) return false;
+        // Аннотация-предикат проверяется на чтении недоверенного входа.
+        if (!::fn::reflect::SettingCheck(out))
+            return r.Fail(Err::BadWire, field);
+        return true;
     } else if constexpr (IsBoolV<Raw>) {
         if (wire != Wire::Varint) return r.Fail(Err::BadWire, field);
         uint64_t v = 0;
@@ -734,8 +775,14 @@ bool ReadValueInto(Reader &r, Wire wire, T &out, uint32_t field,
                    payload.size());
         using Key = typename ::fn::reflect::detail::EnumKeyOf<Raw>::Type;
         for (std::size_t i = 0; i < Raw::size(); ++i) {
-            if (!ReadBareValue(sub, out[static_cast<Key>(i)], field))
-                return false;
+            // Ошибка вложенного ридера — в родительский: иначе битый
+            // payload давал бы успех с частично заполненным EnumMap.
+            if (!ReadBareValue(sub, out[static_cast<Key>(i)], field)) {
+                const Err sub_code = sub.Status().code;
+                return r.Fail(sub_code == Err::None ? Err::Truncated
+                                                    : sub_code,
+                              field);
+            }
         }
         if (sub.Remaining() != 0) return r.Fail(Err::BadWire, field);
         return true;
@@ -781,7 +828,7 @@ template <typename T>
     return ::fn::Result<Stats, Error>::MakeOk(s);
 }
 
-// What: разобрать кадр (проверка magic, версия в Stats, чужие поля — счётчик).
+// What: разобрать кадр (magic + версия, чужие поля — счётчик).
 // Low-level: курсор + пропуск по wire-типу; правило append-only.
 // Cost: O(байты); без аллокаций.
 // Thread: owning thread.
@@ -794,6 +841,12 @@ template <typename T>
         return ::fn::Result<Stats, Error>::MakeErr(r.Status());
     Stats s{};
     s.version = version;
+    // Версия новее известной: контракт не прочитать — SchemaMismatch
+    // (fail-closed). Старая версия принимается: правило append-only
+    // гарантирует префикс-совместимость, новые поля остаются дефолтными.
+    if (version > Schema<T>::kVersion)
+        return ::fn::Result<Stats, Error>::MakeErr(
+            Error{Err::SchemaMismatch, 0});
     if (!detail_ser::ReadMessageFields(r, out, s.unknown_fields))
         return ::fn::Result<Stats, Error>::MakeErr(r.Status());
     if (r.Remaining() != 0)

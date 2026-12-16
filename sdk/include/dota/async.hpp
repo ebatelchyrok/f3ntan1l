@@ -1178,6 +1178,16 @@ public:
         ChildAwaiter& operator=(ChildAwaiter&&) = delete;
         ChildAwaiter(const ChildAwaiter&) = delete;
         ChildAwaiter& operator=(const ChildAwaiter&) = delete;
+        // What: файл пользовательского co_await (заголовок при прямом пути).
+        // Low-level: чтение поля, ни во что не lowers.
+        // Cost: O(1).
+        // Thread: any.
+        const char* SiteFile() const noexcept { return site_file_; }
+        // What: строка пользовательского co_await.
+        // Low-level: чтение поля, ни во что не lowers.
+        // Cost: O(1).
+        // Thread: any.
+        uint32_t SiteLine() const noexcept { return site_line_; }
         ~ChildAwaiter() {
             // Linked frames are owned by the parent promise (active_child):
             // Cancel destroys them there, so skip here to avoid double free.
@@ -1212,7 +1222,12 @@ public:
                     child_pr.awaiting_child) {
                     // In-flight child (parked op or nested symmetric await):
                     // keep the legacy Step poll instead of resuming a frame
-                    // parked in co_await (its dispatch will resume it).
+                    // parked in co_await (its dispatch will resume it). The
+                    // frame still records the call site (R-16), like the
+                    // symmetric path below.
+                    child_pr.frame.parent = &parent_pr.frame;
+                    child_pr.frame.file = site_file_;
+                    child_pr.frame.line = site_line_;
                     parent_pr.SetChild(
                         &detail_async::StepChildHandle<HandleType>,
                         &child_coro);
@@ -1364,6 +1379,16 @@ public:
         ChildAwaiter& operator=(ChildAwaiter&&) = delete;
         ChildAwaiter(const ChildAwaiter&) = delete;
         ChildAwaiter& operator=(const ChildAwaiter&) = delete;
+        // What: файл пользовательского co_await (заголовок при прямом пути).
+        // Low-level: чтение поля, ни во что не lowers.
+        // Cost: O(1).
+        // Thread: any.
+        const char* SiteFile() const noexcept { return site_file_; }
+        // What: строка пользовательского co_await.
+        // Low-level: чтение поля, ни во что не lowers.
+        // Cost: O(1).
+        // Thread: any.
+        uint32_t SiteLine() const noexcept { return site_line_; }
         ~ChildAwaiter() {
             // Linked frames are owned by the parent promise (active_child):
             // Cancel destroys them there, so skip here to avoid double free.
@@ -1398,7 +1423,12 @@ public:
                     child_pr.awaiting_child) {
                     // In-flight child (parked op or nested symmetric await):
                     // keep the legacy Step poll instead of resuming a frame
-                    // parked in co_await (its dispatch will resume it).
+                    // parked in co_await (its dispatch will resume it). The
+                    // frame still records the call site (R-16), like the
+                    // symmetric path below.
+                    child_pr.frame.parent = &parent_pr.frame;
+                    child_pr.frame.file = site_file_;
+                    child_pr.frame.line = site_line_;
                     parent_pr.SetChild(
                         &detail_async::StepChildHandle<HandleType>,
                         &child_coro);
@@ -1443,6 +1473,21 @@ public:
         co_return;
     }
 };
+
+// What: co_await-адаптер с точкой вызова (точный AsyncFrame, R-16).
+// Low-level: ChildAwaiter с source_location вызывающего, ни во что не lowers.
+// Cost: O(1).
+// Thread: owning thread.
+// Member operator co_await по правилу языка (MSVC C2808) не принимает
+// операндов, поэтому его location всегда указывает в этот заголовок;
+// через Await кадр получает файл/строку пользовательского co_await:
+// `co_await dota::Await(std::move(child))`.
+template <typename T>
+typename Task<T>::ChildAwaiter Await(
+    Task<T> &&t,
+    std::source_location loc = std::source_location::current()) noexcept {
+    return typename Task<T>::ChildAwaiter{t.Release(), loc};
+}
 
 namespace async {
 

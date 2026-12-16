@@ -4,10 +4,13 @@
 // вызывающего и связка с рефлексией (план v3 F-18).
 //
 // Ошибки несут строку/столбец; неизвестные поля при Parse — предупреждение
-// (счётчик), а не ошибка, чтобы старые конфиги не ломались. Строки хранятся
-// сырым срезом (с escape-текстом); shortcut: развёртка escapes — только через
-// UnescapeTo в буфер вызывающего, полную развёртку при Parse добавить, когда
-// появится сценарий с escapes в конфигах.
+// (счётчик), а не ошибка, чтобы старые конфиги не ломались. Строки и ключи
+// хранятся уже развёрнутыми (escapes, \uXXXX с суррогатными парами — в
+// UTF-8) в символьной арене дерева; контракт string_view-полей агрегатов —
+// тоже развёрнутый текст (писатель экранирует сам), поэтому
+// parse→write→parse стабилен. Невалидные escapes и ведущие нули в числах
+// отвергаются (строгий JSON). Неконечные (non-finite: NaN/Inf) double
+// пишутся как null: в JSON для них нет представления, чтение даёт Null.
 
 #include "fn/inplace_vec.hpp"
 #include "fn/option.hpp"
@@ -18,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -87,9 +91,231 @@ struct Node {
     uint32_t col = 1;
 };
 
+// What: значение hex-цифры (0xFF когда не hex).
+// Low-level: сравнения, ни во что не lowers.
+// Cost: O(1).
+// Thread: any.
+constexpr uint32_t HexVal(char c) noexcept {
+    if (c >= '0' && c <= '9') return static_cast<uint32_t>(c - '0');
+    if (c >= 'a' && c <= 'f') return static_cast<uint32_t>(c - 'a') + 10u;
+    if (c >= 'A' && c <= 'F') return static_cast<uint32_t>(c - 'A') + 10u;
+    return 0xFFu;
+}
+
+// What: развернуть escapes JSON-строки в буфер вызывающего.
+// Low-level: проход по срезу с записью, ни во что не lowers.
+// Cost: O(n); пишет не более out.size(), возвращает нужную длину.
+// Thread: any.
+inline uint32_t UnescapeTo(std::string_view raw,
+                           std::span<char> out) noexcept {
+    uint32_t need = 0;
+    std::size_t i = 0;
+    auto put = [&](char c) {
+        if (need < out.size()) out[need] = c;
+        ++need;
+    };
+    auto putUtf8 = [&](uint32_t cp) {
+        if (cp < 0x80u) {
+            put(static_cast<char>(cp));
+        } else if (cp < 0x800u) {
+            put(static_cast<char>(0xC0u | (cp >> 6)));
+            put(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        } else if (cp < 0x10000u) {
+            put(static_cast<char>(0xE0u | (cp >> 12)));
+            put(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
+            put(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        } else {
+            put(static_cast<char>(0xF0u | (cp >> 18)));
+            put(static_cast<char>(0x80u | ((cp >> 12) & 0x3Fu)));
+            put(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
+            put(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        }
+    };
+    while (i < raw.size()) {
+        if (raw[i] == '\\' && i + 1 < raw.size()) {
+            const char e = raw[i + 1];
+            if (e == 'u' && i + 5 < raw.size()) {
+                uint32_t cp = 0;
+                bool ok = true;
+                for (int k = 0; k < 4; ++k) {
+                    const uint32_t h = HexVal(raw[i + 2 + k]);
+                    if (h > 15u) ok = false;
+                    else cp = cp * 16u + h;
+                }
+                if (ok) {
+                    i += 6;
+                    // Суррогатная пара \uD83D\uDE00 → одна точка над U+FFFF.
+                    if (cp >= 0xD800u && cp <= 0xDBFFu && i + 5 < raw.size() &&
+                        raw[i] == '\\' && raw[i + 1] == 'u') {
+                        uint32_t lo = 0;
+                        bool lok = true;
+                        for (int k = 0; k < 4; ++k) {
+                            const uint32_t h = HexVal(raw[i + 2 + k]);
+                            if (h > 15u) lok = false;
+                            else lo = lo * 16u + h;
+                        }
+                        if (lok && lo >= 0xDC00u && lo <= 0xDFFFu) {
+                            cp = 0x10000u + ((cp - 0xD800u) << 10) +
+                                 (lo - 0xDC00u);
+                            i += 6;
+                        } else {
+                            cp = 0xFFFDu;
+                        }
+                    } else if (cp >= 0xD800u && cp <= 0xDFFFu) {
+                        cp = 0xFFFDu;
+                    }
+                    putUtf8(cp);
+                    continue;
+                }
+                putUtf8(0xFFFDu);
+                i += 2;
+            } else if (e == 'n') { put('\n'); i += 2; }
+            else if (e == 't') { put('\t'); i += 2; }
+            else if (e == 'r') { put('\r'); i += 2; }
+            else if (e == '"') { put('"'); i += 2; }
+            else if (e == '\\') { put('\\'); i += 2; }
+            else if (e == '/') { put('/'); i += 2; }
+            else if (e == 'b') { put('\b'); i += 2; }
+            else if (e == 'f') { put('\f'); i += 2; }
+            else { put(e); i += 2; }
+        } else {
+            put(raw[i]);
+            ++i;
+        }
+    }
+    return need;
+}
+
+// What: записать double текстом с round-trip (по умолчанию 17 цифр).
+// Low-level: масштабирование + извлечение цифр, ни во что не lowers.
+// Cost: O(цифры + порядок); без аллокаций, нужно ≤ 32 байт.
+// Thread: any.
+inline uint32_t FormatDouble(double v, std::span<char> out,
+                             int digits = 17) noexcept {
+    uint32_t need = 0;
+    auto put = [&](char c) {
+        if (need < out.size()) out[need] = c;
+        ++need;
+    };
+    // NaN/Inf непредставимы в JSON: fail-closed null (чтение даёт Null).
+    // Конечные double всегда внутри ±DBL_MAX (~1.8e308).
+    if (!(v == v) || v > 1.7976931348623157e308 ||
+        v < -1.7976931348623157e308) {
+        for (const char c : std::string_view("null")) put(c);
+        return need;
+    }
+    if (v == 0.0) {
+        // Сохранить знак нуля: парс "-0.0" даёт -0.0.
+        if (1.0 / v < 0.0) put('-');
+        put('0');
+        put('.');
+        put('0');
+        return need;
+    }
+    if (digits < 1) digits = 1;
+    if (digits > 17) digits = 17;
+    const bool neg = v < 0.0;
+    double m = neg ? -v : v;
+    int exp10 = 0;
+    while (m >= 10.0) { m /= 10.0; ++exp10; }
+    while (m < 1.0) { m *= 10.0; --exp10; }
+    char d[17]{};
+    for (int k = 0; k < digits; ++k) {
+        int q = static_cast<int>(m);
+        if (q < 0) q = 0;
+        if (q > 9) q = 9;
+        d[k] = static_cast<char>('0' + q);
+        m = (m - static_cast<double>(q)) * 10.0;
+    }
+    int last = digits - 1;
+    while (last > 0 && d[last] == '0') --last;
+    if (neg) put('-');
+    // Значение: d[0].d[1..] * 10^exp10. Фикс — при порядке в [-6, 21),
+    // иначе научная нотация (обе понимает ScanFloat).
+    if (exp10 >= -6 && exp10 < 21) {
+        if (exp10 >= 0) {
+            for (int k = 0; k <= last && k <= exp10; ++k) put(d[k]);
+            for (int k = last + 1; k <= exp10; ++k) put('0');
+            if (last <= exp10) {
+                put('.');
+                put('0');
+            } else {
+                put('.');
+                for (int k = exp10 + 1; k <= last; ++k) put(d[k]);
+            }
+        } else {
+            put('0');
+            put('.');
+            for (int k = 0; k < -exp10 - 1; ++k) put('0');
+            for (int k = 0; k <= last; ++k) put(d[k]);
+        }
+    } else {
+        put(d[0]);
+        if (last > 0) {
+            put('.');
+            for (int k = 1; k <= last; ++k) put(d[k]);
+        }
+        put('e');
+        if (exp10 < 0) {
+            put('-');
+            exp10 = -exp10;
+        } else {
+            put('+');
+        }
+        char eb[4]{};
+        int en = 0;
+        if (exp10 == 0) eb[en++] = '0';
+        while (exp10 > 0 && en < 4) {
+            eb[en++] = static_cast<char>('0' + (exp10 % 10));
+            exp10 /= 10;
+        }
+        for (int k = en - 1; k >= 0; --k) put(eb[k]);
+    }
+    return need;
+}
+
+// What: записать число в JsonWriter через FormatDouble (round-trip).
+// Low-level: FormatDouble в стек + raw, ни во что не lowers.
+// Cost: O(цифры); без аллокаций (стек 40 байт).
+// Thread: owning thread.
+template <typename Buf>
+void WriteDoubleRaw(::fn::JsonWriter<Buf> &w, double v,
+                    int digits = 17) noexcept {
+    char tmp[40]{};
+    const uint32_t n = FormatDouble(v, std::span<char>(tmp, 40), digits);
+    w.raw(std::string_view(tmp, n <= 40u ? n : 40u));
+}
 namespace detail_json {
 
 constexpr int kMaxDepth = 32;
+
+// What: скопировать развёрнутую строку в символьную арену.
+// Low-level: UnescapeTo в хвост арены, ни во что не lowers.
+// Cost: O(n); переполнение или null-арена — Overflow (fail-closed).
+// Thread: owning thread.
+template <std::size_t StrCap>
+bool InternStr(::fn::InplaceVec<char, StrCap> *strs, std::string_view raw,
+               std::string_view &out, Err &code) noexcept {
+    const uint32_t need = UnescapeTo(raw, std::span<char>{});
+    if (strs == nullptr || strs->Size() + need > StrCap) {
+        code = Err::Overflow;
+        return false;
+    }
+    if (need == 0) {
+        out = {};
+        return true;
+    }
+    const uint32_t start = strs->Size();
+    char *dst = strs->Slot(start);
+    const uint32_t wrote = UnescapeTo(raw, std::span<char>(dst, need));
+    for (uint32_t k = 0; k < wrote; ++k)
+        if (strs->Push(dst[k]).IsErr()) {
+            code = Err::Overflow;
+            return false;
+        }
+    out = std::string_view(strs->Slot(start), wrote);
+    return true;
+}
 
 // SAX-сканер: вся разметка из входного среза, аллокаций нет, позиции line/col
 // для Error. Обработчик H: OnNull/OnBool/OnInt/OnDouble/OnString/OnKey/
@@ -150,16 +376,28 @@ struct SaxParser {
         for (std::size_t k = 0; k < lit.size(); ++k) Advance();
         return true;
     }
+    // What: отметить позицию текущего токена в обработчике (для line/col).
+    // Low-level: запись двух полей при их наличии, ни во что не lowers.
+    // Cost: O(1).
+    // Thread: owning thread.
+    void Mark() noexcept {
+        if constexpr (requires { h->line; h->col; }) {
+            h->line = line;
+            h->col = col;
+        }
+    }
     bool ParseString(std::string_view &out) noexcept {
         SkipWs();
         if (Peek() != '"') return Fail(Err::UnexpectedChar);
+        Mark();
         Advance();
         const std::size_t start = i;
         while (i < s.size() && s[i] != '"') {
             if (s[i] == '\\') {
                 Advance();
                 if (i >= s.size()) return Fail(Err::UnterminatedString);
-                if (s[i] == 'u') {
+                const char e = s[i];
+                if (e == 'u') {
                     for (int k = 0; k < 4; ++k) {
                         Advance();
                         if (i >= s.size()) return Fail(Err::UnterminatedString);
@@ -169,8 +407,13 @@ struct SaxParser {
                                          (c >= 'A' && c <= 'F');
                         if (!hex) return Fail(Err::UnterminatedString);
                     }
+                    Advance();
+                } else if (e == '"' || e == '\\' || e == '/' || e == 'b' ||
+                           e == 'f' || e == 'n' || e == 'r' || e == 't') {
+                    Advance();
+                } else {
+                    return Fail(Err::UnexpectedChar);
                 }
-                Advance();
             } else {
                 if (s[i] == '\n') return Fail(Err::UnterminatedString);
                 Advance();
@@ -183,9 +426,14 @@ struct SaxParser {
     }
     bool ParseNumber() noexcept {
         SkipWs();
+        Mark();
         const std::size_t start = i;
         if (Peek() == '-') Advance();
         const std::size_t int_start = i;
+        // Strict JSON: no leading zeros ("01" is not a number).
+        if (i < s.size() && s[i] == '0' && i + 1 < s.size() &&
+            s[i + 1] >= '0' && s[i + 1] <= '9')
+            return Fail(Err::BadNumber);
         while (i < s.size() && s[i] >= '0' && s[i] <= '9') Advance();
         if (i == int_start) return Fail(Err::BadNumber);
         bool is_double = false;
@@ -238,14 +486,17 @@ struct SaxParser {
             return h->OnString(str);
         }
         if (c == 't') {
+            Mark();
             if (!MatchLit("true")) return false;
             return h->OnBool(true);
         }
         if (c == 'f') {
+            Mark();
             if (!MatchLit("false")) return false;
             return h->OnBool(false);
         }
         if (c == 'n') {
+            Mark();
             if (!MatchLit("null")) return false;
             return h->OnNull();
         }
@@ -254,11 +505,14 @@ struct SaxParser {
         return Fail(Err::UnexpectedChar);
     }
     bool ParseObject() noexcept {
+        SkipWs();
+        Mark();
         if (!Consume('{')) return false;
         if (!h->OnBeginObject()) return Fail(Err::Aborted);
         ++depth;
         SkipWs();
         if (Peek() == '}') {
+            Mark();
             Advance();
             --depth;
             return h->OnEndObject() ? true : Fail(Err::Aborted);
@@ -287,6 +541,7 @@ struct SaxParser {
                 continue;
             }
             if (Peek() == '}') {
+                Mark();
                 Advance();
                 --depth;
                 return h->OnEndObject() ? true : Fail(Err::Aborted);
@@ -296,11 +551,14 @@ struct SaxParser {
         }
     }
     bool ParseArray() noexcept {
+        SkipWs();
+        Mark();
         if (!Consume('[')) return false;
         if (!h->OnBeginArray()) return Fail(Err::Aborted);
         ++depth;
         SkipWs();
         if (Peek() == ']') {
+            Mark();
             Advance();
             --depth;
             return h->OnEndArray() ? true : Fail(Err::Aborted);
@@ -316,6 +574,7 @@ struct SaxParser {
                 continue;
             }
             if (Peek() == ']') {
+                Mark();
                 Advance();
                 --depth;
                 return h->OnEndArray() ? true : Fail(Err::Aborted);
@@ -327,10 +586,13 @@ struct SaxParser {
 };
 
 // Построитель DOM поверх SAX: узлы в InplaceVec вызывающего, связи
-// first_child/next_sibling, ключ висящего члена в pending_key.
-template <std::size_t Cap>
+// first_child/next_sibling, ключ висящего члена в pending_key. Строки и
+// ключи разворачиваются (escapes, \u) в символьную арену strs, поэтому
+// дерево хранит готовый текст и round-trip стабилен.
+template <std::size_t Cap, std::size_t StrCap>
 struct DomBuilder {
     ::fn::InplaceVec<Node, Cap> *nodes = nullptr;
+    ::fn::InplaceVec<char, StrCap> *strs = nullptr;
     uint32_t root = Node::kNone;
     uint32_t stack[kMaxDepth]{};
     int top = -1;
@@ -339,6 +601,14 @@ struct DomBuilder {
     uint32_t line = 1;
     uint32_t col = 1;
     Error err{};
+
+    // What: скопировать развёрнутую строку в арену (view внутрь неё).
+    // Low-level: InternStr в хвост арены, ни во что не lowers.
+    // Cost: O(n); переполнение арены — Overflow (fail-closed).
+    // Thread: owning thread.
+    bool Intern(std::string_view raw, std::string_view &out) noexcept {
+        return InternStr(strs, raw, out, err.code);
+    }
 
     uint32_t Push(Node n) noexcept {
         n.line = line;
@@ -395,11 +665,11 @@ struct DomBuilder {
     bool OnString(std::string_view v) noexcept {
         Node n;
         n.type = Type::String;
-        n.str = v;
+        if (!Intern(v, n.str)) return false;
         return Push(n) != Node::kNone;
     }
     bool OnKey(std::string_view k) noexcept {
-        pending_key = k;
+        if (!Intern(k, pending_key)) return false;
         has_key = true;
         return true;
     }
@@ -456,51 +726,27 @@ Error SaxParse(std::string_view text, Handler &h) noexcept {
     detail_json::SaxParser<Handler> p;
     p.s = text;
     p.h = &h;
-    if (!p.ParseValue()) return p.err.code == Err::None
-                                     ? Error{Err::UnexpectedChar, p.line, p.col}
-                                     : p.err;
+    if (!p.ParseValue()) {
+        // Ошибка строителя (арена узлов/строк, TooDeep) важнее позиции:
+        // без неё переполнение молча превращалось бы в UnexpectedChar.
+        if constexpr (requires { p.h->err; }) {
+            if (p.h->err.code != Err::None) return p.h->err;
+        }
+        return p.err.code == Err::None
+                   ? Error{Err::UnexpectedChar, p.line, p.col}
+                   : p.err;
+    }
     p.SkipWs();
     if (p.i != p.s.size())
         return Error{Err::UnexpectedChar, p.line, p.col};
     return Error{};
 }
 
-// What: развернуть escapes JSON-строки в буфер вызывающего.
-// Low-level: проход по срезу с записью, ни во что не lowers.
-// Cost: O(n); пишет не более out.size(), возвращает нужную длину.
-// Thread: any.
-inline uint32_t UnescapeTo(std::string_view raw,
-                           std::span<char> out) noexcept {
-    uint32_t need = 0;
-    std::size_t i = 0;
-    auto put = [&](char c) {
-        if (need < out.size()) out[need] = c;
-        ++need;
-    };
-    while (i < raw.size()) {
-        if (raw[i] == '\\' && i + 1 < raw.size()) {
-            const char e = raw[i + 1];
-            if (e == 'n') put('\n');
-            else if (e == 't') put('\t');
-            else if (e == 'r') put('\r');
-            else if (e == '"') put('"');
-            else if (e == '\\') put('\\');
-            else if (e == '/') put('/');
-            else if (e == 'b') put('\b');
-            else if (e == 'f') put('\f');
-            else put(e);
-            i += 2;
-        } else {
-            put(raw[i]);
-            ++i;
-        }
-    }
-    return need;
-}
 
-template <std::size_t Cap>
+template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 struct Doc {
     ::fn::InplaceVec<Node, Cap> nodes{};
+    ::fn::InplaceVec<char, StrCap> strs{};
     uint32_t root = Node::kNone;
 
     // What: разобрать JSON-текст в дерево (узлы — в арене вызывающего).
@@ -509,9 +755,11 @@ struct Doc {
     // Thread: owning thread.
     Error Parse(std::string_view text) noexcept {
         nodes.Clear();
+        strs.Clear();
         root = Node::kNone;
-        detail_json::DomBuilder<Cap> b;
+        detail_json::DomBuilder<Cap, StrCap> b;
         b.nodes = &nodes;
+        b.strs = &strs;
         Error e = SaxParse(text, b);
         if (e.code != Err::None) return e;
         if (b.err.code != Err::None) return b.err;
@@ -666,7 +914,7 @@ struct Doc {
         return fallback;
     }
 
-    // What: строковый срез узла (сырой, с escapes; fallback когда не строка).
+    // What: строковый срез узла (развёрнутый, UTF-8; fallback когда не строка).
     // Low-level: чтение поля, ни во что не lowers.
     // Cost: O(1).
     // Thread: any.
@@ -701,13 +949,13 @@ constexpr bool IsUnsignedIntV =
 template <typename T>
 constexpr bool IsFloatV = std::is_floating_point_v<std::remove_cvref_t<T>>;
 
-template <class T, std::size_t Cap>
+template <class T, std::size_t Cap, std::size_t StrCap>
 ::fn::Result<uint32_t, ::fn::json::Error> ParseInto(
-    const Doc<Cap> &doc, uint32_t node, T &out, uint32_t unknown);
+    const Doc<Cap, StrCap> &doc, uint32_t node, T &out, uint32_t unknown);
 
-template <class T, std::size_t Cap, std::size_t I>
+template <class T, std::size_t Cap, std::size_t StrCap, std::size_t I>
 ::fn::Result<uint32_t, ::fn::json::Error> ParseFields(
-    const Doc<Cap> &doc, uint32_t node, T &out, uint32_t unknown) {
+    const Doc<Cap, StrCap> &doc, uint32_t node, T &out, uint32_t unknown) {
     if constexpr (I >= ::fn::reflect::FieldCount<T>) {
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
     } else {
@@ -723,7 +971,7 @@ template <class T, std::size_t Cap, std::size_t I>
                 unknown = r.Value();
             }
         }
-        return ParseFields<T, Cap, I + 1>(doc, node, out, unknown);
+        return ParseFields<T, Cap, StrCap, I + 1>(doc, node, out, unknown);
     }
 }
 
@@ -741,9 +989,76 @@ bool IsKnownField(std::string_view key) {
     return known;
 }
 
-template <class T, std::size_t Cap>
+// What: влезает ли int64 в целочисленное поле (защита от тихого усечения).
+// Low-level: сравнение с пределами типа, ни во что не lowers.
+// Cost: O(1).
+// Thread: any.
+template <class Raw>
+constexpr bool FitsInt64(int64_t v) noexcept {
+    if constexpr (sizeof(Raw) >= 8) return true;
+    return v >= static_cast<int64_t>(std::numeric_limits<Raw>::min()) &&
+           v <= static_cast<int64_t>(std::numeric_limits<Raw>::max());
+}
+
+// What: влезает ли uint64 в беззнаковое поле.
+// Low-level: сравнение с максимумом, ни во что не lowers.
+// Cost: O(1).
+// Thread: any.
+template <class Raw>
+constexpr bool FitsUint64(uint64_t v) noexcept {
+    if constexpr (sizeof(Raw) >= 8) return true;
+    return v <= static_cast<uint64_t>(std::numeric_limits<Raw>::max());
+}
+
+// What: безопасен ли double→int каст (конечность + диапазон, NaN — нет).
+// Low-level: сравнение с точными границами степеней двойки, ни во что
+// не lowers.
+// Cost: O(1).
+// Thread: any.
+template <class Raw>
+constexpr bool DoubleFitsInt(double d) noexcept {
+    if constexpr (std::is_signed_v<Raw>) {
+        if constexpr (sizeof(Raw) >= 8) {
+            return d >= -9223372036854775808.0 &&
+                   d < 9223372036854775808.0;
+        } else {
+            return d >=
+                       static_cast<double>(
+                           std::numeric_limits<Raw>::min()) &&
+                   d <= static_cast<double>(
+                              std::numeric_limits<Raw>::max());
+        }
+    } else {
+        if constexpr (sizeof(Raw) >= 8) {
+            return d >= 0.0 && d < 18446744073709551616.0;
+        } else {
+            return d >= 0.0 &&
+                   d <= static_cast<double>(
+                              std::numeric_limits<Raw>::max());
+        }
+    }
+}
+
+// What: влезает ли int64 в базовый тип enum (защита от UB-каста).
+// Low-level: сравнение с пределами underlying type, ни во что не lowers.
+// Cost: O(1).
+// Thread: any.
+template <class E>
+constexpr bool FitsEnumInt(int64_t v) noexcept {
+    using U = std::underlying_type_t<E>;
+    if constexpr (std::is_signed_v<U>) {
+        return v >= static_cast<int64_t>(std::numeric_limits<U>::min()) &&
+               v <= static_cast<int64_t>(std::numeric_limits<U>::max());
+    } else {
+        return v >= 0 && static_cast<uint64_t>(v) <=
+                             static_cast<uint64_t>(
+                                 std::numeric_limits<U>::max());
+    }
+}
+
+template <class T, std::size_t Cap, std::size_t StrCap>
 ::fn::Result<uint32_t, ::fn::json::Error> ParseInto(
-    const Doc<Cap> &doc, uint32_t node, T &out, uint32_t unknown) {
+    const Doc<Cap, StrCap> &doc, uint32_t node, T &out, uint32_t unknown) {
     const Node *n = doc.At(node);
     if (n == nullptr)
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
@@ -756,7 +1071,12 @@ template <class T, std::size_t Cap>
     if constexpr (::fn::reflect::IsAnnotationV<Raw>) {
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
     } else if constexpr (::fn::reflect::IsSettingV<Raw>) {
-        return ParseInto(doc, node, out.value, unknown);
+        auto sr = ParseInto(doc, node, out.value, unknown);
+        if (sr.IsErr()) return sr;
+        // Аннотация-предикат проверяется на чтении недоверенного входа:
+        // вне Check — BadType, писатели доверенные (свой конфиг).
+        if (!::fn::reflect::SettingCheck(out)) return bad(n);
+        return sr;
     } else if constexpr (IsBoolV<Raw>) {
         if (n->type == Type::Bool) {
             out = n->boolean;
@@ -777,16 +1097,18 @@ template <class T, std::size_t Cap>
         return bad(n);
     } else if constexpr (IsSignedIntV<Raw>) {
         if (n->type == Type::Int) {
+            if (!FitsInt64<Raw>(n->integer)) return bad(n);
             out = static_cast<Raw>(n->integer);
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
         }
         if (n->type == Type::Double) {
+            if (!DoubleFitsInt<Raw>(n->number)) return bad(n);
             out = static_cast<Raw>(n->number);
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
         }
         if (n->type == Type::String) {
             auto r = ::fn::ParseInt64(n->str);
-            if (r.IsOk()) {
+            if (r.IsOk() && FitsInt64<Raw>(r.Value())) {
                 out = static_cast<Raw>(r.Value());
                 return ::fn::Result<uint32_t,
                                     ::fn::json::Error>::MakeOk(unknown);
@@ -794,17 +1116,35 @@ template <class T, std::size_t Cap>
         }
         return bad(n);
     } else if constexpr (IsUnsignedIntV<Raw>) {
-        if (n->type == Type::Int && n->integer >= 0) {
-            out = static_cast<Raw>(static_cast<uint64_t>(n->integer));
+        if (n->type == Type::Int) {
+            if (n->integer < 0) return bad(n);
+            const uint64_t m = static_cast<uint64_t>(n->integer);
+            if (!FitsUint64<Raw>(m)) return bad(n);
+            out = static_cast<Raw>(m);
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
         }
-        if (n->type == Type::Double && n->number >= 0.0) {
+        if (n->type == Type::Double) {
+            if (!DoubleFitsInt<Raw>(n->number)) return bad(n);
             out = static_cast<Raw>(n->number);
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::String) {
+            auto r = ::fn::ParseUInt64(n->str);
+            if (r.IsOk() && FitsUint64<Raw>(r.Value())) {
+                out = static_cast<Raw>(r.Value());
+                return ::fn::Result<uint32_t,
+                                    ::fn::json::Error>::MakeOk(unknown);
+            }
         }
         return bad(n);
     } else if constexpr (IsFloatV<Raw>) {
         if (n->type == Type::Double) {
+            if constexpr (sizeof(Raw) <= 4) {
+                // double→float вне диапазона — UB каста: только BadType.
+                constexpr double kMax =
+                    static_cast<double>(std::numeric_limits<float>::max());
+                if (n->number < -kMax || n->number > kMax) return bad(n);
+            }
             out = static_cast<Raw>(n->number);
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
         }
@@ -813,11 +1153,20 @@ template <class T, std::size_t Cap>
             return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
         }
         if (n->type == Type::String) {
-            auto r = ::fn::ParseFloat(n->str);
-            if (r.IsOk()) {
-                out = static_cast<Raw>(r.Value());
-                return ::fn::Result<uint32_t,
-                                    ::fn::json::Error>::MakeOk(unknown);
+            if constexpr (sizeof(Raw) <= 4) {
+                auto r = ::fn::ParseFloat(n->str);
+                if (r.IsOk()) {
+                    out = static_cast<Raw>(r.Value());
+                    return ::fn::Result<uint32_t,
+                                        ::fn::json::Error>::MakeOk(unknown);
+                }
+            } else {
+                auto r = ::fn::ParseDouble(n->str);
+                if (r.IsOk()) {
+                    out = r.Value();
+                    return ::fn::Result<uint32_t,
+                                        ::fn::json::Error>::MakeOk(unknown);
+                }
             }
         }
         return bad(n);
@@ -827,6 +1176,7 @@ template <class T, std::size_t Cap>
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
     } else if constexpr (std::is_enum_v<Raw>) {
         if (n->type == Type::Int) {
+            if (!FitsEnumInt<Raw>(n->integer)) return bad(n);
             out = static_cast<Raw>(n->integer);
             if (::fn::reflect::EnumNames<Raw>::kCount > 0 &&
                 !::fn::reflect::EnumIsValid(out))
@@ -887,7 +1237,7 @@ template <class T, std::size_t Cap>
         return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
     } else if constexpr (::fn::Reflectable<Raw>) {
         if (n->type != Type::Object) return bad(n);
-        auto r = ParseFields<Raw, Cap, 0>(doc, node, out, unknown);
+        auto r = ParseFields<Raw, Cap, StrCap, 0>(doc, node, out, unknown);
         if (r.IsErr()) return r;
         unknown = r.Value();
         const uint32_t count = doc.Children(node);
@@ -920,7 +1270,11 @@ void WriteInto(::fn::JsonWriter<Buf> &w, const T &v) {
     } else if constexpr (IsUnsignedIntV<Raw>) {
         w.value(static_cast<uint64_t>(v));
     } else if constexpr (IsFloatV<Raw>) {
-        w.value(static_cast<double>(v), 6);
+        // float — 9 значащих цифр, double — 17: parse(write(x)) == x.
+        if constexpr (sizeof(Raw) <= 4)
+            detail_json::WriteDoubleRaw(w, static_cast<double>(v), 9);
+        else
+            detail_json::WriteDoubleRaw(w, static_cast<double>(v), 17);
     } else if constexpr (IsStringViewV<Raw>) {
         w.value(v);
     } else if constexpr (std::is_enum_v<Raw>) {
@@ -963,8 +1317,8 @@ void WriteInto(::fn::JsonWriter<Buf> &w, const T &v) {
 // Low-level: ForEachField + Find по ключам, ни во что не lowers.
 // Cost: O(поля x дети); без аллокаций.
 // Thread: owning thread.
-template <typename T, std::size_t Cap>
-::fn::Result<uint32_t, Error> Parse(const Doc<Cap> &doc, T &out) noexcept {
+template <typename T, std::size_t Cap, std::size_t StrCap>
+::fn::Result<uint32_t, Error> Parse(const Doc<Cap, StrCap> &doc, T &out) noexcept {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,
                   "fn::json::Parse needs a reflectable aggregate");
     if (doc.root == Node::kNone)
@@ -988,8 +1342,8 @@ void Write(::fn::JsonWriter<Buf> &w, const T &v) {
 // Low-level: только Append-вызовы JsonWriter, ни во что не lowers.
 // Cost: O(узлы); без аллокаций.
 // Thread: owning thread.
-template <typename Buf, std::size_t Cap>
-void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap> &doc,
+template <typename Buf, std::size_t Cap, std::size_t StrCap>
+void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap, StrCap> &doc,
               uint32_t node) {
     const Node *n = doc.At(node);
     if (n == nullptr) {
@@ -1000,7 +1354,7 @@ void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap> &doc,
     case Type::Null: w.null(); break;
     case Type::Bool: w.value(n->boolean); break;
     case Type::Int: w.value(n->integer); break;
-    case Type::Double: w.value(n->number, 6); break;
+    case Type::Double: detail_json::WriteDoubleRaw(w, n->number, 17); break;
     case Type::String: w.value(n->str); break;
     case Type::Array:
         w.beginArray();

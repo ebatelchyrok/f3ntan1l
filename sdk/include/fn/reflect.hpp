@@ -700,6 +700,12 @@ enum class FieldKind : uint8_t {
     Annotation = 7
 };
 
+// Контракт специализации EnumNames<E>: плотное 0-based отображение —
+// kCount значений, kValues[i] — имя значения i. Разреженные и отрицательные
+// enum этим механизмом не покрываются: EnumParse принимает только имена из
+// таблицы (иначе пусто), EnumIsValid — только [0, kCount), а int-чтение
+// кодеков (json/ser) отвергает значения вне underlying type и вне таблицы
+// при kCount > 0.
 template <class E>
 struct EnumNames {
     static constexpr std::size_t kCount = 0;
@@ -914,6 +920,79 @@ constexpr bool IsAnnotationV =
     detail::IsAnnotationImpl<std::remove_cvref_t<T>>::value;
 template <class P>
 constexpr bool HasRangeV = detail::RangeBoundsImpl<P>::kHas;
+
+// What: проверить значение Setting предикатом Check (читающий путь).
+// Low-level: вызов Check над .value, ни во что не lowers.
+// Cost: предикат (обычно пара сравнений).
+// Thread: any.
+template <class T, class C>
+constexpr bool SettingCheck(const Setting<T, C> &s) noexcept {
+    return C{}(s.value);
+}
+
+// What: нижняя граница диапазона Setting (только при Range-предикате).
+// Low-level: константа предиката, ни во что не lowers.
+// Cost: compile time.
+// Thread: any.
+template <class T, class C>
+    requires HasRangeV<C>
+constexpr auto SettingLo() noexcept {
+    return detail::RangeBoundsImpl<C>::kLo;
+}
+
+// What: верхняя граница диапазона Setting (только при Range-предикате).
+// Low-level: константа предиката, ни во что не lowers.
+// Cost: compile time.
+// Thread: any.
+template <class T, class C>
+    requires HasRangeV<C>
+constexpr auto SettingHi() noexcept {
+    return detail::RangeBoundsImpl<C>::kHi;
+}
+
+// What: текстовая аннотация поля (Doc/Since/Group), пусто для остальных.
+// Low-level: чтение kText, ни во что не lowers.
+// Cost: compile time.
+// Thread: any.
+template <FixedString S>
+constexpr std::string_view AnnotationText(const Doc<S> &) noexcept {
+    return Doc<S>::kText;
+}
+
+// What: текстовая аннотация поля Since (см. AnnotationText для Doc).
+// Low-level: чтение kText, ни во что не lowers.
+// Cost: compile time.
+// Thread: any.
+template <FixedString S>
+constexpr std::string_view AnnotationText(const Since<S> &) noexcept {
+    return Since<S>::kText;
+}
+
+// What: текстовая аннотация поля Group (см. AnnotationText для Doc).
+// Low-level: чтение kText, ни во что не lowers.
+// Cost: compile time.
+// Thread: any.
+template <FixedString S>
+constexpr std::string_view AnnotationText(const Group<S> &) noexcept {
+    return Group<S>::kText;
+}
+
+// What: аннотация Hidden — текста нет (см. AnnotationText для Doc).
+// Low-level: пустой view, ни во что не lowers.
+// Cost: compile time.
+// Thread: any.
+constexpr std::string_view AnnotationText(const Hidden &) noexcept {
+    return {};
+}
+
+// What: поле без текстовой аннотации — пусто (см. AnnotationText для Doc).
+// Low-level: пустой view, ни во что не lowers.
+// Cost: compile time.
+// Thread: any.
+template <class A>
+constexpr std::string_view AnnotationText(const A &) noexcept {
+    return {};
+}
 
 // What: kind of a field type for format dispatch (json/kv/ser).
 // Low-level: compile-time trait fold, ни во что не lowers.

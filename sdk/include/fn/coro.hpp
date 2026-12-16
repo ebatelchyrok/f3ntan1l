@@ -239,11 +239,23 @@ public:
     h_.resume();
     return !h_.done() && h_.promise().has_;
   }
-  // What: текущее значение после удачного MoveNext().
-  // Low-level: чтение указателя кадра, ни во что не lowers.
+  // What: есть ли текущее значение (только после удачного MoveNext).
+  // Low-level: проверка handle/done/флага промисса, ни во что не lowers.
   // Cost: O(1).
   // Thread: consuming thread.
-  const T &Current() const noexcept { return *h_.promise().current_; }
+  bool HasValue() const noexcept {
+    return static_cast<bool>(h_) && !h_.done() && h_.promise().has_;
+  }
+  // What: текущее значение после удачного MoveNext (null когда его нет).
+  // Low-level: чтение указателя кадра, ни во что не lowers.
+  // Cost: O(1).
+  // Thread: consuming thread (valid only after MoveNext true; fail-closed
+  // null otherwise — never dereference without a check or begin()).
+  const T *Current() const noexcept {
+    if (!HasValue())
+      return nullptr;
+    return h_.promise().current_;
+  }
 
   struct End {};
   struct Iter {
@@ -251,8 +263,9 @@ public:
     // What: разыменовать текущее значение генератора.
     // Low-level: чтение кадра, ни во что не lowers.
     // Cost: O(1).
-    // Thread: consuming thread.
-    const T &operator*() const noexcept { return g_->Current(); }
+    // Thread: consuming thread (valid only between a true MoveNext and
+    // the next one; begin() guarantees it).
+    const T &operator*() const noexcept { return *g_->Current(); }
     // What: шаг итератора к следующему значению.
     // Low-level: MoveNext, ни во что не lowers.
     // Cost: тело до следующего yield.
@@ -301,31 +314,37 @@ private:
 // Однослотовый pull-поток для `while (auto e = co_await s.Next())`.
 // Производитель кладёт Push()/Close(), потребитель забирает Next() из
 // любой корутины (dota::Task, fn Result/Option-корутина): готовое значение
-// отдаётся сразу, иначе потребитель паркуется до Push/Close.
+// отдаётся сразу, иначе потребитель паркуется до Push/Close. Контракт:
+// один потребитель за раз (второй одновременный Next сразу пуст), Push в
+// полный слот возвращает false без потери значения, припаркованный Task
+// будит только Push/Close (не Step — Step по запаркованному потребителю
+// даст пустое пробуждение).
 template <typename T> class Stream {
 public:
   struct NextAwaiter {
     Stream *s_ = nullptr;
-    // What: готов ли слот (значение или Close) без подвеса.
-    // Low-level: чтение двух флагов, ни во что не lowers.
+    // What: готов ли слот без подвеса (значение, Close или занятость).
+    // Low-level: чтение трёх флагов, ни во что не lowers.
     // Cost: O(1).
-    // Thread: consuming coroutine.
+    // Thread: consuming coroutine (второй одновременный потребитель тоже
+    // готов сразу — см. await_resume: один потребитель за раз, fail-closed).
     bool await_ready() const noexcept {
-      return s_->has_ || s_->closed_;
+      return s_->has_ || s_->closed_ || s_->waiter_;
     }
     // What: припарковать потребителя до Push/Close.
     // Low-level: сохранить handle, ни во что не lowers.
     // Cost: O(1).
-    // Thread: consuming coroutine.
+    // Thread: consuming coroutine (сюда попадаем только когда слот пуст,
+    // поток открыт и никто не припаркован — см. await_ready).
     void await_suspend(std::coroutine_handle<> h) noexcept {
       s_->waiter_ = h;
     }
-    // What: забрать значение (пусто после Close без данных).
+    // What: забрать значение (пусто после Close или при занятом слоте).
     // Low-level: move из слота + сброс, ни во что не lowers.
     // Cost: один move T при наличии.
     // Thread: consuming coroutine.
     Option<T> await_resume() noexcept {
-      if (s_->has_) {
+      if (s_->has_ && !s_->waiter_) {
         Option<T> out{std::move(*s_->Slot())};
         s_->Slot()->~T();
         s_->has_ = false;
@@ -334,9 +353,22 @@ public:
       return {};
     }
   };
+  // What: закрыть поток и разбудить припаркованного потребителя.
+  // Low-level: флаг + resume waiter (он увидит closed и завершится),
+  // затем сброс значения, ни во что не lowers.
+  // Cost: O(1) + деструктор T при наличии.
+  // Thread: destroying thread (потребитель не должен висеть: resume идёт
+  // до разрушения членов; повторный Next после этого сразу пуст).
   ~Stream() noexcept {
     if (has_)
       Slot()->~T();
+    has_ = false;
+    closed_ = true;
+    if (waiter_) {
+      auto w = waiter_;
+      waiter_ = {};
+      w.resume();
+    }
   }
 
   Stream() noexcept = default;
@@ -346,10 +378,11 @@ public:
   // What: положить значение; будит припаркованного потребителя.
   // Low-level: move в слот + resume waiter, ни во что не lowers.
   // Cost: один move T; один resume при ожидании.
-  // Thread: producing thread (один производитель).
-  void Push(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
+  // Thread: producing thread (один производитель; полный слот — false
+  // без потери старого значения: сначала забери через Next).
+  bool Push(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (has_)
-      Slot()->~T();
+      return false;
     ::new (static_cast<void *>(buf_)) T(std::move(v));
     has_ = true;
     if (waiter_) {
@@ -357,6 +390,7 @@ public:
       waiter_ = {};
       w.resume();
     }
+    return true;
   }
   // What: закрыть поток (потребитель получит пусто).
   // Low-level: флаг + resume waiter, ни во что не lowers.
