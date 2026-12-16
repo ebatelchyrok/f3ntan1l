@@ -630,7 +630,7 @@ inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 // Cost: zero.
 // Thread: any.
 inline Result<void, Fault> Expect(bool cond, const char* why,
-    std::source_location loc) noexcept {
+    std::source_location loc = std::source_location::current()) noexcept {
     return cond ? Result<void, Fault>::MakeOk()
                 : Result<void, Fault>::MakeErr(Fault::Make(FaultCode::Assert, why, loc));
 }
