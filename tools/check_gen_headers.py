@@ -186,6 +186,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 770 core_entities.hpp CAbilityBase::Is/IsItem forwarders + doc gate;
 # 79 files: manifest.hpp and enum_info.hpp stay outside this closure);
 # re-pinned to fact.
+# SAM-184 (B3-19 Option/Result/Fault, pipelines, par CI fix 1):
+# 10615162 -> 10655262 (+40100 at 80 files): new fn/fault.hpp (Fault
+# carrier, in the closure via fn.hpp) + task growth in option_ops.hpp /
+# result_ops.hpp / result_core.hpp / option_core.hpp / crt.hpp. Verified
+# the only closure-member delta vs origin/dev (algo.hpp/par headers stay
+# outside the lion closure). Re-pinned to fact.
+# Merge SAM-177 + dev SAM-180 (this merge): union of both sides' deltas
 # Merge SAM-163 + dev (SAM-163 side of this merge): union of task
 # priority/EDF/inheritance headers + merged bridge/api_verbs/abi history
 # on top of the SAM-180/SAM-175/SAM-173 dev closure), re-measured via
@@ -197,6 +204,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 770 core_entities.hpp CAbilityBase::Is/IsItem forwarders + doc gate;
 # 79 files: manifest.hpp and enum_info.hpp stay outside this closure);
 # re-pinned to fact.
+# Merge SAM-184 + dev SAM-177/SAM-180 (this merge): union of both sides,
+# re-measured via this tool's output on the merged tree: 10659268 at 80
+# files (10655262 HEAD + 3202 entities.hpp canonical names + 770
+# core_entities.hpp Is/IsItem forwarders + 34 result_ops.hpp drift that the
+# HEAD pin predates; 80 files: fault.hpp in via fn.hpp, enum_info.hpp and
+# manifest.hpp stay outside this closure); re-pinned to fact.
 # Merge SAM-163 + dev (this merge, union): 10615162 + 7508 (SAM-163
 # TaskPriority/Lane::Inherit/LaneOf/WithPriority + Jobs verbs) + 3972
 # (SAM-177 entities.hpp canonical names + Is/IsItem forwarders + doc gate)
@@ -217,7 +230,27 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # __declspec breaks the Linux GCC/Clang CI gate, so the portable guard is
 # required for the SAM-186 coro Task/Option/Result interop. Re-pinned to
 # fact via this tool's output on this tree.
-CLOSURE_BYTES_PIN = 10627085
+# Merge SAM-184 + dev SAM-163 (this merge, union): 10659268 (HEAD pin) +
+# 7508 (dev SAM-163 TaskPriority/Lane::Inherit/WithPriority + Jobs verbs:
+# jobs.hpp +3455, jobs_abi.hpp +1921, bridge_def.hpp +1309,
+# abi_autogen.hpp +823) + 135 (result_ops.hpp 36306 -> 36441 measured fact
+# on the merged tree; both pins predated the drift) = 10666911 at 80 files,
+# re-measured via this tool's output on the merged tree (80 files: fault.hpp
+# in via fn.hpp, enum_info.hpp and manifest.hpp stay outside this closure);
+# re-pinned to fact.
+# SAM-184 CI fix 4: 10666911 -> 10668381 (+1470 at 80 files): review fix 1
+# deltas in closure members (+886 crt manual file:line fallback, +407 fault
+# Because msg adoption, +46 result_core, +131 result_ops; algo/par stay
+# outside the lion closure); re-pinned to fact.
+# Merge SAM-186 + dev SAM-184/SAM-163 (this merge, union): 10668381 (dev:
+# SAM-184 fault/option/result/parallel + SAM-163 priority donation, 80 files)
+# + 53 (SAM-186 `using value_type = T` in vec.hpp/inplace_vec.hpp, in the
+# lion closure via vec.hpp) + 390 (SAM-186 portable noinline guards:
+# option_core +69, option_ops +61, result_core +138, result_ops +122) =
+# 10668824 at 80 files, re-measured via this tool's output on the merged
+# tree (80 files: fault.hpp in via fn.hpp, enum_info.hpp and manifest.hpp
+# stay outside this closure); re-pinned to fact.
+CLOSURE_BYTES_PIN = 10668824
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

@@ -76,6 +76,17 @@ InplaceMerge(std::span<T> s, size_t lo, size_t mid, size_t hi,
   }
 }
 
+template <typename T, typename Proj>
+constexpr decltype(auto) ProjVal(const T &v, Proj &&p) noexcept(
+    std::is_member_object_pointer_v<std::remove_cvref_t<Proj>> ||
+    std::is_nothrow_invocable_v<Proj, const T &>) {
+  if constexpr (std::is_member_object_pointer_v<std::remove_cvref_t<Proj>>) {
+    return v.*p;
+  } else {
+    return std::forward<Proj>(p)(v);
+  }
+}
+
 template <typename T, typename Cmp>
 constexpr void MergeSortImpl(std::span<T> s, Cmp &&cmp) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
@@ -259,6 +270,52 @@ Accumulate(std::span<const T> s, U init,
   return init;
 }
 
+// What: fold left with op, same engine as Accumulate (F-08 name).
+// Low-level: none (plain loop).
+// Cost: one op call per element.
+// Thread: any.
+template <typename T, typename U, typename Op>
+constexpr U Fold(std::span<const T> s, U init,
+                 Op &&op) noexcept(std::is_nothrow_invocable_v<Op, U, const T &>) {
+  return Accumulate(s, std::move(init), std::forward<Op>(op));
+}
+
+// What: copy matching elements into out; safe in place (SAM-184).
+// Low-level: none (plain loop).
+// Cost: one predicate call per readable element.
+// Thread: any.
+template <typename T, typename Pred>
+constexpr size_t Filter(std::span<const T> in, std::span<T> out,
+                        Pred &&pred) noexcept(
+    std::is_nothrow_invocable_v<Pred, const T &> &&
+    std::is_nothrow_copy_assignable_v<T>) {
+  static_assert(std::is_invocable_r_v<bool, Pred, const T &>,
+      "[SAM184-E04] fn::Filter predicate must be callable as bool(const T&)");
+  size_t w = 0;
+  for (size_t i = 0; i < in.size() && w < out.size(); ++i) {
+    if (pred(in[i])) out[w++] = in[i]; // w <= i: safe in place
+  }
+  return w;
+}
+
+// What: first n elements as a span (eager O(1) slice, no allocation).
+// Low-level: none (pointer arithmetic).
+// Cost: zero.
+// Thread: any.
+template <typename T>
+constexpr std::span<T> Take(std::span<T> s, size_t n) noexcept {
+  return s.first(n < s.size() ? n : s.size());
+}
+
+// What: drop the first n elements, rest as a span (eager O(1) slice).
+// Low-level: none (pointer arithmetic).
+// Cost: zero.
+// Thread: any.
+template <typename T>
+constexpr std::span<T> Skip(std::span<T> s, size_t n) noexcept {
+  return n >= s.size() ? std::span<T>{} : s.subspan(n);
+}
+
 template <typename T, typename U, typename F>
 constexpr size_t
 Transform(std::span<const T> src, std::span<U> dst,
@@ -274,6 +331,16 @@ constexpr void Transform(std::span<T> s,
                          F &&f) noexcept(std::is_nothrow_invocable_v<F, T &>) {
   for (auto &e : s)
     e = f(e);
+}
+
+// What: eager transform into out (F-08 Map over spans, no lazy views).
+// Low-level: none (plain loop, same engine as Transform).
+// Cost: one fn call per written element.
+// Thread: any.
+template <typename T, typename U, typename F>
+constexpr size_t Map(std::span<const T> src, std::span<U> dst,
+                     F &&f) noexcept(std::is_nothrow_invocable_v<F, const T &>) {
+  return Transform(src, dst, std::forward<F>(f));
 }
 
 template <typename T, typename Pred>
@@ -388,6 +455,46 @@ constexpr size_t Lomuto(std::span<T> s, size_t lo, size_t hi,
 
 } // namespace detail_algo
 
+// What: rotate left by mid ([0,mid) moves to the end, in place).
+// Low-level: none (three Reverse passes).
+// Cost: one move per element.
+// Thread: any.
+template <typename T>
+constexpr void Rotate(std::span<T> s, size_t mid) noexcept(std::is_nothrow_move_assignable_v<T>) {
+  if (mid == 0 || mid >= s.size())
+    return;
+  Reverse(s.first(mid));
+  Reverse(s.subspan(mid));
+  Reverse(s);
+}
+
+// What: start offsets of consecutive-equal runs; returns the group count.
+// Low-level: none (plain loop).
+// Cost: one eq call per adjacent pair.
+// Thread: any.
+template <typename T, typename Eq>
+constexpr size_t GroupBy(std::span<const T> s, std::span<size_t> bounds, Eq &&eq) noexcept(
+    std::is_nothrow_invocable_v<Eq, const T &, const T &>) {
+  static_assert(std::is_invocable_r_v<bool, Eq, const T &, const T &>,
+      "[SAM184-E04] fn::GroupBy equality must be callable as bool(const T&, const T&)");
+  if (s.empty())
+    return 0;
+  size_t groups = 1;
+  size_t w = 0;
+  if (!bounds.empty())
+    bounds[w++] = 0;
+  for (size_t i = 1; i < s.size(); ++i) {
+    if (!eq(s[i], s[i - 1])) { // one eq call per adjacent pair
+      ++groups;
+      if (w < bounds.size())
+        bounds[w++] = i;
+    }
+  }
+  if (!bounds.empty() && w == groups && w < bounds.size())
+    bounds[w++] = s.size(); // trailing sentinel: group k is [bounds[k], bounds[k+1])
+  return groups;
+}
+
 template <typename T, typename Cmp = Less>
 constexpr void NthElement(std::span<T> s, size_t n, Cmp cmp = Cmp{}) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
@@ -406,6 +513,25 @@ constexpr void NthElement(std::span<T> s, size_t n, Cmp cmp = Cmp{}) noexcept(
     else
       lo = p + 1;
   }
+}
+
+// What: smallest mid elements sorted in [0,mid); rest partitioned after.
+// Low-level: NthElement pivot pass plus Sort of the prefix.
+// Cost: linear partition plus mid log mid sort.
+// Thread: any.
+template <typename T, typename Cmp = Less>
+constexpr void PartialSort(std::span<T> s, size_t mid, Cmp cmp = Cmp{}) noexcept(
+    std::is_nothrow_invocable_v<Cmp, const T &, const T &> &&
+    std::is_nothrow_move_constructible_v<T> &&
+    std::is_nothrow_move_assignable_v<T>) {
+  if (s.size() < 2 || mid == 0)
+    return;
+  if (mid >= s.size()) {
+    Sort(s, cmp);
+    return;
+  }
+  NthElement(s, mid, cmp);
+  Sort(s.first(mid), cmp);
 }
 
 template <typename T, typename Eq>
@@ -532,6 +658,77 @@ constexpr const T *MinOf(std::span<const T> s, ScoreFn &&score) noexcept(
     }
   }
   return best;
+}
+
+// What: element with the smallest projection (member pointer or scorer).
+// Low-level: none (plain loop; NaN scores never win, like MinOf).
+// Cost: one projection call per element.
+// Thread: any.
+template <typename T, typename Proj>
+constexpr const T *MinBy(std::span<const T> s, Proj &&proj) noexcept(
+    std::is_nothrow_invocable_v<Proj, const T &>) {
+  static_assert(std::is_invocable_v<Proj, const T &> ||
+                    std::is_member_object_pointer_v<std::remove_cvref_t<Proj>>,
+      "[SAM184-E03] fn::MinBy projection must be a member object pointer or a scorer callable as f(const T&)");
+  using S = std::remove_cvref_t<decltype(detail_algo::ProjVal(s[0], proj))>;
+  S best_s{};
+  const T *best = nullptr;
+  for (const T &e : s) {
+    S v = detail_algo::ProjVal(e, proj);
+    if constexpr (std::is_floating_point_v<S>) {
+      if (!(v == v))
+        continue;
+    }
+    if (best == nullptr || v < best_s) {
+      best = &e;
+      best_s = v;
+    }
+  }
+  return best;
+}
+
+// What: element with the largest projection (member pointer or scorer).
+// Low-level: none (plain loop; NaN scores never win, like MaxOf).
+// Cost: one projection call per element.
+// Thread: any.
+template <typename T, typename Proj>
+constexpr const T *MaxBy(std::span<const T> s, Proj &&proj) noexcept(
+    std::is_nothrow_invocable_v<Proj, const T &>) {
+  static_assert(std::is_invocable_v<Proj, const T &> ||
+                    std::is_member_object_pointer_v<std::remove_cvref_t<Proj>>,
+      "[SAM184-E03] fn::MaxBy projection must be a member object pointer or a scorer callable as f(const T&)");
+  using S = std::remove_cvref_t<decltype(detail_algo::ProjVal(s[0], proj))>;
+  S best_s{};
+  const T *best = nullptr;
+  for (const T &e : s) {
+    S v = detail_algo::ProjVal(e, proj);
+    if constexpr (std::is_floating_point_v<S>) {
+      if (!(v == v))
+        continue;
+    }
+    if (best == nullptr || best_s < v) {
+      best = &e;
+      best_s = v;
+    }
+  }
+  return best;
+}
+
+// What: sum of projections (member pointer or scorer); S{} when empty.
+// Low-level: none (plain loop).
+// Cost: one projection call per element.
+// Thread: any.
+template <typename T, typename Proj>
+constexpr auto SumBy(std::span<const T> s, Proj &&proj) noexcept(
+    std::is_nothrow_invocable_v<Proj, const T &>) {
+  static_assert(std::is_invocable_v<Proj, const T &> ||
+                    std::is_member_object_pointer_v<std::remove_cvref_t<Proj>>,
+      "[SAM184-E03] fn::SumBy projection must be a member object pointer or a scorer callable as f(const T&)");
+  using S = std::remove_cvref_t<decltype(detail_algo::ProjVal(s[0], proj))>;
+  S acc{};
+  for (const T &e : s)
+    acc = acc + detail_algo::ProjVal(e, proj);
+  return acc;
 }
 
 
@@ -728,3 +925,97 @@ static_assert(::fn::detail_smoke::AlgoSortNthSmoke(), "fn sort/nth smoke");
 static_assert(::fn::detail_smoke::AlgoSearchSmoke(), "fn search smoke");
 static_assert(::fn::detail_smoke::AlgoPartitionHeapSmoke(),
               "fn partition/heap smoke");
+
+namespace fn::detail_smoke {
+
+struct Algo184Item {
+  int hp;
+  int id;
+  constexpr bool operator==(const Algo184Item &o) const = default;
+};
+
+// Property: PartialSort prefix equals the full-sort prefix, suffix partitioned.
+constexpr bool AlgoPartialSortProp() {
+  int a[8] = {7, 2, 5, 1, 8, 3, 6, 4};
+  int ref[8] = {7, 2, 5, 1, 8, 3, 6, 4};
+  ::fn::PartialSort(std::span<int>(a), 3);
+  ::fn::Sort(std::span<int>(ref));
+  for (int i = 0; i < 3; ++i) {
+    if (a[i] != ref[i])
+      return false;
+  }
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 3; j < 8; ++j) {
+      if (a[j] < a[i])
+        return false;
+    }
+  }
+  int b[4] = {4, 3, 2, 1};
+  ::fn::PartialSort(std::span<int>(b), 9); // mid >= size: full sort
+  for (int i = 1; i < 4; ++i) {
+    if (b[i - 1] > b[i])
+      return false;
+  }
+  return b[0] == 1 && b[3] == 4;
+}
+
+// Property: Rotate(left by mid) plus Filter/Map against reference loops.
+constexpr bool AlgoRotateFilterMapProp() {
+  int a[5] = {1, 2, 3, 4, 5};
+  ::fn::Rotate(std::span<int>(a), 2);
+  if (!(a[0] == 3 && a[1] == 4 && a[2] == 5 && a[3] == 1 && a[4] == 2))
+    return false;
+  int id[4] = {9, 7, 5, 3};
+  ::fn::Rotate(std::span<int>(id), 0); // no-op edges
+  ::fn::Rotate(std::span<int>(id), 4);
+  if (!(id[0] == 9 && id[3] == 3))
+    return false;
+  int in[6] = {1, 2, 3, 4, 5, 6};
+  int out[6] = {};
+  const size_t n =
+      ::fn::Filter(std::span<const int>(in), std::span<int>(out),
+                   [](const int &v) { return v % 2 == 0; });
+  if (n != 3 || out[0] != 2 || out[1] != 4 || out[2] != 6)
+    return false;
+  int dbl[6] = {};
+  const size_t m = ::fn::Map(std::span<const int>(in), std::span<int>(dbl),
+                             [](const int &v) { return v * 2; });
+  if (m != 6 || dbl[0] != 2 || dbl[5] != 12)
+    return false;
+  int folded = ::fn::Fold(std::span<const int>(in), 0,
+                           [](int acc, const int &v) { return acc + v; });
+  return folded == 21;
+}
+
+// Property: MinBy/MaxBy/SumBy with member pointers match scorer lambdas;
+// Take/Skip are exact slices; GroupBy finds runs with a trailing sentinel.
+constexpr bool AlgoByGroupTakeSkipProp() {
+  Algo184Item items[4] = {{30, 0}, {10, 1}, {20, 2}, {10, 3}};
+  const std::span<const Algo184Item> s(items);
+  const Algo184Item *mn = ::fn::MinBy(s, &Algo184Item::hp);
+  const Algo184Item *mx = ::fn::MaxBy(s, &Algo184Item::hp);
+  if (mn == nullptr || mx == nullptr || mn->hp != 10 || mx->hp != 30)
+    return false;
+  const Algo184Item *mn2 =
+      ::fn::MinBy(s, [](const Algo184Item &it) { return it.hp; });
+  if (mn2 == nullptr || mn2->id != mn->id)
+    return false; // member pointer and scorer agree
+  if (::fn::SumBy(s, &Algo184Item::hp) != 70)
+    return false;
+  auto t = ::fn::Take(std::span<Algo184Item>(items), 2);
+  auto k = ::fn::Skip(std::span<Algo184Item>(items), 2);
+  if (t.size() != 2 || k.size() != 2 || t[0].hp != 30 || k[0].hp != 20)
+    return false;
+  int runs[5] = {1, 1, 2, 2, 2};
+  size_t bounds[6] = {};
+  const size_t g = ::fn::GroupBy(std::span<const int>(runs),
+                                 std::span<size_t>(bounds),
+                                 [](const int &a, const int &b) { return a == b; });
+  return g == 2 && bounds[0] == 0 && bounds[1] == 2 && bounds[2] == 5;
+}
+
+} // namespace fn::detail_smoke
+
+static_assert(::fn::detail_smoke::AlgoPartialSortProp(), "fn partial-sort property");
+static_assert(::fn::detail_smoke::AlgoRotateFilterMapProp(), "fn rotate/filter/map property");
+static_assert(::fn::detail_smoke::AlgoByGroupTakeSkipProp(), "fn minmax-by/group/take/skip property");

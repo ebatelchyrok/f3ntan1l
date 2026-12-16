@@ -306,6 +306,89 @@ public:
     const Result& TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>);
     template <typename FnT>
     Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>);
+
+    // What: observe the value without changing it (Tap alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
+        return Tap(std::forward<FnT>(fn));
+    }
+    // What: observe the value without changing it (Tap alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
+        return std::move(*this).Tap(std::forward<FnT>(fn));
+    }
+    // What: observe the error without changing it (TapErr alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
+        return TapErr(std::forward<FnT>(fn));
+    }
+    // What: observe the error without changing it (TapErr alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
+        return std::move(*this).TapErr(std::forward<FnT>(fn));
+    }
+
+    // What: value as Option (Some on Ok, empty on Err).
+    // Low-level: none (small copy/move).
+    // Cost: one move/copy of T.
+    // Thread: any.
+    Option<T> Ok() const& { return OkOption(); }
+    // What: value as Option (Some on Ok, empty on Err).
+    // Low-level: none (small copy/move).
+    // Cost: one move/copy of T.
+    // Thread: any.
+    Option<T> Ok() && { return std::move(*this).OkOption(); }
+    // What: error as Option (Some on Err, empty on Ok).
+    // Low-level: none (small copy/move).
+    // Cost: one move/copy of E.
+    // Thread: any.
+    Option<E> Err() const& { return ErrOption(); }
+    // What: error as Option (Some on Err, empty on Ok).
+    // Low-level: none (small copy/move).
+    // Cost: one move/copy of E.
+    // Thread: any.
+    Option<E> Err() && { return std::move(*this).ErrOption(); }
+
+    // What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
+    // Low-level: none (direct call).
+    // Cost: one predicate + one error build on rejection.
+    // Thread: any.
+    template <typename PredT, typename MakeErrT>
+    Result Filter(PredT&& pred, MakeErrT&& make_err) const&;
+    // What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+    // Low-level: none (direct call). The predicate observes (const T&).
+    // Cost: one predicate + one error build on rejection.
+    // Thread: any.
+    template <typename PredT, typename MakeErrT>
+    Result Filter(PredT&& pred, MakeErrT&& make_err) &&;
+
+    // What: named early-exit point; co_await it to return the error (SAM-184).
+    // Low-level: promise await_transform; appends loc to a Fault trace.
+    // Cost: zero (one pointer + source_location).
+    // Thread: any.
+    detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::current()) const& noexcept;
+    // What: named early-exit point; co_await it to return the error (SAM-184).
+    // Low-level: promise await_transform; appends loc to a Fault trace.
+    // Cost: zero (one pointer + source_location).
+    // Thread: any.
+    detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::current()) & noexcept;
+    // What: named early-exit point; co_await it to return the error (SAM-184).
+    // Low-level: promise await_transform; appends loc to a Fault trace.
+    // Cost: zero (one pointer + source_location).
+    // Thread: any.
+    detail::ResTryMove<T, E> Try(std::source_location loc = std::source_location::current()) && noexcept;
 };
 
 template <typename E>
@@ -509,6 +592,71 @@ public:
     const Result& TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>);
     template <typename FnT>
     Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>);
+
+    // What: observe success without changing it (Tap alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
+        return Tap(std::forward<FnT>(fn));
+    }
+    // What: observe success without changing it (Tap alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
+        return std::move(*this).Tap(std::forward<FnT>(fn));
+    }
+    // What: observe the error without changing it (TapErr alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
+        return TapErr(std::forward<FnT>(fn));
+    }
+    // What: observe the error without changing it (TapErr alias, SAM-184).
+    // Low-level: none (direct call).
+    // Cost: zero.
+    // Thread: any.
+    template <typename FnT>
+    Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
+        return std::move(*this).TapErr(std::forward<FnT>(fn));
+    }
+
+    // What: named early-exit point; co_await it to return the error (SAM-184).
+    // Low-level: promise await_transform; appends loc to a Fault trace.
+    // Cost: zero (one pointer + source_location).
+    // Thread: any.
+    detail::ResVoidTryConst<E> Try(std::source_location loc = std::source_location::current()) const noexcept;
 };
+
+namespace detail {
+// Named early-exit adapters (SAM-184): `co_await res.Try()` in a matching
+// Result coroutine stores the error into the promise and suspends out;
+// `loc` is appended to a Fault trace (no-op for other E).
+template <typename T, typename E>
+struct ResTryConst {
+    const Result<T, E>* r{};
+    std::source_location loc{};
+};
+template <typename T, typename E>
+struct ResTryMut {
+    Result<T, E>* r{};
+    std::source_location loc{};
+};
+template <typename T, typename E>
+struct ResTryMove {
+    Result<T, E>* r{};
+    std::source_location loc{};
+};
+template <typename E>
+struct ResVoidTryConst {
+    const Result<void, E>* r{};
+    std::source_location loc{};
+};
+} // namespace detail
 
 } // namespace fn
