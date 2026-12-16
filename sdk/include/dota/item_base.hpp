@@ -58,6 +58,21 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Cost: no allocation; one schema read.
     // Thread: game thread, tick phase that may read entities.
     bool InActiveSlot() const noexcept { return CItem(this->h_).InActiveSlot(); }
+    // What: True when the item sits in one of the three backpack slots.
+    // Low-level: CItem::InBackpack (slot index check).
+    // Cost: no allocation; one schema read.
+    // Thread: game thread, tick phase that may read entities.
+    bool InBackpack() const noexcept { return CItem(this->h_).InBackpack(); }
+    // What: True when the item sits in one of the six stash slots.
+    // Low-level: CItem::InStash (slot index check).
+    // Cost: no allocation; one schema read.
+    // Thread: game thread, tick phase that may read entities.
+    bool InStash() const noexcept { return CItem(this->h_).InStash(); }
+    // What: Typed readiness (cooldown elapsed, no post-damage block).
+    // Low-level: CItem::IsReady.
+    // Cost: no allocation; one verb read.
+    // Thread: game thread, tick phase that may read entities.
+    bool Ready() const noexcept { return CItem(this->h_).IsReady(); }
     // What: Returns the gold cost of this item.
     // Low-level: CItem::GetCost schema/table read.
     // Cost: no allocation; one read.
