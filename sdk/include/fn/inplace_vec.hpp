@@ -87,6 +87,8 @@ class InplaceVec {
     }
 
 public:
+    using value_type = T;
+
     // What: empty vector, no elements constructed.
     // Low-level: zero-fill of the inline header only, no host verbs.
     // Cost: no allocations, no locks.

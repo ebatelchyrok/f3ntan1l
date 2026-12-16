@@ -1,0 +1,1030 @@
+#pragma once
+
+// fn::json — потоковый разбор (SAX) без аллокаций, лёгкое дерево в арене
+// вызывающего и связка с рефлексией (план v3 F-18).
+//
+// Ошибки несут строку/столбец; неизвестные поля при Parse — предупреждение
+// (счётчик), а не ошибка, чтобы старые конфиги не ломались. Строки хранятся
+// сырым срезом (с escape-текстом); shortcut: развёртка escapes — только через
+// UnescapeTo в буфер вызывающего, полную развёртку при Parse добавить, когда
+// появится сценарий с escapes в конфигах.
+
+#include "fn/inplace_vec.hpp"
+#include "fn/option.hpp"
+#include "fn/reflect.hpp"
+#include "fn/result.hpp"
+#include "fn/str.hpp"
+#include "fn/strbuf.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+namespace fn {
+namespace json {
+
+enum class Err : uint8_t {
+    None = 0,
+    UnexpectedChar = 1,
+    UnterminatedString = 2,
+    BadNumber = 3,
+    TooDeep = 4,
+    Overflow = 5,
+    Truncated = 6,
+    BadType = 7,
+    Aborted = 8
+};
+
+// What: текст ошибки парсера (статическая строка, never null).
+// Low-level: чистый switch, ни во что не lowers.
+// Cost: без аллокаций, constexpr.
+// Thread: any.
+constexpr const char *Describe(Err e) noexcept {
+    switch (e) {
+    case Err::None: return "ok";
+    case Err::UnexpectedChar: return "unexpected character";
+    case Err::UnterminatedString: return "unterminated string";
+    case Err::BadNumber: return "bad number";
+    case Err::TooDeep: return "nesting too deep";
+    case Err::Overflow: return "arena exhausted";
+    case Err::Truncated: return "truncated input";
+    case Err::BadType: return "type mismatch";
+    case Err::Aborted: return "aborted by handler";
+    }
+    return "unknown json error";
+}
+
+struct Error {
+    Err code = Err::None;
+    uint32_t line = 1;
+    uint32_t col = 1;
+};
+
+enum class Type : uint8_t {
+    Null = 0,
+    Bool = 1,
+    Int = 2,
+    Double = 3,
+    String = 4,
+    Array = 5,
+    Object = 6
+};
+
+struct Node {
+    static constexpr uint32_t kNone = 0xFFFFFFFFu;
+    Type type = Type::Null;
+    std::string_view key{};
+    std::string_view str{};
+    int64_t integer = 0;
+    double number = 0.0;
+    bool boolean = false;
+    uint32_t first_child = kNone;
+    uint32_t next_sibling = kNone;
+    uint32_t line = 1;
+    uint32_t col = 1;
+};
+
+namespace detail_json {
+
+constexpr int kMaxDepth = 32;
+
+// SAX-сканер: вся разметка из входного среза, аллокаций нет, позиции line/col
+// для Error. Обработчик H: OnNull/OnBool/OnInt/OnDouble/OnString/OnKey/
+// OnBeginObject/OnEndObject/OnBeginArray/OnEndArray (false = остановить).
+template <typename H>
+struct SaxParser {
+    std::string_view s{};
+    std::size_t i = 0;
+    uint32_t line = 1;
+    uint32_t col = 1;
+    H *h = nullptr;
+    Error err{};
+    int depth = 0;
+
+    char Peek() const noexcept {
+        return i < s.size() ? s[i] : '\0';
+    }
+    void Advance() noexcept {
+        if (i >= s.size()) return;
+        if (s[i] == '\n') {
+            ++line;
+            col = 1;
+        } else {
+            ++col;
+        }
+        ++i;
+    }
+    void SkipWs() noexcept {
+        while (i < s.size() &&
+               (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' ||
+                s[i] == '\n'))
+            Advance();
+    }
+    bool Fail(Err c) noexcept {
+        if (err.code == Err::None) {
+            err.code = c;
+            err.line = line;
+            err.col = col;
+        }
+        return false;
+    }
+    bool Consume(char c) noexcept {
+        SkipWs();
+        if (Peek() != c) return Fail(Err::UnexpectedChar);
+        Advance();
+        return true;
+    }
+    bool MatchLit(std::string_view lit) noexcept {
+        if (s.size() - i < lit.size() ||
+            s.substr(i, lit.size()) != lit)
+            return Fail(Err::UnexpectedChar);
+        const std::size_t after = i + lit.size();
+        if (after < s.size() && (s[after] == '_' ||
+                                 (s[after] >= 'a' && s[after] <= 'z') ||
+                                 (s[after] >= 'A' && s[after] <= 'Z') ||
+                                 (s[after] >= '0' && s[after] <= '9')))
+            return Fail(Err::UnexpectedChar);
+        for (std::size_t k = 0; k < lit.size(); ++k) Advance();
+        return true;
+    }
+    bool ParseString(std::string_view &out) noexcept {
+        SkipWs();
+        if (Peek() != '"') return Fail(Err::UnexpectedChar);
+        Advance();
+        const std::size_t start = i;
+        while (i < s.size() && s[i] != '"') {
+            if (s[i] == '\\') {
+                Advance();
+                if (i >= s.size()) return Fail(Err::UnterminatedString);
+                if (s[i] == 'u') {
+                    for (int k = 0; k < 4; ++k) {
+                        Advance();
+                        if (i >= s.size()) return Fail(Err::UnterminatedString);
+                        const char c = s[i];
+                        const bool hex = (c >= '0' && c <= '9') ||
+                                         (c >= 'a' && c <= 'f') ||
+                                         (c >= 'A' && c <= 'F');
+                        if (!hex) return Fail(Err::UnterminatedString);
+                    }
+                }
+                Advance();
+            } else {
+                if (s[i] == '\n') return Fail(Err::UnterminatedString);
+                Advance();
+            }
+        }
+        if (i >= s.size()) return Fail(Err::UnterminatedString);
+        out = s.substr(start, i - start);
+        Advance();
+        return true;
+    }
+    bool ParseNumber() noexcept {
+        SkipWs();
+        const std::size_t start = i;
+        if (Peek() == '-') Advance();
+        const std::size_t int_start = i;
+        while (i < s.size() && s[i] >= '0' && s[i] <= '9') Advance();
+        if (i == int_start) return Fail(Err::BadNumber);
+        bool is_double = false;
+        if (i < s.size() && s[i] == '.') {
+            is_double = true;
+            Advance();
+            const std::size_t frac = i;
+            while (i < s.size() && s[i] >= '0' && s[i] <= '9') Advance();
+            if (i == frac) return Fail(Err::BadNumber);
+        }
+        if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
+            is_double = true;
+            Advance();
+            if (i < s.size() && (s[i] == '+' || s[i] == '-')) Advance();
+            const std::size_t exp = i;
+            while (i < s.size() && s[i] >= '0' && s[i] <= '9') Advance();
+            if (i == exp) return Fail(Err::BadNumber);
+        }
+        const std::string_view num = s.substr(start, i - start);
+        if (is_double) {
+            const auto r = ::fn::detail_str::ScanFloat(num);
+            if (!r.ok) return Fail(Err::BadNumber);
+            return h->OnDouble(r.value);
+        }
+        const auto r = ::fn::detail_str::ScanMagnitude(num);
+        if (!r.ok) return Fail(Err::BadNumber);
+        int64_t v = 0;
+        if (r.neg) {
+            if (r.mag > static_cast<uint64_t>(0x8000000000000000ULL))
+                return Fail(Err::BadNumber);
+            v = (r.mag == 0x8000000000000000ULL)
+                    ? static_cast<int64_t>(0x8000000000000000ULL)
+                    : -static_cast<int64_t>(r.mag);
+        } else {
+            if (r.mag > static_cast<uint64_t>(0x7FFFFFFFFFFFFFFFULL))
+                return Fail(Err::BadNumber);
+            v = static_cast<int64_t>(r.mag);
+        }
+        return h->OnInt(v);
+    }
+    bool ParseValue() noexcept {
+        SkipWs();
+        if (depth > kMaxDepth) return Fail(Err::TooDeep);
+        const char c = Peek();
+        if (c == '{') return ParseObject();
+        if (c == '[') return ParseArray();
+        if (c == '"') {
+            std::string_view str;
+            if (!ParseString(str)) return false;
+            return h->OnString(str);
+        }
+        if (c == 't') {
+            if (!MatchLit("true")) return false;
+            return h->OnBool(true);
+        }
+        if (c == 'f') {
+            if (!MatchLit("false")) return false;
+            return h->OnBool(false);
+        }
+        if (c == 'n') {
+            if (!MatchLit("null")) return false;
+            return h->OnNull();
+        }
+        if (c == '-' || (c >= '0' && c <= '9')) return ParseNumber();
+        if (c == '\0') return Fail(Err::Truncated);
+        return Fail(Err::UnexpectedChar);
+    }
+    bool ParseObject() noexcept {
+        if (!Consume('{')) return false;
+        if (!h->OnBeginObject()) return Fail(Err::Aborted);
+        ++depth;
+        SkipWs();
+        if (Peek() == '}') {
+            Advance();
+            --depth;
+            return h->OnEndObject() ? true : Fail(Err::Aborted);
+        }
+        while (true) {
+            std::string_view key;
+            if (!ParseString(key)) {
+                --depth;
+                return false;
+            }
+            if (!h->OnKey(key)) {
+                --depth;
+                return Fail(Err::Aborted);
+            }
+            if (!Consume(':')) {
+                --depth;
+                return false;
+            }
+            if (!ParseValue()) {
+                --depth;
+                return false;
+            }
+            SkipWs();
+            if (Peek() == ',') {
+                Advance();
+                continue;
+            }
+            if (Peek() == '}') {
+                Advance();
+                --depth;
+                return h->OnEndObject() ? true : Fail(Err::Aborted);
+            }
+            --depth;
+            return Fail(Err::UnexpectedChar);
+        }
+    }
+    bool ParseArray() noexcept {
+        if (!Consume('[')) return false;
+        if (!h->OnBeginArray()) return Fail(Err::Aborted);
+        ++depth;
+        SkipWs();
+        if (Peek() == ']') {
+            Advance();
+            --depth;
+            return h->OnEndArray() ? true : Fail(Err::Aborted);
+        }
+        while (true) {
+            if (!ParseValue()) {
+                --depth;
+                return false;
+            }
+            SkipWs();
+            if (Peek() == ',') {
+                Advance();
+                continue;
+            }
+            if (Peek() == ']') {
+                Advance();
+                --depth;
+                return h->OnEndArray() ? true : Fail(Err::Aborted);
+            }
+            --depth;
+            return Fail(Err::UnexpectedChar);
+        }
+    }
+};
+
+// Построитель DOM поверх SAX: узлы в InplaceVec вызывающего, связи
+// first_child/next_sibling, ключ висящего члена в pending_key.
+template <std::size_t Cap>
+struct DomBuilder {
+    ::fn::InplaceVec<Node, Cap> *nodes = nullptr;
+    uint32_t root = Node::kNone;
+    uint32_t stack[kMaxDepth]{};
+    int top = -1;
+    std::string_view pending_key{};
+    bool has_key = false;
+    uint32_t line = 1;
+    uint32_t col = 1;
+    Error err{};
+
+    uint32_t Push(Node n) noexcept {
+        n.line = line;
+        n.col = col;
+        auto r = nodes->Push(n);
+        if (r.IsErr()) {
+            err.code = Err::Overflow;
+            return Node::kNone;
+        }
+        const uint32_t idx = nodes->Size() - 1;
+        if (top < 0) {
+            root = idx;
+        } else {
+            Node &parent = (*nodes)[static_cast<std::size_t>(stack[top])];
+            if (has_key) {
+                (*nodes)[idx].key = pending_key;
+                pending_key = {};
+                has_key = false;
+            }
+            if (parent.first_child == Node::kNone) {
+                parent.first_child = idx;
+            } else {
+                uint32_t sib = parent.first_child;
+                while ((*nodes)[sib].next_sibling != Node::kNone)
+                    sib = (*nodes)[sib].next_sibling;
+                (*nodes)[sib].next_sibling = idx;
+            }
+        }
+        return idx;
+    }
+    bool OnNull() noexcept {
+        Node n;
+        n.type = Type::Null;
+        return Push(n) != Node::kNone;
+    }
+    bool OnBool(bool v) noexcept {
+        Node n;
+        n.type = Type::Bool;
+        n.boolean = v;
+        return Push(n) != Node::kNone;
+    }
+    bool OnInt(int64_t v) noexcept {
+        Node n;
+        n.type = Type::Int;
+        n.integer = v;
+        return Push(n) != Node::kNone;
+    }
+    bool OnDouble(double v) noexcept {
+        Node n;
+        n.type = Type::Double;
+        n.number = v;
+        return Push(n) != Node::kNone;
+    }
+    bool OnString(std::string_view v) noexcept {
+        Node n;
+        n.type = Type::String;
+        n.str = v;
+        return Push(n) != Node::kNone;
+    }
+    bool OnKey(std::string_view k) noexcept {
+        pending_key = k;
+        has_key = true;
+        return true;
+    }
+    bool OnBeginObject() noexcept {
+        Node n;
+        n.type = Type::Object;
+        const uint32_t idx = Push(n);
+        if (idx == Node::kNone) return false;
+        if (top + 1 >= kMaxDepth) {
+            err.code = Err::TooDeep;
+            return false;
+        }
+        stack[++top] = idx;
+        return true;
+    }
+    bool OnEndObject() noexcept {
+        if (top < 0) {
+            err.code = Err::UnexpectedChar;
+            return false;
+        }
+        --top;
+        return true;
+    }
+    bool OnBeginArray() noexcept {
+        Node n;
+        n.type = Type::Array;
+        const uint32_t idx = Push(n);
+        if (idx == Node::kNone) return false;
+        if (top + 1 >= kMaxDepth) {
+            err.code = Err::TooDeep;
+            return false;
+        }
+        stack[++top] = idx;
+        return true;
+    }
+    bool OnEndArray() noexcept {
+        if (top < 0) {
+            err.code = Err::UnexpectedChar;
+            return false;
+        }
+        --top;
+        return true;
+    }
+};
+
+}  // namespace detail_json
+
+// What: разобрать JSON SAX-обработчиком без аллокаций.
+// Low-level: один проход по срезу, вызовы H::On*, ни во что не lowers.
+// Cost: O(n); без аллокаций.
+// Thread: any.
+template <typename Handler>
+Error SaxParse(std::string_view text, Handler &h) noexcept {
+    detail_json::SaxParser<Handler> p;
+    p.s = text;
+    p.h = &h;
+    if (!p.ParseValue()) return p.err.code == Err::None
+                                     ? Error{Err::UnexpectedChar, p.line, p.col}
+                                     : p.err;
+    p.SkipWs();
+    if (p.i != p.s.size())
+        return Error{Err::UnexpectedChar, p.line, p.col};
+    return Error{};
+}
+
+// What: развернуть escapes JSON-строки в буфер вызывающего.
+// Low-level: проход по срезу с записью, ни во что не lowers.
+// Cost: O(n); пишет не более out.size(), возвращает нужную длину.
+// Thread: any.
+inline uint32_t UnescapeTo(std::string_view raw,
+                           std::span<char> out) noexcept {
+    uint32_t need = 0;
+    std::size_t i = 0;
+    auto put = [&](char c) {
+        if (need < out.size()) out[need] = c;
+        ++need;
+    };
+    while (i < raw.size()) {
+        if (raw[i] == '\\' && i + 1 < raw.size()) {
+            const char e = raw[i + 1];
+            if (e == 'n') put('\n');
+            else if (e == 't') put('\t');
+            else if (e == 'r') put('\r');
+            else if (e == '"') put('"');
+            else if (e == '\\') put('\\');
+            else if (e == '/') put('/');
+            else if (e == 'b') put('\b');
+            else if (e == 'f') put('\f');
+            else put(e);
+            i += 2;
+        } else {
+            put(raw[i]);
+            ++i;
+        }
+    }
+    return need;
+}
+
+template <std::size_t Cap>
+struct Doc {
+    ::fn::InplaceVec<Node, Cap> nodes{};
+    uint32_t root = Node::kNone;
+
+    // What: разобрать JSON-текст в дерево (узлы — в арене вызывающего).
+    // Low-level: SaxParse + DomBuilder, ни во что не lowers.
+    // Cost: O(n + узлы); без аллокаций (переполнение -> Overflow).
+    // Thread: owning thread.
+    Error Parse(std::string_view text) noexcept {
+        nodes.Clear();
+        root = Node::kNone;
+        detail_json::DomBuilder<Cap> b;
+        b.nodes = &nodes;
+        Error e = SaxParse(text, b);
+        if (e.code != Err::None) return e;
+        if (b.err.code != Err::None) return b.err;
+        if (b.top != -1) return Error{Err::Truncated, 1, 1};
+        root = b.root;
+        return Error{};
+    }
+
+    // What: число узлов в дереве.
+    // Low-level: чтение размера, ни во что не lowers.
+    // Cost: O(1).
+    // Thread: any.
+    uint32_t Count() const noexcept { return nodes.Size(); }
+
+    // What: корень документа (kNone когда пуст).
+    // Low-level: чтение поля, ни во что не lowers.
+    // Cost: O(1).
+    // Thread: any.
+    uint32_t Root() const noexcept { return root; }
+
+    // What: узел по индексу (nullptr вне диапазона).
+    // Low-level: проверка границ, ни во что не lowers.
+    // Cost: O(1).
+    // Thread: any.
+    const Node *At(uint32_t idx) const noexcept {
+        auto o = nodes.At(idx);
+        return o.HasValue() ? o.Value() : nullptr;
+    }
+
+    // What: число прямых детей узла.
+    // Low-level: проход по next_sibling, ни во что не lowers.
+    // Cost: O(дети).
+    // Thread: any.
+    uint32_t Children(uint32_t idx) const noexcept {
+        const Node *n = At(idx);
+        if (n == nullptr) return 0;
+        uint32_t c = 0;
+        for (uint32_t k = n->first_child; k != Node::kNone;) {
+            const Node *m = At(k);
+            if (m == nullptr) break;
+            ++c;
+            k = m->next_sibling;
+        }
+        return c;
+    }
+
+    // What: n-й прямой ребёнок узла (kNone когда нет).
+    // Low-level: проход по next_sibling, ни во что не lowers.
+    // Cost: O(дети).
+    // Thread: any.
+    uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
+        const Node *p = At(idx);
+        if (p == nullptr) return Node::kNone;
+        uint32_t k = p->first_child;
+        while (k != Node::kNone && n > 0) {
+            const Node *m = At(k);
+            if (m == nullptr) return Node::kNone;
+            k = m->next_sibling;
+            --n;
+        }
+        return k;
+    }
+
+    // What: ребёнок объекта по ключу (пусто когда нет).
+    // Low-level: линейный проход по детям, ни во что не lowers.
+    // Cost: O(дети x len).
+    // Thread: any.
+    ::fn::Option<uint32_t> Find(uint32_t idx,
+                                std::string_view key) const noexcept {
+        const Node *p = At(idx);
+        if (p == nullptr || p->type != Type::Object)
+            return ::fn::Option<uint32_t>{};
+        for (uint32_t k = p->first_child; k != Node::kNone;) {
+            const Node *m = At(k);
+            if (m == nullptr) break;
+            if (m->key == key) return ::fn::Option<uint32_t>{k};
+            k = m->next_sibling;
+        }
+        return ::fn::Option<uint32_t>{};
+    }
+
+    // What: добавить ребёнка к узлу (kNone = новый корень).
+    // Low-level: Push + сшивка sibling, ни во что не lowers.
+    // Cost: O(дети) на поиск хвоста; Overflow когда арена полна.
+    // Thread: owning thread.
+    ::fn::Option<uint32_t> AppendChild(uint32_t parent, Node n) noexcept {
+        auto r = nodes.Push(n);
+        if (r.IsErr()) return ::fn::Option<uint32_t>{};
+        const uint32_t idx = nodes.Size() - 1;
+        if (parent == Node::kNone) {
+            if (root == Node::kNone) root = idx;
+        } else {
+            auto o = nodes.At(parent);
+            if (!o.HasValue()) return ::fn::Option<uint32_t>{};
+            Node *p = o.Value();
+            if (p->first_child == Node::kNone) {
+                p->first_child = idx;
+            } else {
+                uint32_t sib = p->first_child;
+                while (nodes[sib].next_sibling != Node::kNone)
+                    sib = nodes[sib].next_sibling;
+                nodes[sib].next_sibling = idx;
+            }
+        }
+        return ::fn::Option<uint32_t>{idx};
+    }
+
+    // What: целое значение узла (fallback когда не число/строка-число).
+    // Low-level: чтение поля или ScanMagnitude, ни во что не lowers.
+    // Cost: O(len) для строк, O(1) иначе.
+    // Thread: any.
+    int64_t AsInt(uint32_t idx, int64_t fallback = 0) const noexcept {
+        const Node *n = At(idx);
+        if (n == nullptr) return fallback;
+        if (n->type == Type::Int) return n->integer;
+        if (n->type == Type::Double) return static_cast<int64_t>(n->number);
+        if (n->type == Type::String) {
+            auto r = ::fn::ParseInt64(n->str);
+            if (r.IsOk()) return r.Value();
+        }
+        return fallback;
+    }
+
+    // What: вещественное значение узла (fallback когда не число).
+    // Low-level: чтение поля или ScanFloat, ни во что не lowers.
+    // Cost: O(len) для строк, O(1) иначе.
+    // Thread: any.
+    double AsDouble(uint32_t idx, double fallback = 0.0) const noexcept {
+        const Node *n = At(idx);
+        if (n == nullptr) return fallback;
+        if (n->type == Type::Double) return n->number;
+        if (n->type == Type::Int) return static_cast<double>(n->integer);
+        if (n->type == Type::String) {
+            auto r = ::fn::ParseFloat(n->str);
+            if (r.IsOk()) return static_cast<double>(r.Value());
+        }
+        return fallback;
+    }
+
+    // What: логическое значение узла (строки "true"/"false" тоже).
+    // Low-level: чтение поля или сравнение, ни во что не lowers.
+    // Cost: O(1).
+    // Thread: any.
+    bool AsBool(uint32_t idx, bool fallback = false) const noexcept {
+        const Node *n = At(idx);
+        if (n == nullptr) return fallback;
+        if (n->type == Type::Bool) return n->boolean;
+        if (n->type == Type::String) {
+            if (n->str == "true") return true;
+            if (n->str == "false") return false;
+        }
+        return fallback;
+    }
+
+    // What: строковый срез узла (сырой, с escapes; fallback когда не строка).
+    // Low-level: чтение поля, ни во что не lowers.
+    // Cost: O(1).
+    // Thread: any.
+    std::string_view AsStr(uint32_t idx,
+                           std::string_view fallback = {}) const noexcept {
+        const Node *n = At(idx);
+        if (n == nullptr || n->type != Type::String) return fallback;
+        return n->str;
+    }
+};
+
+namespace detail_json {
+
+template <typename T>
+constexpr bool IsBoolV =
+    std::is_same_v<std::remove_cvref_t<T>, bool>;
+
+template <typename T>
+constexpr bool IsStringViewV =
+    std::is_same_v<std::remove_cvref_t<T>, std::string_view>;
+
+template <typename T>
+constexpr bool IsSignedIntV = std::is_integral_v<std::remove_cvref_t<T>> &&
+                              std::is_signed_v<std::remove_cvref_t<T>> &&
+                              !IsBoolV<T>;
+
+template <typename T>
+constexpr bool IsUnsignedIntV =
+    std::is_integral_v<std::remove_cvref_t<T>> &&
+    std::is_unsigned_v<std::remove_cvref_t<T>> && !IsBoolV<T>;
+
+template <typename T>
+constexpr bool IsFloatV = std::is_floating_point_v<std::remove_cvref_t<T>>;
+
+template <class T, std::size_t Cap>
+::fn::Result<uint32_t, ::fn::json::Error> ParseInto(
+    const Doc<Cap> &doc, uint32_t node, T &out, uint32_t unknown);
+
+template <class T, std::size_t Cap, std::size_t I>
+::fn::Result<uint32_t, ::fn::json::Error> ParseFields(
+    const Doc<Cap> &doc, uint32_t node, T &out, uint32_t unknown) {
+    if constexpr (I >= ::fn::reflect::FieldCount<T>) {
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+    } else {
+        auto tied = ::fn::reflect::Tie(out);
+        auto &field = std::get<I>(tied);
+        using F = std::remove_cvref_t<decltype(field)>;
+        if constexpr (!::fn::reflect::IsAnnotationV<F>) {
+            constexpr std::string_view name = ::fn::reflect::FieldName<T, I>;
+            auto found = doc.Find(node, name);
+            if (found.HasValue()) {
+                auto r = ParseInto(doc, found.Value(), field, unknown);
+                if (r.IsErr()) return r;
+                unknown = r.Value();
+            }
+        }
+        return ParseFields<T, Cap, I + 1>(doc, node, out, unknown);
+    }
+}
+
+template <class T>
+bool IsKnownField(std::string_view key) {
+    bool known = false;
+    T tmp{};
+    ::fn::reflect::ForEachField(tmp, [&](std::string_view name,
+                                         const auto &field) {
+        using F = std::remove_cvref_t<decltype(field)>;
+        if constexpr (!::fn::reflect::IsAnnotationV<F>) {
+            if (name == key) known = true;
+        }
+    });
+    return known;
+}
+
+template <class T, std::size_t Cap>
+::fn::Result<uint32_t, ::fn::json::Error> ParseInto(
+    const Doc<Cap> &doc, uint32_t node, T &out, uint32_t unknown) {
+    const Node *n = doc.At(node);
+    if (n == nullptr)
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
+            Error{Err::BadType, 1, 1});
+    auto bad = [&](const Node *m) {
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
+            Error{Err::BadType, m->line, m->col});
+    };
+    using Raw = std::remove_cvref_t<T>;
+    if constexpr (::fn::reflect::IsAnnotationV<Raw>) {
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+    } else if constexpr (::fn::reflect::IsSettingV<Raw>) {
+        return ParseInto(doc, node, out.value, unknown);
+    } else if constexpr (IsBoolV<Raw>) {
+        if (n->type == Type::Bool) {
+            out = n->boolean;
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::String) {
+            if (n->str == "true") {
+                out = true;
+                return ::fn::Result<uint32_t,
+                                   ::fn::json::Error>::MakeOk(unknown);
+            }
+            if (n->str == "false") {
+                out = false;
+                return ::fn::Result<uint32_t,
+                                   ::fn::json::Error>::MakeOk(unknown);
+            }
+        }
+        return bad(n);
+    } else if constexpr (IsSignedIntV<Raw>) {
+        if (n->type == Type::Int) {
+            out = static_cast<Raw>(n->integer);
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::Double) {
+            out = static_cast<Raw>(n->number);
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::String) {
+            auto r = ::fn::ParseInt64(n->str);
+            if (r.IsOk()) {
+                out = static_cast<Raw>(r.Value());
+                return ::fn::Result<uint32_t,
+                                    ::fn::json::Error>::MakeOk(unknown);
+            }
+        }
+        return bad(n);
+    } else if constexpr (IsUnsignedIntV<Raw>) {
+        if (n->type == Type::Int && n->integer >= 0) {
+            out = static_cast<Raw>(static_cast<uint64_t>(n->integer));
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::Double && n->number >= 0.0) {
+            out = static_cast<Raw>(n->number);
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        return bad(n);
+    } else if constexpr (IsFloatV<Raw>) {
+        if (n->type == Type::Double) {
+            out = static_cast<Raw>(n->number);
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::Int) {
+            out = static_cast<Raw>(n->integer);
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::String) {
+            auto r = ::fn::ParseFloat(n->str);
+            if (r.IsOk()) {
+                out = static_cast<Raw>(r.Value());
+                return ::fn::Result<uint32_t,
+                                    ::fn::json::Error>::MakeOk(unknown);
+            }
+        }
+        return bad(n);
+    } else if constexpr (IsStringViewV<Raw>) {
+        if (n->type != Type::String) return bad(n);
+        out = n->str;
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+    } else if constexpr (std::is_enum_v<Raw>) {
+        if (n->type == Type::Int) {
+            out = static_cast<Raw>(n->integer);
+            if (::fn::reflect::EnumNames<Raw>::kCount > 0 &&
+                !::fn::reflect::EnumIsValid(out))
+                return bad(n);
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        if (n->type == Type::String) {
+            auto o = ::fn::reflect::EnumParse<Raw>(n->str);
+            if (!o.HasValue()) return bad(n);
+            out = o.Value();
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        return bad(n);
+    } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
+        using U = typename Raw::value_type;
+        if (n->type == Type::Null) {
+            out.Reset();
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+        }
+        U tmp{};
+        auto r = ParseInto(doc, node, tmp, unknown);
+        if (r.IsErr()) return r;
+        out = std::move(tmp);
+        return r;
+    } else if constexpr (::fn::reflect::IsVecV<Raw> ||
+                         ::fn::reflect::IsInplaceVecV<Raw>) {
+        if (n->type != Type::Array) return bad(n);
+        out.Clear();
+        const uint32_t count = doc.Children(node);
+        for (uint32_t k = 0; k < count; ++k) {
+            const uint32_t child = doc.ChildAt(node, k);
+            typename Raw::value_type tmp{};
+            auto r = ParseInto(doc, child, tmp, unknown);
+            if (r.IsErr()) return r;
+            unknown = r.Value();
+            if constexpr (::fn::reflect::IsVecV<Raw>) {
+                out.Push(std::move(tmp));
+            } else {
+                if (out.Push(std::move(tmp)).IsErr())
+                    return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
+                        Error{Err::Overflow, n->line, n->col});
+            }
+        }
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+    } else if constexpr (::fn::reflect::IsEnumMapV<Raw>) {
+        if (n->type != Type::Array) return bad(n);
+        if (doc.Children(node) != Raw::size())
+            return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
+                Error{Err::BadType, n->line, n->col});
+        for (std::size_t k = 0; k < Raw::size(); ++k) {
+            using Key =
+                typename ::fn::reflect::detail::EnumKeyOf<Raw>::Type;
+            const uint32_t child = doc.ChildAt(node, static_cast<uint32_t>(k));
+            auto r = ParseInto(doc, child, out[static_cast<Key>(k)], unknown);
+            if (r.IsErr()) return r;
+            unknown = r.Value();
+        }
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+    } else if constexpr (::fn::Reflectable<Raw>) {
+        if (n->type != Type::Object) return bad(n);
+        auto r = ParseFields<Raw, Cap, 0>(doc, node, out, unknown);
+        if (r.IsErr()) return r;
+        unknown = r.Value();
+        const uint32_t count = doc.Children(node);
+        for (uint32_t k = 0; k < count; ++k) {
+            const uint32_t child = doc.ChildAt(node, k);
+            const Node *m = doc.At(child);
+            if (m != nullptr && !IsKnownField<T>(m->key)) ++unknown;
+        }
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeOk(unknown);
+    } else {
+        static_assert(!sizeof(Raw),
+                      "fn::json: unsupported field type (add a branch in "
+                      "detail_json::ParseInto)");
+        return ::fn::Result<uint32_t, ::fn::json::Error>::MakeErr(
+            Error{Err::BadType, n->line, n->col});
+    }
+}
+
+template <typename Buf, class T>
+void WriteInto(::fn::JsonWriter<Buf> &w, const T &v) {
+    using Raw = std::remove_cvref_t<T>;
+    if constexpr (::fn::reflect::IsAnnotationV<Raw>) {
+        return;
+    } else if constexpr (::fn::reflect::IsSettingV<Raw>) {
+        WriteInto(w, v.value);
+    } else if constexpr (IsBoolV<Raw>) {
+        w.value(v);
+    } else if constexpr (IsSignedIntV<Raw>) {
+        w.value(static_cast<int64_t>(v));
+    } else if constexpr (IsUnsignedIntV<Raw>) {
+        w.value(static_cast<uint64_t>(v));
+    } else if constexpr (IsFloatV<Raw>) {
+        w.value(static_cast<double>(v), 6);
+    } else if constexpr (IsStringViewV<Raw>) {
+        w.value(v);
+    } else if constexpr (std::is_enum_v<Raw>) {
+        w.value(static_cast<int64_t>(static_cast<std::underlying_type_t<Raw>>(v)));
+    } else if constexpr (::fn::reflect::IsOptionV<Raw>) {
+        if (!v.HasValue()) w.null();
+        else WriteInto(w, v.Value());
+    } else if constexpr (::fn::reflect::IsVecV<Raw> ||
+                         ::fn::reflect::IsInplaceVecV<Raw>) {
+        w.beginArray();
+        for (std::size_t i = 0; i < v.Size(); ++i) WriteInto(w, v[i]);
+        w.endArray();
+    } else if constexpr (::fn::reflect::IsEnumMapV<Raw>) {
+        using Key = typename ::fn::reflect::detail::EnumKeyOf<Raw>::Type;
+        w.beginArray();
+        for (std::size_t i = 0; i < Raw::size(); ++i)
+            WriteInto(w, v[static_cast<Key>(i)]);
+        w.endArray();
+    } else if constexpr (::fn::Reflectable<Raw>) {
+        w.beginObject();
+        ::fn::reflect::ForEachField(v, [&](std::string_view name,
+                                           const auto &field) {
+            using F = std::remove_cvref_t<decltype(field)>;
+            if constexpr (!::fn::reflect::IsAnnotationV<F>) {
+                w.key(name);
+                WriteInto(w, field);
+            }
+        });
+        w.endObject();
+    } else {
+        static_assert(!sizeof(Raw),
+                      "fn::json: unsupported field type (add a branch in "
+                      "detail_json::WriteInto)");
+    }
+}
+
+}  // namespace detail_json
+
+// What: разобрать готовое дерево в агрегат (неизвестные поля — счётчик).
+// Low-level: ForEachField + Find по ключам, ни во что не lowers.
+// Cost: O(поля x дети); без аллокаций.
+// Thread: owning thread.
+template <typename T, std::size_t Cap>
+::fn::Result<uint32_t, Error> Parse(const Doc<Cap> &doc, T &out) noexcept {
+    static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,
+                  "fn::json::Parse needs a reflectable aggregate");
+    if (doc.root == Node::kNone)
+        return ::fn::Result<uint32_t, Error>::MakeErr(
+            Error{Err::Truncated, 1, 1});
+    return detail_json::ParseInto(doc, doc.root, out, 0);
+}
+
+// What: записать агрегат в JSON-строитель (аннотации пропускаются).
+// Low-level: только Append-вызовы JsonWriter, ни во что не lowers.
+// Cost: O(поля); без аллокаций.
+// Thread: owning thread (строитель принадлежит вызывающему).
+template <typename Buf, typename T>
+void Write(::fn::JsonWriter<Buf> &w, const T &v) {
+    static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,
+                  "fn::json::Write needs a reflectable aggregate");
+    detail_json::WriteInto(w, v);
+}
+
+// What: записать готовое дерево как JSON (для снимков и KV3-тела).
+// Low-level: только Append-вызовы JsonWriter, ни во что не lowers.
+// Cost: O(узлы); без аллокаций.
+// Thread: owning thread.
+template <typename Buf, std::size_t Cap>
+void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap> &doc,
+              uint32_t node) {
+    const Node *n = doc.At(node);
+    if (n == nullptr) {
+        w.null();
+        return;
+    }
+    switch (n->type) {
+    case Type::Null: w.null(); break;
+    case Type::Bool: w.value(n->boolean); break;
+    case Type::Int: w.value(n->integer); break;
+    case Type::Double: w.value(n->number, 6); break;
+    case Type::String: w.value(n->str); break;
+    case Type::Array:
+        w.beginArray();
+        for (uint32_t k = doc.ChildAt(node, 0); k != Node::kNone;) {
+            WriteDoc(w, doc, k);
+            const Node *m = doc.At(k);
+            if (m == nullptr) break;
+            k = m->next_sibling;
+        }
+        w.endArray();
+        break;
+    case Type::Object:
+        w.beginObject();
+        for (uint32_t k = doc.ChildAt(node, 0); k != Node::kNone;) {
+            const Node *m = doc.At(k);
+            if (m == nullptr) break;
+            w.key(m->key);
+            WriteDoc(w, doc, k);
+            k = m->next_sibling;
+        }
+        w.endObject();
+        break;
+    }
+}
+
+}  // namespace json
+}  // namespace fn

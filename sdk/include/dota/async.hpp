@@ -2,6 +2,7 @@
 
 #include "dota/cast_types.hpp"
 #include "dota/entities.hpp"
+#include "fn/coro.hpp"
 #include "fn/exec.hpp"
 #include "fn/option.hpp"
 #include "fn/result.hpp"
@@ -13,6 +14,7 @@
 #include <coroutine>
 #include <cstdint>
 #include <new>
+#include <source_location>
 #include <type_traits>
 #include <utility>
 
@@ -478,6 +480,13 @@ struct TaskPromiseBase : PromiseMemBase {
     bool await_parked = false;
     bool (*child_step)(void*) = nullptr;
     void* child_ctx = nullptr;
+    // SAM-186 (F-16/R-16): symmetric Task-in-Task link + async stack node.
+    // parent resumes here on child completion (no Step polling, no stack
+    // growth); frame chains parent->child for the debugger (24 B max).
+    std::coroutine_handle<> parent{};
+    std::coroutine_handle<> active_child{};
+    bool awaiting_child = false;
+    fn::AsyncFrame frame{};
 
     ~TaskPromiseBase() noexcept { AbandonPending(); }
 
@@ -488,6 +497,14 @@ struct TaskPromiseBase : PromiseMemBase {
             pending = nullptr;
             ReleaseAwaitRef(b); // owner ref; the queued dispatch frees the rest
         }
+        // SAM-186 (F-16): symmetric child link — destroy cascades to the
+        // child frame, so parent Cancel runs the child Defer chain too.
+        if (active_child) {
+            active_child.destroy();
+            active_child = {};
+        }
+        awaiting_child = false;
+        parent = {};
         child_step = nullptr;
         child_ctx = nullptr;
     }
@@ -498,7 +515,21 @@ struct TaskPromiseBase : PromiseMemBase {
     }
 
     std::suspend_always initial_suspend() noexcept { return {}; }
-    std::suspend_always final_suspend() noexcept { return {}; }
+    // SAM-186 (F-16): symmetric completion — the child resumes its parent
+    // directly instead of parking for a Step() poll, so co_await chains do
+    // not grow the native stack.
+    struct FinalResumeParent {
+        std::coroutine_handle<> parent{};
+        bool await_ready() noexcept { return false; }
+        std::coroutine_handle<> await_suspend(
+            std::coroutine_handle<>) noexcept {
+            if (parent)
+                return parent;
+            return std::noop_coroutine();
+        }
+        void await_resume() noexcept {}
+    };
+    FinalResumeParent final_suspend() noexcept { return FinalResumeParent{parent}; }
     void unhandled_exception() noexcept {
         // Unreachable by construction: every promise/awaiter/op method is
         // noexcept and nothing here throws (COFF: no exceptions). Kept because
@@ -552,6 +583,9 @@ inline bool StepChildHandle(void* p) noexcept {
         return false;
     }
     if (pr.pending || pr.await_parked) return true;
+    // SAM-186: a nested symmetric await drives itself via sender dispatches
+    // and resumes its parent on completion — never resume a parked frame.
+    if (pr.awaiting_child) return true;
     if (pr.child_step) {
         if (pr.child_step(pr.child_ctx)) return true;
         pr.child_step = nullptr;
@@ -1083,6 +1117,9 @@ public:
         // Tick resumes us, or the owner destroys us. Never resume here:
         // await_resume would read an empty inline_result.
         if (pr.pending || pr.await_parked) return true;
+        // SAM-186: symmetric child in flight — it drives itself via sender
+        // dispatches and resumes us on completion. Never resume here.
+        if (pr.awaiting_child) return true;
         if (pr.child_step) {
             if (pr.child_step(pr.child_ctx)) return true;
             pr.child_step = nullptr;
@@ -1119,38 +1156,104 @@ public:
 
     struct ChildAwaiter {
         HandleType child_coro{};
+        detail_async::TaskPromiseBase* linked_parent_ = nullptr;
+        bool linked_ = false;
+        const char* site_file_ = nullptr;
+        uint32_t site_line_ = 0;
 
         ChildAwaiter() noexcept = default;
-        explicit ChildAwaiter(HandleType h) noexcept : child_coro(h) {}
-        ChildAwaiter(ChildAwaiter&& o) noexcept : child_coro(o.child_coro) { o.child_coro = {}; }
+        explicit ChildAwaiter(
+            HandleType h,
+            std::source_location loc = std::source_location::current()) noexcept
+            : child_coro(h), site_file_(loc.file_name()),
+              site_line_(loc.line()) {}
+        ChildAwaiter(ChildAwaiter&& o) noexcept
+            : child_coro(o.child_coro), linked_parent_(o.linked_parent_),
+              linked_(o.linked_), site_file_(o.site_file_),
+              site_line_(o.site_line_) {
+            o.child_coro = {};
+            o.linked_parent_ = nullptr;
+            o.linked_ = false;
+        }
         ChildAwaiter& operator=(ChildAwaiter&&) = delete;
         ChildAwaiter(const ChildAwaiter&) = delete;
         ChildAwaiter& operator=(const ChildAwaiter&) = delete;
         ~ChildAwaiter() {
-            if (child_coro) child_coro.destroy();
+            // Linked frames are owned by the parent promise (active_child):
+            // Cancel destroys them there, so skip here to avoid double free.
+            if (child_coro && !linked_) child_coro.destroy();
         }
 
         bool await_ready() noexcept {
-            return !detail_async::StepChildHandle<HandleType>(&child_coro);
+            return !child_coro || child_coro.done();
         }
         template <typename Promise>
-        void await_suspend(std::coroutine_handle<Promise> h) noexcept {
-            if constexpr (requires { h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro); }) {
-                h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro);
+        std::coroutine_handle<> await_suspend(
+            std::coroutine_handle<Promise> h) noexcept {
+            if constexpr (std::is_base_of_v<detail_async::TaskPromiseBase,
+                                            Promise>) {
+                // SAM-186 (F-16): symmetric transfer — resume the child
+                // directly instead of polling it from Step(), so co_await
+                // chains do not grow the native stack.
+                detail_async::TaskPromiseBase& parent_pr = h.promise();
+                detail_async::TaskPromiseBase& child_pr =
+                    child_coro.promise();
+                if (parent_pr.stop.stop_requested() ||
+                    child_pr.stop.stop_requested()) {
+                    child_coro.destroy();
+                    child_coro = {};
+                    return h;
+                }
+                if (!child_pr.stop.stop_possible() &&
+                    parent_pr.stop.stop_possible()) {
+                    child_pr.stop = parent_pr.stop;
+                }
+                if (child_pr.pending || child_pr.await_parked ||
+                    child_pr.awaiting_child) {
+                    // In-flight child (parked op or nested symmetric await):
+                    // keep the legacy Step poll instead of resuming a frame
+                    // parked in co_await (its dispatch will resume it).
+                    parent_pr.SetChild(
+                        &detail_async::StepChildHandle<HandleType>,
+                        &child_coro);
+                    return std::noop_coroutine();
+                }
+                child_pr.parent = h;
+                child_pr.frame.parent = &parent_pr.frame;
+                child_pr.frame.file = site_file_;
+                child_pr.frame.line = site_line_;
+                parent_pr.active_child = child_coro;
+                parent_pr.awaiting_child = true;
+                linked_parent_ = &parent_pr;
+                linked_ = true;
+                return child_coro;
             } else {
                 while (detail_async::StepChildHandle<HandleType>(&child_coro)) {}
+                return h;
             }
         }
         T await_resume() noexcept(std::is_nothrow_move_constructible_v<T> || std::is_nothrow_default_constructible_v<T>) {
-            if (child_coro && child_coro.promise().value.HasValue()) {
-                return std::move(child_coro.promise().value.Value());
+            T out{};
+            if (child_coro) {
+                if (child_coro.promise().value.HasValue()) {
+                    out = std::move(child_coro.promise().value.Value());
+                }
+                child_coro.destroy();
+                child_coro = {};
             }
-            return T{};
+            if (linked_parent_) {
+                linked_parent_->active_child = {};
+                linked_parent_->awaiting_child = false;
+                linked_parent_ = nullptr;
+            }
+            linked_ = false;
+            return out;
         }
     };
 
-    ChildAwaiter operator co_await() && noexcept {
-        return ChildAwaiter{Release()};
+    ChildAwaiter operator co_await(
+        std::source_location loc = std::source_location::current()) && noexcept {
+        return ChildAwaiter{Release(), loc};
     }
 
     static Task Completed(T val) noexcept {
@@ -1207,6 +1310,9 @@ public:
         // Tick resumes us, or the owner destroys us. Never resume here:
         // await_resume would read an empty inline_result.
         if (pr.pending || pr.await_parked) return true;
+        // SAM-186: symmetric child in flight — it drives itself via sender
+        // dispatches and resumes us on completion. Never resume here.
+        if (pr.awaiting_child) return true;
         if (pr.child_step) {
             if (pr.child_step(pr.child_ctx)) return true;
             pr.child_step = nullptr;
@@ -1234,33 +1340,99 @@ public:
 
     struct ChildAwaiter {
         HandleType child_coro{};
+        detail_async::TaskPromiseBase* linked_parent_ = nullptr;
+        bool linked_ = false;
+        const char* site_file_ = nullptr;
+        uint32_t site_line_ = 0;
 
         ChildAwaiter() noexcept = default;
-        explicit ChildAwaiter(HandleType h) noexcept : child_coro(h) {}
-        ChildAwaiter(ChildAwaiter&& o) noexcept : child_coro(o.child_coro) { o.child_coro = {}; }
+        explicit ChildAwaiter(
+            HandleType h,
+            std::source_location loc = std::source_location::current()) noexcept
+            : child_coro(h), site_file_(loc.file_name()),
+              site_line_(loc.line()) {}
+        ChildAwaiter(ChildAwaiter&& o) noexcept
+            : child_coro(o.child_coro), linked_parent_(o.linked_parent_),
+              linked_(o.linked_), site_file_(o.site_file_),
+              site_line_(o.site_line_) {
+            o.child_coro = {};
+            o.linked_parent_ = nullptr;
+            o.linked_ = false;
+        }
         ChildAwaiter& operator=(ChildAwaiter&&) = delete;
         ChildAwaiter(const ChildAwaiter&) = delete;
         ChildAwaiter& operator=(const ChildAwaiter&) = delete;
         ~ChildAwaiter() {
-            if (child_coro) child_coro.destroy();
+            // Linked frames are owned by the parent promise (active_child):
+            // Cancel destroys them there, so skip here to avoid double free.
+            if (child_coro && !linked_) child_coro.destroy();
         }
 
         bool await_ready() noexcept {
-            return !detail_async::StepChildHandle<HandleType>(&child_coro);
+            return !child_coro || child_coro.done();
         }
         template <typename Promise>
-        void await_suspend(std::coroutine_handle<Promise> h) noexcept {
-            if constexpr (requires { h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro); }) {
-                h.promise().SetChild(&detail_async::StepChildHandle<HandleType>, &child_coro);
+        std::coroutine_handle<> await_suspend(
+            std::coroutine_handle<Promise> h) noexcept {
+            if constexpr (std::is_base_of_v<detail_async::TaskPromiseBase,
+                                            Promise>) {
+                // SAM-186 (F-16): symmetric transfer — resume the child
+                // directly instead of polling it from Step(), so co_await
+                // chains do not grow the native stack.
+                detail_async::TaskPromiseBase& parent_pr = h.promise();
+                detail_async::TaskPromiseBase& child_pr =
+                    child_coro.promise();
+                if (parent_pr.stop.stop_requested() ||
+                    child_pr.stop.stop_requested()) {
+                    child_coro.destroy();
+                    child_coro = {};
+                    return h;
+                }
+                if (!child_pr.stop.stop_possible() &&
+                    parent_pr.stop.stop_possible()) {
+                    child_pr.stop = parent_pr.stop;
+                }
+                if (child_pr.pending || child_pr.await_parked ||
+                    child_pr.awaiting_child) {
+                    // In-flight child (parked op or nested symmetric await):
+                    // keep the legacy Step poll instead of resuming a frame
+                    // parked in co_await (its dispatch will resume it).
+                    parent_pr.SetChild(
+                        &detail_async::StepChildHandle<HandleType>,
+                        &child_coro);
+                    return std::noop_coroutine();
+                }
+                child_pr.parent = h;
+                child_pr.frame.parent = &parent_pr.frame;
+                child_pr.frame.file = site_file_;
+                child_pr.frame.line = site_line_;
+                parent_pr.active_child = child_coro;
+                parent_pr.awaiting_child = true;
+                linked_parent_ = &parent_pr;
+                linked_ = true;
+                return child_coro;
             } else {
                 while (detail_async::StepChildHandle<HandleType>(&child_coro)) {}
+                return h;
             }
         }
-        void await_resume() noexcept {}
+        void await_resume() noexcept {
+            if (child_coro) {
+                child_coro.destroy();
+                child_coro = {};
+            }
+            if (linked_parent_) {
+                linked_parent_->active_child = {};
+                linked_parent_->awaiting_child = false;
+                linked_parent_ = nullptr;
+            }
+            linked_ = false;
+        }
     };
 
-    ChildAwaiter operator co_await() && noexcept {
-        return ChildAwaiter{Release()};
+    ChildAwaiter operator co_await(
+        std::source_location loc = std::source_location::current()) && noexcept {
+        return ChildAwaiter{Release(), loc};
     }
 
     static Task Completed() noexcept {
@@ -1332,6 +1504,146 @@ inline Task<bool> CastNoBackswing(CHero hero, CAbility abil, CNPC target) noexce
 
 inline Task<bool> CastNoBackswing(CHero hero, CAbility abil) noexcept {
     return detail_cast::CastNoBackswingImpl(hero, abil, detail_cast::CastMode::NoTarget, {}, {});
+}
+
+// ---- SAM-186 (F-16): Task combinators over symmetric child await ----
+
+// What: выполнить две задачи interleaved, вернуть true когда обе дали значение.
+// Low-level: Step() обеих + WaitTicks{1} между опросами, ни во что не lowers.
+// Cost: один тик на опрос; без аллокаций.
+// Thread: game thread (Step и WaitTicks только там).
+template <typename T, typename U>
+Task<bool> WhenAll(Task<T> a, Task<U> b, T& out_a, U& out_b) noexcept {
+    while (a.IsRunning() || b.IsRunning()) {
+        if (a.IsRunning()) a.Step();
+        if (b.IsRunning()) b.Step();
+        if (a.IsRunning() || b.IsRunning()) co_await WaitTicks{1};
+    }
+    bool ok_a = a.Result().HasValue();
+    bool ok_b = b.Result().HasValue();
+    if (ok_a) out_a = std::move(a.Result().Value());
+    if (ok_b) out_b = std::move(b.Result().Value());
+    co_return ok_a && ok_b;
+}
+
+// What: первая завершившаяся задача побеждает (0/1, -1 если обе пустые).
+// Low-level: Step() обеих + WaitTicks{1}, проигравшая отменяется.
+// Cost: один тик на опрос; без аллокаций.
+// Thread: game thread.
+template <typename T>
+Task<int> WhenAny(Task<T> a, Task<T> b, T& out) noexcept {
+    int winner = -1;
+    while (a.IsRunning() || b.IsRunning()) {
+        if (!a.IsRunning() && a.Result().HasValue()) { winner = 0; break; }
+        if (!b.IsRunning() && b.Result().HasValue()) { winner = 1; break; }
+        if (a.IsRunning()) a.Step();
+        if (b.IsRunning()) b.Step();
+        if (!a.IsRunning() && !b.IsRunning()) break;
+        if (a.IsRunning() || b.IsRunning()) co_await WaitTicks{1};
+    }
+    if (!a.IsRunning() && a.Result().HasValue()) winner = 0;
+    else if (!b.IsRunning() && b.Result().HasValue()) winner = 1;
+    if (winner == 0) {
+        out = std::move(a.Result().Value());
+        b.Cancel();
+    } else if (winner == 1) {
+        out = std::move(b.Result().Value());
+        a.Cancel();
+    } else {
+        a.Cancel();
+        b.Cancel();
+    }
+    co_return winner;
+}
+
+// What: значение первой завершившейся задачи (пусто если обе пустые).
+// Low-level: WhenAny + move значения, ни во что не lowers.
+// Cost: один тик на опрос; без аллокаций.
+// Thread: game thread.
+template <typename T>
+Task<T> Race(Task<T> a, Task<T> b) noexcept {
+    T out{};
+    const int w = co_await WhenAny(std::move(a), std::move(b), out);
+    (void)w;
+    co_return std::move(out);
+}
+
+// What: значение задачи, если успела за лимит, иначе пусто (задача гасится).
+// Low-level: Step() + счётчик тиков из Duration::ToTicks (30 Гц), WaitTicks{1}.
+// Cost: один тик на опрос; без аллокаций.
+// Thread: game thread.
+template <typename T>
+Task<fn::Option<T>> Timeout(Task<T> t, Duration limit) noexcept {
+    int32_t budget = limit.ToTicks();
+    if (budget < 0) budget = 0;
+    while (t.IsRunning()) {
+        if (budget-- <= 0) {
+            t.Cancel();
+            co_return fn::Option<T>{};
+        }
+        if (!t.Step()) break;
+        if (t.IsRunning()) co_await WaitTicks{1};
+    }
+    if (t.Result().HasValue()) co_return fn::Option<T>{std::move(t.Result().Value())};
+    co_return fn::Option<T>{};
+}
+
+// What: void-задача, true если успела за лимит (иначе гасится, false).
+// Low-level: Step() + счётчик тиков, WaitTicks{1}.
+// Cost: один тик на опрос; без аллокаций.
+// Thread: game thread.
+inline Task<bool> TimeoutVoid(Task<void> t, Duration limit) noexcept {
+    int32_t budget = limit.ToTicks();
+    if (budget < 0) budget = 0;
+    while (t.IsRunning()) {
+        if (budget-- <= 0) {
+            t.Cancel();
+            co_return false;
+        }
+        if (!t.Step()) break;
+        if (t.IsRunning()) co_await WaitTicks{1};
+    }
+    co_return t.IsDone();
+}
+
+// What: повторять maker пока задача не даст значение или попытки не кончатся.
+// Low-level: последовательные Task + WaitTicks между попытками (backoff).
+// Cost: попытки x тело; без аллокаций сверх кадров.
+// Thread: game thread.
+template <typename T>
+Task<T> Retry(Task<T> (*make)(), int32_t attempts, Duration backoff) noexcept {
+    T last{};
+    for (int32_t i = 0; i < attempts; ++i) {
+        Task<T> t = make();
+        while (t.IsRunning()) {
+            if (!t.Step()) break;
+            if (t.IsRunning()) co_await WaitTicks{1};
+        }
+        if (t.Result().HasValue()) co_return std::move(t.Result().Value());
+        last = T{};
+        const int32_t wait = backoff.ToTicks();
+        for (int32_t k = 0; k < wait; ++k) co_await WaitTicks{1};
+    }
+    co_return std::move(last);
+}
+
+// What: повторять void-maker пока задача не завершится (IsDone) или попытки не кончатся.
+// Low-level: последовательные Task + WaitTicks между попытками.
+// Cost: попытки x тело; без аллокаций сверх кадров.
+// Thread: game thread.
+inline Task<void> RetryVoid(Task<void> (*make)(), int32_t attempts,
+                            Duration backoff) noexcept {
+    for (int32_t i = 0; i < attempts; ++i) {
+        Task<void> t = make();
+        while (t.IsRunning()) {
+            if (!t.Step()) break;
+            if (t.IsRunning()) co_await WaitTicks{1};
+        }
+        if (t.IsDone()) co_return;
+        const int32_t wait = backoff.ToTicks();
+        for (int32_t k = 0; k < wait; ++k) co_await WaitTicks{1};
+    }
+    co_return;
 }
 
 } // namespace async

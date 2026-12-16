@@ -1,6 +1,13 @@
 #pragma once
 
 
+#include "fn/enum_map.hpp"
+#include "fn/fixed_string.hpp"
+#include "fn/inplace_vec.hpp"
+#include "fn/option.hpp"
+#include "fn/refined.hpp"
+#include "fn/vec.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -653,7 +660,52 @@ template <class T>
 concept Reflectable =
     reflect::detail::IsReflectable<std::remove_cvref_t<T>>;
 
+// ---- SAM-186 (F-17): menu-visible setting + field annotations ----
+struct AlwaysPass {
+    constexpr bool operator()(auto) const noexcept { return true; }
+};
+
+template <typename T, typename Check = AlwaysPass>
+struct Setting {
+    T value{};
+};
+
+template <FixedString S>
+struct Doc {
+    static constexpr std::string_view kText{S.View()};
+};
+
+template <FixedString S>
+struct Since {
+    static constexpr std::string_view kText{S.View()};
+};
+
+template <FixedString S>
+struct Group {
+    static constexpr std::string_view kText{S.View()};
+};
+
+struct Hidden {};
+
 namespace reflect {
+
+enum class FieldKind : uint8_t {
+    Scalar = 0,
+    Aggregate = 1,
+    Option = 2,
+    Vec = 3,
+    InplaceVec = 4,
+    EnumMap = 5,
+    Setting = 6,
+    Annotation = 7
+};
+
+template <class E>
+struct EnumNames {
+    static constexpr std::size_t kCount = 0;
+    static constexpr std::string_view kValues[1] = {};
+};
+
 namespace detail {
 
 template <class T>
@@ -760,6 +812,184 @@ constexpr void ForEachField(const T& obj, F&& f) {
                                           "(see docs/fn_runtime.md)");
     detail::ForEachImpl(obj, static_cast<F&&>(f),
                         std::make_index_sequence<FieldCount<Raw>>{});
+}
+
+namespace detail {
+
+template <class T>
+struct IsOptionImpl : std::false_type {};
+template <class T>
+struct IsOptionImpl<::fn::Option<T>> : std::true_type {};
+
+template <class T>
+struct IsVecImpl : std::false_type {};
+template <class T, std::size_t N, class P>
+struct IsVecImpl<::fn::Vec<T, N, P>> : std::true_type {};
+
+template <class T>
+struct IsInplaceVecImpl : std::false_type {};
+template <class T, std::size_t N>
+struct IsInplaceVecImpl<::fn::InplaceVec<T, N>> : std::true_type {};
+
+template <class T>
+struct IsEnumMapImpl : std::false_type {};
+template <class E, class T, std::size_t N>
+struct IsEnumMapImpl<::fn::EnumMap<E, T, N>> : std::true_type {};
+
+template <class T>
+struct IsSettingImpl : std::false_type {};
+template <class T, class C>
+struct IsSettingImpl<::fn::Setting<T, C>> : std::true_type {};
+
+template <class T>
+struct IsAnnotationImpl : std::false_type {};
+template <FixedString S>
+struct IsAnnotationImpl<::fn::Doc<S>> : std::true_type {};
+template <FixedString S>
+struct IsAnnotationImpl<::fn::Since<S>> : std::true_type {};
+template <FixedString S>
+struct IsAnnotationImpl<::fn::Group<S>> : std::true_type {};
+template <>
+struct IsAnnotationImpl<::fn::Hidden> : std::true_type {};
+
+template <class P>
+struct RangeBoundsImpl {
+    static constexpr bool kHas = false;
+};
+template <auto Lo, auto Hi>
+struct RangeBoundsImpl<::fn::Range<Lo, Hi>> {
+    static constexpr bool kHas = true;
+    static constexpr auto kLo = Lo;
+    static constexpr auto kHi = Hi;
+};
+
+template <class M>
+struct EnumKeyOf;
+template <class E, class T, std::size_t N>
+struct EnumKeyOf<::fn::EnumMap<E, T, N>> {
+    using Type = E;
+};
+
+template <class F, class V>
+constexpr void VisitDeepValue(std::string_view name, V& value, F& f,
+                              int depth) {
+    f(name, value, depth);
+    using Raw = std::remove_cvref_t<V>;
+    if constexpr (IsSettingImpl<Raw>::value) {
+        VisitDeepValue(name, value.value, f, depth);
+    } else if constexpr (IsOptionImpl<Raw>::value) {
+        if (value.HasValue()) VisitDeepValue(name, value.Value(), f, depth + 1);
+    } else if constexpr (IsVecImpl<Raw>::value ||
+                         IsInplaceVecImpl<Raw>::value) {
+        for (std::size_t i = 0; i < value.Size(); ++i)
+            VisitDeepValue(name, value[i], f, depth + 1);
+    } else if constexpr (IsEnumMapImpl<Raw>::value) {
+        using Key = typename EnumKeyOf<Raw>::Type;
+        for (std::size_t i = 0; i < Raw::size(); ++i)
+            VisitDeepValue(name, value[static_cast<Key>(i)], f, depth + 1);
+    } else if constexpr (::fn::Reflectable<Raw>) {
+        ForEachField(value, [&](std::string_view sub, auto& field) {
+            VisitDeepValue(sub, field, f, depth + 1);
+        });
+    }
+}
+
+}  // namespace detail
+
+template <class T>
+constexpr bool IsOptionV = detail::IsOptionImpl<std::remove_cvref_t<T>>::value;
+template <class T>
+constexpr bool IsVecV = detail::IsVecImpl<std::remove_cvref_t<T>>::value;
+template <class T>
+constexpr bool IsInplaceVecV =
+    detail::IsInplaceVecImpl<std::remove_cvref_t<T>>::value;
+template <class T>
+constexpr bool IsEnumMapV =
+    detail::IsEnumMapImpl<std::remove_cvref_t<T>>::value;
+template <class T>
+constexpr bool IsSettingV =
+    detail::IsSettingImpl<std::remove_cvref_t<T>>::value;
+template <class T>
+constexpr bool IsAnnotationV =
+    detail::IsAnnotationImpl<std::remove_cvref_t<T>>::value;
+template <class P>
+constexpr bool HasRangeV = detail::RangeBoundsImpl<P>::kHas;
+
+// What: kind of a field type for format dispatch (json/kv/ser).
+// Low-level: compile-time trait fold, ни во что не lowers.
+// Cost: compile time only.
+// Thread: any.
+template <class T>
+constexpr FieldKind FieldKindOf() noexcept {
+    using Raw = std::remove_cvref_t<T>;
+    if constexpr (IsAnnotationV<Raw>) return FieldKind::Annotation;
+    else if constexpr (IsSettingV<Raw>) return FieldKind::Setting;
+    else if constexpr (IsOptionV<Raw>) return FieldKind::Option;
+    else if constexpr (IsVecV<Raw>) return FieldKind::Vec;
+    else if constexpr (IsInplaceVecV<Raw>) return FieldKind::InplaceVec;
+    else if constexpr (IsEnumMapV<Raw>) return FieldKind::EnumMap;
+    else if constexpr (::fn::Reflectable<Raw>) return FieldKind::Aggregate;
+    else return FieldKind::Scalar;
+}
+
+// What: visit every field, recursing into Setting/Option/containers/aggs.
+// Low-level: ForEachField + index loops, ни во что не lowers.
+// Cost: O(fields x depth); без аллокаций.
+// Thread: owning thread.
+template <class T, class F>
+constexpr void ForEachDeep(T& obj, F&& f, int depth = 0) {
+    static_assert(::fn::Reflectable<std::remove_cvref_t<T>>);
+    ForEachField(obj, [&](std::string_view name, auto& field) {
+        detail::VisitDeepValue(name, field, f, depth);
+    });
+}
+
+// What: const deep visit (read-only traversal of nested fields).
+// Low-level: ForEachField + index loops, ни во что не lowers.
+// Cost: O(fields x depth); без аллокаций.
+// Thread: any while the object is not mutated.
+template <class T, class F>
+constexpr void ForEachDeep(const T& obj, F&& f, int depth = 0) {
+    static_assert(::fn::Reflectable<std::remove_cvref_t<T>>);
+    ForEachField(obj, [&](std::string_view name, const auto& field) {
+        detail::VisitDeepValue(name, field, f, depth);
+    });
+}
+
+// What: enum name by value (empty when out of range or unmapped).
+// Low-level: bounds check + table lookup, ни во что не lowers.
+// Cost: O(1).
+// Thread: any.
+template <class E>
+constexpr std::string_view EnumToString(E e) noexcept {
+    using U = std::underlying_type_t<E>;
+    const auto i = static_cast<std::size_t>(static_cast<U>(e));
+    if (i >= EnumNames<E>::kCount) return {};
+    return EnumNames<E>::kValues[i];
+}
+
+// What: whether the enum value is inside the mapped range.
+// Low-level: integer compare, ни во что не lowers.
+// Cost: O(1).
+// Thread: any.
+template <class E>
+constexpr bool EnumIsValid(E e) noexcept {
+    return static_cast<std::size_t>(static_cast<std::underlying_type_t<E>>(e)) <
+           EnumNames<E>::kCount;
+}
+
+// What: parse an enum name back to value (empty Option when unknown).
+// Low-level: linear scan over kValues, ни во что не lowers.
+// Cost: O(count x len); без аллокаций.
+// Thread: any.
+template <class E>
+constexpr ::fn::Option<E> EnumParse(std::string_view s) noexcept {
+    for (std::size_t i = 0; i < EnumNames<E>::kCount; ++i) {
+        if (EnumNames<E>::kValues[i] == s)
+            return ::fn::Option<E>{
+                static_cast<E>(static_cast<std::underlying_type_t<E>>(i))};
+    }
+    return {};
 }
 
 }  // namespace reflect
