@@ -854,8 +854,12 @@ inline size_t WritePluginPsJson(const PsRow *rows, size_t n, char *out,
   size_t dropped = 0;
   for (size_t i = 0; i < n; ++i) {
     // Measure first (no buffer touched), then commit the row only whole.
+    // The separator belongs to position i > 0 in the FULL output, not to
+    // the written prefix: a dropped row 0 followed by a kept row 1 still
+    // needs no comma, while a kept row after a DROPPED row 0 must not
+    // count one either — snprintf semantics (returned length = full).
     PsJsonWriter m{nullptr, 0, 0};
-    if (any_written)
+    if (i > 0)
       m.emit_c(',');
     m.row(rows[i]);
     const size_t need = m.pos;

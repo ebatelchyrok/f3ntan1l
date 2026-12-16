@@ -612,6 +612,9 @@ public:
   // mode (DLLs carry no PluginState, the Publish filter is their gating).
   // Publish skips such subscribers (K-02: подписки не срабатывают).
   bool IsSuspendedCodeAddress(const void *addr) noexcept;
+  // SAM-178: Publish fast-path — one lock+scan per Publish instead of one
+  // per subscriber; false means IsSuspendedCodeAddress is pure overhead.
+  bool AnySuspended() noexcept;
   // SAM-178 (plan_v3 K-16/K-19, `f3n ps` задел): JSON snapshot over live
   // modules (WritePluginPsJson schema). Always NUL-terminated; returns the
   // needed length like snprintf.

@@ -2182,6 +2182,10 @@ void CoffLoader::Unload(LoadedCoff &mod) {
     CallOnUnloadSEH(mod.callbacks.OnUnload, mod.callbacks.instance, nullptr);
   }
   FreeMappedImage(mod);
+  // SAM-178: CoreEvent::Load covers loaded AND unloaded; the legacy free
+  // path reports the unload side too (manager path below reports its own).
+  HostJournal().Record(CurrentTickCount(), CoreEvent::Load, 0,
+                       static_cast<uint32_t>(LoadError::Ok));
 }
 
 // --- ModuleManager ---
@@ -2222,7 +2226,10 @@ bool PreReadObjManifest(const uint8_t *data, size_t size,
   for (uint32_t i = 0; i < obj.nsym;) {
     const auto &s = obj.syms[i];
     uint32_t adv = 1 + s.NumberOfAuxSymbols;
-    if (s.SectionNumber == 0 || s.SectionNumber > obj.nsec) {
+    // Defined sections are 1..nsec only: 0 is UNDEF, negatives are
+    // ABS (-1)/DEBUG (-2)/etc and must not index secs[] (else OOB read
+    // on hostile .obj before load). Same shape as the audit at :715.
+    if (s.SectionNumber <= 0 || s.SectionNumber > obj.nsec) {
       if (adv == 0)
         break;
       i += adv;
@@ -2298,9 +2305,10 @@ bool PreReadDllManifest(const std::wstring &path, PreReadManifest &out) {
 } // namespace
 
 bool ModuleManager::LoadPlugin(const std::wstring &path) {
-  return LoadPluginEx(
-      path, dota::coff::kCapDefault,
-      static_cast<size_t>(dota::coff::kDefaultModuleQuotaBytes));
+  // SAM-178: the single-file path runs the same ordered pipeline (manifest
+  // pre-read, Kahn, journaled steps) as a batch of one, so production loads
+  // never depend on filename order even outside LoadPluginsOrdered.
+  return LoadPluginsOrdered(&path, 1);
 }
 
 bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
@@ -2499,8 +2507,11 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
   quarantine_retry_ms_.erase(mod.env.module_id);
   // SAM-159: kernel state hop (K-02). Reloading is kept: the slot is being
   // swapped by ReloadCoffAt, Unloading would lose that.
-  if (mod.state != PluginState::Reloading)
-    PluginStateTryEnter(mod.state, PluginState::Unloading);
+  const uint32_t tick = CurrentTickCount();
+  if (mod.state != PluginState::Reloading &&
+      PluginStateTryEnter(mod.state, PluginState::Unloading))
+    HostJournal().Record(tick, CoreEvent::StateChange, mod.env.module_id,
+                         static_cast<uint32_t>(PluginState::Unloading));
   SweepQuotaForModule(&mod.env);
   // Heap memory is gone via the sweep; drop its bookkeeping silently so the
   // close-all below reports only real handle leaks (K-06).
@@ -2514,7 +2525,12 @@ bool ModuleManager::UnloadCoffAt(size_t index) {
   FreeMappedImage(mod.image);
   mod.env.api.reset();
   mod.loaded = false;
-  PluginStateTryEnter(mod.state, PluginState::Gone);
+  if (PluginStateTryEnter(mod.state, PluginState::Gone))
+    HostJournal().Record(tick, CoreEvent::StateChange, mod.env.module_id,
+                         static_cast<uint32_t>(PluginState::Gone));
+  // SAM-178: Load covers loaded AND unloaded — the unload side lands here.
+  HostJournal().Record(tick, CoreEvent::Load, mod.env.module_id,
+                       static_cast<uint32_t>(LoadError::Ok));
   return true;
 }
 
@@ -2670,11 +2686,15 @@ bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
     OutputDebugStringA(("[Fentanyl] " + msg + "\n").c_str());
     return false;
   }
-  // Step 3 (K-01.5): load in dependency order.
+  // Step 3 (K-01.5): load in dependency order. Direct LoadPluginEx with the
+  // LoadPlugin defaults (LoadPlugin itself routes here; calling it would
+  // recurse).
   QueryPerformanceCounter(&t0);
   bool all_ok = true;
   for (size_t k = 0; k < count; ++k) {
-    if (!LoadPlugin(paths[order[k]]))
+    if (!LoadPluginEx(paths[order[k]], dota::coff::kCapDefault,
+                      static_cast<size_t>(
+                          dota::coff::kDefaultModuleQuotaBytes)))
       all_ok = false;
   }
   const uint64_t load_us = stamp_us(t0);
@@ -2734,6 +2754,20 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
   return WritePluginPsJson(rows.data(), rows.size(), out, cap);
 }
 
+bool ModuleManager::AnySuspended() noexcept {
+  const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (const auto &m : coff_modules_) {
+    if (m->loaded && !m->faulted && m->state == PluginState::Suspended)
+      return true;
+  }
+  for (const auto &d : dll_modules_) {
+    if (!d.faulted && !::fn::ModeAllowed(d.manifest_modes, mode))
+      return true;
+  }
+  return false;
+}
+
 bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
   if (!addr)
     return false;
@@ -2748,9 +2782,13 @@ bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
         return true;
     }
   }
+  if (dll_modules_.empty())
+    return false;
   // SAM-178: DLL modules carry no PluginState, so mode gating is purely the
   // Publish filter above: a callback inside a mode-mismatched DLL is
   // suspended. HMODULE is the image base, which resolves the owner.
+  // GetModuleHandleExW takes the loader lock: only call it when DLL modules
+  // exist at all (see the empty check above).
   HMODULE hm = nullptr;
   if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -2803,9 +2841,13 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
 
   // SAM-159: Running/Ready/Faulted/Suspended -> Reloading on the kernel path.
   // UnloadCoffAt keeps Reloading (no Unloading hop) so the swap reads as one.
+  // SAM-178: the Reloading hops bracket the quarantine window, so a stuck
+  // drain is visible in the journal as Reloading without a matching Ready.
   const PluginState prev_state = coff_modules_[index]->state;
   if (!PluginStateTryEnter(coff_modules_[index]->state, PluginState::Reloading))
     return false;
+  HostJournal().Record(CurrentTickCount(), CoreEvent::StateChange, module_id,
+                       static_cast<uint32_t>(PluginState::Reloading));
   if (!UnloadCoffAt(index)) {
     // Карантин: старое поколение остаётся активным до дренирования.
     // Откладываем повторную попытку, чтобы опрос не вставал в дренирование
@@ -2813,7 +2855,9 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
     // слот навсегда застрянет в Reloading (повторный Reloading->Reloading
     // запрещён таблицей) и горячая перезагрузка умрёт при живом модуле.
     quarantine_retry_ms_[module_id] = GetTickCount64() + 30'000ULL;
-    PluginStateTryEnter(coff_modules_[index]->state, prev_state);
+    if (PluginStateTryEnter(coff_modules_[index]->state, prev_state))
+      HostJournal().Record(CurrentTickCount(), CoreEvent::StateChange,
+                           module_id, static_cast<uint32_t>(prev_state));
     return false;
   }
   quarantine_retry_ms_.erase(module_id);
@@ -2842,7 +2886,10 @@ bool ModuleManager::ReloadCoffAt(size_t index) {
   slot.loaded = true;
   // SAM-159: Reloading -> Ready; the next tick moves it to Running.
   // RegisterImage already landed in LoadInto (before its success print).
-  PluginStateTryEnter(slot.state, PluginState::Ready);
+  if (PluginStateTryEnter(slot.state, PluginState::Ready))
+    HostJournal().Record(CurrentTickCount(), CoreEvent::StateChange,
+                         slot.env.module_id,
+                         static_cast<uint32_t>(PluginState::Ready));
   PublishEnvRange(slot);
   // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
   slot.faulted = false;
@@ -3190,8 +3237,12 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     snap.image_size = image_size;
     snap.owner_token = owner_token;
     *out_snap = std::move(snap);
-    // SAM-178 (plan_v3 K-16): contained crash is one Fault journal event.
+    // SAM-178 (plan_v3 K-16): contained crash is one Fault journal event
+    // plus the StateChange into Faulted (transitions are journalled, not
+    // just the crash itself).
     HostJournal().Record(found->fault_tick, CoreEvent::Fault, module_id, code);
+    HostJournal().Record(found->fault_tick, CoreEvent::StateChange, module_id,
+                         static_cast<uint32_t>(PluginState::Faulted));
   }
   // Unsafe hooks go first: no trampoline may point into freed image code
   // (same order as KernelObjectManager::CloseOwner; the image is still
@@ -3265,7 +3316,10 @@ void ModuleManager::MarkDllFaulted(const void *cb_addr,
       d.faulted = true;
       d.fault_code = code;
       // SAM-178 (plan_v3 K-16): DLL containment has no module_id (host-wide).
-      HostJournal().Record(CurrentTickCount(), CoreEvent::Fault, 0, code);
+      const uint32_t tick = CurrentTickCount();
+      HostJournal().Record(tick, CoreEvent::Fault, 0, code);
+      HostJournal().Record(tick, CoreEvent::StateChange, 0,
+                           static_cast<uint32_t>(PluginState::Faulted));
       return;
     }
   }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dota/query.hpp"
+#include "dota/reliability.hpp"
 
 namespace dota {
 
@@ -746,26 +747,86 @@ inline const T* Use() noexcept {
 // SAM-178 (plan_v3 K-11): связь плагинов только по запросу. Сервис —
 // типизированный интерфейс с версией: имя — Hash64Str (хэш при компиляции),
 // версия — SemVer. Поставщик регистрирует через versioned-верб,
-// верб, потребитель открывает в OnLoad. Пропажа поставщика стирает запись
-// (ядро публикует Topic::OnServiceLost), повторный Get вернёт nullptr.
+// потребитель открывает в OnLoad. Пропажа поставщика стирает запись
+// (ядро публикует Topic::OnServiceLost); держатель Handle<T> пустеет —
+// повторный Get вернёт Err вместо висячего указателя (образ COFF уже
+// освобождён, кэшировать сырой const T* через OnLoad запрещено).
+// Сигнал — Topic из EventBus; почтовый ящик — svc::Mailbox; общие данные —
+// svc::Shared; точка расширения — svc::Extension. Транспорт всех четырёх —
+// вербы сервисов, новых ABI-вербов нет.
 namespace svc {
+
+// What: причина, по которой Handle<T>::Get не вернул живой сервис.
+// Low-level: чистое enum, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+enum class SvcFault : uint8_t { NoApi = 0, NoProvider = 1, VersionMismatch = 2 };
+
+// What: самопустеющий захват versioned-сервиса; каждый Get переопрашивает
+// ядро, поэтому выгрузка поставщика даёт Err, а не висячий указатель.
+// Low-level: один верб Service_QueryVersioned на Get, без копирования.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+template <typename T>
+class Handle {
+// What: взять захват сервиса (пустой, пока Get не вернул Ok).
+// Low-level: только zero-init, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+public:
+    static Handle Open() noexcept { return Handle{}; }
+// What: переопросить ядро и вернуть живой интерфейс или причину отказа.
+// Low-level: один верб Service_QueryVersioned через общий detail-хелпер.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+    fn::Result<const T*, SvcFault> Get() const noexcept {
+        SemVer actual{};
+        const void* raw = detail::ServiceQueryVersionedRaw(
+            T::kServiceId, T::kMinVersion, &actual);
+        if (!raw) {
+            const bool versioned =
+                actual.major != 0 || actual.minor != 0 || actual.patch != 0;
+            return fn::Result<const T*, SvcFault>::Err(
+                !detail::g_Api || !detail::g_Api->Service_QueryVersioned
+                    ? SvcFault::NoApi
+                    : (versioned ? SvcFault::VersionMismatch
+                                 : SvcFault::NoProvider));
+        }
+        return fn::Result<const T*, SvcFault>::Ok(
+            static_cast<const T*>(raw));
+    }
+// What: проверить наличие живого провайдера без открытия.
+// Low-level: сводится к Get().IsOk(), один верб Service_QueryVersioned.
+// Cost: как один QueryVersioned; без аллокаций.
+// Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+    bool Has() const noexcept { return Get().IsOk(); }
+
+private:
+    constexpr Handle() noexcept = default;
+};
 
 // What: открыть обязательный сервис; null — провайдер отсутствует или
 // старше kMinVersion (без него грузиться нельзя, см. DotaPluginDeps).
+// Сырой указатель НЕ кэшировать через OnLoad: для удержания есть Handle.
 // Low-level: один верб Service_QueryVersioned, без копирования.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
 template <typename T>
 struct Need {
+// What: открыть обязательный сервис; null — провайдера нет или версия старее.
+// Low-level: один верб Service_QueryVersioned, без копирования.
+// Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
     static const T* Get() noexcept {
-        // MSVC C3878: явный вызов SDK::UseVersioned<T> здесь не собирается,
-        // поэтому прямой верб без template-id (семантика та же).
-        if (!detail::g_Api || !detail::g_Api->Service_QueryVersioned)
-            return nullptr;
         SemVer actual{};
-        return static_cast<const T*>(detail::g_Api->Service_QueryVersioned(
+        return static_cast<const T*>(detail::ServiceQueryVersionedRaw(
             T::kServiceId, T::kMinVersion, &actual));
     }
+// What: взять самопустеющий захват обязательного сервиса.
+// Low-level: только zero-init, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+    static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 };
 
 // What: открыть необязательный сервис; null — норма (провайдера нет).
@@ -775,17 +836,159 @@ struct Need {
 template <typename T>
 struct Want {
 // What: открывает необязательный сервис; null — норма (провайдера нет).
+// Сырой указатель НЕ кэшировать: для удержания есть Handle.
 // Low-level: делегирует Need<T>::Get, один верб Service_QueryVersioned.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: любой уровень, где доступна API-таблица.
     static const T* Get() noexcept {
         return Need<T>::Get();
     }
+// What: взять самопустеющий захват необязательного сервиса.
+// Low-level: только zero-init, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+    static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 // What: проверяет наличие провайдера сервиса без открытия.
-// Low-level: сводится к Get() != nullptr, без копирования.
+// Low-level: сводится к Open().Has(), один верб Service_QueryVersioned.
 // Cost: как один QueryVersioned; без аллокаций.
 // Thread: любой уровень, где доступна API-таблица.
-    static bool Has() noexcept { return Get() != nullptr; }
+    static bool Has() noexcept { return Open().Has(); }
+};
+
+// What: очередь сообщений K-11 (почтовый ящик) на стороне поставщика:
+// фиксированный массив, без аллокаций; читатели — через сервис-эндпоинт.
+// Потеря поставщика роняет Handle эндпоинта, очередь умирает с модулем.
+// Low-level: чистый value-тип поверх массива, без вербов хоста.
+// Cost: O(1) на операцию, без аллокаций и блокировок (порядок задаёт
+// вызывающий: обычно только игровой поток, как прямой вызов сервиса).
+// Thread: один поток; межпоточный порядок — ответственностью поставщика.
+template <typename T, size_t N>
+class Mailbox {
+    static_assert(N > 0, "svc::Mailbox capacity must be > 0");
+// What: положить сообщение; false — очередь полна (сообщение отброшено).
+// Low-level: копия в слот под счётчиком, без вербов хоста.
+// Cost: O(1), одна копия T, без аллокаций.
+// Thread: см. класс: порядок — ответственностью поставщика.
+public:
+    bool TryPush(const T& msg) noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        if (count_ >= N)
+            return false;
+        buf_[(head_ + count_) % N] = msg;
+        ++count_;
+        return true;
+    }
+// What: забрать старейшее сообщение; false — очередь пуста.
+// Low-level: копия из слота под счётчиком, без вербов хоста.
+// Cost: O(1), одна копия T, без аллокаций.
+// Thread: см. класс: порядок — ответственностью поставщика.
+    bool TryPop(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        if (count_ == 0)
+            return false;
+        out = buf_[head_];
+        head_ = (head_ + 1) % N;
+        --count_;
+        return true;
+    }
+// What: число непрочитанных сообщений.
+// Low-level: чтение счётчика, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: см. класс: порядок — ответственностью поставщика.
+    size_t Size() const noexcept { return count_; }
+// What: сбросить очередь без чтения.
+// Low-level: только счётчики, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: см. класс: порядок — ответственностью поставщика.
+    void Clear() noexcept { head_ = 0; count_ = 0; }
+
+private:
+    T buf_[N]{};
+    size_t head_ = 0;
+    size_t count_ = 0;
+};
+
+// What: общие данные K-11 на стороне поставщика: писатель публикует версии,
+// читатели забирают неизменяемый снимок; копия читателя переживает выгрузку
+// писателя (память читателя, не ядра).
+// Low-level: чистый value-тип поверх копии, без вербов хоста.
+// Cost: одна копия T на Publish/Snapshot, без аллокаций.
+// Thread: один поток (порядок — ответственностью поставщика).
+template <typename T>
+class Shared {
+// What: опубликовать новую версию снимка.
+// Low-level: копия в ячейку + инкремент поколения, без вербов хоста.
+// Cost: одна копия T, без аллокаций.
+// Thread: см. класс: порядок — ответственностью поставщика.
+public:
+    void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        snapshot_ = v;
+        ++gen_;
+    }
+// What: забрать снимок, если поколение новее seen; seen обновляется.
+// Low-level: сравнение поколений + копия, без вербов хоста.
+// Cost: ноль копий без изменений, одна копия T на новую версию.
+// Thread: см. класс: порядок — ответственностью поставщика.
+    bool Snapshot(T& out, uint64_t& seen) const
+        noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        if (seen == gen_)
+            return false;
+        out = snapshot_;
+        seen = gen_;
+        return true;
+    }
+// What: текущее поколение (для диагностики журнала).
+// Low-level: чтение счётчика, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: см. класс: порядок — ответственностью поставщика.
+    uint64_t Generation() const noexcept { return gen_; }
+
+private:
+    T snapshot_{};
+    uint64_t gen_ = 0;
+};
+
+// What: точка расширения K-11 («плагины для плагинов»): реестр реализаций
+// чужого контракта; фиксированный массив, без аллокаций.
+// Low-level: линейный поиск по массиву id->fn, без вербов хоста.
+// Cost: O(N) на Find, без аллокаций.
+// Thread: регистрация — на Init, чтение — на Game (порядок — поставщика).
+template <typename Fn, size_t N>
+class Extension {
+    static_assert(N > 0, "svc::Extension capacity must be > 0");
+// What: добавить реализацию под id; false — нет места или fn null.
+// Low-level: запись в первый свободный слот, без вербов хоста.
+// Cost: O(1), без аллокаций.
+// Thread: уровень Init (регистрация до первого чтения).
+public:
+    bool Add(Hash64 id, Fn* fn) noexcept {
+        if (fn == nullptr || count_ >= N)
+            return false;
+        entries_[count_] = Entry{id, fn};
+        ++count_;
+        return true;
+    }
+// What: найти реализацию под id; null — не зарегистрирована.
+// Low-level: линейный поиск, без вербов хоста.
+// Cost: O(N), без аллокаций.
+// Thread: любой уровень после Init.
+    Fn* Find(Hash64 id) const noexcept {
+        for (size_t i = 0; i < count_; ++i)
+            if (entries_[i].id == id)
+                return entries_[i].fn;
+        return nullptr;
+    }
+// What: число зарегистрированных реализаций.
+// Low-level: чтение счётчика, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой уровень после Init.
+    size_t Size() const noexcept { return count_; }
+
+private:
+    struct Entry {
+        Hash64 id = 0;
+        Fn* fn = nullptr;
+    };
+    Entry entries_[N]{};
+    size_t count_ = 0;
 };
 
 } // namespace svc

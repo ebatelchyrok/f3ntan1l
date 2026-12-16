@@ -697,13 +697,46 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     dota::detail::InitControlledRuntimes(host_impl::GetHostApiTable());
     // SAM-178 (plan_v3 K-01): host-side boot steps land in BootLog/journal
     // here; ReadManifests/SortDeps/LoadPackages follow in LoadPluginsOrdered,
-    // EnterMode in SetHostMode. CheckGame/CheckPatterns have no dedicated
-    // check in this build (interface resolution is lazy per-tick), so they
-    // stay Skipped explicitly instead of a fake zero — see BootLog contract.
-    host::HostBootLog().Record(host::BootStep::CheckGame, 0,
-                               host::BootStatus::Skipped);
-    host::HostBootLog().Record(host::BootStep::CheckPatterns, 0,
-                               host::BootStatus::Skipped);
+    // EnterMode in SetHostMode. CheckGame verifies the linked X-table
+    // version/pin against the compiled dump constants; CheckPatterns
+    // self-tests the COFF safe-external allowlist (safe resolves,
+    // banned/unknown do not) — both timed and journaled per the BootLog
+    // contract (kernel_process.hpp: every step writes one Boot record).
+    {
+      LARGE_INTEGER f{}, t0{}, t1{};
+      QueryPerformanceFrequency(&f);
+      QueryPerformanceCounter(&t0);
+      const auto *table = host_impl::GetHostApiTable();
+      const bool ok = table &&
+                      table->version == dota::detail::kCurrentApiVersion &&
+                      table->pin == dota::detail::kApiPin;
+      QueryPerformanceCounter(&t1);
+      const uint64_t us = host::QpcDeltaUs(t0, t1, f);
+      host::HostBootLog().Record(host::BootStep::CheckGame, us,
+                                 ok ? host::BootStatus::Ran
+                                    : host::BootStatus::Failed);
+      host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
+                                 static_cast<uint32_t>(host::BootStep::CheckGame),
+                                 us);
+    }
+    {
+      LARGE_INTEGER f{}, t0{}, t1{};
+      QueryPerformanceFrequency(&f);
+      QueryPerformanceCounter(&t0);
+      const bool ok =
+          host::CoffLoader::CheckExternal("memcpy", nullptr) &&
+          !host::CoffLoader::CheckExternal("__CxxFrameHandler4", nullptr) &&
+          !host::CoffLoader::CheckExternal("NoSuchProc_NOPE", nullptr);
+      QueryPerformanceCounter(&t1);
+      const uint64_t us = host::QpcDeltaUs(t0, t1, f);
+      host::HostBootLog().Record(host::BootStep::CheckPatterns, us,
+                                 ok ? host::BootStatus::Ran
+                                    : host::BootStatus::Failed);
+      host::HostJournal().Record(0, host::CoreEvent::Boot, 0,
+                                 static_cast<uint32_t>(
+                                     host::BootStep::CheckPatterns),
+                                 us);
+    }
     // BuildBridges is the bridge Initialize; BuildXTable is the constexpr
     // kHostTable (linked, no runtime build — honest zero).
     LARGE_INTEGER bfreq{}, bt0{}, bt1{};

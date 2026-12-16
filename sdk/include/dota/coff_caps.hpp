@@ -114,6 +114,11 @@ inline constexpr char kManifestNameSymbol[] = "DotaPluginName";
 // зависимостей нет. Все записи жёсткие (Need); неизвестные хосту имена —
 // внешние сервисы, на порядок не влияют; цикл среди известных — отказ
 // загрузки участников (E1019).
+// Single-source rule: когда у плагина есть constexpr fn::Manifest,
+// оба сырых экспорта обязаны повторять kManifest.name/kManifest.deps —
+// зафиксировать через static_assert(fn::ManifestExportsMatch(
+// DotaPluginName, DotaPluginDeps, kManifest)) рядом с экспортами, иначе
+// граф порядка и объявленный манифест молча разойдутся.
 inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 
 // What: предикат ошибки загрузки E1019 для бит режимов — тот же код, что

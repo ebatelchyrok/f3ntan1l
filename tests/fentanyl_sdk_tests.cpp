@@ -10,6 +10,7 @@
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
+#include <dota/services.hpp>
 #include <dota/units.hpp>
 #include <dota/unsafe.hpp>
 #include <fn/clock.hpp>
@@ -23212,6 +23213,9 @@ bool RunSuiteSam175(const HostBindings &host,
       uint64_t lifecycle_sub = 0;
       uint64_t middleware_sub = 0;
       uint32_t consume_flag = 0;
+      // SAM-178: хвост ProbeService (peer_seen_in_onload), смещения старых
+      // полей не тронуты.
+      uint32_t peer_seen_in_onload = 0;
     };
     const auto query_probe = [&]() {
       return static_cast<const ProbeServiceMirror *>(
@@ -23522,11 +23526,16 @@ bool RunSuiteSam175(const HostBindings &host,
   return true;
 }
 
+// SAM-178: две ступеньки для end-to-end теста Extension (реестр + вызов).
+static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
+static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
+using Sam178StepFn = uint32_t(uint32_t);
+
 // ==================== SUITE SAM-178: ordered boot, modes, journal, ps ====
 // plan_v3 K-01/K-11/K-15/K-16: header-only predicates (dependency order,
 // mode gating, ring journal, ps JSON) plus live wiring (mode round-trip,
 // ordered load, ps export).
-bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *,
+bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *api,
                     const TestPaths &paths) {
   std::printf("[Suite SAM-178] Ordered load, modes, journal, ps JSON...\n");
   // --- K-01: dependency order over manifest names (header-only Kahn). ---
@@ -23617,7 +23626,7 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
     CHECK(host::WritePluginPsJson(nullptr, 0, e, sizeof(e)) == 14);
     CHECK(std::string(e) == "{\"plugins\":[]}");
   }
-  // --- Live wiring: mode round-trip, ordered load, ps export. ---
+  // --- Live wiring: mode round-trip (host only, no plugins). ---
   {
     CHECK(host.GetHostMode && host.SetHostMode);
     CHECK(host.GetHostMode() == ::fn::kModeMatch);
@@ -23630,21 +23639,190 @@ bool RunSuiteSam178(const HostBindings &host, const dota::detail::CoreApiTable *
     host.SetHostMode(::fn::kModeMatch);
     CHECK(host.GetHostMode() == ::fn::kModeMatch);
   }
+  // --- K-11 channels: header-only mailbox/shared/extension. ---
+  {
+    dota::svc::Mailbox<uint32_t, 4> mb;
+    uint32_t v = 0;
+    CHECK(!mb.TryPop(v));
+    CHECK(mb.TryPush(7) && mb.TryPush(8) && mb.TryPush(9) && mb.TryPush(10));
+    CHECK(!mb.TryPush(11)); // full: drop, no overwrite
+    CHECK(mb.Size() == 4);
+    CHECK(mb.TryPop(v) && v == 7);
+    CHECK(mb.TryPop(v) && v == 8);
+    CHECK(mb.Size() == 2);
+    mb.Clear();
+    CHECK(mb.Size() == 0 && !mb.TryPop(v));
+
+    dota::svc::Shared<uint32_t> sh;
+    uint64_t seen = 0;
+    CHECK(!sh.Snapshot(v, seen)); // nothing published yet
+    sh.Publish(42);
+    CHECK(sh.Snapshot(v, seen) && v == 42);
+    CHECK(!sh.Snapshot(v, seen)); // same generation: no copy
+    sh.Publish(43);
+    CHECK(sh.Snapshot(v, seen) && v == 43 && sh.Generation() == 2);
+
+    dota::svc::Extension<Sam178StepFn, 2> ext;
+    CHECK(ext.Size() == 0);
+    CHECK(ext.Find(dota::Hash64Str("sam178/a")) == nullptr);
+    CHECK(ext.Add(dota::Hash64Str("sam178/a"), &Sam178StepA));
+    CHECK(ext.Add(dota::Hash64Str("sam178/b"), &Sam178StepB));
+    CHECK(!ext.Add(dota::Hash64Str("sam178/c"), &Sam178StepA)); // full
+    CHECK(!ext.Add(dota::Hash64Str("sam178/d"), nullptr));     // null fn
+    CHECK(ext.Size() == 2);
+    CHECK(ext.Find(dota::Hash64Str("sam178/a")) == &Sam178StepA);
+    CHECK(ext.Find(dota::Hash64Str("sam178/nope")) == nullptr);
+    CHECK(ext.Find(dota::Hash64Str("sam178/a"))(41) == 42);
+    CHECK(ext.Find(dota::Hash64Str("sam178/b"))(21) == 42);
+  }
+  // --- K-11 live handle: re-querying grip over a host-owned provider. ---
+  // The provider stands in for another plugin's versioned service (owner 0,
+  // unique id: no other suite queries it); the consumer side below opens it
+  // from a real plugin OnLoad.
+  {
+    struct PeerV1 {
+      static constexpr dota::Hash64 kServiceId =
+          dota::Hash64Str("Sam178/PeerProbe");
+      static constexpr dota::SemVer kMinVersion{1, 0, 0};
+    };
+    static const uint32_t kPeerTable = 0x1780;
+    CHECK(api->Service_RegisterVersioned(PeerV1::kServiceId,
+                                         dota::SemVer{1, 0, 0}, &kPeerTable));
+    const auto h = dota::svc::Want<PeerV1>::Open();
+    CHECK(h.Has());
+    const auto r = h.Get();
+    CHECK(r.IsOk());
+    CHECK(static_cast<const void *>(r.Value()) ==
+          static_cast<const void *>(&kPeerTable));
+    CHECK(dota::svc::Want<PeerV1>::Has());
+  }
+  // --- K-01/K-11 end-to-end: OnLoad открывает сервис другого провайдера
+  // через упорядоченный батч; результат не зависит от имён файлов. Реальные
+  // .obj проходят PreRead -> Kahn -> загрузку -> OnLoad (не header-only).
   {
     CHECK(host.LoadPluginsOrdered && host.PluginsPsJson);
+    CHECK(!host.LoadPluginsOrdered(nullptr, 1)); // fail-closed
+    const auto row_count = [](const char *ps) -> size_t {
+      size_t n = 0;
+      const std::string s(ps ? ps : "");
+      const std::string key = "\"name\":\"";
+      for (size_t at = 0;
+           (at = s.find(key, at)) != std::string::npos; ++at, ++n) {
+      }
+      return n;
+    };
+    // Layout 1:1 с ProbeService в test_omni_plugin.cpp (хвост — SAM-178).
+    struct ProbeMirror178 {
+      uint32_t magic = 0;
+      uint64_t lifecycle_sub = 0;
+      uint64_t middleware_sub = 0;
+      uint32_t consume_flag = 0;
+      uint32_t peer_seen_in_onload = 0;
+    };
+    const auto query_probe = [&]() {
+      return static_cast<const ProbeMirror178 *>(
+          api->Service_Query(dota::Hash64Str("TestOmniPlugin/ProbeService")));
+    };
+    std::error_code ec;
+    const auto tmpdir =
+        std::filesystem::temp_directory_path(ec) / "sam178_order";
+    std::filesystem::create_directories(tmpdir, ec);
+    const auto aaa = tmpdir / "sam178_aaa_consumer.obj";
+    const auto zzz = tmpdir / "sam178_zzz_consumer.obj";
+    CHECK(std::filesystem::copy_file(
+        paths.test_obj, aaa,
+        std::filesystem::copy_options::overwrite_existing, ec));
+    CHECK(std::filesystem::copy_file(
+        paths.test_obj, zzz,
+        std::filesystem::copy_options::overwrite_existing, ec));
+    // Одно имя, потом другое: OnLoad видит провайдера в обоих случаях.
+    host.UnloadAll();
+    {
+      const wchar_t *arr[1] = {aaa.c_str()};
+      CHECK(host.LoadPluginsOrdered(arr, 1));
+    }
+    {
+      const auto *p = query_probe();
+      CHECK(p != nullptr && p->magic == 0x159F);
+      CHECK(p->peer_seen_in_onload == 1);
+    }
+    host.UnloadAll();
+    {
+      const wchar_t *arr[1] = {zzz.c_str()};
+      CHECK(host.LoadPluginsOrdered(arr, 1));
+    }
+    {
+      const auto *p = query_probe();
+      CHECK(p != nullptr && p->peer_seen_in_onload == 1);
+    }
+    host.UnloadAll();
+    // Обе копии одним батчем в обратно-алфавитном порядке: грузятся обе.
+    {
+      const std::wstring a = aaa.wstring(), z = zzz.wstring();
+      const wchar_t *arr[2] = {z.c_str(), a.c_str()};
+      CHECK(host.LoadPluginsOrdered(arr, 2));
+      char ps[8192]{};
+      CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+      CHECK(row_count(ps) == 2);
+      CHECK(std::strstr(ps, "TestOmniPlugin") != nullptr);
+      const auto *p = query_probe();
+      CHECK(p != nullptr && p->peer_seen_in_onload == 1);
+    }
+    host.UnloadAll();
+    // Два разных плагина, оба порядка входа: грузятся оба, потребитель
+    // видит провайдера независимо от порядка.
+    {
+      const std::wstring t = paths.test_obj.wstring();
+      const std::wstring f = paths.farmer_obj.wstring();
+      const wchar_t *fwd[2] = {t.c_str(), f.c_str()};
+      CHECK(host.LoadPluginsOrdered(fwd, 2));
+      char ps[8192]{};
+      CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+      CHECK(row_count(ps) == 2);
+      CHECK(std::strstr(ps, "TestOmniPlugin") != nullptr);
+      const auto *p = query_probe();
+      CHECK(p != nullptr && p->peer_seen_in_onload == 1);
+      host.UnloadAll();
+      const wchar_t *rev[2] = {f.c_str(), t.c_str()};
+      CHECK(host.LoadPluginsOrdered(rev, 2));
+      CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+      CHECK(row_count(ps) == 2);
+      CHECK(std::strstr(ps, "TestOmniPlugin") != nullptr);
+    }
+    host.UnloadAll();
+    std::filesystem::remove_all(tmpdir, ec);
+  }
+  // --- K-15 end-to-end: плагин матча Suspended в Lobby, Running в Match. ---
+  // Восстановление Match идёт ДО ассертов (fail-safe: CHECK выходит сразу,
+  // режим обязан остаться Match для следующих сьютов).
+  {
+    CHECK(host.GetHostMode && host.SetHostMode);
     host.UnloadAll();
     const std::wstring obj = paths.test_obj.wstring();
     const wchar_t *arr[1] = {obj.c_str()};
     CHECK(host.LoadPluginsOrdered(arr, 1));
-    CHECK(!host.LoadPluginsOrdered(nullptr, 1)); // fail-closed
-    char ps[4096]{};
-    const size_t n = host.PluginsPsJson(ps, sizeof(ps));
-    CHECK(n > 0 && n < sizeof(ps));
-    CHECK(std::strstr(ps, "\"plugins\"") != nullptr);
     if (host.MockReset && host.Tick) {
       host.MockReset();
       host.Tick(1, 1.0f / 30.0f);
     }
+    char ps[8192]{};
+    CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+    CHECK(std::string(ps).find("\"state\":\"Running\"") != std::string::npos);
+    host.SetHostMode(::fn::kModeLobby);
+    CHECK(host.GetHostMode() == ::fn::kModeLobby);
+    char ps_lobby[8192]{};
+    CHECK(host.PluginsPsJson(ps_lobby, sizeof(ps_lobby)) <
+          sizeof(ps_lobby));
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(std::string(ps_lobby).find("\"state\":\"Suspended\"") !=
+          std::string::npos);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    if (host.MockReset && host.Tick) {
+      host.MockReset();
+      host.Tick(2, 1.0f / 30.0f);
+    }
+    CHECK(host.PluginsPsJson(ps, sizeof(ps)) < sizeof(ps));
+    CHECK(std::string(ps).find("\"state\":\"Running\"") != std::string::npos);
     host.UnloadAll();
     CHECK(host.GetHostMode() == ::fn::kModeMatch);
   }

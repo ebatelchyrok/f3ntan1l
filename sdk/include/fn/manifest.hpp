@@ -303,4 +303,18 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
   return ManifestError::Ok;
 }
 
+// What: tie the raw pre-load exports (DotaPluginName/DotaPluginDeps, read by
+// the host without executing code) to the single-source fn::Manifest: both
+// strings must equal kManifest.name/deps, else the dep graph and the
+// declared manifest silently diverge. Enforce with static_assert at the
+// export site (see dota/coff_caps.hpp).
+// Low-level: чистое constexpr-сравнение строк, без вербов хоста.
+// Cost: compile time only.
+// Thread: compile time.
+constexpr bool ManifestExportsMatch(std::string_view name_export,
+                                    std::string_view deps_export,
+                                    const Manifest &m) noexcept {
+  return name_export == m.name && deps_export == m.deps;
+}
+
 } // namespace fn

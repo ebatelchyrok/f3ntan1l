@@ -876,6 +876,9 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
         snapshot.push_back(s);
     }
   }
+  // SAM-178: fast-path for the hot tick path — one lock+scan per Publish,
+  // not per subscriber; when nothing is suspended no IsSuspended call runs.
+  const bool any_suspended = GetModuleManager().AnySuspended();
   for (const auto &s : snapshot) {
     if (!GetModuleManager().IsLiveCodeAddress(
             reinterpret_cast<const void *>(s.cb))) {
@@ -886,7 +889,8 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
     // SAM-178 (plan_v3 K-02/K-15): a mode-suspended module receives no events
     // at all (no ticks, no orders, no notifications); the host resumes it with
     // a state hop, the plugin itself needs no event to wake up.
-    if (GetModuleManager().IsSuspendedCodeAddress(
+    if (any_suspended &&
+        GetModuleManager().IsSuspendedCodeAddress(
             reinterpret_cast<const void *>(s.cb))) {
       continue;
     }
