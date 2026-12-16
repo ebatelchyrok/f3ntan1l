@@ -2328,7 +2328,6 @@ sdk/include/fn/option_core.hpp:fn::Option::Reset
 sdk/include/fn/option_core.hpp:fn::Option::Tap
 sdk/include/fn/option_core.hpp:fn::Option::Value
 sdk/include/fn/option_core.hpp:fn::Option::ValueOr
-sdk/include/fn/option_core.hpp:fn::Option::__declspec
 sdk/include/fn/option_ops.hpp:fn::AndThen
 sdk/include/fn/option_ops.hpp:fn::Filter
 sdk/include/fn/option_ops.hpp:fn::Map
@@ -2344,7 +2343,6 @@ sdk/include/fn/option_ops.hpp:fn::OrElse
 sdk/include/fn/option_ops.hpp:fn::Tap
 sdk/include/fn/option_ops.hpp:fn::Tuple
 sdk/include/fn/option_ops.hpp:fn::Tuple::ToStdTuple
-sdk/include/fn/option_ops.hpp:fn::__declspec
 sdk/include/fn/parallel.hpp:fn::par::par_count_if
 sdk/include/fn/parallel.hpp:fn::par::reduce_unordered_f32
 sdk/include/fn/persist.hpp:FnPersistRoundtrip
@@ -2391,7 +2389,6 @@ sdk/include/fn/result_core.hpp:fn::Result::TapErr
 sdk/include/fn/result_core.hpp:fn::Result::ValPtr
 sdk/include/fn/result_core.hpp:fn::Result::Value
 sdk/include/fn/result_core.hpp:fn::Result::ValueOr
-sdk/include/fn/result_core.hpp:fn::Result::__declspec
 sdk/include/fn/result_core.hpp:fn::Result::where
 sdk/include/fn/result_ops.hpp:fn::AndThen
 sdk/include/fn/result_ops.hpp:fn::Map
@@ -2413,7 +2410,6 @@ sdk/include/fn/result_ops.hpp:fn::Result::return_void
 sdk/include/fn/result_ops.hpp:fn::Result::unhandled_exception
 sdk/include/fn/result_ops.hpp:fn::Tap
 sdk/include/fn/result_ops.hpp:fn::TapErr
-sdk/include/fn/result_ops.hpp:fn::__declspec
 sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::AverageBy
 sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::CopyTo
 sdk/include/fn/ring_buffer.hpp:fn::RingBuffer::DestroyAll
