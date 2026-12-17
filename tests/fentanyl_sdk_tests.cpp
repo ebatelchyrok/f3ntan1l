@@ -33174,9 +33174,9 @@ bool RunSuiteSam227() {
     CHECK(r.Push(dota::Vec3{100.0f, 0.0f, 0.0f}));
     CHECK(r.Push(dota::Vec3{100.0f, 100.0f, 0.0f}));
     CHECK_NEAR(r.Length().units, 200.0f, 1e-3f);
-    const auto near = r.Nearest(dota::Vec3{90.0f, 10.0f, 0.0f});
-    CHECK(near.HasValue() && near->index == 1u);
-    CHECK_NEAR(near->dist.units, 14.1421f, 1e-3f);
+    const auto nearest = r.Nearest(dota::Vec3{90.0f, 10.0f, 0.0f});
+    CHECK(nearest.HasValue() && nearest->index == 1u);
+    CHECK_NEAR(nearest->dist.units, 14.1421f, 1e-3f);
     CHECK(!dota::nav::Route<8>{}.Nearest(dota::Vec3{}).HasValue());
     dota::nav::Route<8> fork{};
     CHECK(r.BranchFrom(1, fork));
@@ -33217,10 +33217,10 @@ bool RunSuiteSam227() {
                1e-4f);
     const dota::map::CircleZone touch{dota::Vec3{20.0f, 0.0f, 0.0f},
                                       dota::Distance{10.0f}};
-    const dota::map::CircleZone far{dota::Vec3{21.0f, 0.0f, 0.0f},
-                                    dota::Distance{10.0f}};
+    const dota::map::CircleZone far_zone{dota::Vec3{21.0f, 0.0f, 0.0f},
+                                        dota::Distance{10.0f}};
     CHECK(z.Intersects(touch) && touch.Intersects(z)); // symmetry
-    CHECK(!z.Intersects(far) && !far.Intersects(z));
+    CHECK(!z.Intersects(far_zone) && !far_zone.Intersects(z));
     CHECK(!dota::map::CircleZone{}.Intersects(z));
   }
 
