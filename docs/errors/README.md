@@ -8,7 +8,8 @@
 
 - `E10xx` — загрузчик (COFF-аудит, ABI, манифест): `host/include/kernel_process.hpp`.
 - `E12xx` — ошибки компиляции (концепты и `static_assert` с действием):
-  `sdk/include/dota/human_errors.hpp`. Диапазон append-only, `E1211+` свободны.
+  `sdk/include/dota/human_errors.hpp`. Диапазон append-only, `E1222+` свободны
+  (`E1211–E1221` заняты гардами `SAM114-E11–E22`, у SAM-114 нет `E13`).
 - `E20xx` — runtime `fn::Fault`: `sdk/include/fn/fault.hpp`.
 
 ## Формат страницы

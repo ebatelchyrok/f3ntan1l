@@ -8,10 +8,14 @@
   * у каждого активного кода есть страница с заголовком `# <CODE>`,
     разделами `## До` / `## После` и ссылкой на раздел SDK из реестра;
   * нет страниц-сирот вне реестра;
-  * текст каждого кода живёт в коде (E10xx — host LoadErrorText,
-    E12xx — human_errors.hpp, E20xx — fn::FaultECode);
+  * текст каждого кода живёт в коде (E10xx и виды abi/rights —
+    host LoadErrorText, E12xx — human_errors.hpp, E20xx — fn::FaultECode);
   * удалённый код не переиспользуется: retired ∩ active пуст,
-    каждый retired встречался активным в git-истории реестра.
+    каждый retired встречался активным в git-истории реестра, удаление
+    кода без записи в retired запрещено
+    (ever_active − active − retired = ∅), retired append-only
+    (ever_retired ⊆ retired) и никогда не оживает
+    (ever_retired ∩ active = ∅) — всё по git-истории реестра.
 
 Usage:
   python tools/check/check_errors.py              # гейт над репозиторием
@@ -137,7 +141,9 @@ def check_texts(doc: dict, kernel: Path = KERNEL, human: Path = HUMAN,
         if not isinstance(e, dict):
             continue
         code, kind = e.get("code", ""), e.get("kind", "")
-        if kind == "loader":
+        if kind in ("loader", "abi", "rights"):
+            # abi/rights reuse the loader audit path: their text lives in
+            # host LoadErrorText next to the loader codes.
             if f'"{code}"' not in ktext:
                 problems.append(f"{code}: no {code} text in host LoadErrorText")
         elif kind == "compile":
@@ -146,13 +152,14 @@ def check_texts(doc: dict, kernel: Path = KERNEL, human: Path = HUMAN,
         elif kind == "runtime":
             if f'"{code}"' not in ftext:
                 problems.append(f"{code}: no {code} in fn::FaultECode")
-        # abi/rights kinds reuse the loader audit path: no extra source to pin.
     return problems
 
 
-def history_codes(repo: Path = REPO, rel: str = "docs/errors/registry.json") -> set[str]:
-    """Active codes from every committed revision of the registry."""
-    out: set[str] = set()
+def history_sets(repo: Path = REPO,
+                 rel: str = "docs/errors/registry.json") -> tuple[set[str], set[str]]:
+    """(ever_active, ever_retired) over every committed revision of the registry."""
+    ever_active: set[str] = set()
+    ever_retired: set[str] = set()
     log = subprocess.run(["git", "-C", str(repo), "log", "--format=%H", "--", rel],
                          capture_output=True, text=True)
     if log.returncode != 0:
@@ -168,19 +175,37 @@ def history_codes(repo: Path = REPO, rel: str = "docs/errors/registry.json") -> 
             continue
         for e in doc.get("codes", []):
             if isinstance(e, dict) and isinstance(e.get("code"), str):
-                out.add(e["code"])
-    return out
+                ever_active.add(e["code"])
+        for c in doc.get("retired", []):
+            if isinstance(c, str):
+                ever_retired.add(c)
+    return ever_active, ever_retired
 
 
 def check_no_reuse(doc: dict, repo: Path = REPO) -> list[str]:
-    retired = doc.get("retired", [])
-    if not retired:
-        return []
+    active = {e["code"] for e in doc.get("codes", [])
+              if isinstance(e, dict) and isinstance(e.get("code"), str)}
+    retired = {c for c in doc.get("retired", []) if isinstance(c, str)}
     try:
-        ever = history_codes(repo)
+        ever_active, ever_retired = history_sets(repo)
     except ValueError as e:
         return [str(e)]
-    return [f"registry.retired: {c} was never an active code" for c in retired if c not in ever]
+    problems = [f"registry.retired: {c} was never an active code"
+                for c in sorted(retired) if c not in ever_active]
+    # A code that was active and now is neither active nor retired was
+    # deleted without a retired entry: its reuse would pass unnoticed.
+    problems += [f"registry: {c} was removed without a retired entry "
+                 f"(deleted codes stay retired, never reused)"
+                 for c in sorted(ever_active - active - retired)]
+    # retired is append-only: dropping the entry must not free the code.
+    problems += [f"registry.retired: entry for {c} was deleted "
+                 f"(retired is append-only)"
+                 for c in sorted(ever_retired - retired)]
+    # A retired code must never become active again, even if its retired
+    # entry was deleted first.
+    problems += [f"registry: {c} reuses a retired code (never reuse removed codes)"
+                 for c in sorted(ever_retired & active)]
+    return problems
 
 
 def run() -> list[str]:
@@ -236,6 +261,18 @@ def self_test() -> None:
         # Text gap.
         _write(kernel, "nothing here")
         assert any("LoadErrorText" in p for p in check_texts(doc, kernel, human, fault))
+        # abi/rights kinds need host text too: a future ABI/rights code
+        # without LoadErrorText must fail the gate.
+        _write(kernel, '"E1001"')
+        abidoc = {"version": 1, "retired": [],
+                  "codes": [{"code": "E1101", "kind": "abi", "title": "t",
+                             "sdk": "K", "page": "docs/errors/E1001.md"},
+                            {"code": "E1001", "kind": "loader", "title": "t",
+                             "sdk": "K", "page": "docs/errors/E1001.md"}]}
+        _write(pages / "E1101.md", "# E1101\nK\n## До\n## После\n")
+        assert any("E1101" in p for p in check_texts(abidoc, kernel, human, fault)), \
+            check_texts(abidoc, kernel, human, fault)
+        (pages / "E1101.md").unlink()
         # Retired overlap + never-active retired.
         bad = {"version": 1, "retired": ["E1001"],
                "codes": [{"code": "E1001", "kind": "loader", "title": "t",
@@ -272,6 +309,27 @@ def self_test() -> None:
             never = {"version": 1, "retired": ["E0000"], "codes": []}
             assert any("never" in p for p in check_no_reuse(never, repo)), \
                 check_no_reuse(never, repo)
+            # Removal without a retired entry: E9001 was active in rev1,
+            # now it is neither active nor retired.
+            gone = {"version": 1, "retired": [], "codes": []}
+            assert any("without a retired entry" in p
+                       for p in check_no_reuse(gone, repo)), \
+                check_no_reuse(gone, repo)
+        finally:
+            REPO = old_repo
+        # Retired entry deleted, then the code reused: rev2 retires E9001,
+        # the working copy drops the retired entry and reactivates it.
+        _write(reg, json.dumps({"version": 1, "retired": ["E9001"], "codes": []}))
+        subprocess.run(["git", "-C", str(repo), "add", "."], check=True, env=full)
+        subprocess.run(["git", "-C", str(repo), "commit", "-qm", "retire"], check=True, env=full)
+        try:
+            REPO = repo
+            dropped = {"version": 1, "retired": [],
+                       "codes": [{"code": "E9001", "kind": "loader", "title": "t",
+                                  "sdk": "K", "page": "docs/errors/E9001.md"}]}
+            ps = check_no_reuse(dropped, repo)
+            assert any("retired is append-only" in p for p in ps), ps
+            assert any("reuses a retired code" in p for p in ps), ps
         finally:
             REPO = old_repo
     print("check_errors self-test: ok")

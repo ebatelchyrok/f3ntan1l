@@ -8,6 +8,8 @@
 // heap/domain string), the creation source_location ("where"), one chained
 // cause code (`Because`) and a fixed async trace (`Try()` push sites,
 // oldest innermost first, capped — R-16 without per-frame cost in plugins).
+// Frames past the cap are not stored but counted in `dropped`, and the
+// author report marks the truncation.
 //
 // Header-only, no exceptions/RTTI/TLS/statics, no allocation, trivially
 // copyable. `msg`/`file` must outlive the Fault (string literals do;
@@ -128,7 +130,8 @@ struct Fault {
     uint32_t line = 0;
     FaultCode cause = static_cast<FaultCode>(0);  // inner Because code, 0 = none
     uint8_t depth = 0;      // used trace frames
-    uint8_t _pad[3] = {};
+    uint8_t dropped = 0;    // frames lost past kMaxTrace (saturating)
+    uint8_t _pad[2] = {};
     FaultFrame trace[kMaxTrace] = {};
 
     constexpr bool operator==(const Fault&) const = default;
@@ -148,13 +151,15 @@ struct Fault {
     }
 
     // What: push one async-trace frame (co_await Try() sites, R-16).
-    // Low-level: none (fixed array, drops frames past kMaxTrace).
+    // Low-level: none (fixed array, counts frames past kMaxTrace in dropped).
     // Cost: O(1).
     // Thread: any.
     constexpr void TracePush(const char* f, uint32_t l) noexcept {
         if (depth < kMaxTrace) {
             trace[depth] = FaultFrame{f != nullptr ? f : "", l};
             ++depth;
+        } else if (dropped < 255) {
+            ++dropped;
         }
     }
 
@@ -172,6 +177,8 @@ struct Fault {
     // Low-level: none (fixed arrays, truncated to kMaxTrace).
     // Outer msg wins; an empty outer msg adopts the inner one so the inner
     // reason is not lost (only its code survives in `cause` otherwise).
+    // Frames that do not fit the cap are not stored: both sides' dropped
+    // counters plus the newly lost frames land in out.dropped (saturating).
     // Cost: O(kMaxTrace).
     // Thread: any.
     constexpr Fault Because(const Fault& inner) const noexcept {
@@ -188,6 +195,11 @@ struct Fault {
         for (uint8_t i = 0; i < depth && n < kMaxTrace; ++i) merged[n++] = trace[i];
         for (uint8_t i = 0; i < n; ++i) out.trace[i] = merged[i];
         out.depth = n;
+        const uint8_t want =
+            static_cast<uint8_t>(inner.depth + depth + (inner_file[0] != '\0' ? 1 : 0));
+        const uint32_t keep =
+            static_cast<uint32_t>(out.dropped) + inner.dropped + (want - n);
+        out.dropped = keep > 255 ? 255 : static_cast<uint8_t>(keep);
         return out;
     }
 };
@@ -243,6 +255,11 @@ void AppendFaultAuthorReport(Sink& out, const Fault& f) {
             out.Append(" ");
             detail::AppendSite(out, f.trace[i].file, f.trace[i].line);
         }
+    }
+    if (f.dropped != 0) {
+        out.Append("\nasync stack truncated: ");
+        detail::AppendUint32(out, f.dropped);
+        out.Append(" frame(s) dropped");
     }
 }
 

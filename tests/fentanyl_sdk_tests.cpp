@@ -2259,21 +2259,29 @@ struct Suite193Sink {
 };
 } // namespace
 
+// Captured Try() site lines: prove trace[0] is the innermost (Leaf) site.
+int g193_leaf_try = 0;
+int g193_mid_try = 0;
+int g193_top_try = 0;
+
 fn::Result<int, fn::Fault> Suite193Leaf() noexcept {
   fn::Result<int, fn::Fault> bad = fn::Result<int, fn::Fault>::MakeErr(
       fn::Fault::Make(fn::FaultCode::Timeout, "slow mana"));
+  g193_leaf_try = __LINE__ + 1;
   const int x = co_await bad.Try();
   (void)x;
   co_return fn::Ok(0); // unreachable: Try() suspends out on Err
 }
 
 fn::Result<int, fn::Fault> Suite193Mid() noexcept {
+  g193_mid_try = __LINE__ + 1;
   const int y = co_await Suite193Leaf().Try();
   (void)y;
   co_return fn::Ok(0); // unreachable
 }
 
 fn::Result<int, fn::Fault> Suite193Top() noexcept {
+  g193_top_try = __LINE__ + 1;
   const int z = co_await Suite193Mid().Try();
   (void)z;
   co_return fn::Ok(0); // unreachable
@@ -2307,14 +2315,15 @@ bool RunSuite193(const dota::detail::CoreApiTable *api) {
     const fn::Fault &f = r.Error();
     CHECK(f.code == fn::FaultCode::Timeout);
     CHECK(f.depth == 3);
+    CHECK(f.dropped == 0);
     for (uint8_t i = 0; i < f.depth; ++i) {
       CHECK(f.trace[i].file != nullptr && f.trace[i].file[0] != '\0');
       CHECK(f.trace[i].line != 0);
     }
-    // Three distinct Try() sites, innermost first.
-    CHECK(f.trace[0].line != f.trace[1].line);
-    CHECK(f.trace[1].line != f.trace[2].line);
-    CHECK(f.trace[0].line != f.trace[2].line);
+    // Innermost first: trace[0] is the Leaf Try() site, then Mid, then Top.
+    CHECK(f.trace[0].line == static_cast<uint32_t>(g193_leaf_try));
+    CHECK(f.trace[1].line == static_cast<uint32_t>(g193_mid_try));
+    CHECK(f.trace[2].line == static_cast<uint32_t>(g193_top_try));
     // Author report prints all 3 frames with files/lines.
     Suite193Sink author;
     fn::AppendFaultAuthorReport(author, f);
@@ -2332,6 +2341,35 @@ bool RunSuite193(const dota::detail::CoreApiTable *api) {
     CHECK(user.text.find("restart") != std::string::npos ||
           user.text.find("перезапустите") != std::string::npos);
     CHECK(user.text.find('\n') == std::string::npos);
+  }
+
+  // Trace past kMaxTrace is counted, not stored, and marked in the report.
+  {
+    fn::Fault t = fn::Fault::Make(fn::FaultCode::Timeout, "cap");
+    for (int i = 0; i < 8; ++i)
+      t.TracePush("f.cpp", static_cast<uint32_t>(100 + i));
+    CHECK(t.depth == fn::Fault::kMaxTrace);
+    CHECK(t.dropped == 2);
+    Suite193Sink trunc;
+    fn::AppendFaultAuthorReport(trunc, t);
+    CHECK(trunc.text.find("truncated") != std::string::npos);
+    CHECK(trunc.text.find("2 frame(s) dropped") != std::string::npos);
+  }
+
+  // Because() carries both sides' dropped counters plus newly lost frames.
+  {
+    fn::Fault inner = fn::Fault::Make(fn::FaultCode::NotFound, "inner");
+    for (int i = 0; i < 6; ++i)
+      inner.TracePush("i.cpp", static_cast<uint32_t>(10 + i));
+    fn::Fault outer = fn::Fault::Make(fn::FaultCode::Timeout, "outer");
+    outer.TracePush("o.cpp", 99);
+    fn::Fault merged = outer.Because(inner);
+    CHECK(merged.depth == fn::Fault::kMaxTrace);
+    // 6 inner + 1 inner site + 1 outer = 8 wanted, 6 kept.
+    CHECK(merged.dropped == 2);
+    Suite193Sink mrep;
+    fn::AppendFaultAuthorReport(mrep, merged);
+    CHECK(mrep.text.find("truncated") != std::string::npos);
   }
 
   std::printf("[Suite 193] PASSED\n");
