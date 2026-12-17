@@ -293,7 +293,9 @@ def self_test() -> int:
     # + 8 Runtime (Io_*/Timer_*, 587-594) = 595.
     # SAM-179 review round 2: +3 хоткей-верба Appendix [Group:Runtime]
     # (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
-    check(len(rows) == 598, "count", f"{len(rows)}")
+    # SAM-191: +1 Appendix [Group:Arch] верб (Supervision_ReportComponentFault,
+    # 598) = 599.
+    check(len(rows) == 599, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"

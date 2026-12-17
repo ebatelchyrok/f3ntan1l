@@ -64,6 +64,15 @@ inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullpt
 
 namespace Watchdog {
 
+// What: legacy персональных бюджетов времени (Q-30: бюджетов нет).
+// Low-level: верб Watchdog_SetBudgetUs (ABI-совместимость, хост игнорирует).
+// Cost: один верб, без аллокаций.
+// Thread: любой поток.
+//
+// Бюджетов нет: сторож один для всех — 250 мс метка в профиле, 3 с зависание
+// по лестнице (host::WatchdogPolicy, docs/recovery.md). Вызов сохранён ради
+// старых плагинов и ничего не меняет.
+[[deprecated("No time budgets (Q-30): fixed 250ms/3s watchdog, see docs/recovery.md")]]
 inline void SetBudgetUs(uint32_t max_microseconds) noexcept {
     if (detail::g_Api && detail::g_Api->Watchdog_SetBudgetUs) {
         detail::g_Api->Watchdog_SetBudgetUs(max_microseconds);
@@ -146,5 +155,42 @@ public:
                    : false;
     }
 };
+
+namespace Supervision {
+
+// What: заявить о сбое своего компонента (индекс failed из total своих).
+// Верб считает сбой на единой лестнице и возвращает scope перезапуска
+// по стратегии kManifest.restart (one_for_one/rest_for_one/one_for_all);
+// на верху лестницы — false с пустым scope (out_begin/out_count = 0/0),
+// сбой уже эскалирован в сбой модуля.
+// Low-level: один верб Supervision_ReportComponentFault, без копирования.
+// Cost: мьютекс таблицы модулей, без аллокаций.
+// Thread: любой поток (верб резолвит вызывающий модуль сам).
+inline bool ReportComponentFault(uint32_t failed, uint32_t total,
+                                 uint32_t* out_begin,
+                                 uint32_t* out_count) noexcept {
+    return detail::g_Api && detail::g_Api->Supervision_ReportComponentFault
+               ? detail::g_Api->Supervision_ReportComponentFault(
+                     failed, total, out_begin, out_count)
+               : false;
+}
+
+// What: заявить о сбое и перезапустить возвращённый scope in-image.
+// restart_one(i) вызывается для каждого индекса [begin, begin+count);
+// компоненты — дерево образа, хост их не трогает. На верху лестницы
+// ничего не перезапускается (false: образ мёртв, лестница уже пошла).
+// Low-level: ReportComponentFault + вызовы читателя, без вербов.
+// Cost: как ReportComponentFault плюс стоимость самих перезапусков.
+// Thread: поток вызывающего (обычно тот же, что упал).
+template <typename RestartOne>
+inline bool ReportFaultAndRestart(uint32_t failed, uint32_t total,
+                                  RestartOne&& restart_one) noexcept {
+    uint32_t begin = 0, count = 0;
+    if (!ReportComponentFault(failed, total, &begin, &count)) return false;
+    for (uint32_t i = 0; i < count; ++i) restart_one(begin + i);
+    return true;
+}
+
+} // namespace Supervision
 
 } // namespace dota
