@@ -28419,13 +28419,12 @@ bool RunSuiteQ197(const HostBindings &host,
     CHECK(close_pt.HasValue());
   }
 
-  // 5. InCone matches the independent play::InCone oracle.
+  // 5. InConeOf matches the independent play::InConeOf oracle (same observer).
   {
-    const Vector origin = me.Pos().ValueOr(Vector{});
-    const AngleDeg facing{0.0f};
     const AngleDeg half{30.0f};
     const Distance range{1500.0f};
-    auto qc = dota::q::Heroes().Alive().InCone(origin, facing, half, range);
+    const CNPC obs(me.Id());
+    auto qc = dota::q::Heroes().Alive().InConeOf(obs, half, range);
     uint64_t qa[32]{};
     size_t na = 0;
     for (const auto &e : qc)
@@ -28434,7 +28433,7 @@ bool RunSuiteQ197(const HostBindings &host,
     uint64_t qb[32]{};
     size_t nb = 0;
     for (const CHero &h : legacy) {
-      if (play::InCone(CNPC(h.Id()), origin, half, range))
+      if (play::InConeOf(obs, CEntity(h.Id()), half, range))
         qb[nb++] = KeyOf(h.Id());
     }
     CHECK(SameSet(qa, na, qb, nb));
