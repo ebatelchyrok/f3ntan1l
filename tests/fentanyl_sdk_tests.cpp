@@ -28574,8 +28574,12 @@ bool RunSuiteSam192(const HostBindings &host,
     CHECK(!d_done);
     CHECK(p.scan.IsPaused());
     CHECK(p.scan.Reason() == dota::CancelReason::Unload);
-    // Flush abandoned dispatches so quota blocks are freed before the check.
+    // Flush abandoned waits so quota blocks are freed before the check.
+    // Abandoned wheel-timer blocks (section 4's 100-tick Nursery wait, the
+    // 50-tick Script/UnitScripts waits above) are released only when their
+    // deadline fires, so pump past the longest abandoned deadline.
     host.Tick(2, 0.033f);
+    host.Tick(64, 0.033f);
     p.tick_cache.Get() = 5;
     p.tick_cache.BeginTick();
     CHECK(p.tick_cache.Get() == 0);
