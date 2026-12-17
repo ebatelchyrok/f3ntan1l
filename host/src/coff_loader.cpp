@@ -3039,7 +3039,8 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   // Disabled otherwise refuses without touching the image. Success clears
   // Faulted; only FileChanged clears the ladder.
   CoffModule &gate = *coff_modules_[index];
-  if (reason != ReloadReason::FileChanged && gate.faulted) {
+  if (reason != ReloadReason::FileChanged && reason != ReloadReason::Force &&
+      gate.faulted) {
     if (gate.recovery.broken_till_update)
       return false; // broken till update: only ForceEnable reloads
     const RecoveryAction ga = gate.last_decision.action;
@@ -3640,9 +3641,11 @@ void ModuleManager::NotifyMatchEnd() {
   }
 }
 
-// SAM-191: user "enable anyway" for a broken module. Clears only
-// broken_till_update (ladder counters stay: fresh pauses still apply to the
-// next fault); the Explicit reload refuses only still-Disabled modules.
+// SAM-191: user "enable anyway" for a module the ladder parked (broken till
+// update or disabled till match end). Clears only broken_till_update and
+// reloads with Force: the gate bypasses the disabled/pause refusals in this
+// one explicit decision, while the ladder counters stay (fresh pauses still
+// apply to the next fault in this match).
 bool ModuleManager::ForceEnableModule(const std::wstring &path) {
   std::lock_guard<std::recursive_mutex> lock(mtx_);
   const std::wstring canon = CanonicalPath(path);
@@ -3650,9 +3653,7 @@ bool ModuleManager::ForceEnableModule(const std::wstring &path) {
     if (coff_modules_[i]->env.path != canon)
       continue;
     coff_modules_[i]->recovery.broken_till_update = false;
-    coff_modules_[i]->last_decision = RecoveryPolicy::Decision{};
-    coff_modules_[i]->recover_not_before_ms = 0;
-    return ReloadCoffAt(i, ReloadReason::Explicit);
+    return ReloadCoffAt(i, ReloadReason::Force);
   }
   return false;
 }
@@ -3684,46 +3685,32 @@ bool ModuleManager::OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
                                        uint32_t *out_count) {
   if (!env || total == 0 || failed >= total)
     return false; // bad component index, nothing to supervise
-  uint32_t strategy = 0;
-  {
-    std::lock_guard<std::recursive_mutex> lock(mtx_);
-    bool known = false;
-    for (auto &m : coff_modules_) {
-      if (&m->env == env) {
-        if (!m->loaded || m->faulted)
-          return false;
-        strategy = m->env.restart_strategy;
-        known = true;
-        break;
-      }
-    }
-    if (!known)
-      return false;
-  }
-  const SuperviseScope scope = SuperviseRestartSet(
-      static_cast<fn::RestartStrategy>(strategy), failed, total);
-  if (out_begin)
-    *out_begin = scope.begin;
-  if (out_count)
-    *out_count = scope.count;
-  // Peek first so the top escalation faults exactly once: below the top the
-  // count stays here (no containment, the image restarts the scope itself).
-  RecoveryPolicy peek;
+  // Single critical section for the peek and the count: a peek-then-count
+  // across two locks lets a concurrent fault change the decision between
+  // them (the scope is already out, the count goes elsewhere). Below the top
+  // the count stays here (no containment, the image restarts the scope
+  // itself); the top escalation faults outside the lock, as before.
+  bool escalate = false;
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
     for (auto &m : coff_modules_) {
-      if (&m->env == env) {
-        peek = m->recovery;
-        break;
+      if (&m->env != env)
+        continue;
+      if (!m->loaded || m->faulted)
+        return false; // unknown caller or already-faulted module
+      const SuperviseScope scope = SuperviseRestartSet(
+          static_cast<fn::RestartStrategy>(m->env.restart_strategy), failed,
+          total);
+      if (out_begin)
+        *out_begin = scope.begin;
+      if (out_count)
+        *out_count = scope.count;
+      RecoveryPolicy peek = m->recovery; // decide on a copy: the peek
+      if (peek.NoteFault().action !=         // itself must not move the count
+          RecoveryAction::RestartAfterPause) {
+        escalate = true; // ladder top: the module fault below replaces this
+        break;           // slot's count (decided here, executed after unlock)
       }
-    }
-  }
-  if (peek.NoteFault().action != RecoveryAction::RestartAfterPause)
-    return HostOnPluginFault(env, RecoveryPolicy::kComponentFaultCode,
-                             nullptr);
-  std::lock_guard<std::recursive_mutex> lock(mtx_);
-  for (auto &m : coff_modules_) {
-    if (&m->env == env && m->loaded && !m->faulted) {
       m->last_decision = m->recovery.NoteFault();
       if (m->last_decision.action == RecoveryAction::RestartAfterPause)
         m->recover_not_before_ms =
@@ -3731,6 +3718,9 @@ bool ModuleManager::OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
       return true;
     }
   }
+  if (escalate)
+    return HostOnPluginFault(env, RecoveryPolicy::kComponentFaultCode,
+                             nullptr);
   return false;
 }
 

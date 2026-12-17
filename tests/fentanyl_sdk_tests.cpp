@@ -262,6 +262,11 @@ struct HostBindings {
   int (*WatchdogSimulateForTest)(const wchar_t *path,
                                  uint64_t elapsed_us) = nullptr;
   bool (*DeferDecideForTest)(uint32_t from_tick) = nullptr;
+  int (*WatchdogEnterHangForTest)(const wchar_t *path,
+                                 uint64_t age_us) = nullptr;
+  bool (*SupervisionVerbForTest)(const wchar_t *path, uint32_t failed,
+                                uint32_t total, uint32_t *out_begin,
+                                uint32_t *out_count) = nullptr;
   // SAM-179 QA: Io_Write / Timer_Arm от имени загруженного модуля (реальная
   // атрибуция вызывающего через guard, а не доверенный путь хоста).
   int32_t (*IoWriteModuleForTest)(const wchar_t *module_path, const char *rel,
@@ -538,6 +543,10 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
                   h.WatchdogSimulateForTest) &&
          BindProc(h.module, "FentanylDeferDecideForTest",
                   h.DeferDecideForTest) &&
+         BindProc(h.module, "FentanylWatchdogEnterHangForTest",
+                  h.WatchdogEnterHangForTest) &&
+         BindProc(h.module, "FentanylSupervisionVerbForTest",
+                  h.SupervisionVerbForTest) &&
          BindProc(h.module, "FentanylIoWriteModuleForTest",
                   h.IoWriteModuleForTest) &&
          BindProc(h.module, "FentanylTimerArmModuleForTest",
@@ -13458,6 +13467,83 @@ bool RunSuite191h_LadderAndDefer(const HostBindings &host,
   return true;
 }
 
+bool RunSuite191j_SupervisionVerb(const HostBindings &host,
+                                        const dota::detail::CoreApiTable *api,
+                                        const TestPaths &paths) {
+  std::printf("[Suite 191j] OTP scopes via the real supervision verb...\n");
+  CHECK(host.SupervisionVerbForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7140, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  // Missing module and bad indices: false, no counter motion.
+  CHECK(!host.SupervisionVerbForTest(L"no_such_plugin.obj", 0, 1, nullptr,
+                                    nullptr));
+  CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 1, 1, nullptr,
+                                    nullptr)); // bad: failed >= total
+  CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 0, nullptr,
+                                    nullptr)); // bad: total == 0
+  // Two verb faults stay below the top: scope one-for-one, no module
+  // containment (service keeps running, the image restarts the scope).
+  for (int i = 0; i < 2; ++i) {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                      &count));
+    CHECK(begin == 0 && count == 1);
+    CHECK(api->Service_Query(kProbeService) != nullptr);
+  }
+  // Third fault hits the ladder top: escalates to a module fault.
+  {
+    uint32_t begin = 0, count = 0;
+    CHECK(host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                      &count));
+    CHECK(begin == 0 && count == 1);
+  }
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191j] PASSED\n");
+  return true;
+}
+
+bool RunSuite191k_WatchdogFlight(const HostBindings &host,
+                                         const dota::detail::CoreApiTable *api,
+                                         const TestPaths &paths) {
+  std::printf("[Suite 191k] Flight entry -> PollWatchdog -> ladder...\n");
+  CHECK(host.WatchdogEnterHangForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7150, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  // Missing module: -1, nothing faulted.
+  CHECK(host.WatchdogEnterHangForTest(L"no_such_plugin.obj", 3100000ULL) ==
+        -1);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  // One entry aged past the 3 s hang line; the next tick runs the real
+  // PollWatchdog against it (no sleeps): same fault path as a true hang,
+  // service revoked, image kept for symbolication.
+  CHECK(host.WatchdogEnterHangForTest(paths.test_obj.c_str(), 3100000ULL) >=
+        0);
+  host.Tick(7151, 0.033f);
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191k] PASSED\n");
+  return true;
+}
+
 bool RunSuite191(const HostBindings &host,
                  const dota::detail::CoreApiTable *api,
                  const TestPaths &paths) {
@@ -13471,6 +13557,8 @@ bool RunSuite191(const HostBindings &host,
   ok = ok && RunSuite191f_DecideDrain();
   ok = ok && RunSuite191g_Supervision(host, api, paths);
   ok = ok && RunSuite191h_LadderAndDefer(host, api, paths);
+  ok = ok && RunSuite191j_SupervisionVerb(host, api, paths);
+  ok = ok && RunSuite191k_WatchdogFlight(host, api, paths);
   if (ok)
     std::printf("[Suite 191] PASSED\n");
   return ok;

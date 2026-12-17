@@ -1181,8 +1181,6 @@ vscript-coverage-check:
 # SAM-178 review fix 1: +899 B manifest.hpp 14792 -> 15691 (BadModes reject +
 # ManifestExportsMatch + CheckManifest modes gate, task K-15); T0 lean/T1
 # unchanged -> all = 1050753 re-measured on this tree; re-pinned to fact.
-# SAM-191 CI fix 2: +156 B manifest.hpp 17340 -> 17496 (RestartStrategy
-# OTP-supervision K-09; T0 lean/T1 unchanged) -> all = 1052558 at that merge (superseded; current pin is $allmax below); re-pinned to fact.
 # Merge SAM-188 + dev SAM-178/SAM-185 (this merge, second attempt, union):
 # all 1085622 (HEAD: SAM-188 compat/test/bench/log + CI fix 3 + round 1)
 # + 4652 (dev SAM-178 manifest.hpp 11039 -> 15691 incl. review fix 1)

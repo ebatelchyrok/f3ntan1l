@@ -231,23 +231,40 @@ FENTANYL_HOST_API void FentanylShutdownHost() {
   host::GetSchemaBridge().Shutdown();
 }
 
+// SAM-191 (plan_v3 R-10): one OnTickPhase event per phase transition, so a
+// plugin can mirror the host clock into its own PhaseBeacon. Cheap: one
+// locked scan per transition, early-out with no subscribers (same shape as
+// OnUpdate/OnFrame below).
+void PublishTickPhase(dota::TickPhase p) {
+  const uint32_t v = static_cast<uint32_t>(p);
+  host::GetEventBus().Publish(dota::Hash64Str("OnTickPhase"), &v, sizeof(v));
+}
+
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::FrameTickArm();
   // SAM-191 (plan_v3 R-10): the host owns the phase clock. Every phase is a
   // profiler band (TickPhaseName) around its real stage; work that missed
-  // tick N returns in Decide of N+1 with a TickLate mark.
+  // tick N returns in Decide of N+1 with a TickLate mark. Hook/Events/
+  // Arbitrate/Apply name driver/plugin-beacon slots but have no dedicated
+  // host stage in this tick, so the tick does not enter them.
   host::TickDriver().EnterPhase(dota::TickPhase::Ingest);
+  PublishTickPhase(dota::TickPhase::Ingest);
   const uint64_t ingest_zone = host_impl::Profiler_BeginZone(
       dota::TickPhaseName(dota::TickPhase::Ingest));
   host::GetSchemaBridge().BeginTick(tick_count, dt);
   host_impl::Profiler_EndZone(ingest_zone);
   host::TickDriver().EnterPhase(dota::TickPhase::Think);
+  PublishTickPhase(dota::TickPhase::Think);
+  const uint64_t think_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Think));
   // SAM-159: kernel state hop Ready -> Running on the first tick (K-02).
   host::GetModuleManager().MarkTicked();
   // SAM-191: every tick faults flight entries hung past 3 s (the exit path
   // only sees code that returned).
   host::GetModuleManager().PollWatchdog();
+  host_impl::Profiler_EndZone(think_zone);
   host::TickDriver().EnterPhase(dota::TickPhase::Decide);
+  PublishTickPhase(dota::TickPhase::Decide);
   {
     const uint64_t decide_zone = host_impl::Profiler_BeginZone(
         dota::TickPhaseName(dota::TickPhase::Decide));
@@ -267,6 +284,7 @@ FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   }
   host::GetModuleManager().PollHotReload();
   host::TickDriver().EnterPhase(dota::TickPhase::Frame);
+  PublishTickPhase(dota::TickPhase::Frame);
   const uint64_t frame_zone = host_impl::Profiler_BeginZone(
       dota::TickPhaseName(dota::TickPhase::Frame));
   host::builtin::TickAll(tick_count, dt);
@@ -274,10 +292,14 @@ FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
   host_impl::Profiler_EndZone(frame_zone);
   host::TickDriver().EnterPhase(dota::TickPhase::Idle);
+  PublishTickPhase(dota::TickPhase::Idle);
+  const uint64_t idle_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Idle));
   // SAM-123 [R11]: граница тика для replay-рекордера (дешёвый снимок
   // меты + постановка чанка в очередь; диск пишет фоновый поток).
   host::ReplayOnTickEnd(tick_count);
   host::FrameTickDisarm();
+  host_impl::Profiler_EndZone(idle_zone);
 }
 
 // SAM-191: single-ladder execution + supervision + watchdog + phases
@@ -311,6 +333,19 @@ FentanylWatchdogSimulateForTest(const wchar_t *path, uint64_t elapsed_us) {
 }
 FENTANYL_HOST_API bool FentanylDeferDecideForTest(uint32_t from_tick) {
   return host::GetModuleManager().DeferDecideForTest(from_tick);
+}
+FENTANYL_HOST_API int FentanylWatchdogEnterHangForTest(const wchar_t *path,
+                                                      uint64_t age_us) {
+  return path ? host::GetModuleManager().WatchdogEnterHangForTest(path,
+                                                                  age_us)
+              : -1;
+}
+FENTANYL_HOST_API bool FentanylSupervisionVerbForTest(
+    const wchar_t *path, uint32_t failed, uint32_t total, uint32_t *out_begin,
+    uint32_t *out_count) {
+  return path ? host::GetModuleManager().SupervisionVerbForTest(
+                    path, failed, total, out_begin, out_count)
+              : false;
 }
 
 // SAM-123 [R11]: управление записью replay (UTF-8 пути/имена, ABI плагинов

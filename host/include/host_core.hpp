@@ -488,6 +488,9 @@ enum class ReloadReason : uint8_t {
   Explicit = 3, // explicit host/user ReloadPlugin of the same bits: bypasses
                 // only the ladder pause (the caller is the restart decision),
                 // Disabled still refuses, counters are kept (no update)
+  Force = 4, // user "enable anyway" (ForceEnableModule): bypasses the broken
+             // flag, the disabled refusals and the ladder pause in one
+             // explicit decision; counters are kept (no update)
 };
 
 // SAM-125: снимок статуса плагина для меню (Status page). POD-копия, меню
@@ -738,9 +741,10 @@ public:
   // OnGameEnd; tests: FentanylNotifyMatchEndForTest). Resets per-match
   // counters and restarts modules disabled till match end.
   void NotifyMatchEnd();
-  // SAM-191: user "enable anyway" for a broken module (clears
-  // broken_till_update and reloads the image). False when the module is
-  // missing or the reload fails.
+  // SAM-191: user "enable anyway" for a ladder-parked module (broken till
+  // update or disabled till match end: clears broken_till_update and reloads
+  // with Force; counters stay). False when the module is missing or the
+  // reload fails.
   bool ForceEnableModule(const std::wstring &path);
   // SAM-191: declared OTP restart strategy (DotaPluginRestart, default
   // OneForOne as a raw value). False when the module is missing.
@@ -780,6 +784,20 @@ public:
   // DeferDecideForTest enqueues one probe item stamped from_tick, drained in
   // Decide of the next tick with a TickLate mark (Suite 191h).
   bool DeferDecideForTest(uint32_t from_tick);
+  // WatchdogEnterHangForTest plants one flight entry for the module image
+  // with start_us = now - age_us: the next FentanylTick runs the real
+  // PollWatchdog against it (no sleeps). Returns the entry token, -1 when
+  // the module is missing (Suite 191k proves the registry -> poll ->
+  // ladder path).
+  int WatchdogEnterHangForTest(const std::wstring &path, uint64_t age_us);
+  // SupervisionVerbForTest runs the real Supervision_ReportComponentFault
+  // verb under this module's dispatch scope (the same ResolveCallerCoffEnv
+  // path a plugin takes); returns the verb verdict with the restart scope.
+  // False when the module is missing (Suite 191j proves the verb ->
+  // ladder path).
+  bool SupervisionVerbForTest(const std::wstring &path, uint32_t failed,
+                              uint32_t total, uint32_t *out_begin,
+                              uint32_t *out_count);
   // SAM-125: путь готового отчёта (пишет фоновый поток после записи файла).
   void SetFaultReport(uint64_t module_id, const std::string &path);
   // SAM-125: отметить DLL-крэш (per-callback containment) для статуса в меню.
@@ -985,6 +1003,11 @@ FENTANYL_HOST_API bool FentanylComponentFaultForTest(const wchar_t *path,
 FENTANYL_HOST_API int FentanylWatchdogSimulateForTest(const wchar_t *path,
                                                       uint64_t elapsed_us);
 FENTANYL_HOST_API bool FentanylDeferDecideForTest(uint32_t from_tick);
+FENTANYL_HOST_API int FentanylWatchdogEnterHangForTest(const wchar_t *path,
+                                                      uint64_t age_us);
+FENTANYL_HOST_API bool FentanylSupervisionVerbForTest(
+    const wchar_t *path, uint32_t failed, uint32_t total, uint32_t *out_begin,
+    uint32_t *out_count);
 // SAM-118: host-only QA inspection, no CoreApiTable change, no version bump.
 FENTANYL_HOST_API uint64_t FentanylTickAllocCountForTest();
 FENTANYL_HOST_API size_t FentanylQuotaPeakForTest();
