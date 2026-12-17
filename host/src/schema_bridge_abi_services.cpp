@@ -104,20 +104,47 @@ void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
   host::CoffEnvironment *fault_env =
       host::CoffEnvForAddress(reinterpret_cast<const void *>(cb));
   host::PluginDispatchGuard guard(fault_env);
-  if (InvokeMenuCallbackInner(cb, ctx))
+  // SAM-191: menu callbacks run inside the watchdog flight registry
+  // (PollWatchdog faults what never returns); a returned overrun only
+  // marks the profile.
+  const void *addr = reinterpret_cast<const void *>(cb);
+  const uint32_t tag = static_cast<uint32_t>(
+      widget_id ^ (widget_id >> 32));
+  const int tok =
+      host::WatchdogFlights().EnterAt(addr, tag, host::HostQpcUs());
+  const bool ok = InvokeMenuCallbackInner(cb, ctx);
+  uint64_t elapsed = 0;
+  if (tok >= 0)
+    host::WatchdogFlights().ExitAt(tok, host::HostQpcUs(), &elapsed);
+  const host::WatchdogPolicy::Verdict wv =
+      host::HostWatchdogExit(addr, tag, elapsed);
+  if (ok && wv != host::WatchdogPolicy::Verdict::Hang)
     return;
   // SAM-125: полный Faulted вместо точечного detach.
-  uint32_t code = 0;
-  const void *fault_addr = nullptr;
-  host::TakeLastSehFault(&code, &fault_addr);
+  // SAM-191: зависший (3 с) идёт тем же путём с синтетическим кодом.
+  const bool hang = (wv == host::WatchdogPolicy::Verdict::Hang);
+  uint32_t code = hang ? host::WatchdogPolicy::kHangFaultCode : 0;
+  const void *fault_addr = hang ? addr : nullptr;
+  if (!hang)
+    host::TakeLastSehFault(&code, &fault_addr);
+  // K-09: меню-колбэк входит в реестр с уровнем Game (pinned) — зависший
+  // (3 с) держится выключенным до обновления/включения, как в
+  // PollWatchdog; крэш едет обычной лестницей.
   if (fault_env &&
-      host::HostOnPluginFault(fault_env, code, fault_addr)) {
+      host::HostOnPluginFault(fault_env, code, fault_addr, hang)) {
     char msg[192]{};
-    std::snprintf(msg, sizeof(msg),
-                  "[Fentanyl] SEH exception 0x%08lX in menu callback "
-                  "(widget=%llu); plugin stopped with error\n",
-                  static_cast<unsigned long>(code),
-                  static_cast<unsigned long long>(widget_id));
+    if (hang) {
+      std::snprintf(msg, sizeof(msg),
+                    "[Fentanyl] hang (3 s) in menu callback "
+                    "(widget=%llu); plugin stopped with error\n",
+                    static_cast<unsigned long long>(widget_id));
+    } else {
+      std::snprintf(msg, sizeof(msg),
+                    "[Fentanyl] SEH exception 0x%08lX in menu callback "
+                    "(widget=%llu); plugin stopped with error\n",
+                    static_cast<unsigned long>(code),
+                    static_cast<unsigned long long>(widget_id));
+    }
     OutputDebugStringA(msg);
     return;
   }

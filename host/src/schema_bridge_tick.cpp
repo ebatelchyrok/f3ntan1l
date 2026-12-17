@@ -883,6 +883,9 @@ void SchemaBridge::BeginTick(uint32_t tick_count, float frame_dt) {
   }
   if (ev_gameend) {
     g_EventBus.Publish(dota::Hash64Str("OnGameEnd"), nullptr, 0);
+    // SAM-191: fresh match for the single ladder — per-match counters reset,
+    // modules disabled till match end restart (MatchBoundary).
+    GetModuleManager().NotifyMatchEnd();
   }
   for (uint32_t vk : ev_keys) {
     dota::KeyEventAbi kev{};

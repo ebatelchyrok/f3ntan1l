@@ -78,6 +78,7 @@ struct CoffEnvironment {
     abi_requires = o.abi_requires;
     manifest_modes = o.manifest_modes;
     manifest_name = std::move(o.manifest_name);
+    restart_strategy = o.restart_strategy;
     quota_used.store(o.quota_used.load(std::memory_order_relaxed),
                      std::memory_order_relaxed);
     quota_limit.store(o.quota_limit.load(std::memory_order_relaxed),
@@ -114,6 +115,9 @@ struct CoffEnvironment {
   // (DotaPluginDeps) читаются только до загрузки (порядок), копия не хранится.
   uint32_t manifest_modes = ::fn::kModeAny; // отсутствие экспорта = везде
   std::string manifest_name; // копия имени для `f3n ps` (образ может уйти)
+  // SAM-191: стратегия супервизии (`const uint32_t DotaPluginRestart`,
+  // сырое значение fn::RestartStrategy). Отсутствие = OneForOne.
+  uint32_t restart_strategy = 0;
   // SAM-159: детуры/VMT-хуки, подписки, виджеты и перехваты модуля живут в
   // KernelObjectManager под owner module_id (см. Track* в coff_loader.cpp);
   // здесь остаётся только журнал загрузки (K-04, задел под K-16).

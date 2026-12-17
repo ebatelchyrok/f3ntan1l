@@ -4,8 +4,8 @@
 // sdk/include/dota/detail/bridge_def.hpp (X rows + [Group:]
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
-// file is the descriptor snapshot: 598 verbs,
-// 422 annotated, the rest defaults
+// file is the descriptor snapshot: 599 verbs,
+// 423 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
 #include "dota/detail/abi_autogen.hpp"
@@ -227,22 +227,22 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Profiler_EndZone", "DevTools", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"DevTools_IsInspectorOpen", "DevTools", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"DevTools_SetInspectorOpen", "DevTools", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Clock_GetEngineTime", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Clock_GetRealTime", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Arena_Alloc", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Arena_Reset", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Arena_GetUsedBytes", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"World_GetSoAView", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Planner_SubmitIntent", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Planner_IsScopePreempted", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Planner_ReleaseScope", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Service_RegisterVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 0, ApiVerbCost::Normal},
-    {"Service_QueryVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 0, ApiVerbCost::Normal},
-    {"Watchdog_SetBudgetUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Watchdog_GetLastElapsedUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Recorder_Log", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Recorder_GetRecent", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Recorder_DumpToFile", "Arch", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
+    {"Clock_GetEngineTime", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Clock_GetRealTime", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Arena_Alloc", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Arena_Reset", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Arena_GetUsedBytes", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"World_GetSoAView", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Planner_SubmitIntent", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Planner_IsScopePreempted", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Planner_ReleaseScope", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Service_RegisterVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 1, ApiVerbCost::Normal},
+    {"Service_QueryVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 1, ApiVerbCost::Normal},
+    {"Watchdog_SetBudgetUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Watchdog_GetLastElapsedUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Recorder_Log", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Recorder_GetRecent", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Recorder_DumpToFile", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Crt_QuotaAlloc", "MicroCrt", ApiVerbLevel::Game, 0, 30, 0, ApiVerbCost::Normal},
     {"Crt_QuotaFree", "MicroCrt", ApiVerbLevel::Game, 0, 30, 0, ApiVerbCost::Normal},
     {"Crt_GetQuotaUsedBytes", "MicroCrt", ApiVerbLevel::Game, 0, 30, 0, ApiVerbCost::Normal},
@@ -613,6 +613,7 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Menu_GetHotkeyVk", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
     {"Menu_GetHotkeyMode", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
     {"Menu_SetHotkey", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
+    {"Supervision_ReportComponentFault", "Arch", ApiVerbLevel::Any, 0, 30, 1, ApiVerbCost::Normal},
 };
 
 inline constexpr std::uint32_t kApiVerbCount =

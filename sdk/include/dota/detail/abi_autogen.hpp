@@ -104,7 +104,7 @@ namespace dota::detail {
 // отличается от ОБЕИХ родительских -> 0x001E'0009 (тройки ret|name|args,
 // порядок и пин 0x324EB8C6 при 598 — как в dev; от HEAD взяты только
 // метаданные-уровни 3 Jobs-вербов).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0009u;
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Au;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -174,12 +174,17 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // (Menu_GetHotkeyVk/Mode/SetHotkey: kind=4 хранит vk/key_mode отдельно от
 // ival; физически последние, индексы базы стабильны) -> 0x324EB8C6 при 598;
 // группа Runtime 30.1 -> 30.2.
-inline constexpr uint32_t kPinnedApiPin = 0x324EB8C6u;
-inline constexpr uint32_t kPinnedApiCount = 598u;
-static_assert(kApiPin == 0x324EB8C6u,
+// SAM-191 review раунд 3: +1 верб Appendix [Group:Arch]
+// (Supervision_ReportComponentFault: репорт сбоя компонента в лестницу;
+// группа Arch 30.0 -> 30.1) -> 0xC06F730A при 599 (пин пересчитан
+// скриптом /tmp/pin_check.py: метод сверен — воспроизводит 0x324EB8C6
+// на 598 вербах до изменения).
+inline constexpr uint32_t kPinnedApiPin = 0xC06F730Au;
+inline constexpr uint32_t kPinnedApiCount = 599u;
+static_assert(kApiPin == 0xC06F730Au,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 598u,
+static_assert(kApiCount == 599u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

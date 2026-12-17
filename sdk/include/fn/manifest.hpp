@@ -138,6 +138,16 @@ struct ManifestVersion {
   uint16_t patch = 0;
 };
 
+// What: стратегия перезапуска компонентов плагина (OTP-супервизия, K-09).
+// Low-level: чистое enum, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+enum class RestartStrategy : uint8_t {
+  OneForOne = 0, // падает только упавший компонент (дефолт)
+  OneForAll = 1, // падают все компоненты (общее состояние)
+  RestForOne = 2, // упавший и все, что стартовали после него
+};
+
 // What: общий манифест плагина; автор объявляет один `constexpr kManifest`.
 // Low-level: чистый value-тип (string_view на .rdata плагина), без вербов.
 // Cost: нет аллокаций, нет блокировок.
@@ -165,7 +175,29 @@ struct Manifest {
   // цикл среди известных отказывает весь батч (E1019). Версии в записях
   // на порядок не влияют (только грамматика).
   std::string_view deps{};
+  // Супервизия компонентов (OTP, K-09): кого перезапускает лестница при
+  // сбое одного компонента. Лестницу задержек поле не меняет (защита
+  // пользователя); дефолт — только упавший.
+  // NOTE: тип объявлен выше (до struct), т.к. MSVC отклоняет use-before-decl
+  // в default member initializer (C3646/C2653).
+  RestartStrategy restart = RestartStrategy::OneForOne;
 };
+
+// What: короткое имя стратегии перезапуска для журнала и ошибок.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view RestartName(RestartStrategy s) noexcept {
+  switch (s) {
+  case RestartStrategy::OneForOne:
+    return "one_for_one";
+  case RestartStrategy::OneForAll:
+    return "one_for_all";
+  case RestartStrategy::RestForOne:
+    return "rest_for_one";
+  }
+  return "unknown-restart-strategy";
+}
 
 // What: код проверки манифеста (машина + текст, без исключений).
 // Low-level: чистое enum, без вербов хоста.

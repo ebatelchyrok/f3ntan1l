@@ -258,6 +258,23 @@ struct HostBindings {
                           uint64_t *out_closed) = nullptr;
   // SAM-159: crash containment without a real crash (Suite 159f).
   bool (*FaultModuleForTest)(const wchar_t *path) = nullptr;
+  // SAM-191: single ladder + supervision + watchdog + phases (host-only).
+  void (*NotifyMatchEndForTest)() = nullptr;
+  bool (*ForceEnableModule)(const wchar_t *path) = nullptr;
+  bool (*ModuleRestartForTest)(const wchar_t *path,
+                               uint32_t *out_strategy) = nullptr;
+  bool (*ComponentFaultForTest)(const wchar_t *path, uint32_t failed,
+                                uint32_t total, uint32_t *out_begin,
+                                uint32_t *out_count) = nullptr;
+  int (*WatchdogSimulateForTest)(const wchar_t *path,
+                                 uint64_t elapsed_us) = nullptr;
+  bool (*DeferDecideForTest)(uint32_t from_tick) = nullptr;
+  int (*WatchdogEnterHangForTest)(const wchar_t *path,
+                                 uint64_t age_us) = nullptr;
+  bool (*SupervisionVerbForTest)(const wchar_t *path, uint32_t failed,
+                                uint32_t total, uint32_t *out_begin,
+                                uint32_t *out_count) = nullptr;
+  bool (*ExpireLadderPauseForTest)(const wchar_t *path) = nullptr;
   // SAM-179 QA: Io_Write / Timer_Arm от имени загруженного модуля (реальная
   // атрибуция вызывающего через guard, а не доверенный путь хоста).
   int32_t (*IoWriteModuleForTest)(const wchar_t *module_path, const char *rel,
@@ -522,6 +539,24 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffKernelStats", h.CoffKernelStats) &&
          BindProc(h.module, "FentanylFaultModuleForTest",
                   h.FaultModuleForTest) &&
+         BindProc(h.module, "FentanylNotifyMatchEndForTest",
+                  h.NotifyMatchEndForTest) &&
+         BindProc(h.module, "FentanylForceEnableModule",
+                  h.ForceEnableModule) &&
+         BindProc(h.module, "FentanylModuleRestartForTest",
+                  h.ModuleRestartForTest) &&
+         BindProc(h.module, "FentanylComponentFaultForTest",
+                  h.ComponentFaultForTest) &&
+         BindProc(h.module, "FentanylWatchdogSimulateForTest",
+                  h.WatchdogSimulateForTest) &&
+         BindProc(h.module, "FentanylDeferDecideForTest",
+                  h.DeferDecideForTest) &&
+         BindProc(h.module, "FentanylWatchdogEnterHangForTest",
+                  h.WatchdogEnterHangForTest) &&
+         BindProc(h.module, "FentanylSupervisionVerbForTest",
+                  h.SupervisionVerbForTest) &&
+         BindProc(h.module, "FentanylExpireLadderPauseForTest",
+                  h.ExpireLadderPauseForTest) &&
          BindProc(h.module, "FentanylIoWriteModuleForTest",
                   h.IoWriteModuleForTest) &&
          BindProc(h.module, "FentanylTimerArmModuleForTest",
@@ -13093,6 +13128,505 @@ bool RunSuite159(const HostBindings &host, const dota::detail::CoreApiTable *api
   return ok;
 }
 
+bool RunSuite191a_TickPhases() {
+  std::printf("[Suite 191a] R-10 tick phases, bands, late mark...\n");
+  using dota::TickPhase;
+  // Legacy values are stable: old SDK code keeps its numbers.
+  CHECK(static_cast<uint8_t>(TickPhase::Unknown) == 0);
+  CHECK(static_cast<uint8_t>(TickPhase::Think) == 2);
+  CHECK(static_cast<uint8_t>(TickPhase::Orders) == 3);
+  CHECK(static_cast<uint8_t>(TickPhase::Draw) == 5);
+  // R-10 phases exist and each names its own profiler band.
+  CHECK(dota::TickPhaseName(TickPhase::Hook) == std::string_view{"hook"});
+  CHECK(dota::TickPhaseName(TickPhase::Ingest) == std::string_view{"ingest"});
+  CHECK(dota::TickPhaseName(TickPhase::Events) == std::string_view{"events"});
+  CHECK(dota::TickPhaseName(TickPhase::Think) == std::string_view{"think"});
+  CHECK(dota::TickPhaseName(TickPhase::Decide) == std::string_view{"decide"});
+  CHECK(dota::TickPhaseName(TickPhase::Arbitrate) ==
+        std::string_view{"arbitrate"});
+  CHECK(dota::TickPhaseName(TickPhase::Apply) == std::string_view{"apply"});
+  CHECK(dota::TickPhaseName(TickPhase::Frame) == std::string_view{"frame"});
+  CHECK(dota::TickPhaseName(TickPhase::Idle) == std::string_view{"idle"});
+  // Late-by-N mark: work deferred from tick N returning in N+1.
+  const dota::TickLate late{100};
+  CHECK(late.LateByTicks(100) == 0);
+  CHECK(late.LateByTicks(101) == 1);
+  CHECK(late.LateByTicks(105) == 5);
+  std::printf("[Suite 191a] PASSED\n");
+  return true;
+}
+
+bool RunSuite191b_Watchdog() {
+  std::printf("[Suite 191b] Hang watchdog: 250 ms mark, 3 s hang...\n");
+  using host::WatchdogPolicy;
+  using V = WatchdogPolicy::Verdict;
+  CHECK(WatchdogPolicy::kProfileUs == 250000);
+  CHECK(WatchdogPolicy::kHangUs == 3000000);
+  CHECK(WatchdogPolicy::Classify(0) == V::Ok);
+  CHECK(WatchdogPolicy::Classify(249999) == V::Ok);
+  CHECK(WatchdogPolicy::Classify(250000) == V::ProfileMark);
+  CHECK(WatchdogPolicy::Classify(300000) == V::ProfileMark); // 300 ms: mark
+  CHECK(WatchdogPolicy::Classify(2999999) == V::ProfileMark);
+  CHECK(WatchdogPolicy::Classify(3000000) == V::Hang); // 3 s: ladder
+  CHECK(WatchdogPolicy::Classify(9000000) == V::Hang);
+  CHECK(std::string_view{WatchdogPolicy::VerdictName(V::Hang)} ==
+        std::string_view{"hang"});
+  // K-09 entry levels: Game/Hook are pinned (no preemption), Worker/Idle ride
+  // the ladder. EnterAt defaults to Game (conservative), pool workers pass
+  // Worker explicitly — all deterministic with explicit clocks, no sleeps.
+  using L = WatchdogPolicy::EntryLevel;
+  CHECK(WatchdogPolicy::IsPinned(L::Game));
+  CHECK(WatchdogPolicy::IsPinned(L::Hook));
+  CHECK(!WatchdogPolicy::IsPinned(L::Worker));
+  CHECK(!WatchdogPolicy::IsPinned(L::Idle));
+  {
+    host::WatchdogFlight flights;
+    static int marker_game = 0;
+    static int marker_worker = 0;
+    const void *game_addr = &marker_game;
+    const void *worker_addr = &marker_worker;
+    CHECK(flights.EnterAt(game_addr, 1, 1000000) >= 0); // default: Game
+    CHECK(flights.EnterAt(worker_addr, 2, 1000000, L::Worker) >= 0);
+    host::WatchdogFlight::Slot hung[4];
+    int hung_tok[4]{};
+    const size_t n = flights.CollectHung(1000000 + 3000000 + 1, hung, hung_tok,
+                                         4);
+    CHECK(n == 2);
+    bool saw_game = false, saw_worker = false;
+    for (size_t i = 0; i < n; ++i) {
+      if (hung[i].addr == game_addr) {
+        CHECK(hung[i].level == L::Game);
+        saw_game = true;
+      }
+      if (hung[i].addr == worker_addr) {
+        CHECK(hung[i].level == L::Worker);
+        saw_worker = true;
+      }
+      CHECK(flights.DropToken(hung_tok[i]));
+    }
+    CHECK(saw_game && saw_worker);
+    CHECK(flights.ActiveCount() == 0);
+  }
+  std::printf("[Suite 191b] PASSED\n");
+  return true;
+}
+
+bool RunSuite191c_Ladder() {
+  std::printf("[Suite 191c] One recovery ladder, reset rules...\n");
+  using host::RecoveryAction;
+  using host::RecoveryPolicy;
+  RecoveryPolicy p;
+  // Faults 1-2 restart with a growing pause, 3rd disables till match end.
+  const auto d1 = p.NoteFault();
+  CHECK(d1.action == RecoveryAction::RestartAfterPause);
+  CHECK(d1.pause_ms == RecoveryPolicy::kRestartPauseMs1);
+  const auto d2 = p.NoteFault();
+  CHECK(d2.action == RecoveryAction::RestartAfterPause);
+  CHECK(d2.pause_ms == RecoveryPolicy::kRestartPauseMs2);
+  CHECK(d2.pause_ms > d1.pause_ms);
+  const auto d3 = p.NoteFault();
+  CHECK(d3.action == RecoveryAction::DisableTillMatchEnd);
+  // Further faults stay disabled (no counter motion past the ladder top).
+  const auto d4 = p.NoteFault();
+  CHECK(d4.action == RecoveryAction::DisableTillMatchEnd);
+  // Match boundary resets the per-match counter: fresh ladder next match.
+  p.NoteMatchBoundary(true);
+  CHECK(p.faults_in_match == 0);
+  const auto d5 = p.NoteFault();
+  CHECK(d5.action == RecoveryAction::RestartAfterPause);
+  CHECK(d5.pause_ms == RecoveryPolicy::kRestartPauseMs1);
+  // Clean match resets the faulty-matches row.
+  p.NoteMatchBoundary(false);
+  CHECK(p.matches_with_faults_row == 0);
+  // Faults in three matches in a row break the module till its update.
+  p.NoteMatchBoundary(true);
+  p.NoteMatchBoundary(true);
+  CHECK(!p.broken_till_update);
+  p.NoteMatchBoundary(true);
+  CHECK(p.broken_till_update);
+  const auto d6 = p.NoteFault();
+  CHECK(d6.action == RecoveryAction::DisableTillUpdate);
+  // Update clears everything.
+  p.NoteUpdated();
+  CHECK(!p.broken_till_update);
+  const auto d7 = p.NoteFault();
+  CHECK(d7.action == RecoveryAction::RestartAfterPause);
+  CHECK(std::string_view{RecoveryPolicy::UserText(d7.action)}[0] != '\0');
+  CHECK(std::string_view{
+            host::RecoveryActionName(RecoveryAction::DisableTillUpdate)}[0] !=
+        '\0');
+  std::printf("[Suite 191c] PASSED\n");
+  return true;
+}
+
+bool RunSuite191d_Supervision() {
+  std::printf("[Suite 191d] OTP restart strategy in the manifest...\n");
+  using fn::RestartStrategy;
+  fn::Manifest m{};
+  m.name = "probe";
+  m.version = {1, 0, 0};
+  CHECK(m.restart == RestartStrategy::OneForOne); // default: only the fallen
+  CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+  m.restart = RestartStrategy::RestForOne;
+  CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+  CHECK(fn::RestartName(RestartStrategy::OneForOne) ==
+        std::string_view{"one_for_one"});
+  CHECK(fn::RestartName(RestartStrategy::OneForAll) ==
+        std::string_view{"one_for_all"});
+  CHECK(fn::RestartName(RestartStrategy::RestForOne) ==
+        std::string_view{"rest_for_one"});
+  std::printf("[Suite 191d] PASSED\n");
+  return true;
+}
+
+bool RunSuite191e_WatchdogSimulate(const HostBindings &host,
+                                          const dota::detail::CoreApiTable *api,
+                                          const TestPaths &paths) {
+  std::printf("[Suite 191e] Watchdog simulate: 300 ms mark, 3 s ladder...\n");
+  CHECK(host.WatchdogSimulateForTest);
+  CHECK(host.FaultModuleForTest);
+  CHECK(host.ReloadPlugin);
+  CHECK(host.CoffModuleStats);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7100, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  uint64_t live_loaded = 0, created0 = 0, closed0 = 0;
+  host.CoffKernelStats(&live_loaded, &created0, &closed0);
+  uint64_t gen0 = 0, mid0 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen0, &mid0, nullptr,
+                             nullptr, nullptr, nullptr));
+  // Missing module: -1, nothing faulted.
+  CHECK(host.WatchdogSimulateForTest(L"no_such_plugin.obj", 3000000) == -1);
+  // 300 ms: profile mark only — verdict 1, no fault, service stays.
+  CHECK(host.WatchdogSimulateForTest(paths.test_obj.c_str(), 300000) == 1);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), nullptr, nullptr,
+                             nullptr, nullptr, nullptr, nullptr));
+  // 3 s: hang rides the single ladder — verdict 2, service revoked (same
+  // isolation as the SEH path in Suite 159f), image kept for symbolication.
+  CHECK(host.WatchdogSimulateForTest(paths.test_obj.c_str(), 3000000) == 2);
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  uint64_t live_fault = 0, created1 = 0, closed1 = 0;
+  host.CoffKernelStats(&live_fault, &created1, &closed1);
+  CHECK(live_fault < live_loaded);
+  CHECK(!host.FaultModuleForTest(paths.test_obj.c_str())); // already faulted
+  // Explicit reload bypasses only the ladder pause (Disabled would refuse).
+  CHECK(host.ReloadPlugin(paths.test_obj.c_str()));
+  uint64_t gen1 = 0, mid1 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen1, &mid1, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen1 == gen0 + 1 && mid1 == mid0);
+  host.Tick(7101, 0.033f);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191e] PASSED\n");
+  return true;
+}
+
+bool RunSuite191f_DecideDrain() {
+  std::printf("[Suite 191f] Decide drain with TickLate mark...\n");
+  host::TickPhaseDriver driver;
+  CHECK(driver.Current() == dota::TickPhase::Unknown);
+  driver.EnterPhase(dota::TickPhase::Decide);
+  CHECK(driver.Current() == dota::TickPhase::Decide);
+  CHECK(driver.Pending() == 0);
+  // Two items deferred from tick N, drained in Decide of N+1: both late by 1.
+  static int ran = 0;
+  static uint32_t worst_late = 0;
+  ran = 0;
+  worst_late = 0;
+  struct Ctx {
+    int *ran;
+    uint32_t *worst;
+  };
+  static Ctx ctx{&ran, &worst_late};
+  auto fn = [](void *raw, ::dota::TickLate late) noexcept {
+    auto *c = static_cast<Ctx *>(raw);
+    ++(*c->ran);
+    const uint32_t by = late.LateByTicks(101);
+    if (by > *c->worst)
+      *c->worst = by;
+  };
+  CHECK(driver.Defer(fn, &ctx, 100));
+  CHECK(driver.Defer(fn, &ctx, 100));
+  CHECK(driver.Pending() == 2);
+  const auto st = driver.DrainDecide(101);
+  CHECK(st.ran == 2 && st.late == 2 && st.max_late == 1);
+  CHECK(ran == 2 && worst_late == 1);
+  CHECK(driver.Pending() == 0);
+  // Same-tick drain: not late. Null fn: dropped, never runs.
+  CHECK(driver.Defer(fn, &ctx, 200));
+  CHECK(!driver.Defer(nullptr, nullptr, 200));
+  const auto st2 = driver.DrainDecide(200);
+  CHECK(st2.ran == 1 && st2.late == 0 && st2.max_late == 0);
+  CHECK(st2.dropped == 1);
+  std::printf("[Suite 191f] PASSED\n");
+  return true;
+}
+
+bool RunSuite191g_Supervision(const HostBindings &host,
+                                      const dota::detail::CoreApiTable *api,
+                                      const TestPaths &paths) {
+  std::printf("[Suite 191g] OTP scopes + component faults on the ladder...\n");
+  using host::SuperviseRestartSet;
+  using fn::RestartStrategy;
+  // Header-only scope math (strategy from the manifest, default one-for-one).
+  CHECK(SuperviseRestartSet(RestartStrategy::OneForOne, 2, 5).begin == 2);
+  CHECK(SuperviseRestartSet(RestartStrategy::OneForOne, 2, 5).count == 1);
+  const auto rest = SuperviseRestartSet(RestartStrategy::RestForOne, 2, 5);
+  CHECK(rest.begin == 2 && rest.count == 3);
+  const auto all = SuperviseRestartSet(RestartStrategy::OneForAll, 2, 5);
+  CHECK(all.begin == 0 && all.count == 5);
+  CHECK(SuperviseRestartSet(RestartStrategy::OneForOne, 0, 0).count == 0);
+  const auto clamp = SuperviseRestartSet(RestartStrategy::OneForOne, 9, 3);
+  CHECK(clamp.begin == 2 && clamp.count == 1); // failed clamps to total - 1
+  CHECK(host.ModuleRestartForTest);
+  CHECK(host.ComponentFaultForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7110, 0.033f);
+  // Declared strategy: test_obj has no DotaPluginRestart -> default 0.
+  uint32_t strategy = 0xFFFFFFFFu;
+  CHECK(host.ModuleRestartForTest(paths.test_obj.c_str(), &strategy));
+  CHECK(strategy ==
+        static_cast<uint32_t>(fn::RestartStrategy::OneForOne));
+  CHECK(!host.ModuleRestartForTest(L"no_such_plugin.obj", &strategy));
+  CHECK(!host.ComponentFaultForTest(L"no_such_plugin.obj", 0, 1, nullptr,
+                                    nullptr));
+  CHECK(!host.ComponentFaultForTest(paths.test_obj.c_str(), 1, 1, nullptr,
+                                    nullptr)); // bad index: failed >= total
+  CHECK(!host.ComponentFaultForTest(paths.test_obj.c_str(), 0, 0, nullptr,
+                                    nullptr)); // bad index: total == 0
+  // Two component faults stay below the top: scope one-for-one, no module
+  // containment (service keeps running, the image restarts the scope).
+  for (int i = 0; i < 2; ++i) {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(host.ComponentFaultForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                     &count));
+    CHECK(begin == 0 && count == 1);
+    CHECK(api->Service_Query(kProbeService) != nullptr);
+  }
+  // Third fault hits the ladder top: escalates to a module fault — the verb
+  // reports false with an empty scope (nothing in-image restarts, contract in
+  // dota/reliability.hpp).
+  {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(!host.ComponentFaultForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                      &count));
+    CHECK(begin == 0 && count == 0);
+  }
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), nullptr, nullptr,
+                             nullptr, nullptr, nullptr, nullptr));
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191g] PASSED\n");
+  return true;
+}
+
+bool RunSuite191h_LadderAndDefer(const HostBindings &host,
+                                         const dota::detail::CoreApiTable *api,
+                                         const TestPaths &paths) {
+  std::printf("[Suite 191h] Ladder via ModuleManager + Decide drain...\n");
+  CHECK(host.DeferDecideForTest);
+  CHECK(host.NotifyMatchEndForTest);
+  CHECK(host.ForceEnableModule);
+  CHECK(host.PollHotReload);
+  CHECK(host.FaultModuleForTest);
+  CHECK(host.ExpireLadderPauseForTest);
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  uint32_t tick = 7120;
+  host.Tick(tick, 0.033f); // Ready -> Running
+  // Decide drain proof: the ring holds 48; two full batches with one tick
+  // between succeed only when the tick drained the first batch.
+  for (int i = 0; i < 48; ++i)
+    CHECK(host.DeferDecideForTest(tick));
+  host.Tick(++tick, 0.033f); // Decide of N+1 drains with TickLate
+  for (int i = 0; i < 48; ++i)
+    CHECK(host.DeferDecideForTest(tick));
+  host.Tick(++tick, 0.033f);
+  uint64_t gen = 0, mid = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen, &mid, nullptr,
+                             nullptr, nullptr, nullptr));
+  // Fault 1: RestartAfterPause(100 ms) — immediate poll restarts nothing.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  // Deterministic (no Sleep): the test hook expires the ladder pause, the
+  // next poll restarts through the same prod path.
+  CHECK(host.ExpireLadderPauseForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() >= 1);
+  uint64_t gen1 = 0, mid1 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen1, &mid1, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen1 == gen + 1 && mid1 == mid);
+  // Fault 2: RestartAfterPause(2 s) — pause gates the restart.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  CHECK(host.ExpireLadderPauseForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() >= 1);
+  // Fault 3: DisableTillMatchEnd — the poll never restarts it here.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  // Fresh match: counters reset, disabled module restarts (MatchBoundary).
+  host.NotifyMatchEndForTest();
+  uint64_t gen3 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen3, nullptr, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen3 == gen1 + 2);
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str())); // healthy again
+  // Faults in three matches in a row break the module till its update:
+  // one fault + restart + boundary per match, then ForceEnable ("enable
+  // anyway") clears the broken flag on a successful reload and reloads.
+  for (int m = 0; m < 2; ++m) {
+    CHECK(host.ExpireLadderPauseForTest(paths.test_obj.c_str()));
+    CHECK(host.PollHotReload() >= 1);
+    host.NotifyMatchEndForTest();
+    if (m == 0)
+      CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  }
+  // The boundary above (row 3) broke the module; the next fault reports
+  // DisableTillUpdate and no boundary restarts it.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  host.NotifyMatchEndForTest();
+  CHECK(host.PollHotReload() == 0);
+  CHECK(host.ForceEnableModule(paths.test_obj.c_str()));
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str())); // healthy again
+  CHECK(!host.ExpireLadderPauseForTest(L"no_such_plugin.obj"));
+  CHECK(!host.ForceEnableModule(L"no_such_plugin.obj"));
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191h] PASSED\n");
+  return true;
+}
+
+bool RunSuite191j_SupervisionVerb(const HostBindings &host,
+                                        const dota::detail::CoreApiTable *api,
+                                        const TestPaths &paths) {
+  std::printf("[Suite 191j] OTP scopes via the real supervision verb...\n");
+  CHECK(host.SupervisionVerbForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7140, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  // Missing module and bad indices: false, no counter motion.
+  CHECK(!host.SupervisionVerbForTest(L"no_such_plugin.obj", 0, 1, nullptr,
+                                    nullptr));
+  CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 1, 1, nullptr,
+                                    nullptr)); // bad: failed >= total
+  CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 0, nullptr,
+                                    nullptr)); // bad: total == 0
+  // Two verb faults stay below the top: scope one-for-one, no module
+  // containment (service keeps running, the image restarts the scope).
+  for (int i = 0; i < 2; ++i) {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                      &count));
+    CHECK(begin == 0 && count == 1);
+    CHECK(api->Service_Query(kProbeService) != nullptr);
+  }
+  // Third fault hits the ladder top: escalates to a module fault — the verb
+  // reports false with an empty scope (nothing in-image restarts, contract in
+  // dota/reliability.hpp).
+  {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                       &count));
+    CHECK(begin == 0 && count == 0);
+  }
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191j] PASSED\n");
+  return true;
+}
+
+bool RunSuite191k_WatchdogFlight(const HostBindings &host,
+                                         const dota::detail::CoreApiTable *api,
+                                         const TestPaths &paths) {
+  std::printf("[Suite 191k] Flight entry -> PollWatchdog -> ladder...\n");
+  CHECK(host.WatchdogEnterHangForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7150, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  // Missing module: -1, nothing faulted.
+  CHECK(host.WatchdogEnterHangForTest(L"no_such_plugin.obj", 3100000ULL) ==
+        -1);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  // One entry aged past the 3 s hang line; the next tick runs the real
+  // PollWatchdog against it (no sleeps): same fault path as a true hang,
+  // service revoked, image kept for symbolication.
+  CHECK(host.WatchdogEnterHangForTest(paths.test_obj.c_str(), 3100000ULL) >=
+        0);
+  host.Tick(7151, 0.033f);
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  // K-09 pinned hang (Game is the default entry level): the module is held
+  // disabled till the user enables it — no self-restart on the poll, none on
+  // the match boundary either; only ForceEnable brings it back.
+  CHECK(host.PollHotReload() == 0);
+  host.NotifyMatchEndForTest();
+  CHECK(host.PollHotReload() == 0);
+  CHECK(host.ForceEnableModule(paths.test_obj.c_str()));
+  host.Tick(7152, 0.033f);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191k] PASSED\n");
+  return true;
+}
+
+bool RunSuite191(const HostBindings &host,
+                 const dota::detail::CoreApiTable *api,
+                 const TestPaths &paths) {
+  std::printf("[Suite 191] Tick phases, watchdog, ladder, supervision...\n");
+  bool ok = true;
+  ok = ok && RunSuite191a_TickPhases();
+  ok = ok && RunSuite191b_Watchdog();
+  ok = ok && RunSuite191c_Ladder();
+  ok = ok && RunSuite191d_Supervision();
+  ok = ok && RunSuite191e_WatchdogSimulate(host, api, paths);
+  ok = ok && RunSuite191f_DecideDrain();
+  ok = ok && RunSuite191g_Supervision(host, api, paths);
+  ok = ok && RunSuite191h_LadderAndDefer(host, api, paths);
+  ok = ok && RunSuite191j_SupervisionVerb(host, api, paths);
+  ok = ok && RunSuite191k_WatchdogFlight(host, api, paths);
+  if (ok)
+    std::printf("[Suite 191] PASSED\n");
+  return ok;
+}
+
 bool RunSuite30(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
   std::printf(
@@ -25144,7 +25678,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // + 8 Runtime (Io_*/Timer_*, 587-594) = 595.
   // SAM-179 review round 2: +3 хоткей-верба Appendix [Group:Runtime]
   // (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
-  CHECK(kApiVerbCount == 598u);
+  // SAM-191: +1 Appendix [Group:Arch] верб (Supervision_ReportComponentFault,
+  // 598) = 599.
+  CHECK(kApiVerbCount == 599u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -26846,6 +27382,684 @@ bool RunSuiteSam228(const HostBindings &host, const dota::detail::CoreApiTable *
 
   host.MockReset();
   std::printf("[Suite SAM-228] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE SAM-233: search over branches ====================
+// plan_v3 W-06…W-10, W-13 (В6-3): поведение врага в ветке, совместные планы,
+// оценка позиции, поиск с лимитом + anytime, продолжение между тиками,
+// результат только своими ордерами. Без хоста: чистые ветви sim::World.
+sim::World Sam233Duel() noexcept {
+  sim::World w;
+  sim::Unit a = Sam228Melee(1u, 0.0f, 2u);
+  a.abilities[0] = Sam228Nuke();
+  (void)w.AddUnit(a);
+  sim::Unit v = Sam228Melee(2u, 400.0f, 3u);
+  v.hp = 400.0f;
+  v.max_hp = 1000.0f;
+  v.magic_resist = 0.25f;
+  (void)w.AddUnit(v);
+  sim::Unit c = Sam228Melee(3u, 700.0f, 3u);
+  (void)w.AddUnit(c);
+  return w;
+}
+
+struct Sam233HookCtx {
+  const uint32_t *own = nullptr;
+  uint32_t own_count = 0u;
+  uint32_t *calls = nullptr;
+};
+
+void Sam233HookAttackNearest(sim::World &w, uint32_t enemy, void *ctx) noexcept {
+  const auto *h = static_cast<const Sam233HookCtx *>(ctx);
+  if (h == nullptr || h->calls == nullptr)
+    return;
+  ++(*h->calls);
+  if (h->own == nullptr)
+    return;
+  const uint32_t nearest = sim::detail::NearestOwn(w, h->own, h->own_count, enemy);
+  if (nearest != sim::kNoIndex)
+    w.Attack(enemy, nearest);
+}
+
+sim::SearchConfig Sam233KillCfg() noexcept {
+  sim::SearchConfig cfg;
+  cfg.horizon = Duration{2.0f};
+  cfg.max_nodes = sim::kMaxCandidates;
+  cfg.refine_top = 16u;
+  cfg.seed = 42u;
+  cfg.deadline_sec = 0.0;
+  cfg.refine_fidelity = sim::Fidelity::Normal;
+  cfg.enemy.policy = sim::EnemyPolicy::Likely;
+  cfg.enemy.samples = 1u;
+  cfg.scores.terms[0] = sim::ScoreTerm{sim::ScoreKill, 1.0f};
+  cfg.scores.terms[1] = sim::ScoreTerm{sim::ScoreHpLeft, 0.2f};
+  cfg.scores.count = 2u;
+  cfg.ctx.target = 1u;
+  cfg.ctx.me = 0u;
+  cfg.ctx.target_hp_before = 400.0f;
+  cfg.ctx.own[0] = 0u;
+  cfg.ctx.own_count = 1u;
+  cfg.goal = sim::GoalTargetDead;
+  return cfg;
+}
+
+sim::SearchState Sam233RunAll(const sim::World &root, const sim::SearchParams &p,
+                              const sim::SearchConfig &cfg) {
+  sim::SearchState st = sim::InitSearch(root, p, cfg);
+  for (int i = 0; i < 10000 && sim::SearchStep(st, 64u); ++i) {
+  }
+  return st;
+}
+
+bool RunSuiteSam233() {
+  std::printf("[Suite SAM-233] Enemy behavior, joint plans, scoring, search...\\n");
+
+  // 1. Layout: тривиально копируемые value-типы; пустое состояние — без плана.
+  {
+    static_assert(std::is_trivially_copyable_v<sim::PlanStep>);
+    static_assert(std::is_trivially_copyable_v<sim::Plan>);
+    static_assert(std::is_trivially_copyable_v<sim::ScoreCtx>);
+    static_assert(std::is_trivially_copyable_v<sim::SearchConfig>);
+    static_assert(std::is_trivially_copyable_v<sim::SearchState>);
+    sim::SearchState st{};
+    CHECK(!sim::SearchBest(st).has_plan);
+    CHECK(sim::SearchBest(st).nodes == 0u);
+    CHECK(!sim::SearchStep(st, 64u));
+  }
+
+  // 2. Политики врага (W-06).
+  {
+    const uint32_t own[] = {0u};
+    sim::EnemyModel passive;
+    passive.policy = sim::EnemyPolicy::Passive;
+    sim::World a = Sam233Duel();
+    sim::World p = a.Fork();
+    sim::ApplyEnemyBehavior(p, own, 1u, 2u, passive, 7u);
+    p.Advance(Duration{1.0f});
+    sim::World q = a.Fork();
+    q.Advance(Duration{1.0f});
+    CHECK(p.Hash() == q.Hash());
+    // Custom без хука — тоже Passive.
+    sim::World c1 = a.Fork();
+    sim::EnemyModel cn;
+    cn.policy = sim::EnemyPolicy::Custom;
+    cn.hook = nullptr;
+    sim::ApplyEnemyBehavior(c1, own, 1u, 2u, cn, 7u);
+    c1.Advance(Duration{1.0f});
+    CHECK(c1.Hash() == q.Hash());
+    // Likely: полный hp — атака ближайшего своего; низкий hp — бегство.
+    sim::World w = Sam233Duel();
+    sim::EnemyModel likely;
+    likely.policy = sim::EnemyPolicy::Likely;
+    sim::ApplyEnemyBehavior(w, own, 1u, 2u, likely, 7u);
+    CHECK(w.Get(1).has_attack && w.Get(1).attack_target == 0u);
+    CHECK(w.Get(2).has_attack && w.Get(2).attack_target == 0u);
+    sim::World f = Sam233Duel();
+    sim::Unit *fv = f.Mutable(1u);
+    CHECK(fv != nullptr);
+    fv->hp = 100.0f;
+    sim::ApplyEnemyBehavior(f, own, 1u, 2u, likely, 7u);
+    CHECK(f.Get(1).has_move && !f.Get(1).has_attack);
+    const float fx0 = f.Get(1).pos.x;
+    f.Advance(Duration{1.0f});
+    CHECK(f.Get(1).pos.x > fx0);
+    // Worst: оба врага давят самого слабого своего.
+    sim::World w2 = Sam233Duel();
+    sim::Unit ally = Sam228Melee(4u, 100.0f, 2u);
+    ally.hp = 50.0f;
+    ally.max_hp = 1000.0f;
+    (void)w2.AddUnit(ally);
+    const uint32_t own2[] = {0u, 3u};
+    sim::EnemyModel worst;
+    worst.policy = sim::EnemyPolicy::Worst;
+    sim::ApplyEnemyBehavior(w2, own2, 2u, 2u, worst, 7u);
+    CHECK(w2.Get(1).attack_target == 3u && w2.Get(2).attack_target == 3u);
+    // Sampled: один сид — один исход.
+    sim::EnemyModel smp;
+    smp.policy = sim::EnemyPolicy::Sampled;
+    smp.samples = 4u;
+    sim::World s1 = Sam233Duel();
+    sim::ApplyEnemyBehavior(s1, own, 1u, 2u, smp, 99u);
+    s1.Advance(Duration{1.0f});
+    sim::World s2 = Sam233Duel();
+    sim::ApplyEnemyBehavior(s2, own, 1u, 2u, smp, 99u);
+    s2.Advance(Duration{1.0f});
+    CHECK(s1.Hash() == s2.Hash());
+    // Profile: хук автора вызывается для каждого чужого.
+    uint32_t calls = 0u;
+    Sam233HookCtx hctx{own, 1u, &calls};
+    sim::EnemyModel prof;
+    prof.policy = sim::EnemyPolicy::Profile;
+    prof.hook = Sam233HookAttackNearest;
+    prof.hook_ctx = &hctx;
+    sim::World hw = Sam233Duel();
+    sim::ApplyEnemyBehavior(hw, own, 1u, 2u, prof, 7u);
+    CHECK(calls == 2u);
+    CHECK(hw.Get(1).has_attack && hw.Get(1).attack_target == 0u);
+  }
+
+  // 2b. Санация тюнинга: клампы и упорядочивание порогов сэмпла.
+  {
+    sim::EnemyTuning t;
+    t.flee_hp_frac = 2.0f;
+    t.flee_distance = -10.0f;
+    t.sample_attack_p = 0.9f;
+    t.sample_flee_p = 0.3f;
+    const sim::EnemyTuning c = sim::ClampEnemyTuning(t);
+    CHECK(c.flee_hp_frac == 1.0f);
+    CHECK(c.flee_distance == 0.0f);
+    CHECK(c.sample_attack_p == 0.3f && c.sample_flee_p == 0.9f);
+    CHECK(sim::ClampEnemyTuning(sim::kDefaultEnemyTuning).flee_hp_frac == 0.35f);
+  }
+
+  // 3. Совместные планы (W-07): одометр, cap, hold, пустые входы.
+  {
+    sim::UnitOptions opts[2]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    opts[1].count = 2u;
+    opts[1].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 2u, Vec3{}, 0u};
+    opts[1].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{100.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u, 3u};
+    sim::Plan out[4]{};
+    CHECK(sim::BuildJointPlans(own, 2u, opts, out, 4u) == 4u);
+    CHECK(out[0].count == 2u && out[0].steps[0].kind == sim::PlanStepKind::Attack);
+    CHECK(out[0].steps[0].unit == 0u && out[0].steps[1].unit == 3u);
+    CHECK(out[1].steps[0].kind == sim::PlanStepKind::Move);
+    CHECK(out[1].steps[1].kind == sim::PlanStepKind::Attack);
+    sim::Plan cut[4]{};
+    CHECK(sim::BuildJointPlans(own, 2u, opts, cut, 3u) == 3u);
+    sim::UnitOptions hold[2]{};
+    hold[0] = opts[0];
+    sim::Plan hout[4]{};
+    CHECK(sim::BuildJointPlans(own, 2u, hold, hout, 4u) == 2u);
+    CHECK(hout[0].count == 1u && hout[0].steps[0].unit == 0u);
+    CHECK(sim::BuildJointPlans(nullptr, 0u, opts, out, 4u) == 0u);
+    CHECK(sim::BuildJointPlans(own, 2u, opts, out, 0u) == 0u);
+    sim::World w = Sam233Duel();
+    sim::Unit ally = Sam228Melee(4u, 100.0f, 2u);
+    (void)w.AddUnit(ally);
+    CHECK(sim::ApplyPlan(w, out[0]));
+    CHECK(w.Get(0).has_attack && w.Get(3).has_attack);
+    // Ложный приказ не роняет остальные и виден в итоге (сухой прогон).
+    sim::Plan bad{};
+    bad.count = 2u;
+    bad.steps[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    bad.steps[1] = sim::PlanStep{9u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    CHECK(!sim::ApplyPlan(w, bad));
+    CHECK(w.Get(0).has_attack);
+  }
+
+  // 4. Оценка (W-08).
+  {
+    sim::World w = Sam233Duel();
+    sim::ScoreCtx ctx{};
+    ctx.target = 1u;
+    ctx.me = 0u;
+    ctx.target_hp_before = 400.0f;
+    ctx.own[0] = 0u;
+    ctx.own_count = 1u;
+    CHECK(sim::ScoreKill(w, ctx) == 0.0f);
+    CHECK_NEAR(sim::ScoreDamage(w, ctx), 0.0, 1e-6);
+    CHECK_NEAR(sim::ScoreHpLeft(w, ctx), 1.0, 1e-6);
+    CHECK_NEAR(sim::ScoreManaLeft(w, ctx), 1.0, 1e-6);
+    CHECK_NEAR(sim::ScoreRisk(w, ctx), 0.0, 1e-6);
+    CHECK_NEAR(sim::ScoreSurvival(w, ctx), 1.0, 1e-6);
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    w.Advance(Duration{1.0f});
+    CHECK_NEAR(w.Get(1).hp, 265.0, 1e-3);
+    CHECK(sim::ScoreKill(w, ctx) == 0.0f);
+    CHECK_NEAR(sim::ScoreDamage(w, ctx), 135.0 / 400.0, 1e-6);
+    CHECK(!sim::GoalTargetDead(w, ctx));
+    sim::World k = Sam233Duel();
+    sim::Unit *kv = k.Mutable(1u);
+    CHECK(kv != nullptr);
+    kv->hp = 10.0f;
+    CHECK(k.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    k.Advance(Duration{1.0f});
+    CHECK(!k.Get(1).alive && sim::ScoreKill(k, ctx) == 1.0f);
+    CHECK(sim::GoalTargetDead(k, ctx));
+    sim::ScoreCard card{};
+    card.terms[0] = sim::ScoreTerm{sim::ScoreKill, 2.0f};
+    card.terms[1] = sim::ScoreTerm{nullptr, 5.0f};
+    card.terms[2] = sim::ScoreTerm{sim::ScoreHpLeft, 0.5f};
+    card.count = 3u;
+    CHECK_NEAR(card.Evaluate(k, ctx), 2.5, 1e-6);
+    sim::ScoreCtx bad{};
+    bad.me = 99u;
+    bad.target = 99u;
+    CHECK(sim::ScoreKill(k, bad) == 0.0f);
+    CHECK(sim::ScoreHpLeft(k, bad) == 0.0f);
+    CHECK(sim::ScoreDamage(k, bad) == 0.0f);
+    sim::ScoreCtx rctx{};
+    rctx.own[0] = 0u;
+    rctx.own[1] = 1u;
+    rctx.own_count = 2u;
+    sim::World r = Sam233Duel();
+    sim::Unit *rv = r.Mutable(1u);
+    CHECK(rv != nullptr);
+    rv->alive = false;
+    rv->hp = 0.0f;
+    CHECK_NEAR(sim::ScoreRisk(r, rctx), 1.0, 1e-6);
+    CHECK_NEAR(sim::ScoreSurvival(r, rctx), 0.5, 1e-6);
+    sim::ScoreCtx actx{};
+    actx.me = 0u;
+    actx.anchor = Vec3{0.0f, 0.0f, 0.0f};
+    actx.anchor_range = 0.0f;
+    CHECK(sim::ScoreReach(r, actx) == 1.0f);
+    actx.anchor = Vec3{1000.0f, 0.0f, 0.0f};
+    CHECK(sim::ScoreReach(r, actx) == 0.0f);
+    actx.anchor_range = 2000.0f;
+    CHECK_NEAR(sim::ScoreReach(r, actx), 0.5, 1e-6);
+    sim::Outcome fresh_out{};
+    CHECK(fresh_out.Confidence() == 1.0f);
+    fresh_out.unknown_share = 1.0f;
+    CHECK(fresh_out.Confidence() == 0.0f);
+  }
+
+  // 5. Детерминизм поиска при одном семени.
+  sim::SearchResult sam233_best{};
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState s1 = Sam233RunAll(root, p, cfg);
+    sim::SearchState s2 = Sam233RunAll(root, p, cfg);
+    sim::SearchResult b1 = sim::SearchBest(s1);
+    sim::SearchResult b2 = sim::SearchBest(s2);
+    CHECK(b1.has_plan && b2.has_plan && b1.refined && b2.refined);
+    CHECK(b1.plan.count == b2.plan.count);
+    for (uint32_t k = 0; k < b1.plan.count; ++k) {
+      CHECK(b1.plan.steps[k].unit == b2.plan.steps[k].unit);
+      CHECK(b1.plan.steps[k].kind == b2.plan.steps[k].kind);
+      CHECK(b1.plan.steps[k].target == b2.plan.steps[k].target);
+      CHECK(b1.plan.steps[k].slot == b2.plan.steps[k].slot);
+    }
+    CHECK(b1.outcome.mean == b2.outcome.mean);
+    CHECK(b1.outcome.chance == b2.outcome.chance);
+    CHECK(s1.nodes == s2.nodes);
+    CHECK(b1.best_hash == b2.best_hash && b1.best_hash != 0u);
+    // Нюк 135 по цели 120 hp — фраг: лучший план убивает.
+    CHECK(b1.plan.count == 1u && b1.plan.steps[0].kind == sim::PlanStepKind::Cast);
+    CHECK(b1.outcome.chance == 1.0f);
+    sam233_best = b1;
+  }
+
+  // 5b. Детерминизм Sampled (сид-путь поиска: MixSeed, runs > 1).
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    cfg.enemy.policy = sim::EnemyPolicy::Sampled;
+    cfg.enemy.samples = 4u;
+    CHECK(sim::detail::MixSeed(42u, 0u, 0u) != sim::detail::MixSeed(43u, 0u, 0u));
+    sim::SearchState s1 = Sam233RunAll(root, p, cfg);
+    sim::SearchState s2 = Sam233RunAll(root, p, cfg);
+    sim::SearchResult b1 = sim::SearchBest(s1);
+    sim::SearchResult b2 = sim::SearchBest(s2);
+    CHECK(b1.has_plan && b2.has_plan);
+    // 2 комбинации x 4 прогона coarse + столько же refine: сид-путь исполняется.
+    CHECK(s1.nodes == 16u && s2.nodes == 16u);
+    CHECK(b1.plan.count == b2.plan.count);
+    for (uint32_t k = 0; k < b1.plan.count; ++k) {
+      CHECK(b1.plan.steps[k].kind == b2.plan.steps[k].kind);
+      CHECK(b1.plan.steps[k].target == b2.plan.steps[k].target);
+    }
+    CHECK(b1.outcome.mean == b2.outcome.mean);
+    CHECK(b1.outcome.chance == b2.outcome.chance);
+    CHECK(b1.best_hash == b2.best_hash);
+  }
+
+  // 6. Anytime: ответ после первого узла; бюджет чанков; конец идемпотентен.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState st = sim::InitSearch(root, p, cfg);
+    CHECK(st.combos == 2u);
+    CHECK(sim::SearchStep(st, 0u));
+    CHECK(st.nodes == 0u && !sim::SearchBest(st).has_plan);
+    CHECK(sim::SearchStep(st, 1u));
+    CHECK(st.nodes == 1u);
+    CHECK(sim::SearchBest(st).has_plan && !sim::SearchBest(st).refined);
+    int guard = 0;
+    while (sim::SearchStep(st, 64u) && guard < 100)
+      ++guard;
+    sim::SearchResult b = sim::SearchBest(st);
+    CHECK(b.has_plan && b.refined && b.best_hash != 0u);
+    CHECK(st.nodes == 4u && b.nodes <= st.nodes);
+    // Порядок refine задаёт coarse-ранжирование float-средних: победитель может
+    // уточниться первым (b.nodes == 3) или последним (b.nodes == 4) в
+    // зависимости от компилятора; инвариант — refined Cast-фраг, как выше.
+    CHECK(b.plan.count == 1u && b.plan.steps[0].kind == sim::PlanStepKind::Cast);
+    CHECK(b.outcome.chance == 1.0f);
+    CHECK(!sim::SearchStep(st, 64u) && st.nodes == 4u);
+    // Жёсткий cap узлов: поиск останавливается, ответ coarse.
+    sim::SearchConfig capped = Sam233KillCfg();
+    capped.ctx.target_hp_before = 120.0f;
+    capped.max_nodes = 3u;
+    sim::SearchState s3 = Sam233RunAll(root, p, capped);
+    CHECK(s3.nodes == 3u && sim::SearchBest(s3).has_plan);
+    // Срок в будущем: поиск идёт до конца (путь deadline покрыт без флаков).
+    sim::SearchConfig dl = Sam233KillCfg();
+    dl.ctx.target_hp_before = 120.0f;
+    dl.deadline_sec = 3600.0;
+    sim::SearchState sd = Sam233RunAll(root, p, dl);
+    CHECK(sim::SearchBest(sd).has_plan && sim::SearchBest(sd).refined);
+    CHECK(!sim::SearchTimedOut(sd));
+  }
+
+  // 6b. Бюджет и max_nodes — в узлах, комбинация атомарна (Sampled x4):
+  // нехватка бюджета — шаг без прогресса и без overshoot.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    cfg.enemy.policy = sim::EnemyPolicy::Sampled;
+    cfg.enemy.samples = 4u;
+    sim::SearchState st = sim::InitSearch(root, p, cfg);
+    CHECK(st.combos == 2u);
+    CHECK(sim::SearchStep(st, 3u));
+    CHECK(st.nodes == 0u && !sim::SearchBest(st).has_plan);
+    CHECK(sim::SearchStep(st, 4u));
+    CHECK(st.nodes == 4u && sim::SearchBest(st).has_plan);
+    // Жёсткий cap узлов: запас 4 — ровно одна комбинация, без overshoot.
+    sim::SearchConfig capped = cfg;
+    capped.max_nodes = 4u;
+    sim::SearchState s2 = Sam233RunAll(root, p, capped);
+    CHECK(s2.nodes == 4u && sim::SearchBest(s2).has_plan);
+    CHECK(s2.nodes <= s2.cfg.max_nodes);
+  }
+
+  // 6c. refine_top == 0: coarse идёт на refine-точности, уточнённый инкумбент
+  // после NextTick заменяется лучшей оценкой (а не блокируется навсегда).
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    cfg.refine_top = 0u;
+    sim::SearchState st = Sam233RunAll(root, p, cfg);
+    CHECK(sim::SearchBest(st).has_plan && sim::SearchBest(st).refined);
+    sim::SearchNextTick(st, root);
+    st.has_recheck = false;
+    st.best.has_plan = true;
+    st.best.outcome.mean = -1.0e30f;
+    st.best.refined = true;
+    int guard = 0;
+    while (sim::SearchStep(st, 64u) && guard < 100)
+      ++guard;
+    sim::SearchResult b = sim::SearchBest(st);
+    CHECK(b.has_plan && b.refined && b.outcome.mean > -1.0e30f);
+  }
+
+  // 6d. Истёкший срок: поиск останавливается, ответ остаётся (anytime),
+  // NextTick с новым корнем перевооружает поиск.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState st = sim::InitSearch(root, p, cfg);
+    CHECK(sim::SearchStep(st, 1u));
+    CHECK(sim::SearchBest(st).has_plan);
+    if (fn::HasClock()) {
+      st.deadline_at = fn::NowSeconds() - 1.0;
+      CHECK(sim::SearchTimedOut(st));
+      CHECK(!sim::SearchStep(st, 64u));
+      CHECK(sim::SearchBest(st).has_plan);
+      sim::SearchNextTick(st, root);
+      CHECK(!sim::SearchTimedOut(st));
+      CHECK(sim::SearchStep(st, 1u));
+      CHECK(sim::SearchBest(st).has_plan && sim::SearchBest(st).refined);
+    }
+  }
+
+  // 7. Продолжение между тиками (W-10): инкумбент первым, скан продолжается.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState st = Sam233RunAll(root, p, cfg);
+    sim::SearchResult b0 = sim::SearchBest(st);
+    CHECK(b0.has_plan);
+    sim::World fresh = Sam233Duel();
+    sim::Unit *fe = fresh.Mutable(1u);
+    CHECK(fe != nullptr);
+    fe->hp = 120.0f;
+    fe->pos = Vec3{250.0f, 0.0f, 0.0f};
+    sim::SearchNextTick(st, fresh);
+    CHECK(!sim::SearchBest(st).has_plan && st.nodes == 0u);
+    CHECK(sim::SearchStep(st, 1u));
+    sim::SearchResult b1 = sim::SearchBest(st);
+    CHECK(b1.has_plan && b1.refined);
+    CHECK(b1.plan.count == b0.plan.count &&
+          b1.plan.steps[0].kind == b0.plan.steps[0].kind);
+    int guard = 0;
+    while (sim::SearchStep(st, 64u) && guard < 100)
+      ++guard;
+    CHECK(sim::SearchBest(st).has_plan);
+  }
+
+  // 7b. NextTick продолжает скан с места остановки (round-robin), а не с нуля:
+  // тик с малым бюджетом со временем добирается до поздних комбинаций.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 4u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[2] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    opts[0].options[3] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{100.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState st = sim::InitSearch(root, p, cfg);
+    CHECK(st.combos == 4u);
+    // Пустой ctx.own наследуется из SearchParams (единый источник своих).
+    sim::SearchConfig bare = Sam233KillCfg();
+    bare.ctx.own_count = 0u;
+    sim::SearchState bst = sim::InitSearch(root, p, bare);
+    CHECK(bst.cfg.ctx.own_count == 1u && bst.cfg.ctx.own[0] == 0u);
+    CHECK(sim::SearchStep(st, 2u));
+    CHECK(st.cursor == 2u && st.nodes == 2u);
+    sim::SearchNextTick(st, root);
+    CHECK(sim::SearchStep(st, 2u));
+    CHECK(st.nodes == 2u);
+    CHECK(st.coarse[2] != 0.0f && st.coarse[3] == 0.0f);
+  }
+
+  // 8. Транспозиции: повтор плана не пересчитывается.
+  {
+    sim::World root = Sam233Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    opts[0].options[1] = opts[0].options[0];
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.refine_top = 0u;
+    sim::SearchState st = Sam233RunAll(root, p, cfg);
+    CHECK(st.combos == 2u && st.nodes == 1u);
+    CHECK(sim::SearchBest(st).has_plan);
+    // refine считает уникальные планы один раз (дубли — без повторных узлов).
+    sim::SearchConfig rcfg = Sam233KillCfg();
+    rcfg.refine_top = 16u;
+    sim::SearchState rst = Sam233RunAll(root, p, rcfg);
+    CHECK(rst.combos == 2u && rst.nodes == 2u);
+    CHECK(sim::SearchBest(rst).has_plan);
+  }
+
+  // 9. Только свои ордера (W-13): план не трогает чужих и живую игру.
+  {
+    CHECK(sam233_best.has_plan);
+    const uint32_t own[] = {0u};
+    for (uint32_t k = 0; k < sam233_best.plan.count; ++k) {
+      bool mine = false;
+      for (uint32_t j = 0; j < 1u; ++j)
+        mine = mine || sam233_best.plan.steps[k].unit == own[j];
+      CHECK(mine);
+    }
+    sim::World root = Sam233Duel();
+    const uint64_t before = root.Hash();
+    sim::World branch = root.Fork();
+    CHECK(sim::ApplyPlan(branch, sam233_best.plan));
+    CHECK(root.Hash() == before);
+  }
+
+  // 9b. Граница ветви/игры: чужие шаги не применяются и не конвертируются
+  // (в игру — только свои ордера через PlanOwnSteps + PlanTagHash в M-02).
+  {
+    sim::World root = Sam233Duel();
+    const uint32_t own[] = {0u};
+    sim::Plan mixed{};
+    mixed.count = 2u;
+    mixed.steps[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    mixed.steps[1] = sim::PlanStep{1u, sim::PlanStepKind::Attack, 0u, Vec3{}, 0u};
+    sim::World b = root.Fork();
+    CHECK(!sim::ApplyPlanChecked(b, mixed, own, 1u));
+    CHECK(b.Get(0).has_attack && !b.Get(1).has_attack);
+    sim::Plan own_only{};
+    own_only.count = 1u;
+    own_only.steps[0] = mixed.steps[0];
+    sim::World b2 = root.Fork();
+    CHECK(sim::ApplyPlanChecked(b2, own_only, own, 1u));
+    CHECK(b2.Get(0).has_attack);
+    CHECK(!sim::ApplyPlanChecked(b2, own_only, nullptr, 1u));
+    sim::PlanStep out[4]{};
+    CHECK(sim::PlanOwnSteps(mixed, own, 1u, out, 4u) == 1u);
+    CHECK(out[0].unit == 0u && out[0].target == 1u);
+    CHECK(sim::PlanOwnSteps(mixed, own, 1u, out, 1u) == 1u);
+    CHECK(sim::PlanOwnSteps(mixed, own, 1u, nullptr, 4u) == 0u);
+    CHECK(sim::PlanOwnSteps(mixed, nullptr, 1u, out, 4u) == 0u);
+    CHECK(sim::PlanOwnSteps(own_only, own, 1u, out, 4u) == 1u);
+    const Hash32 tag = sim::PlanTagHash(mixed);
+    CHECK(tag != 0u);
+    CHECK(sim::PlanTagHash(mixed) == tag);
+  }
+
+  // 10. Бенч: узлы/с на эталонной позиции 2 своих + 3 чужих (цифра в CI-лог).
+  {
+    sim::World root;
+    for (uint32_t k = 0; k < 2u; ++k) {
+      sim::Unit a = Sam228Melee(10u + k, static_cast<float>(k) * 300.0f, 2u);
+      a.abilities[0] = Sam228Nuke();
+      (void)root.AddUnit(a);
+    }
+    for (uint32_t k = 0; k < 3u; ++k) {
+      sim::Unit e = Sam228Melee(20u + k, 600.0f + static_cast<float>(k) * 200.0f, 3u);
+      (void)root.AddUnit(e);
+    }
+    const uint32_t own[] = {0u, 1u};
+    sim::UnitOptions opts[2]{};
+    for (uint32_t u = 0; u < 2u; ++u) {
+      opts[u].count = 3u;
+      opts[u].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 2u, Vec3{}, 0u};
+      opts[u].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 2u, Vec3{}, 0u};
+      opts[u].options[2] =
+          sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{300.0f, 0.0f, 0.0f}, 0u};
+    }
+    sim::SearchParams p{own, 2u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target = 2u;
+    cfg.ctx.me = 0u;
+    cfg.ctx.target_hp_before = 1000.0f;
+    cfg.ctx.own[0] = 0u;
+    cfg.ctx.own[1] = 1u;
+    cfg.ctx.own_count = 2u;
+    sim::SearchState warm = Sam233RunAll(root, p, cfg);
+    CHECK(sim::SearchBest(warm).has_plan);
+    const uint32_t combos = warm.combos;
+    constexpr int kIters = 20;
+    auto t0 = std::chrono::steady_clock::now();
+    uint64_t nodes = 0u;
+    for (int i = 0; i < kIters; ++i) {
+      sim::SearchState st = Sam233RunAll(root, p, cfg);
+      nodes += st.nodes;
+    }
+    auto t1 = std::chrono::steady_clock::now();
+    const double sec =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count() / 1e9;
+    const double nps = sec > 0.0 ? static_cast<double>(nodes) / sec : 0.0;
+    std::printf("[BENCH sam233_search] combos=%u nodes=%llu %.0f nodes/s\\n", combos,
+                static_cast<unsigned long long>(nodes), nps);
+    CHECK(nodes > 0u);
+  }
+
+  std::printf("[Suite SAM-233] PASSED\\n");
   return true;
 }
 
@@ -29859,6 +31073,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite21(host, api, paths);
   ok = ok && RunSuite174(host, api, paths);
   ok = ok && RunSuite159(host, api, paths);
+  ok = ok && RunSuite191(host, api, paths);
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);
@@ -29922,6 +31137,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam187(host, api);
   ok = ok && RunSuiteSam190(host, api);
   ok = ok && RunSuiteSam228(host, api);
+  ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
