@@ -4,6 +4,7 @@
 #include <dota/talent_bonus.hpp>
 #include <dota/coff_caps.hpp>
 #include <dota/columns.hpp>
+#include <dota/context.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
@@ -12,6 +13,7 @@
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
+#include <dota/q.hpp>
 #include <dota/services.hpp>
 #include <dota/units.hpp>
 #include <dota/settings_registry.hpp>
@@ -28204,6 +28206,354 @@ bool RunSuiteSam167(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE Q197: dota::q single query engine
+// ==================== Covers plan v3 V3-1: g.Heroes()/Units()/Creeps()/
+// Items()/Runes() (+Snap*/Sim*), one operator set for Now/Snap/Sim, fused
+// SoA pass vs legacy chains vs manual column loops, column expressions,
+// terminal operators, worker-only Snap gating (compile side: e54/e55).
+namespace suite_q197 {
+
+constexpr uint64_t KeyOf(Handle h) noexcept {
+  return (static_cast<uint64_t>(h.Serial()) << 32) |
+         static_cast<uint64_t>(h.Index());
+}
+
+constexpr bool SameSet(const uint64_t *a, size_t na, const uint64_t *b,
+                       size_t nb) noexcept {
+  if (na != nb)
+    return false;
+  for (size_t i = 0; i < na; ++i) {
+    bool found = false;
+    for (size_t j = 0; j < nb; ++j) {
+      if (a[i] == b[j]) {
+        found = true;
+        break;
+      }
+    }
+    if (!found)
+      return false;
+  }
+  return true;
+}
+
+struct ExtraUnit {
+  uint64_t raw = 0;
+  HeroInfo info{};
+};
+
+} // namespace suite_q197
+
+bool RunSuiteQ197(const HostBindings &host,
+                 const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite Q197] dota::q single query engine...\n");
+  (void)api;
+  using namespace suite_q197;
+
+  static_assert(std::is_trivially_copyable_v<dota::q::Query<dota::Live<CHero>, 32>>);
+  static_assert(std::is_trivially_copyable_v<dota::q::Query<dota::Snap<CNPC>, 64>>);
+
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+
+  // Extra scattered population: 6 heroes + 6 creeps, both teams.
+  ExtraUnit extras[12]{};
+  {
+    int ei = 0;
+    for (int i = 0; i < 6; ++i) {
+      HeroInfo hi{};
+      hi.kind = EntityKind::Hero;
+      hi.team = (i % 2 == 0) ? Enum::TeamNum::Radiant : Enum::TeamNum::Dire;
+      hi.is_alive = true;
+      hi.is_dormant = false;
+      hi.pos = {static_cast<float>(-1200 + i * 480), static_cast<float>(i * 170 - 400), 128.0f};
+      hi.yaw = 0.0f;
+      hi.hp = static_cast<float>(300 + i * 130);
+      hi.max_hp = 1000.0f;
+      hi.mana = 400.0f;
+      hi.max_mana = 600.0f;
+      hi.move_speed = 300.0f;
+      hi.attack_range = 150.0f;
+      hi.level = 5;
+      extras[ei].info = hi;
+      extras[ei].raw = host.MockSpawnUnit(&hi, "npc_dota_hero_axe",
+                                          "C_DOTA_BaseNPC_Hero", false);
+      ++ei;
+    }
+    for (int i = 0; i < 6; ++i) {
+      HeroInfo ci{};
+      ci.kind = EntityKind::Creep;
+      ci.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+      ci.team = (i % 2 == 0) ? Enum::TeamNum::Dire : Enum::TeamNum::Radiant;
+      ci.is_alive = true;
+      ci.is_dormant = false;
+      ci.pos = {static_cast<float>(900 - i * 330), static_cast<float>(i * 210 - 500), 128.0f};
+      ci.yaw = 0.0f;
+      ci.hp = static_cast<float>(120 + i * 60);
+      ci.max_hp = 550.0f;
+      ci.move_speed = 325.0f;
+      ci.attack_range = 100.0f;
+      extras[ei].info = ci;
+      extras[ei].raw = host.MockSpawnUnit(&ci, "C_DOTA_BaseNPC_Creep_Lane",
+                                          "C_DOTA_BaseNPC_Creep_Lane", false);
+      ++ei;
+    }
+  }
+  host.Tick(120, 0.033f);
+
+  CHero me = World::LocalHero();
+  CHECK(me);
+  CHECK(me.Team() == Enum::TeamNum::Radiant);
+  const CEntity me_ent = me;
+
+  // 1. Entry smoke: new engine is non-empty wherever the old lists are.
+  {
+    CHECK(dota::q::Heroes().Count() == World::Heroes().Size());
+    CHECK(dota::q::Creeps().Count() == World::Creeps().Size());
+    CHECK(dota::q::Units().Count() >= dota::q::Heroes().Count());
+    CHECK(dota::q::Items().Count() == World::DroppedItems().Size());
+    CHECK(dota::q::Runes().Count() == World::Runes().Size());
+    CHECK(dota::ctx::g.Heroes().Alive().Count() ==
+          dota::q::Heroes().Alive().Count());
+    CHECK(dota::ctx::g.Items().Count() == dota::q::Items().Count());
+  }
+
+  // 2. Fusion bookkeeping: pending until the first scalar step or terminal.
+  {
+    auto qf = dota::q::Heroes();
+    CHECK(qf.Fused());
+    qf.EnemyOf(me_ent).Alive();
+    CHECK(qf.Fused());
+    CHECK((qf.Spec().required_flags & SoAEntityView::kFlagAlive) != 0u);
+    qf.Where(dota::q::Hp() < 100000_hp);
+    CHECK(!qf.Fused());
+  }
+
+  // 3. Column expressions match manual lane reads.
+  {
+    const int32_t thr = 500;
+    auto qc = dota::q::Heroes().Alive().Where(dota::q::Hp() < thr);
+    const SoAEntityView soa = World::SoA();
+    size_t manual = 0;
+    for (size_t i = 0; i < soa.count; ++i) {
+      if (((soa.flags[i] & SoAEntityView::kFlagHero) == 0u) ||
+          ((soa.flags[i] & SoAEntityView::kFlagAlive) == 0u))
+        continue;
+      if (soa.healths[i] < static_cast<float>(thr))
+        ++manual;
+    }
+    CHECK(qc.Count() == manual);
+    auto qm = dota::q::Heroes().Where(dota::q::Mana() >= 0.0f);
+    CHECK(qm.Count() == dota::q::Heroes().Count());
+  }
+
+  // 4. Terminals: OrderBy/Take/First/ClosestTo/Count/Any.
+  {
+    auto qo = dota::q::Heroes()
+                  .Alive()
+                  .OrderBy([](const dota::Live<CHero> &e) {
+                    return CEntity(e.Id()).Health().ValueOr(int32_t{0});
+                  });
+    CHECK(qo.Count() > 1u);
+    for (size_t i = 1; i < qo.Count(); ++i) {
+      const int32_t a =
+          CEntity(qo[i - 1].Id()).Health().ValueOr(int32_t{0});
+      const int32_t b = CEntity(qo[i].Id()).Health().ValueOr(int32_t{0});
+      CHECK(a <= b);
+    }
+    auto qt = dota::q::Heroes().Alive().OrderBy([](const dota::Live<CHero> &e) {
+      return CEntity(e.Id()).Health().ValueOr(int32_t{0});
+    }).Take(2);
+    CHECK(qt.Count() == 2u);
+    CHECK(qt.First().HasValue());
+    auto any_low = dota::q::Heroes().Any([](const dota::Live<CHero> &e) {
+      return CEntity(e.Id()).Health().ValueOr(int32_t{0}) < 400;
+    });
+    CHECK(any_low);
+    auto close = dota::q::Heroes().Alive().ClosestTo(me);
+    CHECK(close.HasValue());
+    auto close_pt = dota::q::Heroes().Alive().ClosestTo(
+        Vector{100000.0f, 100000.0f, 128.0f});
+    CHECK(close_pt.HasValue());
+  }
+
+  // 5. InCone matches the independent play::InCone oracle.
+  {
+    const Vector origin = me.Pos().ValueOr(Vector{});
+    const AngleDeg facing{0.0f};
+    const AngleDeg half{30.0f};
+    const Distance range{1500.0f};
+    auto qc = dota::q::Heroes().Alive().InCone(origin, facing, half, range);
+    uint64_t qa[32]{};
+    size_t na = 0;
+    for (const auto &e : qc)
+      qa[na++] = KeyOf(e.Id());
+    auto legacy = ::dota::Entities::Heroes().Alive();
+    uint64_t qb[32]{};
+    size_t nb = 0;
+    for (const CHero &h : legacy) {
+      if (play::InCone(CNPC(h.Id()), origin, half, range))
+        qb[nb++] = KeyOf(h.Id());
+    }
+    CHECK(SameSet(qa, na, qb, nb));
+  }
+
+  // 6. CastableBy is consistent with a manual CanCast loop.
+  {
+    CAbility laguna{Handle{s.laguna}};
+    CHECK(laguna);
+    auto qc = dota::q::Heroes().EnemyOf(me_ent).Alive().CastableBy(laguna);
+    auto legacy = ::dota::Entities::Heroes().EnemyOf(me_ent).Alive();
+    size_t manual = 0;
+    for (const CHero &h : legacy) {
+      const auto r = laguna.CanCast(CNPC(h.Id()));
+      if (r.IsOk() && r.Value())
+        ++manual;
+    }
+    CHECK(qc.Count() == manual);
+  }
+
+  // 7. Snap queries pin the same set; frozen bytes match live reads.
+  {
+    dota::SnapshotView snap = World::Snapshot();
+    CHECK(snap.IsValid());
+    auto sq = dota::q::SnapHeroes(snap);
+    auto lq = dota::q::Heroes();
+    uint64_t sa[32]{};
+    size_t nsa = 0;
+    for (const auto &e : sq)
+      sa[nsa++] = KeyOf(e.Live().Id());
+    uint64_t la[32]{};
+    size_t nla = 0;
+    for (const auto &e : lq)
+      la[nla++] = KeyOf(e.Id());
+    CHECK(SameSet(sa, nsa, la, nla));
+    if (sq.Count() > 0) {
+      const float frozen_hp = sq[0].Frozen().Hp();
+      const float live_hp = static_cast<float>(
+          CEntity(sq[0].Live().Id()).Health().ValueOr(int32_t{0}));
+      CHECK_NEAR(frozen_hp, live_hp, 0.001);
+    }
+    dota::ctx::WorkerCtx w;
+    CHECK(w.SnapHeroes(snap).Count() == sq.Count());
+    CHECK(w.SnapCreeps(snap).Count() == dota::q::SnapCreeps(snap).Count());
+    CHECK(w.SnapRunes(snap).Count() == dota::q::SnapRunes(snap).Count());
+    dota::SnapshotRelease(snap);
+  }
+
+  // 8. Branch queries pin the same set; frozen reads go through the token.
+  {
+    dota::ctx::WorkerCtx w;
+    dota::Branch b(w);
+    CHECK(b.IsLive());
+    auto simq = dota::q::SimHeroes(b);
+    CHECK(simq.Count() == dota::q::Heroes().Count());
+    if (simq.Count() > 0)
+      CHECK(simq[0].Frozen(b).Hp() >= 0.0f);
+    CHECK(dota::q::SimCreeps(b).Count() == dota::q::Creeps().Count());
+  }
+
+  // 9. Randomized equivalence: 1000 states, new engine vs old chains vs
+  // manual SoA scan (sets must coincide on every state).
+  {
+    uint64_t rng = 0x9E3779B97F4A7C15ULL;
+    auto next = [&]() noexcept -> uint64_t {
+      rng ^= rng << 13;
+      rng ^= rng >> 7;
+      rng ^= rng << 17;
+      return rng;
+    };
+    auto frange = [&](float lo, float hi) noexcept -> float {
+      const double u =
+          static_cast<double>((next() >> 11)) * (1.0 / 9007199254740992.0);
+      return static_cast<float>(lo + u * (hi - lo));
+    };
+    for (int iter = 0; iter < 1000; ++iter) {
+      for (auto &x : extras) {
+        x.info.pos = {frange(-1600.0f, 1600.0f), frange(-1600.0f, 1600.0f), 128.0f};
+        x.info.hp = frange(40.0f, 1000.0f);
+        x.info.is_alive = (next() % 10u) != 0u;
+        x.info.is_dormant = (next() % 10u) == 0u;
+        host.MockUpdateUnit(x.raw, &x.info);
+      }
+      host.Tick(static_cast<uint32_t>(200 + iter), 0.033f);
+
+      const Enum::TeamNum my_team =
+          ((next() % 2u) == 0u) ? Enum::TeamNum::Radiant : Enum::TeamNum::Dire;
+      const Vector center{frange(-1500.0f, 1500.0f),
+                          frange(-1500.0f, 1500.0f), 128.0f};
+      const float radius = frange(100.0f, 2200.0f);
+      const int32_t thr = static_cast<int32_t>(next() % 1000u);
+      CEntity proxy = me_ent;
+      if (my_team != me_ent.Team()) {
+        proxy = CEntity(Handle{s.enemy_hero});
+      }
+
+      // Heroes: q vs old chain vs manual scan.
+      auto qh = dota::q::Heroes()
+                    .EnemyOf(my_team)
+                    .Alive()
+                    .InRadius(center, radius)
+                    .Where(dota::q::Hp() < thr);
+      auto oh = World::Heroes()
+                    .EnemiesOf(proxy)
+                    .Alive()
+                    .InRadius(center, radius)
+                    .Where([thr](const CHero &u) {
+                      return u.Health().ValueOr(int32_t{0}) < thr;
+                    });
+      uint64_t qa[32]{};
+      size_t na = 0;
+      for (const auto &e : qh)
+        qa[na++] = KeyOf(e.Id());
+      uint64_t qb[32]{};
+      size_t nb = 0;
+      for (const CHero &h : oh)
+        qb[nb++] = KeyOf(h.Id());
+      const SoAEntityView soa = World::SoA();
+      uint64_t qc[40]{};
+      size_t nc = 0;
+      const uint8_t myb = static_cast<uint8_t>(my_team);
+      for (size_t i = 0; i < soa.count && nc < 40; ++i) {
+        const uint32_t fl = soa.flags[i];
+        if ((fl & SoAEntityView::kFlagHero) == 0u)
+          continue;
+        if ((fl & SoAEntityView::kFlagAlive) == 0u)
+          continue;
+        if (soa.teams[i] == myb || soa.teams[i] == 0u)
+          continue;
+        const float dx = soa.positions[i].x - center.x;
+        const float dy = soa.positions[i].y - center.y;
+        if ((dx * dx + dy * dy) > radius * radius)
+          continue;
+        if (soa.healths[i] >= static_cast<float>(thr))
+          continue;
+        qc[nc++] = KeyOf(soa.handles[i]);
+      }
+      if (!SameSet(qa, na, qb, nb) || !SameSet(qa, na, qc, nc)) {
+        CHECK(SameSet(qa, na, qb, nb));
+        CHECK(SameSet(qa, na, qc, nc));
+      }
+
+      // Creeps: q vs old chain.
+      auto qk = dota::q::Creeps().Alive().InRadius(center, radius);
+      auto ok = World::Creeps().Alive().InRadius(center, radius);
+      uint64_t ka[64]{};
+      size_t nka = 0;
+      for (const auto &e : qk)
+        ka[nka++] = KeyOf(e.Id());
+      uint64_t kb[64]{};
+      size_t nkb = 0;
+      for (const CNPC &u : ok)
+        kb[nkb++] = KeyOf(u.Id());
+      if (!SameSet(ka, nka, kb, nkb)) {
+        CHECK(SameSet(ka, nka, kb, nkb));
+      }
+    }
+  }
+
+  std::printf("[Suite Q197] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -28385,6 +28735,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam181(host, api);
   ok = ok && RunSuiteSam182(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
+  ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

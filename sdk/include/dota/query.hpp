@@ -1426,35 +1426,43 @@ template <typename HeroT> inline fn::Option<HeroT> Me() noexcept {
   return me.As<HeroT>();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use g.Heroes()/dota::q; removal in V3-24")]]
 inline UnitStream<CHero, 32> Heroes() noexcept {
   return ::dota::Entities::Heroes();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> Creeps() noexcept {
   return ::dota::Entities::Creeps();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
   return ::dota::Entities::LaneCreeps();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
   return ::dota::Entities::NeutralCreeps();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> Towers() noexcept {
   return ::dota::Entities::Towers();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> Buildings() noexcept {
   return ::dota::Entities::Buildings();
 }
 
 template <typename UnitT, size_t Cap = 64>
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<UnitT, Cap> OfClass() noexcept {
   return ::dota::Entities::OfClass<UnitT, Cap>();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64>
 ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
   return ::dota::Entities::ControllableUnits(role_mask);
@@ -1500,58 +1508,71 @@ inline UnitStream<ObjT, Cap> FetchMapObjectives(UnitClassId class_id) noexcept {
 
 } // namespace detail_q
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CTree, 128> Trees() noexcept {
   return detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
       detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CTree, 128> TempTrees() noexcept {
-  ObjectStream<CTree, 128> s = Trees();
+  ObjectStream<CTree, 128> s = detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
+      detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
   s.Where([](const CTree &t) noexcept { return t.IsTemporary(); });
   return s;
 }
 
+[[deprecated("Legacy list entry (SAM-197): use g.Runes()/dota::q; removal in V3-24")]]
 inline ObjectStream<CRune, 32> Runes() noexcept {
   return detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
       detail::g_Api ? detail::g_Api->World_GetRunes : nullptr);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use g.Items()/dota::q; removal in V3-24")]]
 inline ObjectStream<CPhysicalItem, 64> DroppedItems() noexcept {
   return detail_q::FetchAbiObjects<CPhysicalItem, PhysicalItemInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetPhysicalItems : nullptr);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CThinker, 64> Thinkers() noexcept {
   return detail_q::FetchAbiObjects<CThinker, ThinkerInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetThinkers : nullptr);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CWard, 64> Wards() noexcept {
   return detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetWards : nullptr);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CCourier, 32> Couriers() noexcept {
   return ::dota::Entities::Couriers();
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CWatcher, 32> Watchers() noexcept {
   return detail_q::FetchMapObjectives<CWatcher, 32>(UnitClassId::Lantern);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CLotusPool, 16> LotusPools() noexcept {
   return detail_q::FetchMapObjectives<CLotusPool, 16>(UnitClassId::LotusPool);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CWisdomShrine, 16> WisdomShrines() noexcept {
   return detail_q::FetchMapObjectives<CWisdomShrine, 16>(
       UnitClassId::XPFountain);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CTwinGate, 16> TwinGates() noexcept {
   return detail_q::FetchMapObjectives<CTwinGate, 16>(UnitClassId::TwinGate);
 }
 
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CTormentor, 16> Tormentors() noexcept {
   return detail_q::FetchMapObjectives<CTormentor, 16>(UnitClassId::Miniboss);
 }
@@ -1566,7 +1587,7 @@ inline Vector AlliedFountainPos(CEntity me) noexcept {
 inline bool IsUnderEnemyTower(Vector pos, CEntity me,
                               Distance safety_buffer = Distance{
                                   150.0f}) noexcept {
-  return !Towers()
+  return !::dota::Entities::Towers()
               .EnemiesOf(me)
               .Alive()
               .Where([pos, safety_buffer](const CNPC &t) {
@@ -1581,7 +1602,7 @@ inline bool IsUnderEnemyTower(Vector pos, CEntity me,
 
 inline size_t EnemyHeroesNearCount(Vector pos, CEntity me,
                                    Distance danger_radius) noexcept {
-  return Heroes()
+  return ::dota::Entities::Heroes()
       .EnemiesOf(me)
       .Alive()
       .NotDormant()
@@ -1616,7 +1637,8 @@ inline bool HasLineOfSight(Vector from, Vector to) noexcept {
 
 inline ObjectStream<CTree, 128> TreesInRadius(Vector pos,
                                               Distance radius) noexcept {
-  auto trees = Trees();
+  auto trees = detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
+      detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
   trees.InRadius(pos, radius).Where([](const CTree &tree) noexcept {
     return tree.IsStanding();
   });
@@ -1642,7 +1664,7 @@ inline bool IsPointVisible(Vector pos,
   CHero local = LocalHero();
   if (team == Enum::TeamNum::None && local)
     team = local.Team();
-  auto heroes = Heroes();
+  auto heroes = ::dota::Entities::Heroes();
   heroes.Alive().NotDormant().Where([team](const CHero &hero) noexcept {
     return team == Enum::TeamNum::None || hero.Team() == team;
   });
@@ -1658,7 +1680,7 @@ inline bool IsPointVisible(Vector pos,
 inline CHero
 NearestHeroToCursor(Enum::TeamType side = Enum::TeamType::Enemy) noexcept {
   Vector cursor = Input::CursorWorldPos();
-  auto heroes = Heroes();
+  auto heroes = ::dota::Entities::Heroes();
   if (side == Enum::TeamType::Enemy)
     heroes.EnemiesOf(LocalHero());
   else if (side == Enum::TeamType::Friend)
@@ -1673,7 +1695,7 @@ inline CHero FacingHero(const CNPC &from,
                         AngleDeg half = AngleDeg{30.0f}) noexcept {
   CHero best{};
   float best_d = 1.0e18f;
-  auto heroes = Heroes();
+  auto heroes = ::dota::Entities::Heroes();
   heroes.EnemiesOf(from).Alive().NotDormant().ExcludeIllusions();
   for (const CHero &hero : heroes) {
     if (!from.IsFacing(hero, half))

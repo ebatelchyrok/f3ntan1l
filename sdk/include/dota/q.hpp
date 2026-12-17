@@ -1,0 +1,1353 @@
+#pragma once
+
+// SAM-197 [plan v3 V3-1, A-22]: one query engine for the live world, snapshots
+// and branches: g.Heroes()/Units()/Creeps()/Items()/Runes() (plus Snap*/Sim*
+// variants) with a single operator set (Enemy/Ally/Alive/Visible/InRadius/
+// InCone/Where/OrderBy/Take/First/Closest/Count/Any), typed results
+// (Live<T>/Snap<T>/Sim<T>/values) and column expressions
+// (Where(Hp() < 200_hp)) over snapshot SoA lanes.
+//
+// Execution: fused filters (team/alive/illusion/radius) collapse into one
+// FilterSpec and run as a single simd::SnapshotFilterRows pass (host AVX2/SSE2
+// verb, else grid, else SSE2 — the SAM-124 path from query_bench); scalar tails
+// (Visible/Cone/CastableBy/ad-hoc Where) run over the small candidate set.
+// No intermediate allocations: results live in a fixed caller-side array
+// (same Cap contract as UnitStream: overflow sets Overflowed(), never silent).
+// Live queries stay lazy (the fused pass runs once, at the first terminal or
+// scalar step, against the tick the chain was built in — tick-local, like
+// Now); Snap/Sim queries own their bytes and materialize at build, so a built
+// Snap query is safe to move to a worker. Items have no SoA lanes (engine
+// fact): Items()/SnapItems() verb-fetch eagerly and filter scalar-only.
+//
+// Zero-Hardcode, Dual-Backend, COFF-pure (AGENTS.md sections 2-3): handles,
+// typed enum ids and fn::Option only; no exceptions/RTTI/STL allocators, no
+// statics, everything noexcept. No macros (AGENTS.md section 5).
+
+#include "dota/columns.hpp"
+#include "dota/entities.hpp"
+#include "dota/live.hpp"
+#include "dota/simd_soa.hpp"
+#include "dota/snapshot.hpp"
+#include "dota/types.hpp"
+#include "dota/value_kinds.hpp"
+#include "dota/world_objects.hpp"
+#include "fn/crt.hpp"
+#include "fn/option.hpp"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <type_traits>
+#include <utility>
+
+namespace dota::q {
+
+// Scalar snapshot lanes with column-expression predicates (Hp/MaxHp/Mana are
+// float lanes; Armor is verb-backed and has no lane; Team/Pos/Flags/Id are
+// covered by EnemyOf/InRadius/frozen reads, not scalar predicates).
+template <auto Member> struct ColTag {
+  static constexpr auto kMember = Member;
+};
+
+// What: column tag for Hp() expressions (Where(Hp() < 200_hp)).
+// Low-level: pure tag, no codegen.
+// Cost: zero (compile time).
+// Thread: any (compile time).
+inline constexpr ColTag<&Unit::Hp> Hp() noexcept { return {}; }
+// What: column tag for MaxHp() expressions.
+// Low-level: pure tag, no codegen.
+// Cost: zero (compile time).
+// Thread: any (compile time).
+inline constexpr ColTag<&Unit::MaxHp> MaxHp() noexcept { return {}; }
+// What: column tag for Mana() expressions.
+// Low-level: pure tag, no codegen.
+// Cost: zero (compile time).
+// Thread: any (compile time).
+inline constexpr ColTag<&Unit::Mana> Mana() noexcept { return {}; }
+// What: column tag for Armor(); Armor has no snapshot lane, so Where(Armor()
+// ...) is rejected with [SAM197-E02] (verb-backed field, game thread only).
+// Low-level: pure tag, no codegen.
+// Cost: zero (compile time).
+// Thread: any (compile time).
+inline constexpr ColTag<&Unit::Armor> Armor() noexcept { return {}; }
+
+enum class Cmp : uint8_t { Lt, Le, Gt, Ge, Eq, Ne };
+
+// Column predicate: comparison of one scalar lane against a threshold.
+// Built only through the ColTag comparison operators below.
+template <auto Member> struct ColPred {
+  Cmp cmp = Cmp::Lt;
+  float threshold = 0.0f;
+};
+
+namespace detail {
+
+constexpr float ColScore(float v) noexcept { return v; }
+constexpr float ColScore(double v) noexcept { return static_cast<float>(v); }
+constexpr float ColScore(int v) noexcept { return static_cast<float>(v); }
+constexpr float ColScore(int32_t v) noexcept { return static_cast<float>(v); }
+constexpr float ColScore(uint32_t v) noexcept { return static_cast<float>(v); }
+constexpr float ColScore(Health v) noexcept {
+  return static_cast<float>(v.value);
+}
+constexpr float ColScore(::dota::Mana v) noexcept { return v.value; }
+constexpr float ColScore(Distance v) noexcept { return v.units; }
+
+template <typename V>
+concept ColScoreValue =
+    std::is_arithmetic_v<std::remove_cvref_t<V>> ||
+    std::is_same_v<std::remove_cvref_t<V>, Health> ||
+    std::is_same_v<std::remove_cvref_t<V>, ::dota::Mana> ||
+    std::is_same_v<std::remove_cvref_t<V>, Distance>;
+
+template <auto Member, typename V>
+constexpr ColPred<Member> MakePred(Cmp cmp, V v) noexcept {
+  return ColPred<Member>{cmp, ColScore(v)};
+}
+
+} // namespace detail
+
+template <auto Member, typename V>
+  requires detail::ColScoreValue<V>
+constexpr ColPred<Member> operator<(ColTag<Member>, V v) noexcept {
+  return detail::MakePred<Member>(Cmp::Lt, v);
+}
+template <auto Member, typename V>
+  requires detail::ColScoreValue<V>
+constexpr ColPred<Member> operator<=(ColTag<Member>, V v) noexcept {
+  return detail::MakePred<Member>(Cmp::Le, v);
+}
+template <auto Member, typename V>
+  requires detail::ColScoreValue<V>
+constexpr ColPred<Member> operator>(ColTag<Member>, V v) noexcept {
+  return detail::MakePred<Member>(Cmp::Gt, v);
+}
+template <auto Member, typename V>
+  requires detail::ColScoreValue<V>
+constexpr ColPred<Member> operator>=(ColTag<Member>, V v) noexcept {
+  return detail::MakePred<Member>(Cmp::Ge, v);
+}
+template <auto Member, typename V>
+  requires detail::ColScoreValue<V>
+constexpr ColPred<Member> operator==(ColTag<Member>, V v) noexcept {
+  return detail::MakePred<Member>(Cmp::Eq, v);
+}
+template <auto Member, typename V>
+  requires detail::ColScoreValue<V>
+constexpr ColPred<Member> operator!=(ColTag<Member>, V v) noexcept {
+  return detail::MakePred<Member>(Cmp::Ne, v);
+}
+
+// Kind filter applied at materialization: heroes arrive as a fused flag,
+// creeps need a scalar class check (the snapshot carries no class column).
+enum class Kind : uint8_t { Any, Creep };
+
+namespace detail {
+
+// What: borrowed live SoA view, or empty when the host serves none.
+// Low-level: World_GetSoAView verb, no allocation.
+// Cost: one verb; no locks.
+// Thread: game thread in the read phase (borrowed lanes).
+inline SoAEntityView LiveView() noexcept {
+  if (!detail::g_Api || !detail::g_Api->World_GetSoAView)
+    return SoAEntityView{};
+  return detail::g_Api->World_GetSoAView();
+}
+
+// What: local hero handle for Enemy()/Ally().
+// Low-level: Heroes_GetLocal verb, no allocation.
+// Cost: one verb; no locks.
+// Thread: game thread.
+inline CHero LocalHero() noexcept {
+  return detail::g_Api ? CHero(detail::g_Api->Heroes_GetLocal()) : CHero{};
+}
+
+// Element traits: every query element exposes a handle key except Sim<T>
+// (branch-pinned: all scalar reads go through Frozen(branch)).
+template <typename E> struct ElemKey {
+  static_assert(!sizeof(E),
+                "[SAM197-E05] q::Query elements are Live/Snap over "
+                "CHero/CNPC/CRune, Sim over the same, or CPhysicalItem "
+                "values.");
+};
+template <typename T> struct ElemKey<Live<T>> {
+  static Handle Of(const Live<T> &e) noexcept { return e.Id(); }
+};
+template <typename T> struct ElemKey<Snap<T>> {
+  static Handle Of(const Snap<T> &e) noexcept { return e.Live().Id(); }
+};
+template <typename E> struct IsLiveElem : std::false_type {};
+template <typename T> struct IsLiveElem<Live<T>> : std::true_type {};
+template <typename E> struct IsSnapElem : std::false_type {};
+template <typename T> struct IsSnapElem<Snap<T>> : std::true_type {};
+template <typename E> struct IsSimElem : std::false_type {};
+template <typename T> struct IsSimElem<Sim<T>> : std::true_type {};
+
+template <typename E> struct LiveTarget {
+  using type = void;
+};
+template <typename T> struct LiveTarget<Live<T>> {
+  using type = T;
+};
+
+// Cast target extraction: units only (abilities never target runes/items;
+// a non-unit query is rejected with a hint instead of filtering silently).
+template <typename T>
+CNPC ToCastTarget(const Live<T> &e, const Branch &) noexcept {
+  static_assert(std::is_base_of_v<CNPC, T>,
+                "[SAM197-E04] q::CastableBy targets units (CHero/CNPC): "
+                "this query holds runes or items, which abilities cannot "
+                "target. Run the filter over g.Heroes()/Units()/Creeps().");
+  return CNPC(e.Id());
+}
+template <typename T>
+CNPC ToCastTarget(const Snap<T> &e, const Branch &) noexcept {
+  static_assert(std::is_base_of_v<CNPC, T>,
+                "[SAM197-E04] q::CastableBy targets units (CHero/CNPC): "
+                "this query holds runes or items, which abilities cannot "
+                "target. Run the filter over g.Heroes()/Units()/Creeps().");
+  return CNPC(e.Live().Id());
+}
+template <typename T>
+CNPC ToCastTarget(const Sim<T> &e, const Branch &b) noexcept {
+  static_assert(std::is_base_of_v<CNPC, T>,
+                "[SAM197-E04] q::CastableBy targets units (CHero/CNPC): "
+                "this query holds runes or items, which abilities cannot "
+                "target. Run the filter over g.Heroes()/Units()/Creeps().");
+  return CNPC(e.Value(b).Id());
+}
+// Template (not an overload on CPhysicalItem) so the hint fires only when a
+// CastableBy chain actually instantiates it — never at header parse time.
+template <typename X>
+CNPC ToCastTarget(const X &, const Branch &) noexcept {
+  static_assert(!sizeof(X),
+                "[SAM197-E04] q::CastableBy targets units (CHero/CNPC): "
+                "dropped items cannot be ability targets. Run the filter "
+                "over g.Heroes()/Units()/Creeps().");
+  return CNPC{};
+}
+
+} // namespace detail
+
+// Fused single-pass query over snapshot SoA columns with typed results.
+// E is Live<T> (live world), Snap<T> (pinned snapshot), Sim<T> (branch) or
+// CPhysicalItem (dropped-item values, which are not HandleEntity and never
+// enter Live/Snap/Sim). Overflow caps at Cap and sets Overflowed().
+template <typename E, size_t Cap> class Query {
+  static_assert(Cap > 0, "[SAM197-E10] q::Query needs Cap > 0");
+
+  // Mutable: terminals and iteration are const (like UnitStream) while live
+  // queries materialize lazily on first use.
+  mutable std::array<E, Cap> items_{};
+  mutable size_t count_ = 0;
+  mutable bool overflowed_ = false;
+  // Lazy fused state (live/SoA entries): the fused pass runs once at the
+  // first scalar step or terminal. Snap/Sim/verb entries materialize at
+  // build and never set pending_.
+  SoAEntityView view_{};
+  FilterSpec spec_{};
+  Kind kind_ = Kind::Any;
+  const SpatialGrid *grid_ = nullptr;
+  Branch branch_{};
+  mutable bool pending_ = false;
+
+  // What: appends one materialized element (cap overflow is sticky).
+  // Low-level: array store, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  void PushBack(const E &e) const noexcept {
+    if (count_ >= Cap) {
+      overflowed_ = true;
+      return;
+    }
+    items_[count_++] = e;
+  }
+
+  // What: builds one result element from a fused SoA row handle.
+  // Low-level: Live wraps the handle, Snap pins via CaptureSnap, Sim enters
+  // through Branch::Of (skipped when the branch rejects it).
+  // Cost: one pin per row; no allocation.
+  // Thread: game thread for Live/Snap pins; worker pool inside the branch.
+  static bool Emit(E &out, Handle h, const Branch &b) noexcept {
+    if constexpr (std::is_same_v<E, CPhysicalItem>) {
+      (void)b;
+      return false; // items never come from SoA rows (no item lanes)
+    } else if constexpr (std::is_same_v<E, Live<CHero>>) {
+      out = Live<CHero>(h);
+      return true;
+    } else if constexpr (std::is_same_v<E, Live<CNPC>>) {
+      out = Live<CNPC>(h);
+      return true;
+    } else if constexpr (std::is_same_v<E, Live<CRune>>) {
+      out = Live<CRune>(h);
+      return true;
+    } else if constexpr (std::is_same_v<E, Snap<CHero>>) {
+      out = CaptureSnap(CHero(h));
+      return true;
+    } else if constexpr (std::is_same_v<E, Snap<CNPC>>) {
+      out = CaptureSnap(CNPC(h));
+      return true;
+    } else if constexpr (std::is_same_v<E, Snap<CRune>>) {
+      out = CaptureSnap(CRune(h));
+      return true;
+    } else if constexpr (std::is_same_v<E, Sim<CHero>>) {
+      auto o = b.Of(Live<CHero>(h));
+      if (!o.HasValue())
+        return false;
+      out = *o;
+      return true;
+    } else if constexpr (std::is_same_v<E, Sim<CNPC>>) {
+      auto o = b.Of(Live<CNPC>(h));
+      if (!o.HasValue())
+        return false;
+      out = *o;
+      return true;
+    } else if constexpr (std::is_same_v<E, Sim<CRune>>) {
+      auto o = b.Of(Live<CRune>(h));
+      if (!o.HasValue())
+        return false;
+      out = *o;
+      return true;
+    } else {
+      static_assert(!sizeof(E),
+                    "[SAM197-E10] q::Query supports Live/Snap/Sim over "
+                    "CHero/CNPC/CRune and CPhysicalItem values only.");
+      return false;
+    }
+  }
+
+  // What: runs the single fused pass (or no-op when already materialized).
+  // Low-level: simd::SnapshotFilterRows over the bound view, then kind check.
+  // Cost: one pass over columns + Emit per row; no allocation.
+  // Thread: game thread for live views; any thread holding a valid view.
+  void Materialize() const noexcept {
+    if (!pending_)
+      return;
+    pending_ = false;
+    if (view_.count == 0 || view_.handles == nullptr)
+      return;
+    uint32_t rows[Cap + 1]{};
+    const size_t n =
+        simd::SnapshotFilterRows(view_, spec_, rows, Cap + 1, grid_);
+    if (n > Cap)
+      overflowed_ = true;
+    const size_t m = n < Cap ? n : Cap;
+    for (size_t i = 0; i < m; ++i) {
+      const Handle h = view_.handles[rows[i]];
+      if (!h.IsValid())
+        continue;
+      if (kind_ == Kind::Creep && !CNPC(h).IsCreep())
+        continue;
+      E e{};
+      if (Emit(e, h, branch_))
+        PushBack(e);
+    }
+  }
+
+  // What: element team (probe for Live, frozen bytes for Snap/Sim, entity
+  // handle for dropped items).
+  // Low-level: Team verb or frozen read, no allocation.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  static Enum::TeamNum TeamOf(const E &e, const Branch &b) noexcept {
+    if constexpr (std::is_same_v<E, CPhysicalItem>) {
+      return e.Entity().Team();
+    } else if constexpr (std::is_same_v<E, Snap<CHero>> ||
+                         std::is_same_v<E, Snap<CNPC>> ||
+                         std::is_same_v<E, Snap<CRune>>) {
+      return static_cast<Enum::TeamNum>(e.Frozen().Team());
+    } else if constexpr (std::is_same_v<E, Sim<CHero>> ||
+                         std::is_same_v<E, Sim<CNPC>> ||
+                         std::is_same_v<E, Sim<CRune>>) {
+      return static_cast<Enum::TeamNum>(e.Frozen(b).Team());
+    } else {
+      return CEntity(detail::ElemKey<E>::Of(e)).Team();
+    }
+  }
+
+  // What: element liveness (probe for Live, frozen bit for Snap/Sim).
+  // Low-level: IsAlive verb or frozen kFlagAlive read, no allocation.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  static bool AliveOf(const E &e, const Branch &b) noexcept {
+    if constexpr (std::is_same_v<E, CPhysicalItem>) {
+      return e.Entity().IsAlive();
+    } else if constexpr (std::is_same_v<E, Snap<CHero>> ||
+                         std::is_same_v<E, Snap<CNPC>> ||
+                         std::is_same_v<E, Snap<CRune>>) {
+      return e.Frozen().Alive();
+    } else if constexpr (std::is_same_v<E, Sim<CHero>> ||
+                         std::is_same_v<E, Sim<CNPC>> ||
+                         std::is_same_v<E, Sim<CRune>>) {
+      return e.Frozen(b).Alive();
+    } else {
+      return CEntity(detail::ElemKey<E>::Of(e)).IsAlive();
+    }
+  }
+
+  // What: element dormancy (probe for Live, frozen bit for Snap/Sim).
+  // Low-level: IsDormant verb or frozen kFlagDormant read, no allocation.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  static bool DormantOf(const E &e, const Branch &b) noexcept {
+    if constexpr (std::is_same_v<E, CPhysicalItem>) {
+      return e.Entity().IsDormant();
+    } else if constexpr (std::is_same_v<E, Snap<CHero>> ||
+                         std::is_same_v<E, Snap<CNPC>> ||
+                         std::is_same_v<E, Snap<CRune>>) {
+      return (e.Frozen().Flags() & SoAEntityView::kFlagDormant) != 0u;
+    } else if constexpr (std::is_same_v<E, Sim<CHero>> ||
+                         std::is_same_v<E, Sim<CNPC>> ||
+                         std::is_same_v<E, Sim<CRune>>) {
+      return (e.Frozen(b).Flags() & SoAEntityView::kFlagDormant) != 0u;
+    } else {
+      return CEntity(detail::ElemKey<E>::Of(e)).IsDormant();
+    }
+  }
+
+  // What: element position (probe for Live, frozen bytes for Snap/Sim, the
+  // stored position for dropped items).
+  // Low-level: Pos verb or frozen read, no allocation.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  static Vec3 PosOf(const E &e, const Branch &b) noexcept {
+    if constexpr (std::is_same_v<E, CPhysicalItem>) {
+      return e.Pos();
+    } else if constexpr (std::is_same_v<E, Snap<CHero>> ||
+                         std::is_same_v<E, Snap<CNPC>> ||
+                         std::is_same_v<E, Snap<CRune>>) {
+      return e.Frozen().Pos();
+    } else if constexpr (std::is_same_v<E, Sim<CHero>> ||
+                         std::is_same_v<E, Sim<CNPC>> ||
+                         std::is_same_v<E, Sim<CRune>>) {
+      return e.Frozen(b).Pos();
+    } else {
+      return CEntity(detail::ElemKey<E>::Of(e)).Pos().ValueOr(Vec3{});
+    }
+  }
+
+  // What: scalar tail over the materialized array (used once pending_ is false).
+  // Low-level: in-place partition, no verbs.
+  // Cost: O(n) over candidates; no allocation.
+  // Thread: any.
+  template <typename Pred> void FilterScalar(Pred &&pred) noexcept {
+    size_t write = 0;
+    for (size_t i = 0; i < count_; ++i) {
+      if (pred(items_[i]))
+        items_[write++] = items_[i];
+    }
+    count_ = write;
+  }
+
+  // What: empties the query and drops the pending pass (empty by construction,
+  // like UnitStream: a fused rerun would not be empty, so fusion ends here).
+  // Low-level: count reset, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  void ClearAll() noexcept {
+    count_ = 0;
+    pending_ = false;
+  }
+
+public:
+  // What: empty query (no source, materialized).
+  // Low-level: field init, no verbs.
+  // Cost: zero; no allocation.
+  // Thread: any.
+  constexpr Query() noexcept = default;
+
+  // What: fused team filter (enemies of a team); stays fused while pending.
+  // Low-level: FilterSpec team fields, or a scalar team pass when fused.
+  // Cost: O(1) while pending, O(n) after materialization; no allocation.
+  // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  Query &EnemyOf(Enum::TeamNum my_team) noexcept {
+    if (my_team == Enum::TeamNum::None) {
+      ClearAll(); // mirrors UnitStream: no team means no enemies, not all
+      return *this;
+    }
+    if (pending_ && spec_.team_mode != FilterSpec::kTeamAny) {
+      // Second team filter is an intersection one FilterSpec cannot express:
+      // scalar only, spec untouched (same rule as UnitStream).
+      Materialize();
+    }
+    if (pending_) {
+      spec_.team_mode = FilterSpec::kTeamNotEqual;
+      spec_.team = static_cast<uint8_t>(my_team);
+      spec_.exclude_none_team = true;
+      return *this;
+    }
+    const Branch b = branch_;
+    FilterScalar([my_team, b](const E &e) noexcept {
+      const auto t = TeamOf(e, b);
+      return t != my_team && t != Enum::TeamNum::None;
+    });
+    return *this;
+  }
+
+  // What: enemies of an entity (team read from the probe or frozen bytes).
+  // Low-level: EnemyOf(team) above.
+  // Cost: one team read + EnemyOf(team); no allocation.
+  // Thread: game thread for Live observers; any thread for Snap observers.
+  Query &EnemyOf(CEntity me) noexcept { return EnemyOf(me.Team()); }
+
+  // What: enemies of a Live handle.
+  // Low-level: EnemyOf(team) above.
+  // Cost: one team read + EnemyOf(team); no allocation.
+  // Thread: game thread (Live probe reads the world).
+  template <typename T> Query &EnemyOf(const Live<T> &me) noexcept {
+    return EnemyOf(CEntity(me.Id()).Team());
+  }
+
+  // What: enemies of a Snap pin (frozen team, worker-safe).
+  // Low-level: EnemyOf(team) above.
+  // Cost: one frozen read + EnemyOf(team); no allocation.
+  // Thread: any.
+  template <typename T> Query &EnemyOf(const Snap<T> &me) noexcept {
+    return EnemyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
+  }
+
+  // What: enemies of the local hero.
+  // Low-level: EnemyOf(team) over Heroes_GetLocal.
+  // Cost: one verb + EnemyOf(team); no allocation.
+  // Thread: game thread.
+  Query &Enemy() noexcept { return EnemyOf(detail::LocalHero()); }
+
+  // What: fused team filter (allies of a team); stays fused while pending.
+  // Low-level: FilterSpec team fields, or a scalar team pass when fused.
+  // Cost: O(1) while pending, O(n) after materialization; no allocation.
+  // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  Query &AllyOf(Enum::TeamNum my_team) noexcept {
+    if (my_team == Enum::TeamNum::None) {
+      ClearAll();
+      return *this;
+    }
+    if (pending_ && spec_.team_mode != FilterSpec::kTeamAny) {
+      Materialize();
+    }
+    if (pending_) {
+      spec_.team_mode = FilterSpec::kTeamEqual;
+      spec_.team = static_cast<uint8_t>(my_team);
+      return *this;
+    }
+    const Branch b = branch_;
+    FilterScalar([my_team, b](const E &e) noexcept {
+      return TeamOf(e, b) == my_team;
+    });
+    return *this;
+  }
+
+  // What: allies of an entity.
+  // Low-level: AllyOf(team) above.
+  // Cost: one team read + AllyOf(team); no allocation.
+  // Thread: game thread for Live observers; any thread for Snap observers.
+  Query &AllyOf(CEntity me) noexcept { return AllyOf(me.Team()); }
+
+  // What: allies of a Live handle.
+  // Low-level: AllyOf(team) above.
+  // Cost: one team read + AllyOf(team); no allocation.
+  // Thread: game thread (Live probe reads the world).
+  template <typename T> Query &AllyOf(const Live<T> &me) noexcept {
+    return AllyOf(CEntity(me.Id()).Team());
+  }
+
+  // What: allies of a Snap pin (frozen team, worker-safe).
+  // Low-level: AllyOf(team) above.
+  // Cost: one frozen read + AllyOf(team); no allocation.
+  // Thread: any.
+  template <typename T> Query &AllyOf(const Snap<T> &me) noexcept {
+    return AllyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
+  }
+
+  // What: allies of the local hero.
+  // Low-level: AllyOf(team) over Heroes_GetLocal.
+  // Cost: one verb + AllyOf(team); no allocation.
+  // Thread: game thread.
+  Query &Ally() noexcept { return AllyOf(detail::LocalHero()); }
+
+  // What: fused alive filter; stays fused while pending.
+  // Low-level: FilterSpec required kFlagAlive, or a scalar pass when fused.
+  // Cost: O(1) while pending, O(n) after materialization; no allocation.
+  // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  Query &Alive() noexcept {
+    if (pending_) {
+      spec_.required_flags |= SoAEntityView::kFlagAlive;
+      return *this;
+    }
+    const Branch b = branch_;
+    FilterScalar(
+        [b](const E &e) noexcept { return AliveOf(e, b); });
+    return *this;
+  }
+
+  // What: fused illusion filter; stays fused while pending.
+  // Low-level: FilterSpec forbidden kFlagIllusion, or a scalar flags pass.
+  // Cost: O(1) while pending, O(n) after materialization; no allocation.
+  // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  Query &ExcludeIllusions() noexcept {
+    if (pending_) {
+      spec_.forbidden_flags |= SoAEntityView::kFlagIllusion;
+      return *this;
+    }
+    const Branch b = branch_;
+    FilterScalar([b](const E &e) noexcept {
+      if constexpr (std::is_same_v<E, CPhysicalItem>) {
+        return true; // items have no illusion concept
+      } else if constexpr (std::is_same_v<E, Snap<CHero>> ||
+                           std::is_same_v<E, Snap<CNPC>> ||
+                           std::is_same_v<E, Snap<CRune>>) {
+        return (e.Frozen().Flags() & SoAEntityView::kFlagIllusion) == 0u;
+      } else if constexpr (std::is_same_v<E, Sim<CHero>> ||
+                           std::is_same_v<E, Sim<CNPC>> ||
+                           std::is_same_v<E, Sim<CRune>>) {
+        return (e.Frozen(b).Flags() & SoAEntityView::kFlagIllusion) == 0u;
+      } else {
+        return !CNPC(detail::ElemKey<E>::Of(e)).IsIllusion();
+      }
+    });
+    return *this;
+  }
+
+  // What: fused radius filter around a point; stays fused while pending.
+  // Low-level: FilterSpec circle, or a scalar 2D-distance pass when fused.
+  // Cost: O(1) while pending, O(n) after materialization; no allocation.
+  // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  Query &InRadius(Vector center, float radius) noexcept {
+    if (pending_ && spec_.has_radius) {
+      // Second circle is an intersection one FilterSpec cannot express:
+      // scalar only, spec untouched (same rule as UnitStream).
+      Materialize();
+    }
+    if (pending_) {
+      if (radius < 0.0f) {
+        ClearAll();
+        return *this;
+      }
+      spec_.has_radius = true;
+      spec_.center_x = center.x;
+      spec_.center_y = center.y;
+      spec_.radius = radius;
+      return *this;
+    }
+    if (radius < 0.0f) {
+      ClearAll();
+      return *this;
+    }
+    const float r2 = radius * radius;
+    const Branch b = branch_;
+    FilterScalar([center, r2, b](const E &e) noexcept {
+      return PosOf(e, b).DistanceSqr2D(center) <= r2;
+    });
+    return *this;
+  }
+
+  // What: fused radius filter around a point (typed distance).
+  // Low-level: InRadius(center, radius.units).
+  // Cost: same as InRadius; no allocation.
+  // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  Query &InRadius(Vector center, Distance radius) noexcept {
+    return InRadius(center, radius.units);
+  }
+
+  // What: radius filter around an entity.
+  // Low-level: InRadius(pos, radius); empty observer clears the query.
+  // Cost: one pos read + InRadius; no allocation.
+  // Thread: game thread.
+  Query &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
+    if (!center_ent) {
+      ClearAll();
+      return *this;
+    }
+    return InRadius(center_ent.Pos().ValueOr(Vector{}), radius);
+  }
+
+  // What: radius filter around a Live/Snap observer (frozen-safe).
+  // Low-level: InRadius(pos, radius).
+  // Cost: one pos read + InRadius; no allocation.
+  // Thread: game thread for Live observers; any thread for Snap observers.
+  template <typename T>
+  Query &InRadiusOf(const Live<T> &center_ent, Distance radius) noexcept {
+    return InRadiusOf(CEntity(center_ent.Id()), radius);
+  }
+
+  // What: radius filter around a Snap pin (frozen pos, worker-safe).
+  // Low-level: InRadius(pos, radius).
+  // Cost: one frozen read + InRadius; no allocation.
+  // Thread: any.
+  template <typename T>
+  Query &InRadiusOf(const Snap<T> &center_ent, Distance radius) noexcept {
+    return InRadius(center_ent.Frozen().Pos(), radius);
+  }
+
+  // What: visibility filter (fog-of-war aware on Live, not-dormant on Snap).
+  // Low-level: NPC_IsVisibleToEnemies verb for Live units, frozen dormancy
+  // bit for Snap/Sim (the snapshot carries no visibility bit).
+  // Cost: one scalar pass; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  Query &Visible() noexcept {
+    Materialize();
+    const Branch b = branch_;
+    FilterScalar([b](const E &e) noexcept {
+      if constexpr (detail::IsLiveElem<E>::value) {
+        using T = typename detail::LiveTarget<E>::type;
+        if constexpr (std::is_base_of_v<CNPC, T>) {
+          return CNPC(detail::ElemKey<E>::Of(e)).IsVisibleToEnemies();
+        } else {
+          return !DormantOf(e, b);
+        }
+      } else {
+        // Snapshot carries no visibility bit: visible == not dormant.
+        return !DormantOf(e, b);
+      }
+    });
+    return *this;
+  }
+
+  // What: cone filter from explicit observer data (uniform on all paths: the
+  // snapshot has no facing lane, so facing always travels with the caller).
+  // Low-level: radius prefilter fused while pending, then a 2D angle pass.
+  // Cost: one fused prefilter + one scalar pass; no allocation.
+  // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  Query &InCone(Vector origin, AngleDeg facing, AngleDeg half,
+                Distance range) noexcept {
+    if (range.units < 0.0f) {
+      ClearAll();
+      return *this;
+    }
+    if (pending_ && !spec_.has_radius) {
+      spec_.has_radius = true;
+      spec_.center_x = origin.x;
+      spec_.center_y = origin.y;
+      spec_.radius = range.units;
+    }
+    Materialize();
+    const float r2 = range.units * range.units;
+    const Branch b = branch_;
+    FilterScalar([origin, facing, half, r2, b](const E &e) noexcept {
+      const Vec3 p = PosOf(e, b);
+      if (p.DistanceSqr2D(origin) > r2)
+        return false;
+      if (p.DistanceSqr2D(origin) <= 1.0f)
+        return true; // same spot: inside (mirrors play::InCone)
+      const AngleDeg toward{origin.AngleTo2D(p)};
+      return std::fabs(facing.DeltaTo(toward).degrees) <= half.degrees;
+    });
+    return *this;
+  }
+
+  // What: cone filter around a unit observer (pos + facing from the probe).
+  // Low-level: InCone(pos, facing, half, range); empty observer clears.
+  // Cost: one pos/facing read + InCone; no allocation.
+  // Thread: game thread.
+  Query &InConeOf(const CNPC &from, AngleDeg half, Distance range) noexcept {
+    if (!from) {
+      ClearAll();
+      return *this;
+    }
+    return InCone(from.Pos().ValueOr(Vector{}), from.Facing(), half, range);
+  }
+
+  // What: cone filter around a Live observer.
+  // Low-level: InConeOf(CNPC, half, range).
+  // Cost: one probe + InConeOf; no allocation.
+  // Thread: game thread.
+  template <typename T>
+  Query &InConeOf(const Live<T> &from, AngleDeg half,
+                  Distance range) noexcept {
+    return InConeOf(CNPC(from.Id()), half, range);
+  }
+
+  // What: ad-hoc predicate filter (breaks fusion: runs the fused pass first).
+  // Low-level: Materialize + one scalar pass over candidates.
+  // Cost: O(n) over candidates; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  template <typename Pred> Query &Where(Pred &&pred) noexcept {
+    Materialize();
+    FilterScalar(std::forward<Pred>(pred));
+    return *this;
+  }
+
+  // What: one scalar lane value for a column predicate (probe getters for
+  // Live, frozen bytes for Snap/Sim; items and lanelless columns are
+  // rejected with [SAM197-E02]/[SAM197-E03]).
+  // Low-level: typed getter or frozen read, no verbs beyond the probe.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  template <auto Member>
+  static float CellOf(const E &e, const Branch &b) noexcept {
+    if constexpr (std::is_same_v<E, CPhysicalItem>) {
+      static_assert(!sizeof(E),
+                    "[SAM197-E03] q::Where column predicates need snapshot "
+                    "lanes: dropped items carry no SoA columns. Filter items "
+                    "with Where(...) over CPhysicalItem accessors.");
+      return 0.0f;
+    } else if constexpr (detail::IsLiveElem<E>::value) {
+      using T = typename detail::LiveTarget<E>::type;
+      const Handle h = detail::ElemKey<E>::Of(e);
+      if constexpr (Member == &Unit::Hp) {
+        return static_cast<float>(CEntity(h).Health().ValueOr(int32_t{0}));
+      } else if constexpr (Member == &Unit::MaxHp) {
+        return static_cast<float>(CEntity(h).MaxHealth().ValueOr(int32_t{0}));
+      } else {
+        // Member == &Unit::Mana (the caller checks the lane set).
+        if constexpr (requires(T t) { t.Mana(); }) {
+          return T(h).Mana().ValueOr(0.0f);
+        } else {
+          static_assert(!sizeof(T),
+                        "[SAM197-E02] this unit type exposes no Mana(): "
+                        "column predicates over Mana need a CNPC unit.");
+          return 0.0f;
+        }
+      }
+    } else if constexpr (detail::IsSnapElem<E>::value) {
+      if constexpr (Member == &Unit::Hp) {
+        return e.Frozen().Hp();
+      } else if constexpr (Member == &Unit::MaxHp) {
+        return e.Frozen().MaxHp();
+      } else {
+        return e.Frozen().Mana();
+      }
+    } else if constexpr (detail::IsSimElem<E>::value) {
+      if constexpr (Member == &Unit::Hp) {
+        return e.Frozen(b).Hp();
+      } else if constexpr (Member == &Unit::MaxHp) {
+        return e.Frozen(b).MaxHp();
+      } else {
+        return e.Frozen(b).Mana();
+      }
+    } else {
+      static_assert(!sizeof(E),
+                    "[SAM197-E05] q::Query elements are Live/Snap over "
+                    "CHero/CNPC/CRune, Sim over the same, or CPhysicalItem "
+                    "values.");
+      return 0.0f;
+    }
+  }
+
+  // What: evaluates one column predicate against an element.
+  // Low-level: CellOf + comparison, no allocation.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  template <auto Member>
+  static bool MatchCol(const E &e, const Branch &b,
+                       ColPred<Member> pred) noexcept {
+    if constexpr (Member == &Unit::Hp || Member == &Unit::MaxHp ||
+                  Member == &Unit::Mana) {
+      const float v = CellOf<Member>(e, b);
+      switch (pred.cmp) {
+      case Cmp::Lt:
+        return v < pred.threshold;
+      case Cmp::Le:
+        return v <= pred.threshold;
+      case Cmp::Gt:
+        return v > pred.threshold;
+      case Cmp::Ge:
+        return v >= pred.threshold;
+      case Cmp::Eq:
+        return v == pred.threshold;
+      case Cmp::Ne:
+        return v != pred.threshold;
+      }
+      return false;
+    } else {
+      static_assert(!sizeof(ColPred<Member>),
+                    "[SAM197-E02] q::Where supports scalar snapshot lanes "
+                    "only (Hp/MaxHp/Mana): this column has no lane "
+                    "(verb-backed fields like Armor are read on the game "
+                    "thread, Team/Pos go through EnemyOf/InRadius).");
+      return false;
+    }
+  }
+
+  // What: column-expression filter (Where(Hp() < 200_hp)); builds a lane
+  // predicate, no intermediate buffers.
+  // Low-level: Materialize + one ColumnCell-style pass over candidates.
+  // Cost: O(n) over candidates; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  template <auto Member> Query &Where(ColPred<Member> pred) noexcept {
+    Materialize();
+    const Branch b = branch_;
+    FilterScalar([pred, b](const E &e) noexcept {
+      return MatchCol<Member>(e, b, pred);
+    });
+    return *this;
+  }
+
+  // What: ready-to-cast filter for one ability (target suitability only:
+  // behavior, team and range via CheckCast; caster mana/cd stay on CanCast).
+  // Low-level: CAbility::CanCast(target) per candidate; without verbs every
+  // candidate is dropped (the SDK empty-safe convention).
+  // Cost: one scalar pass; no allocation.
+  // Thread: game thread (verb reads); elsewhere yields empty.
+  Query &CastableBy(const CAbility &ab) noexcept {
+    Materialize();
+    const Branch b = branch_;
+    FilterScalar([&ab, b](const E &e) noexcept {
+      const CNPC tgt = detail::ToCastTarget(e, b);
+      const auto r = ab.CanCast(tgt);
+      return r.IsOk() && r.Value();
+    });
+    return *this;
+  }
+
+  // What: normalizes an OrderBy score to float (arithmetic or
+  // Health/Mana/Distance strong types).
+  // Low-level: pure conversion, no codegen beyond a cast.
+  // Cost: zero; no allocation.
+  // Thread: any.
+  template <typename S> static float ScoreOf(S s) noexcept {
+    if constexpr (std::is_arithmetic_v<S>) {
+      return static_cast<float>(s);
+    } else {
+      return detail::ColScore(s);
+    }
+  }
+
+  // What: sorts ascending by a score over elements (OrderBy + Take == Top,
+  // OrderBy + First == MinBy). In-place insertion sort, no allocation.
+  // Low-level: scalar passes over the materialized array.
+  // Cost: O(n^2) worst over Cap (Cap <= 64); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  template <typename ScoreFn> Query &OrderBy(ScoreFn &&score) noexcept {
+    Materialize();
+    for (size_t i = 1; i < count_; ++i) {
+      E tmp = items_[i];
+      const float s = ScoreOf(score(tmp));
+      size_t j = i;
+      while (j > 0 && ScoreOf(score(items_[j - 1])) > s) {
+        items_[j] = items_[j - 1];
+        --j;
+      }
+      items_[j] = tmp;
+    }
+    return *this;
+  }
+
+  // What: keeps the first n elements.
+  // Low-level: count clamp, no moves.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  Query &Take(size_t n) noexcept {
+    Materialize();
+    if (n < count_)
+      count_ = n;
+    return *this;
+  }
+
+  // What: first element, if any (OrderBy + First == MinBy).
+  // Low-level: index read over the materialized array.
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  fn::Option<E> First() const noexcept {
+    Materialize();
+    if (count_ == 0)
+      return fn::Option<E>{};
+    return fn::Option<E>{items_[0]};
+  }
+
+  // What: element nearest to a point.
+  // Low-level: one linear scan over frozen/probed positions.
+  // Cost: O(n); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  fn::Option<E> ClosestTo(Vector pt) const noexcept {
+    Materialize();
+    if (count_ == 0)
+      return fn::Option<E>{};
+    const Branch b = branch_;
+    size_t best = 0;
+    float best_d = PosOf(items_[0], b).DistanceSqr2D(pt);
+    for (size_t i = 1; i < count_; ++i) {
+      const float d = PosOf(items_[i], b).DistanceSqr2D(pt);
+      if (d < best_d) {
+        best_d = d;
+        best = i;
+      }
+    }
+    return fn::Option<E>{items_[best]};
+  }
+
+  // What: element nearest to an entity.
+  // Low-level: ClosestTo(pos); empty reference yields empty.
+  // Cost: one pos read + ClosestTo; no allocation.
+  // Thread: game thread.
+  fn::Option<E> ClosestTo(CEntity ref) const noexcept {
+    if (!ref)
+      return fn::Option<E>{};
+    return ClosestTo(ref.Pos().ValueOr(Vector{}));
+  }
+
+  // What: element nearest to a Live observer.
+  // Low-level: ClosestTo(pos of the probe).
+  // Cost: one pos read + ClosestTo; no allocation.
+  // Thread: game thread.
+  template <typename T> fn::Option<E> ClosestTo(const Live<T> &ref) const noexcept {
+    return ClosestTo(CEntity(ref.Id()));
+  }
+
+  // What: element nearest to a Snap pin (frozen pos, worker-safe).
+  // Low-level: ClosestTo(frozen pos).
+  // Cost: one frozen read + ClosestTo; no allocation.
+  // Thread: any.
+  template <typename T> fn::Option<E> ClosestTo(const Snap<T> &ref) const noexcept {
+    return ClosestTo(ref.Frozen().Pos());
+  }
+
+  // What: number of elements.
+  // Low-level: Materialize + count read.
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  size_t Count() const noexcept {
+    Materialize();
+    return count_;
+  }
+
+  // What: true when the query holds at least one element.
+  // Low-level: Materialize + empty check.
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  bool Any() const noexcept {
+    Materialize();
+    return count_ > 0;
+  }
+
+  // What: true when any element satisfies the predicate.
+  // Low-level: Materialize + one linear scan.
+  // Cost: O(n); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  template <typename Pred> bool Any(Pred &&pred) const noexcept {
+    Materialize();
+    for (size_t i = 0; i < count_; ++i) {
+      if (pred(items_[i]))
+        return true;
+    }
+    return false;
+  }
+
+  // What: pushes one element (cap overflow sets Overflowed(), never silent).
+  // Low-level: array store, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  bool Push(const E &e) noexcept {
+    if (count_ >= Cap) {
+      overflowed_ = true;
+      return false;
+    }
+    items_[count_++] = e;
+    return true;
+  }
+
+  // What: true when the source held more than Cap elements.
+  // Low-level: flag read.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  bool Overflowed() const noexcept {
+    Materialize();
+    return overflowed_;
+  }
+
+  // What: true while the fused pass has not run yet (live entries only).
+  // Low-level: flag read; the inspector uses it to show the query plan.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  bool Fused() const noexcept { return pending_; }
+
+  // What: recorded fused filter projection for the pending pass.
+  // Low-level: field read.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  const FilterSpec &Spec() const noexcept { return spec_; }
+
+  // What: builds a query over a SoA view; pin_now materializes immediately
+  // (Snap/Sim own their bytes), otherwise the pass stays lazy (live world).
+  // Low-level: field init + optional Materialize.
+  // Cost: O(1) lazy, one fused pass when pinning; no allocation.
+  // Thread: game thread for live views; any thread holding a valid view.
+  static Query FromView(SoAEntityView view, FilterSpec spec, Kind kind,
+                        const SpatialGrid *grid, Branch branch,
+                        bool pin_now) noexcept {
+    Query q;
+    q.view_ = view;
+    q.spec_ = spec;
+    q.kind_ = kind;
+    q.grid_ = grid;
+    q.branch_ = branch;
+    q.pending_ = true;
+    if (pin_now)
+      q.Materialize();
+    return q;
+  }
+
+  // What: number of elements (span-compatible name).
+  // Low-level: Count().
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  size_t Size() const noexcept { return Count(); }
+
+  // What: true when the query holds no elements.
+  // Low-level: Count() == 0.
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  bool Empty() const noexcept { return Count() == 0; }
+
+  // What: element by index (caller-checked, like UnitStream).
+  // Low-level: array read.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  const E &operator[](size_t i) const noexcept {
+    Materialize();
+    return items_[i];
+  }
+
+  // What: mutable element by index (caller-checked).
+  // Low-level: array read.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  E &operator[](size_t i) noexcept {
+    Materialize();
+    return items_[i];
+  }
+
+  // What: raw data pointer for caller-owned copies.
+  // Low-level: array pointer.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  const E *Data() const noexcept {
+    Materialize();
+    return items_.data();
+  }
+
+  // What: elements as a span (for range-for and manual loops).
+  // Low-level: span over the materialized array.
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  std::span<const E> AsSpan() const noexcept {
+    Materialize();
+    return {items_.data(), count_};
+  }
+
+  // What: range-for begin (materializes the pending fused pass first).
+  // Low-level: Materialize + array iterator.
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  auto begin() const noexcept {
+    Materialize();
+    return items_.begin();
+  }
+
+  // What: range-for end (materializes the pending fused pass first).
+  // Low-level: Materialize + array iterator.
+  // Cost: O(1) after Materialize; no allocation.
+  // Thread: game thread for Live; any thread for Snap/Sim.
+  auto end() const noexcept {
+    Materialize();
+    return items_.begin() + count_;
+  }
+};
+
+// Live-world entries (game thread; tick-local like Now — do not store the
+// lazy query past the tick, materialize it with a terminal first).
+
+// What: all heroes of the live world as Live<CHero> (fused hero flag).
+// Low-level: lazy fused pass over World_GetSoAView; Snap/Sim pin at build.
+// Cost: O(1) at build; one fused pass at first use; no allocation.
+// Thread: game thread.
+inline Query<Live<CHero>, 32> Heroes(const SpatialGrid *grid = nullptr) noexcept {
+  FilterSpec spec{};
+  spec.required_flags |= SoAEntityView::kFlagHero;
+  return Query<Live<CHero>, 32>::FromView(detail::LiveView(), spec, Kind::Any,
+                                          grid, Branch{}, false);
+}
+
+// What: every SoA row as Live<CNPC> (heroes, creeps and other NPCs: the
+// snapshot carries no class column, so Units is the full row set).
+// Low-level: lazy fused pass over World_GetSoAView.
+// Cost: O(1) at build; one fused pass at first use; no allocation.
+// Thread: game thread.
+inline Query<Live<CNPC>, 64> Units(const SpatialGrid *grid = nullptr) noexcept {
+  return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
+                                         Kind::Any, grid, Branch{}, false);
+}
+
+// What: lane and neutral creeps as Live<CNPC> (kind checked per candidate:
+// the snapshot carries no class column).
+// Low-level: lazy fused pass over World_GetSoAView + scalar IsCreep tail.
+// Cost: O(1) at build; one fused pass + one small tail; no allocation.
+// Thread: game thread.
+inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept {
+  return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
+                                         Kind::Creep, grid, Branch{}, false);
+}
+
+// What: dropped physical items as values (items are not HandleEntity and
+// carry no SoA lanes: verb-fetched eagerly, scalar filters only).
+// Low-level: World_GetPhysicalItems into the caller-side array.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CPhysicalItem, 64> Items() noexcept {
+  Query<CPhysicalItem, 64> q;
+  if (!detail::g_Api || !detail::g_Api->World_GetPhysicalItems)
+    return q;
+  PhysicalItemInfoAbi raw[64]{};
+  size_t n = detail::g_Api->World_GetPhysicalItems(raw, 64);
+  if (n > 64)
+    n = 64;
+  for (size_t i = 0; i < n; ++i) {
+    if (CPhysicalItem(raw[i]))
+      q.Push(CPhysicalItem(raw[i]));
+  }
+  return q;
+}
+
+// What: runes as Live<CRune> (verb-fetched handle list, scalar filters only:
+// runes carry no SoA lanes).
+// Low-level: World_GetRunes into the caller-side array.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<Live<CRune>, 32> Runes() noexcept {
+  Query<Live<CRune>, 32> q;
+  if (!detail::g_Api || !detail::g_Api->World_GetRunes)
+    return q;
+  RuneInfoAbi raw[32]{};
+  size_t n = detail::g_Api->World_GetRunes(raw, 32);
+  if (n > 32)
+    n = 32;
+  for (size_t i = 0; i < n; ++i) {
+    if (raw[i].id.IsValid())
+      q.Push(Live<CRune>(raw[i].id));
+  }
+  return q;
+}
+
+// Snapshot entries: same operators over pinned bytes (worker-safe once
+// built; build on the game thread from a fresh snapshot).
+
+// What: heroes of a snapshot as Snap<CHero> (pins at build).
+// Low-level: one fused pass over snap.cols + CaptureSnap per row.
+// Cost: one pass over snapshot columns; no allocation.
+// Thread: game thread (fresh snapshot); worker builds re-pin if verbs serve.
+inline Query<Snap<CHero>, 32>
+SnapHeroes(const SnapshotView &snap,
+           const SpatialGrid *grid = nullptr) noexcept {
+  FilterSpec spec{};
+  spec.required_flags |= SoAEntityView::kFlagHero;
+  return Query<Snap<CHero>, 32>::FromView(snap.cols, spec, Kind::Any, grid,
+                                          Branch{}, true);
+}
+
+// What: every snapshot row as Snap<CNPC> (pins at build).
+// Low-level: one fused pass over snap.cols + CaptureSnap per row.
+// Cost: one pass over snapshot columns; no allocation.
+// Thread: game thread (fresh snapshot); worker builds re-pin if verbs serve.
+inline Query<Snap<CNPC>, 64>
+SnapUnits(const SnapshotView &snap,
+          const SpatialGrid *grid = nullptr) noexcept {
+  return Query<Snap<CNPC>, 64>::FromView(snap.cols, FilterSpec{}, Kind::Any,
+                                         grid, Branch{}, true);
+}
+
+// What: snapshot creeps as Snap<CNPC> (kind checked per candidate).
+// Low-level: one fused pass over snap.cols + IsCreep tail + CaptureSnap.
+// Cost: one pass + one small tail; no allocation.
+// Thread: game thread (fresh snapshot); worker builds re-pin if verbs serve.
+inline Query<Snap<CNPC>, 64>
+SnapCreeps(const SnapshotView &snap,
+           const SpatialGrid *grid = nullptr) noexcept {
+  return Query<Snap<CNPC>, 64>::FromView(snap.cols, FilterSpec{}, Kind::Creep,
+                                         grid, Branch{}, true);
+}
+
+// What: dropped items as values (the snapshot carries no item lanes, so the
+// list is verb-fetched at build; elements are values and stay worker-safe).
+// Low-level: World_GetPhysicalItems into the caller-side array.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
+  (void)snap; // no item lanes: uniform entry, verb-fetched list
+  return Items();
+}
+
+// What: snapshot runes as Snap<CRune> (verb-fetched list pinned at build).
+// Low-level: World_GetRunes + CaptureSnap per row.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
+  (void)snap; // no rune lanes: uniform entry, verb-fetched list
+  Query<Snap<CRune>, 32> q;
+  if (!detail::g_Api || !detail::g_Api->World_GetRunes)
+    return q;
+  RuneInfoAbi raw[32]{};
+  size_t n = detail::g_Api->World_GetRunes(raw, 32);
+  if (n > 32)
+    n = 32;
+  for (size_t i = 0; i < n; ++i) {
+    if (raw[i].id.IsValid())
+      q.Push(CaptureSnap(CRune(raw[i])));
+  }
+  return q;
+}
+
+// Branch entries: same operators inside a world branch (reads only through
+// the branch token; the branch comes from a WorkerCtx).
+
+// What: heroes of a branch as Sim<CHero> (pins at build).
+// Low-level: one fused pass over the live SoA view + Branch::Of per row.
+// Cost: one pass; no allocation.
+// Thread: worker pool, inside the branch.
+inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
+                                       const SpatialGrid *grid = nullptr) noexcept {
+  FilterSpec spec{};
+  spec.required_flags |= SoAEntityView::kFlagHero;
+  return Query<Sim<CHero>, 32>::FromView(detail::LiveView(), spec, Kind::Any,
+                                         grid, branch, true);
+}
+
+// What: every branch row as Sim<CNPC> (pins at build).
+// Low-level: one fused pass over the live SoA view + Branch::Of per row.
+// Cost: one pass; no allocation.
+// Thread: worker pool, inside the branch.
+inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
+                                     const SpatialGrid *grid = nullptr) noexcept {
+  return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
+                                        Kind::Any, grid, branch, true);
+}
+
+// What: branch creeps as Sim<CNPC> (kind checked per candidate).
+// Low-level: one fused pass + IsCreep tail + Branch::Of per row.
+// Cost: one pass + one small tail; no allocation.
+// Thread: worker pool, inside the branch.
+inline Query<Sim<CNPC>, 64> SimCreeps(const Branch &branch,
+                                      const SpatialGrid *grid = nullptr) noexcept {
+  return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
+                                        Kind::Creep, grid, branch, true);
+}
+
+// What: branch runes as Sim<CRune> (verb-fetched list pinned at build).
+// Low-level: World_GetRunes + Branch::Of per row.
+// Cost: one verb + one pass; no allocation.
+// Thread: worker pool, inside the branch.
+inline Query<Sim<CRune>, 32> SimRunes(const Branch &branch) noexcept {
+  Query<Sim<CRune>, 32> q;
+  if (!detail::g_Api || !detail::g_Api->World_GetRunes || !branch.IsLive())
+    return q;
+  RuneInfoAbi raw[32]{};
+  size_t n = detail::g_Api->World_GetRunes(raw, 32);
+  if (n > 32)
+    n = 32;
+  for (size_t i = 0; i < n; ++i) {
+    if (!raw[i].id.IsValid())
+      continue;
+    if (auto o = branch.Of(Live<CRune>(raw[i].id)); o.HasValue())
+      q.Push(*o);
+  }
+  return q;
+}
+
+static_assert(std::is_trivially_copyable_v<Query<Live<CHero>, 32>>,
+              "[SAM197-E10] q::Query must stay trivially copyable (fixed "
+              "array, view, spec, branch token — no hidden allocation).");
+static_assert(std::is_trivially_copyable_v<Query<Snap<CNPC>, 64>>,
+              "[SAM197-E10] q::Query must stay trivially copyable (fixed "
+              "array, view, spec, branch token — no hidden allocation).");
+
+} // namespace dota::q
