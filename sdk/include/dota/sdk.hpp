@@ -16,3 +16,4 @@
 #include "dota/profiler.hpp"
 #include "dota/vscript_entities.hpp"
 #include "dota/vscript_misc.hpp"
+#include "dota/scopes.hpp"
