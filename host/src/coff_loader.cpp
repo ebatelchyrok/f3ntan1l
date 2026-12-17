@@ -1,6 +1,7 @@
 #include "coff_env.hpp"
 #include "dota/detail/api_verbs_gen.hpp"
 #include "dota/menu_and_callbacks.hpp"
+#include "dota/reload.hpp"
 #include "host_core.hpp"
 #include "pool_trace.hpp"
 #include "unsafe_ops.hpp"
@@ -3062,6 +3063,15 @@ bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
   return false;
 }
 
+// SAM-196 (plan_v3 K-10): one kernel-journal line per reload-transaction
+// step. code = dota::ReloadStep, duration_us = measured step time (0 when
+// the step is a state hop rather than work).
+static void RecordReloadStep(uint64_t module_id, dota::ReloadStep step,
+                             uint64_t duration_us) {
+  HostJournal().Record(CurrentTickCount(), CoreEvent::Reload, module_id,
+                       static_cast<uint32_t>(step), duration_us);
+}
+
 bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   if (index >= coff_modules_.size())
     return false;
@@ -3101,19 +3111,25 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
       coff_modules_[index]->env.quota_limit.load(std::memory_order_relaxed);
   bool watched = coff_modules_[index]->env.watched;
 
+  // SAM-196 (plan_v3 K-10, step 1: prepare): read the new image bytes.
+  // A read failure rolls back before anything was touched: the old
+  // generation is still live, the journal shows only the rollback.
   LARGE_INTEGER read_freq{};
   QueryPerformanceFrequency(&read_freq);
   LARGE_INTEGER read_t0{};
   QueryPerformanceCounter(&read_t0);
   HANDLE hfile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
                              nullptr, OPEN_EXISTING, 0, nullptr);
-  if (hfile == INVALID_HANDLE_VALUE)
+  if (hfile == INVALID_HANDLE_VALUE) {
+    RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
     return false;
+  }
   LARGE_INTEGER fsz{};
   if (!GetFileSizeEx(hfile, &fsz) ||
       fsz.QuadPart < static_cast<LONGLONG>(sizeof(IMAGE_FILE_HEADER)) ||
       fsz.QuadPart > static_cast<LONGLONG>(kMaxObjFileBytes)) {
     CloseHandle(hfile);
+    RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
     return false;
   }
   std::vector<uint8_t> raw(static_cast<size_t>(fsz.QuadPart));
@@ -3124,8 +3140,34 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   LARGE_INTEGER read_t1{};
   QueryPerformanceCounter(&read_t1);
   const uint64_t read_us = QpcDeltaUs(read_t0, read_t1, read_freq);
-  if (!read_ok || bytes_read != raw.size())
+  if (!read_ok || bytes_read != raw.size()) {
+    RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
     return false;
+  }
+  RecordReloadStep(module_id, dota::reload::ReloadStep::Prepare, read_us);
+  // SAM-196 (plan_v3 K-10, step 2: compat): parse + audit the new bytes
+  // BEFORE the old generation is touched. A corrupt or denied image fails
+  // here with the old generation still live (rollback needs no work).
+  {
+    LARGE_INTEGER compat_t0{};
+    QueryPerformanceCounter(&compat_t0);
+    ParsedObj probe{};
+    std::string probe_err;
+    size_t probe_xcu = 0;
+    const bool probe_ok =
+        ParseObjBytes(raw.data(), raw.size(), probe, probe_err) &&
+        AuditParsed(probe, true, probe_err, &probe_xcu) ==
+            CoffLoader::AuditCode::Ok;
+    LARGE_INTEGER compat_t1{};
+    QueryPerformanceCounter(&compat_t1);
+    const uint64_t compat_us = QpcDeltaUs(compat_t0, compat_t1, read_freq);
+    RecordReloadStep(module_id, dota::reload::ReloadStep::Compat, compat_us);
+    if (!probe_ok) {
+      SetLastErrorStr(probe_err);
+      RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
+      return false;
+    }
+  }
 
   // SAM-159: Running/Ready/Faulted/Suspended -> Reloading on the kernel path.
   // UnloadCoffAt keeps Reloading (no Unloading hop) so the swap reads as one.
@@ -3136,6 +3178,10 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
     return false;
   HostJournal().Record(CurrentTickCount(), CoreEvent::StateChange, module_id,
                        static_cast<uint32_t>(PluginState::Reloading));
+  // SAM-196 (plan_v3 K-10, step 3: freeze): the old generation is suspended
+  // on a tick boundary here (dispatch depth is zero by the caller contract)
+  // and its owner jobs drain inside UnloadCoffAt.
+  RecordReloadStep(module_id, dota::reload::ReloadStep::Freeze, 0);
   if (!UnloadCoffAt(index)) {
     // Карантин: старое поколение остаётся активным до дренирования.
     // Откладываем повторную попытку, чтобы опрос не вставал в дренирование
@@ -3146,6 +3192,7 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
     if (PluginStateTryEnter(coff_modules_[index]->state, prev_state))
       HostJournal().Record(CurrentTickCount(), CoreEvent::StateChange,
                            module_id, static_cast<uint32_t>(prev_state));
+    RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
     return false;
   }
   quarantine_retry_ms_.erase(module_id);
@@ -3165,9 +3212,16 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   }
   std::string err;
   LoadError code = LoadError::Ok;
+  // SAM-196 (plan_v3 K-10, step 4: transfer): the new image boots here and
+  // takes over state/branches through the stash verbs in its OnLoad; step 5
+  // (switch) completes on the next tick when MarkTicked promotes Ready to
+  // Running. A boot failure still loses the old generation (documented
+  // residual risk); the stashed state blob survives for the next load.
+  RecordReloadStep(module_id, dota::reload::ReloadStep::Transfer, 0);
   if (!LoadInto(raw, slot.env, slot.image, err, &code, read_us)) {
     SweepQuotaForModule(&slot.env);
     coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(index));
+    RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
     return false;
   }
   slot.on_unload_called = false; // новое поколение — новый OnUnload
@@ -3192,6 +3246,8 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   slot.fault_tick = 0;
   slot.fault_report.clear();
   slot.recover_not_before_ms = 0;
+  // SAM-196 (plan_v3 K-10, step 5: switch): the new generation is live.
+  RecordReloadStep(module_id, dota::reload::ReloadStep::Switch, 0);
   return true;
 }
 
