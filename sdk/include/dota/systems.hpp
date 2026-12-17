@@ -327,7 +327,11 @@ struct AccessGuard {
     const char *res_name = "?";
     bool write = false;
   };
-  static constexpr size_t kMaxHeld = 16;
+  // Worst-case concurrent holds in one wave: 16 systems x (8 reads + 8
+  // writes). Readers of one shared key each keep their own hold, so a small
+  // table would false-conflict on a legal wave; overflow still reports a
+  // conflict, never stops the thread (no FN_ASSERT under the spinlock).
+  static constexpr size_t kMaxHeld = 256;
   Held held[kMaxHeld]{};
   size_t n = 0;
   std::atomic_flag lock = ATOMIC_FLAG_INIT;
@@ -364,7 +368,8 @@ struct AccessGuard {
         held[n++] = Held{res, (sys != nullptr) ? sys : "?",
                          (res_name != nullptr) ? res_name : "?", write};
       } else {
-        FN_ASSERT(n < kMaxHeld, "sys::AccessGuard: held set full (max 16)");
+        // No FN_ASSERT: PanicAbort never returns and this runs under the
+        // wave spinlock, so an assert would hang every wave thread.
         conflict_a = (sys != nullptr) ? sys : "?";
         conflict_b = "guard-full";
         conflict_res = (res_name != nullptr) ? res_name : "?";
@@ -1036,11 +1041,40 @@ inline bool SharesReadWrite(const SysDesc &a, const SysDesc &b,
   return false;
 }
 
+// What: path query over the explicit order arcs (transitive After/Before).
+// Low-level: iterative DFS over at most 16 nodes, no verbs.
+// Cost: O(n^2), no allocations.
+// Thread: any; call while building the graph, never while it runs.
+inline bool Reaches(const bool adj[16][16], size_t n, size_t from,
+                    size_t to) noexcept {
+  if (from == to)
+    return true;
+  bool seen[16]{};
+  size_t stack[16]{};
+  size_t top = 0;
+  seen[from] = true;
+  stack[top++] = from;
+  while (top > 0) {
+    const size_t a = stack[--top];
+    for (size_t b = 0; b < n; ++b) {
+      if (adj[a][b] && !seen[b]) {
+        if (b == to)
+          return true;
+        seen[b] = true;
+        stack[top++] = b;
+      }
+    }
+  }
+  return false;
+}
+
 inline void PushEdge(Graph &g, uint8_t from, uint8_t to, uint8_t kind,
                      const void *key, const char *label) noexcept {
+  // Edge-table overflow is not a planning error: the scheduler reads adj,
+  // so a full table only shortens Describe (truncated line below).
+  // NOTE: no FN_ASSERT here — PanicAbort never returns and would hang a
+  // legal dense graph (up to 120 pairs) inside Validate/Run/Describe.
   if (g.n_edges >= Graph::kMaxEdges) {
-    FN_ASSERT(g.n_edges < Graph::kMaxEdges,
-              "sys: too many graph edges (max 48)");
     g.truncated = true;
     return;
   }
@@ -1111,11 +1145,11 @@ inline BuildRc BuildGraph(const SysDesc *descs, size_t n, Graph &g,
     }
   }
   // Conflict edges: lower ID first (deterministic serialization), but an
-  // explicit After/Before arc always wins: when the pair already has one in
-  // either direction, no ID-ordered conflict arc is added — otherwise an
-  // explicit edge running against the IDs plus a shared resource would arc
-  // both ways and fake a cycle. A same-direction conflict is still recorded
-  // for Describe (adj already serializes the pair, so planning is untouched).
+  // explicit After/Before path always wins: when j already reaches i through
+  // any path, adding i->j would close a cycle (e.g. explicit 1->2, 2->0 plus
+  // a WW conflict on pair (0,1)) — drop the conflict arc entirely. When i
+  // already reaches j, planning needs no new arc; the conflict is still
+  // recorded for Describe.
   for (size_t i = 0; i < n; ++i) {
     for (size_t j = i + 1; j < n; ++j) {
       const void *key = nullptr;
@@ -1128,9 +1162,9 @@ inline BuildRc BuildGraph(const SysDesc *descs, size_t n, Graph &g,
       } else {
         continue;
       }
-      if (adj[j][i])
-        continue; // explicit arc against the IDs wins: drop the conflict arc
-      if (!adj[i][j])
+      if (Reaches(adj, n, j, i))
+        continue; // explicit path against the IDs wins: drop the arc
+      if (!Reaches(adj, n, i, j))
         adj[i][j] = true;
       PushEdge(g, static_cast<uint8_t>(i), static_cast<uint8_t>(j), kind, key,
                label);

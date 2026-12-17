@@ -26569,6 +26569,37 @@ void S194_CycX(fn::Read<ThreatRes> r) { (void)r; }
 void S194_CycY(fn::Read<ThreatRes> r) { (void)r; }
 void S194_CycZ(fn::Read<ThreatRes> r) { (void)r; }
 
+// R2-major regressions (kept by round 3): Orders-only producers share one
+// wave; an explicit edge against the IDs plus a shared write-write resource
+// stays valid (direct and transitive variants below).
+void S194_OrdA(fn::Write<dota::sys::Orders> o) {
+  PushTag(o.Get<dota::sys::Orders>(), 501, 0);
+}
+void S194_OrdB(fn::Write<dota::sys::Orders> o) {
+  PushTag(o.Get<dota::sys::Orders>(), 502, 0);
+}
+void S194_WwA(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 1;
+}
+void S194_WwB(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 10;
+}
+void S194_T0(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 1;
+}
+void S194_T1(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 10;
+}
+void S194_T2(dota::sys::TickCtx t) { (void)t; }
+
 } // namespace sam194
 
 bool RunSuiteSam194(const HostBindings &host,
@@ -26798,6 +26829,94 @@ bool RunSuiteSam194(const HostBindings &host,
     CHECK(std::strstr(msg, "Alpha") != nullptr);
     CHECK(std::strstr(msg, "Beta") != nullptr);
     g2.Reset();
+  }
+
+  // 3b. R2-major regressions: an Orders-only pair shares one wave (dev
+  // guard skips private slices, both orders merge in ID order); an explicit
+  // edge against the IDs plus a shared write-write resource stays valid.
+  {
+    OrderEvent oabuf[2]{}, obbuf[2]{};
+    dota::sys::Orders oslices[2] = {{oabuf, 2, 0}, {obbuf, 2, 0}};
+    dota::sys::Trace::Entry otbuf[4]{};
+    dota::sys::Trace otrace{otbuf, 4};
+    dota::sys::AccessGuard oguard{};
+    OrderEvent oout[4]{};
+    std::memset(oout, 0, sizeof(oout));
+    dota::sys::RunCtx ort{};
+    ort.tick = 911;
+    ort.plugin_id = 0x194ULL;
+    ort.guard = &oguard;
+    ort.trace = &otrace;
+    ort.slices = oslices;
+    ort.n_slices = 2;
+    ort.out = oout;
+    ort.out_cap = 4;
+    auto ord_a = fn::System<sam194::S194_OrdA>{"OrdA"};
+    auto ord_b = fn::System<sam194::S194_OrdB>{"OrdB"};
+    fn::Systems ord_graph{ord_a, ord_b};
+    char oerr[128]{};
+    CHECK(ord_graph.Validate(oerr, sizeof(oerr)));
+    fn::RunStats ost = ord_graph.Run(ort);
+    CHECK(ost.ok);
+    CHECK(ost.waves == 1);
+    CHECK(ost.orders == 2);
+    CHECK(oout[0].int_param == 501 && oout[1].int_param == 502);
+  }
+  {
+    // Direct: explicit 1->0 (Before) plus WW on Mana — valid, edge order wins.
+    sam194::ManaRes wmana{};
+    dota::sys::Registry wreg{};
+    wreg.BindWrite("Mana", &wmana);
+    dota::sys::Trace::Entry wtbuf[4]{};
+    dota::sys::Trace wtrace{wtbuf, 4};
+    dota::sys::AccessGuard wguard{};
+    dota::sys::RunCtx wrt{};
+    wrt.tick = 912;
+    wrt.plugin_id = 0x194ULL;
+    wrt.reg = &wreg;
+    wrt.guard = &wguard;
+    wrt.trace = &wtrace;
+    wrt.deterministic = true;
+    auto ww_a = fn::System<sam194::S194_WwA>{"WwA"};
+    auto ww_b = fn::System<sam194::S194_WwB>{"WwB"}.Before<sam194::S194_WwA>();
+    fn::Systems ww_graph{ww_a, ww_b};
+    char werr[192]{};
+    CHECK(ww_graph.Validate(werr, sizeof(werr)));
+    fn::RunStats wst = ww_graph.Run(wrt);
+    CHECK(wst.ok);
+    CHECK(wst.waves == 2);
+    CHECK(wst.traced == 2);
+    CHECK(wtbuf[0].sys == 1 && wtbuf[1].sys == 0);
+    CHECK(wmana.v == 11);
+  }
+  {
+    // Transitive (review counterexample): explicit 1->2, 2->0 plus WW on
+    // pair (0,1) — reachable 1~>0, so no 0->1 arc and no false cycle.
+    sam194::ManaRes tmana{};
+    dota::sys::Registry treg{};
+    treg.BindWrite("Mana", &tmana);
+    dota::sys::Trace::Entry ttbuf[4]{};
+    dota::sys::Trace ttrace{ttbuf, 4};
+    dota::sys::AccessGuard tguard{};
+    dota::sys::RunCtx trt{};
+    trt.tick = 913;
+    trt.plugin_id = 0x194ULL;
+    trt.reg = &treg;
+    trt.guard = &tguard;
+    trt.trace = &ttrace;
+    trt.deterministic = true;
+    auto t0 = fn::System<sam194::S194_T0>{"T0"}.After<sam194::S194_T2>();
+    auto t1 = fn::System<sam194::S194_T1>{"T1"};
+    auto t2 = fn::System<sam194::S194_T2>{"T2"}.After<sam194::S194_T1>();
+    fn::Systems t_graph{t0, t1, t2};
+    char terr[192]{};
+    CHECK(t_graph.Validate(terr, sizeof(terr)));
+    fn::RunStats tst = t_graph.Run(trt);
+    CHECK(tst.ok);
+    CHECK(tst.waves == 3);
+    CHECK(tst.traced == 3);
+    CHECK(ttbuf[0].sys == 1 && ttbuf[1].sys == 2 && ttbuf[2].sys == 0);
+    CHECK(tmana.v == 11);
   }
 
   // 4. Event policies over one tick batch (Latest uses change ticks;
