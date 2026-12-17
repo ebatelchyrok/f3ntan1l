@@ -819,6 +819,14 @@ namespace host_impl {
 
 const dota::detail::CoreApiTable *GetHostApiTable() noexcept;
 
+// SAM-191 (plan_v3 K-09): OTP component-fault report called from the image.
+// Defined in host/src/schema_bridge_abi_core.cpp; declared here (not via the
+// internal bridge header) so ModuleManager paths in coff_loader.cpp can reach
+// the real verb under the module dispatch scope (Suite 191j).
+bool Supervision_ReportComponentFault(uint32_t failed, uint32_t total,
+                                      uint32_t *out_begin,
+                                      uint32_t *out_count);
+
 // Immediate-mode Ui_* overlay (implemented in host/src/imgui_ui.cpp).
 bool Ui_BeginWindow(std::string_view label, bool *p_open, uint32_t flags);
 void Ui_EndWindow();

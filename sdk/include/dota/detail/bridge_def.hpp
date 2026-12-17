@@ -1107,12 +1107,13 @@ enum class GlobalKind : std::uint8_t;
   /* Appendix [Group:Arch] SAM-191 (plan_v3 K-09): OTP component-fault        \
    * report (SuperviseRestartSet scope + single-ladder count). Physical end    \
    * of the table (append-only): base indices stay stable for legacy          \
-   * same-major plugins. No DOTA_VERB annotation: like Watchdog_SetBudgetUs  \
+   * same-major plugins. Level Any + cap None: like Watchdog_SetBudgetUs      \
    * (same group) it runs on any thread with no capability — a component      \
-   * may fault on a worker, and it only ever reports its own module. */       \
+   * may fault on a worker — and it only ever reports its own module          \
+   * (caller env), so an ungated import cannot escalate. */                   \
   X(bool, Supervision_ReportComponentFault,                                    \
     (uint32_t failed, uint32_t total, uint32_t *out_begin,                     \
-     uint32_t *out_count))
+     uint32_t *out_count)) DOTA_VERB(Any, None, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
