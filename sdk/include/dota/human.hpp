@@ -126,7 +126,7 @@ inline fn::Option<CNPC> KillableBy(CNPC attacker,
                                    Damage safety = Damage{0.0f}) noexcept {
   if (!attacker || !attacker.IsAlive())
     return {};
-  auto creeps = World::LaneCreeps();
+  auto creeps = ::dota::Entities::LaneCreeps();
   creeps.EnemiesOf(attacker).Alive().CanBeAttacked();
   fn::Option<CNPC> best{};
   int32_t best_hp = 0;
@@ -150,7 +150,7 @@ inline fn::Option<CNPC> DenyableBy(CNPC attacker,
                                    Damage safety = Damage{0.0f}) noexcept {
   if (!attacker || !attacker.IsAlive())
     return {};
-  auto creeps = World::LaneCreeps();
+  auto creeps = ::dota::Entities::LaneCreeps();
   creeps.AlliesOf(attacker).Alive().CanBeAttacked();
   fn::Option<CNPC> best{};
   int32_t best_hp = 0;
@@ -345,7 +345,7 @@ inline size_t EnemiesInto(CNPC me, std::span<CNPC> out,
                           Distance radius) noexcept {
   if (!me || out.empty() || radius.units < 0.0f)
     return 0;
-  auto all = World::Creeps();
+  auto all = ::dota::Entities::Creeps();
   all.EnemiesOf(me).Alive().CanBeAttacked().InRadiusOf(me, radius);
   size_t n = all.Size() < out.size() ? all.Size() : out.size();
   for (size_t i = 0; i < n; ++i)

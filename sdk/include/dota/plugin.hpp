@@ -50,8 +50,8 @@ namespace dota {
 // value-тип без состояния: те же запросы, ноль цены, ноль нового состояния.
 struct WorldView {
   CHero LocalHero() const noexcept { return World::LocalHero(); }
-  auto Heroes() const noexcept { return World::Heroes(); }
-  auto Creeps() const noexcept { return World::Creeps(); }
+  auto Heroes() const noexcept { return ::dota::Entities::Heroes(); }
+  auto Creeps() const noexcept { return ::dota::Entities::Creeps(); }
   float Time() const noexcept { return GameRules::GetDOTATime(false, true); }
 };
 

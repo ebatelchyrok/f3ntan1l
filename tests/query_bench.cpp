@@ -26,6 +26,7 @@
 
 #include <dota/detail/abi_autogen.hpp>
 #include <dota/detail/runtime_bind.hpp>
+#include <dota/q.hpp>
 #include <dota/simd_soa.hpp>
 #include <dota/snapshot.hpp>
 
@@ -187,6 +188,40 @@ int main(int argc, char **argv) {
       Fail(name);
   };
 
+  // SAM-197: the fused q::Query engine over the same synthetic view vs a
+  // manual column loop with the same predicate (acceptance V3-1: a fused
+  // query is no slower than the manual loop). Live<CHero> wraps the synthetic
+  // handles without verbs; the lane predicate (Hp < 400) fuses into the pass,
+  // so both sides read the same lanes once.
+  std::vector<float> healths(kN), max_healths(kN, 1000.0f), manas(kN, 500.0f);
+  for (size_t i = 0; i < kN; ++i)
+    healths[i] = rng.NextFloat(50.0f, 1000.0f);
+  view.healths = healths.data();
+  view.max_healths = max_healths.data();
+  view.manas = manas.data();
+
+  auto q_fused_once = [&]() -> size_t {
+    auto q = dota::q::Query<dota::Live<dota::CHero>, 512>::FromView(
+        view, spec, dota::q::Kind::Any, nullptr, dota::Branch{}, false);
+    q.Where(dota::q::Hp() < 400.0f);
+    return q.Count();
+  };
+  auto q_manual_once = [&]() -> size_t {
+    const size_t n = dota::simd::FilterRowsScalar(view, spec, tmp.data(),
+                                                 tmp.size());
+    size_t m = 0;
+    for (size_t k = 0; k < n; ++k) {
+      const uint32_t row = tmp[k];
+      if (!view.handles[row].IsValid())
+        continue;
+      if (view.healths[row] < 400.0f)
+        ++m;
+    }
+    return m;
+  };
+  if (q_fused_once() != q_manual_once())
+    Fail("q::Query fused != manual column loop");
+
   const size_t n_sse2 =
       dota::simd::FilterRows(view, spec, out_sse2.data(), out_sse2.size());
   check_same("FilterRows != FilterRowsScalar", out_sse2.data(), n_sse2);
@@ -255,6 +290,9 @@ int main(int argc, char **argv) {
     });
     dota::detail::g_Api = saved;
   }
+  const Stats st_q_fused = bench([&] { return q_fused_once(); });
+  const Stats st_q_manual = bench([&] { return q_manual_once(); });
+  const size_t n_q = q_fused_once();
 
   // --- Таблица в консоль ---
   std::printf("%-12s %8s %12s %12s %10s\n", "path", "rows", "median_us",
@@ -271,7 +309,12 @@ int main(int argc, char **argv) {
   else
     std::printf("%-12s %8s %12s %12s %10s\n", "verb", "-", "-", "-", "absent");
   row("grid", n_grid, st_grid, st_scalar.median_us);
+  row("q_fused", n_q, st_q_fused, st_q_manual.median_us);
+  row("q_manual", n_q, st_q_manual, st_q_manual.median_us);
   std::printf("[query_bench] sink=%llu\n", (unsigned long long)sink);
+  std::printf("[query_bench] fused-vs-manual: %s (%.3fus vs %.3fus)\n",
+              st_q_fused.median_us <= st_q_manual.median_us ? "PASS" : "MISS",
+              st_q_fused.median_us, st_q_manual.median_us);
 
   // --- Вердикт: лучший fused-путь против цели 2 мкс ---
   constexpr double kTargetUs = 2.0;
@@ -323,9 +366,19 @@ int main(int argc, char **argv) {
     std::fprintf(f, "    \"verb\": null,\n");
   std::fprintf(f,
                "    \"grid\": {\"rows\": %zu, \"median_us\": %.3f, "
-               "\"p99_us\": %.3f}\n",
+               "\"p99_us\": %.3f},\n",
                n_grid, st_grid.median_us, st_grid.p99_us);
-  std::fprintf(f, "  }\n}\n");
+  std::fprintf(f,
+               "    \"q_fused\": {\"rows\": %zu, \"median_us\": %.3f, "
+               "\"p99_us\": %.3f},\n",
+               n_q, st_q_fused.median_us, st_q_fused.p99_us);
+  std::fprintf(f,
+               "    \"q_manual\": {\"rows\": %zu, \"median_us\": %.3f, "
+               "\"p99_us\": %.3f}\n",
+               n_q, st_q_manual.median_us, st_q_manual.p99_us);
+  std::fprintf(f, "  },\n");
+  std::fprintf(f, "  \"fused_vs_manual\": \"%s\"\n}\n",
+               st_q_fused.median_us <= st_q_manual.median_us ? "pass" : "miss");
   std::fclose(f);
   std::printf("[query_bench] wrote %s\n", out_path);
 

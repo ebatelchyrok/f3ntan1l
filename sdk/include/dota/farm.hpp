@@ -33,7 +33,7 @@ inline fn::Option<LastHitPlan> BestLastHit(CNPC me) noexcept {
   if (!me || !me.IsAlive() || !me.CanAttack()) {
     return {};
   }
-  auto creeps = World::LaneCreeps();
+  auto creeps = ::dota::Entities::LaneCreeps();
   creeps.EnemiesOf(me).Alive();
 
   bool have = false;
