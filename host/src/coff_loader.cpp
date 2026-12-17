@@ -2442,6 +2442,12 @@ struct DllServiceOwnerScope {
   }
 };
 
+// SAM-191 review (K-09) forward declarations: определения — ниже
+// (HangHoldStorageKey et al.), использования — в LoadPluginsOrdered и
+// ReloadCoffAt выше по файлу. Без них MSVC падает с C3861.
+std::vector<std::wstring> LoadHangHoldList();
+void ClearHangHold(const std::wstring &canon);
+
 } // namespace
 
 bool ModuleManager::LoadPlugin(const std::wstring &path) {
