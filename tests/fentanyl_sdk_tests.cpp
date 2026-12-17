@@ -31637,7 +31637,8 @@ bool RunSuiteSam219() {
     CellPos cells[400]{};
     const uint32_t m = dota::nav::ReachableInto(
         g.snap, CellPos{2, 2}, dota::Duration{60.0f}, o, sc.View(), cells, 400);
-    CHECK(m > 0 && m < 200); // left half only, capped by the wall
+    CHECK(m == 200); // full left half (10x20), capped by the wall
+    // (60 s at 300 ups reaches every left-half cell: farthest ~4.3 s)
     for (uint32_t i = 0; i < m; ++i) CHECK(cells[i].x < 10);
     CHECK(dota::nav::IsReachable(g.snap, CellPos{2, 2}, CellPos{5, 5},
                                  dota::Duration{60.0f}, o, sc.View()));
