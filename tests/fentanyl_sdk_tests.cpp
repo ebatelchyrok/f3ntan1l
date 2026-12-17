@@ -2787,9 +2787,9 @@ bool RunSuite2(const HostBindings &host,
     CHECK(!vscript::IsStackable(none_item));
   }
 
-  // Buffs (CModifier / buffs::BottleRegen)
-  CHECK(me.HasBuff<buffs::BottleRegen>());
-  auto breg = me.GetBuff<buffs::BottleRegen>();
+  // Buffs (CModifier / modifiers::BottleRegen)
+  CHECK(me.HasBuff<modifiers::BottleRegen>());
+  auto breg = me.GetBuff<modifiers::BottleRegen>();
   CHECK(breg.HasValue());
   CHECK_NEAR(breg->FullDuration().seconds, 2.7f, 1e-3f);
   CHECK_NEAR(breg->Remaining().seconds, 2.7f, 1e-3f);
@@ -14570,27 +14570,27 @@ struct FakeSheepstickAbility {
 
 } // namespace sam141_detail
 
-static_assert(dota::Buff<dota::buffs::SheepstickHex>);
+static_assert(dota::Buff<dota::modifiers::SheepstickHex>);
 static_assert(!dota::Buff<int>);
 static_assert(dota::AbilityWithApplies<sam141_detail::FakeSheepstickAbility>);
 static_assert(
-    !dota::AbilityWithApplies<dota::buffs::SheepstickHex>);
-static_assert(dota::buffs::SheepstickHex::kStates ==
+    !dota::AbilityWithApplies<dota::modifiers::SheepstickHex>);
+static_assert(dota::modifiers::SheepstickHex::kStates ==
               (dota::State::Hexed | dota::State::Silenced |
                dota::State::Disarmed));
-static_assert(dota::buffs::SheepstickHex::kSource == dota::ItemId::Sheepstick);
-static_assert(dota::buffs::SheepstickHex::kKind == dota::BuffKind::Debuff);
-static_assert(dota::buffs::SheepstickHex::kDispel == dota::Dispel::Strong);
-static_assert(dota::buffs::LionVoodoo::kSource ==
+static_assert(dota::modifiers::SheepstickHex::kSource == dota::ItemId::Sheepstick);
+static_assert(dota::modifiers::SheepstickHex::kKind == dota::BuffKind::Debuff);
+static_assert(dota::modifiers::SheepstickHex::kDispel == dota::Dispel::Strong);
+static_assert(dota::modifiers::LionVoodoo::kSource ==
               dota::AbilityId::LionVoodoo);
-static_assert(dota::buffs::LionVoodoo::kStates.Has(dota::State::Hexed));
-static_assert(sizeof(dota::buffs::SheepstickHex) == 8);
-static_assert(std::is_trivially_copyable_v<dota::buffs::SheepstickHex>);
+static_assert(dota::modifiers::LionVoodoo::kStates.Has(dota::State::Hexed));
+static_assert(sizeof(dota::modifiers::SheepstickHex) == 8);
+static_assert(std::is_trivially_copyable_v<dota::modifiers::SheepstickHex>);
 // Stacks<B>() keeps the strong type (same as GetStacks()/BuffStacks),
 // comparable to int32_t without narrowing at the call site.
 static_assert(std::is_same_v<
               decltype(std::declval<CNPC>()
-                           .Stacks<dota::buffs::SheepstickHex>()),
+                           .Stacks<dota::modifiers::SheepstickHex>()),
               dota::Stacks>);
 // Negative compile-test: Remaining<int> is not a Buff, so the constrained
 // overload drops out and the expression is ill-formed.
@@ -14625,13 +14625,13 @@ bool RunSuiteSam141(const HostBindings &host,
   host.Tick(1, 0.033f);
 
   const CNPC victim(Handle{victim_raw});
-  CHECK(victim.Has<buffs::SheepstickHex>());
-  CHECK(victim.HasBuff<buffs::SheepstickHex>());
+  CHECK(victim.Has<modifiers::SheepstickHex>());
+  CHECK(victim.HasBuff<modifiers::SheepstickHex>());
   CHECK(victim.Has<sam141_detail::FakeSheepstickAbility>());
-  CHECK(victim.Get<buffs::SheepstickHex>().HasValue());
-  CHECK(victim.GetBuff<buffs::SheepstickHex>().HasValue());
-  CHECK_NEAR(victim.Remaining<buffs::SheepstickHex>().seconds, 3.5f, 1e-3f);
-  CHECK(victim.Stacks<buffs::SheepstickHex>() == 2);
+  CHECK(victim.Get<modifiers::SheepstickHex>().HasValue());
+  CHECK(victim.GetBuff<modifiers::SheepstickHex>().HasValue());
+  CHECK_NEAR(victim.Remaining<modifiers::SheepstickHex>().seconds, 3.5f, 1e-3f);
+  CHECK(victim.Stacks<modifiers::SheepstickHex>() == 2);
   CHECK(victim.BuffStacks(BuffId::Modifier_SheepstickDebuff) == 2);
   CHECK(victim.States().Has(State::Hexed));
   CHECK(!victim.States().Has(State::Stunned));
@@ -14650,13 +14650,288 @@ bool RunSuiteSam141(const HostBindings &host,
   host.Tick(1, 0.033f);
 
   const CNPC clean(Handle{clean_raw});
-  CHECK(!clean.Has<buffs::SheepstickHex>());
-  CHECK(!clean.Get<buffs::SheepstickHex>().HasValue());
+  CHECK(!clean.Has<modifiers::SheepstickHex>());
+  CHECK(!clean.Get<modifiers::SheepstickHex>().HasValue());
   CHECK(!clean.Has<sam141_detail::FakeSheepstickAbility>());
   CHECK(!clean.States().Has(State::Hexed));
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite SAM-141] PASSED\n");
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Suite SAM-200: dota::On policies/routing, tags, PluginTag, fn::Signal.
+// QA: policies give exact call counts on 5x20=100 MockWorld kill events;
+// Has(Tag::Disabled) is true for hex-class modifiers from codegen data;
+// dispatch matches a manual switch event-for-event.
+// ---------------------------------------------------------------------------
+
+namespace sam200_detail {
+
+struct KillCounter {
+  void OnKill(const dota::ev::Killed &) { ++n; }
+  int n = 0;
+};
+
+struct PrioProbe {
+  void OnKill(const dota::ev::Killed &) { log[(*pos)++] = id; }
+  int id = 0;
+  int *log = nullptr;
+  int *pos = nullptr;
+};
+
+struct BatchCounter {
+  void OnBatch(const dota::ev::Killed *, size_t n) {
+    total += static_cast<int>(n);
+    ++batches;
+  }
+  int total = 0;
+  int batches = 0;
+};
+
+inline void PostKills(const dota::detail::CoreApiTable *api, Handle entity,
+                      int count) {
+  for (int i = 0; i < count; ++i) {
+    GameEventExAbi ev{};
+    ev.name = static_cast<Hash32>(events::GameEventId::DotaPlayerKill);
+    ev.entity = entity;
+    api->Events_PostGameEx(&ev);
+  }
+}
+
+} // namespace sam200_detail
+
+bool RunSuiteSam200(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-200] On policies/routing, tags, PluginTag, "
+              "Signal...\n");
+  CHECK(api->Events_PostGameEx != nullptr);
+  CHECK(api->Events_CopyGameExSince != nullptr);
+
+  // Canonical-layer pins: dota::ev and dota::modifiers name existing types.
+  static_assert(std::is_same_v<dota::modifiers::SheepstickHex,
+                               dota::modifiers::SheepstickHex>);
+  static_assert(dota::ev::Killed::kEvent ==
+                dota::events::GameEventId::DotaPlayerKill);
+
+  constexpr float kGameTime = 200.0f;
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, kGameTime);
+
+  // ---- 1. Policies: 5 batches x 20 kill events = 100 total. ----
+  sam200_detail::KillCounter c_all, c_latest, c_up, c_merge;
+  sam200_detail::BatchCounter c_batch;
+  int folds = 0;
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_all{};
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_latest{};
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_up{};
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_merge{};
+  dota::On<dota::ev::Killed, &sam200_detail::BatchCounter::OnBatch> on_batch{};
+  auto b_all = on_all.Bind(&c_all);
+  auto b_latest = on_latest.Bind(&c_latest).Latest();
+  auto b_up = on_up.Bind(&c_up).Up<5>();
+  auto b_merge = on_merge.Bind(&c_merge).Merge(
+      [&](dota::ev::Killed acc, const dota::ev::Killed &cur)
+          -> dota::ev::Killed {
+        (void)cur;
+        ++folds;
+        return acc;
+      });
+  auto b_batch = on_batch.Bind(&c_batch).Batch();
+  dota::Dispatcher d;
+  CHECK(d.Build(b_all.Erase(), b_latest.Erase(), b_up.Erase(),
+                b_merge.Erase(), b_batch.Erase()));
+  CHECK(d.Size() == 5);
+  uint64_t cursor = 0;
+  size_t total_calls = 0;
+  for (int b = 0; b < 5; ++b) {
+    sam200_detail::PostKills(api, Handle{}, 20);
+    // Per 20-batch: All 20 + Latest 1 + Up 5 + Merge 1 + Batch 1.
+    CHECK(d.Poll(cursor) == 28);
+    total_calls += 28;
+  }
+  CHECK(total_calls == 140);
+  CHECK(c_all.n == 100);
+  CHECK(c_latest.n == 5);
+  CHECK(c_up.n == 25);
+  CHECK(c_merge.n == 5);
+  CHECK(folds == 95);
+  CHECK(c_batch.total == 100);
+  CHECK(c_batch.batches == 5);
+  // Same registration order, same event id: stable sort keeps Build order,
+  // so Up<5> is row 2 with 15 drops per batch.
+  CHECK(d.Drops(2) == 75);
+  CHECK(d.Drops(0) == 0);
+  CHECK(d.Drops(4) == 0);
+
+  // ---- 2. Priority: higher runs first on the same event. ----
+  int log[4]{};
+  int pos = 0;
+  sam200_detail::PrioProbe lo{10, log, &pos}, hi{100, log, &pos};
+  dota::On<dota::ev::Killed, &sam200_detail::PrioProbe::OnKill> on_prio{};
+  auto b_lo = on_prio.Bind(&lo).Priority(10);
+  auto b_hi = on_prio.Bind(&hi).Priority(100);
+  dota::Dispatcher dp;
+  CHECK(dp.Build(b_lo.Erase(), b_hi.Erase()));
+  sam200_detail::PostKills(api, Handle{}, 1);
+  CHECK(dp.Poll(cursor) == 2);
+  CHECK(pos == 2);
+  CHECK(log[0] == 100);
+  CHECK(log[1] == 10);
+
+  // ---- 3. Where: typed predicate filters before the handler. ----
+  sam200_detail::KillCounter c_where;
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_where{};
+  const Handle want{s.enemy_hero};
+  auto b_where = on_where.Bind(&c_where).Where(
+      [want](const dota::ev::Killed &k) { return k.Entity() == want; });
+  dota::Dispatcher dw;
+  CHECK(dw.Build(b_where.Erase()));
+  sam200_detail::PostKills(api, want, 1);
+  sam200_detail::PostKills(api, Handle{s.hero}, 1);
+  CHECK(dw.Poll(cursor) == 1);
+  CHECK(c_where.n == 1);
+
+  // ---- 4. Enemy/Ally routing against the local hero. ----
+  sam200_detail::KillCounter c_enemy, c_ally;
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_side{};
+  auto b_enemy = on_side.Bind(&c_enemy).Enemy();
+  auto b_ally = on_side.Bind(&c_ally).Ally();
+  dota::Dispatcher ds;
+  CHECK(ds.Build(b_enemy.Erase(), b_ally.Erase()));
+  sam200_detail::PostKills(api, Handle{s.enemy_hero}, 1);
+  CHECK(ds.Poll(cursor) == 1);
+  CHECK(c_enemy.n == 1);
+  CHECK(c_ally.n == 0);
+  sam200_detail::PostKills(api, Handle{s.hero}, 1);
+  CHECK(ds.Poll(cursor) == 1);
+  CHECK(c_enemy.n == 1);
+  CHECK(c_ally.n == 1);
+
+  // ---- 5. Tags from codegen data; Sources names the caster. ----
+  host.MockAddBuff(s.enemy_hero, "modifier_sheepstick_debuff", 3.5f,
+                   kGameTime + 3.5f, 1, true, s.hero, s.lsa);
+  host.MockAddBuff(s.enemy_hero, "modifier_lion_voodoo", 4.0f,
+                   kGameTime + 4.0f, 1, true, s.hero, 0);
+  host.Tick(1, 0.033f);
+  const CNPC foe(Handle{s.enemy_hero});
+  const CNPC me(Handle{s.hero});
+  CHECK(foe.HasBuff<dota::modifiers::SheepstickHex>());
+  CHECK(foe.HasBuff<dota::modifiers::LionVoodoo>());
+  // Hex-class via the kCodedTags table even though the mock snapshot sets
+  // no state mask; Stun is not applied, clean hero has nothing.
+  CHECK(foe.Has(dota::Tag::Disabled));
+  CHECK(foe.Has(dota::Status::Disabled));
+  CHECK(foe.Has(dota::Status::Hexed));
+  CHECK(!foe.Has(dota::Status::Stunned));
+  CHECK(!me.Has(dota::Tag::Disabled));
+  CHECK(!me.Has(dota::Status::Disabled));
+  auto src = foe.Sources<dota::modifiers::LionVoodoo>();
+  CHECK(src.HasValue());
+  CHECK(src->Id() == Handle{s.hero});
+  CHECK(!me.Sources<dota::modifiers::LionVoodoo>().HasValue());
+
+  // ---- 6. PluginTag: own marks with a game-time expiry. ----
+  dota::PluginTag<bool> marks;
+  CHECK(marks.Size() == 0);
+  CHECK(!marks.Has(me));
+  marks.Mark(me, true, dota::Duration{10.0f});
+  CHECK(marks.Has(me));
+  auto got = marks.Get(me);
+  CHECK(got.HasValue() && *got);
+  CHECK(marks.Size() == 1);
+  marks.Mark(foe, true, dota::Duration{1000.0f});
+  CHECK(marks.Size() == 2);
+  host.MockSetTime(kGameTime + 20.0f, kGameTime - 10.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+  CHECK(!marks.Has(me));
+  CHECK(marks.Size() == 1);
+  CHECK(marks.Has(foe));
+  marks.Sweep();
+  CHECK(marks.Size() == 1);
+  marks.Clear(foe);
+  CHECK(marks.Size() == 0);
+  CHECK(!marks.Has(foe));
+
+  // ---- 7. fn::Signal + fn::rx::Computed (no world needed). ----
+  fn::Signal<int> sig(1);
+  int calls_a = 0, last = 0;
+  CHECK(sig.Subscribe([&](const int &v) {
+    ++calls_a;
+    last = v;
+  }));
+  CHECK(sig.Peek() == 1);
+  CHECK(!sig.Set(1)); // equal: no emit
+  CHECK(calls_a == 0);
+  CHECK(sig.Set(2));
+  CHECK(calls_a == 1 && last == 2);
+  CHECK(sig.Version() == 2);
+  int extra = 0;
+  for (int i = 0; i < 7; ++i)
+    CHECK(sig.Subscribe([&](const int &) { ++extra; }));
+  CHECK(sig.Set(3));
+  CHECK(calls_a == 2 && last == 3);
+  CHECK(extra == 7);
+
+  int evals = 0;
+  fn::rx::Computed<int> twice([&] {
+    ++evals;
+    return sig.Get() * 2;
+  });
+  twice.DependsOn(sig);
+  CHECK(twice.Get() == 6);
+  CHECK(evals == 1);
+  CHECK(twice.Get() == 6); // clean: cached, no re-evaluation
+  CHECK(evals == 1);
+  CHECK(sig.Set(4));
+  CHECK(twice.Get() == 8);
+  CHECK(evals == 2);
+  twice.Invalidate();
+  CHECK(twice.Get() == 8);
+  CHECK(evals == 3);
+
+  // ---- 8. Dispatch parity with a manual switch (50-event batch). ----
+  sam200_detail::KillCounter c_par;
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_par{};
+  auto b_par = on_par.Bind(&c_par);
+  dota::Dispatcher dpar;
+  CHECK(dpar.Build(b_par.Erase()));
+  sam200_detail::PostKills(api, Handle{s.enemy_hero}, 50);
+  const auto t0 = std::chrono::steady_clock::now();
+  const size_t disp_calls = dpar.Poll(cursor);
+  const auto t1 = std::chrono::steady_clock::now();
+  sam200_detail::PostKills(api, Handle{s.enemy_hero}, 50);
+  const auto t2 = std::chrono::steady_clock::now();
+  GameEventExAbi mbuf[kGameEventExRingCap]{};
+  const size_t mn =
+      events::ListenSince(std::span<GameEventExAbi>(mbuf), cursor);
+  size_t man_calls = 0;
+  for (size_t i = 0; i < mn; ++i) {
+    switch (mbuf[i].name) {
+    case static_cast<uint32_t>(events::GameEventId::DotaPlayerKill):
+      ++man_calls;
+      break;
+    default:
+      break;
+    }
+  }
+  const auto t3 = std::chrono::steady_clock::now();
+  CHECK(disp_calls == 50);
+  CHECK(man_calls == 50);
+  CHECK(c_par.n == 50);
+  const auto disp_ns =
+      std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+  const auto man_ns =
+      std::chrono::duration_cast<std::chrono::nanoseconds>(t3 - t2).count();
+  std::printf("[Suite SAM-200] dispatch=%lldns manual=%lldns over 50 "
+              "events\n",
+              static_cast<long long>(disp_ns), static_cast<long long>(man_ns));
+  // Gateway: same linear shape, no allocators — generous 8x headroom plus
+  // 1ms slack so shared CI runners never flake on the comparison itself.
+  CHECK(disp_ns <= man_ns * 8 + 1000000);
+
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite SAM-200] PASSED\n");
   return true;
 }
 
@@ -30317,7 +30592,7 @@ bool RunSuiteSam181(const HostBindings &host,
 
   // Buffs: type-level States/Dispel plus live Has(State)/Disables.
   {
-    const auto hex = lion.Get<buffs::SheepstickHex>();
+    const auto hex = lion.Get<modifiers::SheepstickHex>();
     CHECK(hex.HasValue());
     CHECK(hex->States().Has(State::Hexed));
     CHECK(hex->DispelLevel() == Dispel::Strong);
@@ -31744,6 +32019,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam187(host, api);
   ok = ok && RunSuiteSam190(host, api);
   ok = ok && RunSuiteSam194(host, api);
+  ok = ok && RunSuiteSam200(host, api);
   ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam175(host, api, paths);

@@ -37,7 +37,7 @@ public:
         if (!me.IsAlive() || me.IsChanneling()) return;
 
         // 1. Strongly-typed buffs and bottle trigger (0 string literals)
-        if (me.HasBuff<buffs::FountainAura>() && !me.HasBuff<buffs::BottleRegen>()) {
+        if (me.HasBuff<modifiers::FountainAura>() && !me.HasBuff<modifiers::BottleRegen>()) {
             if (auto bottle = me.Item<items::Bottle>(); bottle && bottle->CanTrigger()) {
                 bottle->Trigger();
                 return;

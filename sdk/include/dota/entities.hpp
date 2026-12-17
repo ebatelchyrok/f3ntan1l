@@ -1956,6 +1956,50 @@ public:
       out |= State::MagicImmune;
     return out;
   }
+  // What: true when any state in the tag holds on this unit (plan_v3 A-07:
+  // t.Has(Tag::Disabled) covers the whole disable class in one call).
+  // Low-level: live NPC_HasState verbs first; on a miss, when the tag
+  // intersects the codegen kCodedStates union, enumerates NPC_GetModifiers
+  // and matches BuffId against the kCodedTags table (catches hex-class
+  // states the verbs miss when the snapshot mask is not set).
+  // Cost: up to nine verbs on the fast path; the table path adds one
+  // NPC_GetModifiers verb plus one NameHash per active modifier; no allocation.
+  // Thread: game thread, any tick phase that may read entities.
+  bool Has(Tag t) const noexcept {
+    if ((States().mask & t.mask.mask) != 0u)
+      return true;
+    if ((t.mask.mask & tags_detail::kCodedStates.mask) == 0u)
+      return false;
+    Handle buf[32]{};
+    const size_t n =
+        detail::g_Api && detail::g_Api->NPC_GetModifiers
+            ? detail::g_Api->NPC_GetModifiers(h_, buf, 32)
+            : 0;
+    for (size_t i = 0; i < n; ++i) {
+      const BuffId id = static_cast<BuffId>(CModifier(buf[i]).NameHash());
+      if (id == static_cast<BuffId>(0u))
+        continue;
+      for (const auto &row : tags_detail::kCodedTags) {
+        if (row.id == id && (row.states.mask & t.mask.mask) != 0u)
+          return true;
+      }
+    }
+    return false;
+  }
+  // What: who applied buff B on this unit (plan_v3 A-07: t.Sources<X>).
+  // Empty when the buff is absent or the caster is not visible.
+  // Low-level: one NPC_GetModifierById verb plus one Modifier_GetCaster verb.
+  // Cost: up to two verbs; no allocation, no locks.
+  // Thread: game thread, any tick phase that may read entities.
+  template <Buff B> fn::Option<CNPC> Sources() const noexcept {
+    CModifier m = GetModifierById(static_cast<Hash32>(B::kId));
+    if (!m)
+      return {};
+    CNPC caster = m.GetCaster();
+    if (!caster)
+      return {};
+    return fn::Option<CNPC>{caster};
+  }
 
   template <typename ItemT>
   nx::Option<ItemT> Item(bool include_backpack = false) const noexcept {
