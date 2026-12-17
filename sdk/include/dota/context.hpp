@@ -10,6 +10,7 @@
 #include "dota/live.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/prediction.hpp"
+#include "dota/q.hpp"
 #include "dota/query.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/world_objects.hpp"
@@ -278,6 +279,87 @@ struct GameCtx : detail::CtxCore<GameCtx> {
         if (!CheckLive()) return Live<CHero>{};
         return Live<CHero>(World::Me());
     }
+    // What: live heroes as Live<CHero> (SAM-197 single query engine).
+    // Low-level: ::dota::q::Heroes, one fused pass, no allocation.
+    // Cost: O(1) at build; no locks.
+    // Thread: game thread, tick-local (do not store the lazy query).
+    ::dota::q::Query<Live<CHero>, 32> Heroes(const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::Heroes(grid);
+    }
+    // What: live units as Live<CNPC> (every SoA row: heroes, creeps, NPCs).
+    // Low-level: ::dota::q::Units, one fused pass, no allocation.
+    // Cost: O(1) at build; no locks.
+    // Thread: game thread, tick-local (do not store the lazy query).
+    ::dota::q::Query<Live<CNPC>, 64> Units(const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::Units(grid);
+    }
+    // What: live creeps as Live<CNPC>.
+    // Low-level: ::dota::q::Creeps, one fused pass plus a kind tail.
+    // Cost: O(1) at build; no locks.
+    // Thread: game thread, tick-local (do not store the lazy query).
+    ::dota::q::Query<Live<CNPC>, 64> Creeps(const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::Creeps(grid);
+    }
+    // What: dropped items as values.
+    // Low-level: ::dota::q::Items, verb-fetched, no allocation.
+    // Cost: one verb; no locks.
+    // Thread: game thread.
+    ::dota::q::Query<CPhysicalItem, 64> Items() const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::Items();
+    }
+    // What: live runes as Live<CRune>.
+    // Low-level: ::dota::q::Runes, verb-fetched, no allocation.
+    // Cost: one verb; no locks.
+    // Thread: game thread.
+    ::dota::q::Query<Live<CRune>, 32> Runes() const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::Runes();
+    }
+    // What: snapshot heroes as Snap<CHero> (pins at build, worker-safe after).
+    // Low-level: ::dota::q::SnapHeroes, one fused pass over snap.cols.
+    // Cost: one pass; no locks.
+    // Thread: game thread (build from a fresh snapshot).
+    ::dota::q::Query<Snap<CHero>, 32> SnapHeroes(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapHeroes(snap, grid);
+    }
+    // What: snapshot units as Snap<CNPC>.
+    // Low-level: ::dota::q::SnapUnits, one fused pass over snap.cols.
+    // Cost: one pass; no locks.
+    // Thread: game thread (build from a fresh snapshot).
+    ::dota::q::Query<Snap<CNPC>, 64> SnapUnits(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapUnits(snap, grid);
+    }
+    // What: snapshot creeps as Snap<CNPC> (the snapshot carries no creep
+    // lane: the kind pre-filter probes the live world at build).
+    // Low-level: ::dota::q::SnapCreeps, one fused pass plus a live kind tail.
+    // Cost: one pass; no locks.
+    // Thread: game thread (build from a fresh snapshot).
+    ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapCreeps(snap, grid);
+    }
+    // What: snapshot items as values.
+    // Low-level: ::dota::q::SnapItems, verb-fetched, no allocation.
+    // Cost: one verb; no locks.
+    // Thread: game thread.
+    ::dota::q::Query<CPhysicalItem, 64> SnapItems(const SnapshotView& snap) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapItems(snap);
+    }
+    // What: snapshot runes as Snap<CRune>.
+    // Low-level: ::dota::q::SnapRunes, verb-fetched list pinned at build.
+    // Cost: one verb; no locks.
+    // Thread: game thread.
+    ::dota::q::Query<Snap<CRune>, 32> SnapRunes(const SnapshotView& snap) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapRunes(snap);
+    }
     // What: game-level order verbs bound to this context (the only callable
     // Orders() in the six levels; every other level fails with [SAM114-E45]).
     // Low-level: ctx::Orders free functions below, dropped when moved-from.
@@ -389,6 +471,158 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
             "no callable Orders(); compute on the worker, then co_await "
             "w.On<fn::Game>() and issue orders from the new GameCtx (or post "
             "them with Post<fn::Game>(...))");
+    }
+    // What: snapshot heroes as Snap<CHero> (SAM-197: the worker carries Snap
+    // queries only; live world reads stay on the game thread).
+    // Low-level: ::dota::q::SnapHeroes, one fused pass over snap.cols.
+    // Cost: one pass; no locks.
+    // Thread: worker pool threads (build from a live snapshot).
+    ::dota::q::Query<Snap<CHero>, 32> SnapHeroes(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapHeroes(snap, grid);
+    }
+    // What: snapshot units as Snap<CNPC>.
+    // Low-level: ::dota::q::SnapUnits, one fused pass over snap.cols.
+    // Cost: one pass; no locks.
+    // Thread: worker pool threads (build from a live snapshot).
+    ::dota::q::Query<Snap<CNPC>, 64> SnapUnits(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapUnits(snap, grid);
+    }
+    // What: snapshot creeps as Snap<CNPC> (the snapshot carries no creep
+    // lane: the kind pre-filter probes the live world at build, so build on
+    // the game thread via g.SnapCreeps(snap) and move the built query here;
+    // the built query owns Snap pins and is worker-safe to read).
+    // Low-level: ::dota::q::SnapCreeps, one fused pass plus a kind tail.
+    // Cost: one pass; no locks.
+    // Thread: game thread (build from a fresh snapshot).
+    ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
+        if (!CheckLive()) return {};
+        return ::dota::q::SnapCreeps(snap, grid);
+    }
+    // What: compile guard: item/rune lists are game-thread verb fetches (the
+    // snapshot carries no item/rune lanes), so the worker rejects them here.
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SnapItems(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] item lists are game-thread verb fetches (the "
+            "snapshot carries no item lanes): use g.Items() or "
+            "g.SnapItems(snap) on the game thread; the worker carries "
+            "w.SnapHeroes(snap) / SnapUnits / SnapCreeps only.");
+    }
+    // What: compile guard (see SnapItems above: rune lists are game-thread
+    // verb fetches too).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SnapRunes(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] rune lists are game-thread verb fetches (the "
+            "snapshot carries no rune lanes): use g.Runes() or "
+            "g.SnapRunes(snap) on the game thread; the worker carries "
+            "w.SnapHeroes(snap) / SnapUnits / SnapCreeps only.");
+    }
+    // What: compile guard: the worker carries Snap queries only, so any live
+    // or branch entry fails here naming the way out.
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Heroes(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Units(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Creeps(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Items(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void Runes(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SimHeroes(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SimUnits(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SimCreeps(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
+    }
+    // What: compile guard (see Heroes above).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SimRunes(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
+            "world reads stay on the game thread): use w.SnapHeroes(snap) / "
+            "SnapUnits / SnapCreeps; branch runes enter one handle at a time "
+            "via branch.Of(live_rune).");
     }
 };
 
