@@ -112,60 +112,6 @@ void AppendSite(Sink& out, const char* file, uint32_t line) {
 }
 } // namespace detail
 
-// What: one-line user report: short text naming the cause + restart hint (R-16).
-// Low-level: none (pure formatting into the caller sink).
-// Cost: O(message), no allocation.
-// Thread: any.
-template <typename Sink>
-void AppendFaultUserLine(Sink& out, const Fault& f) {
-    out.Append(FaultECode(f.code));
-    out.Append(" ");
-    out.Append(FaultName(f.code));
-    const std::string_view msg = f.msg != nullptr ? std::string_view(f.msg) : std::string_view{};
-    if (!msg.empty()) {
-        out.Append(": ");
-        out.Append(msg);
-    }
-    out.Append(" (");
-    detail::AppendSite(out, f.file, f.line);
-    out.Append(") — перезапустите плагин");
-}
-
-// What: full author report: code, message, creation site, cause, async trace (R-16).
-// Low-level: none (pure formatting into the caller sink).
-// Cost: O(message + depth), no allocation.
-// Thread: any.
-template <typename Sink>
-void AppendFaultAuthorReport(Sink& out, const Fault& f) {
-    out.Append(FaultECode(f.code));
-    out.Append(" ");
-    out.Append(FaultName(f.code));
-    const std::string_view msg = f.msg != nullptr ? std::string_view(f.msg) : std::string_view{};
-    if (!msg.empty()) {
-        out.Append(": ");
-        out.Append(msg);
-    }
-    out.Append("\ncreated at: ");
-    detail::AppendSite(out, f.file, f.line);
-    if (f.cause != static_cast<FaultCode>(0)) {
-        out.Append("\ncause: ");
-        out.Append(FaultECode(f.cause));
-        out.Append(" ");
-        out.Append(FaultName(f.cause));
-    }
-    out.Append("\nasync stack (innermost first):");
-    if (f.depth == 0) {
-        out.Append(" none");
-    } else {
-        for (uint8_t i = 0; i < f.depth; ++i) {
-            out.Append("\n  #");
-            detail::AppendUint32(out, static_cast<uint32_t>(i));
-            out.Append(" ");
-            detail::AppendSite(out, f.trace[i].file, f.trace[i].line);
-        }
-    }
-}
-
 struct FaultFrame {
     const char* file = "";
     uint32_t line = 0;
@@ -245,6 +191,60 @@ struct Fault {
         return out;
     }
 };
+
+// What: one-line user report: short text naming the cause + restart hint (R-16).
+// Low-level: none (pure formatting into the caller sink).
+// Cost: O(message), no allocation.
+// Thread: any.
+template <typename Sink>
+void AppendFaultUserLine(Sink& out, const Fault& f) {
+    out.Append(FaultECode(f.code));
+    out.Append(" ");
+    out.Append(FaultName(f.code));
+    const std::string_view msg = f.msg != nullptr ? std::string_view(f.msg) : std::string_view{};
+    if (!msg.empty()) {
+        out.Append(": ");
+        out.Append(msg);
+    }
+    out.Append(" (");
+    detail::AppendSite(out, f.file, f.line);
+    out.Append(") — перезапустите плагин");
+}
+
+// What: full author report: code, message, creation site, cause, async trace (R-16).
+// Low-level: none (pure formatting into the caller sink).
+// Cost: O(message + depth), no allocation.
+// Thread: any.
+template <typename Sink>
+void AppendFaultAuthorReport(Sink& out, const Fault& f) {
+    out.Append(FaultECode(f.code));
+    out.Append(" ");
+    out.Append(FaultName(f.code));
+    const std::string_view msg = f.msg != nullptr ? std::string_view(f.msg) : std::string_view{};
+    if (!msg.empty()) {
+        out.Append(": ");
+        out.Append(msg);
+    }
+    out.Append("\ncreated at: ");
+    detail::AppendSite(out, f.file, f.line);
+    if (f.cause != static_cast<FaultCode>(0)) {
+        out.Append("\ncause: ");
+        out.Append(FaultECode(f.cause));
+        out.Append(" ");
+        out.Append(FaultName(f.cause));
+    }
+    out.Append("\nasync stack (innermost first):");
+    if (f.depth == 0) {
+        out.Append(" none");
+    } else {
+        for (uint8_t i = 0; i < f.depth; ++i) {
+            out.Append("\n  #");
+            detail::AppendUint32(out, static_cast<uint32_t>(i));
+            out.Append(" ");
+            detail::AppendSite(out, f.trace[i].file, f.trace[i].line);
+        }
+    }
+}
 
 // ErrorTraits so `co_await` on an empty Option / OOM inside a
 // `Result<T, Fault>` coroutine yields a located Fault instead of E{}.
