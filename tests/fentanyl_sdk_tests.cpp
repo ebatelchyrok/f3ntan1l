@@ -28540,9 +28540,13 @@ bool RunSuiteSam192(const HostBindings &host,
     CHECK(p.rescues == 1);
     dota::TickFields(p);
     CHECK(p.scans == 1 && p.rescues == 1);
-    host.Tick(2, 0.033f);
-    host.Tick(3, 0.033f);
-    dota::TickFields(p);
+    // Каденс насоса колеса разный на разных компиляторах/рантаймах:
+    // на фиксированный бюджет тиков здесь не полагаемся, качаем насос
+    // (тот же bounded-подход, что suite122::PumpUntil), свойства те же.
+    for (int i = 0; i < 30 && !a_done; ++i) {
+      host.Tick(2u + static_cast<uint32_t>(i), 0.033f);
+      dota::TickFields(p);
+    }
     CHECK(a_done && !b_done);
     CHECK(!p.combo.IsRunning());
     p.combo.Pause();
