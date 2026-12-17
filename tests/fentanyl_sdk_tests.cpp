@@ -32672,13 +32672,13 @@ bool RunSuiteSam219(const HostBindings &host) {
   {
     Grid g;
     g.Init(8, 8);
-    auto near = dota::nav::NearestWalkable(
+    auto near_hit = dota::nav::NearestWalkable(
         g.snap, dota::Vec3{600.0f, 288.0f, 0.0f}, dota::Distance{200.0f}, {});
-    CHECK(near.HasValue() && near->x == 7 && near->y == 4);
-    auto far = dota::nav::NearestWalkable(
+    CHECK(near_hit.HasValue() && near_hit->x == 7 && near_hit->y == 4);
+    auto far_miss = dota::nav::NearestWalkable(
         g.snap, dota::Vec3{5000.0f, 5000.0f, 0.0f}, dota::Distance{100.0f},
         {});
-    CHECK(!far.HasValue()); // disc misses the snapshot
+    CHECK(!far_miss.HasValue()); // disc misses the snapshot
     CHECK(!g.snap.WorldToCell(dota::Vec3{1.0e20f, 0.0f, 0.0f}).HasValue());
     CHECK(!g.snap
                .WorldToCell(dota::Vec3{std::numeric_limits<float>::infinity(),
