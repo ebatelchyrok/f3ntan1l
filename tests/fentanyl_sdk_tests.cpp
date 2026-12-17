@@ -26628,10 +26628,10 @@ bool RunSuiteSam228(const HostBindings &host, const dota::detail::CoreApiTable *
     foe2.hp = 500.0f;
     foe2.max_hp = 500.0f;
     (void)w.AddUnit(foe2);
-    sim::Unit far = Sam228Melee(5u, 1000.0f, 3u);
-    far.hp = 500.0f;
-    far.max_hp = 500.0f;
-    (void)w.AddUnit(far);
+    sim::Unit distant = Sam228Melee(5u, 1000.0f, 3u);
+    distant.hp = 500.0f;
+    distant.max_hp = 500.0f;
+    (void)w.AddUnit(distant);
     CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
     w.Advance(Duration{1.0f});
     CHECK(w.Get(1u).hp == 320.0f);

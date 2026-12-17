@@ -1012,11 +1012,11 @@ private:
 // Thread: игровой поток в фазе чтения тика (колонки — снимок этого тика).
 inline World World::Capture(SimConfig cfg) noexcept {
   World w(cfg);
-  if (!detail::g_Api || !detail::g_Api->World_GetSoAView)
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetSoAView)
     return w;
-  if (detail::g_Api->GameRules_GetTick)
-    w.epoch_ = detail::g_Api->GameRules_GetTick();
-  const SoAEntityView v = detail::g_Api->World_GetSoAView();
+  if (::dota::detail::g_Api->GameRules_GetTick)
+    w.epoch_ = ::dota::detail::g_Api->GameRules_GetTick();
+  const SoAEntityView v = ::dota::detail::g_Api->World_GetSoAView();
   for (size_t i = 0; i < v.count && w.count_ < kUnitCapacity; ++i) {
     if (!v.handles)
       break;
