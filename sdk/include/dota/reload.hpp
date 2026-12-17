@@ -654,4 +654,3 @@ void WireScriptReload(T& inst, std::string_view plugin) {
 }
 
 } // namespace dota::reload
-...[truncated 22059 chars]
