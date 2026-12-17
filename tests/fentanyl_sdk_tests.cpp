@@ -6090,7 +6090,6 @@ dota::Enum::Flow Sam192HookThunk(void *ctx, const void *,
   return dota::Enum::Flow::Continue;
 }
 
-namespace sam192 {
 // Асинхронный сендер со значением Result<int, Fault>: ошибка приходит
 // GameTick-диспетчем через ticks тиков, а не синхронным Just — так ошибка
 // дочери застаёт соседа припаркованным (структурная конкурентность).
@@ -6147,7 +6146,6 @@ struct AsyncBoom : fn::exec::detail::SenderTag {
     return Op<Rcvr>{ticks, std::move(rcvr)};
   }
 };
-} // namespace sam192
 
 // Column-tick-gated predicate: counts evaluations through an out-pointer so
 // the counter survives the copies the sender makes.
