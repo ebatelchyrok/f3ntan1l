@@ -1147,6 +1147,18 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
 #undef DOTA_COFF_NULL_BY_DESC
 }
 
+// SAM-196 (plan_v3 K-10, trial): mute the order-issuing verbs of a freshly
+// reloaded generation for its first Running tick. The plugin wrappers treat
+// nulled verbs as unavailable (same as a missing kCapOrders grant); clearing
+// goes through BuildModuleApiCopy, which restores exactly the granted set.
+static void NullOrderVerbs(CoffEnvironment &env) noexcept {
+  if (!env.api)
+    return;
+  env.api->Order_Submit = nullptr;
+  env.api->Net_IssueStructuredOrder = nullptr;
+  env.api->Orders_SubmitTagged = nullptr;
+}
+
 // SAM-164 round-1: noexcept-safe import-denial record. The diagnostics
 // (std::string, mutex) are best-effort: any failure still denies the
 // address, so this function never throws.
@@ -2521,6 +2533,9 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       SweepQuotaForModule(&mod->env);
       return false;
     }
+    // SAM-196: this boot committed: its bytes are the rollback baseline for
+    // the next reload (a failed reload reboots from memory, not from disk).
+    mod->last_good_image = raw;
     mod->loaded = true;
     // SAM-159: Loading -> Ready on the kernel path (K-02). First FentanylTick
     // moves Ready modules to Running via MarkTicked.
@@ -2714,6 +2729,22 @@ void ModuleManager::MarkTicked() noexcept {
   const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
   const uint32_t tick = CurrentTickCount();
   for (auto &m : coff_modules_) {
+    // SAM-196 (plan_v3 K-10, trial): an armed generation muted its order
+    // verbs at reload; the mute covers exactly one full Running tick.
+    if (m->reload_trial_armed && m->loaded) {
+      if (m->faulted) {
+        // Isolation interrupted the trial: unmute, disarm, no Trial event.
+        m->env.trial_mute_orders.store(false, std::memory_order_relaxed);
+        BuildModuleApiCopy(m->env);
+        m->reload_trial_armed = false;
+      } else if (m->state == PluginState::Running &&
+                 m->env.trial_mute_orders.load(std::memory_order_relaxed)) {
+        m->env.trial_mute_orders.store(false, std::memory_order_relaxed);
+        BuildModuleApiCopy(m->env);
+        RecordReloadStep(m->env.module_id, dota::reload::ReloadStep::Trial, 0);
+        m->reload_trial_armed = false;
+      }
+    }
     if (!m->loaded || m->faulted)
       continue;
     if (m->state != PluginState::Ready)
@@ -2722,6 +2753,10 @@ void ModuleManager::MarkTicked() noexcept {
       continue;
     HostJournal().Record(tick, CoreEvent::StateChange, m->env.module_id,
                          static_cast<uint32_t>(PluginState::Running));
+    // SAM-196: the reloaded generation commits here (first promotion), not
+    // at the end of ReloadCoffAt: Switch opens the order-muted trial tick.
+    if (m->reload_trial_armed)
+      RecordReloadStep(m->env.module_id, dota::reload::ReloadStep::Switch, 0);
     const PluginState want =
         ModeTargetState(m->state, m->env.manifest_modes, mode);
     if (want != m->state && PluginStateTryEnter(m->state, want))
@@ -3145,9 +3180,12 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
     return false;
   }
   RecordReloadStep(module_id, dota::reload::ReloadStep::Prepare, read_us);
-  // SAM-196 (plan_v3 K-10, step 2: compat): parse + audit the new bytes
-  // BEFORE the old generation is touched. A corrupt or denied image fails
-  // here with the old generation still live (rollback needs no work).
+  // SAM-196 (plan_v3 K-10, step 2: compat): parse + audit + a staging
+  // map/entry/manifest probe of the new bytes BEFORE the old generation is
+  // touched. The staging map runs next to the still-live old generation (no
+  // entry call, no stash verbs, no publish), so mapping, relocation, entry
+  // and manifest faults fail here with the old generation untouched. A
+  // failure journals only the rollback: steps journal on completion.
   {
     LARGE_INTEGER compat_t0{};
     QueryPerformanceCounter(&compat_t0);
@@ -3158,15 +3196,33 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
         ParseObjBytes(raw.data(), raw.size(), probe, probe_err) &&
         AuditParsed(probe, true, probe_err, &probe_xcu) ==
             CoffLoader::AuditCode::Ok;
+    bool stage_ok = false;
+    std::string stage_err;
+    if (probe_ok) {
+      // Scratch environment: the probe must not clobber the live manifest
+      // fields, track kernel objects, or journal under the live module id.
+      CoffEnvironment stage_env;
+      stage_env.module_id = 0;
+      stage_env.path = path;
+      CoffLoader::LoadedCoff stage_image{};
+      EntryFn stage_entry = nullptr;
+      LoadError stage_code = LoadError::Ok;
+      stage_ok = MapAndProtect(probe, stage_env, stage_image, &stage_entry,
+                               stage_err, &stage_code) &&
+                 stage_entry != nullptr;
+      FreeMappedImage(stage_image);
+      if (!stage_ok && stage_err.empty())
+        stage_err = "staging map/entry probe failed";
+    }
     LARGE_INTEGER compat_t1{};
     QueryPerformanceCounter(&compat_t1);
     const uint64_t compat_us = QpcDeltaUs(compat_t0, compat_t1, read_freq);
-    RecordReloadStep(module_id, dota::reload::ReloadStep::Compat, compat_us);
-    if (!probe_ok) {
-      SetLastErrorStr(probe_err);
+    if (!probe_ok || !stage_ok) {
+      SetLastErrorStr(!probe_ok ? probe_err : stage_err);
       RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
       return false;
     }
+    RecordReloadStep(module_id, dota::reload::ReloadStep::Compat, compat_us);
   }
 
   // SAM-159: Running/Ready/Faulted/Suspended -> Reloading on the kernel path.
@@ -3181,7 +3237,6 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   // SAM-196 (plan_v3 K-10, step 3: freeze): the old generation is suspended
   // on a tick boundary here (dispatch depth is zero by the caller contract)
   // and its owner jobs drain inside UnloadCoffAt.
-  RecordReloadStep(module_id, dota::reload::ReloadStep::Freeze, 0);
   if (!UnloadCoffAt(index)) {
     // Карантин: старое поколение остаётся активным до дренирования.
     // Откладываем повторную попытку, чтобы опрос не вставал в дренирование
@@ -3196,6 +3251,9 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
     return false;
   }
   quarantine_retry_ms_.erase(module_id);
+  // SAM-196: the freeze completes when the old generation drained without
+  // losing its state (its OnUnload stashed into the host-owned stash).
+  RecordReloadStep(module_id, dota::reload::ReloadStep::Freeze, 0);
 
   // Reload in place into the already-stable CoffModule: quota records and the
   // private API copy must keep pointing at this exact CoffEnvironment.
@@ -3210,20 +3268,72 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
     slot.env.file_size = snap.size;
     slot.env.file_hash = snap.hash;
   }
+  // SAM-196: snapshot the stash blob before the new generation boots. The
+  // take is destructive, so the bytes go right back; the copy lets a failed
+  // boot restore the old blob even when the new generation consumed it
+  // (a successful restore followed by a refused entry/OnLoad).
+  std::vector<uint8_t> stash_snapshot;
+  if (auto *host_api = host_impl::GetHostApiTable();
+      host_api && host_api->Reload_TakeState && host_api->Reload_StashState) {
+    const size_t need = host_api->Reload_TakeState(nullptr, 0);
+    if (need > 0 && need <= 65536) {
+      stash_snapshot.resize(need);
+      const size_t got = host_api->Reload_TakeState(stash_snapshot.data(),
+                                                    stash_snapshot.size());
+      stash_snapshot.resize((std::min)(got, stash_snapshot.size()));
+      if (!stash_snapshot.empty())
+        host_api->Reload_StashState(stash_snapshot.data(),
+                                    stash_snapshot.size());
+      else
+        stash_snapshot.clear();
+    }
+  }
   std::string err;
   LoadError code = LoadError::Ok;
   // SAM-196 (plan_v3 K-10, step 4: transfer): the new image boots here and
-  // takes over state/branches through the stash verbs in its OnLoad; step 5
-  // (switch) completes on the next tick when MarkTicked promotes Ready to
-  // Running. A boot failure still loses the old generation (documented
-  // residual risk); the stashed state blob survives for the next load.
-  RecordReloadStep(module_id, dota::reload::ReloadStep::Transfer, 0);
+  // takes over state/branches through the stash verbs in its entry/OnLoad.
+  // Step 5 (switch) journals later, when MarkTicked promotes the generation
+  // to Running and opens the order-muted trial tick.
   if (!LoadInto(raw, slot.env, slot.image, err, &code, read_us)) {
-    SweepQuotaForModule(&slot.env);
-    coff_modules_.erase(coff_modules_.begin() + static_cast<ptrdiff_t>(index));
+    // Boot failed after the old generation was unloaded: reboot the old
+    // generation in place from its kept image (the disk already holds the
+    // broken new bytes) and hand it the snapshotted blob. The slot is never
+    // erased, so PollHotReload keeps seeing the module.
+    if (auto *host_api = host_impl::GetHostApiTable();
+        host_api && host_api->Reload_StashState && !stash_snapshot.empty())
+      host_api->Reload_StashState(stash_snapshot.data(), stash_snapshot.size());
+    if (!slot.last_good_image.empty() &&
+        LoadInto(slot.last_good_image, slot.env, slot.image, err, &code, 0)) {
+      slot.on_unload_called = false;
+      slot.loaded = true;
+      if (PluginStateTryEnter(slot.state, PluginState::Ready))
+        HostJournal().Record(CurrentTickCount(), CoreEvent::StateChange,
+                             slot.env.module_id,
+                             static_cast<uint32_t>(PluginState::Ready));
+      PublishEnvRange(slot);
+      slot.faulted = false;
+      slot.fault_code = 0;
+      slot.fault_tick = 0;
+      slot.fault_report.clear();
+      slot.recover_not_before_ms = 0;
+      // The old generation rebooted and consumed the stash: the transfer
+      // did complete, into the old generation; the rollback closes it.
+      RecordReloadStep(module_id, dota::reload::ReloadStep::Transfer, 0);
+      RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
+      return false;
+    }
     RecordReloadStep(module_id, dota::reload::ReloadStep::Rollback, 0);
     return false;
   }
+  RecordReloadStep(module_id, dota::reload::ReloadStep::Transfer, 0);
+  slot.last_good_image = raw; // this boot committed: new rollback baseline
+  // SAM-196 (plan_v3 K-10, trial): arm the order mute before the first
+  // tick; MarkTicked journals Switch at promotion and Trial when the mute
+  // clears. The mute also covers a verb table rebuilt by BuildModuleApiCopy
+  // at unmute time, restoring exactly the granted set.
+  slot.reload_trial_armed = true;
+  slot.env.trial_mute_orders.store(true, std::memory_order_relaxed);
+  NullOrderVerbs(slot.env);
   slot.on_unload_called = false; // новое поколение — новый OnUnload
   slot.loaded = true;
   // SAM-159: Reloading -> Ready; the next tick moves it to Running.
@@ -3246,8 +3356,6 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   slot.fault_tick = 0;
   slot.fault_report.clear();
   slot.recover_not_before_ms = 0;
-  // SAM-196 (plan_v3 K-10, step 5: switch): the new generation is live.
-  RecordReloadStep(module_id, dota::reload::ReloadStep::Switch, 0);
   return true;
 }
 

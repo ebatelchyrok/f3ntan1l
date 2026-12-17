@@ -72,12 +72,11 @@ def watch(src: Path, dest: Path, poll: float, once: bool) -> int:
     known: str | None = None
     try:
         while True:
-            known, changed, note = sync_once(src, dest, known)
-            print(f"f3n watch: {note} ({src} -> {dest})", flush=True)
+            known, _, note = sync_once(src, dest, known)
+            if note != "unchanged":
+                print(f"f3n watch: {note} ({src} -> {dest})", flush=True)
             if once:
                 return 0 if known is not None else 1
-            if changed:
-                pass
             time.sleep(poll)
     except KeyboardInterrupt:
         return 0

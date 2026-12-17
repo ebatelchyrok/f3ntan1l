@@ -2063,8 +2063,14 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
   // sweep below removes only its own hooks (stacked Plugin<> instances in
   // one process unload independently).
   g_SubscribeOwner = inst;
-  wire_fn(inst, priority);
+  // SAM-196: the wire refuses the entry on an incompatible reload state
+  // (kNoRoute/kFieldMismatch — the host rolls back instead of zero-starting).
+  const bool wired = wire_fn(inst, priority);
   g_SubscribeOwner = nullptr;
+  if (!wired) {
+    delete inst;
+    return false;
+  }
   if (out_cb) {
     out_cb->api_version = kCurrentApiVersion;
     out_cb->api_pin = kApiPin;
@@ -2130,13 +2136,17 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
       // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).
       // Только когда новая версия это прочитает (WireReloadedState): иначе
-      // low-level плагины без cfg засоряют одиночный stash чужими данными.
-      // SAM-196: версионированный stash, когда класс объявляет kStateVersion
-      // (иначе новая версия не смогла бы мигрировать: unversioned запись
+      // low-level плагины без cfg и версии засоряют одиночный stash чужими
+      // данными. SAM-196: версионированный stash, когда класс объявляет
+      // kStateVersion — и без cfg тоже (иначе класс с версией, но без меню
+      // никогда не отдал бы новой версии свой блоб, а unversioned запись
       // затирала бы версионированную в единственном слоте хоста).
       if constexpr (::fn::Reflectable<ScriptClass> &&
-                    ::dota::config::HasCfg<ScriptClass>) {
+                    (::dota::config::HasCfg<ScriptClass> ||
+                     ::dota::reload::HasStateVersion<ScriptClass>)) {
         ::dota::reload::StashReloadedState(*obj, name ? name : "");
+      }
+      if constexpr (::dota::config::HasCfg<ScriptClass>) {
         ::dota::config::SaveIfCfg(*obj, name ? name : "");
       }
       if (g_Api && g_Api->Jobs_CancelByOwner && g_PluginOwnerToken) {
@@ -2190,7 +2200,8 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
     return ::dota::detail::RegisterPluginImpl<ScriptClass>(                    \
         api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32_t prio) {  \
           ::dota::detail::AutoWireCallbacks(inst, prio);                       \
-          ::dota::reload::WireScriptReload(*inst, #ScriptClass);               \
+          return ::dota::reload::ReloadEntryMayProceed(                        \
+              ::dota::reload::WireScriptReload(*inst, #ScriptClass).status);   \
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
@@ -2204,7 +2215,8 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         api, out_cb, PluginNameStr, PriorityVal,                               \
         [](PluginClass *inst, int32_t prio) {                                  \
           ::dota::detail::AutoWireCallbacks(inst, prio);                       \
-          ::dota::reload::WireScriptReload(*inst, PluginNameStr);               \
+          return ::dota::reload::ReloadEntryMayProceed(                        \
+              ::dota::reload::WireScriptReload(*inst, PluginNameStr).status);   \
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
@@ -2218,6 +2230,7 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32_t prio) {  \
           ::dota::detail::AutoWireHeroCallbacks<ScriptClass, HeroType>(inst,   \
                                                                        prio);  \
+          return true;                                                         \
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \

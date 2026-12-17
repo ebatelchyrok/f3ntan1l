@@ -727,7 +727,10 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
         // SAM-129: меню из cfg + restore (stash свежее — иначе persist).
         // SAM-196: версионированный load-путь (миграция, перенос ветвей,
         // OnReload) — для немигрируемых состояний совпадает с WirePluginConfig.
-        ::dota::reload::WireReloadedState(*inst, desc.name);
+        // Несовместимое состояние (kNoRoute/kFieldMismatch) отказывает entry:
+        // хост перезагружает старое поколение вместо старта с нулей.
+        return ::dota::reload::ReloadEntryMayProceed(
+            ::dota::reload::WireReloadedState(*inst, desc.name).status);
       });
 }
 

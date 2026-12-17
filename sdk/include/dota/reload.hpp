@@ -4,14 +4,17 @@
 //
 // The host runs every reload as a six-step transaction and journals each
 // step as CoreEvent::Reload: prepare (read the new bytes) -> compat (parse,
-// audit, plus a staging map/entry/ABI probe of the new image next to the
-// still-live old generation) -> freeze on a tick boundary (old suspended,
-// owner jobs drained) -> transfer (old teardown stashes, new boot consumes
-// the stash) -> switch (commit: old image freed, new generation published,
-// first tick runs order-muted) -> trial (the muted tick completed) ->
-// rollback (any pre-commit failure: old generation rebooted in place from
-// its kept image, state blob restored). This header is the plugin side of
-// that contract:
+// audit, plus a staging map/entry/manifest probe of the new image next to
+// the still-live old generation — no entry call, no stash, no publish) ->
+// freeze on a tick boundary (old suspended, owner jobs drained) -> transfer
+// (old teardown stashed, new boot consumed the stash) -> switch (commit,
+// journaled when the new generation promotes to Running; its first tick
+// runs order-muted) -> trial (the muted tick completed) -> rollback (any
+// failure: pre-unload the old generation is untouched; post-unload it
+// reboots in place from its kept image with the snapshotted blob; the slot
+// is never erased). Entry-call/ABI-version/OnLoad boot faults surface after
+// the staging probe and roll back the same way. This header is the plugin
+// side of that contract:
 //
 // - ReloadStep names the steps (host and plugin share the values, append-only);
 // - fn::Migrator (fn/migrate.hpp) versions state across schema changes;
@@ -26,7 +29,11 @@
 //   `static constexpr uint32_t kStateVersion` (plus an optional
 //   `static constexpr uint32_t kStateFrom[]` listing every supported older
 //   version). Without it the legacy best-effort restore runs, exactly as
-//   before.
+//   before. A chain link validates its From against the previous link's
+//   output (feed-forward), so every intermediate From must stay
+//   name/tag-compatible with what the previous Apply produces — in practice
+//   renames (via RenamedFrom markers) and added fields; anything else fails
+//   safe (blob put back for the host rollback), never half-migrated.
 // - DecideBranchFate/CarryBranch carry the Z-07 owner decision: a branch
 //   whose payload version the new code accepts is carried (re-anchored from
 //   the same base epoch, which travels inside the stashed state as a
@@ -221,6 +228,9 @@ uint32_t CarryAnchorsImpl(const T& obj, uint32_t current,
 // Low-level: one reflect walk, one host log line per anchor, no other verbs.
 // Cost: O(fields); no allocations.
 // Thread: load path only (new generation, before the first tick).
+// Limit: the walk constant-evaluates a T instance for field names, so T
+// must not hold fn::Vec/fn::InplaceVec members (MSVC C3615) — keep queues
+// out of the carried state or stash them by hand.
 // Anchors are compared against the RESTORED state version: a same-version
 // restore carries them (re-anchor from the base epoch, never resume), a
 // migrated restore recomputes them from the same base (Z-07 p.3). Returns
@@ -782,8 +792,8 @@ StateRestore RestoreWithFroms(T& t, std::string_view plugin) noexcept {
 // Cost: one stash take; freed or put back before return.
 // Thread: game thread on load (new generation, before the first tick).
 template <typename T>
-bool RestoreReloadedState(T& inst, std::string_view plugin,
-                          ReloadInfo& info) noexcept {
+StateRestore RestoreReloadedState(T& inst, std::string_view plugin,
+                                  ReloadInfo& info) noexcept {
   static_assert(::fn::Reflectable<T>);
   info = ReloadInfo{};
   if constexpr (HasStateVersion<T>) {
@@ -796,14 +806,27 @@ bool RestoreReloadedState(T& inst, std::string_view plugin,
       if (!rep.field[k])
         break;
     }
-    return rep.status == StateRestore::kRestored ||
-           rep.status == StateRestore::kMigrated;
+    return rep;
   } else {
     const bool ok = config::RestoreInstance(inst, plugin);
-    info.status =
-        ok ? StateRestore::kRestored : StateRestore::kEmpty;
-    return ok;
+    info.status = ok ? StateRestore::kRestored : StateRestore::kEmpty;
+    StateRestore rep{};
+    rep.status = info.status;
+    return rep;
   }
+}
+
+// What: the entry may proceed after a restore (fail-closed only on data loss).
+// Low-level: two status compares, no verbs.
+// Cost: none at runtime.
+// Thread: load path only (entry, new generation).
+// kNoRoute/kFieldMismatch refuse the entry: the blob is valid but this build
+// cannot take it, so starting from defaults would silently drop state — the
+// instance is discarded and the host rolls back to the old generation (the
+// blob was put back). Every other outcome proceeds (a foreign/corrupt/empty
+// stash is not this plugin's state to protect).
+constexpr bool ReloadEntryMayProceed(StateRestore::Status s) noexcept {
+  return s != StateRestore::kNoRoute && s != StateRestore::kFieldMismatch;
 }
 
 // What: versioned-or-legacy stash on the framework unload path.
@@ -826,30 +849,60 @@ bool StashReloadedState(const T& obj, std::string_view plugin) noexcept {
 // CarryStashedBranches + hook.
 // Cost: one stash take plus menu verbs on first build.
 // Thread: load path only (entry, new generation).
+// Returns the restore outcome: the entry must fail when it is kNoRoute or
+// kFieldMismatch (ReloadEntryMayProceed), so the host rolls back to the old
+// generation instead of starting this one from defaults. The K-10 hook fires
+// on every proceeding load (fresh loads report kEmpty), for Plugin<T> and
+// scripts alike.
 // Called by detail::RegisterPluginImpl from the entry wire: this is the load
 // path standard plugins migrate through (finding: previously the entry went
 // straight to WirePluginConfig, so versioned state never migrated).
 template <typename T>
-void WireReloadedState(T& inst, std::string_view plugin) {
+StateRestore WireReloadedState(T& inst, std::string_view plugin) {
+  StateRestore rep{};
+  rep.status = StateRestore::kEmpty;
   ReloadInfo info{};
   bool restored = false;
   if constexpr (config::HasCfg<T>) {
-    if constexpr (::fn::Reflectable<T>)
-      restored = RestoreReloadedState(inst, plugin, info);
+    if constexpr (::fn::Reflectable<T>) {
+      rep = RestoreReloadedState(inst, plugin, info);
+      restored = rep.status == StateRestore::kRestored ||
+                 rep.status == StateRestore::kMigrated;
+    }
+    // A refused restore fails the entry (no persisted fallback, no menu):
+    // defaults here would drop the put-back blob on the next unload.
+    if (!ReloadEntryMayProceed(rep.status)) {
+      config::EmitLog(1, "reload", plugin,
+                      ": restore refused, entry fails (rollback keeps state)");
+      if (rep.field[0])
+        config::EmitLog(1, "reload", std::string_view(rep.field),
+                        ": field blocks reload");
+      return rep;
+    }
     if (!restored)
       config::LoadPersisted(inst.cfg, plugin);
     config::BuildMenu(inst.cfg, plugin);
   } else if constexpr (HasStateVersion<T>) {
     static_assert(::fn::Reflectable<T>,
                   "[SAM196] kStateVersion needs a reflectable aggregate state.");
-    restored = RestoreReloadedState(inst, plugin, info);
+    rep = RestoreReloadedState(inst, plugin, info);
+    restored = rep.status == StateRestore::kRestored ||
+               rep.status == StateRestore::kMigrated;
+    if (!ReloadEntryMayProceed(rep.status)) {
+      config::EmitLog(1, "reload", plugin,
+                      ": restore refused, entry fails (rollback keeps state)");
+      if (rep.field[0])
+        config::EmitLog(1, "reload", std::string_view(rep.field),
+                        ": field blocks reload");
+      return rep;
+    }
   }
-  // SAM-196 CI (MSVC C3615): the carry instantiates a reflect walk over T,
-  // whose field-name derivation constant-evaluates a T instance — impossible
-  // for states with fn::Vec members (e.g. Sam126LionCombo::pending_). restored
-  // is only ever true inside the cfg/versioned branches above, so guarding on
-  // the same condition preserves behavior and skips the instantiation for
-  // plain states.
+  // MSVC C3615: CarryStashedBranches<T> instantiates a reflect walk whose
+  // field-name derivation constant-evaluates a T instance, so the call below
+  // only compiles for literal-constructible states (no fn::Vec members —
+  // see the Limit on CarryStashedBranches). The if-constexpr skips the
+  // instantiation for plain states (no cfg, no kStateVersion); a runtime
+  // `if (restored)` alone could never do that.
   if constexpr (config::HasCfg<T> || HasStateVersion<T>) {
     if (restored)
       CarryStashedBranches(inst, info.to_version, plugin);
@@ -858,26 +911,42 @@ void WireReloadedState(T& inst, std::string_view plugin) {
     ::dota::ctx::InitCtx init;
     inst.OnReload(init, info);
   }
+  return rep;
 }
 
 // What: DOTA_SCRIPT load path — versioned restore, branch carry, hook.
-// Low-level: RestoreReloadedState + CarryStashedBranches + hook; silent
-// no-op without kStateVersion.
+// Low-level: RestoreReloadedState + CarryStashedBranches + hook.
 // Cost: one stash take when versioned, none otherwise.
 // Thread: load path only (entry, new generation).
+// Returns the restore outcome like WireReloadedState (the entry must fail
+// on kNoRoute/kFieldMismatch); the hook fires on every proceeding load,
+// with or without kStateVersion, exactly like the Plugin<T> path.
 template <typename T>
-void WireScriptReload(T& inst, std::string_view plugin) {
+StateRestore WireScriptReload(T& inst, std::string_view plugin) {
+  StateRestore rep{};
+  rep.status = StateRestore::kEmpty;
+  ReloadInfo info{};
   if constexpr (HasStateVersion<T>) {
     static_assert(::fn::Reflectable<T>,
                   "[SAM196] kStateVersion needs a reflectable aggregate state.");
-    ReloadInfo info{};
-    if (RestoreReloadedState(inst, plugin, info))
-      CarryStashedBranches(inst, info.to_version, plugin);
-    if constexpr (HasOnReload<T>) {
-      ::dota::ctx::InitCtx init;
-      inst.OnReload(init, info);
+    rep = RestoreReloadedState(inst, plugin, info);
+    if (!ReloadEntryMayProceed(rep.status)) {
+      config::EmitLog(1, "reload", plugin,
+                      ": restore refused, entry fails (rollback keeps state)");
+      if (rep.field[0])
+        config::EmitLog(1, "reload", std::string_view(rep.field),
+                        ": field blocks reload");
+      return rep;
     }
+    if (rep.status == StateRestore::kRestored ||
+        rep.status == StateRestore::kMigrated)
+      CarryStashedBranches(inst, info.to_version, plugin);
   }
+  if constexpr (HasOnReload<T>) {
+    ::dota::ctx::InitCtx init;
+    inst.OnReload(init, info);
+  }
+  return rep;
 }
 
 } // namespace dota::reload
