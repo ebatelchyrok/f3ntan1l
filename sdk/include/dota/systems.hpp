@@ -408,10 +408,25 @@ struct AccessGuard {
     conflict_write = false;
   }
 
+  // What: serializes dev conflict reporting across a running wave.
+  // Low-level: the same dev spinlock Enter/Exit use, no verbs.
+  // Cost: one atomic op uncontended, no allocations.
+  // Thread: the runner holds Lock across FormatConflict plus the publish
+  // into the shared RunCtx, so two racing conflicts cannot tear the message
+  // (conflict parties are written under this lock by Enter).
+  void Lock() noexcept { detail_guard_lock(lock); }
+
+  // What: releases the dev conflict-reporting lock (pairs with Lock).
+  // Low-level: atomic_flag clear, no verbs.
+  // Cost: one atomic op, no allocations.
+  // Thread: any; hold only across FormatConflict plus the message publish.
+  void Unlock() noexcept { detail_guard_unlock(lock); }
+
   // What: formats the last conflict so both system names are inside.
   // Low-level: manual copy into the caller buffer, no verbs.
   // Cost: O(message), no allocations.
-  // Thread: call when no system runs (or accept a best-effort read).
+  // Thread: call when no system runs; inside a running wave hold Lock()
+  // across this call (Enter writes the parties under the same lock).
   size_t FormatConflict(char *out, size_t cap) const noexcept {
     return detail_guard_format(out, cap, conflict_a, conflict_b, conflict_res,
                                conflict_write);
@@ -936,6 +951,9 @@ struct Graph {
   uint8_t max_level = 0;
   Edge edges[kMaxEdges]{};
   uint8_t n_edges = 0;
+  // Set when PushEdge drops an edge past kMaxEdges: Describe prints a
+  // truncation line instead of silently underprinting the tail.
+  bool truncated = false;
 };
 
 // Build result codes (0 = ok; messages go through err/out only in Validate).
@@ -1020,11 +1038,18 @@ inline bool SharesReadWrite(const SysDesc &a, const SysDesc &b,
 
 inline void PushEdge(Graph &g, uint8_t from, uint8_t to, uint8_t kind,
                      const void *key, const char *label) noexcept {
-  if (g.n_edges >= Graph::kMaxEdges)
+  if (g.n_edges >= Graph::kMaxEdges) {
+    FN_ASSERT(g.n_edges < Graph::kMaxEdges,
+              "sys: too many graph edges (max 48)");
+    g.truncated = true;
     return;
-  // Deduplicate identical edges (explicit + conflict may coincide).
+  }
+  // Deduplicate exact duplicates only: an explicit order edge and a
+  // conflict edge on the same pair differ in kind, so both stay visible in
+  // Describe (planning reads adj, which holds one arc per pair).
   for (uint8_t i = 0; i < g.n_edges; ++i) {
-    if (g.edges[i].from == from && g.edges[i].to == to)
+    if (g.edges[i].from == from && g.edges[i].to == to &&
+        g.edges[i].kind == kind)
       return;
   }
   g.edges[g.n_edges++] = Edge{from, to, kind, key, label};
@@ -1085,20 +1110,30 @@ inline BuildRc BuildGraph(const SysDesc *descs, size_t n, Graph &g,
       }
     }
   }
-  // Conflict edges: lower ID first (deterministic serialization).
+  // Conflict edges: lower ID first (deterministic serialization), but an
+  // explicit After/Before arc always wins: when the pair already has one in
+  // either direction, no ID-ordered conflict arc is added — otherwise an
+  // explicit edge running against the IDs plus a shared resource would arc
+  // both ways and fake a cycle. A same-direction conflict is still recorded
+  // for Describe (adj already serializes the pair, so planning is untouched).
   for (size_t i = 0; i < n; ++i) {
     for (size_t j = i + 1; j < n; ++j) {
       const void *key = nullptr;
       const char *label = "?";
+      uint8_t kind = 0;
       if (SharesWriteWrite(descs[i], descs[j], key, label)) {
-        adj[i][j] = true;
-        PushEdge(g, static_cast<uint8_t>(i), static_cast<uint8_t>(j), 1, key,
-                 label);
+        kind = 1;
       } else if (SharesReadWrite(descs[i], descs[j], key, label)) {
-        adj[i][j] = true;
-        PushEdge(g, static_cast<uint8_t>(i), static_cast<uint8_t>(j), 2, key,
-                 label);
+        kind = 2;
+      } else {
+        continue;
       }
+      if (adj[j][i])
+        continue; // explicit arc against the IDs wins: drop the conflict arc
+      if (!adj[i][j])
+        adj[i][j] = true;
+      PushEdge(g, static_cast<uint8_t>(i), static_cast<uint8_t>(j), kind, key,
+               label);
     }
   }
   // Kahn with lowest-index-first ready selection (deterministic topo order).
@@ -1187,6 +1222,13 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
       }
       if (also_written)
         continue;
+      // Write<Orders> targets the system's private slice, never shared
+      // storage: guarding it by the common ResId<Orders> key would fake a
+      // conflict between two parallel order producers in one wave. The
+      // graph already excludes Orders from write-write keys, so the guard
+      // skips it too (Read<Orders> cannot be declared; kept for symmetry).
+      if (IsOrdersKey(d.reads[i]))
+        continue;
       if (rt.guard->Enter(d.reads[i], d.name,
                            ResName(rt.reg, d.reads[i], d.read_names[i]),
                            false) != 0)
@@ -1195,6 +1237,8 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
         note_entered(d.reads[i], false);
     }
     for (uint8_t i = 0; i < d.n_writes && guard_ok; ++i) {
+      if (IsOrdersKey(d.writes[i]))
+        continue;
       if (rt.guard->Enter(d.writes[i], d.name,
                            ResName(rt.reg, d.writes[i], d.write_names[i]),
                            true) != 0)
@@ -1203,6 +1247,10 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
         note_entered(d.writes[i], true);
     }
     if (!guard_ok) {
+      // Serialize reporting under the guard spinlock: FormatConflict reads
+      // the conflict parties Enter wrote under the same lock, and the
+      // shared message cell is written by every conflicting wave thread.
+      rt.guard->Lock();
       char msg[192]{};
       rt.guard->FormatConflict(msg, sizeof(msg));
       size_t n = 0;
@@ -1213,6 +1261,7 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
       if (n < sizeof(shared.conflict_msg))
         shared.conflict_msg[n] = '\0';
       shared.has_conflict = true;
+      rt.guard->Unlock();
       for (uint8_t i = 0; i < n_entered; ++i)
         rt.guard->Exit(entered[i], d.name, entered_write[i]);
       return;
@@ -1236,8 +1285,11 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
   }
 #if !defined(NDEBUG)
   if (rt.guard != nullptr) {
-    for (uint8_t i = 0; i < d.n_writes; ++i)
+    for (uint8_t i = 0; i < d.n_writes; ++i) {
+      if (IsOrdersKey(d.writes[i]))
+        continue; // never entered above (private slice): nothing to release
       rt.guard->Exit(d.writes[i], d.name, true);
+    }
     for (uint8_t i = 0; i < d.n_reads; ++i) {
       bool also_written = false;
       for (uint8_t j = 0; j < d.n_writes; ++j) {
@@ -1246,7 +1298,7 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
           break;
         }
       }
-      if (!also_written)
+      if (!also_written && !IsOrdersKey(d.reads[i]))
         rt.guard->Exit(d.reads[i], d.name, false);
     }
   }
@@ -1500,6 +1552,12 @@ template <typename... Ss> struct Systems {
                                         : "read-write");
       n = dd::AppendText(out, cap, n, ":");
       n = dd::AppendText(out, cap, n, dd::ResName(reg, ed.key, ed.label));
+      n = dd::AppendText(out, cap, n, "\n");
+    }
+    if (g.truncated) {
+      n = dd::AppendText(out, cap, n, "edges truncated at ");
+      n = dd::AppendU64(out, cap, n,
+                        static_cast<uint64_t>(dd::Graph::kMaxEdges));
       n = dd::AppendText(out, cap, n, "\n");
     }
     if (polls != nullptr) {
