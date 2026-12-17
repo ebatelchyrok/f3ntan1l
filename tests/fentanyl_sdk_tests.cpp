@@ -32111,12 +32111,12 @@ bool RunSuiteSam219() {
     g.Init(8, 8);
     g.snap.SetWalkable(4, 4, false);
     dota::nav::SolveOpts o;
-    auto near = dota::nav::NearestWalkable(
+    auto found = dota::nav::NearestWalkable(
         g.snap, g.snap.CellToWorld(CellPos{4, 4}), dota::Distance{300.0f}, {});
-    CHECK(near.HasValue());
+    CHECK(found.HasValue());
     // (3,3) comes first in a ring scan (diagonal, ~90.5 world units) but
     // (4,3) is closer (64); euclidean tracking picks (4,3).
-    CHECK(near->x == 4 && near->y == 3);
+    CHECK(found->x == 4 && found->y == 3);
     Grid t;
     t.Init(16, 16);
     Scratch sc;
