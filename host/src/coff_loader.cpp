@@ -3064,9 +3064,9 @@ bool ModuleManager::IsSuspendedCodeAddress(const void *addr) noexcept {
 }
 
 // SAM-196 (plan_v3 K-10): one kernel-journal line per reload-transaction
-// step. code = dota::ReloadStep, duration_us = measured step time (0 when
-// the step is a state hop rather than work).
-static void RecordReloadStep(uint64_t module_id, dota::ReloadStep step,
+// step. code = dota::reload::ReloadStep, duration_us = measured step time
+// (0 when the step is a state hop rather than work).
+static void RecordReloadStep(uint64_t module_id, dota::reload::ReloadStep step,
                              uint64_t duration_us) {
   HostJournal().Record(CurrentTickCount(), CoreEvent::Reload, module_id,
                        static_cast<uint32_t>(step), duration_us);

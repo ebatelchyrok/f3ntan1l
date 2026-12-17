@@ -181,8 +181,8 @@ template <typename T>
 bool StashStateVersioned(const T& obj, std::string_view plugin,
                          uint32_t version) noexcept {
   static_assert(::fn::Reflectable<T>);
-  if (!detail::g_Api || !detail::g_Api->Reload_StashState ||
-      !detail::g_Api->Mem_Alloc || !detail::g_Api->Mem_Free)
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->Reload_StashState ||
+      !::dota::detail::g_Api->Mem_Alloc || !::dota::detail::g_Api->Mem_Free)
     return false;
   char path[128]{};
   config::Writer dry{};
@@ -194,7 +194,7 @@ bool StashStateVersioned(const T& obj, std::string_view plugin,
                 &dry_version, sizeof(dry_version));
   config::StashFields(obj, dry, path, 0, nullptr);
   config::Writer w{};
-  w.out = static_cast<uint8_t*>(detail::g_Api->Mem_Alloc(dry.n, 1));
+  w.out = static_cast<uint8_t*>(::dota::detail::g_Api->Mem_Alloc(dry.n, 1));
   if (!w.out)
     return false;
   w.PutHeader(dry.records);
@@ -202,8 +202,8 @@ bool StashStateVersioned(const T& obj, std::string_view plugin,
   w.PutRecord(detail::kVersionRecordName, ::fn::TypeTag<uint32_t>(), &version,
               sizeof(version));
   config::StashFields(obj, w, path, 0, "stash");
-  detail::g_Api->Reload_StashState(w.out, w.n);
-  detail::g_Api->Mem_Free(w.out);
+  ::dota::detail::g_Api->Reload_StashState(w.out, w.n);
+  ::dota::detail::g_Api->Mem_Free(w.out);
   return true;
 }
 
@@ -236,35 +236,35 @@ StateRestore RestoreMigrated(T& to, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<T>);
   StateRestore rep{};
   rep.to_version = kCurV;
-  if (!detail::g_Api || !detail::g_Api->Reload_TakeState ||
-      !detail::g_Api->Reload_StashState || !detail::g_Api->Mem_Alloc ||
-      !detail::g_Api->Mem_Free) {
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->Reload_TakeState ||
+      !::dota::detail::g_Api->Reload_StashState || !::dota::detail::g_Api->Mem_Alloc ||
+      !::dota::detail::g_Api->Mem_Free) {
     rep.status = StateRestore::kUnavailable;
     return rep;
   }
-  const size_t need = detail::g_Api->Reload_TakeState(nullptr, 0);
+  const size_t need = ::dota::detail::g_Api->Reload_TakeState(nullptr, 0);
   if (!need || need > config::kStashCap) {
     rep.status = StateRestore::kEmpty;
     return rep;
   }
-  uint8_t* buf = static_cast<uint8_t*>(detail::g_Api->Mem_Alloc(need, 1));
+  uint8_t* buf = static_cast<uint8_t*>(::dota::detail::g_Api->Mem_Alloc(need, 1));
   if (!buf) {
     rep.status = StateRestore::kUnavailable;
     return rep;
   }
-  const size_t got = detail::g_Api->Reload_TakeState(buf, need);
+  const size_t got = ::dota::detail::g_Api->Reload_TakeState(buf, need);
   config::Record recs[config::kMaxRecords]{};
   size_t n = config::ParseBlob(buf, got, recs, config::kMaxRecords);
   if (!n) {
-    detail::g_Api->Mem_Free(buf);
+    ::dota::detail::g_Api->Mem_Free(buf);
     rep.status = StateRestore::kCorrupt;
     return rep;
   }
   const bool own = recs[0].name == config::kPluginRecordName &&
                    recs[0].tag == dota::Hash(plugin) && recs[0].size == 0;
   if (!own) {
-    detail::g_Api->Reload_StashState(buf, got);
-    detail::g_Api->Mem_Free(buf);
+    ::dota::detail::g_Api->Reload_StashState(buf, got);
+    ::dota::detail::g_Api->Mem_Free(buf);
     rep.status = StateRestore::kForeign;
     return rep;
   }
@@ -290,8 +290,8 @@ StateRestore RestoreMigrated(T& to, std::string_view plugin) noexcept {
     char path[128]{};
     char bad[128]{};
     if (!detail::FieldsMatch(to, fields, m, path, 0, bad)) {
-      detail::g_Api->Reload_StashState(buf, got);
-      detail::g_Api->Mem_Free(buf);
+      ::dota::detail::g_Api->Reload_StashState(buf, got);
+      ::dota::detail::g_Api->Mem_Free(buf);
       rep.status = StateRestore::kFieldMismatch;
       for (size_t k = 0; k < sizeof(rep.field); ++k) {
         rep.field[k] = bad[k];
@@ -303,7 +303,7 @@ StateRestore RestoreMigrated(T& to, std::string_view plugin) noexcept {
     char path2[128]{};
     config::RestoreFields(to, fields, m, path2, 0, "reload");
     config::LogDropped(to, fields, m, "reload");
-    detail::g_Api->Mem_Free(buf);
+    ::dota::detail::g_Api->Mem_Free(buf);
     rep.status = StateRestore::kRestored;
     return rep;
   }
@@ -317,8 +317,8 @@ StateRestore RestoreMigrated(T& to, std::string_view plugin) noexcept {
      ...);
   }
   if (!done)
-    detail::g_Api->Reload_StashState(buf, got);
-  detail::g_Api->Mem_Free(buf);
+    ::dota::detail::g_Api->Reload_StashState(buf, got);
+  ::dota::detail::g_Api->Mem_Free(buf);
   return out;
 }
 
