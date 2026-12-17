@@ -17,8 +17,12 @@
 // caller-owned buffers) so every plugin — Direct and COFF .obj — shares
 // the same query shape the host keeps for units/trees/zones.
 
+#include "dota/detail/abi_autogen.hpp"
 #include "dota/generated/map_data.gen.hpp"
+#include "dota/shapes.hpp"
 #include "dota/types.hpp"
+#include "dota/units.hpp"
+#include "fn/option.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -98,6 +102,385 @@ inline size_t CollectStaticZones(Zone *out, size_t cap) noexcept {
   }
   return m;
 }
+
+// What: typed disc zone (O-19): center + unit-typed radius for inside /
+//   overlap / border-distance queries and debug drawing.
+// Low-level: 2D arithmetic, no verbs except Draw.
+// Cost: O(1) per query, no allocation.
+// Thread: any.
+struct CircleZone {
+  Vec3 center{};
+  Distance radius{};
+
+  constexpr bool operator==(const CircleZone &) const noexcept = default;
+
+  // What: true when p falls inside the disc (2D); empty radius holds nothing.
+  // Low-level: squared-distance compare, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any; constant-evaluated.
+  constexpr bool Contains(Vec3 p) const noexcept {
+    return radius.units > 0.0f && center.IsInRange2D(p, radius.units);
+  }
+
+  // What: true when two discs overlap or touch (2D); empty holds nothing.
+  // Low-level: squared-distance compare, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any; constant-evaluated.
+  constexpr bool Intersects(const CircleZone &o) const noexcept {
+    if (!(radius.units > 0.0f) || !(o.radius.units > 0.0f)) {
+      return false;
+    }
+    const float rr = radius.units + o.radius.units;
+    return center.DistanceSqr2D(o.center) <= rr * rr;
+  }
+
+  // What: distance from p to the border (2D): radius at the center, gap
+  //   outside, zero on the border; degenerate radius measures to the center.
+  // Low-level: one 2D length, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any.
+  Distance DistanceToBorder(Vec3 p) const noexcept {
+    const float d = center.Dist2D(p);
+    if (!(radius.units > 0.0f)) {
+      return Distance{d};
+    }
+    return Distance{d >= radius.units ? d - radius.units : radius.units - d};
+  }
+
+  // What: draws the disc outline (B3-9): tessellated ring through the
+  //   polygon verb, no-op without a host.
+  // Low-level: Gfx_DrawPolygon3D verb, no new ABI.
+  // Cost: O(segments) stack arithmetic + one verb, no allocation.
+  // Thread: game thread (draw phase).
+  void Draw(Color border, Color fill, float thickness = 1.5f,
+            uint32_t segments = 24) const noexcept {
+    const auto *api = ::dota::detail::g_Api;
+    if (api == nullptr || api->Gfx_DrawPolygon3D == nullptr) {
+      return;
+    }
+    uint32_t segs = segments < 3u ? 3u : segments;
+    if (segs > 24u) {
+      segs = 24u;
+    }
+    Vec3 ring[24]{};
+    constexpr float kTwoPi = 6.283185307179586f;
+    for (uint32_t i = 0; i < segs; ++i) {
+      const float a =
+          kTwoPi * static_cast<float>(i) / static_cast<float>(segs);
+      ring[i] = Vec3{center.x + std::cos(a) * radius.units,
+                     center.y + std::sin(a) * radius.units, center.z};
+    }
+    api->Gfx_DrawPolygon3D({ring, static_cast<size_t>(segs)}, border, fill,
+                           thickness);
+  }
+};
+
+// What: typed polygon zone (O-19): caller-owned ring for inside / overlap /
+//   border-distance queries and debug drawing (forests, rivers and custom
+//   areas are caller-built: the committed entity lump carries no polygon
+//   source, so the SDK fabricates none).
+// Low-level: 2D arithmetic over caller storage, no verbs except Draw.
+// Cost: O(n) per query, no allocation.
+// Thread: any.
+template <size_t Cap = 8> struct PolyZone {
+  static_assert(Cap >= 3, "dota::map::PolyZone needs room for 3+ vertices");
+  Vec3 pts[Cap]{};
+  uint32_t n = 0;
+
+  constexpr bool operator==(const PolyZone &) const noexcept = default;
+
+  // What: appends one ring vertex; false when full.
+  // Low-level: indexed store, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: owning thread only.
+  constexpr bool Push(Vec3 p) noexcept {
+    if (n >= Cap) {
+      return false;
+    }
+    pts[n++] = p;
+    return true;
+  }
+
+  // What: true when p falls inside the ring (2D even-odd rule); fewer
+  //   than 3 vertices and NaN points hold nothing.
+  // Low-level: ray cast over edges, no verbs.
+  // Cost: O(n), no allocation.
+  // Thread: any; constant-evaluated.
+  constexpr bool Contains(Vec3 p) const noexcept {
+    if (n < 3) {
+      return false;
+    }
+    bool inside = false;
+    for (uint32_t i = 0, j = n - 1; i < n; j = i++) {
+      const Vec3 &a = pts[i];
+      const Vec3 &b = pts[j];
+      if ((a.y > p.y) != (b.y > p.y)) {
+        const float t = (p.y - a.y) / (b.y - a.y);
+        if (p.x < a.x + t * (b.x - a.x)) {
+          inside = !inside;
+        }
+      }
+    }
+    return inside;
+  }
+
+  // What: true when a disc touches the polygon (2D): disc center inside,
+  //   polygon vertex inside the disc, or an edge within disc radius.
+  // Low-level: Contains + squared segment distances, no verbs.
+  // Cost: O(n), no allocation.
+  // Thread: any; constant-evaluated.
+  constexpr bool Intersects(const CircleZone &c) const noexcept {
+    if (n < 3 || !(c.radius.units > 0.0f)) {
+      return false;
+    }
+    if (Contains(c.center) || c.Contains(pts[0])) {
+      return true;
+    }
+    const float r2 = c.radius.units * c.radius.units;
+    for (uint32_t i = 1; i < n; ++i) {
+      if (math::DistSqrToSegment(pts[i - 1].To2D(), pts[i].To2D(),
+                                 c.center.To2D()) <= r2) {
+        return true;
+      }
+    }
+    return math::DistSqrToSegment(pts[n - 1].To2D(), pts[0].To2D(),
+                                  c.center.To2D()) <= r2;
+  }
+
+  // What: true when two rings overlap (2D): a vertex inside either way or
+  //   a crossing edge pair; degenerate rings never intersect.
+  // Low-level: Contains + centerline segment crossings, no verbs.
+  // Cost: O(n*m), no allocation.
+  // Thread: any; constant-evaluated.
+  template <size_t C>
+  constexpr bool Intersects(const PolyZone<C> &o) const noexcept {
+    if (n < 3 || o.n < 3) {
+      return false;
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+      if (o.Contains(pts[i])) {
+        return true;
+      }
+    }
+    for (uint32_t i = 0; i < o.n; ++i) {
+      if (Contains(o.pts[i])) {
+        return true;
+      }
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+      const math::Line e{pts[i].To2D(), pts[(i + 1) % n].To2D(), 0.0f};
+      for (uint32_t j = 0; j < o.n; ++j) {
+        const math::Line f{o.pts[j].To2D(), o.pts[(j + 1) % o.n].To2D(),
+                           0.0f};
+        if (math::Intersects(e, f)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // What: distance from p to the ring border (2D, min over edges); empty
+  //   rings answer zero.
+  // Low-level: squared segment distances + one sqrt, no verbs.
+  // Cost: O(n), no allocation.
+  // Thread: any.
+  Distance DistanceToBorder(Vec3 p) const noexcept {
+    if (n == 0) {
+      return Distance{};
+    }
+    float best = pts[0].DistanceSqr2D(p);
+    for (uint32_t i = 1; i < n; ++i) {
+      const float d2 = math::DistSqrToSegment(pts[i - 1].To2D(),
+                                              pts[i].To2D(), p.To2D());
+      if (d2 < best) {
+        best = d2;
+      }
+    }
+    if (n > 1) {
+      const float d2 = math::DistSqrToSegment(pts[n - 1].To2D(),
+                                              pts[0].To2D(), p.To2D());
+      if (d2 < best) {
+        best = d2;
+      }
+    }
+    return Distance{static_cast<float>(std::sqrt(best > 0.0f ? best : 0.0f))};
+  }
+
+  // What: draws the ring outline (B3-9) through the polygon verb, no-op
+  //   without a host or with fewer than 3 vertices.
+  // Low-level: Gfx_DrawPolygon3D verb, no new ABI.
+  // Cost: one verb call, no allocation.
+  // Thread: game thread (draw phase).
+  void Draw(Color border, Color fill, float thickness = 1.5f) const noexcept {
+    const auto *api = ::dota::detail::g_Api;
+    if (api == nullptr || api->Gfx_DrawPolygon3D == nullptr || n < 3) {
+      return;
+    }
+    api->Gfx_DrawPolygon3D({pts, n}, border, fill, thickness);
+  }
+};
+
+// What: one typed map region (O-19): either a disc or a polygon ring, plus
+//   game-zone converters. Camps/fountains/runes convert from the committed
+//   static tables; forests/rivers stay caller-built polygons (no committed
+//   source, no fabricated coordinates).
+// Low-level: tagged inline payload, dispatch per query, no verbs except Draw.
+// Cost: inline storage, trivially copyable; queries cost the active shape.
+// Thread: any.
+struct Region {
+  // What: which payload answers the queries (O-19 shape tag).
+  // Low-level: none, plain tag for the dispatch below.
+  // Cost: none (enum).
+  // Thread: any.
+  enum class Kind : uint8_t { Empty, Disc, Poly };
+
+  Kind kind = Kind::Empty;
+  CircleZone disc{};
+  PolyZone<8> poly{};
+
+  constexpr bool operator==(const Region &) const noexcept = default;
+
+  // What: region wrapping a disc zone.
+  // Low-level: payload copy, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any; constant-evaluated.
+  static constexpr Region FromDisc(CircleZone z) noexcept {
+    Region r{};
+    r.kind = Kind::Disc;
+    r.disc = z;
+    return r;
+  }
+
+  // What: region wrapping a polygon zone.
+  // Low-level: payload copy, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any; constant-evaluated.
+  static constexpr Region FromPoly(PolyZone<8> p) noexcept {
+    Region r{};
+    r.kind = Kind::Poly;
+    r.poly = p;
+    return r;
+  }
+
+  // What: true when p falls inside the active shape (2D); empty holds nothing.
+  // Low-level: dispatches to the active shape, no verbs.
+  // Cost: shape query cost, no allocation.
+  // Thread: any; constant-evaluated.
+  constexpr bool Contains(Vec3 p) const noexcept {
+    if (kind == Kind::Disc) {
+      return disc.Contains(p);
+    }
+    if (kind == Kind::Poly) {
+      return poly.Contains(p);
+    }
+    return false;
+  }
+
+  // What: true when two regions overlap (2D); empty never intersects.
+  // Low-level: dispatches to the active shape pair, no verbs.
+  // Cost: shape-pair query cost, no allocation.
+  // Thread: any; constant-evaluated.
+  constexpr bool Intersects(const Region &o) const noexcept {
+    if (kind == Kind::Disc && o.kind == Kind::Disc) {
+      return disc.Intersects(o.disc);
+    }
+    if (kind == Kind::Disc && o.kind == Kind::Poly) {
+      return o.poly.Intersects(disc);
+    }
+    if (kind == Kind::Poly && o.kind == Kind::Disc) {
+      return poly.Intersects(o.disc);
+    }
+    if (kind == Kind::Poly && o.kind == Kind::Poly) {
+      return poly.Intersects(o.poly);
+    }
+    return false;
+  }
+
+  // What: distance from p to the active border (2D); empty answers zero.
+  // Low-level: dispatches to the active shape, no verbs.
+  // Cost: shape query cost, no allocation.
+  // Thread: any.
+  Distance DistanceToBorder(Vec3 p) const noexcept {
+    if (kind == Kind::Disc) {
+      return disc.DistanceToBorder(p);
+    }
+    if (kind == Kind::Poly) {
+      return poly.DistanceToBorder(p);
+    }
+    return Distance{};
+  }
+
+  // What: draws the active shape (B3-9), no-op when empty or hostless.
+  // Low-level: shape Draw dispatch, no new ABI.
+  // Cost: shape draw cost, no allocation.
+  // Thread: game thread (draw phase).
+  void Draw(Color border, Color fill, float thickness = 1.5f) const noexcept {
+    if (kind == Kind::Disc) {
+      disc.Draw(border, fill, thickness);
+    } else if (kind == Kind::Poly) {
+      poly.Draw(border, fill, thickness);
+    }
+  }
+};
+
+// What: converts a static map zone (camp block box, fountain pin) into a
+//   typed disc: center kept, float extent wrapped in Distance.
+// Low-level: field copies, no verbs.
+// Cost: O(1), no allocation.
+// Thread: any; constant-evaluated.
+constexpr CircleZone ZoneToCircle(const Zone &z) noexcept {
+  return CircleZone{z.center, Distance{z.radius}};
+}
+
+// What: index of the first region containing p (2D); None when no region
+//   covers the point. Linear scan: keep hot sets small, use BvhIndex over
+//   centers for the broadphase (same shape the host keeps for units/zones).
+// Low-level: Contains per region, no verbs.
+// Cost: O(regions), no allocation.
+// Thread: any.
+inline fn::Option<uint32_t> FindContaining(std::span<const Region> regions,
+                                           Vec3 p) noexcept {
+  for (size_t i = 0; i < regions.size(); ++i) {
+    if (regions[i].Contains(p)) {
+      fn::Option<uint32_t> out;
+      out = static_cast<uint32_t>(i);
+      return out;
+    }
+  }
+  return fn::Option<uint32_t>{};
+}
+
+namespace zone_checks {
+// Нулевая цена в .obj: плоские value-типы без vtable.
+static_assert(sizeof(CircleZone) == 16);
+static_assert(std::is_trivially_copyable_v<CircleZone>);
+static_assert(std::is_trivially_copyable_v<PolyZone<8>>);
+static_assert(std::is_trivially_copyable_v<Region>);
+// Эталонная геометрия (все запросы — constexpr, кроме DistanceToBorder:
+// там один sqrt). Значения — именованные constexpr выше, в самих
+// static_assert только круглые скобки: фигурные ломают api_docs-парсер
+// (внутреннее Name(...) читается как недокументированная функция).
+constexpr Vec3 kIn34{3.0f, 4.0f, 0.0f};
+constexpr Vec3 kOutTT{10.0f, 10.0f, 0.0f};
+constexpr Vec3 kEdgeX{10.0f, 0.0f, 0.0f};
+constexpr Vec3 kOrigin{};
+constexpr CircleZone kUnit{{0.0f, 0.0f, 0.0f}, Distance{10.0f}};
+constexpr CircleZone kTouch{{20.0f, 0.0f, 0.0f}, Distance{10.0f}};
+constexpr CircleZone kFar{{21.0f, 0.0f, 0.0f}, Distance{10.0f}};
+constexpr CircleZone kEmptyDisc{};
+constexpr Region kEmpty{};
+static_assert(kUnit.Contains(kIn34));
+static_assert(!kUnit.Contains(kOutTT));
+static_assert(kUnit.Contains(kEdgeX));
+static_assert(kUnit.Intersects(kTouch));
+static_assert(!kUnit.Intersects(kFar));
+static_assert(!kEmptyDisc.Contains(kOrigin));
+static_assert(!kEmptyDisc.Intersects(kUnit));
+static_assert(Region::FromDisc(kUnit).Contains(kIn34));
+static_assert(!kEmpty.Contains(kOrigin));
+static_assert(!kEmpty.Intersects(Region::FromDisc(kUnit)));
+}  // namespace zone_checks
 
 // Shared 2D bounding-volume hierarchy over points (zone centers, unit
 // positions, tree spots): the same query shape for every plugin.

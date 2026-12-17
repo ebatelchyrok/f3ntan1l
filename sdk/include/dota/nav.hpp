@@ -1674,6 +1674,308 @@ fn::Estimate<Duration> EtaForRoute(const Path<Cap> &path, Speed speed,
                                 dota::Hash("dota::nav::Eta"));
 }
 
+// What: typed inputs for the arrival-time spread (O-17): cruise and slowed
+//   speeds, per-turn penalty, slowed share and interruption model.
+// Low-level: plain value, no verbs.
+// Cost: zero (compile-time); copied per query.
+// Thread: any.
+struct EtaFactors {
+  Speed cruise{};
+  Speed slowed{};
+  Duration turn_penalty{};
+  Percent slow_share{};
+  Percent interrupt_chance{};
+  Duration interrupt_delay{};
+
+  constexpr bool operator==(const EtaFactors &) const noexcept = default;
+};
+
+// What: arrival time as a spread, not one number (O-17): minimum, expected
+//   and maximum. Planners take the quantile they need via Quantile(q).
+// Low-level: three Durations, arithmetic only, no verbs.
+// Cost: zero (compile-time); copied per query.
+// Thread: any.
+struct EtaSpread {
+  Duration min{};
+  Duration expected{};
+  Duration max{};
+
+  constexpr bool operator==(const EtaSpread &) const noexcept = default;
+
+  // What: linear quantile of the spread: q <= 0 gives min, q >= 1 max.
+  // Low-level: clamp + lerp over Durations, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any; constant-evaluated.
+  constexpr Duration Quantile(float q) const noexcept {
+    const float qc = q < 0.0f ? 0.0f : (q > 1.0f ? 1.0f : q);
+    return min + (max - min) * qc;
+  }
+};
+
+// What: counts turns of a route by octant change between consecutive legs
+//   (sign of dx/dy in 2D; a straight route has 0, an L-route 1).
+// Low-level: float compares only, no <cmath>, no verbs.
+// Cost: O(n), no allocation.
+// Thread: any.
+// shortcut: octant rule overcounts smooth curves; upgrade to an angle
+// threshold when EtaFactors grows a bend parameter.
+template <size_t Cap>
+uint32_t CountTurns(const Path<Cap> &path) noexcept {
+  if (path.n < 3) {
+    return 0;
+  }
+  const auto sgn = [](float v) noexcept {
+    return v > 0.0f ? 1 : (v < 0.0f ? -1 : 0);
+  };
+  uint32_t turns = 0;
+  int32_t px = sgn(path.pts[1].x - path.pts[0].x);
+  int32_t py = sgn(path.pts[1].y - path.pts[0].y);
+  for (uint32_t i = 2; i < path.n; ++i) {
+    const int32_t cx = sgn(path.pts[i].x - path.pts[i - 1].x);
+    const int32_t cy = sgn(path.pts[i].y - path.pts[i - 1].y);
+    if ((cx != 0 || cy != 0) && (cx != px || cy != py)) {
+      ++turns;
+      px = cx;
+      py = cy;
+    }
+  }
+  return turns;
+}
+
+// What: arrival-time spread for an already solved route (O-17) from four
+//   sources: grid-path cost (walk base, danger-weighted by the solve),
+//   speed (cruise vs slowed ratio), turns (CountTurns times penalty) and
+//   interruptions (chance-weighted delay in expected, full delay in max).
+// Low-level: Duration/float arithmetic only, no verbs.
+// Cost: O(n) for the turn count, no allocation.
+// Thread: any.
+template <size_t Cap>
+EtaSpread EtaSpreadForRoute(const Path<Cap> &path,
+                            const EtaFactors &f) noexcept {
+  if (path.n == 0) {
+    return EtaSpread{};
+  }
+  const float base =
+      path.cost_time >= 0.0f ? path.cost_time : 0.0f;
+  float ratio = 1.0f;
+  if (f.cruise.ups > 0.0f && f.slowed.ups > 0.0f &&
+      f.slowed.ups < f.cruise.ups) {
+    ratio = f.cruise.ups / f.slowed.ups;
+  }
+  const float walk_min = base;
+  const float walk_max = base * ratio;
+  // NaN shares (failed reads) clamp to 0, like every NaN guard in nav.
+  const float share = !(f.slow_share.value >= 0.0f)
+                          ? 0.0f
+                          : (f.slow_share.value > 100.0f
+                                 ? 1.0f
+                                 : f.slow_share.value / 100.0f);
+  const float chance = !(f.interrupt_chance.value >= 0.0f)
+                           ? 0.0f
+                           : (f.interrupt_chance.value > 100.0f
+                                  ? 1.0f
+                                  : f.interrupt_chance.value / 100.0f);
+  const float pen =
+      f.turn_penalty.seconds > 0.0f ? f.turn_penalty.seconds : 0.0f;
+  const float delay =
+      f.interrupt_delay.seconds > 0.0f ? f.interrupt_delay.seconds : 0.0f;
+  const float turns =
+      static_cast<float>(CountTurns(path)) * pen;
+  EtaSpread out;
+  out.min = Duration{walk_min + turns};
+  out.expected =
+      Duration{walk_min + (walk_max - walk_min) * share + turns +
+               chance * delay};
+  out.max = Duration{walk_max + turns + delay};
+  return out;
+}
+
+// What: arrival-time distribution for a solved route (O-17): 8 deterministic
+//   samples over the same spread as EtaSpreadForRoute, so planners use the
+//   quantile they need. Walk time spreads evenly, the top chance-weighted
+//   samples carry the interruption delay; Quantile(0/1) equal spread min/max.
+// Low-level: fills a caller-value ring, no verbs, no RNG.
+// Cost: O(n) for the turn count, no allocation.
+// Thread: any.
+template <size_t Cap>
+fn::Distribution<Duration, 8> EtaDist(const Path<Cap> &path,
+                                      const EtaFactors &f) noexcept {
+  fn::Distribution<Duration, 8> out;
+  const EtaSpread s = EtaSpreadForRoute(path, f);
+  const float chance = !(f.interrupt_chance.value >= 0.0f)
+                           ? 0.0f
+                           : (f.interrupt_chance.value > 100.0f
+                                  ? 1.0f
+                                  : f.interrupt_chance.value / 100.0f);
+  // Top chance-weighted samples carry the delay; sample 0 never does and
+  // the walk part spans [min, max - delay], so Quantile(0) == spread.min
+  // and Quantile(1) == spread.max hold for every chance in [0, 1]. Mean is
+  // the sample mean, not spread.expected: the contract is the quantiles.
+  uint32_t delayed = static_cast<uint32_t>(chance * 8.0f + 0.5f);
+  if (delayed > 7u) {
+    delayed = 7u;
+  }
+  const float top =
+      (delayed > 0 && f.interrupt_delay.seconds > 0.0f)
+          ? f.interrupt_delay.seconds
+          : 0.0f;
+  const float span = s.max.seconds - s.min.seconds - top;
+  for (uint32_t i = 0; i < 8; ++i) {
+    const float walk = s.min.seconds + span * (static_cast<float>(i) / 7.0f);
+    out.Push(Duration{walk + (i >= 8 - delayed && top > 0.0f ? top : 0.0f)});
+  }
+  return out;
+}
+
+// What: nearest route checkpoint to a world point (O-18 answer shape).
+// Low-level: plain value, no verbs.
+// Cost: zero (compile-time).
+// Thread: any.
+struct RouteHit {
+  uint32_t index = 0;
+  Distance dist{};
+
+  constexpr bool operator==(const RouteHit &) const noexcept = default;
+};
+
+// What: named orienteering route (O-18): checkpoints, nearest-point query
+//   and suffix branches. Points double as checkpoints; empty route answers
+//   None from Nearest and false from BranchFrom.
+// Low-level: caller-sized inline points; Draw uses Render Line3D verbs.
+// Cost: Cap waypoints inline, trivially copyable.
+// Thread: any.
+template <size_t Cap = 32> struct Route {
+  static_assert(Cap > 0, "dota::nav::Route capacity must be > 0");
+  uint32_t name = 0;
+  Vec3 pts[Cap]{};
+  uint32_t n = 0;
+
+  constexpr bool operator==(const Route &) const noexcept = default;
+
+  // What: empty route carrying a name hash (dota::Hash("mid_camps")).
+  // Low-level: hash store, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: any; constant-evaluated.
+  static constexpr Route Named(Hash32 h) noexcept {
+    Route r{};
+    r.name = h;
+    return r;
+  }
+
+  // What: appends one checkpoint; false when full.
+  // Low-level: indexed store, no verbs.
+  // Cost: O(1), no allocation.
+  // Thread: owning thread only.
+  constexpr bool Push(Vec3 p) noexcept {
+    if (n >= Cap) {
+      return false;
+    }
+    pts[n++] = p;
+    return true;
+  }
+
+  // What: copies a solved path into checkpoints (truncates to Cap).
+  // Low-level: point copies, no verbs.
+  // Cost: O(waypoints), no allocation.
+  // Thread: owning thread only.
+  template <size_t C>
+  uint32_t CopyFrom(const Path<C> &p) noexcept {
+    n = 0;
+    const uint32_t m = p.n < Cap ? p.n : static_cast<uint32_t>(Cap);
+    for (uint32_t i = 0; i < m; ++i) {
+      pts[i] = p.pts[i];
+    }
+    n = m;
+    return n;
+  }
+
+  // What: total 2D length of the checkpoint polyline.
+  // Low-level: hypot over legs (<cmath> via types.hpp), no verbs.
+  // Cost: O(n), no allocation.
+  // Thread: any.
+  Distance Length() const noexcept {
+    float acc = 0.0f;
+    for (uint32_t i = 1; i < n; ++i) {
+      acc += pts[i].Dist2D(pts[i - 1]);
+    }
+    return Distance{acc};
+  }
+
+  // What: nearest checkpoint to a world point (2D); None when empty.
+  // Low-level: squared-distance scan, one sqrt, no verbs.
+  // Cost: O(n), no allocation.
+  // Thread: any.
+  fn::Option<RouteHit> Nearest(Vec3 p) const noexcept {
+    if (n == 0) {
+      return fn::Option<RouteHit>{};
+    }
+    uint32_t best = 0;
+    float best_d2 = pts[0].DistanceSqr2D(p);
+    for (uint32_t i = 1; i < n; ++i) {
+      const float d2 = pts[i].DistanceSqr2D(p);
+      if (d2 < best_d2) {
+        best_d2 = d2;
+        best = i;
+      }
+    }
+    fn::Option<RouteHit> out;
+    float d = 0.0f;
+    if (best_d2 > 0.0f) {
+      // One sqrt via double multiply refinement is overkill here: the
+      // callers need units, not ulps — plain sqrtf through Dist2D shape.
+      d = pts[best].Dist2D(p);
+    }
+    out = RouteHit{best, Distance{d}};
+    return out;
+  }
+
+  // What: branch route starting at checkpoint idx (O-18 fork): suffix
+  //   idx..n with the same name; false and empty out when idx >= n.
+  // Low-level: suffix copy, no verbs.
+  // Cost: O(n - idx), no allocation.
+  // Thread: any.
+  bool BranchFrom(uint32_t idx, Route &out) const noexcept {
+    out = Route{};
+    if (idx >= n) {
+      return false;
+    }
+    out.name = name;
+    for (uint32_t i = idx; i < n; ++i) {
+      out.pts[out.n++] = pts[i];
+    }
+    return true;
+  }
+
+  // What: draws the checkpoint polyline (B3-9): one Line3D per leg, no-op
+  //   without a host (same guard as every Render verb wrapper).
+  // Low-level: Render::Line3D verbs, no new ABI.
+  // Cost: O(n) verb calls, no allocation.
+  // Thread: game thread (draw phase).
+  void Draw(Color col, float thickness = 1.5f) const noexcept {
+    for (uint32_t i = 1; i < n; ++i) {
+      ::dota::Render::Line3D(pts[i - 1], pts[i], col, thickness);
+    }
+  }
+};
+
+namespace eta_checks {
+// Нулевая цена в .obj: плоские value-типы без vtable.
+static_assert(sizeof(EtaFactors) == 24);
+static_assert(sizeof(EtaSpread) == 12);
+static_assert(sizeof(RouteHit) == 8);
+static_assert(std::is_trivially_copyable_v<EtaFactors>);
+static_assert(std::is_trivially_copyable_v<EtaSpread>);
+static_assert(std::is_trivially_copyable_v<Route<32>>);
+static_assert(std::is_trivially_copyable_v<RouteHit>);
+// Пустой маршрут даёт нулевой спред, квантили зажаты на концах. В самих
+// static_assert только круглые скобки: фигурные ломают api_docs-парсер
+// (внутреннее Name(...) читается как недокументированная функция).
+constexpr EtaSpread kZeroSpread{};
+constexpr Duration kZeroDur{};
+static_assert(kZeroSpread.Quantile(-1.0f) == kZeroDur);
+static_assert(kZeroSpread.Quantile(2.0f) == kZeroDur);
+}  // namespace eta_checks
+
 // What: cache key: endpoints + full snapshot identity + quantized tuning.
 // Low-level: plain value; the snapshot identity is the cell pointer, dims,
 //   origin, cell size, version and bind epoch. An Attach rebind resets the
