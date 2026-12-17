@@ -974,8 +974,11 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
       if (!hang)
         TakeLastSehFault(&code, &fault_addr);
       CoffEnvironment *fault_env = CoffEnvForAddress(cb_addr);
+      // K-09: подписчик входит в реестр с уровнем Game (pinned) — зависший
+      // (3 с) держится выключенным до обновления/включения, как в
+      // PollWatchdog; крэш едет обычной лестницей.
       if (fault_env &&
-          HostOnPluginFault(fault_env, code, fault_addr)) {
+          HostOnPluginFault(fault_env, code, fault_addr, hang)) {
         char msg[192]{};
         if (hang) {
           std::snprintf(msg, sizeof(msg),

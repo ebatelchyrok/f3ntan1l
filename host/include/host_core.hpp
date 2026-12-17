@@ -779,9 +779,13 @@ public:
   // SAM-191 review: K-09 pinned-зависания (Game/Hook) вешают игровой поток,
   // поэтому опрос только из FentanylTick их не ловит. Отдельный сторож-тред
   // опрашивает реестр каждые 100 мс; стартует лениво из FentanylTick
-  // (вне loader lock), останавливается в деструкторе. Сам PollWatchdog
-  // потокобезопасен (все мутации под mtx_, FindEnvByAddress lock-free).
+  // (вне loader lock), останавливается StopWatchdogThread (shutdown/detach)
+  // и в деструкторе. Сам PollWatchdog потокобезопасен (все мутации под
+  // mtx_, FindEnvByAddress lock-free).
   void EnsureWatchdogThread();
+  // Остановить сторож-тред (идемпотентно): флаг + join. Зовут shutdown-пути
+  // до UnloadAll, чтобы опрос не шёл посреди teardown.
+  void StopWatchdogThread();
   ~ModuleManager();
   // Test hooks (Suite 191): same prod paths with explicit clocks, no sleeps.
   // WatchdogSimulateForTest runs the shared watchdog exit path for module

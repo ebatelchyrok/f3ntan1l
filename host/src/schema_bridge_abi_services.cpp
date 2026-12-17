@@ -127,8 +127,11 @@ void FireMenuCallback(uint64_t widget_id, void (*cb)(void *), void *ctx) {
   const void *fault_addr = hang ? addr : nullptr;
   if (!hang)
     host::TakeLastSehFault(&code, &fault_addr);
+  // K-09: меню-колбэк входит в реестр с уровнем Game (pinned) — зависший
+  // (3 с) держится выключенным до обновления/включения, как в
+  // PollWatchdog; крэш едет обычной лестницей.
   if (fault_env &&
-      host::HostOnPluginFault(fault_env, code, fault_addr)) {
+      host::HostOnPluginFault(fault_env, code, fault_addr, hang)) {
     char msg[192]{};
     if (hang) {
       std::snprintf(msg, sizeof(msg),

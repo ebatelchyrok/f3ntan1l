@@ -3550,6 +3550,14 @@ void CollectAllKernelPayloads(uint64_t owner, KernelObjectType type,
 // ForceEnable и FileChanged-перезагрузка (обновление = конец ожидания).
 namespace {
 
+// K-09 review: Note/Clear бегут с игрового и со сторожевого потоков
+// (MarkFaultedByEnv зовёт Note уже без mtx_). Листовой мьютекс сериализует
+// read-modify-write списка, файловый I/O под большим loader-локом не нужен.
+std::mutex &HangHoldMutex() {
+  static std::mutex m;
+  return m;
+}
+
 uint32_t HangHoldStorageKey() {
   // Канонический FNV-1a реестр (то же правило, что LayoutStorageKey: ключ
   // никогда не пересекает ABI плагинов).
@@ -3635,6 +3643,7 @@ bool SaveHangHoldList(const std::vector<std::wstring> &paths) {
 }
 
 void NoteHangHold(const std::wstring &canon) {
+  std::lock_guard<std::mutex> lock(HangHoldMutex());
   auto list = LoadHangHoldList();
   for (const auto &p : list)
     if (p == canon)
@@ -3644,6 +3653,7 @@ void NoteHangHold(const std::wstring &canon) {
 }
 
 void ClearHangHold(const std::wstring &canon) {
+  std::lock_guard<std::mutex> lock(HangHoldMutex());
   auto list = LoadHangHoldList();
   const size_t before = list.size();
   list.erase(std::remove(list.begin(), list.end(), canon), list.end());
@@ -3850,11 +3860,14 @@ bool ModuleManager::ForceEnableModule(const std::wstring &path) {
   }
   // Слота нет (батч пропустил held-путь после перезапуска игры): снятие hold
   // и есть включение — грузим через тот же упорядоченный путь с манифестными
-  // правами (холд уже снят, батч не пропустит).
+  // правами. Hold снимается только после успешной загрузки: провал LoadPlugin
+  // не должен терять hold, как и провал ReloadCoffAt в слот-пути выше.
   for (const auto &h : LoadHangHoldList())
     if (h == canon) {
+      if (!LoadPlugin(canon))
+        return false;
       ClearHangHold(canon);
-      return LoadPlugin(canon);
+      return true;
     }
   return false;
 }
@@ -3884,8 +3897,15 @@ bool ModuleManager::RestartStrategyFor(const std::wstring &path,
 bool ModuleManager::OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
                                        uint32_t total, uint32_t *out_begin,
                                        uint32_t *out_count) {
-  if (!env || total == 0 || failed >= total)
+  // Контракт верба: false всегда с пустым scope (out 0/0), не только на
+  // верху лестницы — вызывающий не обязан пред-инициализировать.
+  if (!env || total == 0 || failed >= total) {
+    if (out_begin)
+      *out_begin = 0;
+    if (out_count)
+      *out_count = 0;
     return false; // bad component index, nothing to supervise
+  }
   // Single critical section for the peek and the count: a peek-then-count
   // across two locks lets a concurrent fault change the decision between
   // them (the scope is already out, the count goes elsewhere). Below the top
@@ -3897,8 +3917,13 @@ bool ModuleManager::OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
     for (auto &m : coff_modules_) {
       if (&m->env != env)
         continue;
-      if (!m->loaded || m->faulted)
+      if (!m->loaded || m->faulted) {
+        if (out_begin)
+          *out_begin = 0;
+        if (out_count)
+          *out_count = 0;
         return false; // unknown caller or already-faulted module
+      }
       const SuperviseScope scope = SuperviseRestartSet(
           static_cast<fn::RestartStrategy>(m->env.restart_strategy), failed,
           total);
@@ -3932,6 +3957,11 @@ bool ModuleManager::OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
     HostOnPluginFault(env, RecoveryPolicy::kComponentFaultCode, nullptr);
     return false;
   }
+  // Env не найден в таблице (протухший указатель): тот же пустой scope.
+  if (out_begin)
+    *out_begin = 0;
+  if (out_count)
+    *out_count = 0;
   return false;
 }
 
@@ -4002,11 +4032,13 @@ void ModuleManager::EnsureWatchdogThread() {
   });
 }
 
-ModuleManager::~ModuleManager() {
+void ModuleManager::StopWatchdogThread() {
   watchdog_stop_.store(true, std::memory_order_relaxed);
   if (watchdog_thread_.joinable())
     watchdog_thread_.join();
 }
+
+ModuleManager::~ModuleManager() { StopWatchdogThread(); }
 
 // SAM-191: the shared watchdog exit path with an explicit clock (no sleeps).
 // Hang advances the ladder without a report thread (Suite 191); the faulted

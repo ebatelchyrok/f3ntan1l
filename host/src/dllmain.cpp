@@ -226,6 +226,9 @@ FENTANYL_HOST_API size_t FentanylCoffGetApiProcDenyForTest(char *out,
 FENTANYL_HOST_API void FentanylShutdownHost() {
   host::builtin::ShutdownAll();
   host::ImGui_UninstallHooks();
+  // K-09 review: сторож-тред останавливается до teardown — опрос PollWatchdog
+  // посреди UnloadAll запрещён (раньше тред жил до деструктора менеджера).
+  host::GetModuleManager().StopWatchdogThread();
   host::GetModuleManager().UnloadAll();
   host::GetEventBus().Clear();
   host::GetSchemaBridge().Shutdown();
@@ -938,6 +941,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     host::builtin::ShutdownAll();
     host::ImGui_UninstallHooks();
     host::SetDllDetachState(true, lpReserved != nullptr);
+    // K-09 review: как в FentanylShutdownHost — сторож-тред останавливается
+    // до teardown, опрос посреди выгрузки запрещён.
+    host::GetModuleManager().StopWatchdogThread();
     host::GetModuleManager().UnloadAll();
     host::GetEventBus().Clear();
     host::GetSchemaBridge().Shutdown();

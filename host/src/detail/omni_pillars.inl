@@ -363,10 +363,14 @@ void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, s
                                    "interceptor; unregistering the crashing "
                                    "interceptor\n");
             UnregisterNetInterceptorById(buf[i].id);
+            // K-09: перехватчик входит с уровнем Hook (pinned) — зависание
+            // держит модуль выключенным до обновления/включения, как в
+            // PollWatchdog (без само-перезапуска по лестнице).
             if (hang)
                 host::HostOnPluginFault(
                     host::CoffEnvForAddress(cb_addr),
-                    host::WatchdogPolicy::kHangFaultCode, cb_addr);
+                    host::WatchdogPolicy::kHangFaultCode, cb_addr,
+                    true /* hold_till_update */);
             continue;
         }
         if (action == 2u) return; // Drop: absorbed
@@ -594,9 +598,12 @@ void Gfx_RenderBakedSurface(uint64_t surf_id, dota::Vec2 /*pos*/, bool (*bake_cb
             OutputDebugStringA("[Fentanyl] hang (3 s) in bake callback; "
                                "surface left clean, plugin stopped with "
                                "error\n");
+            // K-09: bake входит с уровнем Game (pinned) — зависание держит
+            // модуль выключенным до обновления/включения, как в PollWatchdog.
             host::HostOnPluginFault(
                 host::CoffEnvForAddress(bake_addr),
-                host::WatchdogPolicy::kHangFaultCode, bake_addr);
+                host::WatchdogPolicy::kHangFaultCode, bake_addr,
+                true /* hold_till_update */);
             keep_dirty = false;
         }
         std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
