@@ -26649,7 +26649,9 @@ bool RunSuiteSam194(const HostBindings &host,
 
   // 1. Parallel run: A|C share wave 0 (rendezvous proves overlap), B and E
   // share wave 1, D runs last; the merge stays in system-ID order either way.
-  // QA runs this proof on 16 workers, so force 16 here (restored below).
+  // QA wants max parallel width: the host caps workers at 10 (ForTest 1-10
+  // and SetWorkerCount* refuses after start), so restart then force 10 here
+  // (restored below).
   uint32_t sam194_saved_workers = 1;
   {
     dota::JobsPoolInfo pi0{};
@@ -26659,7 +26661,9 @@ bool RunSuiteSam194(const HostBindings &host,
       sam194_saved_workers = pi0.worker_count;
   }
   CHECK(host.JobsSetWorkerCountForTest != nullptr);
-  CHECK(host.JobsSetWorkerCountForTest(16));
+  CHECK(host.JobsRestartPool != nullptr);
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(10));
   sam194::g_meet_a.store(0);
   sam194::g_meet_c.store(0);
   sam194::g_meet_on.store(true);
@@ -26741,6 +26745,7 @@ bool RunSuiteSam194(const HostBindings &host,
   CHECK(st2.ok && st2.orders == first_n);
   CHECK(std::memcmp(out, first, first_n * sizeof(OrderEvent)) == 0);
   CHECK(threat.v == threat_v && mana.v == mana_v);
+  host.JobsRestartPool();
   CHECK(host.JobsSetWorkerCountForTest(sam194_saved_workers));
   threat = {};
   mana = {};
