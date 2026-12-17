@@ -457,7 +457,7 @@ inline const Record *FindRecord(const Record *recs, size_t n,
   return nullptr;
 }
 
-namespace detail {
+namespace detail_config {
 // ---- K-10 шаг 4 / K-14: переименования через маркеры RenamedFrom ----
 
 // What: старое и новое имя из маркера (пустые — не маркер).
@@ -489,7 +489,7 @@ std::string_view AliasFor(const T &obj, std::string_view leaf) noexcept {
   });
   return old;
 }
-} // namespace detail
+} // namespace detail_config
 
 // What: запись блоба по текущему имени, иначе по старому имени из маркера
 // RenamedFrom (переименование без смены версии, K-14); иначе null.
@@ -504,7 +504,7 @@ inline const Record *FindRecordAliased(const T &obj, const Record *recs,
   static_assert(::fn::Reflectable<T>);
   if (const Record *r = FindRecord(recs, n, full))
     return r;
-  const std::string_view old = detail::AliasFor(obj, leaf);
+  const std::string_view old = detail_config::AliasFor(obj, leaf);
   if (old.empty())
     return nullptr;
   char path[128]{};
