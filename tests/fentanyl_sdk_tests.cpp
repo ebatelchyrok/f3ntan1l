@@ -16,6 +16,7 @@
 #include <dota/q.hpp>
 #include <dota/scopes.hpp>
 #include <dota/services.hpp>
+#include <dota/systems.hpp>
 #include <dota/units.hpp>
 #include <dota/settings_registry.hpp>
 #include <dota/unsafe.hpp>
@@ -27262,6 +27263,563 @@ bool RunSuiteSam190(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-194: declared system graph =================
+// plan_v3 B2-7 (R-09/R-17/R-18, Q-11, Y-16): access-declared systems run in
+// waves (conflict-free share a wave, conflicting serialize in system-ID
+// order); dev guards name both systems; event policies fold tick batches;
+// deterministic mode fixes order, rng and time; Describe profiles the graph.
+namespace sam194 {
+
+struct ThreatRes {
+  int v = 0;
+};
+struct ManaRes {
+  int v = 0;
+};
+struct SnapSeen {
+  bool seen = false;
+  int threat_v = -1;
+};
+
+std::atomic<int> g_meet_a{0};
+std::atomic<int> g_meet_c{0};
+std::atomic<bool> g_meet_on{false};
+int g_spins_a = 0;
+int g_spins_c = 0;
+constexpr int kMeetBound = 200000000;
+
+inline void MeetArrive(std::atomic<int> &flag) noexcept {
+  flag.store(1, std::memory_order_release);
+}
+
+// Bounded rendezvous wait: returns spin count (< kMeetBound when the peer
+// really ran concurrently, kMeetBound on a sequential fallback).
+inline int MeetWait(const std::atomic<int> &flag) noexcept {
+  int spins = 0;
+  while (flag.load(std::memory_order_acquire) == 0 && spins < kMeetBound)
+    ++spins;
+  return spins;
+}
+
+inline void PushTag(dota::sys::Orders *o, int tag, uint32_t tick) noexcept {
+  (void)tick;
+  if (o == nullptr)
+    return;
+  OrderEvent ev{};
+  std::memset(&ev, 0, sizeof(ev)); // padding stays zero: memcmp-safe
+  ev.order = OrderType::MoveToPosition;
+  ev.int_param = tag;
+  o->Push(ev);
+}
+
+void S194_A(fn::Read<ThreatRes> r, fn::Write<ThreatRes> w,
+            fn::Write<dota::sys::Orders> o, dota::sys::TickCtx t) {
+  const ThreatRes *ro = r.Get<ThreatRes>();
+  ThreatRes *m = w.Get<ThreatRes>();
+  if (ro != nullptr && m != nullptr)
+    m->v = ro->v + 1;
+  PushTag(o.Get<dota::sys::Orders>(), 110 + static_cast<int>(t.rng.NextU32() % 10u),
+          t.tick);
+  PushTag(o.Get<dota::sys::Orders>(), 120 + static_cast<int>(t.rng.NextU32() % 10u),
+          t.tick);
+  if (g_meet_on.load(std::memory_order_relaxed)) {
+    MeetArrive(g_meet_a);
+    g_spins_a = MeetWait(g_meet_c);
+  }
+  if (t.polls != nullptr)
+    t.polls->Note("s194-wait", false);
+}
+
+void S194_B(fn::Read<ThreatRes> r, fn::Write<dota::sys::Orders> o,
+            dota::sys::TickCtx t) {
+  const ThreatRes *ro = r.Get<ThreatRes>();
+  const int v = ro != nullptr ? ro->v : -1000;
+  PushTag(o.Get<dota::sys::Orders>(), 210 + v, t.tick);
+  // Notes stay on during the rendezvous too: the tracker is thread-safe,
+  // every system in the wave may note concurrently.
+  if (t.polls != nullptr)
+    t.polls->Note("s194-wait", false);
+}
+
+void S194_C(fn::Write<ManaRes> w, fn::Read<dota::Column<&Unit::Hp>> col,
+            dota::sys::TickCtx t) {
+  (void)col; // declaration-only: cells are read through TickCtx::snap
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 100;
+  if (g_meet_on.load(std::memory_order_relaxed)) {
+    MeetArrive(g_meet_c);
+    g_spins_c = MeetWait(g_meet_a);
+  }
+  if (t.polls != nullptr)
+    t.polls->Note("s194-wait", true);
+}
+
+void S194_D(fn::Write<ManaRes> w, fn::Write<dota::sys::Orders> o,
+            dota::sys::TickCtx t) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 1000;
+  PushTag(o.Get<dota::sys::Orders>(), 410 + static_cast<int>(t.rng.NextU32() % 10u),
+          t.tick);
+}
+
+void S194_E(fn::Read<dota::sys::Snapshot, ThreatRes> r, fn::Write<SnapSeen> w,
+            dota::sys::TickCtx t) {
+  (void)t;
+  const dota::sys::Snapshot *s = r.Get<dota::sys::Snapshot>();
+  const ThreatRes *ro = r.Get<ThreatRes>();
+  SnapSeen *m = w.Get<SnapSeen>();
+  if (m != nullptr) {
+    m->seen = (s != nullptr);
+    m->threat_v = ro != nullptr ? ro->v : -1000;
+  }
+  if (t.polls != nullptr)
+    t.polls->Note("s194-snap", true);
+}
+
+void S194_Unlisted(fn::Read<ThreatRes> r) { (void)r; }
+void S194_CycX(fn::Read<ThreatRes> r) { (void)r; }
+void S194_CycY(fn::Read<ThreatRes> r) { (void)r; }
+void S194_CycZ(fn::Read<ThreatRes> r) { (void)r; }
+
+// R2-major regressions (kept by round 3): Orders-only producers share one
+// wave; an explicit edge against the IDs plus a shared write-write resource
+// stays valid (direct and transitive variants below).
+void S194_OrdA(fn::Write<dota::sys::Orders> o) {
+  PushTag(o.Get<dota::sys::Orders>(), 501, 0);
+}
+void S194_OrdB(fn::Write<dota::sys::Orders> o) {
+  PushTag(o.Get<dota::sys::Orders>(), 502, 0);
+}
+void S194_WwA(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 1;
+}
+void S194_WwB(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 10;
+}
+void S194_T0(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 1;
+}
+void S194_T1(fn::Write<ManaRes> w) {
+  ManaRes *m = w.Get<ManaRes>();
+  if (m != nullptr)
+    m->v += 10;
+}
+void S194_T2(dota::sys::TickCtx t) { (void)t; }
+
+} // namespace sam194
+
+bool RunSuiteSam194(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-194] declared system graph...\n");
+  static_assert(sizeof(fn::Read<int>) == sizeof(const void *));
+  static_assert(sizeof(fn::Write<int>) == sizeof(void *));
+
+  auto sys_a = fn::System<sam194::S194_A>{"ThreatA"}.In(dota::TickPhase::Think);
+  auto sys_b =
+      fn::System<sam194::S194_B>{"ThreatB"}.After<sam194::S194_A>();
+  auto sys_c = fn::System<sam194::S194_C>{"ManaC"};
+  auto sys_d =
+      fn::System<sam194::S194_D>{"ManaD"}.In(dota::TickPhase::Orders);
+  auto sys_e =
+      fn::System<sam194::S194_E>{"Watcher"}.Before<sam194::S194_D>();
+  fn::Systems graph{sys_a, sys_b, sys_c, sys_d, sys_e};
+  static_assert(decltype(graph)::kCount == 5);
+  {
+    char verr[256]{};
+    CHECK(graph.Validate(verr, sizeof(verr)));
+  }
+  // Cycle and unknown-edge validation names the systems involved.
+  {
+    auto xa =
+        fn::System<sam194::S194_CycX>{"CycX"}.After<sam194::S194_CycY>();
+    auto ya =
+        fn::System<sam194::S194_CycY>{"CycY"}.After<sam194::S194_CycX>();
+    fn::Systems cyc{xa, ya};
+    char err[256]{};
+    CHECK(!cyc.Validate(err, sizeof(err)));
+    CHECK(std::strstr(err, "CycX") != nullptr);
+    CHECK(std::strstr(err, "CycY") != nullptr);
+    auto za =
+        fn::System<sam194::S194_CycZ>{"CycZ"}.After<sam194::S194_Unlisted>();
+    fn::Systems unk{za};
+    CHECK(!unk.Validate(err, sizeof(err)));
+    CHECK(std::strstr(err, "CycZ") != nullptr);
+  }
+
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)s.hero;
+  (void)PopAllOrders(host);
+  host.Tick(910, 0.033f);
+  dota::SnapshotView snap = dota::World::Snapshot();
+  CHECK(snap.IsValid() && snap.Size() > 0);
+
+  sam194::ThreatRes threat{};
+  sam194::ManaRes mana{};
+  sam194::SnapSeen seen{};
+  dota::sys::Registry reg{};
+  reg.BindRead("Threat", &threat);
+  reg.BindWrite("Threat", &threat);
+  reg.BindWrite("Mana", &mana);
+  reg.BindWrite("Seen", &seen);
+
+  OrderEvent abuf[8]{}, bbuf[4]{}, cbuf[1]{}, dbuf[4]{}, ebuf[1]{};
+  dota::sys::Orders slices[5] = {
+      {abuf, 8, 0}, {bbuf, 4, 0}, {cbuf, 1, 0}, {dbuf, 4, 0}, {ebuf, 1, 0}};
+  dota::sys::Trace::Entry tbuf[16]{};
+  dota::sys::Trace trace{tbuf, 16};
+  dota::sys::AccessGuard guard{};
+  dota::sys::PollTracker polls{};
+  OrderEvent out[16]{};
+  std::memset(out, 0, sizeof(out));
+
+  dota::sys::RunCtx rt{};
+  rt.tick = 910;
+  rt.plugin_id = 0x194ULL;
+  rt.snap = &snap;
+  rt.reg = &reg;
+  rt.guard = &guard;
+  rt.trace = &trace;
+  rt.polls = &polls;
+  rt.slices = slices;
+  rt.n_slices = 5;
+  rt.out = out;
+  rt.out_cap = 16;
+  rt.deterministic = false;
+
+  // 1. Parallel run: A|C share wave 0 (rendezvous proves overlap), B and E
+  // share wave 1, D runs last; the merge stays in system-ID order either way.
+  // QA wants max parallel width: the host caps workers at 10 (ForTest 1-10
+  // and SetWorkerCount* refuses after start), so restart then force 10 here
+  // (restored below).
+  uint32_t sam194_saved_workers = 1;
+  {
+    dota::JobsPoolInfo pi0{};
+    if (api != nullptr && api->Jobs_PoolInfo != nullptr)
+      api->Jobs_PoolInfo(&pi0);
+    if (pi0.worker_count != 0)
+      sam194_saved_workers = pi0.worker_count;
+  }
+  CHECK(host.JobsSetWorkerCountForTest != nullptr);
+  CHECK(host.JobsRestartPool != nullptr);
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(10));
+  sam194::g_meet_a.store(0);
+  sam194::g_meet_c.store(0);
+  sam194::g_meet_on.store(true);
+  fn::RunStats st = graph.Run(rt);
+  sam194::g_meet_on.store(false);
+  CHECK(st.ok);
+  CHECK(st.systems == 5);
+  CHECK(st.waves == 3);
+  CHECK(st.orders == 4);
+  CHECK(st.traced == 5);
+  CHECK(threat.v == 1);
+  CHECK(mana.v == 1100);
+  CHECK(seen.seen);
+  CHECK(seen.threat_v == 1);
+  CHECK(out[0].int_param / 10 == 11);
+  CHECK(out[1].int_param / 10 == 12);
+  CHECK(out[2].int_param == 211); // B saw A's write (read-after-write)
+  CHECK(out[3].int_param / 10 == 41);
+  {
+    dota::JobsPoolInfo pi{};
+    if (api != nullptr && api->Jobs_PoolInfo != nullptr)
+      api->Jobs_PoolInfo(&pi);
+    std::printf("[Suite SAM-194] pool workers=%u rendezvous spins a=%d c=%d\n",
+                pi.worker_count, sam194::g_spins_a, sam194::g_spins_c);
+    // Overlap proof: both sides of the wave-0 rendezvous arrived while the
+    // peer was still inside, and the trace shows two distinct tasks.
+    // Every system ran exactly once either way.
+    uint64_t task_a = 0, task_c = 0;
+    bool ran[5] = {};
+    for (uint32_t i = 0; i < st.traced && i < 16; ++i) {
+      if (tbuf[i].sys == 0)
+        task_a = tbuf[i].task;
+      if (tbuf[i].sys == 2)
+        task_c = tbuf[i].task;
+      ran[tbuf[i].sys] = true;
+    }
+    for (int i = 0; i < 5; ++i)
+      CHECK(ran[i]);
+    if (pi.worker_count >= 2) {
+      CHECK(sam194::g_spins_a < sam194::kMeetBound);
+      CHECK(sam194::g_spins_c < sam194::kMeetBound);
+      if (task_a != 0 && task_c != 0)
+        CHECK(task_a != task_c);
+    }
+  }
+
+  // 2. Determinism: same tick+plugin rerun (parallel) is byte-identical;
+  // the deterministic run matches it too (steals never reorder the merge).
+  OrderEvent first[16]{};
+  std::memcpy(first, out, sizeof(first));
+  const size_t first_n = st.orders;
+  const int threat_v = threat.v;
+  const int mana_v = mana.v;
+  CHECK(dota::sys::SeedForTick(910, 0x194ULL) ==
+        dota::sys::SeedForTick(910, 0x194ULL));
+  CHECK(dota::sys::SeedForTick(910, 0x194ULL) !=
+        dota::sys::SeedForTick(911, 0x194ULL));
+  {
+    fn::Rng ra(dota::sys::SeedForTick(910, 0x194ULL));
+    fn::Rng rb(dota::sys::SeedForTick(910, 0x194ULL));
+    CHECK(ra.NextU64() == rb.NextU64());
+    fn::Rng fa = ra.Fork("ThreatA");
+    fn::Rng fb = rb.Fork("ThreatA");
+    CHECK(fa.NextU64() == fb.NextU64());
+  }
+  CHECK(fn::GameTime::FromTick(fn::Tick{910}).Seconds() ==
+        fn::GameTime::FromTick(fn::Tick{910}).Seconds());
+  threat = {};
+  mana = {};
+  seen = {};
+  trace.next.store(0);
+  guard.Reset();
+  polls = dota::sys::PollTracker{};
+  std::memset(out, 0, sizeof(out));
+  rt.deterministic = false;
+  sam194::g_meet_on.store(false); // no rendezvous: every system notes, the
+                                  // merge must still match st byte-for-byte
+  fn::RunStats st2 = graph.Run(rt);
+  CHECK(st2.ok && st2.orders == first_n);
+  CHECK(std::memcmp(out, first, first_n * sizeof(OrderEvent)) == 0);
+  CHECK(threat.v == threat_v && mana.v == mana_v);
+  host.JobsRestartPool();
+  CHECK(host.JobsSetWorkerCountForTest(sam194_saved_workers));
+  threat = {};
+  mana = {};
+  seen = {};
+  trace.next.store(0);
+  guard.Reset();
+  polls = dota::sys::PollTracker{};
+  std::memset(out, 0, sizeof(out));
+  rt.deterministic = true;
+  fn::RunStats st3 = graph.Run(rt);
+  CHECK(st3.ok && st3.orders == first_n);
+  CHECK(std::memcmp(out, first, first_n * sizeof(OrderEvent)) == 0);
+  // Fixed topo order in the deterministic trace: explicit edge
+  // Watcher(4) -> ManaD(3) runs against the IDs, so ID order would violate
+  // the graph (deterministic mode follows g.topo, lowest ID breaks ties).
+  CHECK(st3.traced == 5);
+  const uint8_t expect_topo[5] = {0, 1, 2, 4, 3};
+  for (uint32_t i = 0; i < st3.traced; ++i)
+    CHECK(tbuf[i].sys == expect_topo[i] && tbuf[i].seq == i);
+
+  // 3. Dev guard names both systems on a write-write conflict.
+  {
+    dota::sys::AccessGuard g2{};
+    const int res = 0;
+    const void *key = &res;
+    CHECK(g2.Enter(key, "Alpha", "ResX", true) == 0);
+    CHECK(g2.Enter(key, "Beta", "ResX", true) == 1);
+    char msg[160]{};
+    CHECK(g2.FormatConflict(msg, sizeof(msg)) > 0);
+    CHECK(std::strstr(msg, "Alpha") != nullptr);
+    CHECK(std::strstr(msg, "Beta") != nullptr);
+    g2.Reset();
+    CHECK(g2.Enter(key, "Alpha", "ResX", false) == 0);
+    CHECK(g2.Enter(key, "Beta", "ResX", false) == 0);
+    g2.Exit(key, "Alpha", false);
+    g2.Exit(key, "Beta", false);
+    CHECK(g2.Enter(key, "Alpha", "ResX", false) == 0);
+    CHECK(g2.Enter(key, "Gamma", "ResX", true) == 1);
+    CHECK(g2.FormatConflict(msg, sizeof(msg)) > 0);
+    CHECK(std::strstr(msg, "Gamma") != nullptr);
+    CHECK(std::strstr(msg, "Alpha") != nullptr);
+    g2.Reset();
+    // Ownerless Exit never steals another system's hold.
+    CHECK(g2.Enter(key, "Alpha", "ResX", true) == 0);
+    g2.Exit(key, "Beta", true); // wrong owner: no-op
+    CHECK(g2.Enter(key, "Beta", "ResX", true) == 1);
+    CHECK(g2.FormatConflict(msg, sizeof(msg)) > 0);
+    CHECK(std::strstr(msg, "Alpha") != nullptr);
+    CHECK(std::strstr(msg, "Beta") != nullptr);
+    g2.Reset();
+  }
+
+  // 3b. R2-major regressions: an Orders-only pair shares one wave (dev
+  // guard skips private slices, both orders merge in ID order); an explicit
+  // edge against the IDs plus a shared write-write resource stays valid.
+  {
+    OrderEvent oabuf[2]{}, obbuf[2]{};
+    dota::sys::Orders oslices[2] = {{oabuf, 2, 0}, {obbuf, 2, 0}};
+    dota::sys::Trace::Entry otbuf[4]{};
+    dota::sys::Trace otrace{otbuf, 4};
+    dota::sys::AccessGuard oguard{};
+    OrderEvent oout[4]{};
+    std::memset(oout, 0, sizeof(oout));
+    dota::sys::RunCtx ort{};
+    ort.tick = 911;
+    ort.plugin_id = 0x194ULL;
+    ort.guard = &oguard;
+    ort.trace = &otrace;
+    ort.slices = oslices;
+    ort.n_slices = 2;
+    ort.out = oout;
+    ort.out_cap = 4;
+    auto ord_a = fn::System<sam194::S194_OrdA>{"OrdA"};
+    auto ord_b = fn::System<sam194::S194_OrdB>{"OrdB"};
+    fn::Systems ord_graph{ord_a, ord_b};
+    char oerr[128]{};
+    CHECK(ord_graph.Validate(oerr, sizeof(oerr)));
+    fn::RunStats ost = ord_graph.Run(ort);
+    CHECK(ost.ok);
+    CHECK(ost.waves == 1);
+    CHECK(ost.orders == 2);
+    CHECK(oout[0].int_param == 501 && oout[1].int_param == 502);
+    // Null merge sink: slices are counted as dropped, not lost silently.
+    ort.out = nullptr;
+    fn::RunStats onull = ord_graph.Run(ort);
+    CHECK(onull.ok);
+    CHECK(onull.orders == 0);
+    CHECK(onull.dropped_orders == 2);
+  }
+  {
+    // Direct: explicit 1->0 (Before) plus WW on Mana — valid, edge order wins.
+    sam194::ManaRes wmana{};
+    dota::sys::Registry wreg{};
+    wreg.BindWrite("Mana", &wmana);
+    dota::sys::Trace::Entry wtbuf[4]{};
+    dota::sys::Trace wtrace{wtbuf, 4};
+    dota::sys::AccessGuard wguard{};
+    dota::sys::RunCtx wrt{};
+    wrt.tick = 912;
+    wrt.plugin_id = 0x194ULL;
+    wrt.reg = &wreg;
+    wrt.guard = &wguard;
+    wrt.trace = &wtrace;
+    wrt.deterministic = true;
+    auto ww_a = fn::System<sam194::S194_WwA>{"WwA"};
+    auto ww_b = fn::System<sam194::S194_WwB>{"WwB"}.Before<sam194::S194_WwA>();
+    fn::Systems ww_graph{ww_a, ww_b};
+    char werr[192]{};
+    CHECK(ww_graph.Validate(werr, sizeof(werr)));
+    fn::RunStats wst = ww_graph.Run(wrt);
+    CHECK(wst.ok);
+    CHECK(wst.waves == 2);
+    CHECK(wst.traced == 2);
+    CHECK(wtbuf[0].sys == 1 && wtbuf[1].sys == 0);
+    CHECK(wmana.v == 11);
+  }
+  {
+    // Transitive (review counterexample): explicit 1->2, 2->0 plus WW on
+    // pair (0,1) — reachable 1~>0, so no 0->1 arc and no false cycle.
+    sam194::ManaRes tmana{};
+    dota::sys::Registry treg{};
+    treg.BindWrite("Mana", &tmana);
+    dota::sys::Trace::Entry ttbuf[4]{};
+    dota::sys::Trace ttrace{ttbuf, 4};
+    dota::sys::AccessGuard tguard{};
+    dota::sys::RunCtx trt{};
+    trt.tick = 913;
+    trt.plugin_id = 0x194ULL;
+    trt.reg = &treg;
+    trt.guard = &tguard;
+    trt.trace = &ttrace;
+    trt.deterministic = true;
+    auto t0 = fn::System<sam194::S194_T0>{"T0"}.After<sam194::S194_T2>();
+    auto t1 = fn::System<sam194::S194_T1>{"T1"};
+    auto t2 = fn::System<sam194::S194_T2>{"T2"}.After<sam194::S194_T1>();
+    fn::Systems t_graph{t0, t1, t2};
+    char terr[192]{};
+    CHECK(t_graph.Validate(terr, sizeof(terr)));
+    fn::RunStats tst = t_graph.Run(trt);
+    CHECK(tst.ok);
+    CHECK(tst.waves == 3);
+    CHECK(tst.traced == 3);
+    CHECK(ttbuf[0].sys == 1 && ttbuf[1].sys == 2 && ttbuf[2].sys == 0);
+    CHECK(tmana.v == 11);
+    // The dropped planning arc is still a Describe edge: explicit order
+    // 1->2->0 plus the 0->1 write-write conflict (one pair, two edges).
+    char tdesc[512]{};
+    CHECK(t_graph.Describe(tdesc, sizeof(tdesc), &treg, nullptr) > 0);
+    CHECK(std::strstr(tdesc, "edge 0 -> 1 write-write:Mana") != nullptr);
+  }
+
+  // 4. Event policies over one tick batch (Latest uses change ticks;
+  // Merge folds the whole batch).
+  {
+    struct DEv {
+      uint32_t target;
+      int dmg;
+      uint32_t tick;
+    };
+    DEv evs[5] = {{1, 10, 7}, {2, 20, 9}, {1, 30, 9}, {3, 40, 12}, {2, 50, 12}};
+    const uint32_t ticks[5] = {7, 9, 9, 12, 12};
+    DEv kept[8]{};
+    uint32_t dropped = 0;
+    CHECK(dota::sys::ev::CopyAll(std::span<const DEv>(evs, 5),
+                                 std::span<DEv>(kept, 8), &dropped) == 5);
+    CHECK(dropped == 0);
+    DEv small[3]{};
+    dropped = 0;
+    CHECK(dota::sys::ev::CopyAll(std::span<const DEv>(evs, 5),
+                                 std::span<DEv>(small, 3), &dropped) == 3);
+    CHECK(dropped == 2);
+    DEv last{};
+    CHECK(dota::sys::ev::Latest(std::span<const DEv>(evs, 5),
+                                std::span<const uint32_t>(ticks, 5), &last));
+    CHECK(last.tick == 12 && last.target == 2 && last.dmg == 50);
+    DEv up[2]{};
+    dropped = 0;
+    CHECK(dota::sys::ev::UpTo(std::span<const DEv>(evs, 5), 2,
+                               std::span<DEv>(up, 2), &dropped) == 2);
+    CHECK(dropped == 3 && up[0].dmg == 10 && up[1].dmg == 20);
+    const int total = dota::sys::ev::Merge(
+        std::span<const DEv>(evs, 5), 0,
+        [](int acc, const DEv &e) { return acc + e.dmg; });
+    CHECK(total == 150);
+    size_t batches = 0;
+    size_t batch_n = 0;
+    dota::sys::ev::DispatchBatch(std::span<const DEv>(evs, 5),
+                                 [&](std::span<const DEv> b) {
+                                   ++batches;
+                                   batch_n = b.size();
+                                 });
+    CHECK(batches == 1 && batch_n == 5);
+    // Empty tick span falls back to batch order (last element wins).
+    CHECK(dota::sys::ev::Latest(std::span<const DEv>(evs, 5),
+                                std::span<const uint32_t>(), &last));
+    CHECK(last.dmg == 50);
+    CHECK(!dota::sys::ev::Latest(std::span<const DEv>(),
+                                 std::span<const uint32_t>(), &last));
+  }
+
+  // 5. Profile: Describe shows the graph and the polled-every-tick waits.
+  {
+    char desc[2048]{};
+    CHECK(graph.Describe(desc, sizeof(desc), &reg, &polls) > 0);
+    CHECK(std::strstr(desc, "ThreatA") != nullptr);
+    CHECK(std::strstr(desc, "ManaC") != nullptr);
+    CHECK(std::strstr(desc, "Watcher") != nullptr);
+    CHECK(std::strstr(desc, "edge 0 -> 1 order") != nullptr);
+    CHECK(std::strstr(desc, "edge 2 -> 3 write-write:Mana") != nullptr);
+    CHECK(std::strstr(desc, "edge 0 -> 4 read-write:Threat") != nullptr);
+    CHECK(std::strstr(desc, "wave=") != nullptr);
+    // Phase renders as its numeric TickPhase value: derive the probe from the
+    // enum so a TickPhase reorder cannot silently break it.
+    char phase_probe[24]{};
+    std::snprintf(phase_probe, sizeof(phase_probe), "phase=%u",
+                  static_cast<unsigned>(dota::TickPhase::Orders));
+    CHECK(std::strstr(desc, phase_probe) != nullptr); // ManaD emits in Orders
+    CHECK(std::strstr(desc, "poll 's194-wait'") != nullptr);
+    CHECK(std::strstr(desc, "poll 's194-snap'") != nullptr);
+  }
+
+  dota::SnapshotRelease(snap);
+  host.MockReset();
+  std::printf("[Suite SAM-194] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE SAM-228: cheap world branch ====================
 // plan_v3 W-01…W-05, W-17 (В6-1): Fork COW, Fidelity, модель (шаг, движение,
 // атаки, способности, откаты), детерминизм, память ветви в арене.
@@ -31293,6 +31851,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam187(host, api);
   ok = ok && RunSuiteSam195(host, api);
   ok = ok && RunSuiteSam190(host, api);
+  ok = ok && RunSuiteSam194(host, api);
   ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam175(host, api, paths);
