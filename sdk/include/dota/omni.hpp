@@ -20,6 +20,7 @@
 #include "dota/events.hpp"
 #include "dota/live.hpp"
 #include "dota/low.hpp"
+#include "dota/value_kinds.hpp"
 #include "dota/farm.hpp"
 #include "dota/generated/abilities.gen.hpp"
 #include "dota/generated/buffs.gen.hpp"
