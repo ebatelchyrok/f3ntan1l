@@ -387,10 +387,24 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # TickPhaseName + TickLate; no new includes) + 112 (DOTA_VERB(Any, None,
 # Normal) + comment on Supervision_ReportComponentFault, required by the
 # verb-levels ratchet; metadata, not an include) = 11751274 at 82 files.
-CLOSURE_BYTES_PIN = 11753059  # SAM-195 CI fix 2: 11752825 + 234 (review-1
-# phase.hpp/snapshot.hpp executor notes +147 as measured, +87 DOTA_VERB(Any,
-# None, Normal) on Exec_EnqueueGame required by the verb-levels ratchet;
-# metadata, not an include; context.hpp/exec_sched.hpp not in lion closure).
+# SAM-195: 11751274 + 1551 (bridge_def +1013: 2 Exec_EnqueueGame/
+# Exec_EnqueuePool Appendix [Group:Jobs] verbs + abi_autogen +538:
+# kCurrentApiVersion 0x001E000A->0x001E000B, kApiPin/kApiCount 599->601
+# re-pin; context.hpp/exec_sched.hpp not in lion closure) = 11752825.
+# SAM-195 CI fix 2: 11752825 + 234 (review-1 phase.hpp/snapshot.hpp executor
+# notes +147 as measured, +87 DOTA_VERB(Any, None, Normal) on
+# Exec_EnqueueGame required by the verb-levels ratchet; metadata, not an
+# include; context.hpp/exec_sched.hpp not in lion closure) = 11753059.
+# SAM-193 (dev): 11751274 + 4011 (fault.hpp: FaultECode E2001-E2010 +
+# AppendFaultUserLine/AppendFaultAuthorReport report sinks; R-15/R-16 error
+# index, no new includes) = 11755285; round-1 review + 866 (fault.hpp
+# 10630 -> 11496: dropped counter + truncation mark in author report +
+# Because carry-over; struct size unchanged, no new includes) = 11756151.
+# Merge SAM-195 + dev SAM-193 (this merge, union): 11753059 (SAM-195 pin) +
+# 4877 (dev-only fault.hpp 6619 -> 11496, disjoint files) = 11757936 at
+# 82 files, re-measured via this tool's output on the merged tree (per-side
+# deltas add exactly, no member left the closure); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11757936
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
