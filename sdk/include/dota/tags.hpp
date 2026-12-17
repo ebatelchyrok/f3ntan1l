@@ -61,18 +61,21 @@ public:
     const float expire = now + ttl.seconds;
     size_t free_idx = Cap;
     size_t oldest_idx = 0;
+    // Full scan: an earlier free slot must not shadow a live mark for the
+    // same target in a later slot (re-mark would duplicate the row and
+    // overcount Size while Clear hides the stale duplicate from Has/Get).
     for (size_t i = 0; i < Cap; ++i) {
-      if (!slots_[i].used) {
-        free_idx = i;
-        break;
-      }
-      if (slots_[i].target == target.Id()) {
+      if (slots_[i].used && slots_[i].target == target.Id()) {
         slots_[i].value = value;
         slots_[i].expire = expire;
         return;
       }
-      if (slots_[i].expire < slots_[oldest_idx].expire)
+      if (!slots_[i].used) {
+        if (free_idx == Cap)
+          free_idx = i;
+      } else if (slots_[i].expire < slots_[oldest_idx].expire) {
         oldest_idx = i;
+      }
     }
     if (free_idx < Cap) {
       slots_[free_idx] = Slot{target.Id(), value, expire, true};

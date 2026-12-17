@@ -14817,6 +14817,29 @@ struct BatchCounter {
   int batches = 0;
 };
 
+struct CastCounter {
+  // Const handler: exercises the const member-function deduction.
+  void OnCast(const dota::ev::AbilityCast &) const { ++n; }
+  mutable int n = 0;
+};
+
+inline void PostCast(const dota::detail::CoreApiTable *api, Handle entity,
+                     Hash32 ability) {
+  GameEventExAbi ev{};
+  ev.name = static_cast<Hash32>(events::GameEventId::DotaPlayerBeginCast);
+  ev.entity = entity;
+  ev.value_count = 2;
+  ev.values[0].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::Abilityname);
+  ev.values[0].type = static_cast<uint8_t>(events::GameEventKeyType::String);
+  ev.values[0].i = static_cast<int64_t>(ability);
+  ev.values[1].key_hash =
+      static_cast<uint32_t>(events::GameEventKey::PlayerID);
+  ev.values[1].type = static_cast<uint8_t>(events::GameEventKeyType::Short);
+  ev.values[1].i = 0;
+  api->Events_PostGameEx(&ev);
+}
+
 inline void PostKills(const dota::detail::CoreApiTable *api, Handle entity,
                       int count) {
   for (int i = 0; i < count; ++i) {
@@ -14890,6 +14913,16 @@ bool RunSuiteSam200(const HostBindings &host,
   CHECK(d.Drops(2) == 75);
   CHECK(d.Drops(0) == 0);
   CHECK(d.Drops(4) == 0);
+
+  // ---- 1b. Post-Build Add re-sorts: drops stay with their rows. ----
+  sam200_detail::KillCounter c_extra;
+  dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_extra{};
+  auto b_extra = on_extra.Bind(&c_extra).Up<1>().Priority(1000);
+  CHECK(d.Add(b_extra.Erase()));
+  CHECK(d.Size() == 6);
+  // Priority 1000 sorts first; the Up<5> row moved 2 -> 3 with its drops.
+  CHECK(d.Drops(3) == 75);
+  CHECK(d.Drops(0) == 0);
 
   // ---- 2. Priority: higher runs first on the same event. ----
   int log[4]{};
@@ -14980,6 +15013,21 @@ bool RunSuiteSam200(const HostBindings &host,
   CHECK(marks.Size() == 0);
   CHECK(!marks.Has(foe));
 
+  // ---- 6b. Re-mark after an earlier slot was freed: no duplicate row. ----
+  dota::PluginTag<int> rem;
+  const CNPC u0(Handle{s.hero}), u1(Handle{s.enemy_hero});
+  rem.Mark(u0, 1, dota::Duration{1000.0f});
+  rem.Mark(u1, 2, dota::Duration{1000.0f});
+  CHECK(rem.Size() == 2);
+  rem.Clear(u0);
+  CHECK(rem.Size() == 1);
+  rem.Mark(u0, 3, dota::Duration{1000.0f});
+  CHECK(rem.Size() == 2);
+  CHECK(rem.Has(u0));
+  CHECK(rem.Has(u1));
+  auto rv = rem.Get(u0);
+  CHECK(rv.HasValue() && *rv == 3);
+
   // ---- 7. fn::Signal + fn::rx::Computed (no world needed). ----
   fn::Signal<int> sig(1);
   int calls_a = 0, last = 0;
@@ -15017,6 +15065,28 @@ bool RunSuiteSam200(const HostBindings &host,
   CHECK(twice.Get() == 8);
   CHECK(evals == 3);
 
+  // ---- 7b. Ability routing: Where on the ability hash plus Enemy side
+  // (task spelling On<ev::AbilityCast>().Where(...).Enemy()).
+  static_assert(std::is_same_v<dota::ev::AbilityCast, dota::ev::BeginCast>);
+  sam200_detail::CastCounter c_cast;
+  dota::On<dota::ev::AbilityCast, &sam200_detail::CastCounter::OnCast>
+      on_cast{};
+  const Hash32 kBlink = Hash("item_blink");
+  auto b_cast = on_cast.Bind(&c_cast)
+                    .Where([kBlink](const dota::ev::AbilityCast &c) {
+                      auto ab = c.Abilityname();
+                      return ab.HasValue() && *ab == kBlink;
+                    })
+                    .Enemy();
+  dota::Dispatcher dcast;
+  CHECK(dcast.Build(b_cast.Erase()));
+  sam200_detail::PostCast(api, Handle{s.enemy_hero}, kBlink);
+  sam200_detail::PostCast(api, Handle{s.enemy_hero},
+                          Hash("lion_finger_of_death"));
+  sam200_detail::PostCast(api, Handle{s.hero}, kBlink);
+  CHECK(dcast.Poll(cursor) == 1);
+  CHECK(c_cast.n == 1);
+
   // ---- 8. Dispatch parity with a manual switch (50-event batch). ----
   sam200_detail::KillCounter c_par;
   dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_par{};
@@ -15053,9 +15123,9 @@ bool RunSuiteSam200(const HostBindings &host,
   std::printf("[Suite SAM-200] dispatch=%lldns manual=%lldns over 50 "
               "events\n",
               static_cast<long long>(disp_ns), static_cast<long long>(man_ns));
-  // Gateway: same linear shape, no allocators — generous 8x headroom plus
-  // 1ms slack so shared CI runners never flake on the comparison itself.
-  CHECK(disp_ns <= man_ns * 8 + 1000000);
+  // Gateway: same linear shape, no allocators — 2x headroom plus 1ms
+  // slack so shared CI runners never flake on the comparison itself.
+  CHECK(disp_ns <= man_ns * 2 + 1000000);
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
   std::printf("[Suite SAM-200] PASSED\n");

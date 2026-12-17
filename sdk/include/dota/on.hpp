@@ -8,10 +8,14 @@
 //   };
 //
 //   Hunter h;
-//   auto sub = h.kills.Enemy().Priority(100).Erase();
+//   auto bound = h.kills.Bind(&h).Enemy().Priority(100);
 //   dota::Dispatcher d;
-//   d.Build(sub);
+//   d.Build(bound.Erase());
 //   const size_t calls = d.Poll(cursor);  // per-subscriber policy applied
+//
+// Erase borrows the bound On's predicate/fold storage and records its
+// instance: call it on the bound object you keep alive (never on a chained
+// temporary), and keep that bound On alive until the last Poll.
 //
 // Policies (R-17): All (every event), Latest (last match per Poll),
 // Up<N> (first N matches, the rest counted as drops), Merge(f) (fold the
@@ -29,6 +33,7 @@
 #include "dota/event_semantics.hpp"
 #include "dota/events.hpp"
 #include "dota/query.hpp"
+#include "fn/crt.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -85,6 +90,18 @@ struct BeginCast : events::payload::DotaPlayerBeginCast::View {
     return BeginCast{raw};
   }
 };
+// Task spelling for the cast-routing subscription (plan_v3 A-08 example
+// `On<ev::AbilityCast>().Where(...).Enemy()`): the player BeginCast event.
+// Filter by ability inside Where — Abilityname() carries the hashed ability
+// name, compared against the compile-time hash (no strings at runtime):
+//   On<ev::AbilityCast, &Self::OnCast> on{};
+//   auto bound = on.Bind(&self)
+//                    .Where([](const ev::AbilityCast &c) {
+//                      auto ab = c.Abilityname();
+//                      return ab.HasValue() && *ab == Hash("item_blink");
+//                    })
+//                    .Enemy();
+using AbilityCast = BeginCast;
 struct NonPlayerBeginCast : events::payload::DotaNonPlayerBeginCast::View {
   using View::View;
   static constexpr game_events::GameEventId kEvent =
@@ -183,9 +200,17 @@ SingleOwner<C, Ev> DeduceOwner(void (C::*)(const Ev &));
 template <typename C, typename Ev>
 SingleOwner<C, Ev> DeduceOwner(void (C::*)(const Ev &) noexcept);
 template <typename C, typename Ev>
+SingleOwner<C, Ev> DeduceOwner(void (C::*)(const Ev &) const);
+template <typename C, typename Ev>
+SingleOwner<C, Ev> DeduceOwner(void (C::*)(const Ev &) const noexcept);
+template <typename C, typename Ev>
 BatchOwner<C, Ev> DeduceOwner(void (C::*)(const Ev *, size_t));
 template <typename C, typename Ev>
 BatchOwner<C, Ev> DeduceOwner(void (C::*)(const Ev *, size_t) noexcept);
+template <typename C, typename Ev>
+BatchOwner<C, Ev> DeduceOwner(void (C::*)(const Ev *, size_t) const);
+template <typename C, typename Ev>
+BatchOwner<C, Ev> DeduceOwner(void (C::*)(const Ev *, size_t) const noexcept);
 template <auto H, typename = void> struct OwnerOf {
   static_assert(kAlwaysFalse<decltype(H)>,
                 "dota::On handler must be a member function &Self::Handler");
@@ -289,11 +314,14 @@ static_assert(std::is_trivially_copyable_v<Sub>);
 
 namespace detail {
 namespace onhook {
-inline void SortSubs(Sub *subs, size_t n) noexcept {
+inline void SortSubs(Sub *subs, uint64_t *drops, size_t n) noexcept {
   // Insertion sort (stable: same id+priority keeps Bind order). The table is
   // built once and n <= 32, so quadratic build is noise next to one Poll.
+  // Drops travel with their row: a post-Build Add re-sorts, and Drops(i)
+  // must still report row i's own drops.
   for (size_t i = 1; i < n; ++i) {
     Sub key = subs[i];
+    uint64_t key_drops = drops[i];
     size_t j = i;
     while (j > 0 &&
            (static_cast<uint32_t>(subs[j - 1].id) >
@@ -301,9 +329,11 @@ inline void SortSubs(Sub *subs, size_t n) noexcept {
             (subs[j - 1].id == key.id &&
              subs[j - 1].priority < key.priority))) {
       subs[j] = subs[j - 1];
+      drops[j] = drops[j - 1];
       --j;
     }
     subs[j] = key;
+    drops[j] = key_drops;
   }
 }
 } // namespace onhook
@@ -344,6 +374,8 @@ public:
                       !std::is_same_v<Policy, policy::Batch>,
                   "dota::On: dota::policy::Batch needs a batch handler "
                   "void (const Ev*, size_t)");
+    FN_ASSERT(self_ != nullptr, "dota::On::Erase without Bind(&self): keep "
+                                "the bound On alive and erase from it");
     Sub s{};
     s.id = Ev::kEvent;
     s.priority = priority_;
@@ -545,7 +577,7 @@ public:
     subs_[n_] = s;
     drops_[n_] = 0;
     ++n_;
-    detail::onhook::SortSubs(subs_, n_);
+    detail::onhook::SortSubs(subs_, drops_, n_);
     return true;
   }
 
@@ -567,6 +599,10 @@ public:
     uint8_t idx[kGameEventExRingCap]{};
     for (size_t s = 0; s < n_; ++s) {
       const Sub &sub = subs_[s];
+      // Unbound rows (default-built Sub, never erased from a bound On)
+      // must not dereference a null instance.
+      if (sub.self == nullptr)
+        continue;
       size_t matched = 0;
       for (size_t i = 0; i < m; ++i) {
         events::GameEventView v(&buf[i]);

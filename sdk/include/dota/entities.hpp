@@ -1962,6 +1962,10 @@ public:
   // intersects the codegen kCodedStates union, enumerates NPC_GetModifiers
   // and matches BuffId against the kCodedTags table (catches hex-class
   // states the verbs miss when the snapshot mask is not set).
+  // Coverage note: only states present in the verbs or the kCodedTags rows
+  // can report true; Sleep/Fear/Taunt resolve once codegen carries their
+  // kStates facts. The snapshot holds 32 modifiers: past 32 live modifiers
+  // the table path may miss a coded row (documented cap, no heap to grow).
   // Cost: up to nine verbs on the fast path; the table path adds one
   // NPC_GetModifiers verb plus one NameHash per active modifier; no allocation.
   // Thread: game thread, any tick phase that may read entities.

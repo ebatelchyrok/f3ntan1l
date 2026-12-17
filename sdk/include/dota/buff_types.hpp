@@ -142,6 +142,11 @@ constexpr Tag operator|(State a, Tag b) noexcept { return b | a; }
 // mirror State one-to-one; Disabled is the crowd-control class (stun, hex,
 // root, silence, mute, disarm, sleep, fear, taunt). Break/invisibility/
 // invulnerability/magic-immunity are states, not crowd control.
+// Coverage note: Sleep/Fear/Taunt/Break have no ModifierState counterpart,
+// so the live state verbs never report them today; they resolve only through
+// the kCodedTags table once codegen carries their kStates facts (today the
+// table covers the hex class: Disarmed/Hexed/Silenced). Has(Tag) answers
+// from what the engine exposes, not from the Disabled spelling alone.
 namespace Status {
 inline constexpr Tag Stunned{State::Stunned};
 inline constexpr Tag Hexed{State::Hexed};
