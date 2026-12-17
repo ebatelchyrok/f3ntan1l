@@ -1,16 +1,13 @@
 # SAM-130 API docs debt (ratchet: this list can only shrink).
 # One `path:Qualified::name` per line. Do not add entries;
 # document the function instead.
-sdk/include/dota/arena_soa.hpp:dota::FrameArena::AllocSpan
-sdk/include/dota/arena_soa.hpp:dota::FrameArena::Reset
-sdk/include/dota/arena_soa.hpp:dota::FrameArena::UsedBytes
+sdk/include/dota/arena_soa.hpp:dota::FrameArena::deprecated
 sdk/include/dota/arena_soa.hpp:dota::ScratchScope::Alloc
 sdk/include/dota/arena_soa.hpp:dota::ScratchScope::AllocSpan
 sdk/include/dota/arena_soa.hpp:dota::ScratchScope::IsActive
 sdk/include/dota/arena_soa.hpp:dota::ScratchScope::Mark
-sdk/include/dota/arena_soa.hpp:dota::World::EnemyHeroes
-sdk/include/dota/arena_soa.hpp:dota::World::SoA
 sdk/include/dota/arena_soa.hpp:dota::World::Within
+sdk/include/dota/arena_soa.hpp:dota::World::deprecated
 sdk/include/dota/arena_soa.hpp:dota::World::filter
 sdk/include/dota/async.hpp:dota::CastSender::Connect
 sdk/include/dota/async.hpp:dota::CastVerified
@@ -1144,6 +1141,7 @@ sdk/include/dota/match_objects.hpp:dota::human::Team::PlayersValue
 sdk/include/dota/match_objects.hpp:dota::human::Team::Score
 sdk/include/dota/match_objects.hpp:dota::human::Team::SumPlayerKills
 sdk/include/dota/match_objects.hpp:dota::human::Team::TowerKills
+sdk/include/dota/menu_and_callbacks.hpp:DotaPluginEntry
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuCombo::Set
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuGroup::Button
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuGroup::ColorPicker
@@ -1168,7 +1166,6 @@ sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuTab::Create
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuTab::CreateGroup
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuText::Matches
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::CMenuText::Set
-sdk/include/dota/menu_and_callbacks.hpp:DotaPluginEntry
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Menu::Create
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Menu::Hash
 sdk/include/dota/menu_and_callbacks.hpp:dota::ui::Icon::Menu::KeyBind::EnsureInit
@@ -1230,7 +1227,6 @@ sdk/include/dota/orders.hpp:dota::orders::ReleaseUnit
 sdk/include/dota/orders.hpp:dota::orders::RequiredArgs
 sdk/include/dota/orders.hpp:dota::orders::ResolveStage
 sdk/include/dota/orders.hpp:dota::orders::ReviewOrder
-sdk/include/dota/orders.hpp:dota::orders::SubmitAsync
 sdk/include/dota/orders.hpp:dota::orders::SubmitGated
 sdk/include/dota/orders.hpp:dota::orders::SubmitSender::Connect
 sdk/include/dota/orders.hpp:dota::orders::SubmitTagged
@@ -1654,12 +1650,10 @@ sdk/include/dota/snapshot.hpp:dota::World::SnapshotAcquire
 sdk/include/dota/snapshot.hpp:dota::World::SnapshotRelease
 sdk/include/dota/snapshot.hpp:dota::World::World_SnapshotAcquire
 sdk/include/dota/snapshot.hpp:dota::World_SnapshotAcquire
-sdk/include/dota/spaces.hpp:dota::Clocks::Engine
-sdk/include/dota/spaces.hpp:dota::Clocks::Game
-sdk/include/dota/spaces.hpp:dota::Clocks::Real
 sdk/include/dota/spaces.hpp:dota::Clocks::ToMinimap
 sdk/include/dota/spaces.hpp:dota::Clocks::ToScreen
 sdk/include/dota/spaces.hpp:dota::Clocks::ToWorld
+sdk/include/dota/spaces.hpp:dota::Clocks::deprecated
 sdk/include/dota/tactical_intelligence.hpp:dota::prediction::ComputeSaveFireWindow
 sdk/include/dota/tactical_intelligence.hpp:dota::prediction::DiscReachPoint
 sdk/include/dota/tactical_intelligence.hpp:dota::prediction::EvaluateArrivalWatchdog

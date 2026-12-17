@@ -2,6 +2,7 @@
 
 #include "dota/async.hpp"
 #include "dota/config.hpp"
+#include "dota/context.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/events.hpp"
 #include "dota/live.hpp"
@@ -9,6 +10,7 @@
 #include "dota/net.hpp"
 #include "dota/phase.hpp"
 #include "dota/prediction.hpp"
+#include "dota/scopes.hpp"
 #include "dota/services.hpp"
 #include "dota/value_kinds.hpp"
 #include "fn/strbuf.hpp"
@@ -56,16 +58,23 @@ template <typename DecayFn> struct MenuCallbackHolder : MenuCallbackNode {
 
 inline MenuCallbackNode *g_MenuCallbacks = nullptr;
 
+// Owner tag for the hook subscription being wired right now (game-thread
+// only): set to the plugin instance around wire_fn/OnLoad in
+// RegisterPluginImpl so SubscribeTrackedHook attributes each id to the
+// plugin that owns it. Null outside wiring (manual runtime subscribes).
+inline void *g_SubscribeOwner = nullptr;
+
 struct PluginSubscriptionRegistry {
   static constexpr size_t kMaxHookSubscriptions = 128;
   static constexpr size_t kMaxStatelessMenuWidgets = 256;
 
   std::array<uint64_t, kMaxHookSubscriptions> hook_ids{};
+  std::array<void *, kMaxHookSubscriptions> hook_owners{};
   size_t hook_count = 0;
   std::array<uint64_t, kMaxStatelessMenuWidgets> stateless_widget_ids{};
   size_t stateless_widget_count = 0;
 
-  void TrackHook(uint64_t sub_id) noexcept {
+  void TrackHook(uint64_t sub_id, void *owner = nullptr) noexcept {
     if (sub_id == 0ULL)
       return;
     for (size_t i = 0; i < hook_count; ++i) {
@@ -73,8 +82,26 @@ struct PluginSubscriptionRegistry {
         return;
     }
     if (hook_count < kMaxHookSubscriptions) {
-      hook_ids[hook_count++] = sub_id;
+      hook_ids[hook_count] = sub_id;
+      hook_owners[hook_count] = owner;
+      ++hook_count;
     }
+  }
+
+  // Erase one id from the registry (swap-remove, keeps owners in sync).
+  // Returns true when the id was present.
+  bool RemoveHook(uint64_t sub_id) noexcept {
+    for (size_t i = 0; i < hook_count; ++i) {
+      if (hook_ids[i] == sub_id) {
+        const size_t last = --hook_count;
+        hook_ids[i] = hook_ids[last];
+        hook_owners[i] = hook_owners[last];
+        hook_ids[last] = 0ULL;
+        hook_owners[last] = nullptr;
+        return true;
+      }
+    }
+    return false;
   }
 
   void TrackStatelessWidget(uint64_t widget_id) noexcept {
@@ -108,7 +135,7 @@ inline uint64_t SubscribeTrackedHook(TopicId topic, EventCallback cb, void *ctx,
   if (!g_Api || !g_Api->Hook_Subscribe)
     return 0ULL;
   const uint64_t id = g_Api->Hook_Subscribe(topic, cb, ctx, priority);
-  g_PluginSubscriptions.TrackHook(id);
+  g_PluginSubscriptions.TrackHook(id, g_SubscribeOwner);
   return id;
 }
 
@@ -187,8 +214,37 @@ inline void CleanupPluginHooks() noexcept {
       g_Api->Hook_Unsubscribe(id);
     }
     g_PluginSubscriptions.hook_ids[i] = 0ULL;
+    g_PluginSubscriptions.hook_owners[i] = nullptr;
   }
   g_PluginSubscriptions.hook_count = 0;
+}
+
+// Per-instance unload sweep (SAM-198): unsubscribes only the hooks owned by
+// `owner`, so two live Plugin<> instances in one process (unit tests, host
+// running several plugins in-process) can unload independently. Untagged
+// (null-owner) entries predate ownership tagging and are left alone.
+inline void CleanupPluginHooksFor(void *owner) noexcept {
+  if (owner == nullptr) {
+    CleanupPluginHooks();
+    return;
+  }
+  size_t i = 0;
+  while (i < g_PluginSubscriptions.hook_count) {
+    if (g_PluginSubscriptions.hook_owners[i] == owner) {
+      const uint64_t id = g_PluginSubscriptions.hook_ids[i];
+      if (id != 0ULL && g_Api && g_Api->Hook_Unsubscribe) {
+        g_Api->Hook_Unsubscribe(id);
+      }
+      const size_t last = --g_PluginSubscriptions.hook_count;
+      g_PluginSubscriptions.hook_ids[i] = g_PluginSubscriptions.hook_ids[last];
+      g_PluginSubscriptions.hook_owners[i] =
+          g_PluginSubscriptions.hook_owners[last];
+      g_PluginSubscriptions.hook_ids[last] = 0ULL;
+      g_PluginSubscriptions.hook_owners[last] = nullptr;
+    } else {
+      ++i;
+    }
+  }
 }
 
 inline void UnlinkMenuCallback(uint64_t widget_id) noexcept {
@@ -1940,6 +1996,20 @@ void AutoWireHeroCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
   }
 }
 
+// SAM-198 (plan_v3 B3-2 §A-01/A-02): контексты вместо глобальных статиков.
+// Точки входа принимают GameCtx&/InitCtx&: Init регистрирует (сервисы,
+// конфиг, точки расширения), Think/Orders читают мир через контекст. Старые
+// сигнатуры (голые OnLoad()/Think(Tick)) продолжают работать; обе сразу —
+// static_assert ниже (молчаливый игнор хуже шума).
+template <typename S>
+concept HasOnLoadCtx = requires(S *s, ctx::InitCtx &i) { s->OnLoad(i); };
+template <typename S>
+concept HasOnUnloadCtx = requires(S *s, ctx::InitCtx &i) { s->OnUnload(i); };
+template <typename S>
+concept HasThinkCtx = requires(S *s, ctx::GameCtx &g) { s->Think(g); };
+template <typename S>
+concept HasOrdersCtx = requires(S *s, ctx::GameCtx &g) { s->Orders(g); };
+
 template <typename ScriptClass, typename WireFn>
 bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         const char *name, int32_t priority,
@@ -1988,16 +2058,44 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
   InitCompatHost(api);
   InitControlledRuntimes(api);
   auto *inst = new ScriptClass();
+  // Tag wire-time SubscribeTrackedHook ids with this instance so the unload
+  // sweep below removes only its own hooks (stacked Plugin<> instances in
+  // one process unload independently).
+  g_SubscribeOwner = inst;
   wire_fn(inst, priority);
+  g_SubscribeOwner = nullptr;
   if (out_cb) {
     out_cb->api_version = kCurrentApiVersion;
     out_cb->api_pin = kApiPin;
     out_cb->name = name;
     out_cb->instance = inst;
     out_cb->OnLoad = [](void *p) -> bool {
-      if constexpr (requires(ScriptClass *s) { s->OnLoad(); })
-        return static_cast<ScriptClass *>(p)->OnLoad();
-      else {
+      // SAM-198: контекстный OnLoad(InitCtx&) предпочтительнее голого.
+      // Подписки из пользовательского OnLoad (например, ScopedHook::Leak)
+      // тегируются владельцем, чтобы выгрузка сняла именно их.
+      if constexpr (HasOnLoadCtx<ScriptClass>) {
+        static_assert(!requires(ScriptClass *s) { s->OnLoad(); },
+                      "dota::Plugin: define OnLoad() or OnLoad(InitCtx&), not "
+                      "both (the context form replaces the bare one)");
+        ctx::InitCtx init{};
+        g_SubscribeOwner = p;
+        if constexpr (std::is_void_v<decltype(std::declval<ScriptClass *>()
+                                                  ->OnLoad(std::declval<
+                                                           ctx::InitCtx &>()))>) {
+          static_cast<ScriptClass *>(p)->OnLoad(init);
+          g_SubscribeOwner = nullptr;
+          return true;
+        } else {
+          const bool ok = static_cast<ScriptClass *>(p)->OnLoad(init);
+          g_SubscribeOwner = nullptr;
+          return ok;
+        }
+      } else if constexpr (requires(ScriptClass *s) { s->OnLoad(); }) {
+        g_SubscribeOwner = p;
+        const bool ok = static_cast<ScriptClass *>(p)->OnLoad();
+        g_SubscribeOwner = nullptr;
+        return ok;
+      } else {
         (void)p;
         return true;
       }
@@ -2009,8 +2107,24 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
     out_cb->OnUnload = [](void *p) {
       const char *name = s_unload_name;
       auto *obj = static_cast<ScriptClass *>(p);
-      if constexpr (requires(ScriptClass *s) { s->OnUnload(); })
+      // SAM-198: контекстный OnUnload(InitCtx&) предпочтительнее голого.
+      if constexpr (HasOnUnloadCtx<ScriptClass>) {
+        static_assert(!requires(ScriptClass *s) { s->OnUnload(); },
+                      "dota::Plugin: define OnUnload() or OnUnload(InitCtx&), "
+                      "not both (the context form replaces the bare one)");
+        ctx::InitCtx init{};
+        obj->OnUnload(init);
+      } else if constexpr (requires(ScriptClass *s) { s->OnUnload(); }) {
         obj->OnUnload();
+      }
+      // SAM-198 (A-01): владеющие поля (Script, UnitScripts, Every, Watch,
+      // HookSub) гаснет хост через fn::reflect — ручных Step()/Cancel() у
+      // автора нет. Идёт после пользовательского OnUnload (ручной Stop раньше
+      // тоже корректен: CancelSource хранит первую причину, повторный Stop —
+      // no-op). Нерефлектабельные классы шагают поля вручную, как раньше.
+      if constexpr (::fn::Reflectable<ScriptClass>) {
+        ::dota::StopFields(*obj, ::dota::CancelReason::Unload);
+      }
       // SAM-129: состояние в арену хоста ДО отмены задач и delete — новая
       // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
       // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).
@@ -2027,13 +2141,25 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       // SAM-112: CancelByOwner evicted the queued pump dispatch (if any)
       // while pump_armed_ stayed true — disarm so the next wait re-arms it
       // instead of hanging on a pump that never runs again.
-      ::fn::DefaultTimerHub().DisarmPump();
+      ::fn::TimerHub &hub = ::fn::DefaultTimerHub();
+      hub.DisarmPump();
+      // SAM-198: StopFields above abandoned in-flight wheel waits; their
+      // quota blocks are released only when the wheel fires into the
+      // abandoned receiver (async.hpp drain rule). The pump dispatch that
+      // would do it was just evicted, so re-arm while timers are pending —
+      // otherwise the wheel never advances again and the quota leaks.
+      if (hub.Pending() > 0) {
+        ::dota::detail_async::EnsureTimerPump();
+      }
       // Main-tick Spawn continuations evicted above never ran: free their
       // quota blocks + Fn destructors here, otherwise they leak (Thunk is
       // the only other path that releases them).
       CancelOwnedSpawns(g_PluginOwnerToken);
       delete obj;
-      CleanupPluginHooks();
+      // Только свои хуки: соседние Plugin<> в том же процессе переживают
+      // чужую выгрузку (вложенные регистрации в тестах, несколько плагинов
+      // в хосте).
+      CleanupPluginHooksFor(obj);
       CleanupMenuCallbacks();
       ::dota::net::detail_net::CleanupPluginNetInterceptors();
     };
