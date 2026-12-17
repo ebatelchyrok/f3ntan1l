@@ -33519,7 +33519,7 @@ bool SameSpec(const dota::OrderSpec &a, const dota::OrderSpec &b) {
 }
 
 template <typename A>
-void ParityAbility(const dota::CNPC &me, const dota::CNPC &foe,
+bool ParityAbility(const dota::CNPC &me, const dota::CNPC &foe,
                    const dota::WorldPos &pos, int &n) {
   constexpr dota::Target k = dota::traits::TargetOfAbility(A::kId);
   dota::Live<dota::CNPC> live_me(me.Id());
@@ -33555,10 +33555,11 @@ void ParityAbility(const dota::CNPC &me, const dota::CNPC &foe,
     ++n;
   }
   // Passive: глагол не компилируется по построению — нечего сравнивать.
+  return true;
 }
 
 template <typename I>
-void ParityItem(const dota::CNPC &me, const dota::CNPC &foe,
+bool ParityItem(const dota::CNPC &me, const dota::CNPC &foe,
                 const dota::WorldPos &pos, int &n) {
   constexpr dota::Target k = dota::traits::TargetOfItem(I::kId);
   dota::Live<dota::CNPC> live_me(me.Id());
@@ -33581,6 +33582,7 @@ void ParityItem(const dota::CNPC &me, const dota::CNPC &foe,
     CHECK(SameSpec(v.Spec(), b.Value()));
     ++n;
   }
+  return true;
 }
 
 dota::Task<bool> WaitStage(dota::TicketStage w, dota::TicketState *out) noexcept {
@@ -33718,27 +33720,27 @@ bool RunSuiteSam201(const HostBindings &host,
   // 3. Эквивалентность глагола и билдера на 20 способностях/предметах.
   {
     int n = 0;
-    sam201::ParityAbility<abilities::LionVoodoo>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::LionFingerOfDeath>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::LionImpale>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::LionManaDrain>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::LinaLagunaBlade>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::LinaLightStrikeArray>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::LinaDragonSlave>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::CrystalMaidenCrystalNova>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::CrystalMaidenFrostbite>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::CrystalMaidenFreezingField>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::CrystalMaidenCrystalClone>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::CrystalMaidenLetItGo>(me, foe, pos, n);
-    sam201::ParityAbility<abilities::CrystalMaidenFreezingFieldStop>(me, foe, pos,
-                                                                     n);
-    sam201::ParityAbility<abilities::ShadowShamanEtherShock>(me, foe, pos, n);
-    sam201::ParityItem<items::BlinkDagger>(me, foe, pos, n);
-    sam201::ParityItem<items::Sheepstick>(me, foe, pos, n);
-    sam201::ParityItem<items::ForceStaff>(me, foe, pos, n);
-    sam201::ParityItem<items::EulsScepter>(me, foe, pos, n);
-    sam201::ParityItem<items::BlackKingBar>(me, foe, pos, n);
-    sam201::ParityItem<items::Bottle>(me, foe, pos, n);
+    CHECK(sam201::ParityAbility<abilities::LionVoodoo>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LionFingerOfDeath>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LionImpale>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LionManaDrain>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LinaLagunaBlade>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LinaLightStrikeArray>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LinaDragonSlave>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenCrystalNova>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenFrostbite>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenFreezingField>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenCrystalClone>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenLetItGo>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenFreezingFieldStop>(me, foe, pos,
+                                                                          n));
+    CHECK(sam201::ParityAbility<abilities::ShadowShamanEtherShock>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::BlinkDagger>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::Sheepstick>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::ForceStaff>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::EulsScepter>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::BlackKingBar>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::Bottle>(me, foe, pos, n));
     CHECK(n == 22); // 14 способностей (Impale/DragonSlave — по 2 формы) + 6
                     // предметов + FreezingFieldStop
   }
