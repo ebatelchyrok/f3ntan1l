@@ -14,6 +14,7 @@
 
 #include "dota/async.hpp"
 #include "dota/column_ids.hpp"
+#include "dota/columns.hpp"
 #include "dota/events.hpp"
 #include "dota/live.hpp"
 #include "dota/orders.hpp"
@@ -27,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <source_location>
+#include <span>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -157,12 +159,20 @@ struct CancelSource {
   CancelSource() noexcept = default;
   CancelSource(const CancelSource &) = delete;
   CancelSource &operator=(const CancelSource &) = delete;
-  // Move копирует значения (SAM-192: reflect-подсчёт полей требует
-  // move-конструируемости владеющих полей; источник не двигают под рукой).
+  // Move копирует значения. Move нужен только reflect-пробе арности
+  // (невычисляемый контекст, не выполняется) и предпубликационной настройке:
+  // moved-from объект хранит свой адрес, поэтому токены, выданные до move,
+  // продолжают смотреть в старый флаг. Никогда не двигать вооружённый
+  // источник и источник с выданными токенами — отмена потеряется тихо.
   CancelSource(CancelSource &&o) noexcept
       : stop_(std::move(o.stop_)),
-        reason_(o.reason_.load(std::memory_order_relaxed)) {}
+        reason_(o.reason_.load(std::memory_order_relaxed)) {
+    FN_ASSERT(!o.StopRequested(),
+              "dota::CancelSource: move armed source orphans its tokens");
+  }
   CancelSource &operator=(CancelSource &&o) noexcept {
+    FN_ASSERT(!o.StopRequested() && !StopRequested(),
+              "dota::CancelSource: move armed source orphans its tokens");
     stop_ = std::move(o.stop_);
     reason_.store(o.reason_.load(std::memory_order_relaxed),
                   std::memory_order_relaxed);
@@ -205,6 +215,13 @@ struct CancelSource {
         reason_.load(std::memory_order_relaxed));
   }
 
+  // What: указатель причины для инжекции в кадр Task (SetStopReason):
+  // подвешенная задача несёт ту же причину, что источник.
+  // Low-level: адрес поля, без вербов.
+  // Cost: ноль.
+  // Thread: любой (читать — любой; источник живёт у владельца).
+  const std::atomic<uint8_t> *ReasonPtr() const noexcept { return &reason_; }
+
   // What: снимок для задачи (флаг + причина).
   // Low-level: два указателя, без вербов.
   // Cost: ноль.
@@ -241,6 +258,18 @@ inline fn::Option<Cancelled> CancelPoint(
   if (!tok.StopRequested())
     return fn::Option<Cancelled>{};
   return fn::Option<Cancelled>{Cancelled{tok.Reason()}};
+}
+
+// What: причина, инжектированная в кадр подвешенной задачи (R-14):
+// кадр несёт причину источника, даже если код после co_await уже не
+// выполняется (парк разбирает Defer, см. Task::SetStopReason). Без инжекции
+// (Adopt/Script её делают) — User.
+// Low-level: чтение reason-слота промиса, без вербов.
+// Cost: O(1), без аллокаций и локов.
+// Thread: любой.
+inline CancelReason TaskCancelReason(const Task<void> &t) noexcept {
+  return static_cast<CancelReason>(
+      t.StopReasonCode(static_cast<uint8_t>(CancelReason::User)));
 }
 
 // ---- R-11: области жизни ----
@@ -366,6 +395,9 @@ public:
   }
 
   // What: положить сендер в область; после Close/Stop — отказ (false).
+  // Сендеры токена не несут (канал fn::Scope — bool-only Abandoned):
+  // причина отмены области читается через Token()/Reason() и доставляется
+  // задачам-корутинам инжекцией в кадре (Script::Adopt + TaskCancelReason).
   // Low-level: fn::Scope::Spawn, без вербов.
   // Cost: O(1), аллокация кадра — из квоты exec.
   // Thread: игровой.
@@ -434,6 +466,15 @@ template <typename T> struct IsFaultResult : std::false_type {};
 template <typename U>
 struct IsFaultResult<fn::Result<U, fn::Fault>> : std::true_type {};
 
+// What: true, если предикат — колонко-зависимый GuardedPredicate (только ему
+// разрешён tick == nullptr: guard давит лишние вычисления сам).
+// Low-level: чистый типаж, без вербов.
+// Cost: ноль (compile time).
+// Thread: любой (compile time).
+template <typename P> struct IsGuarded : std::false_type {};
+template <typename C, typename P>
+struct IsGuarded<GuardedPredicate<C, P>> : std::true_type {};
+
 } // namespace detail_scopes
 
 // ---- R-12: структурная конкурентность ----
@@ -485,6 +526,9 @@ public:
 
   // What: положить задачу в группу; после первой ошибки — отказ (false).
   // Ошибка дочерней задачи гасит соседей и ждёт TakeFault.
+  // Замыкание держит raw this: его время жизни ограничено записями scope_
+  // (Close/Cancel/~Scope синхронно дренируют записи на игровом потоке до
+  // освобождения памяти), moves удалены — адрес стабилен. Только игровой.
   // Low-level: Then-ответвление с NoteFault поверх Scope::Spawn, без вербов.
   // Cost: O(1) + кадр сендера из квоты exec.
   // Thread: игровой.
@@ -579,7 +623,8 @@ inline WaitTicks Ticks(uint32_t n) noexcept { return WaitTicks{n}; }
 
 // What: опрос каждый тик (true) или пересчёт по тику колонок (false):
 // профиль-флаг словаря ожиданий. Колесо (Delay/Ticks/WaitExpr с колонкой)
-// не опрашивает; произвольная лямбда и события — опрашивают.
+// не опрашивает; произвольная лямбда, события и GuardedUntil (фабрика Until:
+// Op будит каждый тик, предикат давит guard) — опрашивают.
 // Low-level: чистый типаж, без вербов.
 // Cost: ноль (compile time).
 // Thread: любой (compile time).
@@ -611,8 +656,11 @@ struct ManaAtLeast {
 
 // Until с пересчётом по тику колонки (R-13): предикат вычисляется один раз
 // при постановке и дальше — только когда *tick изменился (тик колонки из
-// UpdateColumnTicks / col_ticks). Таймаут — по игровым часам. С tick ==
-// nullptr — опрос каждый тик (как WaitUntil, для отладки).
+// UpdateColumnTicks / col_ticks). Таймаут — по игровым часам. Сырой предикат
+// с tick == nullptr запрещён (FN_ASSERT в Start): произвольная лямбда с
+// опросом каждый тик — это dota::WaitUntil, а колонко-зависимый путь с
+// пробуждением каждый тик строится фабрикой Until (GuardedPredicate, трейт
+// PollsEachTick для неё — true).
 template <typename Pred> struct WaitExpr : fn::exec::detail::SenderTag {
   using value_type = bool;
   using error_type = fn::exec::ExecError;
@@ -664,6 +712,9 @@ template <typename Pred> struct WaitExpr : fn::exec::detail::SenderTag {
     // Cost: один вызов предиката.
     // Thread: игровой.
     void Start() noexcept {
+      FN_ASSERT(tick != nullptr || detail_scopes::IsGuarded<Pred>::value,
+                "dota::WaitExpr: raw predicate requires a column tick; "
+                "use Until() or dota::WaitUntil");
       if (pred()) {
         rcvr.SetValue(true);
         return;
@@ -751,10 +802,50 @@ WaitExpr(Pred, const uint32_t *, Duration) -> WaitExpr<std::decay_t<Pred>>;
 template <typename Pred>
 inline constexpr bool PollsEachTick<WaitExpr<Pred>> = false;
 
-// Next<ev::X> (R-13): первое событие id, которого не было при постановке
-// (у GameEventExAbi нет seq/tick, поэтому база — побайтовая копия). Опрос
-// каждый тик через FindRecent — PollsEachTick::true, видно в профиле.
-// Пустой Option — таймаут (как R-14: конец потока, причина в таймауте).
+// GuardedUntil будит Op каждый тик (tick == nullptr, guard давит лишние
+// вычисления предиката): профиль честен — эта инстанциация опрашивает.
+template <typename ColTicksFn, typename Pred>
+inline constexpr bool
+    PollsEachTick<WaitExpr<GuardedPredicate<ColTicksFn, Pred>>> = true;
+
+// What: Until по маске колонок (R-13, фабрика поверх GuardUntilColumns):
+// предикат вычисляется только при смене подписанных колонок col_ticks —
+// реального выхода UpdateColumnTicks. Будит Op каждый тик (см. трейт выше),
+// лишние вычисления давит ColumnPollGuard. Таймаут — по игровым часам.
+// Low-level: GuardedPredicate + WaitExpr, без вербов кроме предиката.
+// Cost: пробуждение за тик + предикат только при смене колонок.
+// Thread: постановка — игровой тик внутри Task.
+template <typename ColTicksFn, typename Pred>
+WaitExpr<GuardedPredicate<ColTicksFn, Pred>>
+Until(ColTicksFn col_ticks, ColumnMask mask, Pred pred,
+      float timeout_sec) noexcept(
+      std::is_nothrow_move_constructible_v<ColTicksFn> &&
+      std::is_nothrow_move_constructible_v<Pred>) {
+  return WaitExpr<GuardedPredicate<ColTicksFn, Pred>>(
+      GuardUntilColumns(col_ticks, mask, std::move(pred)), nullptr,
+      timeout_sec);
+}
+
+// What: то же с типизированной длительностью.
+// Low-level: GuardedPredicate + WaitExpr, без вербов кроме предиката.
+// Cost: пробуждение за тик + предикат только при смене колонок.
+// Thread: постановка — игровой тик внутри Task.
+template <typename ColTicksFn, typename Pred>
+WaitExpr<GuardedPredicate<ColTicksFn, Pred>>
+Until(ColTicksFn col_ticks, ColumnMask mask, Pred pred,
+      Duration timeout) noexcept(
+      std::is_nothrow_move_constructible_v<ColTicksFn> &&
+      std::is_nothrow_move_constructible_v<Pred>) {
+  return WaitExpr<GuardedPredicate<ColTicksFn, Pred>>(
+      GuardUntilColumns(col_ticks, mask, std::move(pred)), nullptr, timeout);
+}
+
+// Next<ev::X> (R-13): первое событие id, строго новее постановки — через
+// seq-курсор ListenSince (events.hpp), поэтому повтор идентичного события
+// доставляется, а не умирает по таймауту. Опрос каждый тик —
+// PollsEachTick::true, видно в профиле. Пустой Option — таймаут (как R-14:
+// конец потока, причина в таймауте). Без Since-вербы — legacy-откат на
+// FindRecent с побайтовой базой.
 struct NextEvent : fn::exec::detail::SenderTag {
   using value_type = fn::Option<GameEventExAbi>;
   using error_type = fn::exec::ExecError;
@@ -791,6 +882,11 @@ struct NextEvent : fn::exec::detail::SenderTag {
     float timeout = 5.0f;
     float deadline = 0.0f;
     bool done = false;
+    // Seq-курсор ListenSince: доставляется только событие новее курсора —
+    // повтор идентичного события не теряется. Без Since-вербы use_cursor_
+    // false: legacy-откат на FindRecent с побайтовой базой (had/base/Same).
+    uint64_t cursor_ = 0;
+    bool use_cursor_ = false;
     bool had = false;
     GameEventExAbi base{};
     Rcvr rcvr;
@@ -807,9 +903,10 @@ struct NextEvent : fn::exec::detail::SenderTag {
     Op(Op &&) = delete;
     Op &operator=(Op &&) = delete;
 
-    // What: снять базу (новейшее совпавшее) и встать на GameTick-диспетч.
-    // Low-level: FindRecent + Enqueue, без аллокаций.
-    // Cost: один скан кольца за постановку.
+    // What: встать за последнее буферизованное событие (курсор) или снять
+    // базу (legacy) и встать на GameTick-диспетч.
+    // Low-level: ListenSince-дренаж или FindRecent + Enqueue, без аллокаций.
+    // Cost: один проход кольца за постановку.
     // Thread: игровой.
     void Start() noexcept {
       if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
@@ -818,17 +915,27 @@ struct NextEvent : fn::exec::detail::SenderTag {
           return;
         }
       }
-      GameEventExAbi cur{};
-      had = events::FindRecent(id, &cur) && EntityMatch(cur);
-      if (had)
-        base = cur;
+      use_cursor_ =
+          (detail::g_Api && detail::g_Api->Events_CopyGameExSince != nullptr);
+      if (use_cursor_) {
+        GameEventExAbi tmp[8]{};
+        while (events::ListenSince(std::span<GameEventExAbi>(tmp), cursor_) ==
+               8) {
+        }
+      } else {
+        GameEventExAbi cur{};
+        had = events::FindRecent(id, &cur) && EntityMatch(cur);
+        if (had)
+          base = cur;
+      }
       deadline = detail_scopes::GameNow() + timeout;
       fn::exec::GameTick().Enqueue(&Dispatch, this);
     }
 
     // What: GameTick-диспетч: завершить на новом событии или таймауте.
-    // Low-level: FindRecent + сравнение с базой, без аллокаций.
-    // Cost: один скан кольца за тик (PollsEachTick).
+    // Low-level: ListenSince с курсором (или FindRecent + база в legacy),
+    // без аллокаций.
+    // Cost: один проход кольца за тик (PollsEachTick).
     // Thread: игровой тик.
     static void Dispatch(void *ctx) noexcept {
       auto *self = static_cast<Op *>(ctx);
@@ -841,12 +948,34 @@ struct NextEvent : fn::exec::detail::SenderTag {
           return;
         }
       }
-      GameEventExAbi cur{};
-      if (events::FindRecent(self->id, &cur) && self->EntityMatch(cur) &&
-          (!self->had || !Same(self->base, cur))) {
-        self->done = true;
-        self->rcvr.SetValue(fn::Option<GameEventExAbi>{cur});
-        return;
+      if (self->use_cursor_) {
+        GameEventExAbi tmp[8]{};
+        size_t n = 0;
+        const GameEventExAbi *hit = nullptr;
+        do {
+          n = events::ListenSince(std::span<GameEventExAbi>(tmp),
+                                  self->cursor_);
+          for (size_t i = 0; i < n; ++i) {
+            if (tmp[i].name == static_cast<uint32_t>(self->id) &&
+                self->EntityMatch(tmp[i])) {
+              hit = &tmp[i];
+              break;
+            }
+          }
+        } while (n == 8 && hit == nullptr);
+        if (hit != nullptr) {
+          self->done = true;
+          self->rcvr.SetValue(fn::Option<GameEventExAbi>{*hit});
+          return;
+        }
+      } else {
+        GameEventExAbi cur{};
+        if (events::FindRecent(self->id, &cur) && self->EntityMatch(cur) &&
+            (!self->had || !Same(self->base, cur))) {
+          self->done = true;
+          self->rcvr.SetValue(fn::Option<GameEventExAbi>{cur});
+          return;
+        }
       }
       if (detail_scopes::GameNow() >= self->deadline) {
         self->done = true;
@@ -865,7 +994,7 @@ struct NextEvent : fn::exec::detail::SenderTag {
       return !entity.IsValid() || ev.entity == entity;
     }
 
-    // What: побайтово-равные события (кольцо без seq: равенство контента).
+    // What: побайтово-равные события (legacy-откат без Since-вербы).
     // Low-level: сравнение полей и значений, без вербов.
     // Cost: O(value_count ≤ 24).
     // Thread: любой.
@@ -907,6 +1036,8 @@ struct NextEvent : fn::exec::detail::SenderTag {
 // Acked (R-13) V1: приказ дожил до следующего паблиша — движок применил
 // состояние, отдельного ack-верба в таблице нет (решение: персональный
 // ack-верб — будущая работа ABI, V1 селится на границе тика).
+// Оговорка V1: отклонённый движком приказ (стан, переполненная очередь)
+// тоже числится подтверждённым — отказа в квитанции нет, отличить нечем.
 struct WaitAck : fn::exec::detail::SenderTag {
   using value_type = orders::OrderReceipt;
   using error_type = fn::exec::ExecError;
@@ -1070,14 +1201,17 @@ private:
   CancelSource cancel_{};
   bool paused_ = false;
 
-  // What: принять кадр: сбросить отмену, привязать токен, шагнуть один раз.
-  // Low-level: Reset + SetStopToken + Step, без вербов.
+  // What: принять кадр: сбросить отмену, привязать токен с причиной,
+  // шагнуть один раз. Подвешенная задача несёт причину источника в кадре
+  // (TaskCancelReason) и в токене (CancelPoint) — R-14.
+  // Low-level: Reset + SetStopToken/SetStopReason + Step, без вербов.
   // Cost: O(1) + шаг корутины.
   // Thread: игровой.
   void Adopt(Task<void> &&t) noexcept {
     cancel_.Reset();
     task_ = std::move(t);
     task_.SetStopToken(cancel_.AsStopToken());
+    task_.SetStopReason(cancel_.ReasonPtr());
     task_.Step();
   }
 };
@@ -1201,10 +1335,13 @@ template <size_t N = 8> struct UnitScripts {
 };
 
 // Периодический таймер плагина (A-01 Every): метод вызывается каждые
-// PeriodTicks тиков на шаге TickFields; живёт на колесе тиков хоста через
-// шаг, без ручных Step()/Cancel(). Method — void (P::*)().
+// PeriodTicks тиков на шаге TickFields (первый выстрел — на PeriodTicks-м
+// тике, не раньше); живёт на колесе тиков хоста через шаг, без ручных
+// Step()/Cancel(). Method — void (P::*)().
 template <auto Method, uint32_t PeriodTicks> struct Every {
-  uint32_t left_ = 0;
+  static_assert(PeriodTicks > 0,
+                "dota::Every: PeriodTicks обязан быть > 0");
+  uint32_t left_ = PeriodTicks;
   bool paused_ = false;
   CancelReason stop_reason_ = CancelReason::User;
 
@@ -1215,10 +1352,8 @@ template <auto Method, uint32_t PeriodTicks> struct Every {
   template <typename P> void Tick(P *self) {
     if (paused_ || self == nullptr)
       return;
-    if (left_ > 0) {
-      --left_;
+    if (--left_ != 0)
       return;
-    }
     (self->*Method)();
     left_ = PeriodTicks;
   }
@@ -1257,6 +1392,7 @@ template <auto Method, uint32_t PeriodTicks> struct Every {
 template <auto Cond, auto Act> struct Watch {
   bool last_ = false;
   bool paused_ = false;
+  CancelReason stop_reason_ = CancelReason::User;
 
   // What: шаг хоста: фронт условия, однократный вызов действия.
   // Low-level: (self->*Cond)() + (self->*Act)() на фронте, без вербов.
@@ -1271,13 +1407,23 @@ template <auto Cond, auto Act> struct Watch {
     last_ = cur;
   }
 
+  // What: остановить с причиной (пауза + запись причины): StopFields из
+  // OnUnload гасит сторож, TickFields больше не зовёт действие.
+  // Low-level: флаг и поле, без вербов.
+  // Cost: ноль.
+  // Thread: игровой (выгрузка).
+  void Stop(CancelReason r) noexcept {
+    stop_reason_ = r;
+    paused_ = true;
+  }
+
   // What: приостановить сторож без потери фронта.
   // Low-level: флаг, без вербов.
   // Cost: ноль.
   // Thread: игровой.
   void Pause() noexcept { paused_ = true; }
 
-  // What: снять приостановку.
+  // What: снять приостановку/остановку.
   // Low-level: флаг, без вербов.
   // Cost: ноль.
   // Thread: игровой.
@@ -1288,6 +1434,64 @@ template <auto Cond, auto Act> struct Watch {
   // Cost: ноль.
   // Thread: любой.
   bool IsPaused() const noexcept { return paused_; }
+
+  // What: причина последнего Stop.
+  // Low-level: чтение поля, без вербов.
+  // Cost: ноль.
+  // Thread: любой.
+  CancelReason Reason() const noexcept { return stop_reason_; }
+};
+
+// Владеющее поле подписки (A-01): id, выданный SubscribeTrackedHook или
+// Hook_Subscribe, с отпиской в Stop (StopFields из OnUnload) и в деструкторе
+// (страховка). После StopFields публикаций в объект уже не будет, даже если
+// хост продолжает шагать поля. Голые uint64_t-id подписок полями не хранят —
+// их не за что остановить.
+struct HookSub {
+  uint64_t id = 0;
+
+  // What: взять владение подпиской (предыдущая, если была, отписывается).
+  // Low-level: верб Hook_Unsubscribe + запись id, без аллокаций.
+  // Cost: один верб.
+  // Thread: игровой.
+  void Track(uint64_t sub) noexcept {
+    if (id != 0 && id != sub) {
+      if (detail::g_Api && detail::g_Api->Hook_Unsubscribe)
+        detail::g_Api->Hook_Unsubscribe(id);
+    }
+    id = sub;
+  }
+
+  // What: отписать и забыть id (идемпотентно; без API просто забывает).
+  // Low-level: верб Hook_Unsubscribe, без аллокаций.
+  // Cost: один верб.
+  // Thread: игровой.
+  void Reset() noexcept {
+    if (id != 0) {
+      if (detail::g_Api && detail::g_Api->Hook_Unsubscribe)
+        detail::g_Api->Hook_Unsubscribe(id);
+      id = 0;
+    }
+  }
+
+  // What: остановить для StopFields (отписка; причине негде храниться —
+  // подписке нечего гасить, только отписаться).
+  // Low-level: Reset, без аллокаций.
+  // Cost: один верб.
+  // Thread: игровой (выгрузка).
+  void Stop(CancelReason) noexcept { Reset(); }
+
+  // What: страховка хоста: неотписанная подписка гаснет здесь.
+  // Low-level: Reset, без аллокаций.
+  // Cost: один верб.
+  // Thread: игровой.
+  ~HookSub() noexcept { Reset(); }
+
+  // What: текущий id подписки (0 — нет).
+  // Low-level: чтение поля, без вербов.
+  // Cost: ноль.
+  // Thread: любой.
+  uint64_t Id() const noexcept { return id; }
 };
 
 namespace detail_scopes {
@@ -1320,8 +1524,8 @@ template <typename F> void StopOne(F &field, CancelReason r) {
 } // namespace detail_scopes
 
 // What: шаг хоста по владеющим полям: Tick()/Tick(&plugin) у каждого поля,
-// у которого он есть (Script, UnitScripts, Every, Watch); остальное — пропуск.
-// Подписки пропускаются: они RAII (SubscribeTrackedHook) и гаснут сами.
+// у которого он есть (Script, UnitScripts, Every, Watch); остальное — пропуск
+// (HookSub шага не имеет — только Stop в StopFields).
 // Low-level: fn::reflect::Tie + std::apply (имена полей не вычисляются),
 // без вербов.
 // Cost: O(число полей) + шаги.
@@ -1344,7 +1548,8 @@ template <typename P> void TickFields(P &plugin) {
 }
 
 // What: останов хоста по владеющим полям: Stop(reason) у каждого поля,
-// у которого он есть (Script, UnitScripts, Every); вызывается из OnUnload.
+// у которого он есть (Script, UnitScripts, Every, Watch, HookSub — отписка);
+// вызывается из OnUnload.
 // Low-level: fn::reflect::Tie + std::apply (имена полей не вычисляются),
 // без вербов.
 // Cost: O(число полей).

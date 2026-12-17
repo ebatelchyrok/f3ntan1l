@@ -6075,12 +6075,79 @@ struct Plugin {
   dota::UnitScripts<4> chase;
   dota::Every<&Plugin::Scan, 3> scan;
   dota::Watch<&Plugin::LowHp, &Plugin::OnLowHp> watch;
+  dota::HookSub hook;
   dota::PerTick<int> tick_cache;
   dota::PerMatch<int> match_stats;
   int config = 7;
   int scans = 0;
   int rescues = 0;
 };
+
+dota::Enum::Flow Sam192HookThunk(void *ctx, const void *,
+                                 size_t) noexcept {
+  if (ctx != nullptr)
+    *static_cast<int *>(ctx) += 1;
+  return dota::Enum::Flow::Continue;
+}
+
+namespace sam192 {
+// Асинхронный сендер со значением Result<int, Fault>: ошибка приходит
+// GameTick-диспетчем через ticks тиков, а не синхронным Just — так ошибка
+// дочери застаёт соседа припаркованным (структурная конкурентность).
+struct AsyncBoom : fn::exec::detail::SenderTag {
+  using value_type = fn::Result<int, fn::Fault>;
+  using error_type = fn::exec::ExecError;
+  static constexpr bool kNeedsMainTick = true;
+
+  uint32_t ticks = 5;
+
+  template <typename Rcvr> struct Op {
+    uint32_t left = 0;
+    Rcvr rcvr;
+
+    Op(uint32_t l, Rcvr r) noexcept : left(l), rcvr(std::move(r)) {}
+
+    Op(const Op &) = delete;
+    Op &operator=(const Op &) = delete;
+    Op(Op &&) = delete;
+    Op &operator=(Op &&) = delete;
+
+    void Start() noexcept {
+      if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
+        if (rcvr.Abandoned()) {
+          rcvr.SetStopped();
+          return;
+        }
+      }
+      fn::exec::GameTick().Enqueue(&Dispatch, this);
+    }
+
+    static void Dispatch(void *ctx) noexcept {
+      auto *self = static_cast<Op *>(ctx);
+      if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
+        if (self->rcvr.Abandoned()) {
+          self->rcvr.SetStopped();
+          return;
+        }
+      }
+      if (self->left == 0) {
+        self->rcvr.SetValue(fn::Result<int, fn::Fault>::MakeErr(
+            fn::Fault::Make(fn::FaultCode::InvalidArg, "sam192-async-boom")));
+        return;
+      }
+      --self->left;
+      fn::exec::GameTick().Enqueue(&Dispatch, self);
+    }
+  };
+
+  template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+    return Op<Rcvr>{ticks, std::move(rcvr)};
+  }
+  template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
+    return Op<Rcvr>{ticks, std::move(rcvr)};
+  }
+};
+} // namespace sam192
 
 // Column-tick-gated predicate: counts evaluations through an out-pointer so
 // the counter survives the copies the sender makes.
@@ -6151,6 +6218,18 @@ dota::Task<void> Sam192AckTask(dota::WaitAck w, bool *out_done,
     *out_done = true;
   if (out_seq != nullptr)
     *out_seq = r.IsOk() ? r.Value().tag.seq : 0u;
+}
+
+// Произвольный bool-сендер ожидания (WaitExpr с любым предикатом, включая
+// GuardedPredicate фабрики Until): значение — bool, ошибка — ExecError.
+template <typename W>
+dota::Task<void> Sam192BoolWaitTask(W w, bool *out_done,
+                                    bool *out_val) noexcept {
+  auto r = co_await std::move(w);
+  if (out_done != nullptr)
+    *out_done = true;
+  if (out_val != nullptr)
+    *out_val = r.IsOk() && r.Value();
 }
 
 bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
@@ -28736,6 +28815,55 @@ bool RunSuiteSam192(const HostBindings &host,
     CHECK(!dota::CancelPoint(src).HasValue());
   }
 
+  // 1b. R-14: причина инжектирована в кадр подвешенной co_await-задачи.
+  // Кадр несёт причину, пока парк не разобран; Cancel разбирает парк,
+  // и Defer отрабатывает на уровне приостановки при любой причине.
+  {
+    const dota::CancelReason kAll[9] = {
+        dota::CancelReason::Unload,      dota::CancelReason::Reload,
+        dota::CancelReason::MatchEnd,    dota::CancelReason::EntityGone,
+        dota::CancelReason::Timeout,     dota::CancelReason::Superseded,
+        dota::CancelReason::BranchDropped,
+        dota::CancelReason::ComponentRestart, dota::CancelReason::User};
+    for (size_t i = 0; i < 9; ++i) {
+      dota::CancelSource src;
+      bool ran = false;
+      auto t = Sam192DeferTask(&ran);
+      t.SetStopToken(src.AsStopToken());
+      t.SetStopReason(src.ReasonPtr());
+      CHECK(t.Step());
+      CHECK(!ran);
+      src.RequestStop(kAll[i]);
+      CHECK(dota::TaskCancelReason(t) == kAll[i]);
+      const fn::Option<dota::Cancelled> c = dota::CancelPoint(src.Token());
+      CHECK(c.HasValue() && c.Value().reason == kAll[i]);
+      t.Cancel();
+      CHECK(ran);
+      CHECK(!t.IsRunning());
+    }
+    // Без инжекции кадр причины не несёт — User по умолчанию.
+    {
+      auto t = Sam192DeferTask(nullptr);
+      CHECK(t.Step());
+      CHECK(dota::TaskCancelReason(t) == dota::CancelReason::User);
+    }
+    // Script инжектит причину в кадр при Adopt: Stop гасит подвешенную
+    // задачу с видимой в токене причиной.
+    {
+      dota::Script s;
+      bool done = false;
+      s.EnsureRunning(Sam192FlagTask(100, &done));
+      CHECK(s.IsRunning());
+      s.Stop(dota::CancelReason::MatchEnd);
+      CHECK(!s.IsRunning());
+      CHECK(!done);
+      CHECK(s.Token().Reason() == dota::CancelReason::MatchEnd);
+      const fn::Option<dota::Cancelled> c = dota::CancelPoint(s.Token());
+      CHECK(c.HasValue() &&
+            c.Value().reason == dota::CancelReason::MatchEnd);
+    }
+  }
+
   // 2. R-11: выгрузка гасит всё (Defer — в п.3), родитель гасит детей.
   {
     dota::Scope plugin(dota::ScopeKind::Plugin);
@@ -28755,6 +28883,23 @@ bool RunSuiteSam192(const HostBindings &host,
     outer.Cancel(dota::CancelReason::MatchEnd);
     CHECK(inner.Reason() == dota::CancelReason::MatchEnd);
     CHECK(inner.PollReady());
+    // Каждая причина доходит до задач области: отмена с причиной гасит всё
+    // подвешенное, причина видна через Reason/Token.
+    const dota::CancelReason kAll[9] = {
+        dota::CancelReason::Unload,      dota::CancelReason::Reload,
+        dota::CancelReason::MatchEnd,    dota::CancelReason::EntityGone,
+        dota::CancelReason::Timeout,     dota::CancelReason::Superseded,
+        dota::CancelReason::BranchDropped,
+        dota::CancelReason::ComponentRestart, dota::CancelReason::User};
+    for (size_t i = 0; i < 9; ++i) {
+      dota::Scope s(dota::ScopeKind::Scenario);
+      CHECK(s.Spawn(dota::WaitTicks{5}));
+      CHECK(!s.PollReady());
+      s.Cancel(kAll[i]);
+      CHECK(s.Reason() == kAll[i]);
+      CHECK(s.Token().Reason() == kAll[i]);
+      CHECK(s.PollReady());
+    }
   }
 
   // 3. R-14: fn::Defer в корутине выполняется при отмене на выгрузке.
@@ -28789,6 +28934,20 @@ bool RunSuiteSam192(const HostBindings &host,
     CHECK(n2.PendingCount() == 1u);
     n2.Cancel(dota::CancelReason::User);
     CHECK(n2.PendingCount() == 0u);
+    // Ошибка асинхронной дочери гасит припаркованного соседа: не ручным
+    // Cancel, а ошибкой собрата (структурная конкурентность). AsyncBoom несёт
+    // Result-ошибку в значении (Then её развернул бы), поэтому надзор видит её.
+    dota::Nursery n3;
+    CHECK(n3.Spawn(dota::WaitTicks{100}));
+    CHECK(n3.Spawn(sam192::AsyncBoom{5}));
+    CHECK(n3.PendingCount() == 2u);
+    for (int i = 0; i < 40 && !n3.PollReady(); ++i)
+      host.Tick(7u + static_cast<uint32_t>(i), 0.033f);
+    const fn::Option<fn::Fault> async_fault = n3.TakeFault();
+    CHECK(async_fault.HasValue());
+    CHECK(async_fault.Value().code == fn::FaultCode::InvalidArg);
+    CHECK(async_fault.Value().depth >= 1u);
+    CHECK(n3.PollReady());
   }
 
   // 5. R-13: Until по колонке — пересчёт только при смене тика колонки.
@@ -28863,6 +29022,86 @@ bool RunSuiteSam192(const HostBindings &host,
     CHECK(done && val);
   }
 
+  // 5c. R-13: Until(mask) поверх GuardUntilColumns + реальный UpdateColumnTicks:
+  // предикат считается только при смене колонки маны, а не каждый тик.
+  {
+    HeroInfo info{};
+    info.kind = EntityKind::Hero;
+    info.team = Enum::TeamNum::Radiant;
+    info.is_alive = true;
+    info.is_dormant = false;
+    info.pos = {0.0f, 0.0f, 128.0f};
+    info.hp = 1000.0f;
+    info.max_hp = 1200.0f;
+    info.mana = 100.0f;
+    info.max_mana = 500.0f;
+    const uint64_t lion2_raw = host.MockSpawnUnit(
+        &info, "npc_dota_hero_lion", "C_DOTA_BaseNPC_Hero", true);
+    host.Tick(1, 0.033f);
+
+    const dota::Handle h{lion2_raw};
+    float mana_a[1] = {100.0f};
+    float mana_b[1] = {100.0f};
+    dota::Handle rows[1] = {h};
+    dota::SoAEntityView prev{};
+    prev.handles = rows;
+    prev.manas = mana_a;
+    prev.count = 1;
+    dota::SoAEntityView cur{};
+    cur.handles = rows;
+    cur.manas = mana_b;
+    cur.count = 1;
+    const dota::ColumnMask kMana = dota::ManaAtLeast::kMask;
+    const uint32_t kManaCol = static_cast<uint32_t>(dota::ColumnId::Manas);
+    uint32_t col_ticks[dota::kColumnCount]{};
+    uint32_t prev_cell[dota::kColumnCount]{};
+    uint32_t cell[dota::kColumnCount]{};
+    // Без изменений: штампа колонки нет.
+    dota::UpdateColumnTicks(prev, cur, kMana, 200,
+                            std::span<uint32_t>(prev_cell),
+                            std::span<uint32_t>(cell), col_ticks);
+    CHECK(col_ticks[kManaCol] == 0u);
+
+    uint32_t evals = 0;
+    dota::ManaAtLeast inner{h, 400.0f};
+    auto pred = [&]() noexcept -> bool {
+      ++evals;
+      return inner();
+    };
+    auto clock = [&]() noexcept -> const uint32_t * { return col_ticks; };
+    using Guarded = dota::WaitExpr<dota::GuardedPredicate<decltype(clock),
+                                                          decltype(pred)>>;
+    static_assert(dota::PollsEachTick<Guarded>,
+                  "guarded Until wakes every tick (profile)");
+    bool done = false, val = false;
+    auto t = Sam192BoolWaitTask(dota::Until(clock, kMana, pred, 30.0f),
+                                &done, &val);
+    CHECK(t.Step());
+    CHECK(evals == 1u && !done);
+    host.Tick(1, 0.033f);
+    CHECK(evals == 1u && !done);
+    // Смена колонки без выполнения условия: пересчёт был, срабатывания нет.
+    mana_b[0] = 250.0f;
+    dota::UpdateColumnTicks(prev, cur, kMana, 201,
+                            std::span<uint32_t>(prev_cell),
+                            std::span<uint32_t>(cell), col_ticks);
+    CHECK(col_ticks[kManaCol] == 201u);
+    host.Tick(1, 0.033f);
+    CHECK(evals == 2u && !done);
+    // Смена колонки + условие выполнено (мок-мана 450).
+    info.mana = 450.0f;
+    host.MockUpdateUnit(lion2_raw, &info);
+    host.Tick(1, 0.033f);
+    mana_b[0] = 450.0f;
+    dota::UpdateColumnTicks(prev, cur, kMana, 202,
+                            std::span<uint32_t>(prev_cell),
+                            std::span<uint32_t>(cell), col_ticks);
+    CHECK(col_ticks[kManaCol] == 202u);
+    host.Tick(1, 0.033f);
+    CHECK(done && val);
+    CHECK(evals == 3u);
+  }
+
   // 6. R-13: Next<ev::X> — первое новое событие; таймаут — пусто.
   {
     host.MockReset();
@@ -28887,6 +29126,21 @@ bool RunSuiteSam192(const HostBindings &host,
     api->Events_PostGameEx(&combat);
     host.Tick(2, 0.033f);
     CHECK(done && got && ent == 0x42ULL);
+    // Повтор идентичного события доставляется (seq-курсор, а не побайтовое
+    // Same): тот же payload снова — снова новое событие.
+    {
+      bool done3 = false, got3 = false;
+      uint64_t ent3 = 0;
+      auto t3 = Sam192NextTask(
+          dota::NextEvent(events::GameEventId::DotaCombatlog, 5.0f), &done3,
+          &got3, &ent3);
+      CHECK(t3.Step());
+      host.Tick(1, 0.033f);
+      CHECK(!done3);
+      api->Events_PostGameEx(&combat);
+      host.Tick(2, 0.033f);
+      CHECK(done3 && got3 && ent3 == 0x42ULL);
+    }
     bool done2 = false, got2 = true;
     auto t2 = Sam192NextTask(
         dota::NextEvent(events::GameEventId::DotaBounty, 0.0f), &done2, &got2,
@@ -28933,9 +29187,12 @@ bool RunSuiteSam192(const HostBindings &host,
     bool a_done = false, b_done = false;
     p.combo.EnsureRunning(Sam192FlagTask(2, &a_done));
     p.combo.EnsureRunning(Sam192FlagTask(1, &b_done));
+    // Every<Scan, 3>: первый выстрел — на 3-м тике, период ровно 3.
     dota::TickFields(p);
-    CHECK(p.scans == 1);
+    CHECK(p.scans == 0);
     CHECK(p.rescues == 1);
+    dota::TickFields(p);
+    CHECK(p.scans == 0 && p.rescues == 1);
     dota::TickFields(p);
     CHECK(p.scans == 1 && p.rescues == 1);
     // Каденс насоса колеса разный на разных компиляторах/рантаймах:
@@ -28967,11 +29224,30 @@ bool RunSuiteSam192(const HostBindings &host,
     CHECK(p.chase.ActiveCount() == 1u);
     CHECK(p.chase.Find(fake) == nullptr);
     CHECK(!f_done);
+    // HookSub: подписка видна, StopFields отписывает до выгрузки.
+    int hook_hits = 0;
+    const uint64_t hook_id = api->Hook_Subscribe(
+        dota::Topic::OnFrame, &sam192::Sam192HookThunk, &hook_hits, 0);
+    CHECK(hook_id != 0u);
+    p.hook.Track(hook_id);
+    api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0);
+    CHECK(hook_hits == 1);
     dota::StopFields(p, dota::CancelReason::Unload);
     CHECK(p.combo.Reason() == dota::CancelReason::Unload);
     CHECK(!d_done);
     CHECK(p.scan.IsPaused());
     CHECK(p.scan.Reason() == dota::CancelReason::Unload);
+    CHECK(p.watch.IsPaused());
+    CHECK(p.watch.Reason() == dota::CancelReason::Unload);
+    CHECK(p.hook.Id() == 0u);
+    api->Hook_Publish(dota::Topic::OnFrame, nullptr, 0);
+    CHECK(hook_hits == 1);
+    // Остановленный Watch действия не зовёт, даже если хост шагает поля.
+    {
+      const int rescues_before = p.rescues;
+      dota::TickFields(p);
+      CHECK(p.rescues == rescues_before);
+    }
     // Flush abandoned waits so quota blocks are freed before the check.
     // An abandoned wheel-timer block (the 100-tick Nursery wait from section
     // 4, the 50-tick Script/UnitScripts waits stopped above) is released only

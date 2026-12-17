@@ -1229,8 +1229,10 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 87860
+    $t0max = 88354
     $t1max = 294374
+    # SAM-192 review round 1 (this branch): stop_token move-guard asserts +
+    # docs (+494: T0 lean 87860 -> 88354 exact, T1 unchanged); re-pinned to fact.
     # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (dev side of
     # this merge, union): 1050753 (dev) + 49969 (SAM-179-only fn growth:
     # io 11571 + settings 15381 + timers 17490 + clock delta 2864 +

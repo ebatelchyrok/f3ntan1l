@@ -473,6 +473,11 @@ struct SenderAwaiter {
 
 struct TaskPromiseBase : PromiseMemBase {
     fn::StopToken stop{};
+    // Reason slot for the owner's cancel source (raw code; the domain header
+    // maps it to dota::CancelReason, async stays domain-free). Set alongside
+    // the stop token; readable while the frame is parked, so a suspended task
+    // carries its cancellation reason. Never affects park/resume semantics.
+    const std::atomic<uint8_t>* stop_reason_ = nullptr;
     AwaitHead* pending = nullptr;
     // Parked with no op block (pre-stopped await, OOM on a domain sender):
     // no value will ever arrive; Step() must not resume, the owner destroys
@@ -1130,6 +1135,25 @@ public:
         if (coro_) coro_.promise().stop = t;
     }
 
+    // What: inject the owner's reason slot so a parked frame carries it.
+    // Low-level: pointer store into the promise, no verbs.
+    // Cost: O(1).
+    // Thread: any.
+    void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
+        if (coro_) coro_.promise().stop_reason_ = r;
+    }
+
+    // What: raw cancellation-reason code from the owner's cancel source
+    // (dota::CancelReason as uint8_t; async stays domain-free). dflt when no
+    // source was injected. Readable while the frame is parked.
+    // Low-level: relaxed load from the promise slot, no verbs.
+    // Cost: O(1).
+    // Thread: any.
+    uint8_t StopReasonCode(uint8_t dflt) const noexcept {
+        const auto* r = coro_ ? coro_.promise().stop_reason_ : nullptr;
+        return r != nullptr ? r->load(std::memory_order_relaxed) : dflt;
+    }
+
     bool Step() noexcept {
         if (!coro_ || coro_.done()) return false;
         auto& pr = coro_.promise();
@@ -1389,6 +1413,25 @@ public:
 
     void SetStopToken(fn::StopToken t) noexcept {
         if (coro_) coro_.promise().stop = t;
+    }
+
+    // What: inject the owner's reason slot so a parked frame carries it.
+    // Low-level: pointer store into the promise, no verbs.
+    // Cost: O(1).
+    // Thread: any.
+    void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
+        if (coro_) coro_.promise().stop_reason_ = r;
+    }
+
+    // What: raw cancellation-reason code from the owner's cancel source
+    // (dota::CancelReason as uint8_t; async stays domain-free). dflt when no
+    // source was injected. Readable while the frame is parked.
+    // Low-level: relaxed load from the promise slot, no verbs.
+    // Cost: O(1).
+    // Thread: any.
+    uint8_t StopReasonCode(uint8_t dflt) const noexcept {
+        const auto* r = coro_ ? coro_.promise().stop_reason_ : nullptr;
+        return r != nullptr ? r->load(std::memory_order_relaxed) : dflt;
     }
 
     bool Step() noexcept {

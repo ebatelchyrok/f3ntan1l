@@ -10,6 +10,8 @@
 #include <atomic>
 #include <type_traits>
 
+#include "fn/crt.hpp"
+
 namespace fn {
 
 class StopToken {
@@ -42,11 +44,19 @@ public:
   StopSource() noexcept = default;
   StopSource(const StopSource &) = delete;
   StopSource &operator=(const StopSource &) = delete;
-  // Move copies the flag value (SAM-192: reflect arity probing needs
-  // move-constructible owners; the source is never moved while shared).
+  // Move copies the flag value. Moves exist only for reflect arity
+  // probing (unevaluated, never runs) and pre-publish setup: a moved-from
+  // source keeps its address, so tokens issued before the move keep watching
+  // the old flag. Never move while tokens are outstanding or armed — moving
+  // armed state silently drops the cancellation for old observers.
   StopSource(StopSource &&o) noexcept
-      : flag_(o.flag_.load(std::memory_order_relaxed)) {}
+      : flag_(o.flag_.load(std::memory_order_relaxed)) {
+    FN_ASSERT(!o.stop_requested(),
+              "fn::StopSource: moving an armed source orphans its tokens");
+  }
   StopSource &operator=(StopSource &&o) noexcept {
+    FN_ASSERT(!o.stop_requested() && !stop_requested(),
+              "fn::StopSource: moving an armed source orphans its tokens");
     flag_.store(o.flag_.load(std::memory_order_relaxed),
                 std::memory_order_relaxed);
     return *this;

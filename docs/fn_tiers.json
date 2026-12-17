@@ -1,7 +1,7 @@
 {
-  "t0_lean": 87860,
+  "t0_lean": 88354,
   "t1": 294374,
-  "all": 1317653,
+  "all": 1318147,
   "files": {
     "algo": 30914,
     "bench": 8342,
@@ -73,7 +73,7 @@
     "span2d": 2907,
     "speculate": 16170,
     "stats": 34832,
-    "stop_token": 2111,
+    "stop_token": 2605,
     "str": 32629,
     "strbuf": 13503,
     "sync": 24454,
