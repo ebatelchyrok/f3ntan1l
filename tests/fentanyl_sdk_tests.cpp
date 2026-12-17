@@ -28497,6 +28497,7 @@ bool RunSuiteSam192(const HostBindings &host,
     dota::TickFields(p);
     CHECK(p.scans == 1 && p.rescues == 1);
     host.Tick(2, 0.033f);
+    host.Tick(3, 0.033f);
     dota::TickFields(p);
     CHECK(a_done && !b_done);
     CHECK(!p.combo.IsRunning());
