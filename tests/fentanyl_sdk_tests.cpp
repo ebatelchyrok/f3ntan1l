@@ -6102,6 +6102,11 @@ struct AsyncBoom : fn::exec::detail::SenderTag {
 
   uint32_t ticks = 5;
 
+  // Not an aggregate (SenderTag base): keeps AsyncBoom{n} working on MSVC,
+  // same as dota::WaitTicks.
+  constexpr AsyncBoom() noexcept = default;
+  constexpr AsyncBoom(uint32_t n) noexcept : ticks(n) {}
+
   template <typename Rcvr> struct Op {
     uint32_t left = 0;
     Rcvr rcvr;
