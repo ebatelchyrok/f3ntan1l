@@ -5898,6 +5898,9 @@ const void *Service_QueryVersioned(dota::Hash64 service_id,
                                    dota::SemVer *out_actual_ver); // L8842
 void Watchdog_SetBudgetUs(uint32_t max_microseconds);             // L8868
 uint32_t Watchdog_GetLastElapsedUs();                             // L8873
+bool Supervision_ReportComponentFault(uint32_t failed, uint32_t total,
+                                      uint32_t *out_begin,
+                                      uint32_t *out_count); // SAM-191 K-09
 void Recorder_Log(const dota::FlightRecordEntry &entry);          // L8878
 size_t Recorder_GetRecent(dota::FlightRecordEntry *out_buf,
                           size_t max_count);              // L8883

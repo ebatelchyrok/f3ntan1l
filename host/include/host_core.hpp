@@ -745,6 +745,12 @@ public:
   // SAM-191: declared OTP restart strategy (DotaPluginRestart, default
   // OneForOne as a raw value). False when the module is missing.
   bool RestartStrategyFor(const std::wstring &path, uint32_t *out) noexcept;
+  // SAM-191: component-fault core shared by OnComponentFault (by path) and
+  // the Supervision_ReportComponentFault verb (caller env). Same validation
+  // and ladder in both: stale or foreign env is false, no counter motion.
+  bool OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
+                           uint32_t total, uint32_t *out_begin,
+                           uint32_t *out_count);
   // SAM-191: component fault (OTP scope). Counts on the single ladder and
   // returns the restart set for the in-image supervisor; at the ladder top
   // the fault escalates to a module fault. False when missing/bad index.
@@ -759,6 +765,18 @@ public:
   // code with the given elapsed time; returns the Classify verdict (0/1/2),
   // -1 when the module is missing.
   int WatchdogSimulateForTest(const std::wstring &path, uint64_t elapsed_us);
+  // WatchdogEnterHangForTest plants one flight entry for the module image
+  // with start_us = now - age_us: the next FentanylTick runs the real
+  // PollWatchdog against it (no sleeps). Returns the entry token, -1 when
+  // the module is missing.
+  int WatchdogEnterHangForTest(const std::wstring &path, uint64_t age_us);
+  // SupervisionVerbForTest runs the real Supervision_ReportComponentFault
+  // verb under this module's dispatch scope (the same ResolveCallerCoffEnv
+  // path a plugin takes); returns the verb verdict with the restart scope.
+  // False when the module is missing (verb would see an unknown caller).
+  bool SupervisionVerbForTest(const std::wstring &path, uint32_t failed,
+                              uint32_t total, uint32_t *out_begin,
+                              uint32_t *out_count);
   // DeferDecideForTest enqueues one probe item stamped from_tick, drained in
   // Decide of the next tick with a TickLate mark (Suite 191h).
   bool DeferDecideForTest(uint32_t from_tick);

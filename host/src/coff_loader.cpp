@@ -3673,29 +3673,33 @@ bool ModuleManager::RestartStrategyFor(const std::wstring &path,
   return false;
 }
 
-// SAM-191: component fault (OTP scope). Counts on the single ladder and
-// returns the restart set for the in-image supervisor; at the ladder top the
-// fault escalates to a module fault. False when missing/bad index.
-bool ModuleManager::OnComponentFault(const std::wstring &path, uint32_t failed,
-                                    uint32_t total, uint32_t *out_begin,
-                                    uint32_t *out_count) {
-  if (total == 0 || failed >= total)
+// SAM-191: component fault (OTP scope). Shared core behind OnComponentFault
+// (host-side, by path) and the Supervision_ReportComponentFault verb (from
+// the image, caller env): counts on the single ladder and returns the
+// restart set for the in-image supervisor; at the ladder top the fault
+// escalates to a module fault. False for bad indices, an unknown/faulted
+// module, or at the ladder top (escalated, the image is dead).
+bool ModuleManager::OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
+                                       uint32_t total, uint32_t *out_begin,
+                                       uint32_t *out_count) {
+  if (!env || total == 0 || failed >= total)
     return false; // bad component index, nothing to supervise
-  CoffEnvironment *env = nullptr;
   uint32_t strategy = 0;
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
-    const std::wstring canon = CanonicalPath(path);
+    bool known = false;
     for (auto &m : coff_modules_) {
-      if (m->loaded && !m->faulted && m->env.path == canon) {
-        env = &m->env;
+      if (&m->env == env) {
+        if (!m->loaded || m->faulted)
+          return false;
         strategy = m->env.restart_strategy;
+        known = true;
         break;
       }
     }
+    if (!known)
+      return false;
   }
-  if (!env)
-    return false;
   const SuperviseScope scope = SuperviseRestartSet(
       static_cast<fn::RestartStrategy>(strategy), failed, total);
   if (out_begin)
@@ -3730,6 +3734,25 @@ bool ModuleManager::OnComponentFault(const std::wstring &path, uint32_t failed,
   return false;
 }
 
+// SAM-191: host-side component fault by module path (Suite 191g + the
+// supervision-verb test hook). Same core, same ladder as the verb.
+bool ModuleManager::OnComponentFault(const std::wstring &path, uint32_t failed,
+                                     uint32_t total, uint32_t *out_begin,
+                                     uint32_t *out_count) {
+  CoffEnvironment *env = nullptr;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    const std::wstring canon = CanonicalPath(path);
+    for (auto &m : coff_modules_) {
+      if (m->loaded && !m->faulted && m->env.path == canon) {
+        env = &m->env;
+        break;
+      }
+    }
+  }
+  return OnComponentFaultEnv(env, failed, total, out_begin, out_count);
+}
+
 // SAM-191: hung flight entries (older than kHangUs) fault every tick. The
 // exit path only sees code that returned; this is what catches code that
 // never returns, with fault_addr = the hung callback (symbolication names
@@ -3739,14 +3762,17 @@ void ModuleManager::PollWatchdog() {
   if (now == 0)
     return; // clock not initialized yet (the first tick arms it)
   WatchdogFlight::Slot hung[8];
-  const size_t n = WatchdogFlights().CollectHung(now, hung, 8);
+  int hung_tok[8]{};
+  const size_t n = WatchdogFlights().CollectHung(now, hung, hung_tok, 8);
   for (size_t i = 0; i < n; ++i) {
     CoffEnvironment *env = FindEnvByAddress(hung[i].addr);
     if (env)
       HostOnPluginFault(env, WatchdogPolicy::kHangFaultCode, hung[i].addr);
     else
       MarkDllFaulted(hung[i].addr, WatchdogPolicy::kHangFaultCode);
-    WatchdogFlights().DropAddr(hung[i].addr);
+    // Identity drop, not by address: parallel pool items share one callback
+    // address, and the hung thread's late ExitAt must see a stale token.
+    WatchdogFlights().DropToken(hung_tok[i]);
   }
 }
 
@@ -3778,6 +3804,55 @@ int ModuleManager::WatchdogSimulateForTest(const std::wstring &path,
     MarkFaultedByEnv(env, WatchdogPolicy::kHangFaultCode, addr, &snap);
   }
   return static_cast<int>(v);
+}
+
+// SAM-191: plant one flight entry aged age_us for the module image. The next
+// FentanylTick faults it through the real PollWatchdog (Suite 191k proves
+// the registry -> poll -> ladder path with no sleeps).
+int ModuleManager::WatchdogEnterHangForTest(const std::wstring &path,
+                                            uint64_t age_us) {
+  const void *addr = nullptr;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    const std::wstring canon = CanonicalPath(path);
+    for (auto &m : coff_modules_) {
+      if (m->loaded && m->env.path == canon) {
+        addr = m->image.image_base;
+        break;
+      }
+    }
+  }
+  if (!addr)
+    return -1;
+  const uint64_t now = HostQpcUs();
+  const uint64_t start = now >= age_us ? now - age_us : 0;
+  return WatchdogFlights().EnterAt(
+      addr, static_cast<uint32_t>(0xE191E191u), start);
+}
+
+// SAM-191: run the real supervision verb under the module dispatch scope,
+// exactly as a plugin call resolves (dispatch env first). Suite 191j covers
+// scope math, below-top counting and top escalation through this path.
+bool ModuleManager::SupervisionVerbForTest(const std::wstring &path,
+                                           uint32_t failed, uint32_t total,
+                                           uint32_t *out_begin,
+                                           uint32_t *out_count) {
+  CoffEnvironment *env = nullptr;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    const std::wstring canon = CanonicalPath(path);
+    for (auto &m : coff_modules_) {
+      if (m->loaded && m->env.path == canon) {
+        env = &m->env;
+        break;
+      }
+    }
+  }
+  if (!env)
+    return false;
+  PluginDispatchGuard guard(env);
+  return host_impl::Supervision_ReportComponentFault(failed, total, out_begin,
+                                                     out_count);
 }
 
 namespace {

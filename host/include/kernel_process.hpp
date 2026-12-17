@@ -264,15 +264,22 @@ struct RecoveryPolicy {
 class WatchdogFlight {
 public:
   static constexpr size_t kSlots = 16;
+  // Token layout (int, -1 = registry full): low 4 bits = slot index,
+  // the rest = slot generation. A late ExitAt from a hung thread must not
+  // close a reused slot and must not bill the new entry's start time, so
+  // every generation check below compares the full token, not the index.
+  static constexpr uint32_t kIndexBits = 4;
+  static constexpr uint32_t kGenMask = 0x07FFFFFFu; // token stays >= 0
 
   struct Slot {
     bool active = false;
     const void *addr = nullptr; // hung callback for fault_addr/symbolication
     uint32_t tag = 0;           // topic or entry kind hash (profile line)
     uint64_t start_us = 0;      // caller clock
+    uint32_t gen = 0;           // entry generation (never 0 while active)
   };
 
-  // Token is the slot index, -1 when full (caller still runs unguarded;
+  // Token is index|generation, -1 when full (caller still runs unguarded;
   // full means 16 hung entries, the poll is already faulting them).
   // Locking, so not noexcept (same rule as CoreJournal below).
   int EnterAt(const void *addr, uint32_t tag, uint64_t now_us) {
@@ -283,32 +290,49 @@ public:
         slots_[i].addr = addr;
         slots_[i].tag = tag;
         slots_[i].start_us = now_us;
-        return static_cast<int>(i);
+        slots_[i].gen = NextGenLocked();
+        return TokenOf(i, slots_[i].gen);
       }
     }
     return -1;
   }
 
-  // False for a stale token (already dropped with its faulted module).
+  // False for a stale token: the slot was dropped (fault containment) and
+  // either sleeps free or runs a newer entry — a returning hung thread
+  // then measures nothing (elapsed stays 0: Ok, silent) instead of billing
+  // the stranger's start time.
   bool ExitAt(int token, uint64_t now_us, uint64_t *out_elapsed_us) {
     if (out_elapsed_us)
       *out_elapsed_us = 0;
     std::lock_guard<std::mutex> lock(mtx_);
-    if (token < 0 || static_cast<size_t>(token) >= kSlots ||
-        !slots_[token].active)
+    const int idx = LiveIndexLocked(token);
+    if (idx < 0)
       return false;
     if (out_elapsed_us)
-      *out_elapsed_us = now_us >= slots_[token].start_us
-                            ? now_us - slots_[token].start_us
+      *out_elapsed_us = now_us >= slots_[idx].start_us
+                            ? now_us - slots_[idx].start_us
                             : 0;
-    slots_[token].active = false;
+    slots_[idx].active = false;
+    return true;
+  }
+
+  // Drop exactly the entry the token names (generation-checked): parallel
+  // pool items share one callback address with different tags, so dropping
+  // by address would kill innocent siblings. False for a stale token.
+  bool DropToken(int token) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    const int idx = LiveIndexLocked(token);
+    if (idx < 0)
+      return false;
+    slots_[idx].active = false;
     return true;
   }
 
   // Entries at/over the hang threshold (oldest first, at most cap).
-  // They stay active: the faulter drops them after containment.
-  size_t CollectHung(uint64_t now_us, Slot *out, size_t cap) {
-    if (!out || cap == 0)
+  // They stay active: the faulter drops each by its token after
+  // containment (DropToken, same generation check as ExitAt).
+  size_t CollectHung(uint64_t now_us, Slot *out, int *out_tok, size_t cap) {
+    if (!out || !out_tok || cap == 0)
       return 0;
     std::lock_guard<std::mutex> lock(mtx_);
     size_t n = 0;
@@ -318,17 +342,13 @@ public:
       const uint64_t elapsed = now_us >= slots_[i].start_us
                                    ? now_us - slots_[i].start_us
                                    : 0;
-      if (elapsed >= WatchdogPolicy::kHangUs)
-        out[n++] = slots_[i];
+      if (elapsed >= WatchdogPolicy::kHangUs) {
+        out[n] = slots_[i];
+        out_tok[n] = TokenOf(i, slots_[i].gen);
+        ++n;
+      }
     }
     return n;
-  }
-
-  void DropAddr(const void *addr) {
-    std::lock_guard<std::mutex> lock(mtx_);
-    for (auto &s : slots_)
-      if (s.active && s.addr == addr)
-        s.active = false;
   }
 
   void DropAll() {
@@ -350,8 +370,38 @@ public:
   WatchdogFlight() = default;
 
 private:
+  // Caller holds mtx_. Token -1 (registry full) never reaches here.
+  static int TokenOf(size_t i, uint32_t gen) noexcept {
+    return static_cast<int>((gen << kIndexBits) |
+                            static_cast<uint32_t>(i));
+  }
+
+  // Caller holds mtx_. Generations are process-monotonic, so a live entry
+  // never aliases an older token of the same slot within 2^27 entries;
+  // 0 is skipped so a zeroed token never validates.
+  uint32_t NextGenLocked() {
+    uint32_t g = next_gen_++ & kGenMask;
+    if (g == 0)
+      g = next_gen_++ & kGenMask;
+    return g == 0 ? 1 : g;
+  }
+
+  // Caller holds mtx_. Index of the live entry the token names, -1 for a
+  // foreign, dropped or reused slot.
+  int LiveIndexLocked(int token) const noexcept {
+    if (token < 0)
+      return -1;
+    const uint32_t u = static_cast<uint32_t>(token);
+    const size_t idx = u & 0xFu;
+    if (idx >= kSlots || !slots_[idx].active ||
+        slots_[idx].gen != (u >> kIndexBits))
+      return -1;
+    return static_cast<int>(idx);
+  }
+
   mutable std::mutex mtx_;
   Slot slots_[kSlots]{};
+  uint32_t next_gen_ = 1;
 };
 
 // --- OTP supervision scope (SAM-191, plan_v3 K-09) ---

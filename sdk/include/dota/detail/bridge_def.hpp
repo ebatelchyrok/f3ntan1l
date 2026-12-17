@@ -1102,7 +1102,17 @@ enum class GlobalKind : std::uint8_t;
   X(uint32_t, Timer_AliveCount, (uint64_t owner))                                \
   X(int32_t, Menu_GetHotkeyVk, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(int32_t, Menu_GetHotkeyMode, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
-  X(void, Menu_SetHotkey, (uint64_t widget_id, int32_t vk, int32_t mode)) DOTA_VERB(Draw, kCapDraw, Normal)
+  X(void, Menu_SetHotkey, (uint64_t widget_id, int32_t vk, int32_t mode)) DOTA_VERB(Draw, kCapDraw, Normal) \
+                                                                              \
+  /* Appendix [Group:Arch] SAM-191 (plan_v3 K-09): OTP component-fault        \
+   * report (SuperviseRestartSet scope + single-ladder count). Physical end    \
+   * of the table (append-only): base indices stay stable for legacy          \
+   * same-major plugins. No DOTA_VERB annotation: like Watchdog_SetBudgetUs  \
+   * (same group) it runs on any thread with no capability — a component      \
+   * may fault on a worker, and it only ever reports its own module. */       \
+  X(bool, Supervision_ReportComponentFault,                                    \
+    (uint32_t failed, uint32_t total, uint32_t *out_begin,                     \
+     uint32_t *out_count))
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1149,7 +1159,7 @@ enum class GlobalKind : std::uint8_t;
   G(Scene, 30, 0, 0)                                                           \
   G(NavAnim, 30, 0, 0)                                                         \
   G(DevTools, 30, 0, 0)                                                        \
-  G(Arch, 30, 0, 0)                                                            \
+  G(Arch, 30, 1, 0)                                                            \
   G(MicroCrt, 30, 0, 0)                                                        \
   G(HashLookup, 30, 0, 0)                                                      \
   G(RulesExt, 30, 0, 0)                                                        \
