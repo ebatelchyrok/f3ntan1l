@@ -1,5 +1,6 @@
 // SAM-114: verb игрового потока из контекста воркера (выражено типом).
 // EXPECT: [SAM114-E12]
+// EXPECT: [E1212]
 #include "dota/human_errors.hpp"
 
 namespace {

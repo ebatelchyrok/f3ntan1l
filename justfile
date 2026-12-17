@@ -1304,7 +1304,17 @@ fn-budget-check:
     # (new fn/migrate.hpp: K-10 versioned state migration, includes only
     # <cstdint>; T0 lean 88354 / T1 294374 unchanged, exactly at max);
     # docs/fn_tiers.json already carries the same fact; re-pinned to fact.
-    $allmax = 1321963
+    # SAM-193 (dev): all 1319952 + 4011 (fault.hpp 6619 -> 10630:
+    # FaultECode E2001-E2010 + user/author report sinks + docs); re-pinned to fact.
+    # SAM-193 round-1 review (dev): all 1323963 + 866 (fault.hpp 10630 -> 11496:
+    # dropped counter + truncation mark in author report + Because carry-over);
+    # struct size unchanged (dropped reuses _pad), re-pinned to fact.
+    # Merge SAM-196 + dev SAM-193 (this merge, union): all 1324829 (dev pin:
+    # SAM-193 fault.hpp 11496) + 2902 (SAM-196-side fn/migrate.hpp K-10 at
+    # merged size; review fix 1 grew it past the 2011 branch pin) = 1327731
+    # measured on the merged tree (exact; T0 lean 88354 / T1 294374 unchanged,
+    # exactly at max, tier/dota edges unchanged); re-pinned to fact.
+    $allmax = 1327731
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
@@ -2144,6 +2154,21 @@ check-layers:
     python tools/check_layers.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/check_layers.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
+# SAM-193 (plan_v3 R-15/U-05): единый индекс ошибок E-xxxx — реестр,
+# страницы, тексты в коде, запрет переиспользования + задел `f3n explain`.
+# Stdlib-only python.
+# just errors-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+errors-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/check/check_errors.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check/check_errors.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/f3n_explain.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
