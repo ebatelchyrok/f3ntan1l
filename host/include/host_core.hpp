@@ -15,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -258,8 +259,12 @@ bool TakeLastPanic(const char **out_msg, const char **out_file,
 // net-перехватов, CancelByOwner, тост оверлея, отчёт на фоновом потоке.
 // Возвращает false, когда модуль не найден (legacy per-callback containment
 // уже применён вызывающей границей). Не бросает; остальные плагины не трогает.
+// hold_till_update (только K-09 pinned-зависание Game/Hook): вместо лестничного
+// решения модуль сразу помечается сломанным до обновления/включения
+// пользователем (DisableTillUpdate + персист в Storage).
 bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
-                       const void *fault_addr) noexcept;
+                       const void *fault_addr,
+                       bool hold_till_update = false) noexcept;
 // PDB рядом с .obj: тот же каталог и stem, расширение .pdb (конвенция сборки
 // BUCK, закрывает §8 вопрос 4 — ручных настроек нет).
 std::wstring PdbPathForObj(const std::wstring &obj_path);
@@ -622,6 +627,11 @@ class ModuleManager {
   // (dispatch depth > 0): counters reset now, MatchBoundary restarts ride
   // the next PollHotReload (same no-dispatch rule as the file path).
   bool match_boundary_pending_ = false;
+  // SAM-191 review: сторож-тред K-09 (см. EnsureWatchdogThread). once_flag —
+  // ленивый старт вне loader lock; stop + join — в деструкторе.
+  std::once_flag watchdog_once_;
+  std::atomic<bool> watchdog_stop_{false};
+  std::thread watchdog_thread_;
   // SAM-178 (K-15): текущий режим хоста (один бит fn::kMode*).
   std::atomic<uint32_t> host_mode_{::fn::kModeMatch};
   // SAM-178 (plan_v3 K-15): Publish fast-path hint - false means no module
@@ -731,9 +741,11 @@ public:
   // True + заполненный snap — модуль найден и только что остановлен (зовущий
   // пишет отчёт); false — чужой env или уже Faulted (containment уже был).
   // Не бросает, образ не трогает: нужен для символизации и reload.
+  // hold_till_update (только K-09 pinned-зависание): форсирует
+  // DisableTillUpdate вместо лестничного решения + персист в Storage.
   bool MarkFaultedByEnv(const CoffEnvironment *env, uint32_t code,
-                        const void *fault_addr,
-                        CrashReportSnapshot *out_snap);
+                        const void *fault_addr, CrashReportSnapshot *out_snap,
+                        bool hold_till_update = false);
   // Test hook (Suite 159f): crash containment for the loaded module at path
   // without a real crash. False when the module is missing or already faulted.
   bool FaultModuleByPathForTest(const std::wstring &path);
@@ -764,6 +776,13 @@ public:
   // SAM-191: fault entries hung past kHangUs (every tick; the exit path only
   // sees code that returned).
   void PollWatchdog();
+  // SAM-191 review: K-09 pinned-зависания (Game/Hook) вешают игровой поток,
+  // поэтому опрос только из FentanylTick их не ловит. Отдельный сторож-тред
+  // опрашивает реестр каждые 100 мс; стартует лениво из FentanylTick
+  // (вне loader lock), останавливается в деструкторе. Сам PollWatchdog
+  // потокобезопасен (все мутации под mtx_, FindEnvByAddress lock-free).
+  void EnsureWatchdogThread();
+  ~ModuleManager();
   // Test hooks (Suite 191): same prod paths with explicit clocks, no sleeps.
   // WatchdogSimulateForTest runs the shared watchdog exit path for module
   // code with the given elapsed time; returns the Classify verdict (0/1/2),
@@ -784,6 +803,11 @@ public:
   // DeferDecideForTest enqueues one probe item stamped from_tick, drained in
   // Decide of the next tick with a TickLate mark (Suite 191h).
   bool DeferDecideForTest(uint32_t from_tick);
+  // ExpireLadderPauseForTest обнуляет recover_not_before_ms модуля и его
+  // карантинную отсрочку: следующий PollHotReload перезапускает сразу, без
+  // реальных Sleep в тесте. Паузы лестницы в проде не меняет. False, когда
+  // модуль не найден. Только для Suite 191h.
+  bool ExpireLadderPauseForTest(const std::wstring &path);
   // SAM-125: путь готового отчёта (пишет фоновый поток после записи файла).
   void SetFaultReport(uint64_t module_id, const std::string &path);
   // SAM-125: отметить DLL-крэш (per-callback containment) для статуса в меню.

@@ -341,7 +341,8 @@ void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, s
         const uint32_t tag =
             static_cast<uint32_t>(msg_id ^ (is_recv ? 0x9E3779B9u : 0u));
         const int flight = host::WatchdogFlights().EnterAt(
-            cb_addr, tag, host::HostQpcUs());
+            cb_addr, tag, host::HostQpcUs(),
+            host::WatchdogPolicy::EntryLevel::Hook);
         uint8_t action = 0;
         const bool ran = InvokeNetInterceptorInner(buf[i].cb, buf[i].ctx,
                                                    payload, size, &action);

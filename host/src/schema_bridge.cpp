@@ -472,7 +472,10 @@ void InvokeJobVoidSEH(void (*fn)(void *), void *ctx) noexcept {
   const void *addr = reinterpret_cast<const void *>(fn);
   const uint32_t tag =
       static_cast<uint32_t>(reinterpret_cast<uintptr_t>(fn));
-  const int tok = WatchdogFlights().EnterAt(addr, tag, HostQpcUs());
+  // SAM-191 (K-09): pool workers are preemptible — a 3 s overrun rides the
+  // ladder, it never holds the module disabled.
+  const int tok = WatchdogFlights().EnterAt(
+      addr, tag, HostQpcUs(), host::WatchdogPolicy::EntryLevel::Worker);
   InvokeJobVoidInner(fn, ctx);
   uint64_t elapsed = 0;
   if (tok >= 0)
@@ -503,7 +506,10 @@ void InvokeJobParItemSEH(void (*fn)(void *, uint32_t), void *ctx,
   const void *addr = reinterpret_cast<const void *>(fn);
   const uint32_t tag =
       static_cast<uint32_t>(reinterpret_cast<uintptr_t>(fn) ^ idx);
-  const int tok = WatchdogFlights().EnterAt(addr, tag, HostQpcUs());
+  // SAM-191 (K-09): pool workers are preemptible — a 3 s overrun rides the
+  // ladder, it never holds the module disabled.
+  const int tok = WatchdogFlights().EnterAt(
+      addr, tag, HostQpcUs(), host::WatchdogPolicy::EntryLevel::Worker);
   InvokeJobParItemInner(fn, ctx, idx);
   uint64_t elapsed = 0;
   if (tok >= 0)

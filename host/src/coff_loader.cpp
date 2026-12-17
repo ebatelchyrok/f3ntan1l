@@ -12,6 +12,14 @@ std::mutex g_ImportDenyMtx;
 char g_ImportDenyLast[256]{};
 } // namespace host
 
+// Forward declarations of the global host_impl Storage verbs (defined in
+// schema_bridge.cpp, declared in schema_bridge_internal.hpp which this TU
+// does not include to stay light).
+namespace host_impl {
+bool Storage_Set(uint32_t key, const void *data, size_t size);
+bool Storage_Get(uint32_t key, void *out, size_t size, size_t *out_size);
+} // namespace host_impl
+
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -2859,8 +2867,30 @@ bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
   // like the old single LoadPlugin. The LoadInto gate still nulls Service_*
   // verbs for undeclared modules even when granted here.
   QueryPerformanceCounter(&t0);
+  // SAM-191 review (K-09): pinned-зависание держит плагин выключенным после
+  // перезапуска игры, пока пользователь его не включит. Батч пропускает
+  // held-пути (ожидаемый пропуск — не ошибка батча); снимают hold ForceEnable
+  // и обновление (FileChanged в ReloadCoffAt). Без игрового корня Storage
+  // недоступен — список пуст, поведение как раньше.
+  const std::vector<std::wstring> hang_hold = LoadHangHoldList();
+  auto is_held = [&](const std::wstring &p) {
+    const std::wstring canon = CanonicalPath(p);
+    for (const auto &h : hang_hold)
+      if (h == canon)
+        return true;
+    return false;
+  };
   bool all_ok = true;
   for (size_t k = 0; k < count; ++k) {
+    if (is_held(paths[order[k]])) {
+      char note[256]{};
+      std::snprintf(note, sizeof(note),
+                    "[Fentanyl] LoadPluginsOrdered: '%ls' held disabled after "
+                    "a hang, skipped until ForceEnable or update\n",
+                    paths[order[k]].c_str());
+      OutputDebugStringA(note);
+      continue;
+    }
     uint64_t module_caps = dota::coff::kCapDefault;
     if ((mans[order[k]].caps_required & dota::coff::kCapServices) != 0)
       module_caps |= dota::coff::kCapServices;
@@ -3143,8 +3173,11 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
                          slot.env.module_id,
                          static_cast<uint32_t>(PluginState::Ready));
   PublishEnvRange(slot);
-  if (reason == ReloadReason::FileChanged)
+  if (reason == ReloadReason::FileChanged) {
     slot.recovery.NoteUpdated(); // new bits = plugin update: ladder clears
+    // K-09: обновление — конец ожидания и для pinned-hold (ждём обновление).
+    ClearHangHold(path);
+  }
   // SAM-125: успешный reload гасит Faulted — плагин снова в работе.
   // Ladder/MatchBoundary/Explicit keep the counters (fresh pauses still
   // apply to the next fault in this match); only FileChanged resets them.
@@ -3222,23 +3255,38 @@ int ModuleManager::PollHotReload() {
   // deferred match boundary (NotifyMatchEnd under dispatch).
   if (match_boundary_pending_) {
     match_boundary_pending_ = false;
+    bool drain_stuck = false;
     for (size_t i = 0; i < coff_modules_.size();) {
       const CoffModule &m = *coff_modules_[i];
       if (m.loaded && m.faulted && !m.recovery.broken_till_update &&
           m.last_decision.action == RecoveryAction::DisableTillMatchEnd) {
+        // Карантин §6.4 Р7, как в лестничном и файловом циклах ниже: пока
+        // дренирование не вышло, опрос не встаёт в него на каждой итерации —
+        // pending держим, повтор будет на ближайшем опросе после паузы.
+        const auto qr = quarantine_retry_ms_.find(m.env.module_id);
+        if (qr != quarantine_retry_ms_.end() && now < qr->second) {
+          ++i;
+          drain_stuck = true;
+          continue;
+        }
         if (ReloadCoffAt(i, ReloadReason::MatchBoundary)) {
           ++changed;
           ++i;
           continue;
         }
         if (i < coff_modules_.size() && coff_modules_[i]->loaded) {
-          ++i; // drain stuck: the next boundary retries
+          ++i; // drain stuck: ближайший PollHotReload повторит, а не граница
+          drain_stuck = true;
           continue;
         }
         continue; // slot erased, do not advance
       }
       ++i;
     }
+    // Review: флаг сбрасывался до дренирования — застрявший на drain модуль
+    // ждал бы лишнюю границу матча вместо ближайшего PollHotReload.
+    if (drain_stuck)
+      match_boundary_pending_ = true;
   }
   for (size_t i = 0; i < coff_modules_.size();) {
     const CoffModule &m = *coff_modules_[i];
@@ -3488,13 +3536,125 @@ void CollectAllKernelPayloads(uint64_t owner, KernelObjectType type,
 }
 } // namespace
 
+// SAM-191 review (K-09): pinned-зависание Game/Hook держит плагин
+// выключенным после перезапуска игры, пока пользователь его не включит.
+// Список держится в Storage (best-effort: без игрового корня запись молча не
+// происходит, слот-флаг всё равно блокирует авторестарт в этой сессии);
+// читает его LoadPluginsOrdered и пропускает held-пути, снимают hold
+// ForceEnable и FileChanged-перезагрузка (обновление = конец ожидания).
+namespace {
+
+uint32_t HangHoldStorageKey() {
+  // Канонический FNV-1a реестр (то же правило, что LayoutStorageKey: ключ
+  // никогда не пересекает ABI плагинов).
+  return dota::Hash("fentanyl/hang_hold_v1");
+}
+
+std::string WideToUtf8HangHold(const std::wstring &w) {
+  if (w.empty())
+    return {};
+  const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(),
+                                    static_cast<int>(w.size()), nullptr, 0,
+                                    nullptr, nullptr);
+  if (n <= 0)
+    return {};
+  std::string s(static_cast<size_t>(n), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(),
+                      n, nullptr, nullptr);
+  return s;
+}
+
+std::wstring Utf8ToWideHangHold(const char *data, size_t size) {
+  if (!data || size == 0)
+    return {};
+  const int n = MultiByteToWideChar(CP_UTF8, 0, data, static_cast<int>(size),
+                                    nullptr, 0);
+  if (n <= 0)
+    return {};
+  std::wstring w(static_cast<size_t>(n), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, data, static_cast<int>(size), w.data(), n);
+  return w;
+}
+
+// Блоб: uint32 LE count, дальше на путь: uint32 LE длина UTF-8 + байты.
+// Кап 64 пути / 8 КиБ: переполнение отказывает в чтении и записи (fail-closed).
+std::vector<std::wstring> LoadHangHoldList() {
+  std::vector<std::wstring> out;
+  uint8_t blob[8192]{};
+  size_t have = 0;
+  if (!host_impl::Storage_Get(HangHoldStorageKey(), blob, sizeof(blob),
+                              &have) ||
+      have < 4 || have > sizeof(blob))
+    return out;
+  uint32_t n = 0;
+  std::memcpy(&n, blob, 4);
+  if (n > 64)
+    return out;
+  size_t off = 4;
+  for (uint32_t i = 0; i < n && off + 4 <= have; ++i) {
+    uint32_t len = 0;
+    std::memcpy(&len, blob + off, 4);
+    off += 4;
+    if (len > 1024 || off + len > have)
+      break;
+    std::wstring w = Utf8ToWideHangHold(
+        reinterpret_cast<const char *>(blob + off), len);
+    off += len;
+    if (!w.empty())
+      out.push_back(std::move(w));
+  }
+  return out;
+}
+
+bool SaveHangHoldList(const std::vector<std::wstring> &paths) {
+  if (paths.size() > 64)
+    return false;
+  std::string blob;
+  blob.reserve(256);
+  auto wr32 = [&](uint32_t v) {
+    blob.append(reinterpret_cast<const char *>(&v), 4);
+  };
+  wr32(static_cast<uint32_t>(paths.size()));
+  for (const auto &p : paths) {
+    const std::string u = WideToUtf8HangHold(p);
+    if (u.empty() || u.size() > 1024)
+      return false;
+    wr32(static_cast<uint32_t>(u.size()));
+    blob.append(u);
+    if (blob.size() > 8192)
+      return false;
+  }
+  return host_impl::Storage_Set(HangHoldStorageKey(), blob.data(),
+                                blob.size());
+}
+
+void NoteHangHold(const std::wstring &canon) {
+  auto list = LoadHangHoldList();
+  for (const auto &p : list)
+    if (p == canon)
+      return; // already held
+  list.push_back(canon);
+  SaveHangHoldList(list);
+}
+
+void ClearHangHold(const std::wstring &canon) {
+  auto list = LoadHangHoldList();
+  const size_t before = list.size();
+  list.erase(std::remove(list.begin(), list.end(), canon), list.end());
+  if (list.size() != before)
+    SaveHangHoldList(list);
+}
+
+} // namespace
+
 // Первый крэш побеждает: находка + установка флага под замком, вся очистка
 // (хуки, сервисы, event bus, меню, net, задачи) — после, уже без mtx_, своим
 // порядком локов. Образ не трогаем: он нужен символизатору и последующему
 // ReloadPlugin.
 bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
                                     uint32_t code, const void *fault_addr,
-                                    CrashReportSnapshot *out_snap) {
+                                    CrashReportSnapshot *out_snap,
+                                    bool hold_till_update) {
   if (!env || !out_snap)
     return false;
   void *image_base = nullptr;
@@ -3504,6 +3664,7 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
   std::vector<uint64_t> widgets;
   std::vector<uint64_t> intercepts;
   std::vector<uint64_t> unsafe_hooks;
+  std::wstring hold_path_to_save; // K-09 pinned-hold: персист после лока
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
     CoffModule *found = nullptr;
@@ -3527,6 +3688,17 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     if (found->last_decision.action == RecoveryAction::RestartAfterPause)
       found->recover_not_before_ms =
           GetTickCount64() + found->last_decision.pause_ms;
+    if (hold_till_update) {
+      // K-09 pinned-зависание (Game/Hook): вытеснить код нельзя, игра стоит
+      // вместе с плагином — вместо лестничного решения модуль сразу держится
+      // выключенным до обновления или включения пользователем. Персист пути —
+      // после лока (файловый I/O не держит mtx_).
+      found->recovery.broken_till_update = true;
+      found->last_decision.action = RecoveryAction::DisableTillUpdate;
+      found->last_decision.pause_ms = 0;
+      found->recover_not_before_ms = 0;
+      hold_path_to_save = found->env.path;
+    }
     image_base = found->image.image_base;
     image_size = found->image.image_size;
     module_id = found->env.module_id;
@@ -3566,6 +3738,9 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     HostJournal().Record(found->fault_tick, CoreEvent::StateChange, module_id,
                          static_cast<uint32_t>(PluginState::Faulted));
   }
+  // K-09 pinned-hold персистится без mtx_ (файловый I/O после лока).
+  if (!hold_path_to_save.empty())
+    NoteHangHold(hold_path_to_save);
   // Unsafe hooks go first: no trampoline may point into freed image code
   // (same order as KernelObjectManager::CloseOwner; the image is still
   // mapped here, the code only becomes garbage on unload/reload).
@@ -3623,6 +3798,7 @@ void ModuleManager::NotifyMatchEnd() {
     match_boundary_pending_ = true;
     return;
   }
+  bool drain_stuck = false;
   for (size_t i = 0; i < coff_modules_.size();) {
     const CoffModule &m = *coff_modules_[i];
     if (m.loaded && m.faulted && !m.recovery.broken_till_update &&
@@ -3632,13 +3808,18 @@ void ModuleManager::NotifyMatchEnd() {
         continue;
       }
       if (i < coff_modules_.size() && coff_modules_[i]->loaded) {
-        ++i; // drain stuck: the next boundary retries
+        ++i; // drain stuck: ближайший PollHotReload повторит, а не граница
+        drain_stuck = true;
         continue;
       }
       continue; // slot erased, do not advance
     }
     ++i;
   }
+  // Review: застрявший на drain модуль перевзводится на ближайший
+  // PollHotReload, а не ждёт лишнюю границу матча.
+  if (drain_stuck)
+    match_boundary_pending_ = true;
 }
 
 // SAM-191: user "enable anyway" for a module the ladder parked (broken till
@@ -3652,9 +3833,23 @@ bool ModuleManager::ForceEnableModule(const std::wstring &path) {
   for (size_t i = 0; i < coff_modules_.size(); ++i) {
     if (coff_modules_[i]->env.path != canon)
       continue;
+    // Review: защита «сломан до обновления» снимается только успешным
+    // reload — провал на дренировании (карантин) не должен молча её терять:
+    // иначе модуль остаётся Faulted с inconsistent-счётчиками.
+    if (!ReloadCoffAt(i, ReloadReason::Force))
+      return false;
     coff_modules_[i]->recovery.broken_till_update = false;
-    return ReloadCoffAt(i, ReloadReason::Force);
+    ClearHangHold(canon);
+    return true;
   }
+  // Слота нет (батч пропустил held-путь после перезапуска игры): снятие hold
+  // и есть включение — грузим через тот же упорядоченный путь с манифестными
+  // правами (холд уже снят, батч не пропустит).
+  for (const auto &h : LoadHangHoldList())
+    if (h == canon) {
+      ClearHangHold(canon);
+      return LoadPlugin(canon);
+    }
   return false;
 }
 
@@ -3718,9 +3913,19 @@ bool ModuleManager::OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
       return true;
     }
   }
-  if (escalate)
-    return HostOnPluginFault(env, RecoveryPolicy::kComponentFaultCode,
-                             nullptr);
+  if (escalate) {
+    // Ladder top (reliability.hpp: the verb contract): the fault escalates
+    // to a module fault and nothing in-image restarts — the scope above is
+    // void, so report false with an empty range even though the module fault
+    // itself was contained. Supervision::ReportFaultAndRestart then returns
+    // false without calling restart_one.
+    if (out_begin)
+      *out_begin = 0;
+    if (out_count)
+      *out_count = 0;
+    HostOnPluginFault(env, RecoveryPolicy::kComponentFaultCode, nullptr);
+    return false;
+  }
   return false;
 }
 
@@ -3756,14 +3961,45 @@ void ModuleManager::PollWatchdog() {
   const size_t n = WatchdogFlights().CollectHung(now, hung, hung_tok, 8);
   for (size_t i = 0; i < n; ++i) {
     CoffEnvironment *env = FindEnvByAddress(hung[i].addr);
+    // K-09: pinned-зависание (Game/Hook) вытеснить нельзя — модуль сразу
+    // держится выключенным до обновления/включения (hold вместо лестницы,
+    // PollHotReload его сам не перезапустит); Worker/Idle едет обычной
+    // лестницей с перезапуском.
+    const bool pinned = WatchdogPolicy::IsPinned(hung[i].level);
     if (env)
-      HostOnPluginFault(env, WatchdogPolicy::kHangFaultCode, hung[i].addr);
+      HostOnPluginFault(env, WatchdogPolicy::kHangFaultCode, hung[i].addr,
+                        pinned);
     else
       MarkDllFaulted(hung[i].addr, WatchdogPolicy::kHangFaultCode);
     // Identity drop, not by address: parallel pool items share one callback
     // address, and the hung thread's late ExitAt must see a stale token.
     WatchdogFlights().DropToken(hung_tok[i]);
   }
+}
+
+// SAM-191 review (K-09): опрос только из FentanylTick не ловит зависание
+// игрового потока (повисший тик-подписчик — сам этот опрос). Отдельный тред
+// опрашивает реестр каждые 100 мс: детект pinned-зависания — 3.0-3.1 с.
+// PollWatchdog потокобезопасен; containment первого сбоя побеждает под mtx_.
+void ModuleManager::EnsureWatchdogThread() {
+  std::call_once(watchdog_once_, [this] {
+    watchdog_stop_.store(false, std::memory_order_relaxed);
+    watchdog_thread_ = std::thread([this] {
+      while (!watchdog_stop_.load(std::memory_order_relaxed)) {
+        PollWatchdog();
+        for (int i = 0; i < 10 &&
+                        !watchdog_stop_.load(std::memory_order_relaxed);
+             ++i)
+          Sleep(10);
+      }
+    });
+  });
+}
+
+ModuleManager::~ModuleManager() {
+  watchdog_stop_.store(true, std::memory_order_relaxed);
+  if (watchdog_thread_.joinable())
+    watchdog_thread_.join();
 }
 
 // SAM-191: the shared watchdog exit path with an explicit clock (no sleeps).
@@ -3854,6 +4090,22 @@ void ProbeDecideFn(void *, ::dota::TickLate) noexcept {}
 // SAM-191: enqueue one Decide probe stamped from_tick (Suite 191h).
 bool ModuleManager::DeferDecideForTest(uint32_t from_tick) {
   return TickDriver().Defer(&ProbeDecideFn, nullptr, from_tick);
+}
+
+// SAM-191 review: детерминированный Suite 191h без реальных Sleep — паузы
+// лестницы (100 мс / 2 с) и карантинная отсрочка истекают немедленно, продовые
+// пороги не трогаем.
+bool ModuleManager::ExpireLadderPauseForTest(const std::wstring &path) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  const std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m->env.path == canon) {
+      m->recover_not_before_ms = 0;
+      quarantine_retry_ms_.erase(m->env.module_id);
+      return true;
+    }
+  }
+  return false;
 }
 
 void ModuleManager::SetFaultReport(uint64_t module_id,

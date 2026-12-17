@@ -161,7 +161,8 @@ namespace Supervision {
 // What: заявить о сбое своего компонента (индекс failed из total своих).
 // Верб считает сбой на единой лестнице и возвращает scope перезапуска
 // по стратегии kManifest.restart (one_for_one/rest_for_one/one_for_all);
-// на верху лестницы — false, сбой уже эскалирован в сбой модуля.
+// на верху лестницы — false с пустым scope (out_begin/out_count = 0/0),
+// сбой уже эскалирован в сбой модуля.
 // Low-level: один верб Supervision_ReportComponentFault, без копирования.
 // Cost: мьютекс таблицы модулей, без аллокаций.
 // Thread: любой поток (верб резолвит вызывающий модуль сам).

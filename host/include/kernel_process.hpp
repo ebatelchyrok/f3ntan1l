@@ -134,6 +134,16 @@ struct WatchdogPolicy {
   static constexpr uint64_t kHangUs = 3000000;     // 3 s: hang, fault path
   static constexpr uint32_t kHangFaultCode = 0xE191u; // synthetic hang code
 
+  // K-09 entry level: on Game/Hook the hung call cannot be preempted (the
+  // game stands with the plugin), so a hang holds the module disabled till
+  // the user enables it again; on Worker/Idle the hang rides the normal
+  // ladder (restart with a pause, the pool keeps the other tasks running).
+  enum class EntryLevel : uint8_t { Game = 0, Hook = 1, Worker = 2, Idle = 3 };
+
+  static constexpr bool IsPinned(EntryLevel level) noexcept {
+    return level == EntryLevel::Game || level == EntryLevel::Hook;
+  }
+
   enum class Verdict : uint8_t { Ok = 0, ProfileMark = 1, Hang = 2 };
 
   static constexpr Verdict Classify(uint64_t elapsed_us) noexcept {
@@ -277,12 +287,18 @@ public:
     uint32_t tag = 0;           // topic or entry kind hash (profile line)
     uint64_t start_us = 0;      // caller clock
     uint32_t gen = 0;           // entry generation (never 0 while active)
+    WatchdogPolicy::EntryLevel level =
+        WatchdogPolicy::EntryLevel::Game; // K-09: pinned unless stated
   };
 
   // Token is index|generation, -1 when full (caller still runs unguarded;
   // full means 16 hung entries, the poll is already faulting them).
   // Locking, so not noexcept (same rule as CoreJournal below).
-  int EnterAt(const void *addr, uint32_t tag, uint64_t now_us) {
+  // Level defaults to Game (pinned, conservative): callers on preemptible
+  // paths (pool workers) pass Worker/Idle explicitly.
+  int EnterAt(const void *addr, uint32_t tag, uint64_t now_us,
+              WatchdogPolicy::EntryLevel level =
+                  WatchdogPolicy::EntryLevel::Game) {
     std::lock_guard<std::mutex> lock(mtx_);
     for (size_t i = 0; i < kSlots; ++i) {
       if (!slots_[i].active) {
@@ -291,6 +307,7 @@ public:
         slots_[i].tag = tag;
         slots_[i].start_us = now_us;
         slots_[i].gen = NextGenLocked();
+        slots_[i].level = level;
         return TokenOf(i, slots_[i].gen);
       }
     }
@@ -328,7 +345,7 @@ public:
     return true;
   }
 
-  // Entries at/over the hang threshold (oldest first, at most cap).
+  // Entries at/over the hang threshold (slot order, at most cap).
   // They stay active: the faulter drops each by its token after
   // containment (DropToken, same generation check as ExitAt).
   size_t CollectHung(uint64_t now_us, Slot *out, int *out_tok, size_t cap) {

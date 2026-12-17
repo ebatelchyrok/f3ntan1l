@@ -412,11 +412,13 @@ std::wstring PdbPathForObj(const std::wstring &obj_path) {
 }
 
 bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
-                       const void *fault_addr) noexcept {
+                       const void *fault_addr,
+                       bool hold_till_update) noexcept {
   if (!env)
     return false;
   CrashReportSnapshot snap{};
-  if (!GetModuleManager().MarkFaultedByEnv(env, code, fault_addr, &snap))
+  if (!GetModuleManager().MarkFaultedByEnv(env, code, fault_addr, &snap,
+                                           hold_till_update))
     return false; // чужой env или уже Faulted: containment уже применён
   {
     // Тот же поток, флаги ещё висят: стек крэша и последний FN_ASSERT.
@@ -441,6 +443,8 @@ bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
     rec.game_time = g_Runtime.game_time;
     rec.category = 3; // Anomaly
     rec.tag_hash = code;
+    // RecordInternalLocked — locked-форма: зовём строго под g_Ind.mtx.
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
     RecordInternalLocked(rec);
   }
   {

@@ -261,6 +261,9 @@ FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::GetModuleManager().MarkTicked();
   // SAM-191: every tick faults flight entries hung past 3 s (the exit path
   // only sees code that returned).
+  // Review (K-09): опрос только с игрового потока не ловит повисший тик —
+  // сторож-тред опрашивает реестр и между тиками, и при wedged-потоке.
+  host::GetModuleManager().EnsureWatchdogThread();
   host::GetModuleManager().PollWatchdog();
   host_impl::Profiler_EndZone(think_zone);
   host::TickDriver().EnterPhase(dota::TickPhase::Decide);
@@ -280,6 +283,21 @@ FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
                     static_cast<unsigned>(dst.late),
                     static_cast<unsigned>(dst.max_late));
       OutputDebugStringA(msg);
+      // Review: опоздание видно не только в дебаг-канале, но и в профиле
+      // (FlightRecord) и журнале ядра (LongTick, код — худшее опоздание в
+      // тиках), как обещает TickPhaseDriver. Продюсер Defer для Decide
+      // появится с конвейером ордеров; тип Ticket принадлежит ему же.
+      dota::FlightRecordEntry rec{};
+      rec.tick = tick_count;
+      rec.game_time = host::g_Runtime.game_time;
+      rec.category = 3; // Anomaly
+      rec.tag_hash = dota::Hash("fentanyl/decide_late");
+      {
+        std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+        host::RecordInternalLocked(rec);
+      }
+      host::HostJournal().Record(tick_count, host::CoreEvent::LongTick, 0,
+                                dst.max_late);
     }
   }
   host::GetModuleManager().PollHotReload();
@@ -333,6 +351,10 @@ FentanylWatchdogSimulateForTest(const wchar_t *path, uint64_t elapsed_us) {
 }
 FENTANYL_HOST_API bool FentanylDeferDecideForTest(uint32_t from_tick) {
   return host::GetModuleManager().DeferDecideForTest(from_tick);
+}
+FENTANYL_HOST_API bool FentanylExpireLadderPauseForTest(const wchar_t *path) {
+  return path ? host::GetModuleManager().ExpireLadderPauseForTest(path)
+              : false;
 }
 FENTANYL_HOST_API int FentanylWatchdogEnterHangForTest(const wchar_t *path,
                                                       uint64_t age_us) {

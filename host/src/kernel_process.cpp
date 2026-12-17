@@ -444,7 +444,11 @@ uint64_t HostQpcUs() noexcept {
   }
   if (freq == 0)
     return 0;
-  return static_cast<uint64_t>(now.QuadPart) * 1000000ULL / freq;
+  // Review: QuadPart*1e6 переполнял uint64 на ~21 сутки аптайма при 10 МГц
+  // QPC (после wrap — elapsed=0 и пропуск зависания). Делим до умножения:
+  // (q/freq)*1e6 + (q%freq)*1e6/freq — каждое слагаемое влезает в uint64.
+  const uint64_t q = static_cast<uint64_t>(now.QuadPart);
+  return (q / freq) * 1000000ULL + ((q % freq) * 1000000ULL) / freq;
 }
 
 // SAM-191: shared watchdog exit path (every entry guard ends here).
@@ -475,7 +479,12 @@ WatchdogPolicy::Verdict HostWatchdogExit(const void *addr, uint32_t tag,
   rec.game_time = g_Runtime.game_time;
   rec.category = 3; // Anomaly
   rec.tag_hash = tag ^ static_cast<uint32_t>(elapsed_us & 0xFFFFFFFFULL);
-  RecordInternalLocked(rec);
+  // Review: RecordInternalLocked — locked-форма, зовём строго под g_Ind.mtx
+  // (гонка кольца рекордера с пул/меню/net-потоков на профильных метках).
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    RecordInternalLocked(rec);
+  }
   return v;
 }
 
