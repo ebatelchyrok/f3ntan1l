@@ -1,5 +1,6 @@
 // SAM-114: сырое число вместо сущности в цели приказа.
 // EXPECT: [SAM114-E11]
+// EXPECT: [E1211]
 #include "dota/human_errors.hpp"
 
 namespace {

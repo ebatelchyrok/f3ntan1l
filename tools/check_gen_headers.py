@@ -383,13 +383,26 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on both sides) = 11749996 at 82 files, re-measured via this tool's output
 # on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
 # member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11756421  # SAM-200: 11751274 + 5147 (entities.hpp: CNPC::Has(Tag)
+CLOSURE_BYTES_PIN = 11761298  # Merge SAM-200 + dev SAM-193 (this merge,
+# union): 11756151 (dev: SAM-191 + SAM-193 fault.hpp growth below) + 5147
+# (HEAD SAM-200: entities.hpp CNPC::Has(Tag) tag-class check +
+# CNPC::Sources<B> caster query, disjoint files) = 11761298 at 82 files,
+# re-measured via this tool's output on the merged tree (omni ratio steady
+# at ~2.25x); re-pinned to fact.
+# SAM-200: 11751274 + 5147 (entities.hpp: CNPC::Has(Tag)
 # tag-class check + CNPC::Sources<B> caster query, both in the lion closure;
 # no new includes, omni ratio steady at ~2.25x; re-pinned to fact.
-# Previous pin SAM-191: 11749996 + 1166 (phase.hpp: R-10
+# SAM-191: 11749996 + 1166 (phase.hpp: R-10
 # TickPhase Hook..Idle + TickPhaseName + TickLate; no new includes) + 112
 # (DOTA_VERB(Any, None, Normal) + comment on Supervision_ReportComponentFault,
 # required by the verb-levels ratchet; metadata, not an include).
+# SAM-193: 11751274 + 4011 (fault.hpp: FaultECode E2001-E2010 +
+# AppendFaultUserLine/AppendFaultAuthorReport report sinks; R-15/R-16 error
+# index, no new includes) measured on this tree (fn-budget-check carries the
+# same +4011 for fault.hpp 6619 -> 10630); re-pinned to fact.
+# SAM-193 round-1 review: 11755285 + 866 (fault.hpp 10630 -> 11496: dropped
+# counter + truncation mark in author report + Because carry-over; struct
+# size unchanged, no new includes); re-pinned to fact.
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
