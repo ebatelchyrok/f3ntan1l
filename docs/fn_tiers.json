@@ -1,7 +1,7 @@
 {
   "t0_lean": 88354,
   "t1": 294374,
-  "all": 1334394,
+  "all": 1342270,
   "files": {
     "algo": 30914,
     "bench": 8342,
@@ -65,6 +65,7 @@
     "scratch_kv": 4453,
     "ser": 39158,
     "settings": 15381,
+    "signal": 7876,
     "simd": 41721,
     "sleeper": 1640,
     "slot_map": 7299,

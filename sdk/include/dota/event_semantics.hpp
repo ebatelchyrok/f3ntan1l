@@ -184,6 +184,10 @@ inline ItemId RequiredItem(const GameEventExAbi *ev,
 // plus From, so events::From<T>, GameEventView::As<T> and ListenAs<T> accept
 // every derived type with no extra wiring. One raw pointer, like View.
 template <typename Derived, game_events::GameEventId kId> struct EventOf {
+  // Event id for generic dispatch (dota::On<Ev> keys subscriptions on this;
+  // payload Views carry the same member, so both forms satisfy the Ev concept).
+  static constexpr game_events::GameEventId kEvent = kId;
+
   const GameEventExAbi *raw_ = nullptr;
 
   constexpr EventOf() noexcept = default;
