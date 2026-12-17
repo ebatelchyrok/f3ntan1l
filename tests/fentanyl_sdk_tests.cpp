@@ -26541,7 +26541,7 @@ void S194_D(fn::Write<ManaRes> w, fn::Write<dota::sys::Orders> o,
   ManaRes *m = w.Get<ManaRes>();
   if (m != nullptr)
     m->v += 1000;
-  PushTag(o.Get<dota::sys::Orders>(), 400 + static_cast<int>(t.rng.NextU32() % 10u),
+  PushTag(o.Get<dota::sys::Orders>(), 410 + static_cast<int>(t.rng.NextU32() % 10u),
           t.tick);
 }
 

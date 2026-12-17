@@ -1117,6 +1117,17 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
   bool guard_ok = true;
   if (rt.guard != nullptr) {
     for (uint8_t i = 0; i < d.n_reads && guard_ok; ++i) {
+      // Self read+write (read-modify-write) holds the key once, as a write:
+      // the guard reports conflicts between two systems, never with itself.
+      bool also_written = false;
+      for (uint8_t j = 0; j < d.n_writes; ++j) {
+        if (d.writes[j] == d.reads[i]) {
+          also_written = true;
+          break;
+        }
+      }
+      if (also_written)
+        continue;
       if (rt.guard->Enter(d.reads[i], d.name,
                            ResName(rt.reg, d.reads[i], d.read_names[i]),
                            false) != 0)
@@ -1153,8 +1164,17 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
   if (rt.guard != nullptr) {
     for (uint8_t i = 0; i < d.n_writes; ++i)
       rt.guard->Exit(d.writes[i], true);
-    for (uint8_t i = 0; i < d.n_reads; ++i)
-      rt.guard->Exit(d.reads[i], false);
+    for (uint8_t i = 0; i < d.n_reads; ++i) {
+      bool also_written = false;
+      for (uint8_t j = 0; j < d.n_writes; ++j) {
+        if (d.writes[j] == d.reads[i]) {
+          also_written = true;
+          break;
+        }
+      }
+      if (!also_written)
+        rt.guard->Exit(d.reads[i], false);
+    }
   }
 #endif
   if (rt.trace != nullptr && rt.trace->buf != nullptr) {
@@ -1287,23 +1307,29 @@ template <typename... Ss> struct Systems {
       for (size_t i = 0; i < kCount; ++i)
         rt.slices[i].count = 0;
     }
-    for (uint8_t lv = 0; lv <= g.max_level; ++lv) {
-      uint8_t members[16]{};
-      uint8_t m = 0;
-      for (uint8_t t = 0; t < g.n; ++t) {
-        const uint8_t s = g.topo[t];
-        if (g.level[s] == lv)
-          members[m++] = s;
-      }
-      if (m == 0)
-        continue;
-      if (!rt.deterministic && m > 1 && dota::detail::g_Api != nullptr &&
-          dota::detail::g_Api->Jobs_ParallelFor != nullptr) {
-        dd::WaveJob job{&rt, descs_, members, m};
-        dota::detail::g_Api->Jobs_ParallelFor(m, &dd::WaveJob::RunOne, &job);
-      } else {
-        for (uint8_t k = 0; k < m; ++k)
-          dd::RunSingle(rt, descs_[members[k]], members[k]);
+    if (rt.deterministic) {
+      // Deterministic mode: fixed system-ID order (no waves, no fan-out).
+      for (uint8_t s = 0; s < g.n; ++s)
+        dd::RunSingle(rt, descs_[s], s);
+    } else {
+      for (uint8_t lv = 0; lv <= g.max_level; ++lv) {
+        uint8_t members[16]{};
+        uint8_t m = 0;
+        for (uint8_t t = 0; t < g.n; ++t) {
+          const uint8_t s = g.topo[t];
+          if (g.level[s] == lv)
+            members[m++] = s;
+        }
+        if (m == 0)
+          continue;
+        if (m > 1 && dota::detail::g_Api != nullptr &&
+            dota::detail::g_Api->Jobs_ParallelFor != nullptr) {
+          dd::WaveJob job{&rt, descs_, members, m};
+          dota::detail::g_Api->Jobs_ParallelFor(m, &dd::WaveJob::RunOne, &job);
+        } else {
+          for (uint8_t k = 0; k < m; ++k)
+            dd::RunSingle(rt, descs_[members[k]], members[k]);
+        }
       }
     }
     if (need_slices && rt.out != nullptr) {
