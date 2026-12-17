@@ -25848,7 +25848,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
   // SAM-191: +1 Appendix [Group:Arch] верб (Supervision_ReportComponentFault,
   // 598) = 599.
-  CHECK(kApiVerbCount == 599u);
+  // SAM-195: +2 Appendix [Group:Jobs] верба (Exec_EnqueueGame/Exec_EnqueuePool,
+  // 599-600) = 601.
+  CHECK(kApiVerbCount == 601u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
