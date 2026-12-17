@@ -2,6 +2,7 @@
 
 #include "dota/async.hpp"
 #include "dota/config.hpp"
+#include "dota/context.hpp"
 #include "dota/detail/runtime_bind.hpp"
 #include "dota/events.hpp"
 #include "dota/live.hpp"
@@ -9,6 +10,7 @@
 #include "dota/net.hpp"
 #include "dota/phase.hpp"
 #include "dota/prediction.hpp"
+#include "dota/scopes.hpp"
 #include "dota/services.hpp"
 #include "dota/value_kinds.hpp"
 #include "fn/strbuf.hpp"
@@ -1940,6 +1942,20 @@ void AutoWireHeroCallbacks(ScriptT *instance, int32_t priority = 500) noexcept {
   }
 }
 
+// SAM-198 (plan_v3 B3-2 §A-01/A-02): контексты вместо глобальных статиков.
+// Точки входа принимают GameCtx&/InitCtx&: Init регистрирует (сервисы,
+// конфиг, точки расширения), Think/Orders читают мир через контекст. Старые
+// сигнатуры (голые OnLoad()/Think(Tick)) продолжают работать; обе сразу —
+// static_assert ниже (молчаливый игнор хуже шума).
+template <typename S>
+concept HasOnLoadCtx = requires(S *s, ctx::InitCtx &i) { s->OnLoad(i); };
+template <typename S>
+concept HasOnUnloadCtx = requires(S *s, ctx::InitCtx &i) { s->OnUnload(i); };
+template <typename S>
+concept HasThinkCtx = requires(S *s, ctx::GameCtx &g) { s->Think(g); };
+template <typename S>
+concept HasOrdersCtx = requires(S *s, ctx::GameCtx &g) { s->Orders(g); };
+
 template <typename ScriptClass, typename WireFn>
 bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                         const char *name, int32_t priority,
@@ -1995,7 +2011,21 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
     out_cb->name = name;
     out_cb->instance = inst;
     out_cb->OnLoad = [](void *p) -> bool {
-      if constexpr (requires(ScriptClass *s) { s->OnLoad(); })
+      // SAM-198: контекстный OnLoad(InitCtx&) предпочтительнее голого.
+      if constexpr (HasOnLoadCtx<ScriptClass>) {
+        static_assert(!requires(ScriptClass *s) { s->OnLoad(); },
+                      "dota::Plugin: define OnLoad() or OnLoad(InitCtx&), not "
+                      "both (the context form replaces the bare one)");
+        ctx::InitCtx init{};
+        if constexpr (std::is_void_v<decltype(std::declval<ScriptClass *>()
+                                                  ->OnLoad(std::declval<
+                                                           ctx::InitCtx &>()))>) {
+          static_cast<ScriptClass *>(p)->OnLoad(init);
+          return true;
+        } else {
+          return static_cast<ScriptClass *>(p)->OnLoad(init);
+        }
+      } else if constexpr (requires(ScriptClass *s) { s->OnLoad(); })
         return static_cast<ScriptClass *>(p)->OnLoad();
       else {
         (void)p;
@@ -2009,8 +2039,24 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
     out_cb->OnUnload = [](void *p) {
       const char *name = s_unload_name;
       auto *obj = static_cast<ScriptClass *>(p);
-      if constexpr (requires(ScriptClass *s) { s->OnUnload(); })
+      // SAM-198: контекстный OnUnload(InitCtx&) предпочтительнее голого.
+      if constexpr (HasOnUnloadCtx<ScriptClass>) {
+        static_assert(!requires(ScriptClass *s) { s->OnUnload(); },
+                      "dota::Plugin: define OnUnload() or OnUnload(InitCtx&), "
+                      "not both (the context form replaces the bare one)");
+        ctx::InitCtx init{};
+        obj->OnUnload(init);
+      } else if constexpr (requires(ScriptClass *s) { s->OnUnload(); }) {
         obj->OnUnload();
+      }
+      // SAM-198 (A-01): владеющие поля (Script, UnitScripts, Every, Watch,
+      // HookSub) гаснет хост через fn::reflect — ручных Step()/Cancel() у
+      // автора нет. Идёт после пользовательского OnUnload (ручной Stop раньше
+      // тоже корректен: CancelSource хранит первую причину, повторный Stop —
+      // no-op). Нерефлектабельные классы шагают поля вручную, как раньше.
+      if constexpr (::fn::Reflectable<ScriptClass>) {
+        ::dota::StopFields(*obj, ::dota::CancelReason::Unload);
+      }
       // SAM-129: состояние в арену хоста ДО отмены задач и delete — новая
       // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
       // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).

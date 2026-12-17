@@ -21,6 +21,12 @@
 // Orders с неверной сигнатурой) — static_assert с ожидаемой сигнатурой,
 // а не тихое игнорирование.
 //
+// SAM-198 (plan_v3 B3-2): контекстная форма вместо Tick/WorldView —
+// `void Think(GameCtx&)`, `void Orders(GameCtx&)`, `bool OnLoad(InitCtx&)`,
+// `void OnUnload(InitCtx&)`; владеющие поля (Script, Every, Watch, HookSub)
+// шагает/гасит хост через fn::reflect, ручных Step()/Cancel() нет. Обе формы
+// сразу запрещены. Подробности и таблица миграции: docs/api_migration.md.
+//
 // Low-level эквивалент: ручной DotaPluginEntry + AutoWireCallbacks +
 // SubscribeTrackedHook (см. menu_and_callbacks.hpp); этот заголовок лишь
 // сворачивает их в форму выше. Фазы — dota/phase.hpp (переиспользован:
@@ -35,10 +41,12 @@
 // Spawn(task) — корутина §3.1 с шагом на игровом тике.
 
 #include "dota/config.hpp"
+#include "dota/context.hpp"
 #include "dota/human_errors.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/phase.hpp"
 #include "dota/query.hpp"
+#include "dota/scopes.hpp"
 
 #include <type_traits>
 #include <utility>
@@ -534,7 +542,26 @@ template <typename T> void WireOnEvents(T *inst, int32_t prio) noexcept {
 }
 
 template <typename T> void WireNewCallbacks(T *inst, int32_t prio) noexcept {
-  if constexpr (HasThink<T>) {
+  // SAM-198 (A-01/A-02): контекстный Think(GameCtx&): хост шагает владеющие
+  // поля через fn::reflect (ручных Step()/Cancel() у автора нет) и отдаёт мир
+  // через контекст вместо статиков World::/Clocks::. Старый Think(Tick) —
+  // ветка ниже; обе сигнатуры сразу запрещены (молчаливый игнор хуже шума).
+  if constexpr (detail::HasThinkCtx<T>) {
+    static_assert(!HasThink<T>, "dota::Plugin: define Think(Tick<TickPhase::Think>...) "
+                                "or Think(GameCtx&), not both");
+    detail::SubscribeTrackedHook(
+        Topic::OnUpdate,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          if (PhaseBeacon::Current() != TickPhase::Think)
+            return Enum::Flow::Continue;
+          if constexpr (::fn::Reflectable<T>)
+            TickFields(*static_cast<T *>(p));
+          ctx::GameCtx g{};
+          static_cast<T *>(p)->Think(g);
+          return Enum::Flow::Continue;
+        },
+        inst, prio);
+  } else if constexpr (HasThink<T>) {
     // Отдельного топика фаз у хоста пока нет: Think-колбэк срабатывает на
     // том же OnUpdate, но только пока маяк — Think, иначе тихое Continue.
     // Без гейта Think стрелял бы и в фазе Orders — а PhaseGate::SubmitPhased
@@ -554,7 +581,22 @@ template <typename T> void WireNewCallbacks(T *inst, int32_t prio) noexcept {
         },
         inst, prio);
   }
-  if constexpr (HasOrders<T>) {
+  // SAM-198: контекстный Orders(GameCtx&) — приказы через контекст, шаг полей
+  // уже сделан в фазе Think выше, здесь только вызов.
+  if constexpr (detail::HasOrdersCtx<T>) {
+    static_assert(!HasOrders<T>, "dota::Plugin: define Orders(Tick<TickPhase::Orders>...) "
+                                 "or Orders(GameCtx&), not both");
+    detail::SubscribeTrackedHook(
+        Topic::OnUpdate,
+        [](void *p, const void *, size_t) -> Enum::Flow {
+          if (PhaseBeacon::Current() != TickPhase::Orders)
+            return Enum::Flow::Continue;
+          ctx::GameCtx g{};
+          static_cast<T *>(p)->Orders(g);
+          return Enum::Flow::Continue;
+        },
+        inst, prio);
+  } else if constexpr (HasOrders<T>) {
     // Отдельного топика фаз у хоста пока нет (нужна выставка маяка и
     // публикация тика в фазе Orders на живой игре); до тех пор Orders-колбэк
     // срабатывает на том же OnUpdate, но только пока маяк — Orders, иначе
@@ -634,21 +676,23 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                 "docs/sdk_v4_runtime_and_dx.md, раздел 2.7.");
   // SAM-183 E01 для нового пути — в detail::RegisterPluginImpl (общий для
   // старого DOTA_SCRIPT и нового dota::Plugin): Now<T> в состоянии запрещён.
-  static_assert(!kHasThinkName<T> || HasThink<T>,
+  static_assert(!kHasThinkName<T> || HasThink<T> || detail::HasThinkCtx<T>,
                 "dota::Plugin: T::Think has an unrecognized signature "
                 "(ignored would be silent). Expected one of:\n"
                 "  void Think(Tick<TickPhase::Think>)\n"
-                "  void Think(Tick<TickPhase::Think>, WorldView&)");
+                "  void Think(Tick<TickPhase::Think>, WorldView&)\n"
+                "  void Think(GameCtx&)  // SAM-198: context form, no Tick");
   static_assert(!kHasDrawName<T> || HasDraw<T>,
                 "dota::Plugin: T::Draw has an unrecognized signature "
                 "(ignored would be silent). Expected one of:\n"
                 "  void Draw(Tick<TickPhase::Draw>)\n"
                 "  void Draw(Tick<TickPhase::Draw>, WorldView&)");
-  static_assert(!kHasOrdersName<T> || HasOrders<T>,
+  static_assert(!kHasOrdersName<T> || HasOrders<T> || detail::HasOrdersCtx<T>,
                 "dota::Plugin: T::Orders has an unrecognized signature "
                 "(ignored would be silent). Expected one of:\n"
                 "  void Orders(Tick<TickPhase::Orders>)\n"
-                "  void Orders(Tick<TickPhase::Orders>, WorldView&)");
+                "  void Orders(Tick<TickPhase::Orders>, WorldView&)\n"
+                "  void Orders(GameCtx&)  // SAM-198: context form, no Tick");
   static_assert(!kHasOnEventName<T> || HasAnyOnEvent<T>,
                 "dota::Plugin: T::OnEvent has an unrecognized signature "
                 "(ignored would be silent). Expected one of:\n"

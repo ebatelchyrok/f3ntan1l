@@ -101,7 +101,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
   }
 
   template <typename ScoreFn>
-  nx::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+  fn::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
     if (count_ == 0)
       return {};
     size_t best_i = 0;
@@ -381,31 +381,31 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return *this;
   }
 
-  nx::Option<TUnit> First() const noexcept {
+  fn::Option<TUnit> First() const noexcept {
     if (count_ == 0)
       return {};
     return items_[0];
   }
 
-  nx::Option<TUnit> ClosestTo(Vector pt) const noexcept {
+  fn::Option<TUnit> ClosestTo(Vector pt) const noexcept {
     return MinOptionBy([pt](const TUnit &u) noexcept {
       return u.Pos().ValueOr(Vector{}).DistanceSqr2D(pt);
     });
   }
 
-  nx::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
+  fn::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
     return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
-  nx::Option<TUnit> LowestHP() const noexcept {
+  fn::Option<TUnit> LowestHP() const noexcept {
     return MinOptionBy([](const TUnit &u) noexcept {
       return static_cast<float>(u.Health().ValueOr(0));
     });
   }
 
-  nx::Option<TUnit> LowestEffectiveHP(
+  fn::Option<TUnit> LowestEffectiveHP(
       Enum::DamageType dmg_type = Enum::DamageType::Magical) const noexcept {
     return MinOptionBy([dmg_type](const TUnit &u) noexcept {
       if constexpr (requires { u.EffectiveHP(dmg_type); }) {
@@ -416,7 +416,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
-  nx::Option<TUnit> HighestBounty() const noexcept {
+  fn::Option<TUnit> HighestBounty() const noexcept {
     if (count_ == 0)
       return {};
     size_t best_i = 0;
@@ -451,8 +451,8 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return MinOptionBy(std::forward<ScoreFn>(score_fn)).ValueOr(TUnit{});
   }
 
-  nx::TempVec<TUnit> ToVec() const {
-    nx::TempVec<TUnit> out;
+  fn::TempVec<TUnit> ToVec() const {
+    fn::TempVec<TUnit> out;
     out.Reserve(static_cast<uint32_t>(count_));
     for (size_t i = 0; i < count_; ++i)
       out.Push(items_[i]);
@@ -501,7 +501,7 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
   }
 
   template <typename ScoreFn>
-  nx::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+  fn::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
     if (count_ == 0)
       return {};
     size_t best_i = 0;
@@ -568,19 +568,19 @@ public:
     return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
-  nx::Option<T> ClosestTo(Vector pt) const noexcept {
+  fn::Option<T> ClosestTo(Vector pt) const noexcept {
     return MinOptionBy([pt](const T &obj) noexcept {
       return ExtractPos(obj).DistanceSqr2D(pt);
     });
   }
 
-  nx::Option<T> ClosestTo(CEntity ref) const noexcept {
+  fn::Option<T> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
     return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
-  nx::Option<T> First() const noexcept {
+  fn::Option<T> First() const noexcept {
     if (count_ == 0)
       return {};
     return items_[0];

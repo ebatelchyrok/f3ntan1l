@@ -1,0 +1,289 @@
+{
+  "get_debt": [
+    "sdk/include/dota/core_objects.hpp:dota::CPlayerResource::GetNthCourierForTeam",
+    "sdk/include/dota/core_objects.hpp:dota::CPlayerResource::GetNthPlayerIDOnTeam",
+    "sdk/include/dota/core_objects.hpp:dota::CPlayerResource::GetNumCouriersForTeam",
+    "sdk/include/dota/core_objects.hpp:dota::CPlayerResource::GetPlayerCountForTeam",
+    "sdk/include/dota/engine_io.hpp:dota::Input::GetBool",
+    "sdk/include/dota/engine_io.hpp:dota::Input::GetFloat",
+    "sdk/include/dota/engine_io.hpp:dota::Input::GetInt",
+    "sdk/include/dota/engine_io.hpp:dota::Input::GetPanelRect",
+    "sdk/include/dota/engine_io.hpp:dota::Input::GetStatic",
+    "sdk/include/dota/engine_io.hpp:dota::Input::GetString",
+    "sdk/include/dota/engine_io.hpp:dota::Input::GetTier",
+    "sdk/include/dota/entities.hpp:dota::CEntity::GetHeroesInRadiusInto",
+    "sdk/include/dota/entities.hpp:dota::CEntity::GetHeroesInRadiusStream",
+    "sdk/include/dota/entities.hpp:dota::CEntity::GetOwner",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetAbilityPoints",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetAgilityTotal",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetCurrentLevel",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetFacetID",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetIntellectTotal",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetRecentDamage",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetReplicatingOtherHeroModel",
+    "sdk/include/dota/entities.hpp:dota::CHero::GetStrengthTotal",
+    "sdk/include/dota/entities.hpp:dota::CItem::GetCost",
+    "sdk/include/dota/entities.hpp:dota::CItem::GetSecondaryCharges",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetAbility",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetCaster",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetDieTime",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetDuration",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetName",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetParent",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetRemainingTime",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetStackCount",
+    "sdk/include/dota/entities.hpp:dota::CModifier::GetStacks",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAbility",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAbilityById",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAbilityByIndex",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAbilityInSlot",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAdditionalBattleMusicWeight",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAggroTarget",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAttackRangeBuffer",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetAttacksPerSecond",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBarrier",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBaseAttackRange",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBaseDayTimeVisionRange",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBaseHealthRegen",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBaseMagicalResistanceValue",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBaseMaxHealth",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBaseNightTimeVisionRange",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBonusManaRegen",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetBuff",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetCollisionPadding",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetCreationTime",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetCurrentActiveAbility",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetCursorCastTarget",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetDisplayAttackSpeed",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetForceAttackTarget",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetHealthBarOffset",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetHealthRegen",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetIncreasedAttackSpeed",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetInitialGoalEntity",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetInitialGoalPosition",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetItemById",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetItemByIndex",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetItemInSlot",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetLastAttackTime",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetLastDamageTime",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetLastIdleChangeTime",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetMagicalResistance",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetMainControllingPlayer",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetManaRegen",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetModifierById",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetModifierProperty",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetModifierPropertyHighest",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetMustReachEachGoalEntity",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetNeverMoveToClearSpace",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetOpposingTeamNumber",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetPaddedCollisionRadius",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetPhysicalArmor",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetPlayerOwnerID",
+    "sdk/include/dota/entities.hpp:dota::CNPC::GetStatusResistance",
+    "sdk/include/dota/entities.hpp:dota::GetAbility",
+    "sdk/include/dota/entities.hpp:dota::GetCaster",
+    "sdk/include/dota/entities.hpp:dota::GetHeroesInRadius",
+    "sdk/include/dota/entities.hpp:dota::GetHeroesInRadiusInto",
+    "sdk/include/dota/entities.hpp:dota::GetOwnerNPC",
+    "sdk/include/dota/entities.hpp:dota::GetParent",
+    "sdk/include/dota/entities.hpp:dota::Log::GetBarrier",
+    "sdk/include/dota/entities.hpp:dota::Storage::GetRoot",
+    "sdk/include/dota/entities.hpp:dota::Storage::GetT",
+    "sdk/include/dota/events.hpp:dota::events::GetFloat",
+    "sdk/include/dota/events.hpp:dota::events::GetInt",
+    "sdk/include/dota/events.hpp:dota::events::GetStringHash",
+    "sdk/include/dota/item_base.hpp:dota::ItemOf::GetCost",
+    "sdk/include/dota/monitors.hpp:dota::monitors::GetActiveTeleportsInto",
+    "sdk/include/dota/monitors.hpp:dota::monitors::GetActiveTeleportsStream",
+    "sdk/include/dota/monitors.hpp:dota::monitors::GetNeutralCampsInto",
+    "sdk/include/dota/monitors.hpp:dota::monitors::GetNeutralCampsStream",
+    "sdk/include/dota/monitors.hpp:dota::monitors::GetRoshanStatus",
+    "sdk/include/dota/player_economy.hpp:dota::Players::GetNeutralInfo",
+    "sdk/include/dota/player_economy.hpp:dota::Players::GetQueryUnit",
+    "sdk/include/dota/player_economy.hpp:dota::Players::GetSelectedUnitsInto",
+    "sdk/include/dota/player_economy.hpp:dota::Players::GetSelectedUnitsStream",
+    "sdk/include/dota/profiler.hpp:dota::CustomNetTables::GetFloat",
+    "sdk/include/dota/profiler.hpp:dota::CustomNetTables::GetInt",
+    "sdk/include/dota/profiler.hpp:dota::CustomNetTables::GetString",
+    "sdk/include/dota/snapshot.hpp:dota::SpatialGrid::GetBounds",
+    "sdk/include/dota/ui_overlay.hpp:dota::ui::GetCursorScreenPos",
+    "sdk/include/dota/ui_overlay.hpp:dota::ui::GetItemRect",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAbilityTargetFlags",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAbilityTargetType",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAbilityType",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAbsScale",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAngles",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAnglesAsVector",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAngularVelocity",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAttributes",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAuraRadius",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAuraSearchFlags",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAuraSearchTeam",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetAuraSearchType",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetBackswingTime",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetBaseManaRegen",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetBoundingMaxs",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetBoundingMins",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetBounds",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetCenter",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetChannelStartTime",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetClass",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetCursorTarget",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetCursorTargetingNothing",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetCycle",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetElapsedTime",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetForwardVector",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetHeroLevelRequiredToUpgrade",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetInitialCharges",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetLastAppliedTime",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetLocalAngles",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetLocalAngularVelocity",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetLocalOrigin",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetLocalScale",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetMaxLevel",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetModelScale",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetModifierValue",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetModifierValueBonus",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetNumItemsInStash",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetPrimaryStatValue",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetPurchaseTime",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetRespawnsDisabled",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetRightVector",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetSerialNumber",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetShareability",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetStolenActivityModifier",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetUpVector",
+    "sdk/include/dota/vscript_entities.hpp:dota::vscript::GetUpgradeRecommended",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetAlwaysShowPlayerInventory",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetAlwaysShowPlayerNames",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetAnnouncerDisabled",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetCameraDistanceOverride",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetCustomBackpackCooldownPercent",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetCustomBackpackSwapCooldown",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetCustomGameDifficulty",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetCustomGameTeamMaxPlayers",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetCustomGlyphCooldown",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetCustomScanCooldown",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetFixedRespawnTime",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetFogOfWarDisabled",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetGameModeEntity",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetGoldSoundDisabled",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetMatchSignoutComplete",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetMaximumAttackSpeed",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetMinimumAttackSpeed",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetRecommendedItemsDisabled",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetRenderAlpha",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetRenderColor",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetRespawnTimeScale",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetStashPurchasingDisabled",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetStickyItemDisabled",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetSubquest",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetSubquestByName",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetTopBarTeamValuesOverride",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetTopBarTeamValuesVisible",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetTowerBackdoorProtectionEnabled",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetUseCustomHeroLevels",
+    "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetWeatherWindDirection"
+  ],
+  "bool_debt": [
+    "sdk/include/dota/core_entities.hpp:IsReady",
+    "sdk/include/dota/entities.hpp:Health",
+    "sdk/include/dota/entities.hpp:IsReady",
+    "sdk/include/dota/entities.hpp:MaxHealth",
+    "sdk/include/dota/units.hpp:Health"
+  ],
+  "plugin_static_counts": {
+    "plugins/arc_warden_micro.cpp": {
+      "World::": 2
+    },
+    "plugins/clean_mod_example.cpp": {
+      "World::": 2
+    },
+    "plugins/example_umbrella.cpp": {
+      "World::": 1
+    },
+    "plugins/hud_augmenter.cpp": {
+      "World::": 1
+    },
+    "plugins/industrial_showcase.cpp": {
+      "World::": 3,
+      "Clocks::": 3,
+      "FrameArena::": 1,
+      "OrderBuilder": 2,
+      "SubmitAsync": 2,
+      "(void)co_await": 2
+    },
+    "plugins/layered_reference.cpp": {
+      "World::": 2,
+      "OrderBuilder": 1
+    },
+    "plugins/safe_auto_farmer.cpp": {
+      "World::": 24
+    },
+    "plugins/sam63_farm_assist.cpp": {
+      "World::": 2
+    },
+    "plugins/sam63_lion_combo.cpp": {
+      "World::": 2
+    },
+    "plugins/sam63_map_aware.cpp": {
+      "World::": 2
+    },
+    "plugins/sam63_threat_par.cpp": {
+      "World::": 2
+    },
+    "plugins/sam68_stacker.cpp": {
+      "World::": 2
+    },
+    "plugins/sam68_tinker_farm.cpp": {
+      "World::": 4
+    },
+    "plugins/sam68_ward_tri.cpp": {
+      "World::": 5
+    },
+    "plugins/sam75_sugar_reference.cpp": {
+      "World::": 1,
+      "OrderBuilder": 2,
+      "SubmitAsync": 1
+    },
+    "plugins/sam76_sugar_reference.cpp": {
+      "World::": 10
+    },
+    "plugins/sam91_lion_typed.cpp": {
+      "World::": 3
+    },
+    "plugins/sam97_lion_reference.cpp": {
+      "World::": 1
+    },
+    "plugins/sam98_hud_typed.cpp": {
+      "World::": 1
+    },
+    "plugins/sam98_industrial_typed.cpp": {
+      "World::": 3,
+      "Clocks::": 3,
+      "FrameArena::": 1,
+      "OrderBuilder": 2,
+      "SubmitAsync": 2,
+      "(void)co_await": 2
+    },
+    "plugins/sam98_starter_typed.cpp": {
+      "World::": 1
+    },
+    "plugins/smart_evade_pathing.cpp": {
+      "World::": 2
+    },
+    "plugins/starter_script.cpp": {
+      "World::": 1
+    },
+    "plugins/tinker_brain.cpp": {
+      "World::": 1,
+      "Clocks::": 1
+    },
+    "plugins/tinker_typed_controller.cpp": {
+      "World::": 1
+    },
+    "plugins/universal_guardian.cpp": {
+      "World::": 1
+    }
+  }
+}

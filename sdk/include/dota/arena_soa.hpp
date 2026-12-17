@@ -91,8 +91,8 @@ inline SoAEntityView SoA() noexcept {
                : SoAEntityView{};
 }
 
-inline nx::TempVec<CHero, 16> EnemyHeroes() noexcept {
-    nx::TempVec<CHero, 16> out;
+inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
+    fn::TempVec<CHero, 16> out;
     CHero me = LocalHero();
     auto my_team = me ? me.Team() : Enum::TeamNum::None;
     const auto all = ::dota::Heroes::All();

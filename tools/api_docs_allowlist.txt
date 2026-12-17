@@ -1230,7 +1230,6 @@ sdk/include/dota/orders.hpp:dota::orders::ReleaseUnit
 sdk/include/dota/orders.hpp:dota::orders::RequiredArgs
 sdk/include/dota/orders.hpp:dota::orders::ResolveStage
 sdk/include/dota/orders.hpp:dota::orders::ReviewOrder
-sdk/include/dota/orders.hpp:dota::orders::SubmitAsync
 sdk/include/dota/orders.hpp:dota::orders::SubmitGated
 sdk/include/dota/orders.hpp:dota::orders::SubmitSender::Connect
 sdk/include/dota/orders.hpp:dota::orders::SubmitTagged
