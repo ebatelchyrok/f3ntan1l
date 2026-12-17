@@ -312,7 +312,12 @@ def self_test() -> int:
     # time by topic (IsLifecycleTopic), injection stays gated on
     # Hook_Publish/kCapIntercept. Suite SAM-175 asserts cap_of == 0.
     check(r[3] == "None", "hook-meta", f"{r}")
+    # SAM-189 wave-1: Engine_IsInGame is inventoried (Game); the default
+    # case now uses a wave-2 remainder verb (Mem_Alloc: per-plugin heap).
     r = by_name.get("Engine_IsInGame", ("", "", "", "", ""))
+    check(r[1] == "Engine" and r[2] == "Game" and r[3] == "None",
+          "wave1-engine", f"{r}")
+    r = by_name.get("Mem_Alloc", ("", "", "", "", ""))
     check(r[2] == "Unmarked" and r[3] == "None" and r[4] == "Normal",
           "defaults", f"{r}")
     r = by_name.get("Unsafe_LedgerCount", ("", "", "", "", ""))

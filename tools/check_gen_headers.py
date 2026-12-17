@@ -336,20 +336,54 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # kind=4 хранит vk/key_mode отдельно от ival) + Runtime 30.1 -> 30.2 +
 # history comments in bridge_def.hpp / abi_autogen.hpp / api_verbs_gen.hpp
 # (all closure members, file count unchanged); re-pinned to fact.
-# Merge SAM-186 + dev SAM-179 (this merge, union): 11732318 (HEAD SAM-186) +
-# 5161 (dev-only SAM-179: 8 Runtime appendix verbs +4262 + review round 2
-# hotkey verbs +899, disjoint files) = 11737479 at 82 files, re-measured via
-# this tool's output on the merged tree (omni ratio steady at ~2.21x);
-# re-pinned to fact.
-# Merge SAM-186 + dev SAM-188 (this merge, union): 11737479 (HEAD SAM-186 +
-# dev SAM-179 verbs) + 2695 (dev SAM-188-only fn/ closure growth — portable
-# FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# SAM-189 wave-1: 395 DOTA_VERB level annotations in bridge_def.hpp
+# (in the lion closure) + kVerbAllows/level_tag in api_verbs.hpp/context.hpp;
+# annotations are the R-08 inventory itself, so re-pinned to fact.
+# Merge SAM-189 + dev SAM-179/SAM-181/SAM-184/SAM-163 (this merge, union):
+# 11736193 (dev) + 9834 (HEAD-only SAM-189 DOTA_VERB level annotations +
+# union history comments in bridge_def.hpp / abi_autogen.hpp /
+# api_verbs_gen.hpp, incl. backslash-continuations on the union comment
+# lines inside the X-macro body) = 11746027 at 82 files, re-measured via
+# this tool's output on the merged tree (union of both comment histories
+# above; file count unchanged, omni ratio steady at 2.20x); re-pinned to
+# fact.
+# Merge SAM-188 + dev SAM-179/SAM-181 (dev side of this merge, union):
+# 11736193 (dev: SAM-179 verbs + round 2) + 2341 (SAM-188-only fn/ closure
+# growth — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# option_core/option_ops/result_core/result_ops, disjoint files)
+# = 11738534 at 82 files, re-measured via this tool's output on the merged
+# tree; re-pinned to fact.
+# Merge SAM-189 + dev SAM-188 (this merge, union of both sides above):
+# 11736193 (shared base) + 9834 (SAM-189 DOTA_VERB level annotations in
+# bridge_def.hpp / abi_autogen.hpp / api_verbs_gen.hpp) + 2341 (SAM-188 fn/
+# closure growth in crt.hpp / option_core / option_ops / result_core /
+# result_ops, disjoint files) = 11748368 at 82 files, re-measured via this
+# tool's output on the merged tree (file count unchanged, omni ratio steady
+# at 2.20x); re-pinned to fact.
+# SAM-189 round-1: 3 hotkey verbs Unmarked -> Draw in bridge_def.hpp +
+# api_verbs_gen.hpp (-12 bytes); re-pinned to fact (11748356 at 82 files).
+# Merge SAM-186 + dev SAM-179 (dev side of this merge, union): 11732318
+# (SAM-186) + 5161 (dev-only SAM-179: 8 Runtime appendix verbs +4262 +
+# review round 2 hotkey verbs +899, disjoint files) = 11737479 at 82 files,
+# re-measured via this tool's output on the merged tree (omni ratio steady
+# at ~2.21x); re-pinned to fact.
+# Merge SAM-186 + dev SAM-188 (dev side of this merge, union): 11737479
+# (SAM-186 + dev SAM-179 verbs) + 2695 (dev SAM-188-only fn/ closure
+# growth — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
 # option_core/option_ops/result_core/result_ops, disjoint files; +2341 on the
 # dev tree, +2695 against the merged tree where the shared noinline hunks
 # resolve to the FN_NOINLINE spelling) = 11740174 at 82 files, re-measured via
 # this tool's output on the merged tree (omni ratio steady at ~2.21x);
 # re-pinned to fact.
-CLOSURE_BYTES_PIN = 11740174
+# Merge SAM-189 + dev SAM-186/SAM-188 (this merge, union): 11748356 (HEAD:
+# SAM-189 DOTA_VERB level annotations + round-1 hotkey Draw) + 1640
+# (dev-only fn/ growth, disjoint files: option_core.hpp +805,
+# inplace_vec.hpp +742, fault.hpp +67, vec.hpp +26 — SAM-186 remainder +
+# SAM-188 FN_NOINLINE hunks as resolved on this tree; SAM-179 verbs already
+# on both sides) = 11749996 at 82 files, re-measured via this tool's output
+# on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
+# member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11749996
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
