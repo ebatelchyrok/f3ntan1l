@@ -90,6 +90,7 @@ class Vec {
     }
 
 public:
+    using value_type = T;
     constexpr Vec() noexcept = default;
 
     Vec(std::initializer_list<T> init) {

@@ -206,7 +206,7 @@ static_assert(::fn::Fnv1a64("") == ::fn::kFnv1a64Offset,
               "fn::Fnv1a64 empty digest");
 static_assert(::fn::Fnv1a32("a") == 0xE40C292Cu, "fn::Fnv1a32 single byte");
 static_assert(::fn::Mix64(0ULL) == 0ULL, "fn::Mix64 zero stays zero");
-static_assert(::fn::HashCombine(0ULL, 0ULL) != 0ULL,
+static_assert(::fn::HashCombine(0ULL, 0u) != 0ULL,
               "fn::HashCombine avalanches");
 static_assert(::fn::Crc32("123456789") == 0xCBF43926u,
               "fn::Crc32 check value");

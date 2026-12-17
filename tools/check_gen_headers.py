@@ -187,6 +187,15 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # InplaceVec ExtendFrom empty Bump guard (`if (size_ != start) Bump()`)
 # in inplace_vec.hpp, in the lion closure via vec.hpp; deque.hpp
 # GrowBack/GrowFront deltas stay outside this closure. Re-pinned to fact.
+# SAM-186: 10615162 -> 10615215 (+53, still 79 files): `using value_type = T`
+# in vec.hpp/inplace_vec.hpp, in the lion closure; required by the new
+# fn/json + fn/ser range paths (`Raw::value_type`). Re-pinned to fact.
+# Merge SAM-186 + dev SAM-177/SAM-180 (this merge): union of both sides'
+# deltas above re-measures 10619187 at 79 files via this tool's output
+# (10615215 HEAD + 3202 entities.hpp canonical names Hp/MaxHp/Facing +
+# 770 core_entities.hpp CAbilityBase::Is/IsItem forwarders + doc gate;
+# 79 files: manifest.hpp and enum_info.hpp stay outside this closure);
+# re-pinned to fact.
 # Merge SAM-179 + SAM-180/dev (this merge): union of both sides -
 # HEAD SAM-179 Appendix [Group:Runtime] verbs (10587310 at 78 files)
 # on top of dev SAM-180 fn growth (10615162 at 79 files):
@@ -225,6 +234,21 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # (SAM-177 entities.hpp canonical names + Is/IsItem forwarders + doc gate)
 # = 10626642 at 79 files, re-measured via this tool's output on the
 # merged tree; re-pinned to fact.
+# Merge SAM-186 + dev SAM-163/SAM-177 (this merge, union): 10626642 (dev:
+# SAM-163 TaskPriority/Lane::Inherit + SAM-177 canonical names + Is/IsItem
+# forwarders + doc gate) + 53 (HEAD SAM-186 `using value_type = T` in
+# vec.hpp/inplace_vec.hpp, in the lion closure via vec.hpp) = 10626695
+# at 79 files, re-measured via this tool's output on the merged tree;
+# re-pinned to fact.
+# SAM-186 review fix 3 (round 3): 10626695 -> 10627085 (+390, still
+# 79 files): portable noinline guards on FromCoro in the lion closure
+# (option_core.hpp +69, option_ops.hpp +61, result_core.hpp +138,
+# result_ops.hpp +122 — `__declspec(noinline)` -> `#if _MSC_VER` /
+# `__attribute__((noinline))`, 6 sites, reached via enum_strings/
+# game_event_payloads .gen.hpp -> fn/option.hpp + fn/result.hpp); bare
+# __declspec breaks the Linux GCC/Clang CI gate, so the portable guard is
+# required for the SAM-186 coro Task/Option/Result interop. Re-pinned to
+# fact via this tool's output on this tree.
 # Merge SAM-179 + dev SAM-163 (this merge, union): 10626642 (dev) + 4262
 # (8 Runtime appendix verbs + union history comments in bridge_def.hpp /
 # abi_autogen.hpp, disjoint files) = 10630904 at 79 files, re-measured via
@@ -241,6 +265,14 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # deltas in closure members (+886 crt manual file:line fallback, +407 fault
 # Because msg adoption, +46 result_core, +131 result_ops; algo/par stay
 # outside the lion closure); re-pinned to fact.
+# Merge SAM-186 + dev SAM-184/SAM-163 (this merge, union): 10668381 (dev:
+# SAM-184 fault/option/result/parallel + SAM-163 priority donation, 80 files)
+# + 53 (SAM-186 `using value_type = T` in vec.hpp/inplace_vec.hpp, in the
+# lion closure via vec.hpp) + 390 (SAM-186 portable noinline guards:
+# option_core +69, option_ops +61, result_core +138, result_ops +122) =
+# 10668824 at 80 files, re-measured via this tool's output on the merged
+# tree (80 files: fault.hpp in via fn.hpp, enum_info.hpp and manifest.hpp
+# stay outside this closure); re-pinned to fact.
 # Merge SAM-179 + dev SAM-184/SAM-163/SAM-177 (this merge, union):
 # 10668381 (dev: SAM-184 fault/option/result/crt growth at 80 files) + 4262
 # (SAM-179-only 8 Runtime appendix verbs + union history comments in
@@ -270,6 +302,22 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on the merged tree (82 files: SAM-181's 81 + fault.hpp in via fn.hpp;
 # enum_info.hpp and manifest.hpp stay outside this closure; omni ratio
 # steady at 2.19x); re-pinned to fact.
+# Merge SAM-186 + dev SAM-181/SAM-184/SAM-163 (this merge, union):
+# 11731032 (dev: SAM-181 + SAM-184 + SAM-163, 82 files) + 443 (HEAD
+# SAM-186: `using value_type = T` +53, portable noinline guards +390, both
+# in closure members via vec.hpp / fn option+result) = 11731475 at
+# 82 files, re-measured via this tool's output on the merged tree
+# (omni ratio steady at ~2.20x); re-pinned to fact.
+# SAM-186 CI fix 2: 11731475 -> 11732318 (+843 at 82 files): remainder of
+# the same SAM-186 closure-member growth the +443 pin undercounted. Full
+# SAM-186 delta on the merged tree is +1286 (fault.hpp +67, inplace_vec
+# +742, option_core +69, option_ops +122, result_core +138, result_ops
+# +122, vec.hpp +26; per-file git-blob diff, no member left the closure):
+# the +443 pin covered `using value_type = T` (+53) and the portable
+# noinline guards (+390), the +843 here covers the rest (InplaceVec
+# Data() overloads + comments, FaultFrame::operator==, second
+# Option<T&>::FromCoro guard). No new header enters the lion closure
+# (json/kv/ser/coro stay outside it); re-pinned to this tool's output.
 # SAM-188 (plan_v3 F-19/F-20/F-21 test/bench/log): 11731032 -> 11733373
 # (+2341 at 82 files: growth inside existing fn/ closure members from this
 # branch — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
@@ -288,13 +336,20 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # kind=4 хранит vk/key_mode отдельно от ival) + Runtime 30.1 -> 30.2 +
 # history comments in bridge_def.hpp / abi_autogen.hpp / api_verbs_gen.hpp
 # (all closure members, file count unchanged); re-pinned to fact.
-# Merge SAM-188 + dev SAM-179/SAM-181 (this merge, union):
-# 11736193 (dev: SAM-179 verbs + round 2) + 2341 (SAM-188-only fn/ closure
-# growth — portable FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
-# option_core/option_ops/result_core/result_ops, disjoint files)
-# = 11738534 at 82 files, re-measured via this tool's output on the merged
-# tree; re-pinned to fact.
-CLOSURE_BYTES_PIN = 11738534
+# Merge SAM-186 + dev SAM-179 (this merge, union): 11732318 (HEAD SAM-186) +
+# 5161 (dev-only SAM-179: 8 Runtime appendix verbs +4262 + review round 2
+# hotkey verbs +899, disjoint files) = 11737479 at 82 files, re-measured via
+# this tool's output on the merged tree (omni ratio steady at ~2.21x);
+# re-pinned to fact.
+# Merge SAM-186 + dev SAM-188 (this merge, union): 11737479 (HEAD SAM-186 +
+# dev SAM-179 verbs) + 2695 (dev SAM-188-only fn/ closure growth — portable
+# FN_NOINLINE in crt.hpp plus MSVC-compat hunks in
+# option_core/option_ops/result_core/result_ops, disjoint files; +2341 on the
+# dev tree, +2695 against the merged tree where the shared noinline hunks
+# resolve to the FN_NOINLINE spelling) = 11740174 at 82 files, re-measured via
+# this tool's output on the merged tree (omni ratio steady at ~2.21x);
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 11740174
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
