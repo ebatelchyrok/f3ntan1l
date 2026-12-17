@@ -31111,6 +31111,8 @@ bool RunSuiteSam198(const HostBindings &host,
   static_assert(dota::detail::HasOrdersCtx<sam198::CtxPlugin>);
   static_assert(!dota::HasThink<sam198::CtxPlugin>);
   static_assert(!dota::HasOrders<sam198::CtxPlugin>);
+  // Баланс квоты на входе (как в SAM-192): выгрузка обязана вернуть его же.
+  const size_t quota0 = api->Crt_GetQuotaUsedBytes();
 
   // 1. Алиасы A-25 — та же семантика, что Get*-оригиналы (моки null-safe).
   {
@@ -31162,6 +31164,11 @@ bool RunSuiteSam198(const HostBindings &host,
   dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
   api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
   dota::PhaseBeacon::SetCurrent(saved_phase);
+  // Парк комбо (WaitTicks{5}) после Cancel освобождается не синхронно, а
+  // прогоном колеса (см. SAM-192 §8 и async.hpp: after abandon, pump ticks).
+  // Без прогона следующий сьют (SAM-167) видит quota != 0 на входе.
+  for (uint32_t i = 0; i < 32; ++i) host.Tick(810000u + i, 0.033f);
+  CHECK(api->Crt_GetQuotaUsedBytes() == quota0);
 
   std::printf("[Suite SAM-198] PASSED\n");
   return true;
