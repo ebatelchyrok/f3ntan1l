@@ -154,14 +154,14 @@ inline CNPC Pick(const CNPC &actor, TargetQuery &query) noexcept {
     }
   };
   if (query.Allows(UnitKind::Heroes) || query.Allows(UnitKind::Illusions)) {
-    auto heroes = World::Heroes();
+    auto heroes = ::dota::Entities::Heroes();
     heroes.EnemiesOf(actor).Alive();
     for (const CHero &hero : heroes)
       consider(hero, UnitKind::Heroes);
   }
   if (query.Allows(UnitKind::Creeps) || query.Allows(UnitKind::Neutrals) ||
       query.Allows(UnitKind::Ancients)) {
-    auto creeps = World::Creeps();
+    auto creeps = ::dota::Entities::Creeps();
     creeps.EnemiesOf(actor).Alive();
     for (const CNPC &creep : creeps)
       consider(creep, UnitKind::Creeps);
@@ -265,7 +265,7 @@ inline bool BothInside(const CNPC &a, const CNPC &b, Vector point,
 }
 
 inline fn::Option<CHero> AllyBelow(const CNPC &actor, float hp_pct) noexcept {
-  auto heroes = World::Heroes();
+  auto heroes = ::dota::Entities::Heroes();
   heroes.AlliesOf(actor).Alive().NotDormant();
   for (const CHero &ally : heroes) {
     if (ally.Id() == actor.Id())
@@ -277,7 +277,7 @@ inline fn::Option<CHero> AllyBelow(const CNPC &actor, float hp_pct) noexcept {
 }
 
 inline int32_t EnemiesAround(const CNPC &actor, Distance radius) noexcept {
-  auto heroes = World::Heroes();
+  auto heroes = ::dota::Entities::Heroes();
   heroes.EnemiesOf(actor).Alive().NotDormant().InRadiusOf(actor, radius);
   return static_cast<int32_t>(heroes.Size());
 }

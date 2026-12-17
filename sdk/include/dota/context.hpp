@@ -496,21 +496,29 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         if (!CheckLive()) return {};
         return ::dota::q::SnapCreeps(snap, grid);
     }
-    // What: snapshot items as values.
-    // Low-level: ::dota::q::SnapItems, verb-fetched, no allocation.
-    // Cost: one verb; no locks.
-    // Thread: worker pool threads.
-    ::dota::q::Query<CPhysicalItem, 64> SnapItems(const SnapshotView& snap) const noexcept {
-        if (!CheckLive()) return {};
-        return ::dota::q::SnapItems(snap);
+    // What: compile guard: item/rune lists are game-thread verb fetches (the
+    // snapshot carries no item/rune lanes), so the worker rejects them here.
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SnapItems(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] item lists are game-thread verb fetches (the "
+            "snapshot carries no item lanes): use g.Items() or "
+            "g.SnapItems(snap) on the game thread; the worker carries "
+            "w.SnapHeroes(snap) / SnapUnits / SnapCreeps only.");
     }
-    // What: snapshot runes as Snap<CRune>.
-    // Low-level: ::dota::q::SnapRunes, verb-fetched list pinned at build.
-    // Cost: one verb; no locks.
-    // Thread: worker pool threads.
-    ::dota::q::Query<Snap<CRune>, 32> SnapRunes(const SnapshotView& snap) const noexcept {
-        if (!CheckLive()) return {};
-        return ::dota::q::SnapRunes(snap);
+    // What: compile guard (see SnapItems above: rune lists are game-thread
+    // verb fetches too).
+    // Low-level: static_assert on instantiation; no code is generated.
+    // Cost: compile time only.
+    // Thread: any (rejected everywhere).
+    template <typename... A> void SnapRunes(A&&...) const {
+        static_assert(sizeof...(A) != sizeof...(A),
+            "[SAM197-E11] rune lists are game-thread verb fetches (the "
+            "snapshot carries no rune lanes): use g.Runes() or "
+            "g.SnapRunes(snap) on the game thread; the worker carries "
+            "w.SnapHeroes(snap) / SnapUnits / SnapCreeps only.");
     }
     // What: compile guard: the worker carries Snap queries only, so any live
     // or branch entry fails here naming the way out.
@@ -521,8 +529,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -532,8 +540,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -543,8 +551,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -554,8 +562,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -565,8 +573,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -576,8 +584,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -587,8 +595,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -598,8 +606,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch queries build from a Branch via "
+            "dota::q::SimHeroes(branch).");
     }
     // What: compile guard (see Heroes above).
     // Low-level: static_assert on instantiation; no code is generated.
@@ -609,8 +617,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
             "world reads stay on the game thread): use w.SnapHeroes(snap) / "
-            "SnapUnits / SnapCreeps / SnapItems / SnapRunes; branch queries "
-            "build from a Branch via dota::q::SimHeroes(branch).");
+            "SnapUnits / SnapCreeps; branch runes enter one handle at a time "
+            "via branch.Of(live_rune).");
     }
 };
 

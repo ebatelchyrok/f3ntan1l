@@ -8,16 +8,23 @@
 // (Where(Hp() < 200_hp)) over snapshot SoA lanes.
 //
 // Execution: fused filters (team/alive/illusion/radius) collapse into one
-// FilterSpec and run as a single simd::SnapshotFilterRows pass (host AVX2/SSE2
-// verb, else grid, else SSE2 — the SAM-124 path from query_bench); scalar tails
-// (Visible/Cone/CastableBy/ad-hoc Where) run over the small candidate set.
+// FilterSpec; pending column predicates (Where(Hp()/MaxHp()/Mana() ...))
+// intersect into fused lane ranges. The materializing pass runs as one
+// simd::SnapshotFilterRows fast window (Cap + 1 rows: host AVX2/SSE2 verb,
+// else grid, else SSE2 — the SAM-124 path from query_bench); past truncation
+// it walks every row with the same predicate instead, so kind (creeps),
+// branch rejections and lane ranges see the full set. Cap overflow counts
+// accepted rows only. Scalar tails (Visible/Cone/CastableBy/ad-hoc Where,
+// Where(.. != ..) over a lane) run over the small candidate set.
 // No intermediate allocations: results live in a fixed caller-side array
 // (same Cap contract as UnitStream: overflow sets Overflowed(), never silent).
 // Live queries stay lazy (the fused pass runs once, at the first terminal or
 // scalar step, against the tick the chain was built in — tick-local, like
 // Now); Snap/Sim queries own their bytes and materialize at build, so a built
-// Snap query is safe to move to a worker. Items have no SoA lanes (engine
-// fact): Items()/SnapItems() verb-fetch eagerly and filter scalar-only.
+// Snap query is safe to move to a worker. Snap rows freeze from the bound
+// view (never re-scan the live world). Items/runes have no SoA lanes (engine
+// fact): Items()/SnapItems()/SnapRunes() verb-fetch eagerly on the game
+// thread and filter scalar-only.
 //
 // Zero-Hardcode, Dual-Backend, COFF-pure (AGENTS.md sections 2-3): handles,
 // typed enum ids and fn::Option only; no exceptions/RTTI/STL allocators, no
@@ -88,6 +95,15 @@ constexpr float ColScore(float v) noexcept { return v; }
 constexpr float ColScore(double v) noexcept { return static_cast<float>(v); }
 constexpr float ColScore(int v) noexcept { return static_cast<float>(v); }
 constexpr float ColScore(unsigned int v) noexcept { return static_cast<float>(v); }
+// Catch-all for wider arithmetic (int64/size_t/...): one template beats the
+// per-width overload set, so no platform-driven ambiguity (MSVC: size_t is
+// ull, Linux: ul). Narrowing to float matches the fused lane compare either
+// way; veto non-arithmetic at the operator constraint, not here.
+template <typename V>
+  requires (std::is_arithmetic_v<std::remove_cvref_t<V>>)
+constexpr float ColScore(V v) noexcept {
+  return static_cast<float>(v);
+}
 constexpr float ColScore(Health v) noexcept {
   return static_cast<float>(v.value);
 }
@@ -157,6 +173,96 @@ constexpr ColPred<Member> operator!=(ColTag<Member>, V v) noexcept {
 // Kind filter applied at materialization: heroes arrive as a fused flag,
 // creeps need a scalar class check (the snapshot carries no class column).
 enum class Kind : uint8_t { Any, Creep };
+
+// Fused range over one scalar snapshot lane (Hp/MaxHp/Mana). Consecutive
+// Where(ColPred) over the same lane intersect while the query stays pending,
+// so the materializing pass reads the lane once and never probes. Ne is not
+// a range and never fuses (scalar tail only).
+struct LaneRange {
+  bool has_min = false;
+  float min = 0.0f;
+  bool min_incl = true;
+  bool has_max = false;
+  float max = 0.0f;
+  bool max_incl = true;
+
+  // What: intersects one comparison into the range (Eq collapses to a point,
+  // NaN threshold matches nothing — same as every probe comparison).
+  // Low-level: float compares, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  void Intersect(Cmp cmp, float t) noexcept {
+    if (t != t) { // NaN threshold: empty range (min > max matches nothing)
+      has_min = has_max = true;
+      min = 1.0f;
+      max = 0.0f;
+      min_incl = max_incl = true;
+      return;
+    }
+    switch (cmp) {
+    case Cmp::Lt:
+      if (!has_max || t < max) {
+        has_max = true;
+        max = t;
+        max_incl = false;
+      } else if (t == max) {
+        max_incl = false;
+      }
+      break;
+    case Cmp::Le:
+      if (!has_max || t < max) {
+        has_max = true;
+        max = t;
+        max_incl = true;
+      }
+      break;
+    case Cmp::Gt:
+      if (!has_min || t > min) {
+        has_min = true;
+        min = t;
+        min_incl = false;
+      } else if (t == min) {
+        min_incl = false;
+      }
+      break;
+    case Cmp::Ge:
+      if (!has_min || t > min) {
+        has_min = true;
+        min = t;
+        min_incl = true;
+      }
+      break;
+    case Cmp::Eq:
+      has_min = has_max = true;
+      min = max = t;
+      min_incl = max_incl = true;
+      break;
+    case Cmp::Ne:
+      break; // not a range: Ne never fuses (scalar tail only)
+    }
+  }
+
+  // What: tests one lane value (NaN lane never matches: every lane compare
+  // with NaN is false, same as the probe tail).
+  // Low-level: float compares, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  bool Matches(float v) const noexcept {
+    if (v != v)
+      return false;
+    if (has_min && (v < min || (!min_incl && v == min)))
+      return false;
+    if (has_max && (v > max || (!max_incl && v == max)))
+      return false;
+    return true;
+  }
+
+  // What: true when the range constrains the lane (any bound set).
+  // Low-level: flag read, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  constexpr bool Active() const noexcept { return has_min || has_max; }
+};
 
 namespace detail {
 
@@ -266,28 +372,28 @@ template <typename E, size_t Cap> class Query {
   Kind kind_ = Kind::Any;
   const SpatialGrid *grid_ = nullptr;
   Branch branch_{};
+  // Fused lane ranges (Where(Hp()/MaxHp()/Mana() ...) while pending): read
+  // from the bound view lanes inside the materializing pass, never probed.
+  LaneRange lane_hp_{};
+  LaneRange lane_maxhp_{};
+  LaneRange lane_mana_{};
+  // Snapshot tick the rows were borrowed from (Snap queries only): pins are
+  // frozen from view_ rows, so the live clock is never re-read.
+  uint32_t epoch_ = 0;
+  bool has_epoch_ = false;
   mutable bool pending_ = false;
 
-  // What: appends one materialized element (cap overflow is sticky).
-  // Low-level: array store, no verbs.
-  // Cost: O(1); no allocation.
-  // Thread: any.
-  void PushBack(const E &e) const noexcept {
-    if (count_ >= Cap) {
-      overflowed_ = true;
-      return;
-    }
-    items_[count_++] = e;
-  }
-
-  // What: builds one result element from a fused SoA row handle.
-  // Low-level: Live wraps the handle, Snap pins via CaptureSnap, Sim enters
-  // through Branch::Of (skipped when the branch rejects it).
+  // What: builds one result element from a fused SoA row (index, not just
+  // handle: Snap freezes the bound view row, so a query built from an older
+  // tick keeps that tick's bytes on any thread).
+  // Low-level: Live wraps the handle, Snap pins the view row + query epoch,
+  // Sim enters through Branch::Of (skipped when the branch rejects it).
   // Cost: one pin per row; no allocation.
-  // Thread: game thread for Live/Snap pins; worker pool inside the branch.
-  static bool Emit(E &out, Handle h, const Branch &b) noexcept {
+  // Thread: game thread for Live pins; any thread holding the view for Snap;
+  // worker pool inside the branch for Sim.
+  bool EmitOne(E &out, Handle h, size_t row) const noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
-      (void)b;
+      (void)row;
       return false; // items never come from SoA rows (no item lanes)
     } else if constexpr (std::is_same_v<E, Live<CHero>>) {
       out = Live<CHero>(h);
@@ -299,28 +405,31 @@ template <typename E, size_t Cap> class Query {
       out = Live<CRune>(h);
       return true;
     } else if constexpr (std::is_same_v<E, Snap<CHero>>) {
-      out = CaptureSnap(CHero(h));
+      out = PinSnapRow(CHero(h), FreezeRowAt(view_, row, h), epoch_,
+                       has_epoch_);
       return true;
     } else if constexpr (std::is_same_v<E, Snap<CNPC>>) {
-      out = CaptureSnap(CNPC(h));
+      out = PinSnapRow(CNPC(h), FreezeRowAt(view_, row, h), epoch_,
+                       has_epoch_);
       return true;
     } else if constexpr (std::is_same_v<E, Snap<CRune>>) {
-      out = CaptureSnap(CRune(h));
+      out = PinSnapRow(CRune(h), FreezeRowAt(view_, row, h), epoch_,
+                       has_epoch_);
       return true;
     } else if constexpr (std::is_same_v<E, Sim<CHero>>) {
-      auto o = b.Of(Live<CHero>(h));
+      auto o = branch_.Of(Live<CHero>(h));
       if (!o.HasValue())
         return false;
       out = *o;
       return true;
     } else if constexpr (std::is_same_v<E, Sim<CNPC>>) {
-      auto o = b.Of(Live<CNPC>(h));
+      auto o = branch_.Of(Live<CNPC>(h));
       if (!o.HasValue())
         return false;
       out = *o;
       return true;
     } else if constexpr (std::is_same_v<E, Sim<CRune>>) {
-      auto o = b.Of(Live<CRune>(h));
+      auto o = branch_.Of(Live<CRune>(h));
       if (!o.HasValue())
         return false;
       out = *o;
@@ -333,9 +442,82 @@ template <typename E, size_t Cap> class Query {
     }
   }
 
-  // What: runs the single fused pass (or no-op when already materialized).
-  // Low-level: simd::SnapshotFilterRows over the bound view, then kind check.
-  // Cost: one pass over columns + Emit per row; no allocation.
+  // What: one fused spec test for an absolute row — the same predicate
+  // simd::SnapshotFilterRows applies (radius + team + flags), so the slow
+  // path below stays bit-identical to the fast window (mirrors
+  // simd::FilterRowsScalar row-for-row).
+  // Low-level: scalar lane compares, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any thread holding the view.
+  static bool RowMatches(const SoAEntityView &v, const FilterSpec &s,
+                         size_t i) noexcept {
+    if (s.has_radius) {
+      const float dx = v.positions[i].x - s.center_x;
+      const float dy = v.positions[i].y - s.center_y;
+      if ((dx * dx + dy * dy) > (s.radius * s.radius))
+        return false;
+    }
+    if (!simd::detail_simd::TeamMatchesRow(v.teams, i, s))
+      return false;
+    if (!simd::detail_simd::FlagsMatchRow(v.flags, i, s))
+      return false;
+    return true;
+  }
+
+  // What: one fused lane test for an absolute row (Hp/MaxHp/Mana ranges from
+  // pending Where(ColPred); a missing lane matches nothing — the same rule
+  // as a missing flags column).
+  // Low-level: lane reads + LaneRange compares, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any thread holding the view.
+  bool LaneMatchesRow(size_t i) const noexcept {
+    if (lane_hp_.Active() &&
+        (view_.healths == nullptr || !lane_hp_.Matches(view_.healths[i])))
+      return false;
+    if (lane_maxhp_.Active() &&
+        (view_.max_healths == nullptr ||
+         !lane_maxhp_.Matches(view_.max_healths[i])))
+      return false;
+    if (lane_mana_.Active() &&
+        (view_.manas == nullptr || !lane_mana_.Matches(view_.manas[i])))
+      return false;
+    return true;
+  }
+
+  // What: shared accept-tail for one absolute row: kind check, fused lane
+  // check, element build, Cap accounting. True = accepted (counts toward Cap,
+  // whether stored or overflowing).
+  // Low-level: scalar checks + EmitOne, no verbs beyond kind/Branch pins.
+  // Cost: O(1); no allocation.
+  // Thread: game thread for Live rows; any thread holding the view for Snap;
+  // worker pool inside the branch for Sim.
+  bool EmitRow(size_t i) const noexcept {
+    const Handle h = view_.handles[i];
+    if (!h.IsValid())
+      return false;
+    if (kind_ == Kind::Creep && !CNPC(h).IsCreep())
+      return false;
+    if (!LaneMatchesRow(i))
+      return false;
+    E e{};
+    if (!EmitOne(e, h, i))
+      return false;
+    if (count_ < Cap)
+      items_[count_++] = e;
+    else
+      overflowed_ = true;
+    return true;
+  }
+
+  // What: runs the fused pass (or no-op when already materialized). The fast
+  // window asks simd::SnapshotFilterRows for Cap + 1 rows: while nothing is
+  // truncated every match fits, post-filters only shrink it, and Cap overflow
+  // is impossible. Past truncation the pass walks every row instead, so kind
+  // (creeps), branch rejections and lane ranges see the full set; overflow
+  // counts accepted rows only and the walk stops at the first excess row.
+  // Low-level: fast window (host verb else grid else SSE2) or one scalar row
+  // loop with the same predicate; no allocation.
+  // Cost: one pass over columns + EmitRow per match; no allocation.
   // Thread: game thread for live views; any thread holding a valid view.
   void Materialize() const noexcept {
     if (!pending_)
@@ -343,21 +525,22 @@ template <typename E, size_t Cap> class Query {
     pending_ = false;
     if (view_.count == 0 || view_.handles == nullptr)
       return;
+    if (!simd::detail_simd::SpecNeedsColumns(view_, spec_))
+      return;
     uint32_t rows[Cap + 1]{};
     const size_t n =
         simd::SnapshotFilterRows(view_, spec_, rows, Cap + 1, grid_);
-    if (n > Cap)
-      overflowed_ = true;
-    const size_t m = n < Cap ? n : Cap;
-    for (size_t i = 0; i < m; ++i) {
-      const Handle h = view_.handles[rows[i]];
-      if (!h.IsValid())
+    if (n <= Cap) {
+      for (size_t k = 0; k < n; ++k)
+        EmitRow(rows[k]);
+      return;
+    }
+    size_t accepted = 0;
+    for (size_t i = 0; i < view_.count; ++i) {
+      if (!RowMatches(view_, spec_, i))
         continue;
-      if (kind_ == Kind::Creep && !CNPC(h).IsCreep())
-        continue;
-      E e{};
-      if (Emit(e, h, branch_))
-        PushBack(e);
+      if (EmitRow(i) && ++accepted > Cap)
+        break;
     }
   }
 
@@ -523,11 +706,21 @@ public:
     return EnemyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
   }
 
-  // What: enemies of the local hero.
+  // What: enemies of the local hero (live world read: Live queries only —
+  // a Snap/Sim query names its observer explicitly via EnemyOf(snap_hero)).
   // Low-level: EnemyOf(team) over Heroes_GetLocal.
   // Cost: one verb + EnemyOf(team); no allocation.
   // Thread: game thread.
-  Query &Enemy() noexcept { return EnemyOf(detail::LocalHero()); }
+  Query &Enemy() noexcept {
+    static_assert(!detail::IsSnapElem<E>::value &&
+                      !detail::IsSimElem<E>::value,
+                  "[SAM197-E11] q::Enemy() reads the local hero from the "
+                  "live world (game thread): on a Snap/Sim query pass the "
+                  "observer explicitly — EnemyOf(snap_hero) / "
+                  "EnemyOf(sim_value, branch) — so no live read hides in the "
+                  "operator chain.");
+    return EnemyOf(detail::LocalHero());
+  }
 
   // What: fused team filter (allies of a team); stays fused while pending.
   // Low-level: FilterSpec team fields, or a scalar team pass when fused.
@@ -575,11 +768,21 @@ public:
     return AllyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
   }
 
-  // What: allies of the local hero.
+  // What: allies of the local hero (live world read: Live queries only —
+  // a Snap/Sim query names its observer explicitly via AllyOf(snap_hero)).
   // Low-level: AllyOf(team) over Heroes_GetLocal.
   // Cost: one verb + AllyOf(team); no allocation.
   // Thread: game thread.
-  Query &Ally() noexcept { return AllyOf(detail::LocalHero()); }
+  Query &Ally() noexcept {
+    static_assert(!detail::IsSnapElem<E>::value &&
+                      !detail::IsSimElem<E>::value,
+                  "[SAM197-E11] q::Ally() reads the local hero from the "
+                  "live world (game thread): on a Snap/Sim query pass the "
+                  "observer explicitly — AllyOf(snap_hero) / "
+                  "AllyOf(sim_value, branch) — so no live read hides in the "
+                  "operator chain.");
+    return AllyOf(detail::LocalHero());
+  }
 
   // What: fused alive filter; stays fused while pending.
   // Low-level: FilterSpec required kFlagAlive, or a scalar pass when fused.
@@ -876,12 +1079,45 @@ public:
     }
   }
 
-  // What: column-expression filter (Where(Hp() < 200_hp)); builds a lane
-  // predicate, no intermediate buffers.
-  // Low-level: Materialize + one ColumnCell-style pass over candidates.
-  // Cost: O(n) over candidates; no allocation.
+  // What: fused lane bucket for a column member (Hp/MaxHp/Mana only; the
+  // caller rejects lanelless members with [SAM197-E02] first).
+  // Low-level: field address, no verbs.
+  // Cost: O(1); no allocation.
+  // Thread: any.
+  template <auto Member> LaneRange *LaneOf() noexcept {
+    if constexpr (detail::MembersEqual<Member, &Unit::Hp>())
+      return &lane_hp_;
+    else if constexpr (detail::MembersEqual<Member, &Unit::MaxHp>())
+      return &lane_maxhp_;
+    else
+      return &lane_mana_;
+  }
+
+  // What: column-expression filter (Where(Hp() < 200_hp)). While the query is
+  // still pending the predicate fuses into a lane range (no materialization,
+  // no probes: the pass reads the lane once); Ne and post-materialization
+  // repeats fall back to one scalar tail over candidates.
+  // Low-level: LaneRange intersect while pending, else Materialize + MatchCol.
+  // Cost: O(1) while pending, O(n) over candidates otherwise; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
   template <auto Member> Query &Where(ColPred<Member> pred) noexcept {
+    if constexpr (std::is_same_v<E, CPhysicalItem>) {
+      static_assert(!sizeof(E),
+                    "[SAM197-E03] q::Where column predicates need snapshot "
+                    "lanes: dropped items carry no SoA columns. Filter items "
+                    "with Where(...) over CPhysicalItem accessors.");
+    } else if constexpr (!(detail::MembersEqual<Member, &Unit::Hp>() ||
+                           detail::MembersEqual<Member, &Unit::MaxHp>() ||
+                           detail::MembersEqual<Member, &Unit::Mana>())) {
+      static_assert(!sizeof(ColPred<Member>),
+                    "[SAM197-E02] q::Where supports scalar snapshot lanes "
+                    "only (Hp/MaxHp/Mana): this column has no lane "
+                    "(verb-backed fields like Armor are read on the game "
+                    "thread, Team/Pos go through EnemyOf/InRadius).");
+    } else if (pending_ && pred.cmp != Cmp::Ne) {
+      LaneOf<Member>()->Intersect(pred.cmp, pred.threshold);
+      return *this;
+    }
     Materialize();
     const Branch b = branch_;
     FilterScalar([pred, b](const E &e) noexcept {
@@ -921,21 +1157,27 @@ public:
   }
 
   // What: sorts ascending by a score over elements (OrderBy + Take == Top,
-  // OrderBy + First == MinBy). In-place insertion sort, no allocation.
+  // OrderBy + First == MinBy). In-place insertion sort over cached scores:
+  // one score call per element, then moves only.
   // Low-level: scalar passes over the materialized array.
-  // Cost: O(n^2) worst over Cap (Cap <= 64); no allocation.
+  // Cost: O(n) score calls + O(n^2) moves worst case; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
   template <typename ScoreFn> Query &OrderBy(ScoreFn &&score) noexcept {
     Materialize();
+    float keys[Cap]{};
+    for (size_t i = 0; i < count_; ++i)
+      keys[i] = ScoreOf(score(items_[i]));
     for (size_t i = 1; i < count_; ++i) {
       E tmp = items_[i];
-      const float s = ScoreOf(score(tmp));
+      const float s = keys[i];
       size_t j = i;
-      while (j > 0 && ScoreOf(score(items_[j - 1])) > s) {
+      while (j > 0 && keys[j - 1] > s) {
         items_[j] = items_[j - 1];
+        keys[j] = keys[j - 1];
         --j;
       }
       items_[j] = tmp;
+      keys[j] = s;
     }
     return *this;
   }
@@ -1041,10 +1283,14 @@ public:
   }
 
   // What: pushes one element (cap overflow sets Overflowed(), never silent).
-  // Low-level: array store, no verbs.
-  // Cost: O(1); no allocation.
+  // A pending fused pass runs first, so fusion ends here: fused rows keep
+  // their order and the manual element lands last (never before them).
+  // Low-level: Materialize + array store, no verbs.
+  // Cost: O(1) past the fused pass; no allocation.
   // Thread: any.
   bool Push(const E &e) noexcept {
+    if (pending_)
+      Materialize();
     if (count_ >= Cap) {
       overflowed_ = true;
       return false;
@@ -1076,18 +1322,22 @@ public:
 
   // What: builds a query over a SoA view; pin_now materializes immediately
   // (Snap/Sim own their bytes), otherwise the pass stays lazy (live world).
+  // Snap queries additionally carry the view tick (frozen pins never re-read
+  // the live clock); live/branch queries leave it empty.
   // Low-level: field init + optional Materialize.
   // Cost: O(1) lazy, one fused pass when pinning; no allocation.
   // Thread: game thread for live views; any thread holding a valid view.
   static Query FromView(SoAEntityView view, FilterSpec spec, Kind kind,
-                        const SpatialGrid *grid, Branch branch,
-                        bool pin_now) noexcept {
+                        const SpatialGrid *grid, Branch branch, bool pin_now,
+                        uint32_t epoch = 0, bool has_epoch = false) noexcept {
     Query q;
     q.view_ = view;
     q.spec_ = spec;
     q.kind_ = kind;
     q.grid_ = grid;
     q.branch_ = branch;
+    q.epoch_ = epoch;
+    q.has_epoch_ = has_epoch;
     q.pending_ = true;
     if (pin_now)
       q.Materialize();
@@ -1238,57 +1488,64 @@ inline Query<Live<CRune>, 32> Runes() noexcept {
 // Snapshot entries: same operators over pinned bytes (worker-safe once
 // built; build on the game thread from a fresh snapshot).
 
-// What: heroes of a snapshot as Snap<CHero> (pins at build).
-// Low-level: one fused pass over snap.cols + CaptureSnap per row.
+// What: heroes of a snapshot as Snap<CHero> (pins at build from the passed
+// view rows: no live verbs, worker-safe while the snapshot is alive).
+// Low-level: one fused pass over snap.cols + PinSnapRow per row.
 // Cost: one pass over snapshot columns; no allocation.
-// Thread: game thread (fresh snapshot); worker builds re-pin if verbs serve.
+// Thread: game thread (fresh snapshot) or worker (live snapshot).
 inline Query<Snap<CHero>, 32>
 SnapHeroes(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
   FilterSpec spec{};
   spec.required_flags |= SoAEntityView::kFlagHero;
   return Query<Snap<CHero>, 32>::FromView(snap.cols, spec, Kind::Any, grid,
-                                          Branch{}, true);
+                                          Branch{}, true, snap.tick,
+                                          snap.has_tick);
 }
 
-// What: every snapshot row as Snap<CNPC> (pins at build).
-// Low-level: one fused pass over snap.cols + CaptureSnap per row.
+// What: every snapshot row as Snap<CNPC> (pins at build, no live verbs).
+// Low-level: one fused pass over snap.cols + PinSnapRow per row.
 // Cost: one pass over snapshot columns; no allocation.
-// Thread: game thread (fresh snapshot); worker builds re-pin if verbs serve.
+// Thread: game thread (fresh snapshot) or worker (live snapshot).
 inline Query<Snap<CNPC>, 64>
 SnapUnits(const SnapshotView &snap,
           const SpatialGrid *grid = nullptr) noexcept {
   return Query<Snap<CNPC>, 64>::FromView(snap.cols, FilterSpec{}, Kind::Any,
-                                         grid, Branch{}, true);
+                                         grid, Branch{}, true, snap.tick,
+                                         snap.has_tick);
 }
 
 // What: snapshot creeps as Snap<CNPC> (kind checked per candidate).
-// Low-level: one fused pass over snap.cols + IsCreep tail + CaptureSnap.
+// Low-level: one fused pass over snap.cols + IsCreep tail + PinSnapRow.
 // Cost: one pass + one small tail; no allocation.
-// Thread: game thread (fresh snapshot); worker builds re-pin if verbs serve.
+// Thread: game thread (fresh snapshot) or worker (live snapshot).
 inline Query<Snap<CNPC>, 64>
 SnapCreeps(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
   return Query<Snap<CNPC>, 64>::FromView(snap.cols, FilterSpec{}, Kind::Creep,
-                                         grid, Branch{}, true);
+                                         grid, Branch{}, true, snap.tick,
+                                         snap.has_tick);
 }
 
-// What: dropped items as values (the snapshot carries no item lanes, so the
-// list is verb-fetched at build; elements are values and stay worker-safe).
+// What: dropped items as values (the snapshot carries no item lanes: this is
+// a game-thread verb fetch with the same uniform entry, not a snapshot read
+// — the worker must not call it).
 // Low-level: World_GetPhysicalItems into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
 inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
-  (void)snap; // no item lanes: uniform entry, verb-fetched list
+  (void)snap; // no item lanes: uniform entry, game-thread verb fetch
   return Items();
 }
 
-// What: snapshot runes as Snap<CRune> (verb-fetched list pinned at build).
+// What: snapshot runes as Snap<CRune> (the snapshot carries no rune lanes:
+// this is a game-thread verb fetch with the same uniform entry, not a
+// snapshot read — the worker must not call it).
 // Low-level: World_GetRunes + CaptureSnap per row.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
 inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
-  (void)snap; // no rune lanes: uniform entry, verb-fetched list
+  (void)snap; // no rune lanes: uniform entry, game-thread verb fetch
   Query<Snap<CRune>, 32> q;
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes)
     return q;
@@ -1338,28 +1595,10 @@ inline Query<Sim<CNPC>, 64> SimCreeps(const Branch &branch,
                                         Kind::Creep, grid, branch, true);
 }
 
-// What: branch runes as Sim<CRune> (verb-fetched list pinned at build).
-// Low-level: World_GetRunes + Branch::Of per row.
-// Cost: one verb + one pass; no allocation.
-// Thread: worker pool, inside the branch.
-inline Query<Sim<CRune>, 32> SimRunes(const Branch &branch) noexcept {
-  Query<Sim<CRune>, 32> q;
-  if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes ||
-      !branch.IsLive())
-    return q;
-  RuneInfoAbi raw[32]{};
-  size_t n = ::dota::detail::g_Api->World_GetRunes(raw, 32);
-  if (n > 32)
-    n = 32;
-  for (size_t i = 0; i < n; ++i) {
-    if (!raw[i].id.IsValid())
-      continue;
-    if (auto o = branch.Of(Live<CRune>(raw[i].id)); o.HasValue())
-      q.Push(*o);
-  }
-  return q;
-}
-
+// Branch runes have no entry here: runes carry no SoA lanes (no fused pass)
+// and the branch holds no rune list (a verb fetch would read the live world
+// outside the branch token), so runes enter a branch one handle at a time
+// via branch.Of(live_rune).
 static_assert(std::is_trivially_copyable_v<Query<Live<CHero>, 32>>,
               "[SAM197-E10] q::Query must stay trivially copyable (fixed "
               "array, view, spec, branch token — no hidden allocation).");

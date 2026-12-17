@@ -177,6 +177,34 @@ inline FrozenRow FreezeRow(Handle id) noexcept {
   return r;
 }
 
+// What: copies one SoA row by index (the fused query path already knows the
+// row: no world rescan, no race with host publication).
+// Low-level: lane copies from the same view the pass ran over, no verbs.
+// Cost: O(1); no allocation.
+// Thread: any thread holding the view (game thread for live views, any live
+// snapshot/branch view on a worker).
+inline FrozenRow FreezeRowAt(const SoAEntityView &v, size_t row,
+                             Handle id) noexcept {
+  FrozenRow r;
+  if (!id.IsValid() || row >= v.count)
+    return r;
+  r.id = id;
+  if (v.positions)
+    r.pos = v.positions[row];
+  if (v.healths)
+    r.hp = v.healths[row];
+  if (v.max_healths)
+    r.max_hp = v.max_healths[row];
+  if (v.manas)
+    r.mana = v.manas[row];
+  if (v.teams)
+    r.team = v.teams[row];
+  if (v.flags)
+    r.flags = v.flags[row];
+  r.has_row = true;
+  return r;
+}
+
 // What: запрет чтения Snap<T> вне Game/Worker/Draw (снимок закреплённой эпохи).
 // Low-level: только компиляция; рантайм-кода нет.
 // Cost: только компиляция; рантайм-кода нет.
@@ -391,7 +419,21 @@ private:
   explicit Snap(const T &v, uint32_t epoch, bool pinned) noexcept
       : val_(v), epoch_(epoch), pinned_(pinned), frozen_(FreezeRow(v.Id())) {}
 
+  // What: pins with an already-frozen row (fused query path over a bound
+  // view: no world rescan).
+  // Low-level: field copies, no verbs.
+  // Cost: one copy; no allocation.
+  // Thread: any thread holding the view.
+  explicit Snap(const T &v, uint32_t epoch, bool pinned, FrozenRow row) noexcept
+      : val_(v), epoch_(epoch), pinned_(pinned), frozen_(row) {}
+
   template <typename U> friend Snap<U> CaptureSnap(const U &) noexcept;
+  // What: pins with an already-frozen row (see the PinSnapRow factory below).
+  // Low-level: Snap ctor with the given row, epoch and pin flag.
+  // Cost: one copy; no allocation.
+  // Thread: any thread holding the view.
+  template <typename U>
+  friend Snap<U> PinSnapRow(const U &, FrozenRow, uint32_t, bool) noexcept;
 };
 
 // What: закрепляет копию вида за текущей эпохой хоста и морозит поля.
@@ -405,6 +447,17 @@ private:
 // заимствованной памяти у снимка нет.
 template <typename T> Snap<T> CaptureSnap(const T &v) noexcept {
   return Snap<T>(v, CurrentEpoch(), HasTickClock());
+}
+
+// What: pins a value with an already-frozen row (the row comes from the same
+// view the fused pass ran over: no world rescan, no race with publication).
+// Low-level: Snap ctor with the given row, epoch and pin flag.
+// Cost: one copy; no allocation.
+// Thread: any thread holding the view.
+template <typename T>
+Snap<T> PinSnapRow(const T &v, FrozenRow row, uint32_t epoch,
+                   bool pinned) noexcept {
+  return Snap<T>(v, epoch, pinned, row);
 }
 
 // Последнее известное значение под туманом + предсказание с уверенностью.

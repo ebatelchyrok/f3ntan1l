@@ -28759,6 +28759,8 @@ bool RunSuiteQ197(const HostBindings &host,
   }
 
   // 2. Fusion bookkeeping: pending until the first scalar step or terminal.
+  // Column predicates fuse into lane ranges (still pending); only ad-hoc
+  // predicates and terminals break fusion.
   {
     auto qf = dota::q::Heroes();
     CHECK(qf.Fused());
@@ -28766,6 +28768,10 @@ bool RunSuiteQ197(const HostBindings &host,
     CHECK(qf.Fused());
     CHECK((qf.Spec().required_flags & SoAEntityView::kFlagAlive) != 0u);
     qf.Where(dota::q::Hp() < 100000_hp);
+    CHECK(qf.Fused());
+    qf.Where(dota::q::Hp() >= 0.0f);
+    CHECK(qf.Fused());
+    qf.Where([](const dota::Live<CHero> &e) noexcept { return bool(e); });
     CHECK(!qf.Fused());
   }
 
@@ -28876,7 +28882,53 @@ bool RunSuiteQ197(const HostBindings &host,
     dota::ctx::WorkerCtx w;
     CHECK(w.SnapHeroes(snap).Count() == sq.Count());
     CHECK(w.SnapCreeps(snap).Count() == dota::q::SnapCreeps(snap).Count());
-    CHECK(w.SnapRunes(snap).Count() == dota::q::SnapRunes(snap).Count());
+    dota::SnapshotRelease(snap);
+  }
+
+  // 7b. Snap pins belong to the snapshot tick: rebuilding from the same
+  // snapshot after the world moved on keeps the old frozen bytes.
+  {
+    dota::SnapshotView snap = World::Snapshot();
+    CHECK(snap.IsValid());
+    auto qa = dota::q::SnapHeroes(snap);
+    uint64_t ka[32]{};
+    float hpa[32]{};
+    size_t na = 0;
+    for (const auto &e : qa) {
+      ka[na] = KeyOf(e.Live().Id());
+      hpa[na] = e.Frozen().Hp();
+      ++na;
+    }
+    // Move the world on: every extra hero takes a distinctive hp.
+    constexpr float kMovedHp = 4321.75f;
+    for (int i = 0; i < 6; ++i) {
+      extras[i].info.hp = kMovedHp;
+      host.MockUpdateUnit(extras[i].raw, &extras[i].info);
+    }
+    host.Tick(130, 0.033f);
+    auto qb = dota::q::SnapHeroes(snap); // same old snapshot, rebuilt
+    CHECK(qb.Count() == na);
+    for (size_t i = 0; i < na; ++i) {
+      bool found = false;
+      for (size_t j = 0; j < qb.Count(); ++j) {
+        if (KeyOf(qb[j].Live().Id()) == ka[i] &&
+            qb[j].Frozen().Hp() == hpa[i]) {
+          found = true;
+          break;
+        }
+      }
+      CHECK(found);
+    }
+    // ... and the live world really moved (fresh snapshot shows kMovedHp).
+    dota::SnapshotView fresh = World::Snapshot();
+    CHECK(fresh.IsValid());
+    size_t moved = 0;
+    for (const auto &e : dota::q::SnapHeroes(fresh)) {
+      if (e.Frozen().Hp() == kMovedHp)
+        ++moved;
+    }
+    CHECK(moved >= 6u);
+    dota::SnapshotRelease(fresh);
     dota::SnapshotRelease(snap);
   }
 
@@ -28989,6 +29041,53 @@ bool RunSuiteQ197(const HostBindings &host,
         CHECK(SameSet(ka, nka, kb, nkb));
       }
     }
+  }
+
+  // 10. Cap overflow past the fused window: with more matching rows than Cap
+  // the engine keeps the first Cap accepted rows, sets Overflowed() from the
+  // kind-filtered count (not the pre-kind fused count), and the live view and
+  // the snapshot agree on the same prefix.
+  {
+    HeroInfo ci{};
+    ci.kind = EntityKind::Creep;
+    ci.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    ci.team = Enum::TeamNum::Dire;
+    ci.is_alive = true;
+    ci.is_dormant = false;
+    ci.pos = {0.0f, 600.0f, 128.0f};
+    ci.yaw = 0.0f;
+    ci.hp = 500.0f;
+    ci.max_hp = 550.0f;
+    ci.move_speed = 325.0f;
+    ci.attack_range = 100.0f;
+    for (int i = 0; i < 70; ++i) {
+      ci.pos = {static_cast<float>(-1500 + i * 40), 600.0f, 128.0f};
+      CHECK(host.MockSpawnUnit(&ci, "C_DOTA_BaseNPC_Creep_Lane",
+                               "C_DOTA_BaseNPC_Creep_Lane") != 0u);
+    }
+    host.Tick(1300, 0.033f);
+    auto qk = dota::q::Creeps().Alive();
+    CHECK(qk.Count() == 64u);
+    CHECK(qk.Overflowed());
+    for (const auto &e : qk) {
+      CHECK(CNPC(e.Id()).IsCreep());
+      CHECK(CEntity(e.Id()).IsAlive());
+    }
+    dota::SnapshotView snap = World::Snapshot();
+    CHECK(snap.IsValid());
+    auto sk = dota::q::SnapCreeps(snap);
+    CHECK(sk.Count() == 64u);
+    CHECK(sk.Overflowed());
+    uint64_t qa[64]{};
+    size_t na = 0;
+    for (const auto &e : qk)
+      qa[na++] = KeyOf(e.Id());
+    uint64_t qb[64]{};
+    size_t nb = 0;
+    for (const auto &e : sk)
+      qb[nb++] = KeyOf(e.Live().Id());
+    CHECK(SameSet(qa, na, qb, nb));
+    dota::SnapshotRelease(snap);
   }
 
   std::printf("[Suite Q197] PASSED\n");
