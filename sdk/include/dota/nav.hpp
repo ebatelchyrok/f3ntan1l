@@ -2,15 +2,20 @@
 
 // Shared navigation model + worker-side pathfinding (plan_v3 O-15, O-16, A-13).
 //
-// The host owns the single navigation model (NavHostModel: walkability,
-// height, trees, dynamic blockers, danger) and hands workers a pinned
-// NavSnapshot copy per solve; plugins never build their own. All solvers
-// here are pure over the snapshot: no verbs, no allocation, no exceptions,
-// no RTTI — safe on any worker thread in both Direct and COFF builds.
-// Async vocabulary (Task<Path> coroutines, worker-bound senders) lives in
-// <dota/nav_async.hpp> on top of these solvers. The only live-world helpers
-// (NearestWalkableLive) read the Any-thread GridNav::IsTraversable verb and
-// stay verb-compatible: existing Nav_*/GridNav_* verbs are reused, none added.
+// The host owns the single navigation model (NavHostModel, double-buffered
+// on the host and refreshed from the obstacle registry; the Nav_* verb layer
+// is served from its Pin(), so the common plugin path needs no per-plugin
+// model). All solvers here are pure over a snapshot: no verbs, no
+// allocation, no exceptions, no RTTI — safe on any worker thread in both
+// Direct and COFF builds. Plugins that need custom edges (Blink/TP tails,
+// danger weights) build their own snapshot through the existing GridNav
+// verbs (RebuildFromLive) and solve worker-side; the host snapshot itself
+// stays host-side (a Pin()-over-ABI verb is future ABI growth, not this
+// change). Async vocabulary (Task<Path> coroutines, worker-bound senders)
+// lives in <dota/nav_async.hpp> on top of these solvers. The only
+// live-world helpers (NearestWalkableLive) read the Any-thread
+// GridNav::IsTraversable verb: existing Nav_*/GridNav_* verbs are reused,
+// none added.
 
 #include "dota/services.hpp"
 #include "dota/types.hpp"
@@ -21,6 +26,7 @@
 #include "fn/option.hpp"
 #include "fn/result.hpp"
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -168,6 +174,11 @@ struct NavSnapshot {
   Vec3 origin{};
   float cell_world = 64.0f;
   uint64_t version = 0;
+  // What: bind generation, bumped by NavHostModel::Attach (O-16 rebind key).
+  // Low-level: plain counter, part of the RouteCache identity.
+  // Cost: zero (compile-time).
+  // Thread: owning thread only; hand-rolled snapshots keep 0.
+  uint64_t bind_epoch = 0;
 
   // What: true when (x, y) names a cell of this snapshot.
   // Low-level: bounds compare, no verbs.
@@ -178,7 +189,9 @@ struct NavSnapshot {
   }
 
   // What: cell reference; caller must have checked InBounds.
-  // Low-level: pointer arithmetic, no verbs.
+  // Low-level: pointer arithmetic, no verbs. Raw stores through this
+  //   reference bypass versioning: call MarkChanged() after a batch of
+  //   direct writes, otherwise RouteCache keeps serving the stale version.
   // Cost: O(1), no allocation.
   // Thread: any while no setter runs alongside.
   Cell &At(uint32_t x, uint32_t y) noexcept { return cells[y * w + x]; }
@@ -206,8 +219,17 @@ struct NavSnapshot {
   // Cost: O(1), no allocation.
   // Thread: any.
   fn::Option<CellPos> WorldToCell(Vec3 p) const noexcept {
+    if (!(cell_world > 0.0f)) {
+      return fn::Option<CellPos>{};
+    }
     const float fx = (p.x - origin.x) / cell_world;
     const float fy = (p.y - origin.y) / cell_world;
+    // Range gate before the float->int32 cast: NaN fails the comparison,
+    // huge/inf coordinates return empty instead of UB.
+    if (!(fx > -2147483520.0f && fx < 2147483520.0f &&
+          fy > -2147483520.0f && fy < 2147483520.0f)) {
+      return fn::Option<CellPos>{};
+    }
     int32_t ix = static_cast<int32_t>(fx);
     int32_t iy = static_cast<int32_t>(fy);
     if (fx < 0.0f && static_cast<float>(ix) != fx) {
@@ -358,14 +380,19 @@ struct NavSnapshot {
 // Thread: every mutating member on the owning (host) thread only. Between
 //   two Flip() calls the host touches the back buffer only and workers read
 //   the front buffer only, so a Pin() stays valid until the next Flip().
-//   Flip() itself runs at the tick barrier (no solve in flight).
+//   Flip() itself runs at the tick barrier (no solve in flight). The
+//   double-buffered tick order is RebuildFromLive, then ApplyTick, then
+//   Flip: ApplyTick targets the back buffer while it exists, so the front
+//   view never mutates under a pinned worker solve.
 struct NavHostModel {
   NavSnapshot view{};
   uint32_t tick_now = 0;
   Cell *back = nullptr;
+  uint64_t attach_seq_ = 0;
 
   // What: bind host-owned storage (no copy, no ownership taken).
-  // Low-level: pointer + scalar stores, version reset, no verbs.
+  // Low-level: pointer + scalar stores, version reset, bind-epoch bump so a
+  //   rebind of the same storage never aliases a cached route, no verbs.
   // Cost: O(1), no allocation.
   // Thread: owning thread only.
   void Attach(Cell *cells, uint32_t w, uint32_t h, Vec3 origin,
@@ -376,6 +403,7 @@ struct NavHostModel {
     view.origin = origin;
     view.cell_world = cell_world;
     view.version = 0;
+    view.bind_epoch = ++attach_seq_;
     tick_now = 0;
     back = nullptr;
   }
@@ -453,21 +481,23 @@ struct NavHostModel {
   }
 
   // What: per-tick host maintenance: cut trees regrow on schedule (O-15).
-  // Low-level: linear pass over the front cells + one version bump when
-  //   anything changed, no verbs. Double-buffered tick flow: ApplyTick,
-  //   then RebuildFromLive, then Flip at the barrier.
+  // Low-level: linear pass over the tick buffer + one version bump when
+  //   anything changed, no verbs. Double-buffered tick flow: RebuildFromLive
+  //   (front -> back), then ApplyTick (back only), then Flip at the barrier.
   // Cost: O(cells), no allocation.
-  // Thread: owning thread only.
+  // Thread: owning thread only. Single-buffer Attach keeps the old behavior
+  //   (front mutated in place with a version bump).
   void ApplyTick(uint32_t now_tick) noexcept {
     tick_now = now_tick;
     if (view.cells == nullptr) {
       return;
     }
+    Cell *dst = back != nullptr ? back : view.cells;
     bool changed = false;
     const size_t n =
         static_cast<size_t>(view.w) * static_cast<size_t>(view.h);
     for (size_t i = 0; i < n; ++i) {
-      Cell &c = view.cells[i];
+      Cell &c = dst[i];
       if (c.tree == static_cast<uint8_t>(TreeState::Cut) &&
           c.regrow_tick != 0 && now_tick >= c.regrow_tick) {
         c.tree = static_cast<uint8_t>(TreeState::Alive);
@@ -475,7 +505,9 @@ struct NavHostModel {
         changed = true;
       }
     }
-    if (changed) {
+    // Double-buffered: the version bump is Flip()'s job at the barrier, so
+    // workers pinned on the front view never observe a torn version.
+    if (changed && back == nullptr) {
       view.MarkChanged();
     }
   }
@@ -565,9 +597,14 @@ inline float StepTime(const NavSnapshot &s, const SolveOpts &o, bool diag,
   float t = o.speed.ups > 0.0f ? len / o.speed.ups : 0.0f;
   const float dh = s.At(x1, y1).height - s.At(x0, y0).height;
   t += (dh >= 0.0f ? dh : -dh) * o.climb_per_unit;
-  const float w =
-      1.0f + o.danger_weight * s.At(x1, y1).danger +
-      o.fog_weight * s.At(x1, y1).fog;
+  // Cell danger/fog values are a host-maintained non-negative field: a
+  // negative VALUE would discount the step below the base time and break the
+  // A* admissibility below, so it is clamped to zero on read. Negative
+  // WEIGHTS stay a supported feature (PreferFog): they fall back to
+  // Dijkstra in Heuristic instead.
+  const float danger = s.At(x1, y1).danger > 0.0f ? s.At(x1, y1).danger : 0.0f;
+  const float fog = s.At(x1, y1).fog > 0.0f ? s.At(x1, y1).fog : 0.0f;
+  const float w = 1.0f + o.danger_weight * danger + o.fog_weight * fog;
   return t * (w > 0.0f ? w : 0.0f);
 }
 
@@ -620,9 +657,12 @@ inline float Heuristic(const NavSnapshot &s, const SolveOpts &o, uint32_t x,
                        uint32_t y, uint32_t gx, uint32_t gy) noexcept {
   // Negative danger/fog weights discount steps below the base time, so the
   // plain octile time would overestimate and A* would keep a suboptimal
-  // straight path (e.g. fog_weight < 0 never detours into fog). Fall back
-  // to Dijkstra (h = 0, always admissible) in that case.
-  if (o.danger_weight < 0.0f || o.fog_weight < 0.0f) {
+  // straight path (e.g. fog_weight < 0 never detours into fog). A negative
+  // climb_per_unit discounts height steps the same way. Fall back to
+  // Dijkstra (h = 0, always admissible) in those cases. Negative cell
+  // VALUES never reach the cost: StepTime clamps them to zero on read.
+  if (o.danger_weight < 0.0f || o.fog_weight < 0.0f ||
+      o.climb_per_unit < 0.0f) {
     return 0.0f;
   }
   const uint32_t dx = x >= gx ? x - gx : gx - x;
@@ -815,6 +855,13 @@ fn::Result<float, fn::Fault> Solve(const NavSnapshot &s, CellPos from,
     return fn::Result<float, fn::Fault>::MakeErr(
         fn::Fault::Make(fn::FaultCode::NotFound, "nav goal blocked"));
   }
+  // A route starting inside a wall or in the avoided zone is not built: the
+  // endpoint-singleton case below stays honest only on a legal cell too.
+  if (!IsPassable(s, from.x, from.y, o.profile) ||
+      detail_nav::ZoneBlocked(s, o, from.x, from.y)) {
+    return fn::Result<float, fn::Fault>::MakeErr(
+        fn::Fault::Make(fn::FaultCode::NotFound, "nav start blocked"));
+  }
   if (from.x == goal.x && from.y == goal.y) {
     if (Cap < 1) {
       return fn::Result<float, fn::Fault>::MakeErr(
@@ -933,12 +980,54 @@ RayLanding(const NavSnapshot &s, CellPos from, CellPos goal, Distance range,
   return best;
 }
 
+// What: distinct furthest-passable landings along the from->goal ray at
+//   decreasing fractions of `range` (O-16 ability-edge candidates).
+// Low-level: up to three RayLanding probes (full, 2/3, 1/3), deduped; the
+//   furthest landing alone is not a graph edge (a pocket past it can trap
+//   the route while a shorter hop still connects), so edges try each.
+//   shortcut: straight-ray samples only, no lateral fan-out around corners;
+//   upgrade to a radial landing set when an edge needs it.
+// Cost: O(cells along ray) per probe, no allocation.
+// Thread: any.
+inline uint32_t EdgeLandings(const NavSnapshot &s, CellPos from, CellPos goal,
+                             Distance range, const UnitProfile &p, CellPos *out,
+                             uint32_t cap) noexcept {
+  if (out == nullptr || cap == 0 || !(range.units > 0.0f)) {
+    return 0;
+  }
+  static constexpr float kRangeFrac[3] = {1.0f, 0.6666667f, 0.3333333f};
+  uint32_t n = 0;
+  for (uint32_t i = 0; i < 3 && n < cap; ++i) {
+    fn::Option<CellPos> land = RayLanding(
+        s, from, goal, Distance{range.units * kRangeFrac[i]}, p);
+    if (!land.HasValue()) {
+      continue;
+    }
+    bool dup = false;
+    for (uint32_t j = 0; j < n; ++j) {
+      if (out[j].x == land->x && out[j].y == land->y) {
+        dup = true;
+        break;
+      }
+    }
+    if (!dup) {
+      out[n++] = *land;
+    }
+  }
+  return n;
+}
+
 // What: cheapest route over walk + ready ability edges (O-16 graph edges).
-// Low-level: one walk A* plus one extra A* per usable edge, no verbs. An
-//   edge route keeps the start point: pts[0] is `from` (the cast origin),
-//   the tail is the walk from the landing to the goal.
-// Cost: (1 + ready edges) walk solves; single edge per route, chains via
-//   re-solve from the landing.
+// Low-level: one walk A* plus tail/landing A* probes per usable edge, no
+//   verbs. An edge route keeps the start point: pts[0] is `from` (the cast
+//   origin); the tail is the walk from the landing (ray edges) or from the
+//   anchor (jump edges) to the goal. Stack: one spare Path<Cap> reused by
+//   every probe — callers with a huge Cap keep the out path in thread-local
+//   or heap storage instead of the worker stack (see the stack note on
+//   SolveHierarchical).
+// Cost: 1 walk solve + up to 3 landing solves per ready ray edge + 1 tail
+//   solve per ready jump edge; single edge per route, chains via re-solve
+//   from the landing.
 // Thread: any; snapshot must stay immutable for the call.
 template <size_t Cap>
 fn::Result<float, fn::Fault>
@@ -947,6 +1036,7 @@ SolveWithEdges(const NavSnapshot &s, CellPos from, CellPos goal,
                Path<Cap> &out,
                fn::Option<CellPos> tp_anchor = fn::Option<CellPos>()) noexcept {
   Path<Cap> best{};
+  Path<Cap> cand{}; // probe buffer reused by every edge below (no per-edge stack copy)
   fn::Result<float, fn::Fault> bw = Solve(s, from, goal, o, sc, best);
   if (!s.InBounds(from.x, from.y) || !s.InBounds(goal.x, goal.y)) {
     return bw; // Solve already reported the endpoint error; edges add nothing
@@ -954,7 +1044,10 @@ SolveWithEdges(const NavSnapshot &s, CellPos from, CellPos goal,
   }
   bool have = bw.IsOk();
   const auto consider = [&](EdgeKind kind, Duration cast, CellPos land) noexcept {
-    Path<Cap> cand{};
+    // Avoided zones steer landings exactly like walk steps.
+    if (detail_nav::ZoneBlocked(s, o, land.x, land.y)) {
+      return;
+    }
     fn::Result<float, fn::Fault> r = Solve(s, land, goal, o, sc, cand);
     if (!r.IsOk() || cand.n + 1 > Cap) {
       return;
@@ -973,23 +1066,23 @@ SolveWithEdges(const NavSnapshot &s, CellPos from, CellPos goal,
       have = true;
     }
   };
-  if (m.blink_ready && m.blink_range.units > 0.0f) {
-    if (auto land = RayLanding(s, from, goal, m.blink_range, o.profile);
-        land.HasValue()) {
-      consider(EdgeKind::Blink, m.blink_cast, *land);
+  const auto consider_ray = [&](EdgeKind kind, Duration cast,
+                                Distance range) noexcept {
+    CellPos lands[3]{};
+    const uint32_t n =
+        EdgeLandings(s, from, goal, range, o.profile, lands, 3);
+    for (uint32_t i = 0; i < n; ++i) {
+      consider(kind, cast, lands[i]);
     }
+  };
+  if (m.blink_ready && m.blink_range.units > 0.0f) {
+    consider_ray(EdgeKind::Blink, m.blink_cast, m.blink_range);
   }
   if (m.dash_ready && m.dash_range.units > 0.0f) {
-    if (auto land = RayLanding(s, from, goal, m.dash_range, o.profile);
-        land.HasValue()) {
-      consider(EdgeKind::Dash, m.dash_cast, *land);
-    }
+    consider_ray(EdgeKind::Dash, m.dash_cast, m.dash_range);
   }
   if (m.force_ready && m.force_range.units > 0.0f) {
-    if (auto land = RayLanding(s, from, goal, m.force_range, o.profile);
-        land.HasValue()) {
-      consider(EdgeKind::Force, m.force_cast, *land);
-    }
+    consider_ray(EdgeKind::Force, m.force_cast, m.force_range);
   }
   const auto consider_jump = [&](EdgeKind kind, Duration cast) noexcept {
     if (from.x == goal.x && from.y == goal.y) {
@@ -997,31 +1090,45 @@ SolveWithEdges(const NavSnapshot &s, CellPos from, CellPos goal,
     }
     // TP/Travel land on a caller-resolved anchor cell (tower, ward, allied
     // unit: the domain lookup stays with the caller, the solver never names
-    // buildings). The anchor is mandatory: without one the edge never fires,
-    // with one only that exact destination is jumpable.
+    // buildings). The anchor is mandatory: without one the edge never fires.
+    // The route is the jump plus a walk tail anchor -> goal, so "TP to the
+    // tower, walk to the fight" scores as one graph edge; an anchor exactly
+    // on the goal degenerates to the direct jump.
     if (!tp_anchor.HasValue()) {
       return;
     }
-    if (tp_anchor->x != goal.x || tp_anchor->y != goal.y) {
+    const CellPos anchor = *tp_anchor;
+    if (!s.InBounds(anchor.x, anchor.y)) {
       return;
     }
-    if (!IsPassable(s, goal.x, goal.y, o.profile)) {
+    if (!IsPassable(s, anchor.x, anchor.y, o.profile) ||
+        detail_nav::ZoneBlocked(s, o, anchor.x, anchor.y)) {
       return;
     }
-    const float total = cast.seconds;
-    if (!have || total < best.cost_time) {
-      if (Cap < 2) {
-        return;
-      }
-      best.n = 2;
-      best.pts[0] = s.CellToWorld(from);
-      best.pts[1] = s.CellToWorld(goal);
-      best.cost_time = total;
-      best.edge = kind;
-      best.edge_from = best.pts[0];
-      best.edge_to = best.pts[1];
-      have = true;
+    fn::Result<float, fn::Fault> r = Solve(s, anchor, goal, o, sc, cand);
+    if (!r.IsOk()) {
+      return;
     }
+    const float total = cast.seconds + r.Value();
+    if (have && total >= best.cost_time) {
+      return;
+    }
+    const bool prepend = !(anchor.x == from.x && anchor.y == from.y);
+    if (cand.n == 0 || cand.n + (prepend ? 1u : 0u) > Cap) {
+      return;
+    }
+    best.n = 0;
+    if (prepend) {
+      best.pts[best.n++] = s.CellToWorld(from);
+    }
+    for (uint32_t i = 0; i < cand.n; ++i) {
+      best.pts[best.n++] = cand.pts[i];
+    }
+    best.cost_time = total;
+    best.edge = kind;
+    best.edge_from = s.CellToWorld(from);
+    best.edge_to = s.CellToWorld(anchor);
+    have = true;
   };
   if (m.tp_ready) {
     consider_jump(EdgeKind::Tp, m.tp_cast);
@@ -1056,6 +1163,13 @@ SolveHierarchical(const NavSnapshot &s, CellPos from, CellPos goal,
   if (!s.InBounds(from.x, from.y) || !s.InBounds(goal.x, goal.y)) {
     return fn::Result<float, fn::Fault>::MakeErr(
         fn::Fault::Make(fn::FaultCode::InvalidArg, "nav endpoint outside"));
+  }
+  if (!IsPassable(s, goal.x, goal.y, o.profile) ||
+      detail_nav::ZoneBlocked(s, o, goal.x, goal.y) ||
+      !IsPassable(s, from.x, from.y, o.profile) ||
+      detail_nav::ZoneBlocked(s, o, from.x, from.y)) {
+    return fn::Result<float, fn::Fault>::MakeErr(
+        fn::Fault::Make(fn::FaultCode::NotFound, "nav endpoint blocked"));
   }
   if (stride <= 1) {
     return Solve(s, from, goal, o, sc, out);
@@ -1190,7 +1304,13 @@ SolveHierarchical(const NavSnapshot &s, CellPos from, CellPos goal,
     // fall back to the exact solver instead of reporting unreachable.
     return Solve(s, from, goal, o, sc, out);
   }
-  CellPos legs[Cap];
+  // Flat indices, not CellPos: halves the coarse-chain stack (4 bytes/cell).
+  // Stack note: SolveHierarchical holds legs + one spare leg + the output
+  // path at once (~(Cap*4 + 2*Cap*12) bytes). For worker threads with a small
+  // stack keep Cap modest and prefer the RouteCache/hierarchical split over
+  // one giant Path; 2000x2000 maps solve fine with Cap ~4096 in thread-local
+  // or heap storage, not as a stack local.
+  uint32_t legs[Cap];
   uint32_t ln = 0;
   {
     uint32_t cx = goal.x;
@@ -1200,7 +1320,7 @@ SolveHierarchical(const NavSnapshot &s, CellPos from, CellPos goal,
         return fn::Result<float, fn::Fault>::MakeErr(
             fn::Fault::Make(fn::FaultCode::Overflow, "nav legs over cap"));
       }
-      legs[ln++] = CellPos{cx, cy};
+      legs[ln++] = cy * s.w + cx;
       if (cx == from.x && cy == from.y) {
         break;
       }
@@ -1216,10 +1336,13 @@ SolveHierarchical(const NavSnapshot &s, CellPos from, CellPos goal,
   Path<Cap> acc{};
   acc.n = 0;
   acc.cost_time = 0.0f;
+  Path<Cap> leg{}; // one spare leg reused by every stitch (no per-leg stack copy)
   for (uint32_t i = ln; i > 1; --i) {
-    Path<Cap> leg{};
+    const uint32_t a = legs[i - 1];
+    const uint32_t b = legs[i - 2];
     fn::Result<float, fn::Fault> r =
-        Solve(s, legs[i - 1], legs[i - 2], o, sc, leg);
+        Solve(s, CellPos{a % s.w, a / s.w}, CellPos{b % s.w, b / s.w}, o, sc,
+              leg);
     if (!r.IsOk()) {
       return r;
     }
@@ -1254,6 +1377,11 @@ inline uint32_t ReachableInto(const NavSnapshot &s, CellPos from,
                               uint32_t cap) noexcept {
   if (s.cells == nullptr || out == nullptr || cap == 0 ||
       !s.InBounds(from.x, from.y)) {
+    return 0;
+  }
+  // No flood from inside a wall or the avoided zone (matches Solve).
+  if (!IsPassable(s, from.x, from.y, o.profile) ||
+      detail_nav::ZoneBlocked(s, o, from.x, from.y)) {
     return 0;
   }
   const size_t n = ScratchCells(s);
@@ -1323,7 +1451,12 @@ inline bool IsReachable(const NavSnapshot &s, CellPos from, CellPos goal,
   if (!s.InBounds(from.x, from.y) || !s.InBounds(goal.x, goal.y)) {
     return false;
   }
-  if (!IsPassable(s, goal.x, goal.y, o.profile)) {
+  // Both endpoints must be legal cells (goal zone included): a from==goal
+  // query inside a wall or the avoided zone answers false, like Solve.
+  if (!IsPassable(s, goal.x, goal.y, o.profile) ||
+      detail_nav::ZoneBlocked(s, o, goal.x, goal.y) ||
+      !IsPassable(s, from.x, from.y, o.profile) ||
+      detail_nav::ZoneBlocked(s, o, from.x, from.y)) {
     return false;
   }
   const size_t n = ScratchCells(s);
@@ -1389,35 +1522,92 @@ inline bool IsReachable(const NavSnapshot &s, CellPos from, CellPos goal,
 inline fn::Option<CellPos> NearestWalkable(const NavSnapshot &s, Vec3 p,
                                            Distance radius,
                                            const UnitProfile &prof) noexcept {
-  fn::Option<CellPos> center = s.WorldToCell(p);
-  if (!center.HasValue()) {
+  // A query point outside the snapshot still resolves when the radius
+  // reaches into it; a disc missing the snapshot resolves to empty. All
+  // comparisons are true world-space distances to p: the radius is a real
+  // bound, not a scan-square side.
+  if (!(s.cell_world > 0.0f) || s.cells == nullptr || s.w == 0 || s.h == 0 ||
+      s.w > 100000u || s.h > 100000u) {
     return fn::Option<CellPos>{};
   }
-  const int32_t cx = static_cast<int32_t>(center->x);
-  const int32_t cy = static_cast<int32_t>(center->y);
-  int32_t rr = s.cell_world > 0.0f
-                   ? static_cast<int32_t>(radius.units / s.cell_world)
-                   : 0;
-  if (rr < 0) {
-    rr = 0;
+  const float rc_full = radius.units / s.cell_world;
+  if (!(rc_full >= 0.0f)) {
+    return fn::Option<CellPos>{};  // negative or NaN radius
   }
+  const float fx = (p.x - s.origin.x) / s.cell_world;
+  const float fy = (p.y - s.origin.y) / s.cell_world;
+  if (!(fx > -2147483520.0f && fx < 2147483520.0f &&
+        fy > -2147483520.0f && fy < 2147483520.0f)) {
+    return fn::Option<CellPos>{};  // NaN or huge point: cast would be UB
+  }
+  // Box arithmetic runs on a capped radius (a huge disc is the whole
+  // snapshot); acceptance below still uses the true radius.
+  const float rc = rc_full > 1000000.0f ? 1000000.0f : rc_full;
+  const float w1 = static_cast<float>(s.w) - 1.0f;
+  const float h1 = static_cast<float>(s.h) - 1.0f;
+  float ax = fx - rc;
+  float bx = fx + rc;
+  float ay = fy - rc;
+  float by = fy + rc;
+  if (!(ax >= 0.0f)) {
+    ax = 0.0f;
+  }
+  if (!(ay >= 0.0f)) {
+    ay = 0.0f;
+  }
+  if (!(bx <= w1)) {
+    bx = w1;
+  }
+  if (!(by <= h1)) {
+    by = h1;
+  }
+  if (ax > bx || ay > by) {
+    return fn::Option<CellPos>{};  // disc misses the snapshot
+  }
+  // Floor/ceil via truncation with a correction step (no <cmath> here).
+  int32_t x0 = static_cast<int32_t>(ax);
+  if (static_cast<float>(x0) > ax) {
+    --x0;
+  }
+  int32_t y0 = static_cast<int32_t>(ay);
+  if (static_cast<float>(y0) > ay) {
+    --y0;
+  }
+  int32_t x1 = static_cast<int32_t>(bx);
+  if (static_cast<float>(x1) < bx) {
+    ++x1;
+  }
+  int32_t y1 = static_cast<int32_t>(by);
+  if (static_cast<float>(y1) < by) {
+    ++y1;
+  }
+  if (x0 < 0) {
+    x0 = 0;
+  }
+  if (y0 < 0) {
+    y0 = 0;
+  }
+  if (x1 > static_cast<int32_t>(s.w) - 1) {
+    x1 = static_cast<int32_t>(s.w) - 1;
+  }
+  if (y1 > static_cast<int32_t>(s.h) - 1) {
+    y1 = static_cast<int32_t>(s.h) - 1;
+  }
+  const float r2 = radius.units * radius.units;
   fn::Option<CellPos> best{};
   float best_d2 = 0.0f;
-  for (int32_t dy = -rr; dy <= rr; ++dy) {
-    for (int32_t dx = -rr; dx <= rr; ++dx) {
-      const int32_t x = cx + dx;
-      const int32_t y = cy + dy;
-      if (x < 0 || y < 0) {
-        continue;
-      }
+  for (int32_t y = y0; y <= y1; ++y) {
+    for (int32_t x = x0; x <= x1; ++x) {
       if (!IsPassable(s, static_cast<uint32_t>(x),
                       static_cast<uint32_t>(y), prof)) {
         continue;
       }
-      const float wx = static_cast<float>(dx) * s.cell_world;
-      const float wy = static_cast<float>(dy) * s.cell_world;
+      const float wx =
+          s.origin.x + (static_cast<float>(x) + 0.5f) * s.cell_world - p.x;
+      const float wy =
+          s.origin.y + (static_cast<float>(y) + 0.5f) * s.cell_world - p.y;
       const float d2 = wx * wx + wy * wy;
-      if (!best.HasValue() || d2 < best_d2) {
+      if (d2 <= r2 && (!best.HasValue() || d2 < best_d2)) {
         best = CellPos{static_cast<uint32_t>(x), static_cast<uint32_t>(y)};
         best_d2 = d2;
       }
@@ -1484,8 +1674,11 @@ fn::Estimate<Duration> EtaForRoute(const Path<Cap> &path, Speed speed,
                                 dota::Hash("dota::nav::Eta"));
 }
 
-// What: cache key: endpoints + snapshot version + quantized tuning.
-// Low-level: none, plain value hashed by bytes in LruCache.
+// What: cache key: endpoints + full snapshot identity + quantized tuning.
+// Low-level: plain value; the snapshot identity is the cell pointer, dims,
+//   origin, cell size, version and bind epoch. An Attach rebind resets the
+//   version to 0, so the epoch is what separates the old map from the new
+//   one; raw cell writes that bypass the setters must call MarkChanged().
 // Cost: zero (compile-time hash).
 // Thread: any.
 struct RouteKey {
@@ -1494,6 +1687,12 @@ struct RouteKey {
   uint32_t gx = 0;
   uint32_t gy = 0;
   uint64_t version = 0;
+  const Cell *cells = nullptr;
+  uint32_t w = 0;
+  uint32_t h = 0;
+  Vec3 origin{};
+  float cell_world = 0.0f;
+  uint64_t bind_epoch = 0;
   uint32_t opts_hash = 0;
   uint32_t mob_hash = 0;
   uint32_t anchor_set = 0;
@@ -1502,6 +1701,45 @@ struct RouteKey {
 
   constexpr bool operator==(const RouteKey &) const noexcept = default;
 };
+
+// What: field-wise FNV-1a hash of a RouteKey (ADL-found by fn::LruCache).
+// Low-level: hashes every field value, never padding bytes: padding is
+//   indeterminate, so the default HashBytes-over-object would hash garbage
+//   and turn equal keys into spurious misses.
+// Cost: O(1), no allocation.
+// Thread: any.
+inline uint64_t HashValue(const RouteKey &k) noexcept {
+  uint64_t h = 14695981039346656037ULL;
+  const auto mix = [&](uint64_t v) noexcept {
+    h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+    h *= 1099511628211ULL;
+  };
+  const auto mix32 = [&](uint32_t v) noexcept {
+    mix(static_cast<uint64_t>(v));
+  };
+  const auto mixf = [&](float v) noexcept {
+    mix32(std::bit_cast<uint32_t>(v));
+  };
+  mix32(k.sx);
+  mix32(k.sy);
+  mix32(k.gx);
+  mix32(k.gy);
+  mix(k.version);
+  mix(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(k.cells)));
+  mix32(k.w);
+  mix32(k.h);
+  mixf(k.origin.x);
+  mixf(k.origin.y);
+  mixf(k.origin.z);
+  mixf(k.cell_world);
+  mix(k.bind_epoch);
+  mix32(k.opts_hash);
+  mix32(k.mob_hash);
+  mix32(k.anchor_set);
+  mix32(k.anchor_x);
+  mix32(k.anchor_y);
+  return h;
+}
 
 // What: quantize solve tuning into a cache-key word (sign-preserving: a
 //   negative fog/danger weight hashes differently from zero).
@@ -1575,7 +1813,9 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
   uint64_t misses_ = 0;
 
   // What: cached route: hit returns the stored path, miss solves + stores.
-  // Low-level: LruCache probe, SolveWithEdges on miss; no verbs.
+  // Low-level: LruCache probe, SolveWithEdges on miss; no verbs. Every miss
+  //   counts, solved or not; only solved routes are stored (a failed lookup
+  //   re-solves next time instead of caching the failure).
   // Cost: O(1) on hit, one full solve on miss; no allocation.
   // Thread: owning thread only.
   fn::Result<float, fn::Fault> CachedSolve(const NavSnapshot &s, CellPos from,
@@ -1589,6 +1829,12 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
                      goal.x,
                      goal.y,
                      s.version,
+                     s.cells,
+                     s.w,
+                     s.h,
+                     s.origin,
+                     s.cell_world,
+                     s.bind_epoch,
                      HashOpts(o),
                      HashMobility(m),
                      tp_anchor.HasValue() ? 1u : 0u,
@@ -1599,11 +1845,11 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
       ++hits_;
       return fn::Result<float, fn::Fault>::MakeOk(out.cost_time);
     }
+    ++misses_;
     fn::Result<float, fn::Fault> r =
         SolveWithEdges(s, from, goal, o, m, sc, out, tp_anchor);
     if (r.IsOk()) {
       impl_.Put(k, out);
-      ++misses_;
     }
     return r;
   }
@@ -1625,7 +1871,8 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
   // Thread: owning thread only.
   uint64_t Hits() const noexcept { return hits_; }
 
-  // What: cache miss (solve) count since construction/last Clear.
+  // What: cache probe-miss count since construction/last Clear (every
+  //   miss counts, including lookups the solver then fails to route).
   // Low-level: counter read, no verbs.
   // Cost: O(1), no locks.
   // Thread: owning thread only.
