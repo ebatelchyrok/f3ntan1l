@@ -43,6 +43,9 @@
 #include <fn/stats.hpp>
 #include <fn/strbuf.hpp>
 #include <fn/reflect.hpp>
+#include <fn/json.hpp>
+#include <fn/kv.hpp>
+#include <fn/ser.hpp>
 #include <fn/settings.hpp>
 #include <fn/sync.hpp>
 #include <fn/sync_send.hpp>
@@ -17097,8 +17100,8 @@ bool RunSuite40Sam65(const HostBindings &host,
       fn::Option<Now<CHero>> view = stored.Now(ctx::g);
       CHECK(view.HasValue());
       const Now<CHero> &n = *view;
-      CHECK(n->Id().raw == s.hero);
-      CHECK(n->Hp().ValueOr(0) == 850);
+      CHECK(n.Value(ctx::g).Id().raw == s.hero);
+      CHECK(n.Value(ctx::g).Hp().ValueOr(0) == 850);
       Live<CHero> back = n.Live();
       CHECK(back == stored);
     }
@@ -17135,7 +17138,7 @@ bool RunSuite40Sam65(const HostBindings &host,
       CHECK(!stored.Now(ctx::g).HasValue()); // старый сериал мёртв...
       auto fresh_view = fresh.Now(ctx::g);
       CHECK(fresh_view.HasValue()); // ...новый жив...
-      CHECK((*fresh_view)->Hp().ValueOr(0) == 500); // ...и со своими данными
+      CHECK(fresh_view->Value(ctx::g).Hp().ValueOr(0) == 500); // ...и со своими данными
       host.MockDestroyEntity(raw2);
       host.Tick(903, 0.033f);
       CHECK(!fresh.Now(ctx::g).HasValue());
@@ -17152,24 +17155,26 @@ bool RunSuite40Sam65(const HostBindings &host,
       const Live<CTree> tl{trees[0]};
       auto tree_view = tl.Now(ctx::g);
       CHECK(tree_view.HasValue());
-      CHECK((*tree_view)->IsStanding());
-      CHECK((*tree_view)->TreeId() == 42);
-      CHECK((*tree_view)->Pos().x == 200.0f && (*tree_view)->Pos().y == 200.0f);
+      CHECK(tree_view->Value(ctx::g).IsStanding());
+      CHECK(tree_view->Value(ctx::g).TreeId() == 42);
+      CHECK(tree_view->Value(ctx::g).Pos().x == 200.0f &&
+            tree_view->Value(ctx::g).Pos().y == 200.0f);
       const ObjectStream<CRune, 32> runes = World::Runes();
       CHECK(!runes.Empty());
       const Live<CRune> rl{runes[0]};
       auto rune_view = rl.Now(ctx::g);
       CHECK(rune_view.HasValue());
-      CHECK((*rune_view)->Type() == Enum::RuneType::Bounty);
-      CHECK((*rune_view)->Pos().x == 180.0f);
+      CHECK(rune_view->Value(ctx::g).Type() == Enum::RuneType::Bounty);
+      CHECK(rune_view->Value(ctx::g).Pos().x == 180.0f);
       const ObjectStream<CWard, 64> wards = World::Wards();
       CHECK(!wards.Empty());
       const Live<CWard> wl{wards[0]};
       CHECK(static_cast<bool>(wl));
       auto ward_view = wl.Now(ctx::g);
       CHECK(ward_view.HasValue());
-      CHECK((*ward_view)->Team() == Enum::TeamNum::Radiant);
-      CHECK((*ward_view)->Pos().x == -100.0f && (*ward_view)->Pos().y == 200.0f);
+      CHECK(ward_view->Value(ctx::g).Team() == Enum::TeamNum::Radiant);
+      CHECK(ward_view->Value(ctx::g).Pos().x == -100.0f &&
+            ward_view->Value(ctx::g).Pos().y == 200.0f);
       CHECK(!Live<CWard>{}.Now(ctx::g).HasValue());
       // CProjectile производят из видимых записей стора — вид не пуст сразу.
       TrackingProjectile tp_buf[8]{};
@@ -26202,6 +26207,244 @@ bool RunSuiteSam187(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-190: five world value kinds ==========
+// plan_v3 R-06/A-03/Q-37 (B2-3): Now/Live (dota/live.hpp) + Snap/Sim/Ghost
+// (dota/value_kinds.hpp), explicit conversions only, read-location enforced
+// by the compiler ([SAM190-E11..E15], tests/compile_fail/e47-e51).
+bool RunSuiteSam190(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-190] Now/Live/Snap/Sim/Ghost value kinds...\n");
+  (void)api;
+  host.MockReset();
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  (void)PopAllOrders(host);
+  host.Tick(910, 0.033f);
+
+  // 1. Layout: Live stays an 8-byte handle; Snap/Ghost/Sim are trivially
+  // copyable value types (AGENTS.md §4), storable anywhere.
+  {
+    static_assert(sizeof(Live<CHero>) == 8);
+    static_assert(std::is_trivially_copyable_v<Snap<CHero>>);
+    static_assert(std::is_trivially_copyable_v<Ghost<CHero>>);
+    static_assert(std::is_trivially_copyable_v<Sim<CHero>>);
+    static_assert(std::is_copy_constructible_v<Snap<CHero>>);
+    static_assert(std::is_copy_constructible_v<Ghost<CHero>>);
+    static_assert(std::is_default_constructible_v<Branch>);
+    RequireSnapIn<GameCtx>();
+    RequireSnapIn<WorkerCtx>();
+    RequireSnapIn<DrawCtx>();
+    RequireNowIn<GameCtx>();
+  }
+
+  Live<CHero> stored{CHero(Handle{s.hero})};
+  CHECK(static_cast<bool>(stored));
+
+  // 2. Snap pins the epoch AND freezes the SoA row: identity + epoch + fields
+  // fixed at capture (see docs/value_kinds.md). Value(g) gives the pinned
+  // identity (game thread only: getters through T read live, as in Now);
+  // Frozen() — tick-N data, no context, no verbs (worker/draw read it too).
+  const CHero hero_now(Handle{s.hero});
+  Snap<CHero> snap = CaptureSnap(hero_now);
+  const uint32_t pinned_epoch = snap.Epoch();
+  CHECK(pinned_epoch == CurrentEpoch());
+  CHECK(snap.IsPinned());
+  CHECK(snap.Frozen().HasRow());
+  CHECK(snap.Frozen().Hp() == 850.0f);
+  CHECK(snap.Frozen().MaxHp() == 1000.0f);
+  CHECK(snap.Frozen().Mana() == 600.0f);
+  CHECK(snap.Frozen().Pos().x == 0.0f && snap.Frozen().Pos().z == 128.0f);
+  CHECK(snap.Frozen().Team() == static_cast<uint8_t>(Enum::TeamNum::Radiant));
+  CHECK(snap.Frozen().Alive());
+  CHECK(snap.Frozen().IsHero());
+  CHECK(snap.Value(dota::g).Hp().ValueOr(0) == 850);
+  CHECK(snap.Value(dota::g).Id() == stored.Id());
+  Live<CHero> back = snap.Live();
+  CHECK(back == stored);
+
+  // 3. Ghost: last-known value, confidence, age, prediction as Estimate.
+  Ghost<CHero> ghost = Ghost<CHero>::FromSeen(stored, hero_now, 0.8f, snap.Epoch());
+  CHECK(ghost.Last().Id() == stored.Id());
+  CHECK(ghost.Last().Hp().ValueOr(0) == 850);
+  CHECK(ghost.Frozen().HasRow());
+  CHECK(ghost.Frozen().Hp() == 850.0f);
+  CHECK(ghost.Confidence() == 0.8f);
+  CHECK(ghost.SeenTick() == snap.Epoch());
+  CHECK(ghost.Since(ghost.SeenTick()) == 0u);
+  CHECK(ghost.Since(ghost.SeenTick() + 5u) == 5u);
+  CHECK(ghost.Since(ghost.SeenTick() - 1u) == 0u); // saturates, no wraparound
+  {
+    const fn::Estimate<CHero> e = ghost.Estimate();
+    CHECK(e.Confidence() == 0.8f);
+    CHECK(e.Raw().Id() == stored.Id());
+    CHECK(e.Value(0.5f).HasValue());
+    CHECK(!e.Value(0.9f).HasValue());
+  }
+  CHECK(ghost.Now(ctx::g).HasValue());
+
+  // 4. Publish next tick with new hp: Snap unchanged, Live sees the update.
+  {
+    HeroInfo hurt{};
+    hurt.kind = EntityKind::Hero;
+    hurt.team = Enum::TeamNum::Radiant;
+    hurt.is_alive = true;
+    hurt.is_dormant = false;
+    hurt.pos = {0.0f, 0.0f, 128.0f};
+    hurt.hp = 100.0f;
+    hurt.max_hp = 1000.0f;
+    hurt.hp_regen = 2.5f;
+    hurt.mana = 600.0f;
+    hurt.max_mana = 700.0f;
+    hurt.mana_regen = 3.0f;
+    hurt.armor = 4.0f;
+    hurt.magic_resist = 0.25f;
+    hurt.move_speed = 300.0f;
+    hurt.attack_range = 670.0f;
+    hurt.level = 6;
+    hurt.str = 24.0f;
+    hurt.agi = 22.0f;
+    hurt.intel = 35.0f;
+    host.MockUpdateUnit(s.hero, &hurt);
+    host.Tick(911, 0.033f);
+  }
+  CHECK(snap.Epoch() == pinned_epoch); // Publish does not move the pin
+  CHECK(snap.Value(dota::g).Id() == stored.Id());
+  CHECK(snap.Frozen().Hp() == 850.0f); // ...frozen fields stay at tick N...
+  // Identity pin reads live on the game thread by design (same as Now);
+  // the snapshot itself is Frozen() above.
+  CHECK(snap.Value(dota::g).Hp().ValueOr(0) == 100); // ...identity reads live
+  CHECK(ghost.Frozen().Hp() == 850.0f); // fog does not move either
+  {
+    // Frozen bytes need no context and no verbs: readable on worker/draw.
+    dota::ctx::WorkerCtx w;
+    dota::ctx::DrawCtx d;
+    (void)w;
+    (void)d;
+    CHECK(snap.Frozen().Hp() == 850.0f);
+    CHECK(snap.Frozen().Id() == stored.Id());
+    CHECK(ghost.Frozen().Hp() == 850.0f);
+  }
+  {
+    auto live_view = stored.Now(ctx::g);
+    CHECK(live_view.HasValue());
+    CHECK(live_view->Value(ctx::g).Hp().ValueOr(0) == 100);
+  }
+  CHECK(ghost.Last().Id() == stored.Id()); // last-known identity stays...
+  {
+    auto reacquired = ghost.Now(ctx::g); // ...until re-acquired live
+    CHECK(reacquired.HasValue());
+    CHECK(reacquired->Value(ctx::g).Hp().ValueOr(0) == 100);
+  }
+
+  // 5. Sim stub: branch from WorkerCtx, Of(), Branch-gated read only
+  // (both Value(b) and Frozen(b); contexts rejected at compile time).
+  {
+    dota::ctx::WorkerCtx w;
+    dota::Branch b(w);
+    CHECK(b.IsLive());
+    auto sim = b.Of(stored);
+    CHECK(sim.HasValue());
+    CHECK(sim->Value(b).Id() == stored.Id());
+    CHECK(sim->Frozen(b).HasRow());
+    CHECK(sim->Frozen(b).Hp() == 100.0f); // froze branch-entry fields
+    CHECK(sim->Value(b).Hp().ValueOr(0) == 100);
+    Sim<CHero> copy = *sim; // trivially copyable inside the branch
+    CHECK(copy.Value(b).Id() == stored.Id());
+    CHECK(copy.Frozen(b).Hp() == 100.0f); // the copy shares the branch gate
+    const dota::Branch dead;
+    CHECK(!dead.IsLive());
+    CHECK(!dead.Of(stored).HasValue());
+    const Live<CHero> empty;
+    CHECK(!b.Of(empty).HasValue());
+  }
+
+  // 6. Bench: frozen field read costs one load, same as a snapshot column
+  // cell (both plain loads: Frozen().Hp() vs healths[row]).
+  {
+    dota::SnapshotView view = dota::World::Snapshot();
+    CHECK(view.IsValid() && view.Size() > 0 && view.cols.handles != nullptr);
+    CHECK(view.cols.healths != nullptr);
+    size_t row = 0;
+    for (size_t i = 0; i < view.Size(); ++i) {
+      if (view.cols.handles[i].raw == s.hero) {
+        row = i;
+        break;
+      }
+    }
+    constexpr int kIters = 200000;
+    volatile float sink = 0.0f;
+    auto bench = [&](bool use_snap) {
+      const auto t0 = std::chrono::steady_clock::now();
+      for (int i = 0; i < kIters; ++i)
+        sink += use_snap ? snap.Frozen().Hp() : view.cols.healths[row];
+      const auto t1 = std::chrono::steady_clock::now();
+      return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0)
+                 .count() /
+             static_cast<double>(kIters);
+    };
+    const double snap_ns = bench(true);
+    const double col_ns = bench(false);
+    std::printf("[Suite SAM-190] bench Snap frozen-field read: %.2f ns/op, "
+                "column read: %.2f ns/op\n",
+                snap_ns, col_ns);
+    CHECK(snap_ns <= col_ns * 4.0);
+    dota::SnapshotRelease(view);
+  }
+
+  // 7. Death: Live and Ghost::Now go empty (no dangling); Snap copy survives
+  // as last-pinned data, snap.Live() re-checks through the new tick.
+  host.MockDestroyEntity(s.hero);
+  host.Tick(912, 0.033f);
+  CHECK(stored); // handle intact...
+  CHECK(!stored.Now(ctx::g).HasValue()); // ...entity gone
+  CHECK(!ghost.Now(ctx::g).HasValue());
+  CHECK(snap.Epoch() == pinned_epoch);
+  CHECK(snap.Value(dota::g).Id() == stored.Id());
+  CHECK(snap.Frozen().Hp() == 850.0f); // frozen outlives death
+  CHECK(ghost.Last().Id() == stored.Id()); // identity pin is verb-free, survives
+  CHECK(ghost.Frozen().Hp() == 850.0f); // ...and so do the fog fields
+  CHECK(!snap.Live().Now(ctx::g).HasValue());
+
+  // 8. Store types (CTree): the T copy carries data, so Value() itself is
+  // frozen; a handle with no SoA row freezes to an empty row (honest empty).
+  {
+    static_assert(std::is_trivially_copyable_v<Snap<CTree>>);
+    static_assert(std::is_trivially_copyable_v<Ghost<CTree>>);
+    TreeInfoAbi tabs{};
+    tabs.id = Handle{0x00000002000000BEULL};
+    tabs.tree_id = 42u;
+    tabs.pos = {200.0f, 200.0f, 0.0f};
+    tabs.is_alive = true;
+    // Дерево должно жить в сторе мока: Live держит только Handle, а полный
+    // вид (Now/Sim) подтягивается из стора по id (LiveStoreLookup).
+    host.MockAddTree(&tabs);
+    const CTree tree{tabs};
+    Snap<CTree> tspan = CaptureSnap(tree);
+    CHECK(tspan.IsPinned());
+    CHECK(!tspan.Frozen().HasRow()); // no SoA row for this id — honest empty
+    CHECK(tspan.Frozen().Hp() == 0.0f);
+    CHECK(tspan.Value(dota::g).TreeId() == 42u); // data rides the copy
+    CHECK(tspan.Value(dota::g).Pos().x == 200.0f);
+    CHECK(tspan.Value(dota::g).IsStanding());
+    Ghost<CTree> tghost =
+        Ghost<CTree>::FromSeen(Live<CTree>{tree}, tree, 0.9f, tspan.Epoch());
+    CHECK(tghost.Last().TreeId() == 42u);
+    CHECK(tghost.Confidence() == 0.9f);
+    CHECK(!tghost.Frozen().HasRow());
+    dota::ctx::WorkerCtx w2;
+    dota::Branch tb(w2);
+    auto tsim = tb.Of(Live<CTree>{tree});
+    CHECK(tsim.HasValue());
+    CHECK(tsim->Value(tb).TreeId() == 42u);
+    CHECK(!tsim->Frozen(tb).HasRow());
+    const dota::Branch dead;
+    CHECK(!dead.Of(Live<CTree>{tree}).HasValue());
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-190] PASSED\n");
+  return true;
+}
+
 // SAM-178: две ступеньки для end-to-end теста Extension (реестр + вызов).
 static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
 static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
@@ -26743,13 +26986,13 @@ bool RunSuiteSam177(const HostBindings &host,
     auto lion = ctx::g.Me<heroes::Lion>();
     CHECK(static_cast<bool>(lion));
     if (auto view = lion.Now(ctx::g)) {
-      CHECK((*view)->FingerOfDeath());
-      CHECK((*view)->FingerOfDeath().Is(AbilityId::LionFingerOfDeath));
-      const auto blink = (*view)->Item<items::Blink>();
+      CHECK(view->Value(ctx::g).FingerOfDeath());
+      CHECK(view->Value(ctx::g).FingerOfDeath().Is(AbilityId::LionFingerOfDeath));
+      const auto blink = view->Value(ctx::g).Item<items::Blink>();
       CHECK(blink.HasValue() && blink->IsItem(ItemId::Blink));
-      CHECK((*view)->Hp().ValueOr(-1) == 1000);
-      CHECK((*view)->MaxHp().ValueOr(-1) == 1200);
-      const auto printed = fn::Format<64>("{}", **view);
+      CHECK(view->Value(ctx::g).Hp().ValueOr(-1) == 1000);
+      CHECK(view->Value(ctx::g).MaxHp().ValueOr(-1) == 1200);
+      const auto printed = fn::Format<64>("{}", view->Value(ctx::g));
       CHECK(printed.View().starts_with("Lion#"));
       CHECK(printed.View().ends_with(" (Radiant)"));
     } else {
@@ -26759,6 +27002,706 @@ bool RunSuiteSam177(const HostBindings &host,
   }
 
   std::printf("[Suite SAM-177] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE 186 (SAM-186): fn корутины, reflect-кодеки ===
+//
+// QA-приёмка задачи: round-trip json/kv/ser на фикстурах, симметричная
+// передача Task (прямой co_await с точкой вызова R-16), большой кадр,
+// отмена родителя -> Defer в ребёнке, границы чисел/строк json/kv.
+// Полный фаззинг json/kv — tests/fuzz/fuzz_fn_jsonkv.cpp.
+
+enum class Sam186Key : uint8_t { A = 0, B = 1, C = 2 };
+enum class Sam186Mode : uint8_t { Off = 0, On = 1, Auto = 2 };
+
+template <>
+struct fn::reflect::EnumNames<Sam186Mode> {
+  static constexpr std::size_t kCount = 3;
+  static constexpr std::string_view kValues[3] = {"Off", "On", "Auto"};
+};
+
+struct Sam186Inner {
+  int32_t x;
+  double y;
+};
+
+struct Sam186Cfg {
+  int32_t delta;   // отрицательное: zigzag и знак
+  int32_t min_int; // INT32_MIN: бывший UB сдвига в WriteZig32
+  int64_t big;
+  uint32_t u;
+  bool flag;
+  double ratio; // 1/3: недвоичное
+  double huge;  // 1e308: край научного формата
+  float f;
+  std::string_view name; // кавычки, backslash, UTF-8
+  Sam186Inner inner;
+  fn::Option<int32_t> maybe;
+  fn::InplaceVec<int32_t, 8> vals;
+  fn::EnumMap<Sam186Key, int32_t, 3> table;
+  Sam186Mode mode;
+  fn::Setting<int32_t, fn::Range<1, 30>> level;
+};
+
+void Sam186Fill(Sam186Cfg &c) {
+  c.delta = -123456789;
+  c.min_int = std::numeric_limits<int32_t>::min();
+  c.big = std::numeric_limits<int64_t>::min();
+  c.u = std::numeric_limits<uint32_t>::max();
+  c.flag = true;
+  c.ratio = 1.0 / 3.0;
+  c.huge = 1e308;
+  c.f = 0.1f;
+  c.name = "a\"b\\c\xC3\xA9";
+  c.inner.x = -7;
+  c.inner.y = 2.5;
+  c.maybe = fn::Option<int32_t>(-42);
+  (void)c.vals.Push(1);
+  (void)c.vals.Push(-2);
+  (void)c.vals.Push(300);
+  (void)c.vals.Push(std::numeric_limits<int32_t>::min());
+  (void)c.vals.Push(std::numeric_limits<int32_t>::max());
+  c.table[Sam186Key::A] = -7;
+  c.table[Sam186Key::B] = 0;
+  c.table[Sam186Key::C] = std::numeric_limits<int32_t>::max();
+  c.mode = Sam186Mode::Auto;
+  c.level.value = 12;
+}
+
+bool Sam186SameBits(double a, double b) noexcept {
+  return std::memcmp(&a, &b, sizeof(double)) == 0;
+}
+
+bool Sam186SameBits32(float a, float b) noexcept {
+  return std::memcmp(&a, &b, sizeof(float)) == 0;
+}
+
+bool Sam186CfgEqual(const Sam186Cfg &a, const Sam186Cfg &b) {
+  if (a.delta != b.delta || a.min_int != b.min_int || a.big != b.big ||
+      a.u != b.u || a.flag != b.flag || !Sam186SameBits(a.ratio, b.ratio) ||
+      !Sam186SameBits(a.huge, b.huge) || !Sam186SameBits32(a.f, b.f) ||
+      a.name != b.name || a.inner.x != b.inner.x ||
+      !Sam186SameBits(a.inner.y, b.inner.y) || a.mode != b.mode ||
+      a.level.value != b.level.value)
+    return false;
+  if (a.maybe.HasValue() != b.maybe.HasValue())
+    return false;
+  if (a.maybe.HasValue() && a.maybe.Value() != b.maybe.Value())
+    return false;
+  if (a.vals.Size() != b.vals.Size())
+    return false;
+  for (std::size_t i = 0; i < a.vals.Size(); ++i)
+    if (a.vals[i] != b.vals[i])
+      return false;
+  for (Sam186Key k : {Sam186Key::A, Sam186Key::B, Sam186Key::C})
+    if (a.table[k] != b.table[k])
+      return false;
+  return true;
+}
+
+template <std::size_t C, std::size_t S>
+const fn::json::Node *Sam186Find(const fn::json::Doc<C, S> &doc,
+                                 std::string_view key) {
+  const uint32_t root = doc.Root();
+  const uint32_t n = doc.Children(root);
+  for (uint32_t i = 0; i < n; ++i) {
+    const uint32_t c = doc.ChildAt(root, i);
+    const fn::json::Node *m = doc.At(c);
+    if (m != nullptr && m->key == key)
+      return m;
+  }
+  return nullptr;
+}
+
+std::size_t g_sam186_depth = 0;
+const char *g_sam186_file = nullptr;
+uint32_t g_sam186_line = 0;
+
+struct Sam186Probe {
+  bool await_ready() noexcept { return false; }
+  template <typename Promise>
+  bool await_suspend(std::coroutine_handle<Promise> h) noexcept {
+    g_sam186_depth = fn::AsyncDepth(&h.promise().frame);
+    g_sam186_file = h.promise().frame.file;
+    g_sam186_line = h.promise().frame.line;
+    return false;
+  }
+  void await_resume() noexcept {}
+};
+
+dota::Task<int> Sam186Chain(int n) {
+  if (n <= 0) {
+    co_await Sam186Probe{};
+    co_return 0;
+  }
+  // Прямой синтаксис: точку вызова пишет await_transform (R-16).
+  const int v = co_await Sam186Chain(n - 1);
+  co_return v + 1;
+}
+
+dota::Task<uint32_t> Sam186BigFrame() {
+  char buf[2048]{};
+  for (std::size_t i = 0; i < sizeof(buf); ++i)
+    buf[i] = static_cast<char>(i & 0x7F);
+  uint32_t sum = 0;
+  for (std::size_t i = 0; i < sizeof(buf); ++i)
+    sum += static_cast<uint8_t>(buf[i]);
+  co_return sum;
+}
+
+dota::Task<void> Sam186Child(bool *defer_ran) {
+  fn::Defer done([defer_ran]() noexcept { *defer_ran = true; });
+  auto r = co_await dota::WaitTicks{3};
+  (void)r;
+}
+
+dota::Task<void> Sam186Parent(bool *defer_ran) {
+  co_await Sam186Child(defer_ran);
+}
+
+struct Sam186Foreign {
+  struct promise_type {
+    int result = -1;
+    Sam186Foreign get_return_object() noexcept {
+      return Sam186Foreign{
+          std::coroutine_handle<promise_type>::from_promise(*this)};
+    }
+    std::suspend_always initial_suspend() noexcept { return {}; }
+    std::suspend_always final_suspend() noexcept { return {}; }
+    void return_value(int v) noexcept { result = v; }
+    void unhandled_exception() noexcept {}
+  };
+  std::coroutine_handle<promise_type> h{};
+  explicit Sam186Foreign(std::coroutine_handle<promise_type> x) noexcept
+      : h(x) {}
+  Sam186Foreign(Sam186Foreign &&o) noexcept : h(o.h) { o.h = {}; }
+  Sam186Foreign(const Sam186Foreign &) = delete;
+  Sam186Foreign &operator=(const Sam186Foreign &) = delete;
+  ~Sam186Foreign() {
+    if (h)
+      h.destroy();
+  }
+};
+
+Sam186Foreign Sam186ForeignConsumer() {
+  const int v = co_await dota::Task<int>::Completed(41);
+  co_return v;
+}
+
+fn::Generator<int> Sam186Gen() {
+  co_yield 1;
+  co_yield 2;
+  co_yield 3;
+}
+
+fn::Generator<int> Sam186GenEmpty() { co_return; }
+
+dota::Task<int> Sam186Consume(fn::Stream<int> &s) {
+  int sum = 0;
+  while (auto e = co_await s.Next())
+    sum += *e;
+  co_return sum;
+}
+
+// Round-5 regression: a pre-stepped Middle parked by the legacy Step poll on
+// its own in-flight leaf. The leaf waits two ticks, then completes with 7;
+// each wrapper adds 1 past its co_await.
+dota::Task<int> Sam186LeafTicks() {
+  auto r = co_await dota::WaitTicks{2};
+  (void)r;
+  co_return 7;
+}
+
+dota::Task<int> Sam186AddOne(dota::Task<int> inner) {
+  const int v = co_await std::move(inner);
+  co_return v + 1;
+}
+
+bool RunSuite186Sam186(const HostBindings &host,
+                      const dota::detail::CoreApiTable * /*api*/) {
+  std::printf("[Suite 186] fn coroutines, reflect codecs (json/kv/ser)...\n");
+
+  // 0. Контракты reflect: EnumNames (плотный 0-based), Setting/Range,
+  // текстовые аннотации.
+  {
+    static_assert(fn::reflect::HasRangeV<fn::Range<1, 30>>);
+    static_assert(fn::reflect::SettingLo<
+                      fn::Setting<int32_t, fn::Range<1, 30>>>() == 1);
+    static_assert(fn::reflect::SettingHi<
+                      fn::Setting<int32_t, fn::Range<1, 30>>>() == 30);
+    CHECK(fn::reflect::AnnotationText(fn::Doc<"sam186">()) == "sam186");
+    CHECK(fn::reflect::EnumIsValid(Sam186Mode::Auto));
+    CHECK(!fn::reflect::EnumIsValid(static_cast<Sam186Mode>(9)));
+    CHECK(fn::reflect::EnumToString(Sam186Mode::On) == "On");
+    CHECK(fn::reflect::EnumParse<Sam186Mode>("Auto").HasValue());
+    CHECK(!fn::reflect::EnumParse<Sam186Mode>("Nope").HasValue());
+  }
+
+  // 1. ser: WriteMessage -> ParseMessage round-trip на фикстуре.
+  {
+    Sam186Cfg c{};
+    Sam186Fill(c);
+    uint8_t buf[512]{};
+    fn::ser::Writer w(buf, sizeof(buf));
+    CHECK(fn::ser::WriteMessage(w, c).IsOk());
+    CHECK(w.Size() > 0 && w.Size() < sizeof(buf));
+    Sam186Cfg back{};
+    fn::ser::Reader r(buf, w.Size());
+    CHECK(fn::ser::ParseMessage(r, back).IsOk());
+    CHECK(Sam186CfgEqual(c, back));
+    // Пустой Option идёт null-веткой и возвращается пустым.
+    Sam186Cfg ce{};
+    Sam186Fill(ce);
+    ce.maybe.Reset();
+    uint8_t buf2[512]{};
+    fn::ser::Writer w2(buf2, sizeof(buf2));
+    CHECK(fn::ser::WriteMessage(w2, ce).IsOk());
+    Sam186Cfg back2{};
+    fn::ser::Reader r2(buf2, w2.Size());
+    CHECK(fn::ser::ParseMessage(r2, back2).IsOk());
+    CHECK(!back2.maybe.HasValue() && Sam186CfgEqual(ce, back2));
+    // Усечение и битый magic — только ошибка (в т.ч. ветка EnumMap:
+    // хвост level — последний varint кадра, его обрыв бьёт в ридер).
+    {
+      Sam186Cfg trash{};
+      fn::ser::Reader rc(buf, w.Size() - 1);
+      CHECK(fn::ser::ParseMessage(rc, trash).IsErr());
+    }
+    {
+      Sam186Cfg trash{};
+      fn::ser::Reader rc(buf, 3);
+      CHECK(fn::ser::ParseMessage(rc, trash).IsErr());
+    }
+    {
+      const uint8_t bad[6] = {0, 0, 0, 0, 1, 0};
+      Sam186Cfg trash{};
+      fn::ser::Reader rc(bad, sizeof(bad));
+      CHECK(fn::ser::ParseMessage(rc, trash).IsErr());
+    }
+  }
+
+  // 2. json: Write -> Doc::Parse -> Parse round-trip; Setting вне
+  // диапазона отвергается на чтении; неизвестные поля — счётчик.
+  {
+    Sam186Cfg c{};
+    Sam186Fill(c);
+    fn::StrBuf<2048> sb;
+    fn::JsonWriter<fn::StrBuf<2048>> jw(sb);
+    fn::json::Write(jw, c);
+    CHECK(sb.Size() > 0);
+    fn::json::Doc<128, 2048> doc;
+    CHECK(doc.Parse(sb.View()).code == fn::json::Err::None);
+    Sam186Cfg back{};
+    auto pr = fn::json::Parse(doc, back);
+    CHECK(pr.IsOk() && pr.Value() == 0u);
+    CHECK(Sam186CfgEqual(c, back));
+    // Пустой Option -> null -> пустой.
+    Sam186Cfg ce{};
+    Sam186Fill(ce);
+    ce.maybe.Reset();
+    fn::StrBuf<2048> sb2;
+    fn::JsonWriter<fn::StrBuf<2048>> jw2(sb2);
+    fn::json::Write(jw2, ce);
+    fn::json::Doc<128, 2048> doc2;
+    CHECK(doc2.Parse(sb2.View()).code == fn::json::Err::None);
+    Sam186Cfg back2{};
+    CHECK(fn::json::Parse(doc2, back2).IsOk());
+    CHECK(!back2.maybe.HasValue() && Sam186CfgEqual(ce, back2));
+    // level=99 вне Range<1,30>: чтение недоверенного входа — BadType.
+    {
+      fn::json::Doc<8, 64> doc3;
+      CHECK(doc3.Parse("{\"level\":99}").code == fn::json::Err::None);
+      Sam186Cfg bad{};
+      CHECK(fn::json::Parse(doc3, bad).IsErr());
+    }
+    // Неизвестное поле терпимо и считается.
+    {
+      fn::json::Doc<32, 256> doc4;
+      CHECK(doc4.Parse("{\"level\":12,\"zzz\":1}").code ==
+            fn::json::Err::None);
+      Sam186Cfg v{};
+      auto ur = fn::json::Parse(doc4, v);
+      CHECK(ur.IsOk() && ur.Value() == 1u && v.level.value == 12);
+    }
+  }
+
+  // 2b. JsonWriter за глубиной 32 — fail-closed: поддерево заменяется null,
+  // взводится Overflowed, эмит остаётся валидным JSON (парсер принимает).
+  {
+    fn::StrBuf<128> sb3;
+    fn::JsonWriter<fn::StrBuf<128>> jw3(sb3);
+    for (int i = 0; i < 40; ++i) jw3.beginArray();
+    jw3.value(7);
+    for (int i = 0; i < 40; ++i) jw3.endArray();
+    CHECK(jw3.Overflowed());
+    CHECK(sb3.Size() == 68u);
+    CHECK(sb3.View().substr(32, 4) == "null");
+    fn::json::Doc<128, 256> doc5;
+    CHECK(doc5.Parse(sb3.View()).code == fn::json::Err::None);
+    // Мелкая вложенность флаг не взводит и запятые не трогает.
+    fn::StrBuf<32> sb4;
+    fn::JsonWriter<fn::StrBuf<32>> jw4(sb4);
+    jw4.beginArray();
+    jw4.beginArray();
+    jw4.value(1);
+    jw4.endArray();
+    jw4.endArray();
+    CHECK(!jw4.Overflowed());
+    CHECK(sb4.View() == "[[1]]");
+  }
+
+  // 3. FormatDouble: parse(write(x)) == x побитово (double 17 цифр,
+  // float 9 цифр); субнормаль — точный текст без парсера.
+  {
+    const double cases[] = {
+        0.1,         1.0 / 3.0, 123.456, 1e21, 1e22, 100.0, 0.5,
+        1e-7,        1e-6,      1e-5,     2.5,  3.141592653589793,
+        2.718281828459045, 1.0000000000000002, 1e308,
+        2.2250738585072014e-308, 2.3e-308,
+        4e-308, -1.234567e-08, 9.9999999999999998e22};
+    for (double v : cases) {
+      if (v == 0.0)
+        continue; // ноль — отдельный кейс ниже
+      char tmp[40]{};
+      const uint32_t n =
+          fn::json::FormatDouble(v, std::span<char>(tmp, 40), 17);
+      CHECK(n > 0u && n < 40u);
+      const auto r =
+          fn::detail_str::ScanFloat(std::string_view(tmp, n));
+      CHECK(r.ok && Sam186SameBits(r.value, v));
+    }
+    // Знак нуля сохраняется через round-trip.
+    for (double z : {0.0, -0.0}) {
+      char tmp[40]{};
+      const uint32_t n =
+          fn::json::FormatDouble(z, std::span<char>(tmp, 40), 17);
+      const auto r = fn::detail_str::ScanFloat(std::string_view(tmp, n));
+      CHECK(r.ok && Sam186SameBits(r.value, z));
+    }
+    // Минимальная субнормаль: точный текст пинится дословно, а
+    // правильно округлённый ScanFloat читает его обратно бит-в-бит.
+    {
+      char tmp[40]{};
+      const uint32_t n = fn::json::FormatDouble(
+          5e-324, std::span<char>(tmp, 40), 17);
+      CHECK(std::string_view(tmp, n) == "4.9406564584124654e-324");
+      const auto r = fn::detail_str::ScanFloat(std::string_view(tmp, n));
+      CHECK(r.ok && Sam186SameBits(r.value, 5e-324));
+    }
+    // DBL_MAX: точный текст пинится дословно и читается обратно бит-в-бит
+    // (правильно округлённый ScanFloat; Overflow — только выше DBL_MAX).
+    {
+      char tmp[40]{};
+      const uint32_t n = fn::json::FormatDouble(
+          1.7976931348623157e308, std::span<char>(tmp, 40), 17);
+      CHECK(std::string_view(tmp, n) == "1.7976931348623157e+308");
+      const auto r = fn::detail_str::ScanFloat(std::string_view(tmp, n));
+      CHECK(r.ok && Sam186SameBits(r.value, 1.7976931348623157e308));
+      CHECK(!fn::detail_str::ScanFloat("2e308").ok);
+    }
+    // float: 9 цифр round-trip через ParseFloat. FLT_MAX в списке нет:
+    // его правильно округлённые 9 цифр (3.40282347e+38) уже вне диапазона
+    // float, поэтому fail-closed ParseFloat возвращает Overflow, а не
+    // FLT_MAX; граница пинится отдельно ниже.
+    {
+      const float fcases[] = {0.1f, 1.0f / 3.0f, 123.456f, 1e20f,
+                              3.4028231e38f, 1.175494351e-38f, -0.0f};
+      for (float f : fcases) {
+        char tmp[40]{};
+        const uint32_t n = fn::json::FormatDouble(
+            static_cast<double>(f), std::span<char>(tmp, 40), 9);
+        CHECK(n > 0u && n < 40u);
+        const auto r = fn::ParseFloat(std::string_view(tmp, n));
+        CHECK(r.IsOk() && Sam186SameBits32(r.Value(), f));
+      }
+      // Граница: 9-значный текст FLT_MAX не влезает во float — только
+      // ошибка (fail-closed), без clamping до FLT_MAX.
+      {
+        char tmp[40]{};
+        const uint32_t n = fn::json::FormatDouble(
+            static_cast<double>(std::numeric_limits<float>::max()),
+            std::span<char>(tmp, 40), 9);
+        CHECK(n > 0u && n < 40u);
+        CHECK(fn::ParseFloat(std::string_view(tmp, n)).IsErr());
+      }
+    }
+  }
+
+  // 4. Строки: escapes, \uXXXX, суррогатные пары; позиции узлов.
+  {
+    fn::json::Doc<32, 256> doc;
+    CHECK(doc.Parse("{\"a\":\"A\xC3\xA9\","
+                    "\"esc\":\"x\\\"y\\\\z\\n\\t\\/\\b\\f\\r\","
+                    "\"cp\":\"\\u0041\\u00e9\\uD83D\\uDE00\","
+                    "\"n\":-0.0}")
+              .code == fn::json::Err::None);
+    const fn::json::Node *a = Sam186Find(doc, "a");
+    CHECK(a != nullptr && a->type == fn::json::Type::String &&
+          a->str == "A\xC3\xA9");
+    const fn::json::Node *esc = Sam186Find(doc, "esc");
+    CHECK(esc != nullptr && esc->str == "x\"y\\z\n\t/\b\f\r");
+    const fn::json::Node *cp = Sam186Find(doc, "cp");
+    CHECK(cp != nullptr &&
+          cp->str == "A\xC3\xA9\xF0\x9F\x98\x80");
+    const fn::json::Node *n = Sam186Find(doc, "n");
+    CHECK(n != nullptr && n->type == fn::json::Type::Double &&
+          Sam186SameBits(n->number, -0.0));
+    // Строка/столбец узла: "y" — третья строка, не 1:1.
+    fn::json::Doc<32, 256> doc2;
+    CHECK(doc2.Parse("{\n\"x\": 1,\n\"y\": [\n10, 20\n]\n}").code ==
+          fn::json::Err::None);
+    const fn::json::Node *y = Sam186Find(doc2, "y");
+    CHECK(y != nullptr && y->type == fn::json::Type::Array &&
+          y->line == 3u && y->col > 1u);
+    const uint32_t yidx = doc2.ChildAt(doc2.Root(), 1);
+    const fn::json::Node *second = doc2.At(doc2.ChildAt(yidx, 1));
+    CHECK(second != nullptr && second->type == fn::json::Type::Int &&
+          second->integer == 20 && second->line == 4u);
+  }
+
+  // 5. KV1: разбор, экранирование, вложенные блоки и индексные
+  // массивы; emit стабилен (fixpoint); битый вход — только ошибка.
+  {
+    fn::json::Doc<64, 1024> doc;
+    CHECK(fn::ParseKeyValues(doc,
+                             "\"root\"\n"
+                             "{\n"
+                             "  \"name\" \"a\\\"b\\\\c\\n\"\n"
+                             "  // комментарий пропускается\n"
+                             "  \"nested\"\n"
+                             "  {\n"
+                             "    \"x\" \"1\"\n"
+                             "  }\n"
+                             "  \"arr\"\n"
+                             "  {\n"
+                             "    \"0\" \"v0\"\n"
+                             "    \"1\" \"v1\"\n"
+                             "  }\n"
+                             "}\n")
+              .code == fn::json::Err::None);
+    const fn::json::Node *root = Sam186Find(doc, "root");
+    CHECK(root != nullptr && root->type == fn::json::Type::Object);
+    const fn::json::Node *name = nullptr;
+    const fn::json::Node *nested = nullptr;
+    const fn::json::Node *arr = nullptr;
+    const uint32_t ridx = doc.ChildAt(doc.Root(), 0);
+    {
+      const uint32_t nk = doc.Children(ridx);
+      for (uint32_t i = 0; i < nk; ++i) {
+        const fn::json::Node *m = doc.At(doc.ChildAt(ridx, i));
+        if (m == nullptr)
+          continue;
+        if (m->key == "name")
+          name = m;
+        else if (m->key == "nested")
+          nested = m;
+        else if (m->key == "arr")
+          arr = m;
+      }
+    }
+    CHECK(name != nullptr && name->str == "a\"b\\c\n");
+    CHECK(nested != nullptr && nested->type == fn::json::Type::Object);
+    CHECK(arr != nullptr && arr->type == fn::json::Type::Object &&
+          doc.Children(ridx) == 3u);
+    // Массив — индексный блок с теми же значениями.
+    {
+      uint32_t ak = fn::json::Node::kNone;
+      for (uint32_t i = 0, nk = doc.Children(ridx); i < nk; ++i) {
+        const uint32_t c = doc.ChildAt(ridx, i);
+        const fn::json::Node *m = doc.At(c);
+        if (m != nullptr && m->key == "arr")
+          ak = c;
+      }
+      const fn::json::Node *v0 = doc.At(doc.ChildAt(ak, 0));
+      const fn::json::Node *v1 = doc.At(doc.ChildAt(ak, 1));
+      CHECK(v0 != nullptr && v0->str == "v0");
+      CHECK(v1 != nullptr && v1->str == "v1");
+    }
+    // Emit -> parse -> emit: fixpoint, значения на месте.
+    fn::StrBuf<1024> kb1;
+    fn::WriteKeyValues(doc, kb1);
+    CHECK(kb1.Size() > 0);
+    CHECK(kb1.View().find("a\\\"b\\\\c") != std::string_view::npos);
+    fn::json::Doc<64, 1024> doc_b;
+    CHECK(fn::ParseKeyValues(doc_b, kb1.View()).code ==
+          fn::json::Err::None);
+    fn::StrBuf<1024> kb2;
+    fn::WriteKeyValues(doc_b, kb2);
+    CHECK(kb1.View() == kb2.View());
+    // Битый вход: незакрытая кавычка и висячий блок — только ошибка.
+    {
+      fn::json::Doc<16, 128> bad1;
+      CHECK(fn::ParseKeyValues(bad1, "\"a\" \"b").code !=
+            fn::json::Err::None);
+      fn::json::Doc<16, 128> bad2;
+      CHECK(fn::ParseKeyValues(bad2, "\"a\"\n{\n\"b\" \"c\"\n").code !=
+            fn::json::Err::None);
+      // Битый \u-escape — ошибка (как в JSON SAX), а не U+FFFD + литералы.
+      fn::json::Doc<16, 128> bad3;
+      CHECK(fn::ParseKeyValues(bad3, "\"a\" \"\\u00ZZ\"").code !=
+            fn::json::Err::None);
+      fn::json::Doc<16, 128> bad4;
+      CHECK(fn::ParseKeyValues(bad4, "\"a\" \"\\u12\"").code !=
+            fn::json::Err::None);
+    }
+    // Валидный \u разворачивается, как в JSON.
+    {
+      fn::json::Doc<16, 128> doc_u;
+      CHECK(fn::ParseKeyValues(doc_u, "\"a\" \"\\u0041\\u00e9\"").code ==
+            fn::json::Err::None);
+      const fn::json::Node *u = nullptr;
+      for (uint32_t i = 0, nk = doc_u.Children(doc_u.Root()); i < nk; ++i) {
+        const fn::json::Node *m = doc_u.At(doc_u.ChildAt(doc_u.Root(), i));
+        if (m != nullptr && m->key == "a")
+          u = m;
+      }
+      CHECK(u != nullptr && u->str == "A\xC3\xA9");
+    }
+  }
+
+  // 6. KV3: шапка + JSON-тело туда-обратно; без шапки — ошибка.
+  {
+    fn::json::Doc<32, 512> doc;
+    CHECK(fn::ParseKv3(doc,
+                        "<!-- kv3 encoding:text:version{fn-kv3:1} -->\n"
+                        "{\"a\":1,\"b\":[true,null],\"s\":\"x\\\"y\"}")
+              .code == fn::json::Err::None);
+    const fn::json::Node *a = Sam186Find(doc, "a");
+    CHECK(a != nullptr && a->type == fn::json::Type::Int &&
+          a->integer == 1);
+    fn::StrBuf<512> kb;
+    fn::WriteKv3(doc, kb);
+    CHECK(kb.View().substr(0, 7) == "<!-- kv");
+    fn::json::Doc<32, 512> doc_b;
+    CHECK(fn::ParseKv3(doc_b, kb.View()).code == fn::json::Err::None);
+    const fn::json::Node *a2 = Sam186Find(doc_b, "a");
+    CHECK(a2 != nullptr && a2->type == fn::json::Type::Int &&
+          a2->integer == 1);
+    fn::json::Doc<16, 128> bad;
+    CHECK(fn::ParseKv3(bad, "{\"a\":1}").code != fn::json::Err::None);
+  }
+
+  // 7. Task: симметричная передача (глубина без роста стека), точка
+  // вызова R-16 прямым синтаксисом, большой кадр, чужой промис.
+  {
+    g_sam186_depth = 0;
+    g_sam186_file = nullptr;
+    g_sam186_line = 0;
+    auto root = Sam186Chain(64);
+    int guard = 0;
+    while (root.Step() && guard < 1000)
+      ++guard;
+    CHECK(root.IsDone());
+    CHECK(root.Result().HasValue() && *root.Result() == 64);
+    CHECK(g_sam186_depth == 65u);
+    CHECK(g_sam186_file != nullptr &&
+          std::string_view(g_sam186_file)
+                  .ends_with("fentanyl_sdk_tests.cpp"));
+    CHECK(g_sam186_line != 0u);
+    // Большой кадр: 2 КБ локального состояния переживают тик.
+    auto big = Sam186BigFrame();
+    while (big.Step()) {
+    }
+    CHECK(big.IsDone() && big.Result().HasValue() &&
+          *big.Result() == 130048u);
+    // Чужой промис (не TaskPromiseBase): передача без poll-спина.
+    auto f = Sam186ForeignConsumer();
+    f.h.resume();
+    CHECK(f.h.done() && f.h.promise().result == 41);
+  }
+
+  // 8. Отмена родителя отменяет ребёнка и запускает его Defer.
+  {
+    host.MockReset();
+    host.MockSetTime(500.0f, 470.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    bool defer_ran = false;
+    auto parent = Sam186Parent(&defer_ran);
+    parent.Step();
+    CHECK(parent.IsRunning() && !defer_ran);
+    host.Tick(1, 0.033f);
+    CHECK(parent.IsRunning() && !defer_ran);
+    parent.Cancel();
+    CHECK(defer_ran);
+    CHECK(!parent.IsRunning());
+    host.Tick(2, 0.033f); // drain собственных диспачей ребёнка
+  }
+
+  // 9. Generator: ленивый обход; Stream: pull-поток в Task.
+  {
+    int sum = 0;
+    for (int v : Sam186Gen())
+      sum += v;
+    CHECK(sum == 6);
+    auto g = Sam186Gen();
+    CHECK(g.MoveNext() && g.HasValue() && *g.Current() == 1);
+    auto empty = Sam186GenEmpty();
+    CHECK(!empty.MoveNext() && !empty.HasValue());
+    fn::Stream<int> s;
+    auto c = Sam186Consume(s);
+    c.Step();
+    CHECK(c.IsRunning());
+    CHECK(s.Push(10));
+    CHECK(s.Push(20));
+    s.Close();
+    CHECK(c.IsDone());
+    CHECK(c.Result().HasValue() && *c.Result() == 30);
+  }
+
+  // 10. Пред-шагнутый Middle (legacy-полл на in-flight Leaf): прямой случай
+  // доводится опросом владельца, вложенный — только прямой связью
+  // завершения parent/final_suspend. Без линка вложенная цепочка висит:
+  // Scheduler Step-ит только Grandparent, а тот паркуется в awaiting_child.
+  {
+    host.MockReset();
+    host.MockSetTime(500.0f, 470.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    // Прямой случай: Outer опрашивает пред-шагнутый Middle.
+    auto leaf = Sam186LeafTicks();
+    leaf.Step();
+    CHECK(leaf.IsRunning());
+    auto middle = Sam186AddOne(std::move(leaf));
+    middle.Step();
+    CHECK(middle.IsRunning());
+    auto outer = Sam186AddOne(std::move(middle));
+    uint32_t tick_no = 0;
+    int guard = 0;
+    while (!outer.IsDone() && guard < 10) {
+      outer.Step();
+      host.Tick(++tick_no, 0.033f);
+      ++guard;
+    }
+    CHECK(outer.IsDone());
+    CHECK(outer.Result().HasValue() && *outer.Result() == 9);
+    // Вложенный случай: Grandparent симметрично ждёт Outer, Outer и Middle
+    // висят на legacy-полле. Двигает только Step Grandparent + тики.
+    host.MockReset();
+    host.MockSetTime(500.0f, 470.0f,
+                     static_cast<int32_t>(Enum::GameState::GameInProgress),
+                     true);
+    auto leaf2 = Sam186LeafTicks();
+    leaf2.Step();
+    CHECK(leaf2.IsRunning());
+    auto middle2 = Sam186AddOne(std::move(leaf2));
+    middle2.Step();
+    CHECK(middle2.IsRunning());
+    auto outer2 = Sam186AddOne(std::move(middle2));
+    auto grand = Sam186AddOne(std::move(outer2));
+    uint32_t tick_no2 = 0;
+    int guard2 = 0;
+    while (!grand.IsDone() && guard2 < 10) {
+      grand.Step();
+      host.Tick(++tick_no2, 0.033f);
+      ++guard2;
+    }
+    CHECK(grand.IsDone());
+    CHECK(grand.Result().HasValue() && *grand.Result() == 10);
+  }
+
+  std::printf("[Suite 186] PASSED\n");
   return true;
 }
 
@@ -27477,10 +28420,12 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam187(host, api);
+  ok = ok && RunSuiteSam190(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);
+  ok = ok && RunSuite186Sam186(host, api);
   ok = ok && RunSuiteSam181(host, api);
   ok = ok && RunSuiteSam182(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);

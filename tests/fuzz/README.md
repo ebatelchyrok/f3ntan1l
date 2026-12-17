@@ -12,6 +12,7 @@ seeds plus a bounded deterministic mutation loop (`--seconds/--iters/--seed`).
 |---|---|---|
 | `fuzz_coff_audit.cpp` | `FentanylCoffAuditBuffer` (host DLL) | needs `--host-dll`; corpus = real `.obj` from buck-out |
 | `fuzz_proto_view.cpp` | `dota::proto::ProtoView` (header-only) | portable; also runs on Linux CI under libFuzzer |
+| `fuzz_fn_jsonkv.cpp` | `fn::json` Dom/SAX + `fn::kv` KV1/KV3 (header-only) | portable; also runs on Linux CI under libFuzzer (SAM-186) |
 | `kv.rs::fuzz_kv_no_panic_no_hang` | GameIR KeyValues parser | `cargo test` (`FUZZ_KV_ITERS`, default 2000) |
 
 Run: `just fuzz-short` (PR, seconds) / `just fuzz-long` (scheduled).

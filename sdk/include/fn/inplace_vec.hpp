@@ -87,16 +87,20 @@ class InplaceVec {
     }
 
 public:
+    using value_type = T;
+
     // What: empty vector, no elements constructed.
     // Low-level: zero-fill of the inline header only, no host verbs.
     // Cost: no allocations, no locks.
     // Thread: any thread, any tick phase.
     constexpr InplaceVec() noexcept = default;
 
-    // What: destroy live elements, keep capacity.
+    // What: destroy live elements, keep capacity (trivial when T is trivially
+    // destructible, so literal aggregates holding InplaceVec stay constexpr).
     // Low-level: runs T dtors inline, no host verbs.
     // Cost: O(size) destructor calls, no locks.
     // Thread: owning thread only.
+    ~InplaceVec() requires std::is_trivially_destructible_v<T> = default;
     ~InplaceVec() noexcept { Clear(); }
 
     InplaceVec(const InplaceVec&) = delete;
@@ -299,6 +303,18 @@ public:
     // Cost: free.
     // Thread: any thread.
     static constexpr size_t Capacity() noexcept { return N; }
+
+    // What: pointer to the inline base; live prefix is [0, Size()).
+    // Low-level: header address, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread while the vector is not mutated.
+    T* Data() noexcept { return reinterpret_cast<T*>(buf_); }
+
+    // What: const pointer to the inline base.
+    // Low-level: header address, no host verbs.
+    // Cost: O(1), no locks.
+    // Thread: any thread while the vector is not mutated.
+    const T* Data() const noexcept { return reinterpret_cast<const T*>(buf_); }
 
     // What: true when no elements are live, fn spelling.
     // Low-level: header compare, no host verbs.

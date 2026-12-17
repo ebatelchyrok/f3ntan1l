@@ -10,6 +10,7 @@
 #include "dota/phase.hpp"
 #include "dota/prediction.hpp"
 #include "dota/services.hpp"
+#include "dota/value_kinds.hpp"
 #include "fn/strbuf.hpp"
 
 #include <initializer_list>
@@ -1966,6 +1967,16 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
                 "без поколения она протухает молча. Храните dota::Live<T> и "
                 "открывайте вид в тике через live.Now(g). См. "
                 "docs/migration_live.md.");
+  // SAM-190 E15: Sim<T> в состоянии плагина запрещён (значение живёт только
+  // внутри ветви, ветвь — не дольше выдавшего WorkerCtx). Хранить —
+  // dota::Live<T>/dota::Snap<T>. То же ограничение зонда: приватные поля
+  // не-агрегатов — попольно через dota::RequireSimLocal.
+  static_assert(!::dota::detail_simkind::ContainsSim<ScriptClass>(),
+                "[SAM190-E15] Sim<T> нельзя хранить в состоянии плагина: "
+                "значение живёт только внутри ветви (ветвь — не дольше "
+                "выдавшего WorkerCtx). Храните dota::Live<T> или "
+                "dota::Snap<T> и вводите ручку в ветвь через branch.Of(live). "
+                "См. docs/value_kinds.md.");
   // SAM-160: single-major gate. Same major with pin drift loads: the table
   // is append-only, so an older plugin only calls indices that still exist.
   // The other direction (new plugin on an old host) is rejected host-side
