@@ -27168,7 +27168,12 @@ bool RunSuiteSam233() {
       ++guard;
     sim::SearchResult b = sim::SearchBest(st);
     CHECK(b.has_plan && b.refined && b.best_hash != 0u);
-    CHECK(st.nodes == 4u && b.nodes == 4u);
+    CHECK(st.nodes == 4u && b.nodes <= st.nodes);
+    // Порядок refine задаёт coarse-ранжирование float-средних: победитель может
+    // уточниться первым (b.nodes == 3) или последним (b.nodes == 4) в
+    // зависимости от компилятора; инвариант — refined Cast-фраг, как выше.
+    CHECK(b.plan.count == 1u && b.plan.steps[0].kind == sim::PlanStepKind::Cast);
+    CHECK(b.outcome.chance == 1.0f);
     CHECK(!sim::SearchStep(st, 64u) && st.nodes == 4u);
     // Жёсткий cap узлов: поиск останавливается, ответ coarse.
     sim::SearchConfig capped = Sam233KillCfg();
