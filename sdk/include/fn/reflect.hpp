@@ -21,9 +21,10 @@ namespace detail {
 
 struct ProbeArg {
     // Rvalue conversion so aggregate-arity probing also accepts move-only
-    // members (e.g. fn::InplaceVec: movable but not copyable); copyable
-    // members still convert through the same function, and reference
-    // collapsing keeps reference members probing as before.
+    // members (e.g. SAM-192 Script/UnitScripts via movable CancelSource,
+    // fn::InplaceVec: movable but not copyable); copyable members still
+    // convert through the same function, and reference collapsing keeps
+    // reference members probing as before.
     template <class T>
     constexpr operator T&&() const noexcept;
 };
