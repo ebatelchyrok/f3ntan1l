@@ -30244,7 +30244,11 @@ bool RunSuiteSam219() {
   {
     Grid g;
     g.Init(32, 16);
-    for (uint32_t x = 0; x < 32; ++x)
+    // Partial-width stripe: the endpoints (x=1, x=30) stay safe, so a
+    // zero-danger detour around the stripe exists. A full-width stripe
+    // would force every path to step on danger (endpoints included),
+    // making the max_danger == 0 check below unachievable.
+    for (uint32_t x = 8; x < 24; ++x)
       for (uint32_t y = 6; y <= 9; ++y) g.snap.SetDanger(x, y, 10.0f);
     Scratch sc;
     sc.Init(g.snap);
