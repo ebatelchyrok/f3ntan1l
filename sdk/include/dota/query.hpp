@@ -1423,9 +1423,12 @@ inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 // Low-level: LocalHero() plus the runtime-name-hash check of As<HeroT>().
 // Cost: one verb per call; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
+// NOTE (SAM-198 fix 4): [[deprecated]] sits after the template-head —
+// MSVC 19.44 rejects the attribute before `template <...>` (C2059).
+template <typename HeroT>
 [[deprecated("Legacy static entry (SAM-198): use g.Me() + As<HeroT>/dota::q; "
              "removal in V3-24, see docs/api_migration.md")]]
-template <typename HeroT> inline fn::Option<HeroT> Me() noexcept {
+inline fn::Option<HeroT> Me() noexcept {
   CHero me = ::dota::Heroes::GetLocal();
   if (!me)
     return {};

@@ -16,9 +16,11 @@ namespace dota {
 // Linear per-frame arena allocator: O(1) pointer bump, zero free() calls
 class FrameArena {
 public:
+    // NOTE (SAM-198 fix 4): [[deprecated]] after the template-head — MSVC
+    // 19.44 rejects the attribute before `template <...>` (C2059).
+    template <typename T>
     [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
                  "removal in V3-24, see docs/api_migration.md")]]
-    template <typename T>
     static std::span<T> AllocSpan(size_t count) noexcept {
         if (count == 0) return {};
         if (!detail::g_Api || !detail::g_Api->Arena_Alloc) return {};
