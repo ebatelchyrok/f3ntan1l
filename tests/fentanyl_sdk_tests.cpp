@@ -30380,10 +30380,10 @@ bool RunSuiteSam219() {
                                   dota::Duration{60.0f}, o, sc.View()));
     CHECK(!dota::nav::IsReachable(g.snap, CellPos{2, 2}, CellPos{5, 5},
                                   dota::Duration{0.01f}, o, sc.View()));
-    auto near = dota::nav::NearestWalkable(g.snap, g.snap.CellToWorld(CellPos{10, 5}),
-                                           dota::Distance{300.0f}, {});
-    CHECK(near.HasValue());
-    CHECK(dota::nav::IsPassable(g.snap, near->x, near->y, {}));
+    auto nearest = dota::nav::NearestWalkable(g.snap, g.snap.CellToWorld(CellPos{10, 5}),
+                                              dota::Distance{300.0f}, {});
+    CHECK(nearest.HasValue());
+    CHECK(dota::nav::IsPassable(g.snap, nearest->x, nearest->y, {}));
   }
 
   // 8. Eta is an Estimate with danger-discounted confidence (O-17).
