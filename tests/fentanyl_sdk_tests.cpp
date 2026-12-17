@@ -26843,6 +26843,469 @@ bool RunSuiteSam228(const HostBindings &host, const dota::detail::CoreApiTable *
   return true;
 }
 
+// ==================== SUITE SAM-233: search over branches ====================
+// plan_v3 W-06…W-10, W-13 (В6-3): поведение врага в ветке, совместные планы,
+// оценка позиции, поиск с лимитом + anytime, продолжение между тиками,
+// результат только своими ордерами. Без хоста: чистые ветви sim::World.
+sim::World Sam233Duel() noexcept {
+  sim::World w;
+  sim::Unit a = Sam228Melee(1u, 0.0f, 2u);
+  a.abilities[0] = Sam228Nuke();
+  (void)w.AddUnit(a);
+  sim::Unit v = Sam228Melee(2u, 400.0f, 3u);
+  v.hp = 400.0f;
+  v.max_hp = 1000.0f;
+  v.magic_resist = 0.25f;
+  (void)w.AddUnit(v);
+  sim::Unit c = Sam228Melee(3u, 700.0f, 3u);
+  (void)w.AddUnit(c);
+  return w;
+}
+
+struct Sam233HookCtx {
+  const uint32_t *own = nullptr;
+  uint32_t own_count = 0u;
+  uint32_t *calls = nullptr;
+};
+
+void Sam233HookAttackNearest(sim::World &w, uint32_t enemy, void *ctx) noexcept {
+  const auto *h = static_cast<const Sam233HookCtx *>(ctx);
+  if (h == nullptr || h->calls == nullptr)
+    return;
+  ++(*h->calls);
+  if (h->own == nullptr)
+    return;
+  const uint32_t near = sim::detail::NearestOwn(w, h->own, h->own_count, enemy);
+  if (near != sim::kNoIndex)
+    w.Attack(enemy, near);
+}
+
+sim::SearchConfig Sam233KillCfg() noexcept {
+  sim::SearchConfig cfg;
+  cfg.horizon = Duration{2.0f};
+  cfg.max_nodes = sim::kMaxCandidates;
+  cfg.refine_top = 16u;
+  cfg.seed = 42u;
+  cfg.deadline_sec = 0.0;
+  cfg.refine_fidelity = sim::Fidelity::Normal;
+  cfg.enemy.policy = sim::EnemyPolicy::Likely;
+  cfg.enemy.samples = 1u;
+  cfg.scores.terms[0] = sim::ScoreTerm{sim::ScoreKill, 1.0f};
+  cfg.scores.terms[1] = sim::ScoreTerm{sim::ScoreHpLeft, 0.2f};
+  cfg.scores.count = 2u;
+  cfg.ctx.target = 1u;
+  cfg.ctx.me = 0u;
+  cfg.ctx.target_hp_before = 400.0f;
+  cfg.ctx.own[0] = 0u;
+  cfg.ctx.own_count = 1u;
+  cfg.goal = sim::GoalTargetDead;
+  return cfg;
+}
+
+sim::SearchState Sam233RunAll(const sim::World &root, const sim::SearchParams &p,
+                              const sim::SearchConfig &cfg) {
+  sim::SearchState st = sim::InitSearch(root, p, cfg);
+  for (int i = 0; i < 10000 && sim::SearchStep(st, 64u); ++i) {
+  }
+  return st;
+}
+
+bool RunSuiteSam233() {
+  std::printf("[Suite SAM-233] Enemy behavior, joint plans, scoring, search...\\n");
+
+  // 1. Layout: тривиально копируемые value-типы; пустое состояние — без плана.
+  {
+    static_assert(std::is_trivially_copyable_v<sim::PlanStep>);
+    static_assert(std::is_trivially_copyable_v<sim::Plan>);
+    static_assert(std::is_trivially_copyable_v<sim::ScoreCtx>);
+    static_assert(std::is_trivially_copyable_v<sim::SearchConfig>);
+    static_assert(std::is_trivially_copyable_v<sim::SearchState>);
+    sim::SearchState st{};
+    CHECK(!sim::SearchBest(st).has_plan);
+    CHECK(sim::SearchBest(st).nodes == 0u);
+    CHECK(!sim::SearchStep(st, 64u));
+  }
+
+  // 2. Политики врага (W-06).
+  {
+    const uint32_t own[] = {0u};
+    sim::EnemyModel passive;
+    passive.policy = sim::EnemyPolicy::Passive;
+    sim::World a = Sam233Duel();
+    sim::World p = a.Fork();
+    sim::ApplyEnemyBehavior(p, own, 1u, 2u, passive, 7u);
+    p.Advance(Duration{1.0f});
+    sim::World q = a.Fork();
+    q.Advance(Duration{1.0f});
+    CHECK(p.Hash() == q.Hash());
+    // Custom без хука — тоже Passive.
+    sim::World c1 = a.Fork();
+    sim::EnemyModel cn;
+    cn.policy = sim::EnemyPolicy::Custom;
+    cn.hook = nullptr;
+    sim::ApplyEnemyBehavior(c1, own, 1u, 2u, cn, 7u);
+    c1.Advance(Duration{1.0f});
+    CHECK(c1.Hash() == q.Hash());
+    // Likely: полный hp — атака ближайшего своего; низкий hp — бегство.
+    sim::World w = Sam233Duel();
+    sim::EnemyModel likely;
+    likely.policy = sim::EnemyPolicy::Likely;
+    sim::ApplyEnemyBehavior(w, own, 1u, 2u, likely, 7u);
+    CHECK(w.Get(1).has_attack && w.Get(1).attack_target == 0u);
+    CHECK(w.Get(2).has_attack && w.Get(2).attack_target == 0u);
+    sim::World f = Sam233Duel();
+    sim::Unit *fv = f.Mutable(1u);
+    CHECK(fv != nullptr);
+    fv->hp = 100.0f;
+    sim::ApplyEnemyBehavior(f, own, 1u, 2u, likely, 7u);
+    CHECK(f.Get(1).has_move && !f.Get(1).has_attack);
+    const float fx0 = f.Get(1).pos.x;
+    f.Advance(Duration{1.0f});
+    CHECK(f.Get(1).pos.x > fx0);
+    // Worst: оба врага давят самого слабого своего.
+    sim::World w2 = Sam233Duel();
+    sim::Unit ally = Sam228Melee(4u, 100.0f, 2u);
+    ally.hp = 50.0f;
+    ally.max_hp = 1000.0f;
+    (void)w2.AddUnit(ally);
+    const uint32_t own2[] = {0u, 3u};
+    sim::EnemyModel worst;
+    worst.policy = sim::EnemyPolicy::Worst;
+    sim::ApplyEnemyBehavior(w2, own2, 2u, 2u, worst, 7u);
+    CHECK(w2.Get(1).attack_target == 3u && w2.Get(2).attack_target == 3u);
+    // Sampled: один сид — один исход.
+    sim::EnemyModel smp;
+    smp.policy = sim::EnemyPolicy::Sampled;
+    smp.samples = 4u;
+    sim::World s1 = Sam233Duel();
+    sim::ApplyEnemyBehavior(s1, own, 1u, 2u, smp, 99u);
+    s1.Advance(Duration{1.0f});
+    sim::World s2 = Sam233Duel();
+    sim::ApplyEnemyBehavior(s2, own, 1u, 2u, smp, 99u);
+    s2.Advance(Duration{1.0f});
+    CHECK(s1.Hash() == s2.Hash());
+    // Profile: хук автора вызывается для каждого чужого.
+    uint32_t calls = 0u;
+    Sam233HookCtx hctx{own, 1u, &calls};
+    sim::EnemyModel prof;
+    prof.policy = sim::EnemyPolicy::Profile;
+    prof.hook = Sam233HookAttackNearest;
+    prof.hook_ctx = &hctx;
+    sim::World hw = Sam233Duel();
+    sim::ApplyEnemyBehavior(hw, own, 1u, 2u, prof, 7u);
+    CHECK(calls == 2u);
+    CHECK(hw.Get(1).has_attack && hw.Get(1).attack_target == 0u);
+  }
+
+  // 3. Совместные планы (W-07): одометр, cap, hold, пустые входы.
+  {
+    sim::UnitOptions opts[2]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    opts[1].count = 2u;
+    opts[1].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 2u, Vec3{}, 0u};
+    opts[1].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{100.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u, 3u};
+    sim::Plan out[4]{};
+    CHECK(sim::BuildJointPlans(own, 2u, opts, out, 4u) == 4u);
+    CHECK(out[0].count == 2u && out[0].steps[0].kind == sim::PlanStepKind::Attack);
+    CHECK(out[0].steps[0].unit == 0u && out[0].steps[1].unit == 3u);
+    CHECK(out[1].steps[0].kind == sim::PlanStepKind::Move);
+    CHECK(out[1].steps[1].kind == sim::PlanStepKind::Attack);
+    sim::Plan cut[4]{};
+    CHECK(sim::BuildJointPlans(own, 2u, opts, cut, 3u) == 3u);
+    sim::UnitOptions hold[2]{};
+    hold[0] = opts[0];
+    sim::Plan hout[4]{};
+    CHECK(sim::BuildJointPlans(own, 2u, hold, hout, 4u) == 2u);
+    CHECK(hout[0].count == 1u && hout[0].steps[0].unit == 0u);
+    CHECK(sim::BuildJointPlans(nullptr, 0u, opts, out, 4u) == 0u);
+    CHECK(sim::BuildJointPlans(own, 2u, opts, out, 0u) == 0u);
+    sim::World w = Sam233Duel();
+    sim::Unit ally = Sam228Melee(4u, 100.0f, 2u);
+    (void)w.AddUnit(ally);
+    CHECK(sim::ApplyPlan(w, out[0]));
+    CHECK(w.Get(0).has_attack && w.Get(3).has_attack);
+    // Ложный приказ не роняет остальные и виден в итоге (сухой прогон).
+    sim::Plan bad{};
+    bad.count = 2u;
+    bad.steps[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    bad.steps[1] = sim::PlanStep{9u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    CHECK(!sim::ApplyPlan(w, bad));
+    CHECK(w.Get(0).has_attack);
+  }
+
+  // 4. Оценка (W-08).
+  {
+    sim::World w = Sam233Duel();
+    sim::ScoreCtx ctx{};
+    ctx.target = 1u;
+    ctx.me = 0u;
+    ctx.target_hp_before = 400.0f;
+    ctx.own[0] = 0u;
+    ctx.own_count = 1u;
+    CHECK(sim::ScoreKill(w, ctx) == 0.0f);
+    CHECK_NEAR(sim::ScoreDamage(w, ctx), 0.0, 1e-6);
+    CHECK_NEAR(sim::ScoreHpLeft(w, ctx), 1.0, 1e-6);
+    CHECK_NEAR(sim::ScoreManaLeft(w, ctx), 1.0, 1e-6);
+    CHECK_NEAR(sim::ScoreRisk(w, ctx), 0.0, 1e-6);
+    CHECK_NEAR(sim::ScoreSurvival(w, ctx), 1.0, 1e-6);
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    w.Advance(Duration{1.0f});
+    CHECK_NEAR(w.Get(1).hp, 265.0, 1e-3);
+    CHECK(sim::ScoreKill(w, ctx) == 0.0f);
+    CHECK_NEAR(sim::ScoreDamage(w, ctx), 135.0 / 400.0, 1e-6);
+    CHECK(!sim::GoalTargetDead(w, ctx));
+    sim::World k = Sam233Duel();
+    sim::Unit *kv = k.Mutable(1u);
+    CHECK(kv != nullptr);
+    kv->hp = 10.0f;
+    CHECK(k.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    k.Advance(Duration{1.0f});
+    CHECK(!k.Get(1).alive && sim::ScoreKill(k, ctx) == 1.0f);
+    CHECK(sim::GoalTargetDead(k, ctx));
+    sim::ScoreCard card{};
+    card.terms[0] = sim::ScoreTerm{sim::ScoreKill, 2.0f};
+    card.terms[1] = sim::ScoreTerm{nullptr, 5.0f};
+    card.terms[2] = sim::ScoreTerm{sim::ScoreHpLeft, 0.5f};
+    card.count = 3u;
+    CHECK_NEAR(card.Evaluate(k, ctx), 2.5, 1e-6);
+    sim::ScoreCtx bad{};
+    bad.me = 99u;
+    bad.target = 99u;
+    CHECK(sim::ScoreKill(k, bad) == 0.0f);
+    CHECK(sim::ScoreHpLeft(k, bad) == 0.0f);
+    CHECK(sim::ScoreDamage(k, bad) == 0.0f);
+    sim::ScoreCtx rctx{};
+    rctx.own[0] = 0u;
+    rctx.own[1] = 1u;
+    rctx.own_count = 2u;
+    sim::World r = Sam233Duel();
+    sim::Unit *rv = r.Mutable(1u);
+    CHECK(rv != nullptr);
+    rv->alive = false;
+    rv->hp = 0.0f;
+    CHECK_NEAR(sim::ScoreRisk(r, rctx), 1.0, 1e-6);
+    CHECK_NEAR(sim::ScoreSurvival(r, rctx), 0.5, 1e-6);
+    sim::ScoreCtx actx{};
+    actx.me = 0u;
+    actx.anchor = Vec3{0.0f, 0.0f, 0.0f};
+    actx.anchor_range = 0.0f;
+    CHECK(sim::ScoreReach(r, actx) == 1.0f);
+    actx.anchor = Vec3{1000.0f, 0.0f, 0.0f};
+    CHECK(sim::ScoreReach(r, actx) == 0.0f);
+    actx.anchor_range = 2000.0f;
+    CHECK_NEAR(sim::ScoreReach(r, actx), 0.5, 1e-6);
+    sim::Outcome fresh_out{};
+    CHECK(fresh_out.Confidence() == 1.0f);
+    fresh_out.unknown_share = 1.0f;
+    CHECK(fresh_out.Confidence() == 0.0f);
+  }
+
+  // 5. Детерминизм поиска при одном семени.
+  sim::SearchResult sam233_best{};
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState s1 = Sam233RunAll(root, p, cfg);
+    sim::SearchState s2 = Sam233RunAll(root, p, cfg);
+    sim::SearchResult b1 = sim::SearchBest(s1);
+    sim::SearchResult b2 = sim::SearchBest(s2);
+    CHECK(b1.has_plan && b2.has_plan && b1.refined && b2.refined);
+    CHECK(b1.plan.count == b2.plan.count);
+    for (uint32_t k = 0; k < b1.plan.count; ++k) {
+      CHECK(b1.plan.steps[k].unit == b2.plan.steps[k].unit);
+      CHECK(b1.plan.steps[k].kind == b2.plan.steps[k].kind);
+      CHECK(b1.plan.steps[k].target == b2.plan.steps[k].target);
+      CHECK(b1.plan.steps[k].slot == b2.plan.steps[k].slot);
+    }
+    CHECK(b1.outcome.mean == b2.outcome.mean);
+    CHECK(b1.outcome.chance == b2.outcome.chance);
+    CHECK(s1.nodes == s2.nodes);
+    CHECK(b1.best_hash == b2.best_hash && b1.best_hash != 0u);
+    // Нюк 135 по цели 120 hp — фраг: лучший план убивает.
+    CHECK(b1.plan.count == 1u && b1.plan.steps[0].kind == sim::PlanStepKind::Cast);
+    CHECK(b1.outcome.chance == 1.0f);
+    sam233_best = b1;
+  }
+
+  // 6. Anytime: ответ после первого узла; бюджет чанков; конец идемпотентен.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState st = sim::InitSearch(root, p, cfg);
+    CHECK(st.combos == 2u);
+    CHECK(sim::SearchStep(st, 0u));
+    CHECK(st.nodes == 0u && !sim::SearchBest(st).has_plan);
+    CHECK(sim::SearchStep(st, 1u));
+    CHECK(st.nodes == 1u);
+    CHECK(sim::SearchBest(st).has_plan && !sim::SearchBest(st).refined);
+    int guard = 0;
+    while (sim::SearchStep(st, 64u) && guard < 100)
+      ++guard;
+    sim::SearchResult b = sim::SearchBest(st);
+    CHECK(b.has_plan && b.refined && b.best_hash != 0u);
+    CHECK(st.nodes == 4u && b.nodes == 4u);
+    CHECK(!sim::SearchStep(st, 64u) && st.nodes == 4u);
+    // Жёсткий cap узлов: поиск останавливается, ответ coarse.
+    sim::SearchConfig capped = Sam233KillCfg();
+    capped.ctx.target_hp_before = 120.0f;
+    capped.max_nodes = 3u;
+    sim::SearchState s3 = Sam233RunAll(root, p, capped);
+    CHECK(s3.nodes == 3u && sim::SearchBest(s3).has_plan);
+    // Срок в будущем: поиск идёт до конца (путь deadline покрыт без флаков).
+    sim::SearchConfig dl = Sam233KillCfg();
+    dl.ctx.target_hp_before = 120.0f;
+    dl.deadline_sec = 3600.0;
+    sim::SearchState sd = Sam233RunAll(root, p, dl);
+    CHECK(sim::SearchBest(sd).has_plan && sim::SearchBest(sd).refined);
+    CHECK(!sim::SearchTimedOut(sd));
+  }
+
+  // 7. Продолжение между тиками (W-10): инкумбент первым, скан продолжается.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit *t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    sim::SearchState st = Sam233RunAll(root, p, cfg);
+    sim::SearchResult b0 = sim::SearchBest(st);
+    CHECK(b0.has_plan);
+    sim::World fresh = Sam233Duel();
+    sim::Unit *fe = fresh.Mutable(1u);
+    CHECK(fe != nullptr);
+    fe->hp = 120.0f;
+    fe->pos = Vec3{250.0f, 0.0f, 0.0f};
+    sim::SearchNextTick(st, fresh);
+    CHECK(!sim::SearchBest(st).has_plan && st.nodes == 0u);
+    CHECK(sim::SearchStep(st, 1u));
+    sim::SearchResult b1 = sim::SearchBest(st);
+    CHECK(b1.has_plan && b1.refined);
+    CHECK(b1.plan.count == b0.plan.count &&
+          b1.plan.steps[0].kind == b0.plan.steps[0].kind);
+    int guard = 0;
+    while (sim::SearchStep(st, 64u) && guard < 100)
+      ++guard;
+    CHECK(sim::SearchBest(st).has_plan);
+  }
+
+  // 8. Транспозиции: повтор плана не пересчитывается.
+  {
+    sim::World root = Sam233Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    opts[0].options[1] = opts[0].options[0];
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.refine_top = 0u;
+    sim::SearchState st = Sam233RunAll(root, p, cfg);
+    CHECK(st.combos == 2u && st.nodes == 1u);
+    CHECK(sim::SearchBest(st).has_plan);
+  }
+
+  // 9. Только свои ордера (W-13): план не трогает чужих и живую игру.
+  {
+    CHECK(sam233_best.has_plan);
+    const uint32_t own[] = {0u};
+    for (uint32_t k = 0; k < sam233_best.plan.count; ++k) {
+      bool mine = false;
+      for (uint32_t j = 0; j < 1u; ++j)
+        mine = mine || sam233_best.plan.steps[k].unit == own[j];
+      CHECK(mine);
+    }
+    sim::World root = Sam233Duel();
+    const uint64_t before = root.Hash();
+    sim::World branch = root.Fork();
+    CHECK(sim::ApplyPlan(branch, sam233_best.plan));
+    CHECK(root.Hash() == before);
+  }
+
+  // 10. Бенч: узлы/с на эталонной позиции 2 своих + 3 чужих (цифра в CI-лог).
+  {
+    sim::World root;
+    for (uint32_t k = 0; k < 2u; ++k) {
+      sim::Unit a = Sam228Melee(10u + k, static_cast<float>(k) * 300.0f, 2u);
+      a.abilities[0] = Sam228Nuke();
+      (void)root.AddUnit(a);
+    }
+    for (uint32_t k = 0; k < 3u; ++k) {
+      sim::Unit e = Sam228Melee(20u + k, 600.0f + static_cast<float>(k) * 200.0f, 3u);
+      (void)root.AddUnit(e);
+    }
+    const uint32_t own[] = {0u, 1u};
+    sim::UnitOptions opts[2]{};
+    for (uint32_t u = 0; u < 2u; ++u) {
+      opts[u].count = 3u;
+      opts[u].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 2u, Vec3{}, 0u};
+      opts[u].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 2u, Vec3{}, 0u};
+      opts[u].options[2] =
+          sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{300.0f, 0.0f, 0.0f}, 0u};
+    }
+    sim::SearchParams p{own, 2u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target = 2u;
+    cfg.ctx.me = 0u;
+    cfg.ctx.target_hp_before = 1000.0f;
+    cfg.ctx.own[0] = 0u;
+    cfg.ctx.own[1] = 1u;
+    cfg.ctx.own_count = 2u;
+    sim::SearchState warm = Sam233RunAll(root, p, cfg);
+    CHECK(sim::SearchBest(warm).has_plan);
+    const uint32_t combos = warm.combos;
+    constexpr int kIters = 20;
+    auto t0 = std::chrono::steady_clock::now();
+    uint64_t nodes = 0u;
+    for (int i = 0; i < kIters; ++i) {
+      sim::SearchState st = Sam233RunAll(root, p, cfg);
+      nodes += st.nodes;
+    }
+    auto t1 = std::chrono::steady_clock::now();
+    const double sec =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count() / 1e9;
+    const double nps = sec > 0.0 ? static_cast<double>(nodes) / sec : 0.0;
+    std::printf("[BENCH sam233_search] combos=%u nodes=%llu %.0f nodes/s\\n", combos,
+                static_cast<unsigned long long>(nodes), nps);
+    CHECK(nodes > 0u);
+  }
+
+  std::printf("[Suite SAM-233] PASSED\\n");
+  return true;
+}
+
 // SAM-178: две ступеньки для end-to-end теста Extension (реестр + вызов).
 static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
 static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
@@ -28820,6 +29283,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam187(host, api);
   ok = ok && RunSuiteSam190(host, api);
   ok = ok && RunSuiteSam228(host, api);
+  ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
