@@ -844,8 +844,16 @@ void WireReloadedState(T& inst, std::string_view plugin) {
                   "[SAM196] kStateVersion needs a reflectable aggregate state.");
     restored = RestoreReloadedState(inst, plugin, info);
   }
-  if (restored)
-    CarryStashedBranches(inst, info.to_version, plugin);
+  // SAM-196 CI (MSVC C3615): the carry instantiates a reflect walk over T,
+  // whose field-name derivation constant-evaluates a T instance — impossible
+  // for states with fn::Vec members (e.g. Sam126LionCombo::pending_). restored
+  // is only ever true inside the cfg/versioned branches above, so guarding on
+  // the same condition preserves behavior and skips the instantiation for
+  // plain states.
+  if constexpr (config::HasCfg<T> || HasStateVersion<T>) {
+    if (restored)
+      CarryStashedBranches(inst, info.to_version, plugin);
+  }
   if constexpr (HasOnReload<T>) {
     ::dota::ctx::InitCtx init;
     inst.OnReload(init, info);

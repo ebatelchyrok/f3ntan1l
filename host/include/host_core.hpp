@@ -419,12 +419,6 @@ public:
     // Null when the object carried no usable .pdata.
     void *func_table = nullptr;
     uint32_t func_table_count = 0;
-    // SAM-196: cached DotaPluginEntry of the mapped image. Set by LoadInto
-    // on success; the reload rollback re-runs the OLD image from this
-    // address (re-map is impossible — relocations were already applied),
-    // so the old generation reboots in place when the new image fails.
-    bool (*reload_entry)(const dota::detail::CoreApiTable *,
-                         dota::PluginCallbacks *) = nullptr;
   };
 
   // Machine-checkable audit outcome for AuditBuffer().
@@ -831,11 +825,7 @@ public:
 private:
   void UnloadManualLocked();
   bool ReloadCoffAt(size_t index, ReloadReason reason);
-  // SAM-196: keep_image skips only the destructive tail (image free,
-  // api reset, loaded/Gone bookkeeping) so a failed reload can reboot the
-  // old generation from the kept image. Teardown (OnUnload, job drain,
-  // ownership sweep, unpublish) always runs.
-  bool UnloadCoffAt(size_t index, bool keep_image = false);
+  bool UnloadCoffAt(size_t index);
 };
 
 class SchemaBridge {
