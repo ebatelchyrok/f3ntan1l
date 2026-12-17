@@ -26519,7 +26519,9 @@ void S194_B(fn::Read<ThreatRes> r, fn::Write<dota::sys::Orders> o,
   const ThreatRes *ro = r.Get<ThreatRes>();
   const int v = ro != nullptr ? ro->v : -1000;
   PushTag(o.Get<dota::sys::Orders>(), 210 + v, t.tick);
-  if (t.polls != nullptr && !g_meet_on.load(std::memory_order_relaxed))
+  // Notes stay on during the rendezvous too: the tracker is thread-safe,
+  // every system in the wave may note concurrently.
+  if (t.polls != nullptr)
     t.polls->Note("s194-wait", false);
 }
 
@@ -26533,7 +26535,7 @@ void S194_C(fn::Write<ManaRes> w, fn::Read<dota::Column<&Unit::Hp>> col,
     MeetArrive(g_meet_c);
     g_spins_c = MeetWait(g_meet_a);
   }
-  if (t.polls != nullptr && !g_meet_on.load(std::memory_order_relaxed))
+  if (t.polls != nullptr)
     t.polls->Note("s194-wait", true);
 }
 
@@ -26556,7 +26558,7 @@ void S194_E(fn::Read<dota::sys::Snapshot, ThreatRes> r, fn::Write<SnapSeen> w,
     m->seen = (s != nullptr);
     m->threat_v = ro != nullptr ? ro->v : -1000;
   }
-  if (t.polls != nullptr && !g_meet_on.load(std::memory_order_relaxed))
+  if (t.polls != nullptr)
     t.polls->Note("s194-snap", true);
 }
 
@@ -26645,8 +26647,19 @@ bool RunSuiteSam194(const HostBindings &host,
   rt.out_cap = 16;
   rt.deterministic = false;
 
-  // 1. Parallel run: A|C share wave 0 (rendezvous proves overlap), B and D
-  // serialize after them; the merge stays in system-ID order either way.
+  // 1. Parallel run: A|C share wave 0 (rendezvous proves overlap), B and E
+  // share wave 1, D runs last; the merge stays in system-ID order either way.
+  // QA runs this proof on 16 workers, so force 16 here (restored below).
+  uint32_t sam194_saved_workers = 1;
+  {
+    dota::JobsPoolInfo pi0{};
+    if (api != nullptr && api->Jobs_PoolInfo != nullptr)
+      api->Jobs_PoolInfo(&pi0);
+    if (pi0.worker_count != 0)
+      sam194_saved_workers = pi0.worker_count;
+  }
+  CHECK(host.JobsSetWorkerCountForTest != nullptr);
+  CHECK(host.JobsSetWorkerCountForTest(16));
   sam194::g_meet_a.store(0);
   sam194::g_meet_c.store(0);
   sam194::g_meet_on.store(true);
@@ -26671,16 +26684,26 @@ bool RunSuiteSam194(const HostBindings &host,
       api->Jobs_PoolInfo(&pi);
     std::printf("[Suite SAM-194] pool workers=%u rendezvous spins a=%d c=%d\n",
                 pi.worker_count, sam194::g_spins_a, sam194::g_spins_c);
+    // Overlap proof: both sides of the wave-0 rendezvous arrived while the
+    // peer was still inside, and the trace shows two distinct tasks.
+    // Every system ran exactly once either way.
+    uint64_t task_a = 0, task_c = 0;
+    bool ran[5] = {};
+    for (uint32_t i = 0; i < st.traced && i < 16; ++i) {
+      if (tbuf[i].sys == 0)
+        task_a = tbuf[i].task;
+      if (tbuf[i].sys == 2)
+        task_c = tbuf[i].task;
+      ran[tbuf[i].sys] = true;
+    }
+    for (int i = 0; i < 5; ++i)
+      CHECK(ran[i]);
     if (pi.worker_count >= 2) {
       CHECK(sam194::g_spins_a < sam194::kMeetBound);
       CHECK(sam194::g_spins_c < sam194::kMeetBound);
+      if (task_a != 0 && task_c != 0)
+        CHECK(task_a != task_c);
     }
-    // Every system ran exactly once.
-    bool ran[5] = {};
-    for (uint32_t i = 0; i < st.traced && i < 16; ++i)
-      ran[tbuf[i].sys] = true;
-    for (int i = 0; i < 5; ++i)
-      CHECK(ran[i]);
   }
 
   // 2. Determinism: same tick+plugin rerun (parallel) is byte-identical;
@@ -26712,14 +26735,13 @@ bool RunSuiteSam194(const HostBindings &host,
   polls = dota::sys::PollTracker{};
   std::memset(out, 0, sizeof(out));
   rt.deterministic = false;
-  sam194::g_meet_a.store(0);
-  sam194::g_meet_c.store(0);
-  sam194::g_meet_on.store(true);
+  sam194::g_meet_on.store(false); // no rendezvous: every system notes, the
+                                  // merge must still match st byte-for-byte
   fn::RunStats st2 = graph.Run(rt);
-  sam194::g_meet_on.store(false);
   CHECK(st2.ok && st2.orders == first_n);
   CHECK(std::memcmp(out, first, first_n * sizeof(OrderEvent)) == 0);
   CHECK(threat.v == threat_v && mana.v == mana_v);
+  CHECK(host.JobsSetWorkerCountForTest(sam194_saved_workers));
   threat = {};
   mana = {};
   seen = {};
@@ -26731,10 +26753,13 @@ bool RunSuiteSam194(const HostBindings &host,
   fn::RunStats st3 = graph.Run(rt);
   CHECK(st3.ok && st3.orders == first_n);
   CHECK(std::memcmp(out, first, first_n * sizeof(OrderEvent)) == 0);
-  // Fixed ID order in the deterministic trace.
+  // Fixed topo order in the deterministic trace: explicit edge
+  // Watcher(4) -> ManaD(3) runs against the IDs, so ID order would violate
+  // the graph (deterministic mode follows g.topo, lowest ID breaks ties).
   CHECK(st3.traced == 5);
+  const uint8_t expect_topo[5] = {0, 1, 2, 4, 3};
   for (uint32_t i = 0; i < st3.traced; ++i)
-    CHECK(tbuf[i].sys == i && tbuf[i].seq == i);
+    CHECK(tbuf[i].sys == expect_topo[i] && tbuf[i].seq == i);
 
   // 3. Dev guard names both systems on a write-write conflict.
   {
@@ -26750,17 +26775,26 @@ bool RunSuiteSam194(const HostBindings &host,
     g2.Reset();
     CHECK(g2.Enter(key, "Alpha", "ResX", false) == 0);
     CHECK(g2.Enter(key, "Beta", "ResX", false) == 0);
-    g2.Exit(key, false);
-    g2.Exit(key, false);
+    g2.Exit(key, "Alpha", false);
+    g2.Exit(key, "Beta", false);
     CHECK(g2.Enter(key, "Alpha", "ResX", false) == 0);
     CHECK(g2.Enter(key, "Gamma", "ResX", true) == 1);
     CHECK(g2.FormatConflict(msg, sizeof(msg)) > 0);
     CHECK(std::strstr(msg, "Gamma") != nullptr);
     CHECK(std::strstr(msg, "Alpha") != nullptr);
     g2.Reset();
+    // Ownerless Exit never steals another system's hold.
+    CHECK(g2.Enter(key, "Alpha", "ResX", true) == 0);
+    g2.Exit(key, "Beta", true); // wrong owner: no-op
+    CHECK(g2.Enter(key, "Beta", "ResX", true) == 1);
+    CHECK(g2.FormatConflict(msg, sizeof(msg)) > 0);
+    CHECK(std::strstr(msg, "Alpha") != nullptr);
+    CHECK(std::strstr(msg, "Beta") != nullptr);
+    g2.Reset();
   }
 
-  // 4. Event policies over one tick batch (Latest/Merge use change ticks).
+  // 4. Event policies over one tick batch (Latest uses change ticks;
+  // Merge folds the whole batch).
   {
     struct DEv {
       uint32_t target;

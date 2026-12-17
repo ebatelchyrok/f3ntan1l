@@ -6,7 +6,8 @@
 // A system declares what it reads and writes with types: `fn::Read<...>` and
 // `fn::Write<...>` parameters. The graph is built inside one plugin only:
 // systems without write conflicts run in parallel, conflicting ones run in
-// order (fixed order by system ID). Plugins read one snapshot and write to
+// deterministic topo order (explicit edges first, lowest ID breaks ties).
+// Plugins read one snapshot and write to
 // the world only through the order pipeline (per-system `Orders` sinks merge
 // in system-ID order, so steals never change the result order).
 //
@@ -96,9 +97,10 @@ template <typename... Ts> struct Read {
 };
 
 // Declared write access (R-09): the listed types are what the system writes.
-// Two systems writing one type serialize in system-ID order; sharing one
-// type inside the same wave trips the dev AccessGuard with both names.
-// `Write<Orders>` hands the system's private order sink.
+// Two systems writing one type serialize in topo order; sharing one type
+// inside the same wave trips the dev AccessGuard with both names.
+// `Write<Orders>` hands the system's private order sink (per-system slices,
+// so it never conflicts: no edge, no serialization, merge stays ID-ordered).
 template <typename... Ts> struct Write {
   static constexpr size_t kCount = sizeof...(Ts);
   static_assert(kCount > 0, "fn::Write needs at least one type");
@@ -227,7 +229,8 @@ struct Trace {
 // What: per-wait poll counters ("which waits are polled every tick", R-13).
 // Low-level: pointer-keyed slots over stable string literals, no verbs.
 // Cost: O(kMaxPolls) per note, no allocations.
-// Thread: the owning system only (one tracker per run, notes are per system).
+// Thread: safe under concurrent wave execution (one spinlock around the
+// scan + append; every wait site passes one stable literal).
 struct PollTracker {
   struct Entry {
     const char *name = "";
@@ -237,30 +240,41 @@ struct PollTracker {
   static constexpr size_t kMaxPolls = 16;
   Entry entries[kMaxPolls]{};
   size_t n = 0;
+  int spin = 0; // plain guard word (locked through std::atomic_ref)
 
   // What: records one poll of the named wait (changed = it did work).
-  // Low-level: pointer-identity slot lookup over stable literals, no verbs.
+  // Low-level: locked pointer-identity slot lookup over stable literals,
+  // no verbs.
   // Cost: O(kMaxPolls), no allocations.
-  // Thread: the owning system only; pass one literal per wait site.
+  // Thread: any; concurrent Notes serialize on the tracker spinlock.
   void Note(const char *name, bool changed) noexcept {
+    std::atomic_ref<int> lk(spin);
+    while (lk.exchange(1, std::memory_order_acquire)) {
+    }
     for (size_t i = 0; i < n; ++i) {
       if (entries[i].name == name) {
         ++entries[i].polls;
         entries[i].changed += changed ? 1u : 0u;
+        lk.store(0, std::memory_order_release);
         return;
       }
     }
-    if (n >= kMaxPolls)
+    FN_ASSERT(n < kMaxPolls, "sys::PollTracker: too many waits (max 16)");
+    if (n >= kMaxPolls) {
+      lk.store(0, std::memory_order_release);
       return;
+    }
     entries[n].name = (name != nullptr) ? name : "?";
     entries[n].polls = 1;
     entries[n].changed = changed ? 1u : 0u;
     ++n;
+    lk.store(0, std::memory_order_release);
   }
 };
 
 // What: per-invocation system context (tick, game time, deterministic rng).
-// Low-level: plain values; rng is forked per system from the tick seed.
+// Low-level: plain values; rng is forked per system from the tick seed
+// salted with the system index (duplicate or "?" names still diverge).
 // Cost: one Rng fork per system run, no allocations.
 // Thread: the owning system only; never shared between systems.
 struct TickCtx {
@@ -345,24 +359,36 @@ struct AccessGuard {
         break;
       }
     }
-    if (rc == 0 && n < kMaxHeld) {
-      held[n++] = Held{res, (sys != nullptr) ? sys : "?",
-                       (res_name != nullptr) ? res_name : "?", write};
+    if (rc == 0) {
+      if (n < kMaxHeld) {
+        held[n++] = Held{res, (sys != nullptr) ? sys : "?",
+                         (res_name != nullptr) ? res_name : "?", write};
+      } else {
+        FN_ASSERT(n < kMaxHeld, "sys::AccessGuard: held set full (max 16)");
+        conflict_a = (sys != nullptr) ? sys : "?";
+        conflict_b = "guard-full";
+        conflict_res = (res_name != nullptr) ? res_name : "?";
+        conflict_write = write;
+        rc = 1;
+      }
     }
     detail_guard_unlock(lock);
     return rc;
   }
 
-  // What: releases one hold acquired by Enter (no-op when absent).
-  // Low-level: spinlock plus a linear scan, no verbs.
+  // What: releases the hold this system acquired by Enter (no-op when this
+  // system holds nothing on the resource; never touches another hold).
+  // Low-level: spinlock plus a linear scan with an owner check, no verbs.
   // Cost: O(kMaxHeld), no allocations.
-  // Thread: any; pairs with Enter on the same resource.
-  void Exit(const void *res, bool write) noexcept {
+  // Thread: any; pairs with Enter on the same resource and owner name.
+  void Exit(const void *res, const char *sys, bool write) noexcept {
     if (res == nullptr)
       return;
+    const std::string_view want = (sys != nullptr) ? sys : "?";
     detail_guard_lock(lock);
     for (size_t i = 0; i < n; ++i) {
-      if (held[i].res == res && held[i].write == write) {
+      if (held[i].res == res && held[i].write == write &&
+          std::string_view(held[i].sys) == want) {
         held[i] = held[--n];
         break;
       }
@@ -455,17 +481,15 @@ inline uint64_t SeedForTick(uint32_t tick, uint64_t plugin_id) noexcept {
   return z ^ (z >> 31);
 }
 
-// Event subscription policies (R-17). Latest/Merge lean on change ticks:
-// pass one tick per event (an UpdateColumnTicks cell lane, ChangedRows
-// output, or event sequence numbers); an empty tick span falls back to
-// batch order. All helpers are caller-buffered and allocation-free.
+// Event subscription policies (R-17): the policy is which helper the
+// subscription site calls — CopyAll (All), Latest, UpTo (Up<N>), Merge,
+// DispatchBatch (Batch). Latest leans on change ticks: pass one tick per
+// event (an UpdateColumnTicks cell lane, ChangedRows output, or event
+// sequence numbers); an empty tick span falls back to batch order. Merge
+// takes no tick span (it folds the whole batch; a tick-aware merge zips
+// ticks into the folded value instead). All helpers are caller-buffered
+// and allocation-free.
 namespace ev {
-
-// What: delivery policy selected at subscription time.
-// Low-level: tag only; see CopyAll/Latest/UpTo/Merge/DispatchBatch.
-// Cost: none (compile time).
-// Thread: any.
-enum class Policy : uint8_t { All, Latest, Up, Merge, Batch };
 
 // What: All policy — every event, queue without loss; overflow is counted.
 // Low-level: plain copy into the caller buffer, no verbs.
@@ -521,7 +545,8 @@ size_t UpTo(std::span<const E> in, size_t n, std::span<E> out,
   return got;
 }
 
-// What: Merge policy — folds the tick batch with f (e.g. total damage).
+// What: Merge policy — folds the whole tick batch with f (e.g. total
+// damage); unlike Latest it takes no tick span.
 // Low-level: left fold in batch order, no verbs.
 // Cost: O(in), no allocations.
 // Thread: any.
@@ -605,8 +630,11 @@ struct SysDesc {
 
 inline void AppendKey(const void *keys[], const char *names[], uint8_t &n,
                       const void *key, const char *label) noexcept {
-  if (n >= SysDesc::kMaxAccess)
+  if (n >= SysDesc::kMaxAccess) {
+    FN_ASSERT(n < SysDesc::kMaxAccess,
+              "sys: too many access keys (max 8 per system)");
     return;
+  }
   for (uint8_t i = 0; i < n; ++i) {
     if (keys[i] == key)
       return;
@@ -642,6 +670,11 @@ template <typename... Ps> struct Pack {};
 
 template <typename T> struct FnParams;
 template <typename R, typename... Ps> struct FnParams<R (*)(Ps...)> {
+  using Pack = Pack<Ps...>;
+};
+// SDK systems are usually noexcept: match that spelling too (otherwise the
+// Pack lookup fails with a bare incomplete-type error).
+template <typename R, typename... Ps> struct FnParams<R (*)(Ps...) noexcept> {
   using Pack = Pack<Ps...>;
 };
 
@@ -746,6 +779,7 @@ template <auto *F> struct System {
   // Thread: call while building the graph, never while it runs.
   template <auto *G> constexpr System After() const noexcept {
     System s = *this;
+    FN_ASSERT(s.n_after < kMaxDeps, "sys: too many After edges (max 4)");
     if (s.n_after < kMaxDeps)
       s.after_[s.n_after++] = &dota::sys::detail_sys::ErasedRun<G>;
     return s;
@@ -757,6 +791,7 @@ template <auto *F> struct System {
   // Thread: call while building the graph, never while it runs.
   template <auto *G> constexpr System Before() const noexcept {
     System s = *this;
+    FN_ASSERT(s.n_before < kMaxDeps, "sys: too many Before edges (max 4)");
     if (s.n_before < kMaxDeps)
       s.before_[s.n_before++] = &dota::sys::detail_sys::ErasedRun<G>;
     return s;
@@ -841,7 +876,12 @@ template <typename P> P MakeParam(RunCtx &rt) noexcept {
     t.plugin_id = rt.plugin_id;
     t.snap = rt.snap;
     t.polls = rt.polls;
-    fn::Rng base(SeedForTick(rt.tick, rt.plugin_id));
+    uint64_t seed = SeedForTick(rt.tick, rt.plugin_id);
+    // Salt with the system index: unnamed systems (plan spelling
+    // System<F>{} leaves the name at "?") and duplicate names still get
+    // independent streams. Same golden-ratio mix constant as SeedForTick.
+    seed ^= (static_cast<uint64_t>(rt.sys_idx) + 1u) * 0x9E3779B97F4A7C15ULL;
+    fn::Rng base(seed);
     t.rng = base.Fork(rt.sys_name != nullptr ? std::string_view(rt.sys_name)
                                             : std::string_view{});
     return t;
@@ -932,12 +972,19 @@ inline int FindThunk(const SysDesc *descs, size_t n,
   return -1;
 }
 
+// Orders sinks are per-system slices merged in ID order, never shared
+// storage: Write<Orders> on two systems is not a write-write conflict and
+// must not serialize them (or the merge would be pointless).
+inline bool IsOrdersKey(const void *key) noexcept {
+  return key == ResId<Orders>();
+}
+
 inline bool SharesWriteWrite(const SysDesc &a, const SysDesc &b,
                              const void *&key,
                              const char *&label) noexcept {
   for (uint8_t i = 0; i < a.n_writes; ++i) {
     for (uint8_t j = 0; j < b.n_writes; ++j) {
-      if (a.writes[i] == b.writes[j]) {
+      if (a.writes[i] == b.writes[j] && !IsOrdersKey(a.writes[i])) {
         key = a.writes[i];
         label = a.write_names[i];
         return true;
@@ -1115,6 +1162,18 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
   rt.sys_name = d.name;
 #if !defined(NDEBUG)
   bool guard_ok = true;
+  // Holds taken by this system (unwound below on conflict; Exit only ever
+  // releases our own holds, never another system's).
+  const void *entered[SysDesc::kMaxAccess * 2]{};
+  bool entered_write[SysDesc::kMaxAccess * 2]{};
+  uint8_t n_entered = 0;
+  auto note_entered = [&](const void *res, bool write) noexcept {
+    if (n_entered < SysDesc::kMaxAccess * 2) {
+      entered[n_entered] = res;
+      entered_write[n_entered] = write;
+      ++n_entered;
+    }
+  };
   if (rt.guard != nullptr) {
     for (uint8_t i = 0; i < d.n_reads && guard_ok; ++i) {
       // Self read+write (read-modify-write) holds the key once, as a write:
@@ -1132,12 +1191,16 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
                            ResName(rt.reg, d.reads[i], d.read_names[i]),
                            false) != 0)
         guard_ok = false;
+      else
+        note_entered(d.reads[i], false);
     }
     for (uint8_t i = 0; i < d.n_writes && guard_ok; ++i) {
       if (rt.guard->Enter(d.writes[i], d.name,
                            ResName(rt.reg, d.writes[i], d.write_names[i]),
                            true) != 0)
         guard_ok = false;
+      else
+        note_entered(d.writes[i], true);
     }
     if (!guard_ok) {
       char msg[192]{};
@@ -1150,20 +1213,31 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
       if (n < sizeof(shared.conflict_msg))
         shared.conflict_msg[n] = '\0';
       shared.has_conflict = true;
-      for (uint8_t i = 0; i < d.n_reads; ++i)
-        rt.guard->Exit(d.reads[i], false);
+      for (uint8_t i = 0; i < n_entered; ++i)
+        rt.guard->Exit(entered[i], d.name, entered_write[i]);
       return;
     }
   }
 #endif
   {
-    dota::profiler::ScopedZone zone{std::string_view(d.name ? d.name : "?")};
+    // Zone name is "sys/<system>" so system waves stay distinct from
+    // plugin handlers in the profiler. Stack buffer only: ScopedZone
+    // consumes the view synchronously in BeginZone.
+    char zone_name[96]{};
+    size_t zn = 0;
+    const char *p = "sys/";
+    while (*p != '\0' && zn + 1 < sizeof(zone_name))
+      zone_name[zn++] = *p++;
+    const char *nm = (d.name != nullptr) ? d.name : "?";
+    while (*nm != '\0' && zn + 1 < sizeof(zone_name))
+      zone_name[zn++] = *nm++;
+    dota::profiler::ScopedZone zone{std::string_view(zone_name, zn)};
     d.thunk(rt);
   }
 #if !defined(NDEBUG)
   if (rt.guard != nullptr) {
     for (uint8_t i = 0; i < d.n_writes; ++i)
-      rt.guard->Exit(d.writes[i], true);
+      rt.guard->Exit(d.writes[i], d.name, true);
     for (uint8_t i = 0; i < d.n_reads; ++i) {
       bool also_written = false;
       for (uint8_t j = 0; j < d.n_writes; ++j) {
@@ -1173,7 +1247,7 @@ inline void RunSingle(RunCtx &shared, const SysDesc &d, uint8_t idx) noexcept {
         }
       }
       if (!also_written)
-        rt.guard->Exit(d.reads[i], false);
+        rt.guard->Exit(d.reads[i], d.name, false);
     }
   }
 #endif
@@ -1251,9 +1325,10 @@ struct RunStats {
 };
 
 // Declared system graph: conflict-free systems share a wave (parallel),
-// conflicting ones serialize in system-ID order (R-09); steals never change
-// the merged order because every system writes a private slice and Run
-// concatenates slices in ID order (R-18).
+// conflicting ones serialize in deterministic topo order (explicit edges
+// first, conflict edges point from the lower to the higher ID; R-09).
+// Steals never change the merged order because every system writes a
+// private slice and Run concatenates slices in ID order (R-18).
 template <typename... Ss> struct Systems {
   static constexpr size_t kCount = sizeof...(Ss);
   static_assert(kCount > 0 && kCount <= 16,
@@ -1271,9 +1346,10 @@ template <typename... Ss> struct Systems {
            dota::sys::detail_sys::BuildRc::kOk;
   }
 
-  // What: runs all waves (parallel intra-wave unless deterministic) and
-  // merges private order slices in system-ID order; time comes from the
-  // tick, rng is forked per system from SeedForTick(tick, plugin).
+  // What: runs all waves (parallel intra-wave; one deterministic topo
+  // pass when rt.deterministic) and merges private order slices in
+  // system-ID order; time comes from the tick, rng is forked per system
+  // from SeedForTick(tick, plugin) salted with the system index.
   // Low-level: Jobs_ParallelFor fan-out (sequential fallback), one
   // ScopedZone per system, no allocations.
   // Cost: O(systems + orders), no allocations.
@@ -1308,9 +1384,11 @@ template <typename... Ss> struct Systems {
         rt.slices[i].count = 0;
     }
     if (rt.deterministic) {
-      // Deterministic mode: fixed system-ID order (no waves, no fan-out).
-      for (uint8_t s = 0; s < g.n; ++s)
-        dd::RunSingle(rt, descs_[s], s);
+      // Deterministic mode: fixed topo order (explicit After/Before edges
+      // first, lowest ID breaks ties) — no waves, no fan-out. ID order
+      // alone would violate explicit edges that run against the IDs.
+      for (uint8_t t = 0; t < g.n; ++t)
+        dd::RunSingle(rt, descs_[g.topo[t]], g.topo[t]);
     } else {
       for (uint8_t lv = 0; lv <= g.max_level; ++lv) {
         uint8_t members[16]{};
@@ -1446,7 +1524,9 @@ template <typename... Ss> struct Systems {
     return n;
   }
 
-  constexpr Systems(Ss... ss) noexcept
+  // Note: not constexpr (MakeDesc/FillAccess/AppendKey run at graph-build
+  // time; only the System nodes themselves are constexpr).
+  Systems(Ss... ss) noexcept
       : descs_{dota::sys::detail_sys::MakeDesc(ss)...} {}
 };
 
