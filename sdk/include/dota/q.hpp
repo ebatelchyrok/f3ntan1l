@@ -106,6 +106,21 @@ constexpr ColPred<Member> MakePred(Cmp cmp, V v) noexcept {
   return ColPred<Member>{cmp, ColScore(v)};
 }
 
+// What: type-safe NTTP member identity (pointers to member functions with
+// different return types, e.g. Health Unit::Hp vs Mana Unit::Mana, are not
+// comparable with ==; MSVC rejects the conversion with C2446).
+// Low-level: type check first, value comparison only on the same type
+// (the discarded if constexpr branch is never instantiated).
+// Cost: zero (compile time).
+// Thread: any (compile time).
+template <auto A, auto B> constexpr bool MembersEqual() noexcept {
+  if constexpr (!std::is_same_v<decltype(A), decltype(B)>) {
+    return false;
+  } else {
+    return A == B;
+  }
+}
+
 } // namespace detail
 
 template <auto Member, typename V>
@@ -785,9 +800,9 @@ public:
     } else if constexpr (detail::IsLiveElem<E>::value) {
       using T = typename detail::LiveTarget<E>::type;
       const Handle h = detail::ElemKey<E>::Of(e);
-      if constexpr (Member == &Unit::Hp) {
+      if constexpr (detail::MembersEqual<Member, &Unit::Hp>()) {
         return static_cast<float>(CEntity(h).Health().ValueOr(int32_t{0}));
-      } else if constexpr (Member == &Unit::MaxHp) {
+      } else if constexpr (detail::MembersEqual<Member, &Unit::MaxHp>()) {
         return static_cast<float>(CEntity(h).MaxHealth().ValueOr(int32_t{0}));
       } else {
         // Member == &Unit::Mana (the caller checks the lane set).
@@ -801,17 +816,17 @@ public:
         }
       }
     } else if constexpr (detail::IsSnapElem<E>::value) {
-      if constexpr (Member == &Unit::Hp) {
+      if constexpr (detail::MembersEqual<Member, &Unit::Hp>()) {
         return e.Frozen().Hp();
-      } else if constexpr (Member == &Unit::MaxHp) {
+      } else if constexpr (detail::MembersEqual<Member, &Unit::MaxHp>()) {
         return e.Frozen().MaxHp();
       } else {
         return e.Frozen().Mana();
       }
     } else if constexpr (detail::IsSimElem<E>::value) {
-      if constexpr (Member == &Unit::Hp) {
+      if constexpr (detail::MembersEqual<Member, &Unit::Hp>()) {
         return e.Frozen(b).Hp();
-      } else if constexpr (Member == &Unit::MaxHp) {
+      } else if constexpr (detail::MembersEqual<Member, &Unit::MaxHp>()) {
         return e.Frozen(b).MaxHp();
       } else {
         return e.Frozen(b).Mana();
@@ -832,8 +847,9 @@ public:
   template <auto Member>
   static bool MatchCol(const E &e, const Branch &b,
                        ColPred<Member> pred) noexcept {
-    if constexpr (Member == &Unit::Hp || Member == &Unit::MaxHp ||
-                  Member == &Unit::Mana) {
+    if constexpr (detail::MembersEqual<Member, &Unit::Hp>() ||
+                  detail::MembersEqual<Member, &Unit::MaxHp>() ||
+                  detail::MembersEqual<Member, &Unit::Mana>()) {
       const float v = CellOf<Member>(e, b);
       switch (pred.cmp) {
       case Cmp::Lt:
