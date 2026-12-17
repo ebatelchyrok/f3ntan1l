@@ -1086,6 +1086,12 @@ public:
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
   bool Ready() const noexcept { return IsReady(); }
+  // What: one-call cast verdict for this ability (plan_v3 A-06).
+  // Low-level: owner + self reads only (no host order verbs); same fields
+  // as Judge, minus the target-dependent fails.
+  // Cost: a few verbs, no allocation, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  AbilityState State() const noexcept;
   bool IsCastable(float owner_mana = -1.0f) const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_IsCastable(h_, owner_mana)
                          : false;
@@ -3311,6 +3317,45 @@ inline CNPC CModifier::AuraOwner() const noexcept {
 }
 inline CNPC CAbility::GetOwnerNPC() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Ability_GetOwnerNPC(h_)) : CNPC{};
+}
+// What: one-call cast verdict for this ability (plan_v3 A-06); Ready() is
+// State() == Ready. Mirrors Judge minus target checks (NeedTarget, range,
+// Linken, immunity need a target and stay in JudgeOn/CheckCast).
+// Low-level: owner + self reads only (no host order verbs).
+// Cost: a few verbs, no allocation, no locks.
+// Thread: game thread, tick phase that may read entities.
+inline AbilityState CAbility::State() const noexcept {
+  if (!h_.IsValid())
+    return AbilityState::Broken;
+  if (IsPassive())
+    return AbilityState::Broken;
+  if (IsHidden())
+    return AbilityState::Hidden;
+  if (Level() <= 0 && !IsItemAbility())
+    return AbilityState::NotLearned;
+  const CNPC caster = GetOwnerNPC();
+  if (!caster)
+    return AbilityState::Broken;
+  if (caster.IsHexed())
+    return AbilityState::Hexed;
+  if (caster.IsStunned())
+    return AbilityState::Stunned;
+  if (IsItemAbility() ? !caster.CanUseItems() : caster.IsSilenced())
+    return IsItemAbility() ? AbilityState::Muted : AbilityState::Silenced;
+  if (IsChannelling() || caster.IsChannellingAbility())
+    return AbilityState::Channeling;
+  if (Cooldown() > 0.05f)
+    return AbilityState::Cooldown;
+  if (!HasCharge())
+    return AbilityState::NoCharges;
+  if (ManaCost() > caster.Mana().ValueOr(0.0f) + 0.01f)
+    return AbilityState::NoMana;
+  // shortcut: no HealthCost variant in AbilityState (three hp-cost spells in
+  // the game); unaffordable hp reads as Broken, upgrade when requested.
+  if (HealthCost() >= static_cast<float>(caster.Health().ValueOr(0)) &&
+      HealthCost() > 0.0f)
+    return AbilityState::Broken;
+  return AbilityState::Ready;
 }
 inline void CItem::GiveTo(const CNPC &ally, bool queue) const noexcept {
   if (!ally.Id().IsValid())
