@@ -39,18 +39,77 @@
 namespace dota {
 
 // Game events under the one subscription spelling (plan_v3 A-08: dota::ev).
-// Thin aliases over the typed events: Damage/LastHitCredit/BoughtItem are the
-// curated EventOf types, the rest are payload Views (same From/Valid/kEvent
-// shape, so dota::On accepts both forms).
+// Damage/KillCredit/BoughtItem are the curated EventOf types (member kEvent);
+// the rest wrap payload Views, which carry kEvent only at namespace scope —
+// MSVC qualified lookup (Ev::kEvent) does not find those, so dota::On<Ev>
+// could not key subscriptions on them. Each wrapper re-exposes the same id
+// as a member and returns itself from From; layout stays one pointer
+// (8 bytes, trivially copyable) like the View.
 namespace ev {
 using Damage = events::EntityHurt;
 using KillCredit = events::LastHit;
 using BoughtItem = events::DotaItemPurchased;
-using Killed = events::payload::DotaPlayerKill::View;
-using KilledHero = events::payload::DotaPlayerKilled::View;
-using BeginCast = events::payload::DotaPlayerBeginCast::View;
-using NonPlayerBeginCast = events::payload::DotaNonPlayerBeginCast::View;
-using Spawned = events::payload::NpcSpawned::View;
+struct Killed : events::payload::DotaPlayerKill::View {
+  using View::View;
+  static constexpr game_events::GameEventId kEvent =
+      events::payload::DotaPlayerKill::kEvent;
+  // What: wrap the raw ring slot as this event (Valid checks the id).
+  // Low-level: pointer wrap; no verbs.
+  // Cost: O(1); no allocation, no locks.
+  // Thread: any (build or game thread).
+  static constexpr Killed From(const GameEventExAbi *raw) noexcept {
+    return Killed{raw};
+  }
+};
+struct KilledHero : events::payload::DotaPlayerKilled::View {
+  using View::View;
+  static constexpr game_events::GameEventId kEvent =
+      events::payload::DotaPlayerKilled::kEvent;
+  // What: wrap the raw ring slot as this event (Valid checks the id).
+  // Low-level: pointer wrap; no verbs.
+  // Cost: O(1); no allocation, no locks.
+  // Thread: any (build or game thread).
+  static constexpr KilledHero From(const GameEventExAbi *raw) noexcept {
+    return KilledHero{raw};
+  }
+};
+struct BeginCast : events::payload::DotaPlayerBeginCast::View {
+  using View::View;
+  static constexpr game_events::GameEventId kEvent =
+      events::payload::DotaPlayerBeginCast::kEvent;
+  // What: wrap the raw ring slot as this event (Valid checks the id).
+  // Low-level: pointer wrap; no verbs.
+  // Cost: O(1); no allocation, no locks.
+  // Thread: any (build or game thread).
+  static constexpr BeginCast From(const GameEventExAbi *raw) noexcept {
+    return BeginCast{raw};
+  }
+};
+struct NonPlayerBeginCast : events::payload::DotaNonPlayerBeginCast::View {
+  using View::View;
+  static constexpr game_events::GameEventId kEvent =
+      events::payload::DotaNonPlayerBeginCast::kEvent;
+  // What: wrap the raw ring slot as this event (Valid checks the id).
+  // Low-level: pointer wrap; no verbs.
+  // Cost: O(1); no allocation, no locks.
+  // Thread: any (build or game thread).
+  static constexpr NonPlayerBeginCast From(
+      const GameEventExAbi *raw) noexcept {
+    return NonPlayerBeginCast{raw};
+  }
+};
+struct Spawned : events::payload::NpcSpawned::View {
+  using View::View;
+  static constexpr game_events::GameEventId kEvent =
+      events::payload::NpcSpawned::kEvent;
+  // What: wrap the raw ring slot as this event (Valid checks the id).
+  // Low-level: pointer wrap; no verbs.
+  // Cost: O(1); no allocation, no locks.
+  // Thread: any (build or game thread).
+  static constexpr Spawned From(const GameEventExAbi *raw) noexcept {
+    return Spawned{raw};
+  }
+};
 } // namespace ev
 
 // Delivery policy selected per subscription (plan_v3 R-17).
@@ -104,35 +163,36 @@ template <typename Ev, typename F> struct TypedPred {
 };
 
 // Member-handler shape: &Self::Handler taking (const Ev&) or, for Batch,
-// (const Ev*, size_t). Anything else (free functions, lambdas) fails here
-// with the member-only message instead of deep template noise.
-template <auto H> struct OwnerOf {
+// (const Ev*, size_t). Anything else (free functions, lambdas) fails on the
+// primary below with the member-only message instead of deep template noise.
+// Deduction runs through overloads, not partial specialization: MSVC matches
+// the noexcept and non-noexcept member-pointer partial specializations as
+// ambiguous (C2752), while overload resolution ranks the exact match first.
+template <typename C, typename Ev> struct SingleOwner {
+  using Self = C;
+  using Event = Ev;
+  static constexpr bool kBatch = false;
+};
+template <typename C, typename Ev> struct BatchOwner {
+  using Self = C;
+  using Event = Ev;
+  static constexpr bool kBatch = true;
+};
+template <typename C, typename Ev>
+SingleOwner<C, Ev> DeduceOwner(void (C::*)(const Ev &));
+template <typename C, typename Ev>
+SingleOwner<C, Ev> DeduceOwner(void (C::*)(const Ev &) noexcept);
+template <typename C, typename Ev>
+BatchOwner<C, Ev> DeduceOwner(void (C::*)(const Ev *, size_t));
+template <typename C, typename Ev>
+BatchOwner<C, Ev> DeduceOwner(void (C::*)(const Ev *, size_t) noexcept);
+template <auto H, typename = void> struct OwnerOf {
   static_assert(kAlwaysFalse<decltype(H)>,
                 "dota::On handler must be a member function &Self::Handler");
 };
-template <typename C, typename Ev, void (C::*H)(const Ev &)> struct OwnerOf<H> {
-  using Self = C;
-  using Event = Ev;
-  static constexpr bool kBatch = false;
-};
-template <typename C, typename Ev, void (C::*H)(const Ev &) noexcept>
-struct OwnerOf<H> {
-  using Self = C;
-  using Event = Ev;
-  static constexpr bool kBatch = false;
-};
-template <typename C, typename Ev, void (C::*H)(const Ev *, size_t)>
-struct OwnerOf<H> {
-  using Self = C;
-  using Event = Ev;
-  static constexpr bool kBatch = true;
-};
-template <typename C, typename Ev, void (C::*H)(const Ev *, size_t) noexcept>
-struct OwnerOf<H> {
-  using Self = C;
-  using Event = Ev;
-  static constexpr bool kBatch = true;
-};
+template <auto H>
+struct OwnerOf<H, std::void_t<decltype(DeduceOwner(H))>>
+    : decltype(DeduceOwner(H)) {};
 
 template <typename P> struct PolicyOf {
   static constexpr PolicyKind kKind = PolicyKind::All;
