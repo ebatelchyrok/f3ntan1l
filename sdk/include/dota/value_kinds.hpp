@@ -327,6 +327,14 @@ struct Branch {
   // Thread: worker pool, внутри ветви.
   template <typename T> fn::Option<Sim<T>> Of(const Live<T> &live) const noexcept;
 
+  // What: вводит ручку в ветвь с уже замороженной строкой (fused путь знает
+  // индекс: рескана живого мира нет, тик не уплывает).
+  // Low-level: копия значения + готовая строка колонок, без вербов.
+  // Cost: копия T, без аллокаций и локов.
+  // Thread: worker pool, внутри ветви.
+  template <typename T>
+  fn::Option<Sim<T>> OfFrozen(const Live<T> &live, FrozenRow row) const noexcept;
+
 private:
   const void *tok_ = nullptr;
 
@@ -655,6 +663,24 @@ template <typename T> fn::Option<Sim<T>> Branch::Of(const Live<T> &live) const n
       return fn::Option<Sim<T>>(Sim<T>(*full, tok_, FreezeRow(live.Id())));
   }
   return fn::Option<Sim<T>>(Sim<T>(T(live.Id()), tok_, FreezeRow(live.Id())));
+}
+
+// What: вводит ручку в ветвь с уже замороженной строкой (см. Branch::OfFrozen:
+// один проход fused пути, без рескана окна колонок на каждый элемент).
+// Low-level: копия T + готовая строка; стор-типы подтягиваются из живого
+// стора тем же окном, что Live::Now.
+// Cost: копия T, без аллокаций и локов.
+// Thread: worker pool, внутри ветви.
+template <typename T>
+fn::Option<Sim<T>> Branch::OfFrozen(const Live<T> &live,
+                                     FrozenRow row) const noexcept {
+  if (!IsLive() || !live)
+    return fn::Option<Sim<T>>{};
+  if constexpr (LiveStoreLookup<T>::kHasStore) {
+    if (auto full = LiveStoreLookup<T>::Find(live.Id()); full.HasValue())
+      return fn::Option<Sim<T>>(Sim<T>(*full, tok_, row));
+  }
+  return fn::Option<Sim<T>>(Sim<T>(T(live.Id()), tok_, row));
 }
 
 // What: метка «Option<Sim<T>> тоже Sim-содержит» (для запрета в состоянии).

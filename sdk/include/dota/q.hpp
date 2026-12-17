@@ -24,7 +24,9 @@
 // Snap query is safe to move to a worker. Snap rows freeze from the bound
 // view (never re-scan the live world). Items/runes have no SoA lanes (engine
 // fact): Items()/SnapItems()/SnapRunes() verb-fetch eagerly on the game
-// thread and filter scalar-only.
+// thread and filter scalar-only. Creeps have no creep lane either:
+// SnapCreeps()/SimCreeps() probe the live world per candidate at build (game
+// thread); the built pins are worker-safe.
 //
 // Zero-Hardcode, Dual-Backend, COFF-pure (AGENTS.md sections 2-3): handles,
 // typed enum ids and fn::Option only; no exceptions/RTTI/STL allocators, no
@@ -233,6 +235,17 @@ struct LaneRange {
       }
       break;
     case Cmp::Eq:
+      // Intersects the point with the accumulated range (scalar-tail order
+      // independence: Where(Hp()>100).Where(Hp()==50) is empty, like two
+      // MatchCol passes; a repeated Eq with another value stays empty, and
+      // an Eq after a NaN-poisoned range cannot resurrect it).
+      if (Active() && !Matches(t)) {
+        has_min = has_max = true;
+        min = 1.0f;
+        max = 0.0f;
+        min_incl = max_incl = true;
+        break;
+      }
       has_min = has_max = true;
       min = max = t;
       min_incl = max_incl = true;
@@ -384,10 +397,12 @@ template <typename E, size_t Cap> class Query {
   mutable bool pending_ = false;
 
   // What: builds one result element from a fused SoA row (index, not just
-  // handle: Snap freezes the bound view row, so a query built from an older
-  // tick keeps that tick's bytes on any thread).
+  // handle: Snap/Sim freeze the bound view row, so a query built from an
+  // older tick keeps that tick's bytes on any thread — no per-element live
+  // rescan, unlike Branch::Of).
   // Low-level: Live wraps the handle, Snap pins the view row + query epoch,
-  // Sim enters through Branch::Of (skipped when the branch rejects it).
+  // Sim enters through Branch::OfFrozen with the same row (skipped when the
+  // branch rejects it).
   // Cost: one pin per row; no allocation.
   // Thread: game thread for Live pins; any thread holding the view for Snap;
   // worker pool inside the branch for Sim.
@@ -417,19 +432,22 @@ template <typename E, size_t Cap> class Query {
                        has_epoch_);
       return true;
     } else if constexpr (std::is_same_v<E, Sim<CHero>>) {
-      auto o = branch_.Of(Live<CHero>(h));
+      auto o =
+          branch_.OfFrozen(Live<CHero>(h), FreezeRowAt(view_, row, h));
       if (!o.HasValue())
         return false;
       out = *o;
       return true;
     } else if constexpr (std::is_same_v<E, Sim<CNPC>>) {
-      auto o = branch_.Of(Live<CNPC>(h));
+      auto o =
+          branch_.OfFrozen(Live<CNPC>(h), FreezeRowAt(view_, row, h));
       if (!o.HasValue())
         return false;
       out = *o;
       return true;
     } else if constexpr (std::is_same_v<E, Sim<CRune>>) {
-      auto o = branch_.Of(Live<CRune>(h));
+      auto o =
+          branch_.OfFrozen(Live<CRune>(h), FreezeRowAt(view_, row, h));
       if (!o.HasValue())
         return false;
       out = *o;
@@ -707,7 +725,8 @@ public:
   }
 
   // What: enemies of the local hero (live world read: Live queries only —
-  // a Snap/Sim query names its observer explicitly via EnemyOf(snap_hero)).
+  // a Snap query names its observer explicitly via EnemyOf(snap_hero), a Sim
+  // query passes the team explicitly via EnemyOf(Frozen(b).Team())).
   // Low-level: EnemyOf(team) over Heroes_GetLocal.
   // Cost: one verb + EnemyOf(team); no allocation.
   // Thread: game thread.
@@ -715,10 +734,10 @@ public:
     static_assert(!detail::IsSnapElem<E>::value &&
                       !detail::IsSimElem<E>::value,
                   "[SAM197-E11] q::Enemy() reads the local hero from the "
-                  "live world (game thread): on a Snap/Sim query pass the "
-                  "observer explicitly — EnemyOf(snap_hero) / "
-                  "EnemyOf(sim_value, branch) — so no live read hides in the "
-                  "operator chain.");
+                  "live world (game thread): on a Snap query pass the "
+                  "observer explicitly — EnemyOf(snap_hero); on a Sim query "
+                  "pass the team explicitly — EnemyOf(Frozen(b).Team()) — so "
+                  "no live read hides in the operator chain.");
     return EnemyOf(detail::LocalHero());
   }
 
@@ -769,7 +788,8 @@ public:
   }
 
   // What: allies of the local hero (live world read: Live queries only —
-  // a Snap/Sim query names its observer explicitly via AllyOf(snap_hero)).
+  // a Snap query names its observer explicitly via AllyOf(snap_hero), a Sim
+  // query passes the team explicitly via AllyOf(Frozen(b).Team())).
   // Low-level: AllyOf(team) over Heroes_GetLocal.
   // Cost: one verb + AllyOf(team); no allocation.
   // Thread: game thread.
@@ -777,10 +797,10 @@ public:
     static_assert(!detail::IsSnapElem<E>::value &&
                       !detail::IsSimElem<E>::value,
                   "[SAM197-E11] q::Ally() reads the local hero from the "
-                  "live world (game thread): on a Snap/Sim query pass the "
-                  "observer explicitly — AllyOf(snap_hero) / "
-                  "AllyOf(sim_value, branch) — so no live read hides in the "
-                  "operator chain.");
+                  "live world (game thread): on a Snap query pass the "
+                  "observer explicitly — AllyOf(snap_hero); on a Sim query "
+                  "pass the team explicitly — AllyOf(Frozen(b).Team()) — so "
+                  "no live read hides in the operator chain.");
     return AllyOf(detail::LocalHero());
   }
 
@@ -1158,11 +1178,16 @@ public:
 
   // What: sorts ascending by a score over elements (OrderBy + Take == Top,
   // OrderBy + First == MinBy). In-place insertion sort over cached scores:
-  // one score call per element, then moves only.
+  // one score call per element, then moves only. The cache is Cap floats next
+  // to the Cap-element array, so Cap itself bounds the stack (largest in-tree
+  // use is the 512-cap query_bench scenario).
   // Low-level: scalar passes over the materialized array.
   // Cost: O(n) score calls + O(n^2) moves worst case; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
   template <typename ScoreFn> Query &OrderBy(ScoreFn &&score) noexcept {
+    static_assert(Cap <= 512, "[SAM197-E10] q::OrderBy caches one float per "
+                              "slot: keep Cap <= 512 (2 KiB) so the score "
+                              "cache stays a bounded stack array.");
     Materialize();
     float keys[Cap]{};
     for (size_t i = 0; i < count_; ++i)
@@ -1515,10 +1540,13 @@ SnapUnits(const SnapshotView &snap,
                                          snap.has_tick);
 }
 
-// What: snapshot creeps as Snap<CNPC> (kind checked per candidate).
-// Low-level: one fused pass over snap.cols + IsCreep tail + PinSnapRow.
+// What: snapshot creeps as Snap<CNPC> (the snapshot carries no creep lane:
+// the kind pre-filter probes the live world per candidate at build, so build
+// on the game thread; the built query owns Snap pins and is worker-safe to
+// read while the snapshot is alive).
+// Low-level: one fused pass over snap.cols + live IsCreep tail + PinSnapRow.
 // Cost: one pass + one small tail; no allocation.
-// Thread: game thread (fresh snapshot) or worker (live snapshot).
+// Thread: game thread (build from a fresh snapshot).
 inline Query<Snap<CNPC>, 64>
 SnapCreeps(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
@@ -1529,7 +1557,10 @@ SnapCreeps(const SnapshotView &snap,
 
 // What: dropped items as values (the snapshot carries no item lanes: this is
 // a game-thread verb fetch with the same uniform entry, not a snapshot read
-// — the worker must not call it).
+// — build it on the game thread via g.SnapItems(snap) and move the built
+// query to the worker; WorkerCtx carries no SnapItems entry (compile guard),
+// but nothing stops a direct free-function call, so never call this from a
+// worker thread).
 // Low-level: World_GetPhysicalItems into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
@@ -1540,7 +1571,10 @@ inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
 
 // What: snapshot runes as Snap<CRune> (the snapshot carries no rune lanes:
 // this is a game-thread verb fetch with the same uniform entry, not a
-// snapshot read — the worker must not call it).
+// snapshot read — build it on the game thread via g.SnapRunes(snap) and move
+// the built query to the worker; WorkerCtx carries no SnapRunes entry
+// (compile guard), but nothing stops a direct free-function call, so never
+// call this from a worker thread).
 // Low-level: World_GetRunes + CaptureSnap per row.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
@@ -1560,11 +1594,12 @@ inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
   return q;
 }
 
-// Branch entries: same operators inside a world branch (reads only through
-// the branch token; the branch comes from a WorkerCtx).
+// Branch entries: same operators inside a world branch (scalar reads only
+// through the branch token; the branch comes from a WorkerCtx).
 
 // What: heroes of a branch as Sim<CHero> (pins at build).
-// Low-level: one fused pass over the live SoA view + Branch::Of per row.
+// Low-level: one fused pass over the live SoA view + Branch::OfFrozen per
+// row (the bound view row, no per-element live rescan).
 // Cost: one pass; no allocation.
 // Thread: worker pool, inside the branch.
 inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
@@ -1576,7 +1611,8 @@ inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
 }
 
 // What: every branch row as Sim<CNPC> (pins at build).
-// Low-level: one fused pass over the live SoA view + Branch::Of per row.
+// Low-level: one fused pass over the live SoA view + Branch::OfFrozen per
+// row (the bound view row, no per-element live rescan).
 // Cost: one pass; no allocation.
 // Thread: worker pool, inside the branch.
 inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
@@ -1585,10 +1621,13 @@ inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
                                         Kind::Any, grid, branch, true);
 }
 
-// What: branch creeps as Sim<CNPC> (kind checked per candidate).
-// Low-level: one fused pass + IsCreep tail + Branch::Of per row.
+// What: branch creeps as Sim<CNPC> (the snapshot carries no creep lane: the
+// kind pre-filter probes the live world per candidate at build, so build on
+// the game thread; scalar reads afterwards go only through the branch token).
+// Low-level: one fused pass + live IsCreep tail + Branch::OfFrozen per row
+// (the bound view row, no per-element live rescan).
 // Cost: one pass + one small tail; no allocation.
-// Thread: worker pool, inside the branch.
+// Thread: game thread (build); worker pool, inside the branch (reads).
 inline Query<Sim<CNPC>, 64> SimCreeps(const Branch &branch,
                                       const SpatialGrid *grid = nullptr) noexcept {
   return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},

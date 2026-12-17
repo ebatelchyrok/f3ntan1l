@@ -376,7 +376,9 @@ int main(int argc, char **argv) {
                "    \"q_manual\": {\"rows\": %zu, \"median_us\": %.3f, "
                "\"p99_us\": %.3f}\n",
                n_q, st_q_manual.median_us, st_q_manual.p99_us);
-  std::fprintf(f, "  }\n}\n");
+  std::fprintf(f, "  },\n");
+  std::fprintf(f, "  \"fused_vs_manual\": \"%s\"\n}\n",
+               st_q_fused.median_us <= st_q_manual.median_us ? "pass" : "miss");
   std::fclose(f);
   std::printf("[query_bench] wrote %s\n", out_path);
 

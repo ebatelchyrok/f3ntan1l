@@ -335,8 +335,9 @@ struct GameCtx : detail::CtxCore<GameCtx> {
         if (!CheckLive()) return {};
         return ::dota::q::SnapUnits(snap, grid);
     }
-    // What: snapshot creeps as Snap<CNPC>.
-    // Low-level: ::dota::q::SnapCreeps, one fused pass plus a kind tail.
+    // What: snapshot creeps as Snap<CNPC> (the snapshot carries no creep
+    // lane: the kind pre-filter probes the live world at build).
+    // Low-level: ::dota::q::SnapCreeps, one fused pass plus a live kind tail.
     // Cost: one pass; no locks.
     // Thread: game thread (build from a fresh snapshot).
     ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
@@ -488,10 +489,13 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
         if (!CheckLive()) return {};
         return ::dota::q::SnapUnits(snap, grid);
     }
-    // What: snapshot creeps as Snap<CNPC>.
+    // What: snapshot creeps as Snap<CNPC> (the snapshot carries no creep
+    // lane: the kind pre-filter probes the live world at build, so build on
+    // the game thread via g.SnapCreeps(snap) and move the built query here;
+    // the built query owns Snap pins and is worker-safe to read).
     // Low-level: ::dota::q::SnapCreeps, one fused pass plus a kind tail.
     // Cost: one pass; no locks.
-    // Thread: worker pool threads (build from a live snapshot).
+    // Thread: game thread (build from a fresh snapshot).
     ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapCreeps(snap, grid);
