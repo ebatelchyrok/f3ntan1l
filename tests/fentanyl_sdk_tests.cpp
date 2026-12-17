@@ -33719,6 +33719,50 @@ bool RunSuiteSam201(const HostBindings &host,
 
   // 3. Эквивалентность глагола и билдера на 20 способностях/предметах.
   {
+    // Мок знает только blink/bottle/LSA/Laguna: дорегистрируем остальные
+    // способности/предметы героя, иначе Ability()/Item() вернёт пустую ручку
+    // и Build() даст Err (поиск — по Hash(имя) == AbilityId/ItemId).
+    // Eul's регистрируем как "item_cyclone": Hash("item_cyclone") ==
+    // ItemId::EulsScepter, а "item_euls_scepter" — другой хэш.
+    {
+      ActionInfo reg{};
+      reg.level = 1;
+      reg.is_learned = true;
+      reg.is_ready = true;
+      using AB = Enum::AbilityBehavior;
+      const std::pair<const char *, AB> abs[] = {
+          {"lion_voodoo", AB::UnitTarget},
+          {"lion_finger_of_death", AB::UnitTarget},
+          {"lion_impale", AB::Point | AB::UnitTarget},
+          {"lion_mana_drain", AB::UnitTarget | AB::Channelled},
+          {"lina_dragon_slave", AB::UnitTarget | AB::Point},
+          {"crystal_maiden_crystal_nova", AB::Point},
+          {"crystal_maiden_frostbite", AB::UnitTarget},
+          {"crystal_maiden_freezing_field", AB::NoTarget | AB::Channelled},
+          {"crystal_maiden_crystal_clone", AB::Point},
+          {"crystal_maiden_let_it_go", AB::Point},
+          {"crystal_maiden_freezing_field_stop", AB::NoTarget},
+          {"shadow_shaman_ether_shock", AB::UnitTarget},
+      };
+      for (const auto &a : abs) {
+        ActionInfo ai = reg;
+        ai.behavior = a.second;
+        host.MockAddAction(s.hero, &ai, a.first, 0, 0);
+      }
+      const std::pair<const char *, AB> items[] = {
+          {"item_sheepstick", AB::UnitTarget},
+          {"item_force_staff", AB::UnitTarget},
+          {"item_cyclone", AB::UnitTarget},
+          {"item_black_king_bar", AB::NoTarget},
+      };
+      int slot = 2; // 0: blink, 1: bottle — уже есть у героя мока.
+      for (const auto &it : items) {
+        ActionInfo ii = reg;
+        ii.slot = static_cast<uint8_t>(slot++);
+        ii.behavior = it.second | AB::Item;
+        host.MockAddAction(s.hero, &ii, it.first, 0, 0);
+      }
+    }
     int n = 0;
     CHECK(sam201::ParityAbility<abilities::LionVoodoo>(me, foe, pos, n));
     CHECK(sam201::ParityAbility<abilities::LionFingerOfDeath>(me, foe, pos, n));
