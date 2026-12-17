@@ -3702,19 +3702,17 @@ static_assert(sizeof(CItem) == sizeof(CObject));
 static_assert(std::is_trivially_copyable_v<CItem>);
 static_assert(!std::is_polymorphic_v<CItem>);
 
-// SAM-198 (plan_v3 B3-2 §A-03): канонические имена сущностей (A-25: одно
-// понятие — одно имя). Creep/Building — пока CNPC (отдельные классы и
-// Tree/Rune/Ward/Courier/Projectile-алиасы — в В3-24 вместе с иерархией).
-// Иерархия по смыслу уже сейчас: Hero проходит туда, где ждут Unit.
+// SAM-198 (plan_v3 B3-2 §A-03): канонические имена (A-25). Creep/Building —
+// пока CNPC, остальное — в В3-24. Алиаса Unit нет: dota::Unit — строка
+// снимка SAM-173 (columns.hpp); живой тип — CNPC, Hero : CNPC (ниже).
 using Hero = CHero;
-using Unit = CNPC;
 using Creep = CNPC;
 using Building = CNPC;
 using Ability = CAbility;
 using Item = CItem;
 static_assert(std::is_same_v<Hero, CHero>);
-static_assert(std::is_convertible_v<Hero *, Unit *>);
-static_assert(std::is_convertible_v<Creep *, Unit *>);
-static_assert(std::is_convertible_v<Building *, Unit *>);
+static_assert(std::is_same_v<Creep, CNPC>);
+static_assert(std::is_same_v<Building, CNPC>);
+static_assert(std::is_convertible_v<Hero *, CNPC *>);
 
 } // namespace dota

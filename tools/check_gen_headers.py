@@ -383,10 +383,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on both sides) = 11749996 at 82 files, re-measured via this tool's output
 # on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
 # member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11751274  # SAM-191: 11749996 + 1166 (phase.hpp: R-10
-# TickPhase Hook..Idle + TickPhaseName + TickLate; no new includes) + 112
-# (DOTA_VERB(Any, None, Normal) + comment on Supervision_ReportComponentFault,
-# required by the verb-levels ratchet; metadata, not an include).
+CLOSURE_BYTES_PIN = 11754579  # SAM-198: 11751274 + 3305 (entities.hpp: A-25
+# short-form getters Owner/Name/Ability/Caster/Parent/Ready + canonical
+# Hero/Creep/Building/Ability/Item aliases; dota::Unit stays the SAM-173
+# snapshot row so no Unit alias here; 82 files, no new includes in closure,
+# re-measured via this tool's output on this tree).
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
