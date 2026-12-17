@@ -784,20 +784,6 @@ public:
   // DeferDecideForTest enqueues one probe item stamped from_tick, drained in
   // Decide of the next tick with a TickLate mark (Suite 191h).
   bool DeferDecideForTest(uint32_t from_tick);
-  // WatchdogEnterHangForTest plants one flight entry for the module image
-  // with start_us = now - age_us: the next FentanylTick runs the real
-  // PollWatchdog against it (no sleeps). Returns the entry token, -1 when
-  // the module is missing (Suite 191k proves the registry -> poll ->
-  // ladder path).
-  int WatchdogEnterHangForTest(const std::wstring &path, uint64_t age_us);
-  // SupervisionVerbForTest runs the real Supervision_ReportComponentFault
-  // verb under this module's dispatch scope (the same ResolveCallerCoffEnv
-  // path a plugin takes); returns the verb verdict with the restart scope.
-  // False when the module is missing (Suite 191j proves the verb ->
-  // ladder path).
-  bool SupervisionVerbForTest(const std::wstring &path, uint32_t failed,
-                              uint32_t total, uint32_t *out_begin,
-                              uint32_t *out_count);
   // SAM-125: путь готового отчёта (пишет фоновый поток после записи файла).
   void SetFaultReport(uint64_t module_id, const std::string &path);
   // SAM-125: отметить DLL-крэш (per-callback containment) для статуса в меню.
