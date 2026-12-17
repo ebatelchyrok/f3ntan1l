@@ -2,7 +2,8 @@
 
 Старое → новое для кодмода (`f3n migrate`). Удаление старых имён — в В3-24;
 до этого старые формы работают, новые формы предпочтительны. Линтер
-`tools/check/api_names.py` проверяет правила A-25 на `sdk/include/dota`.
+`tools/check/api_names.py` (рецепт `just api-names-check`, шаг CI
+«api naming rules (A-25)») проверяет правила A-25 на `sdk/include/dota`.
 
 ## Точки входа плагина
 
@@ -48,5 +49,5 @@
 | `Health()` / `MaxHealth()` | `Hp()` / `MaxHp()` | Уже есть; `Health` — долг до В3-24 |
 | `GetX()` (прочие геттеры) | `X()` | По одному понятию одно имя; см. линтёр |
 | `sdk::` / `nx::` квалификации | `dota::` / `fn::` | `nx::` остаётся тонким алиасом |
-| `buffs::`, `Mod::`, `legacy::`, `fn::on` | `BuffId` / `HasBuff<>` / `dota::Status` | Удалены; линтёр запрещает |
+| `Mod::`, `legacy::`, `fn::on` | `BuffId` / `HasBuff<>` / `dota::Status` | Удалены; линтёр запрещает (`dota::buffs` — канонический сгенерированный неймспейс, разрешён) |
 | `GetItem("...")` / `GetAbility("...")` / `GetModifier("...")` / `Special("...")` | `ItemId` / `AbilityId` / `BuffId` / `SpecialKey` (compile-time `FNV-1a`) | Zero-Magic-Strings; линтёр запрещает |

@@ -194,7 +194,7 @@
   ],
   "plugin_static_counts": {
     "plugins/arc_warden_micro.cpp": {
-      "World::": 2
+      "World::": 1
     },
     "plugins/clean_mod_example.cpp": {
       "World::": 2
@@ -236,7 +236,7 @@
       "World::": 2
     },
     "plugins/sam68_tinker_farm.cpp": {
-      "World::": 4
+      "World::": 3
     },
     "plugins/sam68_ward_tri.cpp": {
       "World::": 5

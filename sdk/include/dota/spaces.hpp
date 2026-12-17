@@ -7,21 +7,29 @@
 
 // WAVE3-REMOVE (plan_v3 B2-1): static clock surface stays for this wave;
 // level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
-// do not remove it here.
+// do not remove it here. Use is deprecated: new code takes a context.
 namespace dota::Clocks {
 
+[[deprecated("Legacy static clock (SAM-198): use GameRules::GetGameTime() "
+             "or ctx time instead; removal in V3-24, see docs/api_migration.md")]]
 inline GameTime Game() noexcept {
     return GameTime(detail::g_Api && detail::g_Api->GameRules_GetGameTime
                         ? detail::g_Api->GameRules_GetGameTime()
                         : 0.0f);
 }
 
+[[deprecated("Legacy static clock (SAM-198): use pool clock verbs "
+             "(Clock_GetEngineTime) instead; removal in V3-24, see "
+             "docs/api_migration.md")]]
 inline EngineTime Engine() noexcept {
     return EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
                           ? detail::g_Api->Clock_GetEngineTime()
                           : 0.0f);
 }
 
+[[deprecated("Legacy static clock (SAM-198): use pool clock verbs "
+             "(Clock_GetRealTime) instead; removal in V3-24, see "
+             "docs/api_migration.md")]]
 inline RealTime Real() noexcept {
     return RealTime(detail::g_Api && detail::g_Api->Clock_GetRealTime
                         ? detail::g_Api->Clock_GetRealTime()

@@ -9,7 +9,8 @@ Rules (plan_v3 A-25 as checklist, A-26 removals):
   G2 canonical booleans/short forms: IsReady/Health/MaxHealth definitions are
      debt (canonical: Ready/Hp/MaxHp). Same exact-set discipline.
   G3 removed namespaces/tokens are forbidden with zero tolerance:
-     buffs::, Mod::, legacy::, fn::on.
+     Mod::, legacy::, fn::on
+     (dota::buffs is the canonical generated buff namespace — allowed).
   G4 string domain calls are forbidden with zero tolerance (AGENTS.md sect. 2):
      GetItem(".."), GetAbility(".."), GetModifier(".."), Special("..").
   G5 static world surface in plugins/: World::, Clocks::, FrameArena::,
@@ -56,8 +57,10 @@ BOOL_DEF_RE = re.compile(
     r"\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?(?:[{;])")
 LEGACY_RES = [
     # NOTE: dota::buffs is the canonical generated buff namespace
-    # (tools/gen_domain_sdk.py), not the removed legacy one — not flagged.
-    ("Mod::", re.compile(r"(?<![\w:])Mod::")),
+    # (sdk/include/dota/generated/buffs.gen.hpp) — allowed, including the
+    # bare spelling under `using namespace dota` in plugins/ (a textual
+    # gate cannot tell it apart from legacy, so it is not flagged).
+    ("Mod::", re.compile(r"(?<![\w])Mod::")),
     ("legacy::", re.compile(r"\blegacy::")),
     ("fn::on", re.compile(r"\bfn::on\b")),
 ]
@@ -71,7 +74,10 @@ STATIC_PATTERNS = [
     "World::", "Clocks::", "FrameArena::", "Watchdog::",
     "OrderBuilder", "SubmitAsync", "SetBudgetUs", "(void)co_await",
 ]
-STATIC_RES = [(p, re.compile(re.escape(p))) for p in STATIC_PATTERNS]
+# Leading \w guard: World:: must not match SimWorld:: (a different, live
+# surface: SimWorld::Capture in plugins/arc_warden_micro.cpp).
+STATIC_RES = [(p, re.compile(r"(?<![\w])" + re.escape(p)))
+              for p in STATIC_PATTERNS]
 SUFFIXES = {".hpp", ".cpp"}
 
 
@@ -232,12 +238,16 @@ def self_test():
     check("str-re", STRING_CALL_RES[0][1].search(sample) is not None)
     mod_rx = dict(LEGACY_RES)["Mod::"]
     check("legacy-re", mod_rx.search("Mod::Foo") is not None)
+    check("legacy-re-qualified", mod_rx.search("dota::Mod::Foo") is not None)
     check("legacy-re-neg", mod_rx.search("Modifier::Foo") is None)
     check("legacy-re-neg2", mod_rx.search("dota::buffs::LionVoodoo") is None)
     text = "World::Me(); World::Me(); Clocks::Game();"
     check("static-count",
           len(STATIC_RES[0][1].findall(text)) == 2
           and len(STATIC_RES[1][1].findall(text)) == 1)
+    sim_text = "SimWorld sim = SimWorld::Capture(me, r); World::Me();"
+    check("static-simworld",
+          len(STATIC_RES[0][1].findall(sim_text)) == 1)
     stripped = strip_comments("// World::Me();\nWorld::Me(); /* Clocks::Game(); */")
     check("strip", STATIC_RES[0][1].findall(stripped) == ["World::"]
           and len(STATIC_RES[1][1].findall(stripped)) == 0)

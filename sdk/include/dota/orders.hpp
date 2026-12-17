@@ -701,7 +701,21 @@ template <Enum::UnitOrder Kind> struct Draft {
                "V3-24: use Draft::Submit() or GameCtx::Orders()/Live<T> "
                "verbs; see docs/api_migration.md")]]
   SubmitSender SubmitAsync() const noexcept {
+    // Single warning at the user call site: the forward to the equally
+    // deprecated orders::SubmitAsync below is an SDK-internal detail.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#elif defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
     return ::dota::orders::SubmitAsync(builder, ttl_ms);
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
   }
 };
 

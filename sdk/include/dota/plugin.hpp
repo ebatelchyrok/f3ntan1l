@@ -57,7 +57,7 @@ namespace dota {
 // World::Heroes() и т.д.), поэтому параметр §3.1 `World&` здесь — тонкий
 // value-тип без состояния: те же запросы, ноль цены, ноль нового состояния.
 struct WorldView {
-  CHero LocalHero() const noexcept { return World::LocalHero(); }
+  CHero LocalHero() const noexcept { return ::dota::Heroes::GetLocal(); }
   auto Heroes() const noexcept { return ::dota::Entities::Heroes(); }
   auto Creeps() const noexcept { return ::dota::Entities::Creeps(); }
   float Time() const noexcept { return GameRules::GetDOTATime(false, true); }
@@ -581,8 +581,10 @@ template <typename T> void WireNewCallbacks(T *inst, int32_t prio) noexcept {
         },
         inst, prio);
   }
-  // SAM-198: контекстный Orders(GameCtx&) — приказы через контекст, шаг полей
-  // уже сделан в фазе Think выше, здесь только вызов.
+  // SAM-198: контекстный Orders(GameCtx&) — приказы через контекст. Шаг
+  // владеющих полей — здесь, если его не сделал ctx-Think выше: пара
+  // Think+Orders шагает один раз за тик (в Think), Orders-only шагает здесь
+  // (иначе Script/Every/Watch молча стояли бы до выгрузки — A-01).
   if constexpr (detail::HasOrdersCtx<T>) {
     static_assert(!HasOrders<T>, "dota::Plugin: define Orders(Tick<TickPhase::Orders>...) "
                                  "or Orders(GameCtx&), not both");
@@ -591,6 +593,8 @@ template <typename T> void WireNewCallbacks(T *inst, int32_t prio) noexcept {
         [](void *p, const void *, size_t) -> Enum::Flow {
           if (PhaseBeacon::Current() != TickPhase::Orders)
             return Enum::Flow::Continue;
+          if constexpr (::fn::Reflectable<T> && !detail::HasThinkCtx<T>)
+            TickFields(*static_cast<T *>(p));
           ctx::GameCtx g{};
           static_cast<T *>(p)->Orders(g);
           return Enum::Flow::Continue;

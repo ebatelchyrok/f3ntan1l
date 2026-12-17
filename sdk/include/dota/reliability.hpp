@@ -111,7 +111,9 @@ public:
         Category cat = Decision) noexcept {
         FlightRecordEntry e{};
         e.tick         = detail::g_Api && detail::g_Api->GameRules_GetTick ? detail::g_Api->GameRules_GetTick() : 0u;
-        e.game_time    = static_cast<float>(Clocks::Game());
+        e.game_time    = detail::g_Api && detail::g_Api->GameRules_GetGameTime
+                                 ? detail::g_Api->GameRules_GetGameTime()
+                                 : 0.0f;
         e.category     = static_cast<uint8_t>(cat);
         e.channel_mask = channel_mask;
         e.priority     = priority;

@@ -1406,21 +1406,27 @@ inline UnitStream<TUnit, MaxCap> &UnitStream<TUnit, MaxCap>::Allies() noexcept {
 
 namespace World {
 
+[[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
+             "V3-24, see docs/api_migration.md")]]
 inline CHero LocalHero() noexcept { return ::dota::Heroes::GetLocal(); }
 
 // What: Local hero as an untyped handle (short sugar over LocalHero()).
 // Low-level: Heroes::GetLocal, same verb as LocalHero().
 // Cost: one verb per call; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
-inline CHero Me() noexcept { return LocalHero(); }
+[[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
+             "V3-24, see docs/api_migration.md")]]
+inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 
 // What: Local hero narrowed to a generated hero type (heroes::Lion, ...);
 // empty when there is no local hero or you are on another hero.
 // Low-level: LocalHero() plus the runtime-name-hash check of As<HeroT>().
 // Cost: one verb per call; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
+[[deprecated("Legacy static entry (SAM-198): use g.Me() + As<HeroT>/dota::q; "
+             "removal in V3-24, see docs/api_migration.md")]]
 template <typename HeroT> inline fn::Option<HeroT> Me() noexcept {
-  CHero me = LocalHero();
+  CHero me = ::dota::Heroes::GetLocal();
   if (!me)
     return {};
   return me.As<HeroT>();
@@ -1661,7 +1667,7 @@ inline int32_t VisionRangeOf(const CNPC &unit) noexcept {
 
 inline bool IsPointVisible(Vector pos,
                            Enum::TeamNum team = Enum::TeamNum::None) noexcept {
-  CHero local = LocalHero();
+  CHero local = ::dota::Heroes::GetLocal();
   if (team == Enum::TeamNum::None && local)
     team = local.Team();
   auto heroes = ::dota::Entities::Heroes();
@@ -1682,9 +1688,9 @@ NearestHeroToCursor(Enum::TeamType side = Enum::TeamType::Enemy) noexcept {
   Vector cursor = Input::CursorWorldPos();
   auto heroes = ::dota::Entities::Heroes();
   if (side == Enum::TeamType::Enemy)
-    heroes.EnemiesOf(LocalHero());
+    heroes.EnemiesOf(::dota::Heroes::GetLocal());
   else if (side == Enum::TeamType::Friend)
-    heroes.AlliesOf(LocalHero());
+    heroes.AlliesOf(::dota::Heroes::GetLocal());
   heroes.Alive().NotDormant().ExcludeIllusions();
   if (auto nearest = heroes.ClosestTo(cursor))
     return CHero(nearest->Id());

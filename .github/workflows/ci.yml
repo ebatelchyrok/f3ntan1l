@@ -142,6 +142,11 @@ jobs:
       - name: no syntactic user macros
         if: ${{ !cancelled() }}
         run: just macro-gate
+      # SAM-198 (plan_v3 B3-2 A-25/A-26): имена API без Get, запрет
+      # legacy-неймспейсов/строковых вызовов, статики только по пинам.
+      - name: api naming rules (A-25)
+        if: ${{ !cancelled() }}
+        run: just api-names-check
       # SAM-160 (plan_v3 V-01): слои и правила зависимостей, секунды на linux.
       - name: layer dependency gate
         if: ${{ !cancelled() }}

@@ -31226,6 +31226,34 @@ struct CtxPlugin {
 
   static inline bool g_unloaded = false;
 };
+
+// SAM-198 (A-01 без Think): только Orders(GameCtx&) — владеющие поля обязан
+// шагать Orders-хук хоста, иначе Script/Every/Watch молча стоят до выгрузки.
+struct OrdersOnlyPlugin {
+  void OnEvery() { ++everies; }
+
+  bool loaded = false;
+  int orders = 0;
+  int everies = 0;
+  dota::Script combo;
+  dota::Every<&OrdersOnlyPlugin::OnEvery, 2> every;
+
+  bool OnLoad(dota::ctx::InitCtx &i) {
+    (void)i;
+    loaded = true;
+    return true;
+  }
+  void Orders(dota::ctx::GameCtx &g) {
+    (void)g;
+    ++orders;
+  }
+  void OnUnload(dota::ctx::InitCtx &i) {
+    (void)i;
+    g_unloaded = true;
+  }
+
+  static inline bool g_unloaded = false;
+};
 } // namespace sam198
 
 // ==================== SUITE SAM-198: контексты вместо статиков ============
@@ -31282,6 +31310,37 @@ bool RunSuiteSam198(const HostBindings &host,
   dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
   api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
   CHECK(plug->orders == 1);
+
+  // 3b. A-01 без Think: плагин только с Orders(GameCtx&) шагает владеющие
+  // поля в фазе Orders (Every<OnEvery, 2> стреляет 4 раза за 8 публикаций).
+  static_assert(dota::detail::HasOrdersCtx<sam198::OrdersOnlyPlugin>);
+  static_assert(!dota::detail::HasThinkCtx<sam198::OrdersOnlyPlugin>);
+  static_assert(!dota::HasThink<sam198::OrdersOnlyPlugin>);
+  static_assert(!dota::HasOrders<sam198::OrdersOnlyPlugin>);
+  sam198::OrdersOnlyPlugin::g_unloaded = false;
+  const size_t hooks_ctx = detail::g_PluginSubscriptions.hook_count;
+  dota::Plugin<sam198::OrdersOnlyPlugin> desc_orders{
+      .name = "SAM-198 orders-only", .lane_weight = 1};
+  dota::PluginCallbacks cb_orders{};
+  CHECK(desc_orders.Register(api, &cb_orders));
+  CHECK(cb_orders.instance != nullptr);
+  CHECK(cb_orders.OnLoad(cb_orders.instance));
+  auto *plug_orders =
+      static_cast<sam198::OrdersOnlyPlugin *>(cb_orders.instance);
+  CHECK(plug_orders->loaded);
+  bool ran_orders = false;
+  plug_orders->combo.EnsureRunning(Sam192DeferTask(&ran_orders));
+  CHECK(plug_orders->combo.IsRunning());
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+  for (uint32_t i = 0; i < 8; ++i)
+    api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(plug_orders->orders == 8);
+  CHECK(plug_orders->everies == 4);
+  CHECK(plug_orders->combo.IsRunning());
+  cb_orders.OnUnload(cb_orders.instance);
+  CHECK(sam198::OrdersOnlyPlugin::g_unloaded);
+  CHECK(ran_orders);
+  CHECK(detail::g_PluginSubscriptions.hook_count == hooks_ctx);
 
   // 4. Выгрузка: OnUnload(InitCtx) + авто-стоп полей, живых задач нет.
   cb.OnUnload(cb.instance);
