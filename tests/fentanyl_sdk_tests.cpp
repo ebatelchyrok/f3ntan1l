@@ -31606,12 +31606,23 @@ bool RunSuiteSam219() {
     CHECK(!dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4}, o,
                                      short_blink, sc.View(), p)
                .IsOk());
-    // TP / Travel: direct jump edges with channel cost.
+    // TP / Travel: direct jump edges with channel cost; the anchor (tower /
+    // allied unit cell resolved by the caller) is mandatory — without it
+    // the edge never fires even when the goal is walkable.
+    fn::Option<dota::nav::CellPos> goal_anchor{};
+    goal_anchor = dota::nav::CellPos{29, 4};
+    CHECK(!dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4}, o,
+                                     dota::nav::Mobility{}, sc.View(), p,
+                                     goal_anchor)
+               .IsOk()); // no readiness at all: still unreachable
     dota::nav::Mobility tp{};
     tp.tp_ready = true;
     tp.tp_cast = dota::Duration{3.0f};
+    CHECK(!dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4}, o,
+                                     tp, sc.View(), p)
+               .IsOk()); // ready but anchorless: no jump
     auto rt = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
-                                        o, tp, sc.View(), p);
+                                        o, tp, sc.View(), p, goal_anchor);
     CHECK(rt.IsOk() && p.edge == dota::nav::EdgeKind::Tp);
     CHECK_NEAR(p.cost_time, 3.0f, 1e-4f);
     CHECK(p.n == 2);
@@ -31620,7 +31631,7 @@ bool RunSuiteSam219() {
     travel.travel_ready = true;
     travel.travel_cast = dota::Duration{3.0f};
     auto rv = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
-                                        o, travel, sc.View(), p);
+                                        o, travel, sc.View(), p, goal_anchor);
     CHECK(rv.IsOk() && p.edge == dota::nav::EdgeKind::Travel);
     CHECK(EdgeTailValid(g, p, CellPos{2, 4}, CellPos{29, 4}, o));
     // Force Staff / hero dash: same ray-landing shape as Blink (range is
@@ -31657,7 +31668,7 @@ bool RunSuiteSam219() {
     both.tp_ready = true;
     both.tp_cast = dota::Duration{3.0f};
     auto r2 = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
-                                        o, both, sc.View(), p);
+                                        o, both, sc.View(), p, goal_anchor);
     CHECK(r2.IsOk() && p.edge == dota::nav::EdgeKind::Tp);
     CHECK_NEAR(p.cost_time, 3.0f, 1e-4f);
     dota::nav::Path<256> bo{};
@@ -31862,11 +31873,12 @@ bool RunSuiteSam219() {
               .IsOk());
     CHECK(cache.Misses() == 2 && cache.Hits() == 1);
     cache.Clear();
+    CHECK(cache.Misses() == 0 && cache.Hits() == 0); // counters reset too
     dota::nav::Path<256> p4{};
     CHECK(cache.CachedSolve(g.snap, CellPos{2, 2}, CellPos{21, 21}, o, m,
                             sc.View(), p4)
               .IsOk());
-    CHECK(cache.Misses() == 3);
+    CHECK(cache.Misses() == 1 && cache.Hits() == 0);
   }
 
   // 10. Hierarchical ≈ fine A* on cost (O-16 HPA*-lite).
@@ -31896,6 +31908,17 @@ bool RunSuiteSam219() {
                                        o, 1, sc.View(), flat)
               .IsOk());
     CHECK_NEAR(flat.cost_time, fine.cost_time, 1e-2f);
+    // OOB endpoints and an empty snapshot fail before touching scratch
+    // (no OOB write, no divide by w == 0).
+    dota::nav::Path<256> oob{};
+    CHECK(!dota::nav::SolveHierarchical(g.snap, CellPos{2, 2}, CellPos{99, 99},
+                                        o, 4, sc.View(), oob)
+               .IsOk());
+    dota::nav::NavSnapshot nil{};
+    dota::nav::Path<256> es{};
+    CHECK(!dota::nav::SolveHierarchical(nil, CellPos{0, 0}, CellPos{1, 1}, o,
+                                        4, sc.View(), es)
+               .IsOk());
   }
 
   // 11. Bench: worker-budget proxy + cache speedup (numbers -> gateway log).
@@ -31983,6 +32006,21 @@ bool RunSuiteSam219() {
                 "(cost %.2f vs %.2f)\n",
                 ms_fine, ms_hier, fine.cost_time, hier.cost_time);
     CHECK(hier.cost_time <= fine.cost_time * 1.1f);
+    // Gateway-schema JSON for the bench log (bench/sdk_current.json shape):
+    // the 2000x2000 numbers go to the bench gateway as data, not just
+    // wall-clock printf lines.
+    const fn::bench::Entry nav_entries[4]{
+        {"nav_solve_256", 1, ms256 * 1000000.0, 0.0, true},
+        {"nav_solve_2000", 1, ms2000 * 1000000.0, 0.0, true},
+        {"nav_cache_hit_2000", 1, us_hit * 1000.0, 0.0, true},
+        {"nav_hier_512", 1, ms_hier * 1000000.0, 0.0, true},
+    };
+    fn::StrBuf<1024> nav_gw{};
+    fn::bench::WriteGatewayJson(
+        nav_gw, std::span<const fn::bench::Entry>(nav_entries, 4));
+    const std::string_view nav_js = nav_gw.View();
+    std::printf("[Suite SAM-219] bench gateway: %.*s\n",
+                static_cast<int>(nav_js.size()), nav_js.data());
   }
 
   // 12. Host model owns the cells: Attach/Pin/ApplyTick + CellToWorld height.
@@ -32030,6 +32068,27 @@ bool RunSuiteSam219() {
     CHECK(!dota::nav::Solve(empty.view, CellPos{0, 0}, CellPos{1, 1}, o,
                             sc.View(), bad)
                .IsOk());
+    // Double buffer: RebuildFromLive fills the back buffer (fields carried
+    // from the front, walkability from the live verb), Flip publishes it;
+    // the pinned front stays worker-readable between flips.
+    dota::nav::Cell front[64]{};
+    dota::nav::Cell keep[64]{};
+    dota::nav::NavHostModel dbl{};
+    dbl.AttachDouble(front, keep, 8, 8, dota::Vec3{}, 64.0f);
+    CHECK(dbl.Pin().cells == front);
+    dbl.view.SetDanger(1, 1, 5.0f);
+    dbl.RebuildFromLive(); // no host bound: IsTraversable is false -> blocked
+    CHECK(keep[1u * 8u + 1u].danger == 5.0f); // carried front -> back
+    const uint64_t v1 = dbl.view.version;
+    dbl.Flip();
+    CHECK(dbl.Pin().cells == keep);
+    CHECK(dbl.view.version == v1 + 1);
+    CHECK(!dota::nav::IsPassable(dbl.Pin(), 1, 1, {}));
+    dota::nav::NavHostModel single{};
+    single.Attach(front, 8, 8, dota::Vec3{}, 64.0f);
+    const uint64_t vs = single.view.version;
+    single.Flip(); // single-buffer: no-op
+    CHECK(single.Pin().cells == front && single.view.version == vs);
   }
 
   // 13. avoid_zone steers the solver; the key distinguishes it.
@@ -32252,6 +32311,11 @@ bool RunSuiteSam219() {
     dota::nav::Mobility tp{};
     tp.tp_ready = true;
     tp.tp_cast = dota::Duration{3.0f};
+    dota::nav::Path<256> noa{};
+    CHECK(dota::nav::SolveWithEdges(t.snap, CellPos{1, 1}, CellPos{14, 13}, o,
+                                    tp, sc.View(), noa)
+              .IsOk());
+    CHECK(noa.edge == dota::nav::EdgeKind::Walk); // ready but anchorless
     dota::nav::Path<256> p{};
     fn::Option<dota::nav::CellPos> elsewhere{};
     elsewhere = dota::nav::CellPos{3, 3};

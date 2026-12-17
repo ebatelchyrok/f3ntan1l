@@ -351,14 +351,18 @@ struct NavSnapshot {
 };
 
 // What: host-owned navigation model (O-15 shared model on the host).
-// Low-level: never allocates; Attach borrows host-owned cells, workers get
-//   an immutable Pin() copy of the view for the solve. No verbs.
-// Cost: one pointer + scalars; ApplyTick is O(cells) once per game tick.
-// Thread: Attach/ApplyTick on the owning (host) thread only; the pinned view
-//   is read-only on any worker while the host does not mutate.
+// Low-level: never allocates; Attach/AttachDouble borrow host-owned cells,
+//   workers Pin() the front view. No verbs except RebuildFromLive.
+// Cost: pointers + scalars; ApplyTick/RebuildFromLive are O(cells) once per
+//   game tick, Pin/Flip are O(1).
+// Thread: every mutating member on the owning (host) thread only. Between
+//   two Flip() calls the host touches the back buffer only and workers read
+//   the front buffer only, so a Pin() stays valid until the next Flip().
+//   Flip() itself runs at the tick barrier (no solve in flight).
 struct NavHostModel {
   NavSnapshot view{};
   uint32_t tick_now = 0;
+  Cell *back = nullptr;
 
   // What: bind host-owned storage (no copy, no ownership taken).
   // Low-level: pointer + scalar stores, version reset, no verbs.
@@ -373,18 +377,85 @@ struct NavHostModel {
     view.cell_world = cell_world;
     view.version = 0;
     tick_now = 0;
+    back = nullptr;
+  }
+
+  // What: bind host-owned double-buffered storage (no copy, no ownership).
+  // Low-level: pointer + scalar stores for both buffers, version reset,
+  //   no verbs. Both buffers hold w*h cells owned by the host.
+  // Cost: O(1), no allocation.
+  // Thread: owning thread only.
+  void AttachDouble(Cell *front, Cell *keep, uint32_t w, uint32_t h,
+                    Vec3 origin, float cell_world) noexcept {
+    Attach(front, w, h, origin, cell_world);
+    back = keep;
   }
 
   // What: immutable snapshot for one worker solve (O-16 snapshot pinning).
-  // Low-level: struct copy of the view (pointer + scalars), no verbs.
+  // Low-level: struct copy of the front view (pointer + scalars), no verbs.
   // Cost: O(1), no allocation.
-  // Thread: any; the host must not run setters/ApplyTick while a worker
-  //   reads the pinned copy (tick barrier or double buffer, host-side).
+  // Thread: any; the pinned front buffer is valid until the next Flip()
+  //   (single-buffer Attach: until the next host setter/ApplyTick).
   NavSnapshot Pin() const noexcept { return view; }
 
+  // What: refresh walkability from live GridNav into the back buffer (tick).
+  // Low-level: GridNav::IsTraversable per cell center (existing verb, none
+  //   added); other fields (height, danger, fog, zone, trees) are carried
+  //   over from the front buffer. Single-buffer Attach refreshes in place.
+  // Cost: O(cells) IsTraversable probes, no allocation.
+  // Thread: owning thread only.
+  void RebuildFromLive() noexcept {
+    if (view.cells == nullptr) {
+      return;
+    }
+    Cell *dst = back != nullptr ? back : view.cells;
+    if (dst == nullptr) {
+      return;
+    }
+    if (dst != view.cells) {
+      const size_t n =
+          static_cast<size_t>(view.w) * static_cast<size_t>(view.h);
+      for (size_t i = 0; i < n; ++i) {
+        dst[i] = view.cells[i];
+      }
+    }
+    for (uint32_t y = 0; y < view.h; ++y) {
+      for (uint32_t x = 0; x < view.w; ++x) {
+        const Vec3 c{view.origin.x + (static_cast<float>(x) + 0.5f) *
+                                          view.cell_world,
+                     view.origin.y + (static_cast<float>(y) + 0.5f) *
+                                          view.cell_world,
+                     dst[y * view.w + x].height};
+        if (GridNav::IsTraversable(c)) {
+          dst[y * view.w + x].flags =
+              static_cast<uint8_t>(dst[y * view.w + x].flags | kCellWalkable);
+        } else {
+          dst[y * view.w + x].flags =
+              static_cast<uint8_t>(dst[y * view.w + x].flags & ~kCellWalkable);
+        }
+      }
+    }
+  }
+
+  // What: publish the refreshed back buffer (tick barrier, double-buffer).
+  // Low-level: pointer swap + version bump, no verbs. Single-buffer Attach
+  //   is a no-op (RebuildFromLive already wrote the front in place).
+  // Cost: O(1), no allocation.
+  // Thread: owning thread only, no solve in flight.
+  void Flip() noexcept {
+    if (back == nullptr || view.cells == nullptr) {
+      return;
+    }
+    Cell *tmp = view.cells;
+    view.cells = back;
+    back = tmp;
+    view.MarkChanged();
+  }
+
   // What: per-tick host maintenance: cut trees regrow on schedule (O-15).
-  // Low-level: linear pass over cells + one version bump when anything
-  //   changed, no verbs.
+  // Low-level: linear pass over the front cells + one version bump when
+  //   anything changed, no verbs. Double-buffered tick flow: ApplyTick,
+  //   then RebuildFromLive, then Flip at the barrier.
   // Cost: O(cells), no allocation.
   // Thread: owning thread only.
   void ApplyTick(uint32_t now_tick) noexcept {
@@ -926,9 +997,12 @@ SolveWithEdges(const NavSnapshot &s, CellPos from, CellPos goal,
     }
     // TP/Travel land on a caller-resolved anchor cell (tower, ward, allied
     // unit: the domain lookup stays with the caller, the solver never names
-    // buildings). With an anchor given, only that destination is jumpable.
-    if (tp_anchor.HasValue() &&
-        (tp_anchor->x != goal.x || tp_anchor->y != goal.y)) {
+    // buildings). The anchor is mandatory: without one the edge never fires,
+    // with one only that exact destination is jumpable.
+    if (!tp_anchor.HasValue()) {
+      return;
+    }
+    if (tp_anchor->x != goal.x || tp_anchor->y != goal.y) {
       return;
     }
     if (!IsPassable(s, goal.x, goal.y, o.profile)) {
@@ -975,6 +1049,14 @@ SolveHierarchical(const NavSnapshot &s, CellPos from, CellPos goal,
                   const SolveOpts &o, uint32_t stride, const SolveScratch &sc,
                   Path<Cap> &out) noexcept {
   out.n = 0;
+  if (s.cells == nullptr || s.w == 0 || s.h == 0) {
+    return fn::Result<float, fn::Fault>::MakeErr(
+        fn::Fault::Make(fn::FaultCode::InvalidArg, "nav empty snapshot"));
+  }
+  if (!s.InBounds(from.x, from.y) || !s.InBounds(goal.x, goal.y)) {
+    return fn::Result<float, fn::Fault>::MakeErr(
+        fn::Fault::Make(fn::FaultCode::InvalidArg, "nav endpoint outside"));
+  }
   if (stride <= 1) {
     return Solve(s, from, goal, o, sc, out);
   }
@@ -1435,13 +1517,13 @@ inline uint32_t HashOpts(const SolveOpts &o) noexcept {
   };
   uint32_t h = 2166136261u;
   const uint32_t parts[8] = {
-      q(o.speed.ups, 1.0f), q(o.danger_weight, 100.0f),
-      q(o.fog_weight, 100.0f), q(o.climb_per_unit, 1000.0f),
-      q(o.max_climb.units, 1.0f),
+      q(o.speed.ups, 1000.0f), q(o.danger_weight, 10000.0f),
+      q(o.fog_weight, 10000.0f), q(o.climb_per_unit, 1000000.0f),
+      q(o.max_climb.units, 1000.0f),
       static_cast<uint32_t>((o.profile.flying ? 1u : 0u) |
                             (o.profile.tree_walker ? 2u : 0u) |
                             (o.profile.phased ? 4u : 0u)),
-      q(o.profile.radius.units, 1.0f),
+      q(o.profile.radius.units, 1000.0f),
       static_cast<uint32_t>(o.avoid_zone)};
   for (uint32_t p : parts) {
     h ^= p;
@@ -1464,14 +1546,14 @@ inline uint32_t HashMobility(const Mobility &m) noexcept {
   };
   uint32_t h = 2166136261u;
   const uint32_t parts[9] = {
-      m.blink_ready ? q(m.blink_range.units, 1.0f) : 0u,
-      m.dash_ready ? q(m.dash_range.units, 1.0f) : 0u,
-      m.force_ready ? q(m.force_range.units, 1.0f) : 0u,
-      m.blink_ready ? q(m.blink_cast.seconds, 100.0f) : 0u,
-      m.dash_ready ? q(m.dash_cast.seconds, 100.0f) : 0u,
-      m.force_ready ? q(m.force_cast.seconds, 100.0f) : 0u,
-      m.tp_ready ? q(m.tp_cast.seconds, 100.0f) : 0u,
-      m.travel_ready ? q(m.travel_cast.seconds, 100.0f) : 0u,
+      m.blink_ready ? q(m.blink_range.units, 1000.0f) : 0u,
+      m.dash_ready ? q(m.dash_range.units, 1000.0f) : 0u,
+      m.force_ready ? q(m.force_range.units, 1000.0f) : 0u,
+      m.blink_ready ? q(m.blink_cast.seconds, 1000.0f) : 0u,
+      m.dash_ready ? q(m.dash_cast.seconds, 1000.0f) : 0u,
+      m.force_ready ? q(m.force_cast.seconds, 1000.0f) : 0u,
+      m.tp_ready ? q(m.tp_cast.seconds, 1000.0f) : 0u,
+      m.travel_ready ? q(m.travel_cast.seconds, 1000.0f) : 0u,
       (m.blink_ready ? 1u : 0u) | (m.dash_ready ? 2u : 0u) |
           (m.force_ready ? 4u : 0u) | (m.tp_ready ? 8u : 0u) |
           (m.travel_ready ? 16u : 0u)};
@@ -1526,11 +1608,16 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
     return r;
   }
 
-  // What: drop all cached routes (explicit reset, e.g. on profile switch).
-  // Low-level: LruCache clear, no verbs.
+  // What: drop all cached routes and zero the hit/miss counters (explicit
+  //   reset, e.g. on profile switch; Hits/Misses count since this call).
+  // Low-level: LruCache clear + counter stores, no verbs.
   // Cost: O(N), no locks.
   // Thread: owning thread only.
-  void Clear() noexcept { impl_.Clear(); }
+  void Clear() noexcept {
+    impl_.Clear();
+    hits_ = 0;
+    misses_ = 0;
+  }
 
   // What: cache hit count since construction/last Clear.
   // Low-level: counter read, no verbs.

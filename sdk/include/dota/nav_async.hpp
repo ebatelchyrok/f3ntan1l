@@ -74,13 +74,16 @@ auto SolveHierarchicalSender(NavSnapshot s, CellPos from, CellPos goal,
          });
 }
 
-// What: walk route as a Task<Path> coroutine (O-16 Task vocabulary).
+// What: walk route as an inline Task<Path> coroutine (O-16 Task vocabulary).
 // Low-level: sync Solve, co_returned; no verbs, no awaits, no allocation
-//   beyond the coroutine frame.
+//   beyond the coroutine frame. Never hops threads by itself: co_await over
+//   pool senders is rejected for Task by design, so the worker guarantee
+//   lives only in the Sender family below — step this Task on a pool worker
+//   or use SolveSender for heavy maps.
 // Cost: one sync solve when stepped; snapshot/scratch ride in the frame
 //   by value (spans only).
-// Thread: step on any thread; for heavy maps prefer the Sender form (or
-//   step this Task on a pool worker). Empty path (n == 0) means no route.
+// Thread: stepping thread (inline, no hop). Empty path (n == 0) means
+//   no route.
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveAsync(NavSnapshot s, CellPos from, CellPos goal,
                                  SolveOpts o, SolveScratch sc) {
@@ -91,11 +94,12 @@ dota::Task<Path<Cap>> SolveAsync(NavSnapshot s, CellPos from, CellPos goal,
   co_return Path<Cap>{};
 }
 
-// What: walk + ability-edges route as a Task<Path> coroutine (O-16).
-// Low-level: sync SolveWithEdges, co_returned; no verbs, no awaits.
+// What: walk + ability-edges route as an inline Task<Path> coroutine (O-16).
+// Low-level: sync SolveWithEdges, co_returned; no verbs, no awaits. Inline
+//   like SolveAsync above: worker hops only via SolveWithEdgesSender.
 // Cost: (1 + ready edges) sync solves when stepped.
-// Thread: step on any thread; for heavy maps prefer the Sender form (or
-//   step this Task on a pool worker). Empty path (n == 0) means no route.
+// Thread: stepping thread (inline, no hop). Empty path (n == 0) means
+//   no route.
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveWithEdgesAsync(NavSnapshot s, CellPos from,
                                           CellPos goal, SolveOpts o,
@@ -108,11 +112,13 @@ dota::Task<Path<Cap>> SolveWithEdgesAsync(NavSnapshot s, CellPos from,
   co_return Path<Cap>{};
 }
 
-// What: hierarchical route as a Task<Path> coroutine (O-16 HPA*-lite).
+// What: hierarchical route as an inline Task<Path> coroutine (O-16 HPA*).
 // Low-level: sync SolveHierarchical, co_returned; no verbs, no awaits.
+//   Inline like SolveAsync above: worker hops only via
+//   SolveHierarchicalSender.
 // Cost: coarse solve + one fine solve per leg when stepped.
-// Thread: step on any thread; for heavy maps prefer the Sender form (or
-//   step this Task on a pool worker). Empty path (n == 0) means no route.
+// Thread: stepping thread (inline, no hop). Empty path (n == 0) means
+//   no route.
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveHierarchicalAsync(NavSnapshot s, CellPos from,
                                              CellPos goal, SolveOpts o,
