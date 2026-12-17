@@ -71,6 +71,7 @@ static_assert(dota::schema::blob::m_CurrentQueuedOrder == 0xD6EBD48Du,
 #include "dota/rx.hpp"
 #include "dota/save_select.hpp"
 #include "dota/sdk.hpp"
+#include "dota/sim.hpp"
 #include "dota/simd_soa.hpp"
 #include "dota/snapshot.hpp"
 #include "dota/shapes.hpp"
