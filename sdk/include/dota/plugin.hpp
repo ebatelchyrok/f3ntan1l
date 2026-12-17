@@ -35,10 +35,12 @@
 // Spawn(task) — корутина §3.1 с шагом на игровом тике.
 
 #include "dota/config.hpp"
+#include "dota/context.hpp"
 #include "dota/human_errors.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/phase.hpp"
 #include "dota/query.hpp"
+#include "dota/reload.hpp"
 
 #include <type_traits>
 #include <utility>
@@ -676,7 +678,9 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
         detail::AutoWireCallbacks(inst, prio);
         detail_plugin::WireNewCallbacks(inst, prio);
         // SAM-129: меню из cfg + restore (stash свежее — иначе persist).
-        config::WirePluginConfig(*inst, desc.name);
+        // SAM-196: версионированный load-путь (миграция, перенос ветвей,
+        // OnReload) — для немигрируемых состояний совпадает с WirePluginConfig.
+        ::dota::reload::WireReloadedState(*inst, desc.name);
       });
 }
 

@@ -86,6 +86,8 @@ struct CoffEnvironment {
     api = std::move(o.api);
     owner_token.store(o.owner_token.load(std::memory_order_relaxed),
                       std::memory_order_relaxed);
+    trial_mute_orders.store(o.trial_mute_orders.load(std::memory_order_relaxed),
+                            std::memory_order_relaxed);
     load_journal = o.load_journal;
     file_mtime = o.file_mtime;
     file_size = o.file_size;
@@ -128,6 +130,11 @@ struct CoffEnvironment {
 
   std::unique_ptr<dota::detail::CoreApiTable> api; // private filtered copy
   std::atomic<uint64_t> owner_token{0}; // Jobs owner token observed at entry
+  // SAM-196: trial mute for the first post-reload tick (K-10 step 4/6).
+  // While set, the module's private table has the order-issuing verbs
+  // nulled (plugin wrappers treat them as unavailable, as with missing
+  // kCapOrders); MarkTicked clears it after one tick and journals Trial.
+  std::atomic<bool> trial_mute_orders{false};
   LoadJournal load_journal; // per-load step timings (last load)
 
   // Hot-reload watch snapshot.

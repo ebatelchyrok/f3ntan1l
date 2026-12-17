@@ -2,7 +2,9 @@
 
 #include "dota/async.hpp"
 #include "dota/config.hpp"
+#include "dota/context.hpp"
 #include "dota/detail/runtime_bind.hpp"
+#include "dota/reload.hpp"
 #include "dota/events.hpp"
 #include "dota/live.hpp"
 #include "dota/monitors.hpp"
@@ -2014,11 +2016,14 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       // SAM-129: состояние в арену хоста ДО отмены задач и delete — новая
       // версия восстановит совпавшие по имени+типу поля; висящие Spawn уже
       // покрыты CancelByOwner + sweep ниже (корутины не переживают reload).
-      // Только когда новая версия это прочитает (WirePluginConfig): иначе
+      // Только когда новая версия это прочитает (WireReloadedState): иначе
       // low-level плагины без cfg засоряют одиночный stash чужими данными.
+      // SAM-196: версионированный stash, когда класс объявляет kStateVersion
+      // (иначе новая версия не смогла бы мигрировать: unversioned запись
+      // затирала бы версионированную в единственном слоте хоста).
       if constexpr (::fn::Reflectable<ScriptClass> &&
                     ::dota::config::HasCfg<ScriptClass>) {
-        ::dota::config::StashInstance(*obj, name ? name : "");
+        ::dota::reload::StashReloadedState(*obj, name ? name : "");
         ::dota::config::SaveIfCfg(*obj, name ? name : "");
       }
       if (g_Api && g_Api->Jobs_CancelByOwner && g_PluginOwnerToken) {
@@ -2060,6 +2065,7 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
     return ::dota::detail::RegisterPluginImpl<ScriptClass>(                    \
         api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32_t prio) {  \
           ::dota::detail::AutoWireCallbacks(inst, prio);                       \
+          ::dota::reload::WireScriptReload(*inst, #ScriptClass);               \
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
@@ -2073,6 +2079,7 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         api, out_cb, PluginNameStr, PriorityVal,                               \
         [](PluginClass *inst, int32_t prio) {                                  \
           ::dota::detail::AutoWireCallbacks(inst, prio);                       \
+          ::dota::reload::WireScriptReload(*inst, PluginNameStr);               \
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \

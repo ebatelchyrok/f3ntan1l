@@ -2,10 +2,16 @@
 
 // SAM-196 [plan_v3 K-10, Y-22, Z-07 p.3]: transactional plugin reload.
 //
-// The host runs every reload as a six-step transaction (prepare -> compat
-// check -> freeze on a tick boundary -> state/branch transfer -> trial tick
-// without orders -> switch -> rollback on any failure) and journals each
-// step as CoreEvent::Reload. This header is the plugin side of that contract:
+// The host runs every reload as a six-step transaction and journals each
+// step as CoreEvent::Reload: prepare (read the new bytes) -> compat (parse,
+// audit, plus a staging map/entry/ABI probe of the new image next to the
+// still-live old generation) -> freeze on a tick boundary (old suspended,
+// owner jobs drained) -> transfer (old teardown stashes, new boot consumes
+// the stash) -> switch (commit: old image freed, new generation published,
+// first tick runs order-muted) -> trial (the muted tick completed) ->
+// rollback (any pre-commit failure: old generation rebooted in place from
+// its kept image, state blob restored). This header is the plugin side of
+// that contract:
 //
 // - ReloadStep names the steps (host and plugin share the values, append-only);
 // - fn::Migrator (fn/migrate.hpp) versions state across schema changes;
@@ -26,23 +32,33 @@
 //   the same base epoch, which travels inside the stashed state as a
 //   BranchAnchor); an incompatible branch is recomputed from that base, never
 //   resumed blindly, and the reason is journaled through the host log.
+//   CarryStashedBranches walks every BranchAnchor stored in the state and
+//   carries it against the restored state version; WireReloadedState and
+//   WireScriptReload call it on the load path, so CarryBranch is production
+//   code, not a journaling helper without callers.
 // - OnReload is the K-10 hook: after the state is wired the framework calls
 //   `T::OnReload(InitCtx&, const ReloadInfo&)` when the plugin declares it,
 //   with the stored version and the restore outcome, so the plugin — not the
 //   framework — resumes checkpoints, re-anchors branches and recomputes what
 //   the new version cannot accept.
-// - WireReloadedState is the Plugin<T> load path (versioned-or-legacy
-//   restore, persisted-config fallback, menu, hook); WireScriptReload is the
-//   DOTA_SCRIPT counterpart (restore plus hook, no menu: scripts never had
-//   one).
+// - WireReloadedState IS the Plugin<T> load path: detail::RegisterPluginImpl
+//   calls it from the entry wire (versioned-or-legacy restore,
+//   persisted-config fallback, menu, branch carry, OnReload hook).
+//   WireScriptReload is the DOTA_SCRIPT counterpart (restore, branch carry
+//   and hook, no menu: scripts never had one). StashReloadedState is the
+//   matching unload path: the framework OnUnload stashes versioned when the
+//   class declares kStateVersion, legacy otherwise, so the blob the new
+//   generation restores always carries the schema it claims.
 //
-// Tasks are NOT carried as frames: a coroutine frame holds resume addresses
-// into the old image, so resuming it after the swap would jump into freed
-// memory. Per K-10 step 2 the freeze cancels owner tasks cooperatively (they
-// run to their nearest exit point); what crosses the reload is the
-// checkpoint — await step, branch anchor, search cursor — stashed above and
-// resumed by the new generation in OnReload. Coroutine checkpoints, actor
-// mailboxes and search progress persist only when the plugin stashes them.
+// Coroutine FRAMES are not carried: a frame holds resume addresses into the
+// old image, so resuming it after the swap would jump into freed memory.
+// What crosses the reload is the CHECKPOINT — await step, branch anchor,
+// search cursor — stashed above and resumed by the new generation in
+// OnReload, which starts a NEW coroutine from the carried checkpoint (the
+// old frame is never resumed). Per K-10 step 2 the freeze cancels owner
+// tasks cooperatively (they run to their nearest exit point). Coroutine
+// checkpoints, actor mailboxes and search progress persist only when the
+// plugin stashes them.
 //
 // Invariants (AGENTS.md §2/§3/§5): no macros, no exceptions, no RTTI, no
 // CRT/STL containers; fn::reflect only; COFF .obj-safe.
@@ -64,13 +80,17 @@ namespace dota::reload {
 // The K-10 transaction steps, in order. Values are journaled as the
 // CoreEvent::Reload code, so they are append-only: never reorder, only add.
 enum class ReloadStep : uint8_t {
-  Prepare = 0, // map the new image next to the old one, check imports
-  Compat = 1,  // object audit + ABI/manifest compatibility, old untouched
-  Freeze = 2,  // old plugin suspended on a tick boundary, jobs draining
-  Transfer = 3, // state/branches move to the new generation (or recompute)
-  Switch = 4,  // next tick runs the new image, old image unloaded
-  Rollback = 5, // any step failed: old generation keeps working
-  Trial = 6,   // new image ran one order-free tick before the switch (K-10 §4)
+  Prepare = 0, // read the new image bytes; old generation untouched
+  Compat = 1, // parse + audit + staging map/entry/ABI probe of the new image
+              // next to the still-live old generation (no OnLoad, no publish)
+  Freeze = 2, // old plugin suspended on a tick boundary, jobs draining
+  Transfer = 3, // old teardown stashed, new boot consumed the stash
+                // (incompatible branches recompute from the carried base)
+  Switch = 4, // commit: old image freed, new generation published and
+               // promoted; its first tick runs with order verbs muted
+  Rollback = 5, // pre-commit failure: old generation rebooted in place from
+                // its kept image, stash blob restored, keeps working
+  Trial = 6, // the order-muted first tick completed (K-10 §4)
 };
 
 // What: names one K-10 transaction step for logs and the overlay.
@@ -141,6 +161,79 @@ inline BranchFate CarryBranch(const BranchAnchor& saved,
     config::EmitLog(1, "reload", label,
                     ": branch recomputed from base (payload version mismatch)");
   return fate;
+}
+
+namespace detail {
+// Recursive anchor walk: mirrors the FieldsMatch classification, but a
+// BranchAnchor is a leaf (carried), never a struct to recurse into.
+template <typename T>
+uint32_t CarryAnchorsImpl(const T& obj, uint32_t current,
+                          const char* plugin, size_t plugin_len, char* path,
+                          size_t prefix) noexcept {
+  static_assert(::fn::Reflectable<T>);
+  uint32_t carried = 0;
+  ::fn::reflect::ForEachField(obj, [&](auto fname, const auto& field) {
+    using F = std::remove_cvref_t<decltype(field)>;
+    if (fname.size() > 6 &&
+        fname.substr(fname.size() - 6) == std::string_view("_label"))
+      return;
+    if constexpr (::fn::settings::IsRenameMarker<F>::value)
+      return;
+    if constexpr (std::is_same_v<F, BranchAnchor>) {
+      size_t len = prefix;
+      if (len > 0 && len + 1 < 192)
+        path[len++] = '.';
+      for (size_t i = 0; i < fname.size() && len + 1 < 192; ++i)
+        path[len++] = fname[i];
+      path[len] = '\0';
+      char label[192]{};
+      size_t L = 0;
+      for (; L < plugin_len && L + 1 < sizeof(label); ++L)
+        label[L] = plugin[L];
+      if (L > 0 && L + 1 < sizeof(label))
+        label[L++] = ':';
+      for (size_t i = 0; i < len && L + 1 < sizeof(label); ++i)
+        label[L++] = path[i];
+      label[L] = '\0';
+      if (CarryBranch(field, current, std::string_view(label, L)) ==
+          BranchFate::Carried)
+        ++carried;
+    } else if constexpr (::fn::Reflectable<F> && !config::IsConfigField<F> &&
+                         !config::IsEntityHandle<F> &&
+                         !std::is_arithmetic_v<F> && !std::is_enum_v<F> &&
+                         !std::is_pointer_v<F> &&
+                         !std::is_same_v<F, ::fn::StopToken>) {
+      size_t len = prefix;
+      if (len > 0 && len + 1 < 192)
+        path[len++] = '.';
+      for (size_t i = 0; i < fname.size() && len + 1 < 192; ++i)
+        path[len++] = fname[i];
+      path[len] = '\0';
+      carried += CarryAnchorsImpl(field, current, plugin, plugin_len, path, len);
+    }
+  });
+  return carried;
+}
+} // namespace detail
+
+// What: carries every BranchAnchor stored in the restored state, journaling
+// why (production caller of CarryBranch on the load path).
+// Low-level: one reflect walk, one host log line per anchor, no other verbs.
+// Cost: O(fields); no allocations.
+// Thread: load path only (new generation, before the first tick).
+// Anchors are compared against the RESTORED state version: a same-version
+// restore carries them (re-anchor from the base epoch, never resume), a
+// migrated restore recomputes them from the same base (Z-07 p.3). Returns
+// the carried count (recomputed anchors return Recomputed, not carried).
+template <typename T>
+uint32_t CarryStashedBranches(const T& state, uint32_t current_version,
+                              std::string_view plugin) noexcept {
+  static_assert(::fn::Reflectable<T>);
+  if (plugin.size() > 96)
+    plugin = plugin.substr(0, 96);
+  char path[192]{};
+  return detail::CarryAnchorsImpl(state, current_version, plugin.data(),
+                                  plugin.size(), path, 0);
 }
 
 // Outcome of a versioned state restore. On every failure the stash blob is
@@ -388,14 +481,18 @@ bool StashStateVersioned(const T& obj, std::string_view plugin,
 }
 
 namespace detail {
-// One declared hop: the blob holds FromV bytes, the live state is the target.
-// Call only when HopDeclared<T, kFromV, kCurV>() holds (checked by the
-// caller): the hop strict-restores its From from the original blob first, so
-// Apply never sees defaulted inputs; any gap returns kFieldMismatch and the
-// caller puts the blob back for the old generation.
-template <typename T, uint32_t kCurV, uint32_t kFromV>
-StateRestore Hop(T& to, const config::Record* recs, size_t n,
-                 StateRestore rep) noexcept {
+// One declared hop: the input records hold FromV bytes, the live state is
+// the target. Call only when HopDeclared<T, kFromV, kCurV>() holds (checked
+// by the caller): the hop strict-restores its From from the CURRENT input
+// records first, so Apply never sees defaulted inputs; any gap returns
+// kFieldMismatch and the caller puts the original blob back for the old
+// generation. kLogDropped is true for a direct hop (the blob is final
+// input); chain links pass false (the accumulator legitimately holds newer
+// fields the link's From dropped, so per-link "removed field" noise would
+// lie — only the committed restore logs drops).
+template <typename T, uint32_t kCurV, uint32_t kFromV, bool kLogDropped>
+StateRestore HopImpl(T& to, const config::Record* recs, size_t n,
+                     StateRestore rep) noexcept {
   using M = ::fn::Migrator<T, kFromV, kCurV>;
   using From = typename M::From;
   static_assert(::fn::Reflectable<From>,
@@ -414,10 +511,55 @@ StateRestore Hop(T& to, const config::Record* recs, size_t n,
     return rep;
   }
   config::RestoreFields(stored, recs, n, path, 0, "reload-migrate");
-  config::LogDropped(stored, recs, n, "reload-migrate");
+  if constexpr (kLogDropped)
+    config::LogDropped(stored, recs, n, "reload-migrate");
   M::Apply(stored, to);
   rep.status = StateRestore::kMigrated;
   return rep;
+}
+
+template <typename T, uint32_t kCurV, uint32_t kFromV>
+StateRestore Hop(T& to, const config::Record* recs, size_t n,
+                 StateRestore rep) noexcept {
+  return HopImpl<T, kCurV, kFromV, true>(to, recs, n, rep);
+}
+
+template <typename T, uint32_t kCurV, uint32_t kFromV>
+StateRestore HopQuiet(T& to, const config::Record* recs, size_t n,
+                      StateRestore rep) noexcept {
+  return HopImpl<T, kCurV, kFromV, false>(to, recs, n, rep);
+}
+
+// Re-stages the chain accumulator into a scratch record set: serializes
+// `staged` (fields only, same shape the stash codec produces) and parses it
+// back into `recs`. The previous scratch buffer is freed, the new one is
+// returned through `stage_buf` (null on OOM: the caller aborts the chain and
+// puts the ORIGINAL blob back). The original stash buffer is untouched.
+template <typename T>
+bool RestageAccumulator(const T& staged, uint8_t*& stage_buf,
+                        config::Record* recs, size_t cap, size_t& n) noexcept {
+  static_assert(::fn::Reflectable<T>);
+  char path[128]{};
+  config::Writer dry{};
+  dry.PutHeader(0);
+  config::StashFields(staged, dry, path, 0, nullptr);
+  uint8_t* nb = static_cast<uint8_t*>(
+      ::dota::detail::g_Api->Mem_Alloc(dry.n == 0 ? 1 : dry.n, 1));
+  if (!nb)
+    return false;
+  config::Writer w{};
+  w.out = nb;
+  w.PutHeader(dry.records);
+  config::StashFields(staged, w, path, 0, nullptr);
+  n = config::ParseBlob(nb, dry.n, recs, cap);
+  if (!n) {
+    ::dota::detail::g_Api->Mem_Free(nb);
+    return false;
+  }
+  if (stage_buf)
+    ::dota::detail::g_Api->Mem_Free(stage_buf);
+  stage_buf = nb;
+  return true;
 }
 } // namespace detail
 
@@ -482,8 +624,24 @@ StateRestore RestoreMigrated(T& to, std::string_view plugin) noexcept {
   }
   const config::Record* fields = recs + 1;
   if (from == 0) {
-    // Unversioned legacy blob (pre-K-10 StashInstance): best-effort
-    // name+type restore, renames via markers; never a migration.
+    // Unversioned legacy blob (pre-K-10 StashInstance): name+type restore,
+    // renames via markers; never a migration. A present record with a
+    // changed type is NOT silently defaulted: the blob goes back and the
+    // rollback names the field (same rule as the versioned path — a legacy
+    // blob is still somebody's state, not zeroes).
+    char path[128]{};
+    char bad[128]{};
+    if (!detail::FieldsMatch(to, fields, m, path, 0, bad)) {
+      ::dota::detail::g_Api->Reload_StashState(buf, got);
+      ::dota::detail::g_Api->Mem_Free(buf);
+      rep.status = StateRestore::kFieldMismatch;
+      for (size_t k = 0; k < sizeof(rep.field); ++k) {
+        rep.field[k] = bad[k];
+        if (!bad[k])
+          break;
+      }
+      return rep;
+    }
     char path0[128]{};
     config::RestoreFields(to, fields, m, path0, 0, "reload");
     config::LogDropped(to, fields, m, "reload");
@@ -522,25 +680,64 @@ StateRestore RestoreMigrated(T& to, std::string_view plugin) noexcept {
      ...);
   }
   if (!direct && (sizeof...(kFromVs) > 0)) {
-    // Chain: consecutive links Migrator<T, k, k+1> compose 1 -> 2 -> 3.
-    // Each link strict-restores its From from the ORIGINAL blob into a
-    // discarded stage; only a complete chain commits into `to`.
+    // Chain: consecutive links Migrator<T, k, k+1> compose 1 -> 2 -> 3 by
+    // FEED-FORWARD. Link 1 strict-restores its From from the original blob;
+    // every later link strict-restores its From from the previous link's
+    // output, re-staged into the scratch record set (never into the live
+    // `to`, never into the stash — the original blob is untouched, so any
+    // gap puts it back for the old generation). Only a complete chain
+    // commits into `to`. A canonical rename/add-field chain works: each
+    // link validates the accumulator its predecessor produced (renames ride
+    // RenamedFrom markers on the From layouts), instead of demanding every
+    // intermediate layout from the original bytes.
     T staged{};
+    // Scratch set for the feed-forward accumulator: the ORIGINAL record set
+    // (fields/m, used by the commit-time LogDropped and untouched by the
+    // put-back, which replays the raw bytes) is never overwritten.
+    config::Record stage_recs[config::kMaxRecords]{};
+    size_t stage_n = 0;
+    const config::Record* cur_recs = fields;
+    size_t cur_n = m;
+    uint8_t* stage_buf = nullptr;
     uint32_t cur = from;
     for (size_t round = 0; round <= sizeof...(kFromVs) && cur != kCurV;
          ++round) {
-      bool advanced = false;
+      bool tried = false;
+      bool ok = false;
+      StateRestore lr = rep;
       ((cur == kFromVs && detail::HopDeclared<T, kFromVs, kFromVs + 1>() &&
-        ((out = detail::Hop<T, kFromVs + 1, kFromVs>(staged, fields, m,
-                                                    rep))
-                 .status == StateRestore::kMigrated &&
-         (cur = kFromVs + 1, advanced = true))) ||
+        (tried = true,
+         lr = detail::HopQuiet<T, kFromVs + 1, kFromVs>(staged, cur_recs,
+                                                       cur_n, rep),
+         lr.status == StateRestore::kMigrated &&
+           (cur = kFromVs + 1, ok = true))) ||
        ...);
-      if (!advanced)
+      if (!tried)
+        break; // no declared link for cur -> cur+1: kNoRoute below
+      if (!ok) {
+        out = lr; // gap names the field: put back, old generation retries
         break;
+      }
+      out = lr;
+      if (cur == kCurV)
+        break;
+      // Feed the accumulator to the next link. The ORIGINAL blob stays the
+      // put-back unit; only scratch records are replaced.
+      if (!detail::RestageAccumulator(staged, stage_buf, stage_recs,
+                                      config::kMaxRecords, stage_n)) {
+        if (out.status == StateRestore::kMigrated)
+          out.status = StateRestore::kNoRoute;
+        cur_n = 0;
+        break;
+      }
+      cur_recs = stage_recs;
+      cur_n = stage_n;
     }
+    if (stage_buf)
+      ::dota::detail::g_Api->Mem_Free(stage_buf);
     if (cur == kCurV) {
       to = staged;
+      config::LogDropped(to, fields, m, "reload-migrate");
     } else if (out.status == StateRestore::kMigrated) {
       // Partial chain: links applied into the discarded stage, target never
       // reached — not a migration, roll back without loss.
@@ -609,16 +806,34 @@ bool RestoreReloadedState(T& inst, std::string_view plugin,
   }
 }
 
+// What: versioned-or-legacy stash on the framework unload path.
+// Low-level: StashStateVersioned when kStateVersion is declared, legacy
+// config::StashInstance otherwise; one host alloc, freed before return.
+// Cost: two field passes; no allocations beyond the stash blob.
+// Thread: unload path only (old generation, inside its OnUnload).
+template <typename T>
+bool StashReloadedState(const T& obj, std::string_view plugin) noexcept {
+  static_assert(::fn::Reflectable<T>);
+  if constexpr (HasStateVersion<T>)
+    return StashStateVersioned(obj, plugin, T::kStateVersion);
+  else
+    return config::StashInstance(obj, plugin);
+}
+
 // What: Plugin<T> load path — versioned-or-legacy restore, persisted-config
-// fallback, menu build, then the K-10 OnReload hook when declared.
-// Low-level: RestoreReloadedState + config::LoadPersisted/BuildMenu + hook.
+// fallback, menu build, branch carry, then the K-10 OnReload hook.
+// Low-level: RestoreReloadedState + config::LoadPersisted/BuildMenu +
+// CarryStashedBranches + hook.
 // Cost: one stash take plus menu verbs on first build.
 // Thread: load path only (entry, new generation).
+// Called by detail::RegisterPluginImpl from the entry wire: this is the load
+// path standard plugins migrate through (finding: previously the entry went
+// straight to WirePluginConfig, so versioned state never migrated).
 template <typename T>
 void WireReloadedState(T& inst, std::string_view plugin) {
   ReloadInfo info{};
+  bool restored = false;
   if constexpr (config::HasCfg<T>) {
-    bool restored = false;
     if constexpr (::fn::Reflectable<T>)
       restored = RestoreReloadedState(inst, plugin, info);
     if (!restored)
@@ -627,16 +842,19 @@ void WireReloadedState(T& inst, std::string_view plugin) {
   } else if constexpr (HasStateVersion<T>) {
     static_assert(::fn::Reflectable<T>,
                   "[SAM196] kStateVersion needs a reflectable aggregate state.");
-    RestoreReloadedState(inst, plugin, info);
+    restored = RestoreReloadedState(inst, plugin, info);
   }
+  if (restored)
+    CarryStashedBranches(inst, info.to_version, plugin);
   if constexpr (HasOnReload<T>) {
     ::dota::ctx::InitCtx init;
     inst.OnReload(init, info);
   }
 }
 
-// What: DOTA_SCRIPT load path — versioned restore plus hook, no menu.
-// Low-level: RestoreReloadedState + hook; silent no-op without kStateVersion.
+// What: DOTA_SCRIPT load path — versioned restore, branch carry, hook.
+// Low-level: RestoreReloadedState + CarryStashedBranches + hook; silent
+// no-op without kStateVersion.
 // Cost: one stash take when versioned, none otherwise.
 // Thread: load path only (entry, new generation).
 template <typename T>
@@ -645,7 +863,8 @@ void WireScriptReload(T& inst, std::string_view plugin) {
     static_assert(::fn::Reflectable<T>,
                   "[SAM196] kStateVersion needs a reflectable aggregate state.");
     ReloadInfo info{};
-    RestoreReloadedState(inst, plugin, info);
+    if (RestoreReloadedState(inst, plugin, info))
+      CarryStashedBranches(inst, info.to_version, plugin);
     if constexpr (HasOnReload<T>) {
       ::dota::ctx::InitCtx init;
       inst.OnReload(init, info);

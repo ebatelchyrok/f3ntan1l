@@ -27,10 +27,12 @@
 // Direct hops (one specialization per supported source version, FromV set to
 // the stored version and ToV to the live one) migrate straight into the live
 // type; consecutive links Migrator<T, k, k+1> compose into a chain 1 -> 2 ->
-// 3 which the core walks link by link (dota::reload::RestoreMigrated). Every
-// link strict-restores its From from the original blob first: a From field
-// missing from the blob, or one with a changed type, aborts the whole chain
-// as kFieldMismatch (blob put back), it never defaults through Apply.
+// 3 which the core walks link by link (dota::reload::RestoreMigrated) by
+// FEED-FORWARD: link 1 validates its From against the original blob, every
+// later link validates its From against the previous link's output
+// (re-staged in memory, renames ride RenamedFrom markers). Any gap aborts
+// the whole chain as kNoRoute/kFieldMismatch with the blob put back; Apply
+// never sees defaulted inputs.
 //
 // Invariants (AGENTS.md §2/§3/§5): no macros, no exceptions, no RTTI, no
 // CRT/STL containers; header-only, COFF .obj-safe.

@@ -507,8 +507,16 @@ inline const Record *FindRecordAliased(const T &obj, const Record *recs,
   const std::string_view old = detail_config::AliasFor(obj, leaf);
   if (old.empty())
     return nullptr;
+  // SAM-196: the alias keeps the parent prefix: `full` already holds
+  // "<parent>.<leaf>", so the fallback is "<parent>.<old>". The old code
+  // rebuilt the path in a zeroed buffer from `prefix` alone, so for nested
+  // fields (prefix > 0) the parent bytes were NULs and the lookup missed —
+  // a nested rename silently defaulted. Top level (prefix == 0) is unchanged.
   char path[128]{};
-  size_t len = prefix;
+  size_t len = 0;
+  const size_t parent = prefix < full.size() ? prefix : full.size();
+  for (; len < parent && len + 1 < 128; ++len)
+    path[len] = full[len];
   if (len > 0 && len + 1 < 128)
     path[len++] = '.';
   for (size_t i = 0; i < old.size() && len + 1 < 128; ++i)
