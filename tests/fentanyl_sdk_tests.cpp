@@ -27442,6 +27442,7 @@ bool RunSuiteSam195(const HostBindings &host,
     static_assert(fn::Executor<fn::exec::IdleExec>);
     static_assert(fn::Executor<fn::exec::InlineExec>);
     static_assert(fn::Executor<fn::exec::ReplayExec>);
+    static_assert(sizeof(fn::exec::ReplayExec) == 24);
     static_assert(std::is_same_v<fn::exec::GameExec,
                                  fn::exec::GameTickScheduler>);
     static_assert(std::is_same_v<fn::exec::PoolExec,
@@ -27552,35 +27553,43 @@ bool RunSuiteSam195(const HostBindings &host,
   }
 
   // 6. ReplayExec::Drain is not reentrant: a nested Drain returns 0 and the
-  // outer pass still drains everything (no double execution).
+  // outer pass still drains everything (no double execution). The guard
+  // lives in the shared queue word, so it also holds through a copy that
+  // shares the same backing store (ContinuesOn copies the executor).
   {
     fn::exec::ReplayExec::Item store[4]{};
     uint32_t n = 0;
     fn::exec::ReplayExec replay{store, 4u, &n};
+    fn::exec::ReplayExec alias = replay;
     int runs = 0;
     uint32_t nested = 0;
+    uint32_t nested_alias = 0;
     struct Probe {
       int* runs;
       uint32_t* nested;
       fn::exec::ReplayExec* q;
     };
     Probe p0{&runs, &nested, &replay};
-    Probe p1{&runs, &nested, nullptr};
+    Probe p1{&runs, &nested_alias, &alias};
+    Probe p2{&runs, nullptr, nullptr};
     auto push = [&](Probe* p) {
       replay.Enqueue(
           +[](void* raw) noexcept {
             auto* pb = static_cast<Probe*>(raw);
             ++(*pb->runs);
-            if (pb->q != nullptr) *pb->nested = pb->q->Drain();
+            if (pb->q != nullptr && pb->nested != nullptr)
+              *pb->nested = pb->q->Drain();
           },
           p);
     };
     push(&p0);
     push(&p1);
-    CHECK(n == 2u);
-    CHECK(replay.Drain() == 2u);
+    push(&p2);
+    CHECK(n == 3u);
+    CHECK(replay.Drain() == 3u);
     CHECK(nested == 0u);
-    CHECK(runs == 2);
+    CHECK(nested_alias == 0u);
+    CHECK(runs == 3);
     CHECK(n == 0u);
   }
 

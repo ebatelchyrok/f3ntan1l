@@ -254,9 +254,8 @@ template <typename Sched>
 inline bool TickDeliveryAvailable() noexcept {
     if constexpr (!Sched::kIsMainTick) return true;
     const auto* api = ::dota::detail::g_Api;
-    // SAM-195: main-tick continuations ride Exec_EnqueueGame when the host
-    // has it (version-gated: no OOB read on old hosts); the legacy verb
-    // stays a valid delivery path.
+    // Exec_EnqueueGame when the host has it (version-gated, no OOB read);
+    // the legacy verb stays a valid delivery path.
     if (exec::ExecHostDetail::GameReady(api)) return true;
     return api && api->Jobs_EnqueueMainTick;
 }

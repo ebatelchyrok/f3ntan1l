@@ -138,6 +138,26 @@ struct ExecHostDetail {
     }
 };
 
+// A Detail-suffixed struct (not a namespace): tools/api_docs.py treats a
+// mid-file bare `}` namespace close as balanced and would swallow the next
+// struct, while a `};`-closed struct keeps the doc parser in sync.
+struct ExecFallbackDetail {
+    // Primary tail for dispatch paths with no host verb (snapshot reads,
+    // non-Background lanes): one async verb, inline when the host offers
+    // nothing. SAM-163 lane semantics live in each caller's branch, not in
+    // this tail.
+    static inline void EnqueueAsyncOrInline(void (*fn)(void*) noexcept,
+                                            void* ctx, uint64_t owner) noexcept {
+        const auto* api = ::dota::detail::g_Api;
+        if (api && api->Jobs_EnqueueAsync) {
+            void (*raw_fn)(void*) = fn;
+            api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
+        } else {
+            fn(ctx);
+        }
+    }
+};
+
 struct WorkerPoolScheduler {
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Pool;
@@ -151,31 +171,14 @@ struct WorkerPoolScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
-        // SAM-195: хот-путь — один верб хоста (Exec_EnqueuePool: Spawn-Inherit
-        // + EnqueueAsync-фолбэк внутри хоста). Legacy для старого хоста
-        // сохраняет семантику SAM-163: сначала Jobs_Spawn с наследованием
-        // полосы создателя (старый хост Spawn уже умеет — версионно
-        // запрещён только хвост Exec_*), отказ admission — EnqueueAsync.
+        // Verb-only: one Exec_EnqueuePool verb (Requires floor Jobs>=30.3,
+        // gate keeps old hosts OOB-safe). No host runs inline — never drops.
         if (ExecHostDetail::PoolReady(api)) {
             void (*raw_fn)(void*) = fn;
             api->Exec_EnqueuePool(raw_fn, ctx, owner);
             return;
         }
-        if (api && api->Jobs_Spawn) {
-            ::dota::JobsTaskDesc desc{};
-            void (*raw_fn)(void*) = fn;
-            desc.fn = raw_fn;
-            desc.ctx = ctx;
-            desc.owner_token = owner;
-            desc.lane = ::dota::kInheritLane;
-            if (api->Jobs_Spawn(&desc) != 0) return;
-        }
-        if (api && api->Jobs_EnqueueAsync) {
-            void (*raw_fn)(void*) = fn;
-            api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
-        } else {
-            fn(ctx);
-        }
+        fn(ctx);
     }
 
     constexpr bool operator==(const WorkerPoolScheduler&) const noexcept = default;
@@ -194,21 +197,15 @@ struct GameTickScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
-        // SAM-195: диспетч живёт в хосте (гейт версии: чтение Exec_* на
-        // старом хосте — OOB). Legacy для старого хоста — один
-        // Jobs_EnqueueMainTick, как раньше.
+        // Verb-only: one Exec_EnqueueGame verb (Requires floor Jobs>=30.3,
+        // gate keeps old hosts OOB-safe). No host runs inline — never drops.
         const auto* api = ::dota::detail::g_Api;
         if (ExecHostDetail::GameReady(api)) {
             void (*raw_fn)(void*) = fn;
             api->Exec_EnqueueGame(raw_fn, ctx, owner);
             return;
         }
-        if (api && api->Jobs_EnqueueMainTick) {
-            void (*raw_fn)(void*) = fn;
-            api->Jobs_EnqueueMainTick(raw_fn, ctx, owner);
-        } else {
-            fn(ctx);
-        }
+        fn(ctx);
     }
 
     constexpr bool operator==(const GameTickScheduler&) const noexcept = default;
@@ -231,34 +228,29 @@ struct LaneScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
-        // SAM-195 round 2: Background-полоса (IdleExec) на новом хосте едет
-        // одним вербом Exec_EnqueueIdle (LaneSubmit + фолбэк внутри хоста);
-        // остальные полосы и старый хост — явной цепочкой LaneSubmit ниже.
-        // SAM-163 (R-02): L едет явной полосой LaneSubmit, а не дефолтом
-        // EnqueueAsync. Отказ admission — фолбэк EnqueueAsync/инлайн
-        // (постановка не теряет задачу).
         if constexpr (L == Lane::Background) {
+            // Verb-only: one Exec_EnqueueIdle verb (Requires floor
+            // Jobs>=30.4, gate keeps old hosts OOB-safe). No host inlines.
             if (ExecHostDetail::IdleReady(api)) {
                 void (*raw_fn)(void*) = fn;
                 api->Exec_EnqueueIdle(raw_fn, ctx, owner);
                 return;
             }
-        }
-        if (api && api->Jobs_LaneSubmit) {
-            ::dota::JobsTaskDesc desc{};
-            void (*raw_fn)(void*) = fn;
-            desc.fn = raw_fn;
-            desc.ctx = ctx;
-            desc.owner_token = owner;
-            desc.lane = static_cast<uint8_t>(L);
-            if (api->Jobs_LaneSubmit(static_cast<uint8_t>(L), &desc) != 0)
-                return;
-        }
-        if (api && api->Jobs_EnqueueAsync) {
-            void (*raw_fn)(void*) = fn;
-            api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
-        } else {
             fn(ctx);
+        } else {
+            // No host verb for other lanes (wave 3, ABI bump): LaneSubmit
+            // stays primary (SAM-163: lane L, never default async).
+            if (api && api->Jobs_LaneSubmit) {
+                ::dota::JobsTaskDesc desc{};
+                void (*raw_fn)(void*) = fn;
+                desc.fn = raw_fn;
+                desc.ctx = ctx;
+                desc.owner_token = owner;
+                desc.lane = static_cast<uint8_t>(L);
+                if (api->Jobs_LaneSubmit(static_cast<uint8_t>(L), &desc) != 0)
+                    return;
+            }
+            ExecFallbackDetail::EnqueueAsyncOrInline(fn, ctx, owner);
         }
     }
 
@@ -282,15 +274,9 @@ struct SnapshotScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
-        // SAM-195: SnapshotScheduler оставлен на прямом Jobs_EnqueueAsync,
-        // как dota::SnapshotScheduler (snapshot.hpp): снапшот-чтения не
-        // несут owner-диспетч через Exec_* — два снапшот-пути не расходятся.
-        if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_EnqueueAsync) {
-            void (*raw_fn)(void*) = fn;
-            ::dota::detail::g_Api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
-        } else {
-            fn(ctx);
-        }
+        // No host verb for snapshot reads (wave 3, ABI bump): direct
+        // Async like dota::SnapshotScheduler, so the twins never diverge.
+        ExecFallbackDetail::EnqueueAsyncOrInline(fn, ctx, owner);
     }
 
     constexpr bool operator==(const SnapshotScheduler&) const noexcept = default;
@@ -302,11 +288,10 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Executors (plan v3 R-21/B2-9): thin names over the schedulers above.
 // Game/Pool/Idle are aliases, so existing code keeps compiling; Inline and
-// Replay are new stateless/queue-backed executors for tests and branches.
-// Heavy dispatch (pools, stealing, queues, timers) lives in the host behind
-// Exec_EnqueueGame/Exec_EnqueuePool/Exec_EnqueueIdle verbs (SAM-195); the
-// plugin image keeps only these thin types plus a legacy fallback for old
-// hosts (Spawn-Inherit for Pool, LaneSubmit for Idle).
+// Replay are stateless/queue-backed executors for tests and branches. Heavy
+// dispatch (pools, lanes, timers) lives in the host behind the Exec_* verbs;
+// Game/Pool/Idle dispatch verb-only, snapshot/non-Background lanes keep
+// their Jobs_* primary path (no host verb exists yet — wave 3, ABI bump).
 
 // Game thread, Decide phase: continuations may emit orders.
 using GameExec = GameTickScheduler;
@@ -351,55 +336,59 @@ struct ReplayExec {
     Item* buf = nullptr;
     uint32_t cap = 0;
     uint32_t* size = nullptr;
-    // SAM-195 round 2: reentrancy guard for Drain (stays in padding next to
-    // cap on 64-bit: sizeof stays 24). A nested Drain is a contract
-    // violation, not a second pass — see Drain.
-    bool in_drain = false;
+    // Drain guard lives in the shared queue word (*size top bit), not in the
+    // handle: copies share buf/size, so a per-handle flag cannot see a nested
+    // Drain through another copy. Single drainer thread by contract.
+    static constexpr uint32_t kDraining = 1u << 31;
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
     // Draw ban (task §5): replayed continuations never emit orders.
     static constexpr bool kCanEmitOrders = false;
     // What: append fn(ctx) to the queue; inline fallback when storage is
     // missing or full, so a task is never dropped.
-    // Low-level: plain stores, no host verb.
+    // Low-level: masked-index stores on the shared word, no host verb.
     // Cost: O(1), no allocations, no locks.
-    // Thread: any; Drain runs on a single thread.
+    // Thread: any enqueuer; Drain runs on a single thread.
     void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn == nullptr) return;
-        if (buf == nullptr || size == nullptr || *size >= cap) {
+        if (buf == nullptr || size == nullptr) {
             fn(ctx);
             return;
         }
-        buf[*size] = Item{fn, ctx};
-        ++(*size);
+        const uint32_t n = *size & ~kDraining;
+        if (n >= cap) {
+            fn(ctx);
+            return;
+        }
+        buf[n] = Item{fn, ctx};
+        *size = (n + 1u) | (*size & kDraining);
     }
     // NOTE: no EnqueueOwned here on purpose: the queue lives in the
     // instance, so EnqueueVia takes the instance-Enqueue path and the
     // continuations stay queued until Drain. The Executor concept
     // requires only instance Enqueue plus the three typed traits.
     // What: run queued continuations FIFO, including arrivals during the
-    // drain itself; resets the queue and returns the count that ran.
-    // NOT reentrant: a nested Drain (a drained continuation calling Drain
-    // on the same queue) returns 0 immediately — the outer loop re-reads
-    // *size every step, so arrivals from the nested context are still
-    // drained by the outer pass and counted in its result.
-    // Low-level: plain loads/stores, no host verb.
+    // drain itself; resets the queue and returns the count that ran. NOT
+    // reentrant: a nested Drain (a drained continuation calling Drain on the
+    // same queue, through any copy) returns 0 immediately — the outer loop
+    // re-reads the masked *size every step, so arrivals from the nested
+    // context are still drained by the outer pass and counted in its result.
+    // Low-level: plain loads/stores on the shared word, no host verb.
     // Cost: O(n) in queued tasks, no allocations, no locks.
     // Thread: draining thread (single).
     uint32_t Drain() noexcept {
         if (buf == nullptr || size == nullptr) return 0;
-        if (in_drain) return 0;
-        in_drain = true;
+        if ((*size & kDraining) != 0u) return 0;
+        *size |= kDraining;
         uint32_t ran = 0;
         uint32_t head = 0;
-        while (head < *size) {
+        while (head < (*size & ~kDraining)) {
             const Item it = buf[head];
             ++head;
             ++ran;
             if (it.fn != nullptr) it.fn(it.ctx);
         }
         *size = 0;
-        in_drain = false;
         return ran;
     }
 

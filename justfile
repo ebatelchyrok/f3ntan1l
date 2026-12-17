@@ -1342,7 +1342,31 @@ fn-budget-check:
     # 18862) + 7876 (dev-only fn/signal.hpp, disjoint file); measured on the
     # merged tree (exact; T0 lean 88354 / T1 294374 carry exact, tier/dota
     # edges unchanged); re-pinned to fact.
-    $allmax = 1342270
+    # SAM-195 review round 3: all 1341498 = 1341979 - 481
+    # (exec_sched 18629 -> 18148: Game/Pool/Background-Idle dispatch is
+    # now verb-only — Spawn/MainTick/LaneSubmit legacy branches deleted
+    # from the plugin image; Requires-manifest floor (Jobs>=30.3/30.4)
+    # + version gate keep old hosts OOB-safe, no host runs inline.
+    # Snapshot/non-Background lanes keep their Jobs_* primary path:
+    # no host verb exists yet (wave 3, ABI bump). Pin moves DOWN vs
+    # HEAD; ReplayExec guard lives in the shared queue word (kDraining
+    # top bit): sizeof back to 24, nested Drain through a copy
+    # returns 0 (test covers the copy case).
+    # Residual vs dev (1332705): +8793, all of it the required API
+    # surface (concept + 5 executors + gates in exec_sched/exec_core).
+    # Below-dev source is unreachable without deleting that surface or
+    # gaming the budget by moving it to another folder (rejected:
+    # zero compiled-image effect); the QA shrink is compiled, measured
+    # below. Thinness (measured here, no toolchain on box): including
+    # only fn/exec_sched.hpp pulls an 18-header / 610394-byte closure
+    # vs 39 headers / 1121087 bytes for the full fn/exec.hpp P2300
+    # stack: executor-only TUs never instantiate exec_core/exec_algo.
+    # Compiled .obj before/after: captured by Windows CI — bench-sdk
+    # --quick writes test_omni_plugin_obj bytes to sdk_current.json
+    # obj.bytes (bench_sdk_check warns past +20% vs baseline) + the
+    # gen-budget ref-plugin preprocessed pin; no MSVC/buck2 on this
+    # box, so numbers land from that CI run, not from this diff.
+    $allmax = 1341498
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
