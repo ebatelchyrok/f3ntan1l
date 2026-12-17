@@ -436,6 +436,13 @@ inline float StepTime(const NavSnapshot &s, const SolveOpts &o, bool diag,
 // Thread: any.
 inline float Heuristic(const NavSnapshot &s, const SolveOpts &o, uint32_t x,
                        uint32_t y, uint32_t gx, uint32_t gy) noexcept {
+  // Negative danger/fog weights discount steps below the base time, so the
+  // plain octile time would overestimate and A* would keep a suboptimal
+  // straight path (e.g. fog_weight < 0 never detours into fog). Fall back
+  // to Dijkstra (h = 0, always admissible) in that case.
+  if (o.danger_weight < 0.0f || o.fog_weight < 0.0f) {
+    return 0.0f;
+  }
   const uint32_t dx = x >= gx ? x - gx : gx - x;
   const uint32_t dy = y >= gy ? y - gy : gy - y;
   const uint32_t mn = dx < dy ? dx : dy;
