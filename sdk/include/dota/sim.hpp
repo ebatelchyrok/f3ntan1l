@@ -134,8 +134,8 @@ enum class Fidelity : uint8_t { Coarse = 0, Normal = 1, Fine = 2 };
 enum class DamageKind : uint8_t { Physical = 0, Magical = 1, Pure = 2 };
 
 // What: итог попытки каста (текст ошибки — часть API: порядок проверок
-// зафиксирован: BadSlot, CasterDead, Stunned, Silenced, TargetDead, NoMana,
-// OnCooldown, затем Ok).
+// зафиксирован: BadSlot (диапазон), CasterDead, Stunned, Silenced,
+// BadSlot (пустой слот), TargetDead, NoMana, OnCooldown, затем Ok).
 // Low-level: plain enum, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -479,11 +479,12 @@ public:
     return true;
   }
 
-  // What: способность ветви по слоту (W-03): проверки в порядке BadSlot,
-  // CasterDead, Stunned, Silenced, TargetDead, NoMana, OnCooldown; мана
-  // списывается, откат ставится, урон летит Strike'ом (Coarse — сразу,
-  // иначе — после точки каста; radius — круг-сплэш). Неизвестная механика
-  // (known == false) кастуется как описано и помечает ветвь HasUnknown.
+  // What: способность ветви по слоту (W-03): проверки в порядке BadSlot
+  // (слот вне диапазона), CasterDead, Stunned, Silenced, BadSlot (пустой
+  // слот), TargetDead, NoMana, OnCooldown; мана списывается, откат
+  // ставится, урон летит Strike'ом (Coarse — сразу, иначе — после точки
+  // каста; radius — круг-сплэш). Неизвестная механика (known == false)
+  // кастуется как описано и помечает ветвь HasUnknown.
   // Low-level: чтение спеки + запись сроков + очередь Strike, вербов нет.
   // Cost: O(дельт) поиски, без аллокаций и локов.
   // Thread: owning thread ветви.
@@ -499,11 +500,11 @@ public:
       return CastVerdict::Stunned;
     if (time_ < ro.silence_until)
       return CastVerdict::Silenced;
-    if (target >= Size() || !Get(target).alive)
-      return CastVerdict::TargetDead;
     const AbilitySpec spec = ro.abilities[slot];
     if (spec.id == 0u)
       return CastVerdict::BadSlot;
+    if (target >= Size() || !Get(target).alive)
+      return CastVerdict::TargetDead;
     if (ro.mana < spec.mana_cost)
       return CastVerdict::NoMana;
     if (time_ < ro.ability_ready_at[slot])
