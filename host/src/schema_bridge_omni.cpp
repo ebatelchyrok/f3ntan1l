@@ -7,6 +7,7 @@
 #else
 #define FENTANYL_HAS_LOCALIZATION_GEN 0
 #endif
+#include "dota/nav.hpp"
 #include "engine_bridge.hpp"
 #include "host_core.hpp"
 #include "internal-sdk/_globals.hpp"

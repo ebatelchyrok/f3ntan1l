@@ -256,7 +256,7 @@ if (auto hex = me.Item<items::Sheepstick>()) {
 }
 
 // Модификатор
-if (me.Has<buffs::Modifier_Stunned>()) {
+if (me.Has<modifiers::Modifier_Stunned>()) {
   // ...
 }
 ```

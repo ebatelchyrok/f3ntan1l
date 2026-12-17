@@ -735,53 +735,252 @@ void Nav_RemoveObstacle(uint64_t obstacle_id) {
         host::g_Omni.obstacles.end());
 }
 
-std::span<const dota::Vec3> Nav_FindSafePath(dota::Handle mover, dota::Vec3 goal, bool /*ignore_trees*/) {
-    static thread_local std::array<dota::Vec3, 8> s_path{};
-    dota::Vec3 start = Entity_GetAbsOrigin(mover);
+// ---- O-15 shared navigation model (host-owned, double-buffered). ----
+// The single NavHostModel lives here on the host, refreshed lazily from the
+// obstacle registry while the caller holds g_Omni.mtx. Nav_FindSafePath is
+// served from its Pin(), so the common plugin path needs no per-plugin
+// model and never hand-rolls cells. Worker-side custom solves keep using
+// header snapshots over the GridNav verbs. No new ABI: the host snapshot
+// itself stays host-side.
+namespace nav_host_detail {
 
-    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
-    host::PruneExpiredObstaclesLocked();
+struct SharedModel {
+  dota::nav::NavHostModel model{};
+  std::vector<dota::nav::Cell> front{};
+  std::vector<dota::nav::Cell> back{};
+  bool ready = false;
+};
 
-    dota::Vec3 detour{};
-    bool need_detour = false;
+inline SharedModel &State() {
+  static SharedModel s;
+  return s;
+}
 
-    for (const auto& obs : host::g_Omni.obstacles) {
-        if (obs.kind == 0) {
-            dota::Vec3 closest{};
-            if (host::PointToSegmentDist2D(obs.p1, start, goal, &closest) < obs.radius + 48.0f) {
-                float dx = closest.x - obs.p1.x, dy = closest.y - obs.p1.y;
-                float len = std::hypot(dx, dy);
-                if (len < 1e-3f) { dx = -(goal.y - start.y); dy = goal.x - start.x; len = (std::max)(1.0f, std::hypot(dx, dy)); }
-                detour = {obs.p1.x + dx / len * (obs.radius + 72.0f),
-                          obs.p1.y + dy / len * (obs.radius + 72.0f),
-                          start.z};
-                need_detour = true;
-                break;
+// Canonical host grid geometry (Dota map approximation; host-side tuning,
+// not an SDK gameplay constant): 256x256 cells at 64u cover +/-8192u.
+inline constexpr uint32_t kNavW = 256;
+inline constexpr uint32_t kNavH = 256;
+inline constexpr float kNavCell = 64.0f;
+inline constexpr float kNavHalf = 8192.0f;
+inline constexpr size_t kNavN =
+    static_cast<size_t>(kNavW) * static_cast<size_t>(kNavH);
+// Full A* path budget for the verb answer (thread-local, never the stack).
+inline constexpr uint32_t kNavPathCap = 2048;
+
+inline void EnsureLocked(SharedModel &st) {
+  if (st.ready && st.front.size() == kNavN && st.back.size() == kNavN) {
+    return;
+  }
+  st.front.assign(kNavN, dota::nav::Cell{});
+  st.back.assign(kNavN, dota::nav::Cell{});
+  st.model.AttachDouble(st.front.data(), st.back.data(), kNavW, kNavH,
+                        dota::Vec3{-kNavHalf, -kNavHalf, 0.0f}, kNavCell);
+  st.ready = true;
+}
+
+inline int32_t CellAxis(float world, float origin) {
+  const float f = (world - origin) / kNavCell;
+  if (!(f > -1000000.0f && f < 1000000.0f)) {
+    return f < 0.0f ? -1000000 : 1000000;
+  }
+  return static_cast<int32_t>(f);  // truncation; callers add a 1-cell margin
+}
+
+inline int32_t ClampAxis(int32_t v, int32_t hi) {
+  if (v < 0) {
+    return 0;
+  }
+  if (v > hi) {
+    return hi;
+  }
+  return v;
+}
+
+// Caller holds host::g_Omni.mtx. Rasterizes circle/segment blockers and
+// danger polygons into the back buffer, then publishes via Flip.
+inline void RefreshLocked(SharedModel &st) {
+  host::PruneExpiredObstaclesLocked();
+  EnsureLocked(st);
+  // Address the buffers through the model pointers, not the vector names:
+  // Flip() swaps which vector is front, so st.back is not always the tick
+  // buffer. The vectors only own the memory; sizes match after EnsureLocked.
+  dota::nav::Cell *dst = st.model.back;
+  const dota::nav::Cell *src = st.model.view.cells;
+  for (size_t i = 0; i < kNavN; ++i) {
+    dst[i] = src[i];
+  }
+  for (size_t i = 0; i < kNavN; ++i) {
+    dst[i].flags = static_cast<uint8_t>(dst[i].flags &
+                                        ~dota::nav::kCellBlockedDyn);
+    dst[i].danger = 0.0f;
+  }
+  const dota::Vec3 org = st.model.view.origin;
+  const int32_t w1 = static_cast<int32_t>(kNavW) - 1;
+  const int32_t h1 = static_cast<int32_t>(kNavH) - 1;
+  for (const host::NavObstacleEntry &obs : host::g_Omni.obstacles) {
+    if (obs.kind == 0) {
+      const float r = obs.radius > 0.0f ? obs.radius : 0.0f;
+      const int32_t x0 = ClampAxis(CellAxis(obs.p1.x - r, org.x) - 1, w1);
+      const int32_t x1 = ClampAxis(CellAxis(obs.p1.x + r, org.x) + 1, w1);
+      const int32_t y0 = ClampAxis(CellAxis(obs.p1.y - r, org.y) - 1, h1);
+      const int32_t y1 = ClampAxis(CellAxis(obs.p1.y + r, org.y) + 1, h1);
+      for (int32_t y = y0; y <= y1; ++y) {
+        for (int32_t x = x0; x <= x1; ++x) {
+          const float wx =
+              org.x + (static_cast<float>(x) + 0.5f) * kNavCell;
+          const float wy =
+              org.y + (static_cast<float>(y) + 0.5f) * kNavCell;
+          const float dx = wx - obs.p1.x;
+          const float dy = wy - obs.p1.y;
+          if (dx * dx + dy * dy <= r * r) {
+            const size_t idx =
+                static_cast<size_t>(y) * kNavW + static_cast<size_t>(x);
+            dst[idx].flags = static_cast<uint8_t>(
+                dst[idx].flags | dota::nav::kCellBlockedDyn);
+          }
+        }
+      }
+    } else if (obs.kind == 1) {
+      const float r = obs.radius > 0.0f ? obs.radius : 0.0f;
+      const float minx = obs.p1.x < obs.p2.x ? obs.p1.x : obs.p2.x;
+      const float maxx = obs.p1.x < obs.p2.x ? obs.p2.x : obs.p1.x;
+      const float miny = obs.p1.y < obs.p2.y ? obs.p1.y : obs.p2.y;
+      const float maxy = obs.p1.y < obs.p2.y ? obs.p2.y : obs.p1.y;
+      const int32_t x0 = ClampAxis(CellAxis(minx - r, org.x) - 1, w1);
+      const int32_t x1 = ClampAxis(CellAxis(maxx + r, org.x) + 1, w1);
+      const int32_t y0 = ClampAxis(CellAxis(miny - r, org.y) - 1, h1);
+      const int32_t y1 = ClampAxis(CellAxis(maxy + r, org.y) + 1, h1);
+      for (int32_t y = y0; y <= y1; ++y) {
+        for (int32_t x = x0; x <= x1; ++x) {
+          const dota::Vec3 c{org.x + (static_cast<float>(x) + 0.5f) * kNavCell,
+                             org.y + (static_cast<float>(y) + 0.5f) * kNavCell,
+                             0.0f};
+          if (host::PointToSegmentDist2D(c, obs.p1, obs.p2) <= r) {
+            const size_t idx =
+                static_cast<size_t>(y) * kNavW + static_cast<size_t>(x);
+            dst[idx].flags = static_cast<uint8_t>(
+                dst[idx].flags | dota::nav::kCellBlockedDyn);
+          }
+        }
+      }
+    } else if (obs.kind == 2 && !obs.poly.empty()) {
+      // Danger polygons never block (GridNav_IsTraversable parity): they add
+      // danger so the solver steers around them. The multiplier maps to the
+      // solver weight as (multiplier - 1): x10 costs ten times the base step.
+      const float add = obs.cost_multiplier - 1.0f;
+      if (!(add > 0.0f)) {
+        continue;
+      }
+      float minx = obs.poly[0].x;
+      float maxx = obs.poly[0].x;
+      float miny = obs.poly[0].y;
+      float maxy = obs.poly[0].y;
+      for (size_t i = 1; i < obs.poly.size(); ++i) {
+        if (obs.poly[i].x < minx) {
+          minx = obs.poly[i].x;
+        }
+        if (obs.poly[i].x > maxx) {
+          maxx = obs.poly[i].x;
+        }
+        if (obs.poly[i].y < miny) {
+          miny = obs.poly[i].y;
+        }
+        if (obs.poly[i].y > maxy) {
+          maxy = obs.poly[i].y;
+        }
+      }
+      const int32_t x0 = ClampAxis(CellAxis(minx, org.x) - 1, w1);
+      const int32_t x1 = ClampAxis(CellAxis(maxx, org.x) + 1, w1);
+      const int32_t y0 = ClampAxis(CellAxis(miny, org.y) - 1, h1);
+      const int32_t y1 = ClampAxis(CellAxis(maxy, org.y) + 1, h1);
+      for (int32_t y = y0; y <= y1; ++y) {
+        for (int32_t x = x0; x <= x1; ++x) {
+          const dota::Vec3 c{org.x + (static_cast<float>(x) + 0.5f) * kNavCell,
+                             org.y + (static_cast<float>(y) + 0.5f) * kNavCell,
+                             0.0f};
+          if (host::PointInPoly2D(c, obs.poly)) {
+            const size_t idx =
+                static_cast<size_t>(y) * kNavW + static_cast<size_t>(x);
+            if (add > dst[idx].danger) {
+              dst[idx].danger = add;
             }
-        } else if (obs.kind == 1) {
-            dota::Vec3 mid = (obs.p1 + obs.p2) * 0.5f;
-            dota::Vec3 closest{};
-            if (host::PointToSegmentDist2D(mid, start, goal, &closest) < obs.radius + 64.0f) {
-                float sx = obs.p2.x - obs.p1.x, sy = obs.p2.y - obs.p1.y;
-                float slen = (std::max)(1.0f, std::hypot(sx, sy));
-                dota::Vec3 nx{-sy / slen, sx / slen, 0.0f};
-                dota::Vec3 opt_a = closest + nx * (obs.radius + 72.0f);
-                dota::Vec3 opt_b = closest - nx * (obs.radius + 72.0f);
-                detour = (start.Dist2D(opt_a) < start.Dist2D(opt_b)) ? opt_a : opt_b;
-                need_detour = true;
-                break;
+          }
+        }
+      }
+    }
+  }
+  st.model.Flip();
+}
+
+}  // namespace nav_host_detail
+
+std::span<const dota::Vec3> Nav_FindSafePath(dota::Handle mover, dota::Vec3 goal, bool ignore_trees) {
+    const dota::Vec3 start = Entity_GetAbsOrigin(mover);
+
+    // Solve over a private copy of the host front buffer: the refresh above
+    // runs under g_Omni.mtx, the A* itself off-lock so obstacle registration
+    // never stalls on a solve and a concurrent refresh cannot tear the cells
+    // under it.
+    thread_local std::vector<dota::nav::Cell> s_cells;
+    thread_local std::vector<float> s_dist;
+    thread_local std::vector<int32_t> s_parent;
+    thread_local std::vector<int32_t> s_heap_pos;
+    thread_local std::vector<uint8_t> s_closed;
+    thread_local std::vector<uint32_t> s_heap;
+    thread_local dota::nav::Path<nav_host_detail::kNavPathCap> s_path;
+    thread_local std::vector<dota::Vec3> s_out;
+
+    dota::nav::NavSnapshot snap{};
+    {
+        std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+        nav_host_detail::SharedModel &st = nav_host_detail::State();
+        nav_host_detail::RefreshLocked(st);
+        snap = st.model.Pin();
+        // Copy the pinned front cells (snap.cells), never st.front: after a
+        // Flip the vectors swap roles, so only the model pointer is current.
+        s_cells.assign(snap.cells,
+                       snap.cells + static_cast<size_t>(snap.w) *
+                           static_cast<size_t>(snap.h));
+        snap.cells = s_cells.data();
+    }
+
+    s_out.clear();
+    const size_t n = static_cast<size_t>(snap.w) * static_cast<size_t>(snap.h);
+    if (s_dist.size() < n) {
+        s_dist.assign(n, 0.0f);
+        s_parent.assign(n, 0);
+        s_heap_pos.assign(n, 0);
+        s_closed.assign(n, 0);
+        s_heap.assign(n, 0u);
+    }
+    const dota::nav::SolveScratch sc{
+        std::span<float>(s_dist.data(), s_dist.size()),
+        std::span<int32_t>(s_parent.data(), s_parent.size()),
+        std::span<int32_t>(s_heap_pos.data(), s_heap_pos.size()),
+        std::span<uint8_t>(s_closed.data(), s_closed.size()),
+        std::span<uint32_t>(s_heap.data(), s_heap.size())};
+    dota::nav::SolveOpts opts;
+    opts.speed = dota::Speed{300.0f};
+    opts.profile.tree_walker = ignore_trees;
+    auto from = snap.WorldToCell(start);
+    auto dst = snap.WorldToCell(goal);
+    bool ok = false;
+    if (from.HasValue() && dst.HasValue()) {
+        auto r = dota::nav::Solve(snap, *from, *dst, opts, sc, s_path);
+        if (r.IsOk() && s_path.n > 0) {
+            for (uint32_t i = 0; i < s_path.n; ++i) {
+                dota::Vec3 wp = s_path.pts[i];
+                wp.z = start.z;
+                s_out.push_back(wp);
             }
+            ok = true;
         }
     }
-
-    if (need_detour) {
-        s_path[0] = detour;
-        s_path[1] = goal;
-        return {s_path.data(), 2};
+    if (!ok) {
+        // Best effort, like the old detour: hand back the goal itself.
+        s_out.push_back(goal);
     }
-
-    s_path[0] = goal;
-    return {s_path.data(), 1};
+    return std::span<const dota::Vec3>(s_out.data(), s_out.size());
 }
 
 dota::Vec3 Anim_EmulateAttachment(dota::Handle unit, std::string_view /*attach_name*/,
