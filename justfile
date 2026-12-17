@@ -1300,7 +1300,14 @@ fn-budget-check:
     # move ops + 60 reflect ProbeArg comments + 494 round-1 docs) measured on
     # the merged tree (exact; T0 lean 88354 / T1 294374 carry union exact,
     # tier/dota edges unchanged); re-pinned to fact.
-    $allmax = 1319952
+    # SAM-195 (this branch): all 1324452 = 1319952 (base pin) + 4500
+    # (fn::Executor concept + GameExec/PoolExec/IdleExec aliases and
+    # InlineExec/ReplayExec in exec_sched.hpp, T2-only; T0 lean/T1 untouched);
+    # re-pinned to fact.
+    # SAM-195 round 2 (Exec_* verbs): all 1325739 = 1324452 + 1287
+    # (Exec_EnqueueGame/Pool routing in exec_sched schedulers, T2-only;
+    # dota/ table + host impl outside the fn/ budget); re-pinned to fact.
+    $allmax = 1325739
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

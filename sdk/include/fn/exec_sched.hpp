@@ -95,6 +95,20 @@ template <> struct ErrorTraits<exec::OrderError> {
 };
 } // namespace fn
 
+namespace fn {
+// Executor (plan v3 R-21): where a coroutine continues. Every executor
+// offers Enqueue plus the three static traits; Game/Pool dispatch through
+// the host Exec_* verbs (Idle rides Jobs_LaneSubmit), Inline/Replay run
+// without the host.
+template <typename E>
+concept Executor = requires(E& e, void (*fn)(void*) noexcept, void* ctx) {
+    e.Enqueue(fn, ctx);
+    E::kIsMainTick;
+    E::kCanEmitOrders;
+    E::kAffinity;
+};
+} // namespace fn
+
 namespace fn::exec {
 
 // Scheduler affinity: part of the scheduler type.
@@ -117,6 +131,14 @@ struct WorkerPoolScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
+        // SAM-195: диспетч живёт в хосте (Exec_EnqueuePool: Spawn-Inherit +
+        // EnqueueAsync-фолбэк внутри); ниже — legacy-путь для старого хоста
+        // без верба.
+        if (api && api->Exec_EnqueuePool) {
+            void (*raw_fn)(void*) = fn;
+            api->Exec_EnqueuePool(raw_fn, ctx, owner);
+            return;
+        }
         // SAM-163 (R-02): дефолт — наследовать от создателя: хост резолвит
         // Inherit в полосу создателя/подписки/Default. Отказ admission —
         // инлайн (гарантия EnqueueAsync: постановка не теряет задачу).
@@ -154,6 +176,13 @@ struct GameTickScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
+        // SAM-195: диспетч живёт в хосте; ниже — legacy-путь для старого
+        // хоста без верба.
+        if (::dota::detail::g_Api && ::dota::detail::g_Api->Exec_EnqueueGame) {
+            void (*raw_fn)(void*) = fn;
+            ::dota::detail::g_Api->Exec_EnqueueGame(raw_fn, ctx, owner);
+            return;
+        }
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_EnqueueMainTick) {
             void (*raw_fn)(void*) = fn;
             ::dota::detail::g_Api->Jobs_EnqueueMainTick(raw_fn, ctx, owner);
@@ -223,6 +252,13 @@ struct SnapshotScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
+        // SAM-195: диспетч живёт в хосте (Exec_EnqueuePool); ниже —
+        // legacy-путь для старого хоста без верба.
+        if (::dota::detail::g_Api && ::dota::detail::g_Api->Exec_EnqueuePool) {
+            void (*raw_fn)(void*) = fn;
+            ::dota::detail::g_Api->Exec_EnqueuePool(raw_fn, ctx, owner);
+            return;
+        }
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_EnqueueAsync) {
             void (*raw_fn)(void*) = fn;
             ::dota::detail::g_Api->Jobs_EnqueueAsync(raw_fn, ctx, owner);
@@ -237,6 +273,102 @@ struct SnapshotScheduler {
 constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Tick-phase schedulers live in dota::PhaseScheduler<P>.
+
+// Executors (plan v3 R-21/B2-9): thin names over the schedulers above.
+// Game/Pool/Idle are aliases, so existing code keeps compiling; Inline and
+// Replay are new stateless/queue-backed executors for tests and branches.
+// Heavy dispatch (pools, stealing, queues, timers) lives in the host behind
+// Exec_EnqueueGame/Exec_EnqueuePool verbs (SAM-195); the plugin image keeps
+// only these thin types plus a legacy fallback for old hosts.
+
+// Game thread, Decide phase: continuations may emit orders.
+using GameExec = GameTickScheduler;
+// Worker pool, default lane: g.On<fn::Worker>() is sugar over PoolExec.
+using PoolExec = WorkerPoolScheduler;
+// Background lane (E-cores): calibration, caches, disk writes.
+using IdleExec = LaneScheduler<Lane::Background>;
+
+// Runs the continuation right here, no hop (tests, Tick branches).
+struct InlineExec {
+    static constexpr bool kIsMainTick = false;
+    static constexpr Affinity kAffinity = Affinity::Any;
+    // Draw ban (task §5): inline continuations never emit orders.
+    static constexpr bool kCanEmitOrders = false;
+    // What: run fn(ctx) on the calling thread, synchronously.
+    // Low-level: direct call, no host verb.
+    // Cost: one call, no allocations, no locks.
+    // Thread: caller thread, any tick phase.
+    static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
+        if (fn) fn(ctx);
+    }
+    // What: owner-token overload; the token is ignored, dispatch stays inline.
+    // Low-level: direct call, no host verb.
+    // Cost: one call, no allocations, no locks.
+    // Thread: caller thread, any tick phase.
+    static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
+                             uint64_t) noexcept {
+        if (fn) fn(ctx);
+    }
+
+    constexpr bool operator==(const InlineExec&) const noexcept = default;
+};
+
+// Deterministic FIFO over caller-owned storage (replay, tests): Enqueue
+// appends, Drain runs in submission order on the draining thread. Copies
+// share the backing store, so ContinuesOn(replay) still drains centrally.
+struct ReplayExec {
+    struct Item {
+        void (*fn)(void*) noexcept = nullptr;
+        void* ctx = nullptr;
+    };
+    Item* buf = nullptr;
+    uint32_t cap = 0;
+    uint32_t* size = nullptr;
+    static constexpr bool kIsMainTick = false;
+    static constexpr Affinity kAffinity = Affinity::Any;
+    // Draw ban (task §5): replayed continuations never emit orders.
+    static constexpr bool kCanEmitOrders = false;
+    // What: append fn(ctx) to the queue; inline fallback when storage is
+    // missing or full, so a task is never dropped.
+    // Low-level: plain stores, no host verb.
+    // Cost: O(1), no allocations, no locks.
+    // Thread: any; Drain runs on a single thread.
+    void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
+        if (fn == nullptr) return;
+        if (buf == nullptr || size == nullptr || *size >= cap) {
+            fn(ctx);
+            return;
+        }
+        buf[*size] = Item{fn, ctx};
+        ++(*size);
+    }
+    // What: run queued continuations FIFO, including arrivals during the
+    // drain itself; resets the queue and returns the count that ran.
+    // Low-level: plain loads/stores, no host verb.
+    // Cost: O(n) in queued tasks, no allocations, no locks.
+    // Thread: draining thread (single).
+    uint32_t Drain() noexcept {
+        if (buf == nullptr || size == nullptr) return 0;
+        uint32_t ran = 0;
+        uint32_t head = 0;
+        while (head < *size) {
+            const Item it = buf[head];
+            ++head;
+            ++ran;
+            if (it.fn != nullptr) it.fn(it.ctx);
+        }
+        *size = 0;
+        return ran;
+    }
+
+    constexpr bool operator==(const ReplayExec&) const noexcept = default;
+};
+
+static_assert(fn::Executor<GameExec>, "GameExec must satisfy fn::Executor");
+static_assert(fn::Executor<PoolExec>, "PoolExec must satisfy fn::Executor");
+static_assert(fn::Executor<IdleExec>, "IdleExec must satisfy fn::Executor");
+static_assert(fn::Executor<InlineExec>, "InlineExec must satisfy fn::Executor");
+static_assert(fn::Executor<ReplayExec>, "ReplayExec must satisfy fn::Executor");
 
 
 } // namespace fn::exec

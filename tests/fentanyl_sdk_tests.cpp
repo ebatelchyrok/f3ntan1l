@@ -26917,6 +26917,113 @@ bool RunSuiteSam187(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-195: fn::Executor + five executors =====
+// plan_v3 R-21/F-24 (B2-9): GameExec/PoolExec/IdleExec over host Jobs_*
+// verbs, InlineExec/ReplayExec host-free; g.On<fn::Worker>() is PoolExec
+// sugar. SAM-58/59 (P2300 senders, coroutines over senders) untouched.
+template <typename Exec> auto Sam195Scenario() {
+  return fn::exec::Just(6, 7) | fn::exec::ContinuesOn(Exec{}) |
+         fn::exec::Then([](int a, int b) noexcept { return a * b; });
+}
+
+bool RunSuiteSam195(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-195] fn::Executor: five executors...\n");
+  (void)api;
+  host.MockReset();
+
+  // 1. Concept: all five satisfy fn::Executor; thin names alias the
+  // schedulers, so SAM-58/59 code keeps compiling unchanged.
+  {
+    static_assert(fn::Executor<fn::exec::GameExec>);
+    static_assert(fn::Executor<fn::exec::PoolExec>);
+    static_assert(fn::Executor<fn::exec::IdleExec>);
+    static_assert(fn::Executor<fn::exec::InlineExec>);
+    static_assert(fn::Executor<fn::exec::ReplayExec>);
+    static_assert(std::is_same_v<fn::exec::GameExec,
+                                 fn::exec::GameTickScheduler>);
+    static_assert(std::is_same_v<fn::exec::PoolExec,
+                                 fn::exec::WorkerPoolScheduler>);
+    static_assert(std::is_same_v<fn::exec::IdleExec,
+                                 fn::exec::LaneScheduler<
+                                     fn::exec::Lane::Background>>);
+    static_assert(std::is_same_v<dota::ctx::detail::SchedFor<fn::Game>::type,
+                                 fn::exec::GameExec>);
+    static_assert(std::is_same_v<dota::ctx::detail::SchedFor<fn::Worker>::type,
+                                 fn::exec::PoolExec>);
+    static_assert(fn::exec::GameExec::kCanEmitOrders);
+    static_assert(!fn::exec::PoolExec::kCanEmitOrders);
+    static_assert(!fn::exec::IdleExec::kCanEmitOrders);
+    static_assert(!fn::exec::InlineExec::kCanEmitOrders);
+    static_assert(!fn::exec::ReplayExec::kCanEmitOrders);
+  }
+
+  // 2. Parity: the same plugin scenario on PoolExec and InlineExec gives
+  // the same result (executor swapped, plugin code unchanged).
+  {
+    auto r_pool = SyncOffMain(Sam195Scenario<fn::exec::PoolExec>());
+    auto r_inline = SyncOffMain(Sam195Scenario<fn::exec::InlineExec>());
+    CHECK(r_pool.IsOk() && r_inline.IsOk());
+    CHECK(r_pool.Value() == 42 && r_inline.Value() == 42);
+  }
+
+  // 3. ReplayExec: deterministic FIFO order, no host pumping involved.
+  {
+    fn::exec::ReplayExec::Item store[4]{};
+    uint32_t n = 0;
+    fn::exec::ReplayExec replay{store, 4u, &n};
+    int seen[3] = {-1, -1, -1};
+    int pos = 0;
+    auto mk = [&](int id) {
+      return fn::exec::Just(id) | fn::exec::ContinuesOn(replay) |
+             fn::exec::Then([&, id](int v) noexcept {
+               seen[pos++] = v;
+               return v;
+             });
+    };
+    fn::exec::AsyncSlot<int> s0, s1, s2;
+    CHECK(s0.Start(mk(0)));
+    CHECK(s1.Start(mk(1)));
+    CHECK(s2.Start(mk(2)));
+    CHECK(n == 3u);
+    CHECK(pos == 0);
+    CHECK(replay.Drain() == 3u);
+    CHECK(n == 0u);
+    CHECK(pos == 3);
+    CHECK(seen[0] == 0 && seen[1] == 1 && seen[2] == 2);
+    auto r0 = s0.TakeResult();
+    auto r1 = s1.TakeResult();
+    auto r2 = s2.TakeResult();
+    CHECK(r0.HasValue() && r0->IsOk() && r0->Value() == 0);
+    CHECK(r1.HasValue() && r1->IsOk() && r1->Value() == 1);
+    CHECK(r2.HasValue() && r2->IsOk() && r2->Value() == 2);
+  }
+
+  // 4. Context move: g.On<Worker>() marks the source moved-from (the
+  // co_await form itself is covered by SAM-187) and the hop targets the
+  // PoolExec-backed worker context.
+  {
+    dota::ctx::GameCtx g0;
+    CHECK(!g0.IsMovedFrom());
+    auto hop = g0.On<fn::Worker>();
+    CHECK(g0.IsMovedFrom());
+    dota::ctx::WorkerCtx w = std::move(hop).ctx;
+    CHECK(!w.IsMovedFrom());
+  }
+
+  // 5. Host-owned dispatch: the Exec_* verbs are bound in the loaded host
+  // table (bridge_def.hpp Appendix [Group:Jobs] -> host_impl -> CoreApiTable
+  // bind). Section 2 above already routes PoolExec through Exec_EnqueuePool.
+  {
+    CHECK(api->Exec_EnqueueGame != nullptr);
+    CHECK(api->Exec_EnqueuePool != nullptr);
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-195] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE SAM-190: five world value kinds ==========
 // plan_v3 R-06/A-03/Q-37 (B2-3): Now/Live (dota/live.hpp) + Snap/Sim/Ghost
 // (dota/value_kinds.hpp), explicit conversions only, read-location enforced
@@ -31184,6 +31291,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam187(host, api);
+  ok = ok && RunSuiteSam195(host, api);
   ok = ok && RunSuiteSam190(host, api);
   ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam233();

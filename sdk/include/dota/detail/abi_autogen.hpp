@@ -104,7 +104,9 @@ namespace dota::detail {
 // отличается от ОБЕИХ родительских -> 0x001E'0009 (тройки ret|name|args,
 // порядок и пин 0x324EB8C6 при 598 — как в dev; от HEAD взяты только
 // метаданные-уровни 3 Jobs-вербов).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Au;
+// SAM-195 (plan_v3 R-21/F-24/B2-9): +2 верба Appendix [Group:Jobs]
+// (Exec_EnqueueGame/Exec_EnqueuePool, группа Jobs 30.3) -> 0x001E'000B.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Bu;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -179,12 +181,16 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // группа Arch 30.0 -> 30.1) -> 0xC06F730A при 599 (пин пересчитан
 // скриптом /tmp/pin_check.py: метод сверен — воспроизводит 0x324EB8C6
 // на 598 вербах до изменения).
-inline constexpr uint32_t kPinnedApiPin = 0xC06F730Au;
-inline constexpr uint32_t kPinnedApiCount = 599u;
-static_assert(kApiPin == 0xC06F730Au,
+// SAM-195 (plan_v3 R-21/F-24/B2-9): +2 верба Appendix [Group:Jobs]
+// (Exec_EnqueueGame/Exec_EnqueuePool: диспетч исполнителей в хосте;
+// группа Jobs 30.2 -> 30.3) -> 0x64854A16 при 601 (пин пересчитан тем же
+// скриптом: метод воспроизводит 0xC06F730A на 599 вербах до изменения).
+inline constexpr uint32_t kPinnedApiPin = 0x64854A16u;
+inline constexpr uint32_t kPinnedApiCount = 601u;
+static_assert(kApiPin == 0x64854A16u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 599u,
+static_assert(kApiCount == 601u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

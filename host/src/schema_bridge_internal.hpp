@@ -5768,6 +5768,10 @@ void Jobs_EnqueueAsync(void (*fn)(void *ctx), void *ctx,
                        uint64_t owner_token); // L7533
 void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,
                           uint64_t owner_token); // L7541
+// SAM-195 (plan_v3 R-21/F-24): host-owned executor dispatch (GameExec and
+// PoolExec route here; реализация — schema_bridge_abi_services.cpp).
+void Exec_EnqueueGame(void (*fn)(void *ctx), void *ctx, uint64_t owner_token);
+void Exec_EnqueuePool(void (*fn)(void *ctx), void *ctx, uint64_t owner_token);
 void Jobs_CancelByOwner(uint64_t owner_token);   // L7550
 bool Jobs_IsMainThread();                        // L7576
 // SAM-57: Jobs ABI v2 (реализация в schema_bridge_abi_services.cpp).

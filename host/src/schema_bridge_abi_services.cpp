@@ -470,6 +470,37 @@ void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,
   host::g_JobSystem.EnqueueMainTick(fn, ctx, owner_token);
 }
 
+// SAM-195 (plan_v3 R-21/F-24/B2-9): host-owned executor dispatch. GameExec
+// and PoolExec route here instead of spreading Spawn/EnqueueAsync fallback
+// chains across every plugin image; InlineExec/ReplayExec never leave the
+// plugin. COFF-контракт (без исключений/RTTI/TLS) держится здесь, учёт и
+// исполнение — в пуле хоста.
+void Exec_EnqueueGame(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
+  if (!fn) return;
+  if (owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(owner_token, std::memory_order_relaxed);
+  }
+  host::g_JobSystem.EnqueueMainTick(fn, ctx, owner_token);
+}
+
+void Exec_EnqueuePool(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
+  if (!fn) return;
+  if (owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(owner_token, std::memory_order_relaxed);
+  }
+  // SAM-163 default (R-02): inherit the creator lane/subscription first; a
+  // rejected admission falls back to EnqueueAsync — dispatch never drops.
+  dota::JobsTaskDesc desc{};
+  desc.fn = fn;
+  desc.ctx = ctx;
+  desc.owner_token = owner_token;
+  desc.lane = ::dota::kInheritLane;
+  if (host::g_JobSystem.Spawn(&desc) != 0) return;
+  host::g_JobSystem.EnqueueAsync(fn, ctx, owner_token);
+}
+
 void Jobs_CancelByOwner(uint64_t owner_token) {
   LARGE_INTEGER qpf{}, t0{};
   QueryPerformanceFrequency(&qpf);

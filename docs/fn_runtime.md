@@ -487,6 +487,29 @@ Control-code mapping ExecError -> провод E: тождество для Exec
 `Jobs_CancelByOwner` снимает `pump_armed_` — следующий waiter перевзводит
 помпу (`WaitTicks` отмотке не подвержен: шкала тиков относительная).
 
+### 7.7. Исполнители (SAM-195, plan v3 R-21)
+
+Корутина знает, где продолжится, через исполнителя, а не через глобальный
+пул. Концепт `fn::Executor` (`fn/exec_sched.hpp`): `Enqueue(fn, ctx)` плюс
+три статических трейта (`kIsMainTick`, `kCanEmitOrders`, `kAffinity`).
+Диспетч идёт только через вербы хоста или инлайн — локального пула в плагине
+нет, тяжёлое планирование (пулы, кража работы, очереди, таймеры) живёт в
+хосте (`host/src/job_scheduler.hpp`, вербы `Jobs_*`).
+
+| Исполнитель | Где продолжает | Верб |
+|---|---|---|
+| `GameExec` | игровой поток, фаза `Decide` | `Exec_EnqueueGame` (поверх `Jobs_EnqueueMainTick`) |
+| `PoolExec` | пул воркеров | `Exec_EnqueuePool` (Spawn-Inherit + `Jobs_EnqueueAsync`-фолбэк внутри) |
+| `IdleExec` | фоновая полоса (E-ядра) | `Jobs_LaneSubmit(Background)` |
+| `InlineExec` | тут же, без переключения | нет (тесты, ветви) |
+| `ReplayExec` | очередь FIFO, `Drain()` вручную | нет (повтор, тесты) |
+
+`g.On<fn::Worker>()` — сахар над переходом на `PoolExec`
+(`dota::ctx::detail::SchedFor<fn::Worker>`). Тесты подменяют исполнители на
+`InlineExec`/`ReplayExec` без изменения кода плагина: сценарий templated по
+исполнителю, `ReplayExec` хранит очередь в caller-owned буфере, поэтому копии
+исполнителя делят одно хранилище и дренируются централизованно.
+
 ## 8. `fn::reflect` — поля агрегатов без макросов (SAM-113)
 
 Фундамент Ф6 (меню из `Config`, persist, hot reload, инспекторы — отдельные
