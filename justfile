@@ -2288,6 +2288,13 @@ docs-check:
 api-verbs-check:
     python tools/gen_api_verbs.py --self-test
     python tools/gen_api_verbs.py --check
+# SAM-189 (plan_v3 R-08/Q-07/B2-2): verb level inventory + ratchet:
+# unmarked count must not grow, a new verb without DOTA_VERB level fails.
+# Stdlib-only python, seconds; self-test proves the gate is not blind.
+# just verb-levels-check
+verb-levels-check:
+    python tools/verb_levels.py --self-test
+    python tools/verb_levels.py --check
 # SAM-142/K13: patch-flow CHANGES. After a game update: export IR before/after,
 # then this writes docs/api/CHANGES-<build>.md (plugin-author language) plus
 # docs/api/renames-<build>.json (fix-api/K12 input). Build pin comes from

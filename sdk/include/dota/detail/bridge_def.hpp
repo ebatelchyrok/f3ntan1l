@@ -50,224 +50,236 @@ enum class GlobalKind : std::uint8_t;
   X(void *, Mem_Set, (void *dst, int val, size_t count))                       \
                                                                                \
   /* [Group:Engine] Engine & GameRules */                                                     \
-  X(bool, Engine_IsInGame, ())                                                 \
-  X(void, Engine_ExecuteCommand, (std::string_view cmd))                       \
-  X(float, GameRules_GetGameTime, ())                                          \
-  X(float, GameRules_GetDOTATime, (bool pregame, bool negative))               \
-  X(float, GameRules_GetPing, ())                                              \
-  X(uint32_t, GameRules_GetTick, ())                                           \
-  X(dota::Handle, GameRules_GetSingleton, (dota::Hash32 singleton_name_hash))  \
+  /* SAM-189 worker rule: live game-state reads feed the tick — Game only. */ \
+  X(bool, Engine_IsInGame, ()) DOTA_VERB(Game, None, Normal)                                                 \
+  X(void, Engine_ExecuteCommand, (std::string_view cmd)) DOTA_VERB(Game, None, Normal)                       \
+  X(float, GameRules_GetGameTime, ()) DOTA_VERB(Game, None, Normal)                                          \
+  X(float, GameRules_GetDOTATime, (bool pregame, bool negative)) DOTA_VERB(Game, None, Normal)               \
+  X(float, GameRules_GetPing, ()) DOTA_VERB(Game, None, Normal)                                              \
+  X(uint32_t, GameRules_GetTick, ()) DOTA_VERB(Game, None, Normal)                                           \
+  X(dota::Handle, GameRules_GetSingleton, (dota::Hash32 singleton_name_hash)) DOTA_VERB(Game, None, Normal)  \
                                                                                \
   /* [Group:Schema] Schema & Reflection */                                                    \
+  /* SAM-189 worker rule: ResolveOffset is a mutex-guarded cache (Any);      \
+   * field reads touch live entities (Game). */                               \
   X(int32_t, Schema_ResolveOffset,                                             \
-    (const char *module_name, const char *class_name, const char *field_name)) \
+    (const char *module_name, const char *class_name, const char *field_name)) DOTA_VERB(Any, None, Normal) \
   X(bool, Schema_ReadField,                                                    \
     (dota::Handle target, dota::Hash32 mod_hash,                               \
      std::span<const dota::Hash32> field_chain, void *out_bytes,               \
-     size_t expected_size))                                                    \
+     size_t expected_size)) DOTA_VERB(Game, None, Normal)                                                    \
   X(bool, Schema_WriteClientField,                                             \
     (dota::Handle target, dota::Hash32 mod_hash,                               \
      std::span<const dota::Hash32> field_chain, const void *src_bytes,         \
-     size_t size))                                                             \
+     size_t size)) DOTA_VERB(Game, None, Normal)                                                             \
   X(size_t, Schema_GetContainerSize,                                           \
     (dota::Handle target, dota::Hash32 mod_hash,                               \
-     std::span<const dota::Hash32> field_chain))                               \
+     std::span<const dota::Hash32> field_chain)) DOTA_VERB(Game, None, Normal)                               \
   X(bool, Schema_ReadContainerElem,                                            \
     (dota::Handle target, dota::Hash32 mod_hash,                               \
      std::span<const dota::Hash32> field_chain, size_t index, void *out_bytes, \
-     size_t elem_size))                                                        \
+     size_t elem_size)) DOTA_VERB(Game, None, Normal)                                                        \
   X(bool, Schema_IsA,                                                          \
-    (dota::Handle target, dota::Hash32 mod_hash, dota::Hash32 class_hash))     \
-  X(std::string_view, Schema_GetClassName, (dota::Handle target))              \
-  X(void *, Schema_ResolveRawPtr, (dota::Handle target))                       \
-  X(dota::Handle, Schema_HandleFromRawPtr, (const void *raw_ptr))              \
+    (dota::Handle target, dota::Hash32 mod_hash, dota::Hash32 class_hash)) DOTA_VERB(Game, None, Normal)     \
+  X(std::string_view, Schema_GetClassName, (dota::Handle target)) DOTA_VERB(Game, None, Normal)              \
+  X(void *, Schema_ResolveRawPtr, (dota::Handle target)) DOTA_VERB(Game, None, Normal)                       \
+  X(dota::Handle, Schema_HandleFromRawPtr, (const void *raw_ptr)) DOTA_VERB(Game, None, Normal)              \
   X(size_t, Schema_FindEntitiesByClass,                                        \
     (dota::Hash32 mod_hash, dota::Hash32 class_hash,                           \
-     std::span<dota::Handle> out_handles))                                     \
+     std::span<dota::Handle> out_handles)) DOTA_VERB(Game, None, Normal)                                     \
                                                                                \
   /* [Group:VData] VData & AbilitySpecial */                                                 \
+  /* SAM-189 worker rule: live ability reads — Game (static-table audit is wave-2). */ \
   X(const dota::AbilityVData *, Data_FindAbilityVData,                         \
-    (std::string_view ability_name))                                           \
+    (std::string_view ability_name)) DOTA_VERB(Game, None, Normal)                                           \
   X(float, Data_EvalAbilitySpecial,                                            \
-    (dota::Handle ability, dota::Hash32 key_hash, int32_t level_override))     \
-  X(dota::Hash32, Data_GetRuntimeNameHash, (dota::Handle obj))                 \
+    (dota::Handle ability, dota::Hash32 key_hash, int32_t level_override)) DOTA_VERB(Game, None, Normal)     \
+  X(dota::Hash32, Data_GetRuntimeNameHash, (dota::Handle obj)) DOTA_VERB(Game, None, Normal)                 \
                                                                                \
   /* [Group:Units] Entity / NPC / Hero */                                                    \
-  X(dota::Handle, Heroes_GetLocal, ())                                         \
-  X(dota::Handle, Heroes_GetTempestDouble, ())                                 \
-  X(std::span<const dota::Handle>, Heroes_GetAll, ())                          \
+  /* SAM-189 worker rule: live entity reads — Game only (snapshot pinning is wave-2). */ \
+  X(dota::Handle, Heroes_GetLocal, ()) DOTA_VERB(Game, None, Normal)                                         \
+  X(dota::Handle, Heroes_GetTempestDouble, ()) DOTA_VERB(Game, None, Normal)                                 \
+  X(std::span<const dota::Handle>, Heroes_GetAll, ()) DOTA_VERB(Game, None, Normal)                          \
   X(size_t, Heroes_InRadius,                                                   \
     (dota::Vec3 center, float radius, dota::Enum::TeamNum team,                \
      dota::Enum::TeamType type, bool omit_illusions, bool omit_dormant,        \
-     dota::Handle *out_buf, size_t max_count))                                 \
+     dota::Handle *out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                                 \
   X(size_t, Control_GetUnits,                                                  \
     (dota::Enum::UnitRole role_mask, dota::Handle * out_buf,                   \
-     size_t max_count))                                                        \
-  X(const dota::HeroInfo *, Entity_GetSnapshot, (dota::Handle ent))            \
-  X(int32_t, Entity_GetIndex, (dota::Handle ent))                              \
-  X(dota::EntityKind, Entity_GetKind, (dota::Handle ent))                      \
-  X(dota::Handle, Entity_FromIndex, (int32_t index))                           \
-  X(std::string_view, Entity_GetClassName, (dota::Handle ent))                 \
-  X(std::string_view, Entity_GetUnitName, (dota::Handle ent))                  \
-  X(dota::Enum::TeamNum, Entity_GetTeamNum, (dota::Handle ent))                \
-  X(bool, Entity_IsAlive, (dota::Handle ent))                                  \
-  X(bool, Entity_IsDormant, (dota::Handle ent))                                \
-  X(int32_t, Entity_GetHealth, (dota::Handle ent))                             \
-  X(int32_t, Entity_GetMaxHealth, (dota::Handle ent))                          \
-  X(dota::Vec3, Entity_GetAbsOrigin, (dota::Handle ent))                       \
-  X(dota::Handle, Entity_GetOwner, (dota::Handle ent))                         \
-  X(float, NPC_GetMana, (dota::Handle npc))                                    \
-  X(float, NPC_GetMaxMana, (dota::Handle npc))                                 \
-  X(float, NPC_GetManaRegen, (dota::Handle npc))                               \
-  X(float, NPC_GetHealthRegen, (dota::Handle npc))                             \
-  X(float, NPC_GetMoveSpeed, (dota::Handle npc))                               \
-  X(int32_t, NPC_GetAttackRange, (dota::Handle npc))                           \
-  X(float, NPC_GetHullRadius, (dota::Handle npc))                              \
-  X(int32_t, NPC_GetHealthBarOffset, (dota::Handle npc, bool check_override))  \
-  X(bool, NPC_HasState, (dota::Handle npc, dota::Enum::ModifierState state))   \
-  X(bool, NPC_IsRunning, (dota::Handle npc))                                   \
-  X(bool, NPC_IsChannelling, (dota::Handle npc))                               \
-  X(bool, NPC_IsVisibleToEnemies, (dota::Handle npc))                          \
-  X(bool, NPC_IsIllusion, (dota::Handle npc))                                  \
-  X(bool, NPC_IsClone, (dota::Handle npc))                                     \
-  X(dota::Handle, NPC_GetOriginalHero, (dota::Handle npc))                     \
+     size_t max_count)) DOTA_VERB(Game, None, Normal)                                                        \
+  X(const dota::HeroInfo *, Entity_GetSnapshot, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)            \
+  X(int32_t, Entity_GetIndex, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                              \
+  X(dota::EntityKind, Entity_GetKind, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                      \
+  X(dota::Handle, Entity_FromIndex, (int32_t index)) DOTA_VERB(Game, None, Normal)                           \
+  X(std::string_view, Entity_GetClassName, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                 \
+  X(std::string_view, Entity_GetUnitName, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                  \
+  X(dota::Enum::TeamNum, Entity_GetTeamNum, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                \
+  X(bool, Entity_IsAlive, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                                  \
+  X(bool, Entity_IsDormant, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                                \
+  X(int32_t, Entity_GetHealth, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                             \
+  X(int32_t, Entity_GetMaxHealth, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                          \
+  X(dota::Vec3, Entity_GetAbsOrigin, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                       \
+  X(dota::Handle, Entity_GetOwner, (dota::Handle ent)) DOTA_VERB(Game, None, Normal)                         \
+  X(float, NPC_GetMana, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                                    \
+  X(float, NPC_GetMaxMana, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                                 \
+  X(float, NPC_GetManaRegen, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                               \
+  X(float, NPC_GetHealthRegen, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                             \
+  X(float, NPC_GetMoveSpeed, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                               \
+  X(int32_t, NPC_GetAttackRange, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                           \
+  X(float, NPC_GetHullRadius, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                              \
+  X(int32_t, NPC_GetHealthBarOffset, (dota::Handle npc, bool check_override)) DOTA_VERB(Game, None, Normal)  \
+  X(bool, NPC_HasState, (dota::Handle npc, dota::Enum::ModifierState state)) DOTA_VERB(Game, None, Normal)   \
+  X(bool, NPC_IsRunning, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                                   \
+  X(bool, NPC_IsChannelling, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                               \
+  X(bool, NPC_IsVisibleToEnemies, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                          \
+  X(bool, NPC_IsIllusion, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                                  \
+  X(bool, NPC_IsClone, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                                     \
+  X(dota::Handle, NPC_GetOriginalHero, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                     \
   X(dota::Vec3, NPC_PredictPos,                                                \
-    (dota::Handle npc, float time_ahead, bool clamp_path))                     \
+    (dota::Handle npc, float time_ahead, bool clamp_path)) DOTA_VERB(Game, None, Normal)                     \
   X(dota::Vec3, NPC_GetBonePos,                                                \
-    (dota::Handle npc, std::string_view bone_name))                            \
+    (dota::Handle npc, std::string_view bone_name)) DOTA_VERB(Game, None, Normal)                            \
   X(dota::Handle, NPC_GetItem,                                                 \
-    (dota::Handle npc, std::string_view name, bool only_active_slots))         \
-  X(dota::Handle, NPC_GetItemByIndex, (dota::Handle npc, int32_t slot))        \
-  X(dota::Handle, NPC_GetAbility, (dota::Handle npc, std::string_view name))   \
-  X(dota::Handle, NPC_GetAbilityByIndex, (dota::Handle npc, int32_t index))    \
-  X(dota::Handle, NPC_GetModifier, (dota::Handle npc, std::string_view name))  \
-  X(std::span<const dota::ActionInfo>, NPC_GetAllActions, (dota::Handle npc))  \
+    (dota::Handle npc, std::string_view name, bool only_active_slots)) DOTA_VERB(Game, None, Normal)         \
+  X(dota::Handle, NPC_GetItemByIndex, (dota::Handle npc, int32_t slot)) DOTA_VERB(Game, None, Normal)        \
+  X(dota::Handle, NPC_GetAbility, (dota::Handle npc, std::string_view name)) DOTA_VERB(Game, None, Normal)   \
+  X(dota::Handle, NPC_GetAbilityByIndex, (dota::Handle npc, int32_t index)) DOTA_VERB(Game, None, Normal)    \
+  X(dota::Handle, NPC_GetModifier, (dota::Handle npc, std::string_view name)) DOTA_VERB(Game, None, Normal)  \
+  X(std::span<const dota::ActionInfo>, NPC_GetAllActions, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)  \
   X(size_t, NPC_GetAbilities,                                                  \
-    (dota::Handle npc, dota::Handle * out_buf, size_t max_count))              \
+    (dota::Handle npc, dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)              \
   X(size_t, NPC_GetItems,                                                      \
-    (dota::Handle npc, dota::Handle * out_buf, size_t max_count))              \
+    (dota::Handle npc, dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)              \
   X(size_t, NPC_GetModifiers,                                                  \
-    (dota::Handle npc, dota::Handle * out_buf, size_t max_count))              \
-  X(int32_t, Hero_GetCurrentLevel, (dota::Handle hero))                        \
-  X(int32_t, Hero_GetAbilityPoints, (dota::Handle hero))                       \
-  X(float, Hero_GetStrengthTotal, (dota::Handle hero))                         \
-  X(float, Hero_GetAgilityTotal, (dota::Handle hero))                          \
-  X(float, Hero_GetIntellectTotal, (dota::Handle hero))                        \
-  X(int32_t, Hero_GetRecentDamage, (dota::Handle hero))                        \
-  X(int32_t, Hero_GetFacetID, (dota::Handle hero))                             \
+    (dota::Handle npc, dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)              \
+  X(int32_t, Hero_GetCurrentLevel, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                        \
+  X(int32_t, Hero_GetAbilityPoints, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                       \
+  X(float, Hero_GetStrengthTotal, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                         \
+  X(float, Hero_GetAgilityTotal, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                          \
+  X(float, Hero_GetIntellectTotal, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                        \
+  X(int32_t, Hero_GetRecentDamage, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                        \
+  X(int32_t, Hero_GetFacetID, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                             \
                                                                                \
   /* [Group:Actions] Ability / Item / Modifier / Orders */                                     \
-  X(const dota::ActionInfo *, Ability_GetSnapshot, (dota::Handle ab))          \
-  X(std::string_view, Ability_GetName, (dota::Handle ab))                      \
-  X(int32_t, Ability_GetLevel, (dota::Handle ab))                              \
-  X(bool, Ability_IsReady, (dota::Handle ab))                                  \
-  X(bool, Ability_IsCastable, (dota::Handle ab, float owner_mana))             \
-  X(bool, Ability_IsChannelling, (dota::Handle ab))                            \
-  X(bool, Ability_IsInAbilityPhase, (dota::Handle ab))                         \
-  X(bool, Ability_IsHidden, (dota::Handle ab))                                 \
-  X(float, Ability_GetCooldown, (dota::Handle ab))                             \
-  X(float, Ability_GetCooldownTotal, (dota::Handle ab))                        \
-  X(int32_t, Ability_GetCurrentCharges, (dota::Handle ab))                     \
-  X(int32_t, Ability_GetMaxCharges, (dota::Handle ab))                         \
-  X(float, Ability_GetManaCost, (dota::Handle ab))                             \
-  X(float, Ability_GetCastRange, (dota::Handle ab))                            \
-  X(float, Ability_GetCastPoint, (dota::Handle ab))                            \
-  X(uint64_t, Ability_GetBehavior, (dota::Handle ab))                          \
-  X(dota::Handle, Ability_GetOwnerNPC, (dota::Handle ab))                      \
-  X(int32_t, Item_GetCurrentCharges, (dota::Handle it))                        \
-  X(int32_t, Item_GetSecondaryCharges, (dota::Handle it))                      \
-  X(int32_t, Item_GetCost, (dota::Handle it))                                  \
-  X(int32_t, Item_GetSlot, (dota::Handle it))                                  \
-  X(bool, Item_IsCombineLocked, (dota::Handle it))                             \
-  X(bool, Item_IsDisassemblable, (dota::Handle it))                            \
-  X(bool, Item_IsItemEnabled, (dota::Handle it))                               \
-  X(std::string_view, Modifier_GetName, (dota::Handle mod))                    \
-  X(float, Modifier_GetDuration, (dota::Handle mod))                           \
-  X(float, Modifier_GetDieTime, (dota::Handle mod))                            \
-  X(float, Modifier_GetRemainingTime, (dota::Handle mod))                      \
-  X(int32_t, Modifier_GetStackCount, (dota::Handle mod))                       \
-  X(bool, Modifier_IsDebuff, (dota::Handle mod))                               \
-  X(dota::Handle, Modifier_GetAbility, (dota::Handle mod))                     \
-  X(dota::Handle, Modifier_GetCaster, (dota::Handle mod))                      \
-  X(dota::Handle, Modifier_GetParent, (dota::Handle mod))                      \
-  X(dota::Handle, Modifier_GetAuraOwner, (dota::Handle mod))                   \
+  /* SAM-189 worker rule: live reads and Order_* submit on the game thread — Game. */ \
+  X(const dota::ActionInfo *, Ability_GetSnapshot, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)          \
+  X(std::string_view, Ability_GetName, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                      \
+  X(int32_t, Ability_GetLevel, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                              \
+  X(bool, Ability_IsReady, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                                  \
+  X(bool, Ability_IsCastable, (dota::Handle ab, float owner_mana)) DOTA_VERB(Game, None, Normal)             \
+  X(bool, Ability_IsChannelling, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                            \
+  X(bool, Ability_IsInAbilityPhase, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                         \
+  X(bool, Ability_IsHidden, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                                 \
+  X(float, Ability_GetCooldown, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                             \
+  X(float, Ability_GetCooldownTotal, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                        \
+  X(int32_t, Ability_GetCurrentCharges, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                     \
+  X(int32_t, Ability_GetMaxCharges, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                         \
+  X(float, Ability_GetManaCost, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                             \
+  X(float, Ability_GetCastRange, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                            \
+  X(float, Ability_GetCastPoint, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                            \
+  X(uint64_t, Ability_GetBehavior, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                          \
+  X(dota::Handle, Ability_GetOwnerNPC, (dota::Handle ab)) DOTA_VERB(Game, None, Normal)                      \
+  X(int32_t, Item_GetCurrentCharges, (dota::Handle it)) DOTA_VERB(Game, None, Normal)                        \
+  X(int32_t, Item_GetSecondaryCharges, (dota::Handle it)) DOTA_VERB(Game, None, Normal)                      \
+  X(int32_t, Item_GetCost, (dota::Handle it)) DOTA_VERB(Game, None, Normal)                                  \
+  X(int32_t, Item_GetSlot, (dota::Handle it)) DOTA_VERB(Game, None, Normal)                                  \
+  X(bool, Item_IsCombineLocked, (dota::Handle it)) DOTA_VERB(Game, None, Normal)                             \
+  X(bool, Item_IsDisassemblable, (dota::Handle it)) DOTA_VERB(Game, None, Normal)                            \
+  X(bool, Item_IsItemEnabled, (dota::Handle it)) DOTA_VERB(Game, None, Normal)                               \
+  X(std::string_view, Modifier_GetName, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                    \
+  X(float, Modifier_GetDuration, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                           \
+  X(float, Modifier_GetDieTime, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                            \
+  X(float, Modifier_GetRemainingTime, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                      \
+  X(int32_t, Modifier_GetStackCount, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                       \
+  X(bool, Modifier_IsDebuff, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                               \
+  X(dota::Handle, Modifier_GetAbility, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                     \
+  X(dota::Handle, Modifier_GetCaster, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                      \
+  X(dota::Handle, Modifier_GetParent, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                      \
+  X(dota::Handle, Modifier_GetAuraOwner, (dota::Handle mod)) DOTA_VERB(Game, None, Normal)                   \
   X(void, Order_Submit,                                                        \
     (const dota::OrderEvent &order, int32_t priority, uint32_t ttl_ms)) DOTA_VERB(Game, kCapOrders, Normal) \
-  X(void, Order_SetHumanizerMode, (dota::HumanizerMode mode))                  \
+  X(void, Order_SetHumanizerMode, (dota::HumanizerMode mode)) DOTA_VERB(Game, None, Normal)                  \
                                                                                \
   /* [Group:Spatial] Spatial, SimWorld, GridNav, Jobs */                                       \
+  /* SAM-189 worker rule: Sim_* run on the caller buffer, GridNav queries are \
+   * lock-guarded/thread-local (Any); AoE solvers and the map registry read  \
+   * live state (Game). */                                                    \
   X(dota::SpatialAoEResult, Spatial_BestCircleAoE,                             \
     (dota::Vec3 origin, float cast_range, float radius,                        \
-     std::span<const dota::Handle> candidates))                                \
+     std::span<const dota::Handle> candidates)) DOTA_VERB(Game, None, Normal)                                \
   X(dota::SpatialAoEResult, Spatial_BestRectAoE,                               \
     (dota::Vec3 origin, float cast_range, float length, float width,           \
-     std::span<const dota::Handle> candidates))                                \
+     std::span<const dota::Handle> candidates)) DOTA_VERB(Game, None, Normal)                                \
   X(dota::SpatialAoEResult, Spatial_BestVectorAoE,                             \
     (dota::Vec3 origin, float cast_range, float length, float width,           \
-     std::span<const dota::Handle> candidates))                                \
+     std::span<const dota::Handle> candidates)) DOTA_VERB(Game, None, Normal)                                \
   X(uint64_t, GridNav_CreateNpcMap,                                            \
-    (std::span<const dota::Handle> excluded, bool include_temp_trees))         \
-  X(void, GridNav_ReleaseNpcMap, (uint64_t map_handle))                        \
-  X(bool, GridNav_IsTraversable, (dota::Vec3 pos))                             \
+    (std::span<const dota::Handle> excluded, bool include_temp_trees)) DOTA_VERB(Game, None, Normal)         \
+  X(void, GridNav_ReleaseNpcMap, (uint64_t map_handle)) DOTA_VERB(Game, None, Normal)                        \
+  X(bool, GridNav_IsTraversable, (dota::Vec3 pos)) DOTA_VERB(Any, None, Normal)                             \
   X(std::span<const dota::Vec3>, GridNav_BuildPath,                            \
     (dota::Vec3 start, dota::Vec3 end, bool ignore_trees,                      \
-     uint64_t map_handle))                                                     \
-  X(bool, Sim_Capture, (dota::Handle center, float radius, void *buf_8kb))     \
+     uint64_t map_handle)) DOTA_VERB(Any, None, Normal)                                                     \
+  X(bool, Sim_Capture, (dota::Handle center, float radius, void *buf_8kb)) DOTA_VERB(Any, None, Normal)     \
   X(void, Sim_InjectAction,                                                    \
-    (void *buf_8kb, dota::Handle act, dota::Handle target, dota::Vec3 pos))    \
-  X(void, Sim_Step, (void *buf_8kb, float duration, uint8_t adversary_lvl))    \
+    (void *buf_8kb, dota::Handle act, dota::Handle target, dota::Vec3 pos)) DOTA_VERB(Any, None, Normal)    \
+  X(void, Sim_Step, (void *buf_8kb, float duration, uint8_t adversary_lvl)) DOTA_VERB(Any, None, Normal)    \
   X(dota::EvalMetrics, Sim_Evaluate,                                           \
-    (const void *buf_8kb, dota::Handle target, const dota::RiskProfile &prof)) \
+    (const void *buf_8kb, dota::Handle target, const dota::RiskProfile &prof)) DOTA_VERB(Any, None, Normal) \
   X(void, Jobs_ParallelFor,                                                    \
-    (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx))          \
+    (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx)) DOTA_VERB(Game, None, Normal)          \
                                                                                \
   /* [Group:Stage] Render, Particles, Menu, Hooks, Services */                               \
+  /* SAM-189 worker rule: kCapDraw overlay verbs run off the worker pool     \
+   * (Draw — game-thread callers unaffected); hooks/services stay Game,      \
+   * Log_Write is an OS sink (Any). */                                        \
   X(int32_t, Render_LoadFont,                                                  \
-    (std::string_view name, uint32_t flags, int32_t weight)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::ScreenPoint, Render_WorldToScreen, (dota::Vec3 pos)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Vec2, Render_ScreenSize, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view name, uint32_t flags, int32_t weight)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::ScreenPoint, Render_WorldToScreen, (dota::Vec3 pos)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Vec2, Render_ScreenSize, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::Vec2, Render_TextSize,                                               \
-    (int32_t font, float size, std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (int32_t font, float size, std::string_view text)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_Text,                                                         \
     (int32_t font, float size, std::string_view text, dota::Vec2 pos,          \
-     dota::Color col)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     dota::Color col)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_FilledRect,                                                   \
-    (dota::Vec2 start, dota::Vec2 end, dota::Color col, float rounding)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec2 start, dota::Vec2 end, dota::Color col, float rounding)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_Circle2D,                                                     \
-    (dota::Vec2 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec2 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_Circle3D,                                                     \
-    (dota::Vec3 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec3 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_Line3D,                                                       \
-    (dota::Vec3 p1, dota::Vec3 p2, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec3 p1, dota::Vec3 p2, dota::Color col, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(int32_t, Particle_Create,                                                  \
     (std::string_view path, dota::Enum::ParticleAttachment attach,             \
-     dota::Handle ent)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     dota::Handle ent)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Particle_SetControlPoint,                                            \
-    (int32_t index, int32_t cp, dota::Vec3 val)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Particle_Destroy, (int32_t index)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (int32_t index, int32_t cp, dota::Vec3 val)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Particle_Destroy, (int32_t index)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateTab,                                                  \
     (std::string_view first, std::string_view section,                         \
-     std::string_view second)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     std::string_view second)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateSubTab,                                               \
-    (uint64_t parent_tab, std::string_view sub_tab)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (uint64_t parent_tab, std::string_view sub_tab)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateGroup,                                                \
-    (uint64_t tab_id, std::string_view group_name)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (uint64_t tab_id, std::string_view group_name)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateWidget,                                               \
     (uint64_t group_id, uint8_t kind, std::string_view name,                   \
-     const void *init_data)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Menu_GetBool, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetBool, (uint64_t widget_id, bool v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(int32_t, Menu_GetInt, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetInt, (uint64_t widget_id, int32_t v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(float, Menu_GetFloat, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetFloat, (uint64_t widget_id, float v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Color, Menu_GetColor, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetColor, (uint64_t widget_id, dota::Color v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     const void *init_data)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Menu_GetBool, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetBool, (uint64_t widget_id, bool v)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(int32_t, Menu_GetInt, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetInt, (uint64_t widget_id, int32_t v)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(float, Menu_GetFloat, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetFloat, (uint64_t widget_id, float v)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Color, Menu_GetColor, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetColor, (uint64_t widget_id, dota::Color v)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Menu_SetWidgetMeta,                                                  \
     (uint64_t widget_or_tab_id, uint8_t meta_kind, std::string_view str,       \
-     bool flag)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     bool flag)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Menu_SetWidgetCallback,                                              \
-    (uint64_t widget_id, void (*cb)(void *), void *ctx, bool force_call)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (uint64_t widget_id, void (*cb)(void *), void *ctx, bool force_call)) DOTA_VERB(Draw, kCapDraw, Normal) \
   /* SAM-175: Hook_Subscribe is ungated (cap 0): every plugin's own ticks/draw  \
    * arrive through it, so default loads must keep the verb. Middleware power  \
    * (non-lifecycle topics) is denied at subscribe time by the host (needs     \
@@ -275,94 +287,98 @@ enum class GlobalKind : std::uint8_t;
   X(uint64_t, Hook_Subscribe,                                                  \
     (dota::TopicId topic,                                                      \
      dota::Enum::Flow(*cb)(void *ctx, const void *payload, size_t size),       \
-     void *ctx, int32_t priority))                                             \
-  X(void, Hook_Unsubscribe, (uint64_t sub_id))                                 \
+     void *ctx, int32_t priority)) DOTA_VERB(Game, None, Normal)                                             \
+  X(void, Hook_Unsubscribe, (uint64_t sub_id)) DOTA_VERB(Game, None, Normal)                                 \
   X(dota::Enum::Flow, Hook_Publish,                                            \
-    (dota::TopicId topic, const void *payload, size_t size)) DOTA_VERB(Unmarked, kCapIntercept, Normal) \
-  X(bool, Service_Register, (dota::Hash64 service_id, const void *api_table)) DOTA_VERB(Unmarked, kCapServices, Normal) \
-  X(const void *, Service_Query, (dota::Hash64 service_id)) DOTA_VERB(Unmarked, kCapServices, Normal) \
-  X(void, Log_Write, (uint8_t level, std::string_view msg))                    \
+    (dota::TopicId topic, const void *payload, size_t size)) DOTA_VERB(Game, kCapIntercept, Normal) \
+  X(bool, Service_Register, (dota::Hash64 service_id, const void *api_table)) DOTA_VERB(Game, kCapServices, Normal) \
+  X(const void *, Service_Query, (dota::Hash64 service_id)) DOTA_VERB(Game, kCapServices, Normal) \
+  X(void, Log_Write, (uint8_t level, std::string_view msg)) DOTA_VERB(Any, None, Normal)                    \
                                                                                \
   /* [Group:Traits] Omni-SDK Pillar 1 & Extended Unit Stats (dota::traits) */                 \
-  X(int32_t, Hero_GetPlayerID, (dota::Handle hero))                            \
-  X(float, NPC_GetPhysicalArmor, (dota::Handle npc))                           \
-  X(float, NPC_GetMagicalResistance, (dota::Handle npc))                       \
-  X(float, NPC_GetStatusResistance, (dota::Handle npc))                        \
+  /* SAM-189 worker rule: calcs read live NPC state — Game. */               \
+  X(int32_t, Hero_GetPlayerID, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                            \
+  X(float, NPC_GetPhysicalArmor, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                           \
+  X(float, NPC_GetMagicalResistance, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                       \
+  X(float, NPC_GetStatusResistance, (dota::Handle npc)) DOTA_VERB(Game, None, Normal)                        \
   X(float, NPC_GetBarrier,                                                     \
-    (dota::Handle npc, dota::Enum::DamageType dmg_type))                       \
+    (dota::Handle npc, dota::Enum::DamageType dmg_type)) DOTA_VERB(Game, None, Normal)                       \
   X(float, NPC_GetModifierProperty,                                            \
-    (dota::Handle npc, dota::Enum::ModifierFunction fn))                       \
+    (dota::Handle npc, dota::Enum::ModifierFunction fn)) DOTA_VERB(Game, None, Normal)                       \
   X(float, NPC_GetModifierPropertyHighest,                                     \
-    (dota::Handle npc, dota::Enum::ModifierFunction fn))                       \
+    (dota::Handle npc, dota::Enum::ModifierFunction fn)) DOTA_VERB(Game, None, Normal)                       \
   X(bool, Traits_ClassifyAbility,                                              \
-    (dota::Handle ability, dota::TraitDescriptor * out_desc))                  \
+    (dota::Handle ability, dota::TraitDescriptor * out_desc)) DOTA_VERB(Game, None, Normal)                  \
   X(float, Traits_CalcEffectiveDamage,                                         \
-    (dota::Handle ability, dota::Handle target))                               \
+    (dota::Handle ability, dota::Handle target)) DOTA_VERB(Game, None, Normal)                               \
   X(float, Traits_CalcEffectiveDuration,                                       \
-    (dota::Handle ability, dota::Handle target))                               \
+    (dota::Handle ability, dota::Handle target)) DOTA_VERB(Game, None, Normal)                               \
                                                                                \
   /* [Group:Monitors] Omni-SDK Pillar 2: Monitors & Spatial Escape (dota::monitors) */          \
-  X(bool, Monitors_GetRoshanStatus, (dota::RoshanStatusAbi * out_status))      \
+  /* SAM-189 worker rule: live monitor reads — Game. */                       \
+  X(bool, Monitors_GetRoshanStatus, (dota::RoshanStatusAbi * out_status)) DOTA_VERB(Game, None, Normal)      \
   X(size_t, Monitors_GetActiveTeleports,                                       \
-    (dota::TeleportInfoAbi * out_buf, size_t max_count))                       \
+    (dota::TeleportInfoAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                       \
   X(size_t, Monitors_GetNeutralCamps,                                          \
-    (dota::CampInfoAbi * out_buf, size_t max_count))                           \
+    (dota::CampInfoAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                           \
   X(dota::Vec3, Spatial_FindSafestPointInDisc,                                 \
-    (dota::Vec3 center, float radius))                                         \
+    (dota::Vec3 center, float radius)) DOTA_VERB(Game, None, Normal)                                         \
                                                                                \
   /* [Group:Net] Omni-SDK Pillar 3: Bidirectional Net, GC, UserCmd & Orders (dota::net) */ \
+  /* SAM-189 worker rule: packet and structured-order paths — Game. */        \
   X(void, Net_SendPacket,                                                      \
-    (uint32_t msg_id, const void *payload, size_t size, bool reliable))        \
+    (uint32_t msg_id, const void *payload, size_t size, bool reliable)) DOTA_VERB(Game, None, Normal)        \
   X(void, Net_SpoofRecvPacket,                                                 \
-    (uint32_t msg_id, const void *payload, size_t size))                       \
+    (uint32_t msg_id, const void *payload, size_t size)) DOTA_VERB(Game, None, Normal)                       \
   X(uint64_t, Net_InterceptPacket,                                             \
     (bool is_recv, uint32_t msg_id,                                            \
      uint8_t (*cb)(void *ctx, void *payload, size_t size), void *ctx,          \
-     int32_t priority)) DOTA_VERB(Unmarked, kCapNet, Normal) \
+     int32_t priority)) DOTA_VERB(Game, kCapNet, Normal) \
   X(bool, Net_RequestGC,                                                       \
     (uint32_t emsg_id, const void *req, size_t req_size, void *resp,           \
-     size_t *resp_size))                                                       \
+     size_t *resp_size)) DOTA_VERB(Game, None, Normal)                                                       \
   X(void, Net_IssueStructuredOrder,                                            \
-    (const dota::StructuredOrderAbi &ord, int32_t priority)) DOTA_VERB(Unmarked, kCapOrders, Normal) \
-  X(dota::CUserCmd *, Net_GetCurrentUserCmd, ()) DOTA_VERB(Unmarked, kCapUserOrders, Normal) \
+    (const dota::StructuredOrderAbi &ord, int32_t priority)) DOTA_VERB(Game, kCapOrders, Normal) \
+  X(dota::CUserCmd *, Net_GetCurrentUserCmd, ()) DOTA_VERB(Game, kCapUserOrders, Normal) \
                                                                                \
   /* [Group:Scene] Omni-SDK Pillar 4: Scene, Shaders, BakedSurface, WorldPolygon, GUI        \
-   * (dota::scene / gfx / gui) */                                              \
+   * (dota::scene / gfx / gui)                                                \
+   * SAM-189 worker rule: every verb here carries kCapDraw — Draw. */        \
   X(void, Scene_SetWorldLighting,                                              \
-    (dota::Color ambient, dota::Color shadow, float specular_power)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Scene_SetWeatherMode, (int32_t weather_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Scene_SetRiverPaint, (int32_t river_type)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Scene_ReplaceTreeModels, (std::string_view vmdl_path, float scale)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Color ambient, dota::Color shadow, float specular_power)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Scene_SetWeatherMode, (int32_t weather_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Scene_SetRiverPaint, (int32_t river_type)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Scene_ReplaceTreeModels, (std::string_view vmdl_path, float scale)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Scene_SetFogClip,                                                    \
-    (bool disable_white_fog, bool render_particles_in_fow, float far_z)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (bool disable_white_fog, bool render_particles_in_fow, float far_z)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Scene_SetEntityModel,                                                \
-    (dota::Handle ent, std::string_view vmdl_path)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Scene_SetMeshGroupMask, (dota::Handle ent, uint64_t mask)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Scene_SetArcanaColorGem, (dota::Handle ent, dota::Color gem_color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Handle ent, std::string_view vmdl_path)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Scene_SetMeshGroupMask, (dota::Handle ent, uint64_t mask)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Scene_SetArcanaColorGem, (dota::Handle ent, dota::Color gem_color)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Scene_SetEntityGlow,                                                 \
-    (dota::Handle ent, bool enable, dota::Color glow_color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(uint64_t, Gfx_CompileShader, (uint8_t stage, std::string_view hlsl_code)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Handle ent, bool enable, dota::Color glow_color)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(uint64_t, Gfx_CompileShader, (uint8_t stage, std::string_view hlsl_code)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Gfx_SetShaderUniform,                                                \
     (uint64_t shader_id, std::string_view name, const void *data,              \
-     size_t bytes)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(uint64_t, Gfx_CreateBakedSurface, (std::string_view id, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Gfx_InvalidateBakedSurface, (uint64_t surf_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     size_t bytes)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(uint64_t, Gfx_CreateBakedSurface, (std::string_view id, dota::Vec2 size)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Gfx_InvalidateBakedSurface, (uint64_t surf_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Gfx_RenderBakedSurface,                                              \
     (uint64_t surf_id, dota::Vec2 pos, bool (*bake_cb)(void *ctx), void *ctx,  \
-     float opacity)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Gfx_BlurBakedSurface, (uint64_t surf_id, float radius)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float opacity)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Gfx_BlurBakedSurface, (uint64_t surf_id, float radius)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Gfx_BlurScreenRect,                                                  \
-    (dota::Vec2 min_pt, dota::Vec2 max_pt, float strength)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec2 min_pt, dota::Vec2 max_pt, float strength)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Gfx_DrawPolygon3D,                                                   \
     (std::span<const dota::Vec3> pts, dota::Color border, dota::Color fill,    \
-     float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Rect, Gui_TopBarHeroPortrait, (int32_t player_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Rect, Gui_TopBarUltimateIndicator, (int32_t player_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Rect, Gui_LowerHudAbilitySlot, (uint32_t slot_idx)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Rect, Gui_LowerHudInventorySlot, (uint32_t slot_idx)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Rect, Gui_MinimapBounds, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Vec3, Gui_MinimapToWorld, (dota::Vec2 screen_pt)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Vec2, Gui_WorldToMinimap, (dota::Vec3 world_pt)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Rect, Gui_TopBarHeroPortrait, (int32_t player_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Rect, Gui_TopBarUltimateIndicator, (int32_t player_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Rect, Gui_LowerHudAbilitySlot, (uint32_t slot_idx)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Rect, Gui_LowerHudInventorySlot, (uint32_t slot_idx)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Rect, Gui_MinimapBounds, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Vec3, Gui_MinimapToWorld, (dota::Vec2 screen_pt)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Vec2, Gui_WorldToMinimap, (dota::Vec3 world_pt)) DOTA_VERB(Draw, kCapDraw, Normal) \
                                                                                \
   /* [Group:NavAnim] Omni-SDK Pillar 5: Dynamic NavMesh & Subtick Attachment Emulation         \
    * (dota::nav / dota::anim) */                                               \
@@ -419,57 +435,62 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Recorder_DumpToFile, (std::string_view file_path))                   \
                                                                                \
   /* [Group:MicroCrt] Controlled Micro-CRT & Quota Heap (sdk/foundation.hpp & fn/nx core STL)   \
+   * SAM-189 worker rule: pure math and caller-buffer format are Any; the     \
+   * quota heap and panic stay Game.                                           \
    */                                                                          \
-  X(void *, Crt_QuotaAlloc, (size_t size, size_t align))                       \
-  X(void, Crt_QuotaFree, (void *ptr, size_t size, size_t align))               \
-  X(size_t, Crt_GetQuotaUsedBytes, ())                                         \
-  X(void, Crt_SetQuotaLimitBytes, (size_t max_bytes))                          \
+  X(void *, Crt_QuotaAlloc, (size_t size, size_t align)) DOTA_VERB(Game, None, Normal)                       \
+  X(void, Crt_QuotaFree, (void *ptr, size_t size, size_t align)) DOTA_VERB(Game, None, Normal)               \
+  X(size_t, Crt_GetQuotaUsedBytes, ()) DOTA_VERB(Game, None, Normal)                                         \
+  X(void, Crt_SetQuotaLimitBytes, (size_t max_bytes)) DOTA_VERB(Game, None, Normal)                          \
   X(int32_t, Crt_FormatStr,                                                    \
-    (char *out_buf, size_t buf_cap, const char *fmt, ...))                     \
+    (char *out_buf, size_t buf_cap, const char *fmt, ...)) DOTA_VERB(Any, None, Normal)                     \
   X(int32_t, Crt_VFormat,                                                      \
-    (char *dst, size_t cap, const char *fmt, void *va_list_ptr))               \
-  X(float, Crt_Sin, (float x))                                                 \
-  X(float, Crt_Cos, (float x))                                                 \
-  X(float, Crt_Sqrt, (float x))                                                \
-  X(float, Crt_Atan2, (float y, float x))                                      \
-  X(void, Crt_Panic, (const char *reason, const char *file, int32_t line))     \
+    (char *dst, size_t cap, const char *fmt, void *va_list_ptr)) DOTA_VERB(Any, None, Normal)               \
+  X(float, Crt_Sin, (float x)) DOTA_VERB(Any, None, Normal)                                                 \
+  X(float, Crt_Cos, (float x)) DOTA_VERB(Any, None, Normal)                                                 \
+  X(float, Crt_Sqrt, (float x)) DOTA_VERB(Any, None, Normal)                                                \
+  X(float, Crt_Atan2, (float y, float x)) DOTA_VERB(Any, None, Normal)                                      \
+  X(void, Crt_Panic, (const char *reason, const char *file, int32_t line)) DOTA_VERB(Game, None, Normal)     \
                                                                                \
   /* [Group:HashLookup] Domain-Typed Hash32 Lookup (0 strings in COFF modules) */                 \
+  /* SAM-189 worker rule: typed lookups read live inventories — Game. */      \
   X(dota::Handle, NPC_GetItemById,                                             \
-    (dota::Handle npc, dota::Hash32 item_id_hash, bool only_active_slots))     \
+    (dota::Handle npc, dota::Hash32 item_id_hash, bool only_active_slots)) DOTA_VERB(Game, None, Normal)     \
   X(dota::Handle, NPC_GetAbilityById,                                          \
-    (dota::Handle npc, dota::Hash32 ability_id_hash))                          \
-  X(bool, NPC_HasModifierById, (dota::Handle npc, dota::Hash32 buff_id_hash))  \
+    (dota::Handle npc, dota::Hash32 ability_id_hash)) DOTA_VERB(Game, None, Normal)                          \
+  X(bool, NPC_HasModifierById, (dota::Handle npc, dota::Hash32 buff_id_hash)) DOTA_VERB(Game, None, Normal)  \
   X(dota::Handle, NPC_GetModifierById,                                         \
-    (dota::Handle npc, dota::Hash32 buff_id_hash))                             \
+    (dota::Handle npc, dota::Hash32 buff_id_hash)) DOTA_VERB(Game, None, Normal)                             \
                                                                                \
   /* [Group:RulesExt] Extended GameRules & Map State */                                         \
-  X(dota::Enum::GameState, GameRules_GetState, ())                             \
-  X(dota::Enum::GameMode, GameRules_GetGameMode, ())                           \
-  X(bool, GameRules_IsDaytime, ())                                             \
-  X(bool, GameRules_IsNightstalkerNight, ())                                   \
-  X(float, GameRules_GetTimeOfDay, ())                                         \
-  X(float, GameRules_GetGlyphCooldown, (dota::Enum::TeamNum team))             \
-  X(float, GameRules_GetScanCooldown, (dota::Enum::TeamNum team))              \
-  X(int32_t, GameRules_GetScanCharges, (dota::Enum::TeamNum team))             \
+  /* SAM-189 worker rule: live rules reads — Game. */                         \
+  X(dota::Enum::GameState, GameRules_GetState, ()) DOTA_VERB(Game, None, Normal)                             \
+  X(dota::Enum::GameMode, GameRules_GetGameMode, ()) DOTA_VERB(Game, None, Normal)                           \
+  X(bool, GameRules_IsDaytime, ()) DOTA_VERB(Game, None, Normal)                                             \
+  X(bool, GameRules_IsNightstalkerNight, ()) DOTA_VERB(Game, None, Normal)                                   \
+  X(float, GameRules_GetTimeOfDay, ()) DOTA_VERB(Game, None, Normal)                                         \
+  X(float, GameRules_GetGlyphCooldown, (dota::Enum::TeamNum team)) DOTA_VERB(Game, None, Normal)             \
+  X(float, GameRules_GetScanCooldown, (dota::Enum::TeamNum team)) DOTA_VERB(Game, None, Normal)              \
+  X(int32_t, GameRules_GetScanCharges, (dota::Enum::TeamNum team)) DOTA_VERB(Game, None, Normal)             \
                                                                                \
   /* [Group:World] World Queries */                                                          \
-  X(size_t, World_GetCreeps, (dota::Handle * out_buf, size_t max_count))       \
-  X(size_t, World_GetTowers, (dota::Handle * out_buf, size_t max_count))       \
-  X(size_t, World_GetBuildings, (dota::Handle * out_buf, size_t max_count))    \
-  X(size_t, World_GetCouriers, (dota::Handle * out_buf, size_t max_count))     \
-  X(size_t, World_GetTrees, (dota::TreeInfoAbi * out_buf, size_t max_count))   \
-  X(size_t, World_GetRunes, (dota::RuneInfoAbi * out_buf, size_t max_count))   \
+  /* SAM-189 worker rule: live world census — Game. */                        \
+  X(size_t, World_GetCreeps, (dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)       \
+  X(size_t, World_GetTowers, (dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)       \
+  X(size_t, World_GetBuildings, (dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)    \
+  X(size_t, World_GetCouriers, (dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)     \
+  X(size_t, World_GetTrees, (dota::TreeInfoAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)   \
+  X(size_t, World_GetRunes, (dota::RuneInfoAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)   \
   X(size_t, World_GetPhysicalItems,                                            \
-    (dota::PhysicalItemInfoAbi * out_buf, size_t max_count))                   \
+    (dota::PhysicalItemInfoAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                   \
   X(size_t, World_GetThinkers,                                                 \
-    (dota::ThinkerInfoAbi * out_buf, size_t max_count))                        \
-  X(size_t, World_GetWards, (dota::WardInfoAbi * out_buf, size_t max_count))   \
+    (dota::ThinkerInfoAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                        \
+  X(size_t, World_GetWards, (dota::WardInfoAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)   \
   X(size_t, World_GetMapObjectives,                                            \
-    (dota::Hash32 kind_hash, dota::Handle * out_buf, size_t max_count))        \
-  X(bool, World_GetCensus, (dota::WorldCensusAbi * out_census))                \
+    (dota::Hash32 kind_hash, dota::Handle * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)        \
+  X(bool, World_GetCensus, (dota::WorldCensusAbi * out_census)) DOTA_VERB(Game, None, Normal)                \
   X(size_t, World_GetClassCensus,                                              \
-    (dota::ClassCensusEntryAbi * out_buf, size_t max_count))                   \
+    (dota::ClassCensusEntryAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                   \
                                                                                \
   /* [Group:Economy] Player Economy, Shop & Courier */                                         \
   X(int32_t, Player_GetLocalID, ())                                            \
@@ -498,35 +519,38 @@ enum class GlobalKind : std::uint8_t;
   X(float, Courier_GetRespawnTime, (dota::Handle courier))                     \
                                                                                \
   /* [Group:Projectiles] Projectiles, Attacks & Health Prediction */                               \
+  /* SAM-189 worker rule: live projectile and prediction reads — Game. */     \
   X(size_t, Projectiles_GetTracking,                                           \
-    (dota::TrackingProjectileAbi * out_buf, size_t max_count))                 \
+    (dota::TrackingProjectileAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                 \
   X(size_t, Projectiles_GetLinear,                                             \
-    (dota::LinearProjectileEventAbi * out_buf, size_t max_count))              \
+    (dota::LinearProjectileEventAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)              \
   X(size_t, Attacks_GetActive,                                                 \
-    (dota::AttackEventAbi * out_buf, size_t max_count))                        \
-  X(float, HealthPred_IncomingDamage, (dota::Handle target, float ahead_sec))  \
-  X(float, HealthPred_PredictHP, (dota::Handle target, float ahead_sec))       \
+    (dota::AttackEventAbi * out_buf, size_t max_count)) DOTA_VERB(Game, None, Normal)                        \
+  X(float, HealthPred_IncomingDamage, (dota::Handle target, float ahead_sec)) DOTA_VERB(Game, None, Normal)  \
+  X(float, HealthPred_PredictHP, (dota::Handle target, float ahead_sec)) DOTA_VERB(Game, None, Normal)       \
                                                                                \
   /* [Group:Input] Input, Camera, ConVar, Panorama, Trace & Net */                           \
-  X(dota::Vec2, Input_GetCursorScreenPos, ())                                  \
-  X(dota::Vec3, Input_GetCursorWorldPos, ())                                   \
-  X(dota::Handle, Input_GetEntityUnderCursor, ())                              \
-  X(bool, Input_IsKeyDown, (uint32_t vk))                                      \
-  X(bool, Input_WasKeyPressed, (uint32_t vk))                                  \
-  X(dota::CameraStateAbi, Camera_GetState, ())                                 \
-  X(void, Camera_SetDistance, (float dist))                                    \
-  X(float, ConVar_GetFloat, (dota::Hash32 name_hash, float fallback))          \
-  X(int32_t, ConVar_GetInt, (dota::Hash32 name_hash, int32_t fallback))        \
-  X(std::string_view, ConVar_GetString, (dota::Hash32 name_hash))              \
-  X(bool, Panorama_IsPanelVisible, (dota::Hash32 panel_hash))                  \
-  X(dota::Rect, Panorama_GetPanelRect, (dota::Hash32 panel_hash))              \
-  X(float, Trace_GroundHeight, (dota::Vec2 xy))                                \
+  /* SAM-189 worker rule: Trace_* map reads are mutex-guarded (Any); cursor, \
+   * keys, camera, ConVar, Panorama and packet verbs stay Game. */            \
+  X(dota::Vec2, Input_GetCursorScreenPos, ()) DOTA_VERB(Game, None, Normal)                                  \
+  X(dota::Vec3, Input_GetCursorWorldPos, ()) DOTA_VERB(Game, None, Normal)                                   \
+  X(dota::Handle, Input_GetEntityUnderCursor, ()) DOTA_VERB(Game, None, Normal)                              \
+  X(bool, Input_IsKeyDown, (uint32_t vk)) DOTA_VERB(Game, None, Normal)                                      \
+  X(bool, Input_WasKeyPressed, (uint32_t vk)) DOTA_VERB(Game, None, Normal)                                  \
+  X(dota::CameraStateAbi, Camera_GetState, ()) DOTA_VERB(Game, None, Normal)                                 \
+  X(void, Camera_SetDistance, (float dist)) DOTA_VERB(Game, None, Normal)                                    \
+  X(float, ConVar_GetFloat, (dota::Hash32 name_hash, float fallback)) DOTA_VERB(Game, None, Normal)          \
+  X(int32_t, ConVar_GetInt, (dota::Hash32 name_hash, int32_t fallback)) DOTA_VERB(Game, None, Normal)        \
+  X(std::string_view, ConVar_GetString, (dota::Hash32 name_hash)) DOTA_VERB(Game, None, Normal)              \
+  X(bool, Panorama_IsPanelVisible, (dota::Hash32 panel_hash)) DOTA_VERB(Game, None, Normal)                  \
+  X(dota::Rect, Panorama_GetPanelRect, (dota::Hash32 panel_hash)) DOTA_VERB(Game, None, Normal)              \
+  X(float, Trace_GroundHeight, (dota::Vec2 xy)) DOTA_VERB(Any, None, Normal)                                \
   X(bool, Trace_HasLineOfSight,                                                \
-    (dota::Vec3 from, dota::Vec3 to, bool ignore_trees))                       \
+    (dota::Vec3 from, dota::Vec3 to, bool ignore_trees)) DOTA_VERB(Any, None, Normal)                       \
   X(dota::RayCastResultAbi, Trace_RayCastWorld,                                \
-    (dota::Vec3 start, dota::Vec3 end, float max_dist))                        \
-  X(void, Net_UninterceptPacket, (uint64_t intercept_id))                      \
-  X(bool, Net_GetChannelStats, (dota::NetChannelStatsAbi * out_stats))         \
+    (dota::Vec3 start, dota::Vec3 end, float max_dist)) DOTA_VERB(Any, None, Normal)                        \
+  X(void, Net_UninterceptPacket, (uint64_t intercept_id)) DOTA_VERB(Game, None, Normal)                      \
+  X(bool, Net_GetChannelStats, (dota::NetChannelStatsAbi * out_stats)) DOTA_VERB(Game, None, Normal)         \
                                                                                \
   /* [Group:Runtime] Arena Watermarks, Async/Main-Tick Jobs, Extended Menu/Config, Render      \
    * Primitives, Awareness & HotState */                                       \
@@ -537,49 +561,49 @@ enum class GlobalKind : std::uint8_t;
   X(void, Jobs_EnqueueMainTick,                                                \
     (void (*fn)(void *ctx), void *ctx, uint64_t owner_token))                  \
   X(void, Jobs_CancelByOwner, (uint64_t owner_token))                          \
-  X(bool, Jobs_IsMainThread, ())                                               \
+  X(bool, Jobs_IsMainThread, ()) DOTA_VERB(Any, None, Normal)                                               \
   X(uint64_t, Menu_CreateCombo,                                                \
     (uint64_t group_id, std::string_view name,                                 \
-     std::span<const std::string_view> items, int32_t default_idx)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     std::span<const std::string_view> items, int32_t default_idx)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(uint64_t, Menu_CreateMultiSelect,                                          \
     (uint64_t group_id, std::string_view name,                                 \
-     std::span<const dota::Hash32> item_ids, uint64_t default_mask)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(uint64_t, Menu_GetMultiSelectMask, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetMultiSelectMask, (uint64_t widget_id, uint64_t mask)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     std::span<const dota::Hash32> item_ids, uint64_t default_mask)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(uint64_t, Menu_GetMultiSelectMask, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetMultiSelectMask, (uint64_t widget_id, uint64_t mask)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(uint64_t, Menu_CreatePriorityList,                                         \
     (uint64_t group_id, std::string_view name,                                 \
-     std::span<const dota::Hash32> default_order)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     std::span<const dota::Hash32> default_order)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(size_t, Menu_GetPriorityOrder,                                             \
-    (uint64_t widget_id, dota::Hash32 *out_ids, size_t max_count)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (uint64_t widget_id, dota::Hash32 *out_ids, size_t max_count)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Menu_SetPriorityOrder,                                               \
-    (uint64_t widget_id, std::span<const dota::Hash32> order)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(uint64_t, Menu_CreateButton, (uint64_t group_id, std::string_view name)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (uint64_t widget_id, std::span<const dota::Hash32> order)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(uint64_t, Menu_CreateButton, (uint64_t group_id, std::string_view name)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(bool, Config_SaveProfile, (std::string_view profile_name)) DOTA_VERB(Unmarked, kCapFiles, Normal) \
   X(bool, Config_LoadProfile, (std::string_view profile_name)) DOTA_VERB(Unmarked, kCapFiles, Normal) \
   X(void, Render_Line2D,                                                       \
-    (dota::Vec2 p1, dota::Vec2 p2, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec2 p1, dota::Vec2 p2, dota::Color col, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_RectOutline,                                                  \
     (dota::Vec2 min_pt, dota::Vec2 max_pt, dota::Color col, float rounding,    \
-     float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_GradientRect,                                                 \
     (dota::Vec2 min_pt, dota::Vec2 max_pt, dota::Color c_tl, dota::Color c_tr, \
-     dota::Color c_br, dota::Color c_bl)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     dota::Color c_br, dota::Color c_bl)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_Arc2D,                                                        \
     (dota::Vec2 center, float radius, float start_deg, float sweep_deg,        \
-     dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     dota::Color col, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_Polyline2D,                                                   \
     (std::span<const dota::Vec2> pts, dota::Color col, float thickness,        \
-     bool closed)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     bool closed)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_Polyline3D,                                                   \
     (std::span<const dota::Vec3> pts, dota::Color col, float thickness,        \
-     bool closed)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     bool closed)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_DrawIcon,                                                     \
     (dota::Enum::IconKind kind, dota::Hash32 id_hash, dota::Rect bounds,       \
-     float rounding, float opacity)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float rounding, float opacity)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(bool, Awareness_GetLastSeen,                                               \
-    (dota::Handle hero, dota::LastSeenInfoAbi * out_info))                     \
-  X(float, Awareness_GetEstimatedCooldown, (dota::Handle ability))             \
-  X(bool, Awareness_IsConfirmedRealHero, (dota::Handle hero))                  \
+    (dota::Handle hero, dota::LastSeenInfoAbi * out_info)) DOTA_VERB(Game, None, Normal)                     \
+  X(float, Awareness_GetEstimatedCooldown, (dota::Handle ability)) DOTA_VERB(Game, None, Normal)             \
+  X(bool, Awareness_IsConfirmedRealHero, (dota::Handle hero)) DOTA_VERB(Game, None, Normal)                  \
   X(void *, HotState_GetOrCreate,                                              \
     (dota::Hash64 key_hash, size_t size, size_t align, uint32_t type_tag,      \
      bool *out_existed))                                                       \
@@ -649,34 +673,34 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Hero_TalentIsLearned, (dota::Handle hero, int32_t talent_idx))       \
   X(void, Render_RoundedProgressRect,                                          \
     (dota::Vec2 start, dota::Vec2 end, dota::Color col, float pct,             \
-     float rounding, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float rounding, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_ShadowRect,                                                   \
     (dota::Vec2 start, dota::Vec2 end, dota::Color col, float thickness,       \
-     float rounding)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float rounding)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_ShadowCircle,                                                 \
-    (dota::Vec2 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Render_PushClip, (dota::Vec2 start, dota::Vec2 end, bool intersect)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Render_PopClip, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Render_SetGlobalAlpha, (float alpha)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Render_ResetGlobalAlpha, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec2 center, float radius, dota::Color col, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Render_PushClip, (dota::Vec2 start, dota::Vec2 end, bool intersect)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Render_PopClip, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Render_SetGlobalAlpha, (float alpha)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Render_ResetGlobalAlpha, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Render_CenteredNotification,                                         \
-    (std::string_view text, float duration)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, MiniMap_Ping, (dota::Vec3 world_pos, dota::Enum::PingType type)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view text, float duration)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, MiniMap_Ping, (dota::Vec3 world_pos, dota::Enum::PingType type)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, MiniMap_DrawCircle,                                                  \
-    (dota::Vec3 world_pos, dota::Color col, float size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec3 world_pos, dota::Color col, float size)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, MiniMap_DrawHeroIcon,                                                \
     (dota::Hash32 hero_id_hash, dota::Vec3 world_pos, dota::Color col,         \
-     float size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, MiniMap_IsCursorOnMinimap, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float size)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, MiniMap_IsCursorOnMinimap, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Particle_SetControlPointEnt,                                         \
     (int32_t index, int32_t cp, dota::Handle ent,                              \
      dota::Enum::ParticleAttachment attach, dota::Hash32 attach_hash,          \
-     dota::Vec3 offset, bool lock_orient)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Particle_SetShouldDraw, (int32_t index, bool should_draw)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(std::string_view, Localizer_FindToken, (dota::Hash32 token_hash))          \
-  X(std::string_view, Localizer_FindAbilityName, (dota::Hash32 ability_hash))  \
-  X(std::string_view, Localizer_FindItemName, (dota::Hash32 item_hash))        \
-  X(std::string_view, Localizer_FindNpcName, (dota::Hash32 unit_hash))         \
+     dota::Vec3 offset, bool lock_orient)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Particle_SetShouldDraw, (int32_t index, bool should_draw)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(std::string_view, Localizer_FindToken, (dota::Hash32 token_hash)) DOTA_VERB(Any, None, Normal)          \
+  X(std::string_view, Localizer_FindAbilityName, (dota::Hash32 ability_hash)) DOTA_VERB(Any, None, Normal)  \
+  X(std::string_view, Localizer_FindItemName, (dota::Hash32 item_hash)) DOTA_VERB(Any, None, Normal)        \
+  X(std::string_view, Localizer_FindNpcName, (dota::Hash32 unit_hash)) DOTA_VERB(Any, None, Normal)         \
   X(void, Chat_PrintClient, (std::string_view channel, std::string_view text)) \
   X(void, Chat_Say, (std::string_view channel, std::string_view text))         \
   X(void, Chat_Roll, (int32_t min_val, int32_t max_val))                       \
@@ -697,7 +721,7 @@ enum class GlobalKind : std::uint8_t;
   X(float, GameRules_GetFrameTime, ())                                         \
   X(bool, Input_IsCaptured, ())                                                \
   X(void, MiniMap_DrawLine,                                                    \
-    (dota::Vec3 from, dota::Vec3 to, dota::Color col, float thickness)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (dota::Vec3 from, dota::Vec3 to, dota::Color col, float thickness)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(bool, ConVar_FindVar, (dota::Hash32 name_hash))                            \
   X(bool, ConVar_SetVarFloat, (dota::Hash32 name_hash, float value))           \
   X(bool, ConVar_SetVarInt, (dota::Hash32 name_hash, int32_t value))           \
@@ -722,13 +746,13 @@ enum class GlobalKind : std::uint8_t;
   X(size_t, Panorama_GetText, (uint64_t panel, char *out, size_t out_len))     \
   X(void, Panorama_SetText, (uint64_t panel, std::string_view text))           \
   X(uint64_t, Menu_CreateText,                                                 \
-    (uint64_t group_id, std::string_view name, std::string_view initial)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(size_t, Menu_GetText, (uint64_t widget_id, char *out, size_t out_len)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetText, (uint64_t widget_id, std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetSearch, (uint64_t scope_id, std::string_view query)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Menu_WidgetMatches, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetThemeColor, (uint8_t slot, dota::Color color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Color, Menu_GetThemeColor, (uint8_t slot)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (uint64_t group_id, std::string_view name, std::string_view initial)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(size_t, Menu_GetText, (uint64_t widget_id, char *out, size_t out_len)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetText, (uint64_t widget_id, std::string_view text)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetSearch, (uint64_t scope_id, std::string_view query)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Menu_WidgetMatches, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetThemeColor, (uint8_t slot, dota::Color color)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Color, Menu_GetThemeColor, (uint8_t slot)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Events_PostChat,                                                     \
     (dota::Hash32 channel, dota::Handle sender, std::string_view text))        \
   X(void, Events_PostOverhead,                                                 \
@@ -751,88 +775,88 @@ enum class GlobalKind : std::uint8_t;
   X(size_t, Events_CopySpawned, (dota::Handle * out, size_t max_count))        \
   X(size_t, Events_CopyDying, (dota::Handle * out, size_t max_count))          \
   X(bool, Ui_BeginWindow,                                                      \
-    (std::string_view label, bool *p_open, uint32_t flags)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndWindow, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_BeginChild, (std::string_view id, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndChild, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_TreeNode, (std::string_view label)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_TreePop, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_CollapsingHeader, (std::string_view label)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_Text, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_TextColored, (dota::Color color, std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_Separator, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_SameLine, (float offset_x)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_NewLine, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_Spacing, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::UiResponse, Ui_Button, (std::string_view label, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::UiResponse, Ui_Checkbox, (std::string_view label, bool *value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, bool *p_open, uint32_t flags)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndWindow, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_BeginChild, (std::string_view id, dota::Vec2 size)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndChild, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_TreeNode, (std::string_view label)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_TreePop, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_CollapsingHeader, (std::string_view label)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_Text, (std::string_view text)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_TextColored, (dota::Color color, std::string_view text)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_Separator, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_SameLine, (float offset_x)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_NewLine, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_Spacing, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_Button, (std::string_view label, dota::Vec2 size)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_Checkbox, (std::string_view label, bool *value)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_SliderInt,                                            \
-    (std::string_view label, int32_t *value, int32_t min_v, int32_t max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, int32_t *value, int32_t min_v, int32_t max_v)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_SliderFloat,                                          \
-    (std::string_view label, float *value, float min_v, float max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, float *value, float min_v, float max_v)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_Combo,                                                \
     (std::string_view label, int32_t *current,                                 \
-     std::span<const std::string_view> items)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     std::span<const std::string_view> items)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_InputText,                                            \
-    (std::string_view label, char *out, size_t cap, size_t *out_used)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, char *out, size_t cap, size_t *out_used)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_ColorEdit,                                            \
-    (std::string_view label, dota::Color * color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_ProgressBar, (float fraction, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, dota::Color * color)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_ProgressBar, (float fraction, dota::Vec2 size)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Ui_PlotLines,                                                        \
-    (std::string_view label, std::span<const float> values)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_PushStyleVar, (uint8_t kind, float value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_PopStyleVar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_PushStyleColor, (uint8_t kind, dota::Color color)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_PopStyleColor, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_SetNextWindowPos, (dota::Vec2 pos)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_SetNextWindowSize, (dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_IsItemHovered, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_IsItemClicked, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Rect, Ui_GetItemRect, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::Vec2, Ui_GetCursorScreenPos, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_WantCaptureMouse, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_WantCaptureKeyboard, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_PushId, (std::string_view id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_PopId, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_BeginMenuBar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndMenuBar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_BeginMenu, (std::string_view label, bool enabled)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndMenu, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, std::span<const float> values)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_PushStyleVar, (uint8_t kind, float value)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_PopStyleVar, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_PushStyleColor, (uint8_t kind, dota::Color color)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_PopStyleColor, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_SetNextWindowPos, (dota::Vec2 pos)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_SetNextWindowSize, (dota::Vec2 size)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_IsItemHovered, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_IsItemClicked, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Rect, Ui_GetItemRect, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::Vec2, Ui_GetCursorScreenPos, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_WantCaptureMouse, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_WantCaptureKeyboard, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_PushId, (std::string_view id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_PopId, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_BeginMenuBar, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndMenuBar, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_BeginMenu, (std::string_view label, bool enabled)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndMenu, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_MenuItem,                                             \
     (std::string_view label, std::string_view shortcut, bool selected,         \
-     bool enabled)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::UiResponse, Ui_Selectable, (std::string_view label, bool *selected)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::UiResponse, Ui_RadioButton, (std::string_view label, bool active)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     bool enabled)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_Selectable, (std::string_view label, bool *selected)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_RadioButton, (std::string_view label, bool active)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_DragInt,                                              \
     (std::string_view label, int32_t *value, float speed, int32_t min_v,       \
-     int32_t max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     int32_t max_v)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_DragFloat,                                            \
     (std::string_view label, float *value, float speed, float min_v,           \
-     float max_v)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::UiResponse, Ui_InputInt, (std::string_view label, int32_t *value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(dota::UiResponse, Ui_InputFloat, (std::string_view label, float *value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_BeginListBox, (std::string_view label, dota::Vec2 size)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndListBox, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_BeginTabBar, (std::string_view id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndTabBar, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_BeginTabItem, (std::string_view label, bool *p_open)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndTabItem, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_TextWrapped, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_BulletText, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_LabelText, (std::string_view label, std::string_view value)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(bool, Ui_BeginTooltip, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndTooltip, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_SetTooltip, (std::string_view text)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     float max_v)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_InputInt, (std::string_view label, int32_t *value)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(dota::UiResponse, Ui_InputFloat, (std::string_view label, float *value)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_BeginListBox, (std::string_view label, dota::Vec2 size)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndListBox, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_BeginTabBar, (std::string_view id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndTabBar, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_BeginTabItem, (std::string_view label, bool *p_open)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndTabItem, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_TextWrapped, (std::string_view text)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_BulletText, (std::string_view text)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_LabelText, (std::string_view label, std::string_view value)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(bool, Ui_BeginTooltip, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndTooltip, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_SetTooltip, (std::string_view text)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(dota::UiResponse, Ui_InputTextMultiline,                                   \
-    (std::string_view label, char *out, size_t cap, size_t *out_used)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_SeparatorText, (std::string_view label)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, char *out, size_t cap, size_t *out_used)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_SeparatorText, (std::string_view label)) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(bool, Ui_BeginTable,                                                       \
-    (std::string_view label, int32_t columns, uint32_t flags)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_EndTable, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_TableNextRow, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Ui_TableNextColumn, ()) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, int32_t columns, uint32_t flags)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_EndTable, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_TableNextRow, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Ui_TableNextColumn, ()) DOTA_VERB(Draw, kCapDraw, Normal) \
   X(void, Ui_TableSetupColumn,                                                 \
-    (std::string_view label, uint32_t flags, float width)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+    (std::string_view label, uint32_t flags, float width)) DOTA_VERB(Draw, kCapDraw, Normal) \
                                                                                \
   /* [Group:Gates] Hash-gated schema / interface / global / resource gates.                  \
      Every address, vtable slot and module fact lives in the host; the SDK     \
@@ -852,7 +876,7 @@ enum class GlobalKind : std::uint8_t;
   X(void *, Resource_Acquire, (dota::Hash32 resource_hash))                    \
   X(int32_t, Particle_CreateByHash,                                            \
     (dota::Hash32 path_hash, dota::Enum::ParticleAttachment attach,            \
-     dota::Handle ent)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
+     dota::Handle ent)) DOTA_VERB(Draw, kCapDraw, Normal) \
                                                                               \
   /* [Group:Jobs] Jobs ABI v2 (SAM-57, §6.1/§6.7-М4; R6 добавляет LastRejectReason):      \
    * 5 существующих + 8 новых групп (13 логических вербов, 16 указателей;     \
@@ -863,27 +887,29 @@ enum class GlobalKind : std::uint8_t;
    * вопроса Р5: рост CoreApiTable append-only, отдельного JobsApiTable* нет  \
    * — одна точка входа плагина, пофункционная фильтрация kCapJobs уже есть, \
    * версия одна (kCurrentApiVersion). Только append: порядок и состав выше   \
-   * не менять, новые вербы — в конец Jobs-группы. */                         \
+   * не менять, новые вербы — в конец Jobs-группы.                           \
+   * SAM-189 worker rule: clocks, the snapshot ring, pool counters and      \
+   * TLS/thread-id queries are Any; scheduling and mutation stay Game. */    \
   /* [Group:Jobs] SAM-119: Trace_ZoneBegin/End — в конце Jobs-группы (append-only). */      \
-  X(void, Jobs_PoolInfo, (dota::JobsPoolInfo * out))                          \
-  X(uint64_t, Jobs_Spawn, (const dota::JobsTaskDesc *desc))                   \
-  X(void, Jobs_Join2, (uint64_t a, uint64_t b))                                \
-  X(uint64_t, Jobs_ScopeEnter, (uint64_t owner_token))                        \
-  X(bool, Jobs_ScopeExit, (uint64_t scope_id))                                 \
-  X(bool, Jobs_YieldNow, ())                                                  \
-  X(uint64_t, Jobs_NowNs, ())                                                 \
-  X(uint64_t, Jobs_TickRemainingNs, ())                                       \
-  X(uint64_t, Jobs_SnapshotAcquire, (uint32_t tick))                          \
-  X(void, Jobs_SnapshotRelease, (uint64_t snap_handle))                       \
+  X(void, Jobs_PoolInfo, (dota::JobsPoolInfo * out)) DOTA_VERB(Any, None, Normal)                          \
+  X(uint64_t, Jobs_Spawn, (const dota::JobsTaskDesc *desc)) DOTA_VERB(Game, None, Normal)                   \
+  X(void, Jobs_Join2, (uint64_t a, uint64_t b)) DOTA_VERB(Game, None, Normal)                                \
+  X(uint64_t, Jobs_ScopeEnter, (uint64_t owner_token)) DOTA_VERB(Game, None, Normal)                        \
+  X(bool, Jobs_ScopeExit, (uint64_t scope_id)) DOTA_VERB(Game, None, Normal)                                 \
+  X(bool, Jobs_YieldNow, ()) DOTA_VERB(Game, None, Normal)                                                  \
+  X(uint64_t, Jobs_NowNs, ()) DOTA_VERB(Any, None, Normal)                                                 \
+  X(uint64_t, Jobs_TickRemainingNs, ()) DOTA_VERB(Any, None, Normal)                                       \
+  X(uint64_t, Jobs_SnapshotAcquire, (uint32_t tick)) DOTA_VERB(Any, None, Normal)                          \
+  X(void, Jobs_SnapshotRelease, (uint64_t snap_handle)) DOTA_VERB(Any, None, Normal)                       \
   X(uint64_t, Jobs_LaneSubmit,                                                \
-    (uint8_t lane, const dota::JobsTaskDesc *desc))                            \
+    (uint8_t lane, const dota::JobsTaskDesc *desc)) DOTA_VERB(Game, None, Normal)                            \
   X(void, Jobs_ParallelForEx,                                                 \
     (uint32_t count, void (*fn)(void *ctx, uint32_t idx), void *ctx,           \
-     uint32_t min_batch))                                                     \
-  X(uint8_t, Jobs_LastRejectReason, ())                                          \
+     uint32_t min_batch)) DOTA_VERB(Game, None, Normal)                                                     \
+  X(uint8_t, Jobs_LastRejectReason, ()) DOTA_VERB(Any, None, Normal)                                          \
   X(void, Trace_ZoneBegin,                                                    \
-    (const char *name, const char *file, uint32_t line))                       \
-  X(void, Trace_ZoneEnd, ())                                                   \
+    (const char *name, const char *file, uint32_t line)) DOTA_VERB(Game, None, Normal)                       \
+  X(void, Trace_ZoneEnd, ()) DOTA_VERB(Game, None, Normal)                                                   \
                                                                                \
   /* [Group:Reload] SAM-129 hot reload: host-arena copy of the plugin instance, surviving   \
    * unload; the new version restores fields whose name and type match. */    \
@@ -917,45 +943,48 @@ enum class GlobalKind : std::uint8_t;
                                                                               \
   /* [Group:Snapshot] SAM-124: fused SoA-фильтр снапшота (SIMD-ядра хоста, выбор AVX2/SSE2 по  \
    * cpuid при старте; SDK без верба идёт SSE2-путём с тем же результатом). \
-   * Только append. */                                                         \
+   * Только append.                                                           \
+   * SAM-189 worker rule: pure filter over the caller view — Any. */          \
   X(size_t, Snapshot_FilterUnits,                                              \
     (const dota::SoAEntityView *view, const dota::FilterSpec *spec,            \
-     uint32_t *out_rows, size_t cap))                                         \
+     uint32_t *out_rows, size_t cap)) DOTA_VERB(Any, None, Normal)                                         \
                                                                                \
   /* [Group:Data] SAM-136: host-canonical data tables. The generated globals,              \
    * game_database and ability_specials tables live in the host image          \
    * (dedicated host TUs); plugins read rows through verbs so thin TUs do     \
    * not have to parse the tables. Ability specials already ride the          \
    * existing Data_EvalAbilitySpecial and Data_FindAbilityVData verbs.        \
-   * Append-only: new verbs go at the end of the table. */                     \
-  X(const dota::db::HeroSpec *, Data_FindHeroSpec, (dota::HeroId hero))         \
+   * Append-only: new verbs go at the end of the table.                       \
+   * SAM-189 worker rule: host .rdata tables, stable for the process        \
+   * lifetime — Any. */                                                      \
+  X(const dota::db::HeroSpec *, Data_FindHeroSpec, (dota::HeroId hero)) DOTA_VERB(Any, None, Normal)         \
   X(const dota::db::AbilitySpec *, Data_FindAbilitySpec,                       \
-    (dota::AbilityId ability))                                                 \
-  X(const dota::db::ItemSpec *, Data_FindItemSpec, (dota::ItemId item))         \
+    (dota::AbilityId ability)) DOTA_VERB(Any, None, Normal)                                                 \
+  X(const dota::db::ItemSpec *, Data_FindItemSpec, (dota::ItemId item)) DOTA_VERB(Any, None, Normal)         \
   X(const dota::globals::GlobalSpec *, Data_FindGlobalSpec,                    \
-    (uint32_t name_hash))                                                      \
+    (uint32_t name_hash)) DOTA_VERB(Any, None, Normal)                                                      \
                                                                                \
   /* [Group:Data] SAM-136 round-1: thin reference plugin reads (no tables in the TU).      \
    * Linken-popper list rides host .rdata as a span (ItemId is ID vocabulary, \
    * complete via domain_ids); the static cast range is a scalar verb so the  \
    * plugin never dereferences ItemSpec. Append-only. */                       \
-  X(std::span<const dota::ItemId>, Data_LinkensPoppers, ())                     \
-  X(float, Data_ItemCastRange, (dota::ItemId item))                             \
+  X(std::span<const dota::ItemId>, Data_LinkensPoppers, ()) DOTA_VERB(Any, None, Normal)                     \
+  X(float, Data_ItemCastRange, (dota::ItemId item)) DOTA_VERB(Any, None, Normal)                             \
                                                                                \
   /* [Group:Data] SAM-136 round-2: generic runtime lookups so thin TUs never parse the      \
    * game_database/globals tables. Spans point at host .rdata (stable for the  \
    * process lifetime, like Data_LinkensPoppers). Append-only. */               \
   X(const dota::db::ThreatSpec *, Data_FindThreatSpec,                          \
-    (dota::BuffId buff))                                                       \
+    (dota::BuffId buff)) DOTA_VERB(Any, None, Normal)                                                       \
   X(std::span<const dota::db::RecipeSpec>, Data_RecipesFor,                     \
-    (dota::ItemId item))                                                       \
+    (dota::ItemId item)) DOTA_VERB(Any, None, Normal)                                                       \
   X(std::span<const dota::AbilityId>, Data_TalentsFor,                          \
-    (dota::HeroId hero))                                                       \
+    (dota::HeroId hero)) DOTA_VERB(Any, None, Normal)                                                       \
   X(std::span<const dota::db::HeroFacetSpec>, Data_FacetsFor,                    \
-    (dota::HeroId hero))                                                       \
+    (dota::HeroId hero)) DOTA_VERB(Any, None, Normal)                                                       \
   X(const dota::db::HeroFacetSpec *, Data_FindFacet,                            \
-    (dota::HeroId hero, uint32_t name_hash))                                    \
-  X(size_t, Data_GlobalCount, ())                                               \
+    (dota::HeroId hero, uint32_t name_hash)) DOTA_VERB(Any, None, Normal)                                    \
+  X(size_t, Data_GlobalCount, ()) DOTA_VERB(Any, None, Normal)                                               \
                                                                                 \
   /* [Group:Unsafe] SAM-U (dota::unsafe, capability kCapRaw): сырой доступ эксперта.          \
    * Каждый верб принимает `reason` (текст unsafe::Reason<"...">): хост пишет  \
@@ -963,6 +992,8 @@ enum class GlobalKind : std::uint8_t;
    * UnsafeFault, а не как падение. Вызов функции/виртуального метода идёт     \
    * через Unsafe_Guard (SEH-остров хоста + типизированный thunk плагина).     \
    * Detour/VmtHook — safetyhook в хосте, снятие обязательно (RAII + sweep). \
+   * SAM-189 worker rule: Raw (game thread + kCapRaw); the read-only ledger \
+   * observers are Any.                                                        \
    * Только append. */                                                         \
   X(bool, Mem_ReadGuarded,                                                     \
     (uint64_t addr, void *out, size_t n, std::string_view reason,              \
@@ -996,7 +1027,7 @@ enum class GlobalKind : std::uint8_t;
    * older indices stay valid). Вставка под баннером Jobs сдвигала 36 вербов  \
    * Reload/Inspector/Snapshot/Data/Unsafe — см. tools/check_abi_groups.py    \
    * (Appendix: физический порядок отдельно, атрибуция группе по баннеру). */  \
-  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out))                         \
+  X(void, Jobs_PoolStats, (dota::JobsPoolStats *out)) DOTA_VERB(Any, None, Normal)                         \
   /* Appendix [Group:Memory] SAM-174 (B2-8): per-plugin heap with class       \
    * accounting (Mem_AllocTagged), leak ledger with owning module             \
    * (Mem_LeakCount/At), per-module split (Mem_ModuleClassStats), dev guard  \
@@ -1034,9 +1065,12 @@ enum class GlobalKind : std::uint8_t;
    * цели (sticky, min-wins; queued-цель поднимается в очередь, бегущая —     \
    * только донация для транзитивных join); Jobs_UnboostTask — снять донацию  \
    * и вернуть queued-цель на исходную полосу. */                              \
-  X(uint64_t, Jobs_CurrentTask, ())                                            \
-  X(void, Jobs_BoostTask, (uint64_t target))                                  \
-  X(void, Jobs_UnboostTask, (uint64_t target))                                \
+/* Merge SAM-189 + dev SAM-179/SAM-163 (this merge, union): HEAD SAM-189 \
+   * level annotations on the 3 Jobs verbs (584-586) kept; dev Runtime     \
+   * appendix (11 verbs) follows. Total 598. */                            \
+  X(uint64_t, Jobs_CurrentTask, ()) DOTA_VERB(Any, None, Normal)                                            \
+  X(void, Jobs_BoostTask, (uint64_t target)) DOTA_VERB(Game, None, Normal)                                  \
+  X(void, Jobs_UnboostTask, (uint64_t target)) DOTA_VERB(Game, None, Normal)                                \
                                                                               \
   /* Merge SAM-179 + dev SAM-163 (this merge, union): dev Jobs appendix keeps  \
    * indices 584-586; HEAD SAM-179 Appendix [Group:Runtime] follows at        \
@@ -1066,9 +1100,9 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Timer_Cancel, (uint64_t timer_id))                                     \
   X(uint32_t, Timer_CancelByOwner, (uint64_t owner))                             \
   X(uint32_t, Timer_AliveCount, (uint64_t owner))                                \
-  X(int32_t, Menu_GetHotkeyVk, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(int32_t, Menu_GetHotkeyMode, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetHotkey, (uint64_t widget_id, int32_t vk, int32_t mode)) DOTA_VERB(Unmarked, kCapDraw, Normal)
+  X(int32_t, Menu_GetHotkeyVk, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(int32_t, Menu_GetHotkeyMode, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetHotkey, (uint64_t widget_id, int32_t vk, int32_t mode)) DOTA_VERB(Draw, kCapDraw, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
