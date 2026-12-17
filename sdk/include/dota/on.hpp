@@ -201,9 +201,6 @@ inline bool SideMatches(Side s, Handle entity) {
   return s == Side::Enemy ? unit.IsEnemy(me) : unit.IsAlly(me);
 }
 
-struct Sub;
-inline void SortSubs(Sub *subs, size_t n) noexcept;
-
 } // namespace onhook
 } // namespace detail
 

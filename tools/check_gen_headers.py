@@ -383,7 +383,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on both sides) = 11749996 at 82 files, re-measured via this tool's output
 # on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
 # member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11751274  # SAM-191: 11749996 + 1166 (phase.hpp: R-10
+CLOSURE_BYTES_PIN = 11756421  # SAM-200: 11751274 + 5147 (entities.hpp: CNPC::Has(Tag)
+# tag-class check + CNPC::Sources<B> caster query, both in the lion closure;
+# no new includes, omni ratio steady at ~2.25x; re-pinned to fact.
+# Previous pin SAM-191: 11749996 + 1166 (phase.hpp: R-10
 # TickPhase Hook..Idle + TickPhaseName + TickLate; no new includes) + 112
 # (DOTA_VERB(Any, None, Normal) + comment on Supervision_ReportComponentFault,
 # required by the verb-levels ratchet; metadata, not an include).

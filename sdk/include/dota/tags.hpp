@@ -22,9 +22,19 @@
 namespace dota {
 
 // Canonical buff namespace (plan_v3 A-07: modifiers::X). The generated header
-// keeps its historical namespace; the alias below makes both spellings name
-// the same types until V3-24 removes the old one.
-namespace modifiers = buffs;
+// keeps its historical namespace (dota::buffs) and dota::modifiers already
+// holds the generated string-view facts (omni_enums.hpp, merged here like
+// dota::abilities), so a namespace alias would collide (MSVC C2386).
+// The using-declarations below import the buff types the SDK uses into
+// dota::modifiers until V3-24 renames the codegen namespace; extend this
+// list (not new asserts) when more buffs need the canonical spelling.
+namespace modifiers {
+using buffs::BottleRegen;
+using buffs::FountainAura;
+using buffs::LionVoodoo;
+using buffs::Modifier_Stunned;
+using buffs::SheepstickHex;
+} // namespace modifiers
 
 // Codegen-fact pin: every kCodedTags row must equal the generated kStates
 // fact for that buff. Add rows here (not new asserts) when codegen facts grow.

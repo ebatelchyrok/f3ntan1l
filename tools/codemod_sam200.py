@@ -36,6 +36,10 @@ DOC_FILES = [
 ]
 SKIP_SEGMENTS = {"generated", "detail"}
 SKIP_FILES = {"plan_v3.md", "codegen_v4.md"}
+# The canonical-spelling alias itself lives here (using buffs::X into
+# dota::modifiers); it must keep naming buffs::, so the migration rewrite
+# skips this one file by design.
+SKIP_PATHS = {"sdk/include/dota/tags.hpp"}
 
 RE_DOTA_BUFFS = re.compile(r"\bdota::buffs\b")
 RE_BARE_BUFFS = re.compile(r"(?<!:)\bbuffs::")
@@ -55,6 +59,8 @@ def iter_targets():
                 continue
             rel = p.relative_to(REPO)
             if SKIP_SEGMENTS & set(rel.parts):
+                continue
+            if rel.as_posix() in SKIP_PATHS:
                 continue
             files.append(p)
     for p in DOC_FILES:
