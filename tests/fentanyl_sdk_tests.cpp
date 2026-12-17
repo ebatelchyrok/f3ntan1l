@@ -11,6 +11,7 @@
 #include <dota/jobs.hpp>
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <dota/generated/protobuf_messages.gen.hpp>
+#include <dota/nav.hpp>
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
 #include <dota/q.hpp>
@@ -70,6 +71,9 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <queue>
+#include <utility>
 #include <iterator>
 #include <limits>
 #include <list>
@@ -28685,6 +28689,656 @@ struct ExtraUnit {
 
 } // namespace suite_q197
 
+// ==================== SUITE SAM-219: dota::nav ====================
+// plan_v3 O-15/O-16/A-13 (В5-4): shared host-side nav model, worker-side
+// pathfinding over a snapshot, ability edges (Blink/Force/TP/Travel/Dash).
+// Pure header code (sdk/include/dota/nav.hpp): no host, no game, no new
+// ABI verbs — the Nav_*/GridNav_* verb layer is reused, not extended.
+namespace suite_sam219 {
+struct Grid {
+  std::vector<dota::nav::Cell> cells{};
+  dota::nav::NavSnapshot snap{};
+  void Init(uint32_t w, uint32_t h, float cw = 64.0f) {
+    cells.assign(static_cast<size_t>(w) * static_cast<size_t>(h),
+                 dota::nav::Cell{});
+    snap.cells = cells.data();
+    snap.w = w;
+    snap.h = h;
+    snap.origin = dota::Vec3{};
+    snap.cell_world = cw;
+    snap.version = 0;
+  }
+  void WallV(uint32_t x, uint32_t y0, uint32_t y1) {
+    for (uint32_t y = y0; y <= y1; ++y) snap.SetWalkable(x, y, false);
+  }
+  void WallH(uint32_t y, uint32_t x0, uint32_t x1) {
+    for (uint32_t x = x0; x <= x1; ++x) snap.SetWalkable(x, y, false);
+  }
+};
+struct Scratch {
+  std::vector<float> dist{};
+  std::vector<int32_t> parent{};
+  std::vector<int32_t> heap_pos{};
+  std::vector<uint8_t> closed{};
+  std::vector<uint32_t> heap{};
+  void Init(const dota::nav::NavSnapshot &s) {
+    const size_t n = dota::nav::ScratchCells(s);
+    dist.assign(n, 0.0f);
+    parent.assign(n, 0);
+    heap_pos.assign(n, 0);
+    closed.assign(n, 0);
+    heap.assign(n, 0u);
+  }
+  dota::nav::SolveScratch View() {
+    return dota::nav::SolveScratch{
+        std::span<float>(dist), std::span<int32_t>(parent),
+        std::span<int32_t>(heap_pos), std::span<uint8_t>(closed),
+        std::span<uint32_t>(heap)};
+  }
+};
+// Independent oracle: Dijkstra over the same grid with a separately written
+// step-cost formula (guards the A* against search bugs, not model bugs);
+// 1e30f means unreachable.
+float RefCost(Grid &g, dota::nav::CellPos from, dota::nav::CellPos goal,
+              const dota::nav::SolveOpts &o) {
+  using dota::nav::CellPos;
+  const uint32_t W = g.snap.w;
+  const size_t N = static_cast<size_t>(W) * g.snap.h;
+  std::vector<float> dist(N, 1.0e30f);
+  using P = std::pair<float, uint32_t>;
+  std::priority_queue<P, std::vector<P>, std::greater<P>> pq;
+  const auto idx = [W](uint32_t x, uint32_t y) { return y * W + x; };
+  dist[idx(from.x, from.y)] = 0.0f;
+  pq.emplace(0.0f, idx(from.x, from.y));
+  constexpr int32_t kDx[8] = {-1, 1, 0, 0, -1, 1, -1, 1};
+  constexpr int32_t kDy[8] = {0, 0, -1, 1, -1, -1, 1, 1};
+  std::vector<char> done(N, 0);
+  while (!pq.empty()) {
+    const auto [d, cur] = pq.top();
+    pq.pop();
+    if (done[cur]) continue;
+    done[cur] = 1;
+    if (d > dist[cur]) continue;
+    const uint32_t cx = cur % W;
+    const uint32_t cy = cur / W;
+    if (cx == goal.x && cy == goal.y) return d;
+    for (int k = 0; k < 8; ++k) {
+      const int32_t nx = static_cast<int32_t>(cx) + kDx[k];
+      const int32_t ny = static_cast<int32_t>(cy) + kDy[k];
+      if (nx < 0 || ny < 0) continue;
+      const uint32_t ux = static_cast<uint32_t>(nx);
+      const uint32_t uy = static_cast<uint32_t>(ny);
+      if (!dota::nav::IsPassable(g.snap, ux, uy, o.profile)) continue;
+      const bool diag = kDx[k] != 0 && kDy[k] != 0;
+      if (diag && (!dota::nav::IsPassable(g.snap, cx, uy, o.profile) ||
+                   !dota::nav::IsPassable(g.snap, ux, cy, o.profile)))
+        continue;
+      const float dh = g.snap.At(ux, uy).height - g.snap.At(cx, cy).height;
+      const float ah = dh >= 0.0f ? dh : -dh;
+      if (ah > o.max_climb.units && !o.profile.flying) continue;
+      const float len = (diag ? 1.41421356f : 1.0f) * g.snap.cell_world;
+      const float base = o.speed.ups > 0.0f ? len / o.speed.ups : 0.0f;
+      const float w = 1.0f + o.danger_weight * g.snap.At(ux, uy).danger +
+                      o.fog_weight * g.snap.At(ux, uy).fog;
+      const float step = (base + ah * o.climb_per_unit) * (w > 0.0f ? w : 0.0f);
+      const size_t ni = idx(ux, uy);
+      if (dist[cur] + step < dist[ni]) {
+        dist[ni] = dist[cur] + step;
+        pq.emplace(dist[ni], static_cast<uint32_t>(ni));
+      }
+    }
+  }
+  return dist[idx(goal.x, goal.y)];
+}
+bool PathValid(Grid &g, const dota::nav::Path<256> &p,
+               dota::nav::CellPos from, dota::nav::CellPos goal,
+               const dota::nav::SolveOpts &o) {
+  if (p.n == 0) return false;
+  auto cell_of = [&](uint32_t i) {
+    return g.snap.WorldToCell(p.pts[i]);
+  };
+  auto c0 = cell_of(0);
+  auto c1 = cell_of(p.n - 1);
+  if (!c0.HasValue() || !c1.HasValue()) return false;
+  if (c0->x != from.x || c0->y != from.y) return false;
+  if (c1->x != goal.x || c1->y != goal.y) return false;
+  for (uint32_t i = 1; i < p.n; ++i) {
+    auto a = cell_of(i - 1);
+    auto b = cell_of(i);
+    if (!a.HasValue() || !b.HasValue()) return false;
+    const uint32_t dx =
+        a->x >= b->x ? a->x - b->x : b->x - a->x;
+    const uint32_t dy =
+        a->y >= b->y ? a->y - b->y : b->y - a->y;
+    if (dx > 1 || dy > 1 || (dx == 0 && dy == 0)) return false;
+    if (!dota::nav::IsPassable(g.snap, b->x, b->y, o.profile)) return false;
+  }
+  return true;
+}
+} // namespace suite_sam219
+
+bool RunSuiteSam219() {
+  std::printf("[Suite SAM-219] dota::nav shared model + ability edges...\n");
+  using namespace suite_sam219;
+  using dota::nav::CellPos;
+
+  // 1. Layout: trivially copyable value types (AGENTS.md §4), version ticks.
+  {
+    static_assert(std::is_trivially_copyable_v<dota::nav::Cell>);
+    static_assert(std::is_trivially_copyable_v<dota::nav::Path<256>>);
+    static_assert(std::is_trivially_copyable_v<dota::nav::RouteKey>);
+    static_assert(sizeof(dota::nav::Cell) == 20);
+    Grid g;
+    g.Init(8, 8);
+    CHECK(g.snap.version == 0);
+    g.snap.SetWalkable(1, 1, false);
+    g.snap.SetHeight(2, 2, 300.0f);
+    g.snap.SetDanger(3, 3, 2.0f);
+    g.snap.SetFog(4, 4, 1.0f);
+    g.snap.SetZone(5, 5, 7);
+    g.snap.SetTree(6, 6, dota::nav::TreeState::Alive, 42);
+    g.snap.SetBlocked(7, 7, true);
+    CHECK(g.snap.version == 7);
+    CHECK(!dota::nav::IsPassable(g.snap, 1, 1, {}));
+    CHECK(g.snap.At(2, 2).height == 300.0f);
+    CHECK(g.snap.At(3, 3).danger == 2.0f);
+    CHECK(g.snap.At(4, 4).fog == 1.0f);
+    CHECK(g.snap.At(5, 5).zone == 7);
+    CHECK(g.snap.At(6, 6).tree ==
+          static_cast<uint8_t>(dota::nav::TreeState::Alive));
+    CHECK(g.snap.At(6, 6).regrow_tick == 42);
+    g.snap.ClearDynamic();
+    CHECK(g.snap.version == 8);
+    CHECK(dota::nav::IsPassable(g.snap, 7, 7, {}));
+    auto wc = g.snap.CellToWorld(CellPos{0, 0});
+    CHECK(wc.x == 32.0f && wc.y == 32.0f);
+    auto back = g.snap.WorldToCell(wc);
+    CHECK(back.HasValue() && back->x == 0 && back->y == 0);
+    CHECK(!g.snap.WorldToCell(dota::Vec3{-10000.0f, 0.0f, 0.0f}).HasValue());
+  }
+
+  // 2. Open map: cost equals the independent Dijkstra oracle, path valid.
+  {
+    Grid g;
+    g.Init(16, 16);
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Path<256> p{};
+    auto r = dota::nav::Solve(g.snap, CellPos{1, 1}, CellPos{14, 13}, o,
+                              sc.View(), p);
+    CHECK(r.IsOk());
+    const float ref =
+        RefCost(g, CellPos{1, 1}, CellPos{14, 13}, o);
+    CHECK_NEAR(r.Value(), ref, 1e-2f);
+    CHECK(PathValid(g, p, CellPos{1, 1}, CellPos{14, 13}, o));
+    CHECK(p.edge == dota::nav::EdgeKind::Walk);
+    // Same cell: single-point path, zero cost.
+    dota::nav::Path<256> q{};
+    auto r0 = dota::nav::Solve(g.snap, CellPos{3, 3}, CellPos{3, 3}, o,
+                               sc.View(), q);
+    CHECK(r0.IsOk() && r0.Value() == 0.0f && q.n == 1);
+  }
+
+  // 3. Wall with a gap: detour through the gap matches the oracle;
+  // blocked goal / outside endpoints / tiny scratch are honest errors.
+  {
+    Grid g;
+    g.Init(24, 24);
+    g.WallV(12, 0, 23);
+    g.snap.SetWalkable(12, 12, true); // the only gap
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Path<256> p{};
+    auto r = dota::nav::Solve(g.snap, CellPos{2, 2}, CellPos{21, 21}, o,
+                              sc.View(), p);
+    CHECK(r.IsOk());
+    CHECK_NEAR(r.Value(),
+               RefCost(g, CellPos{2, 2}, CellPos{21, 21}, o), 1e-2f);
+    CHECK(PathValid(g, p, CellPos{2, 2}, CellPos{21, 21}, o));
+    bool through_gap = false;
+    for (uint32_t i = 0; i < p.n; ++i) {
+      auto c = g.snap.WorldToCell(p.pts[i]);
+      if (c.HasValue() && c->x == 12 && c->y == 12) through_gap = true;
+    }
+    CHECK(through_gap);
+    // Blocked goal: NotFound, not a hang.
+    g.snap.SetWalkable(21, 21, false);
+    dota::nav::Path<256> bad{};
+    auto rb = dota::nav::Solve(g.snap, CellPos{2, 2}, CellPos{21, 21}, o,
+                               sc.View(), bad);
+    CHECK(!rb.IsOk());
+    // Outside endpoint: InvalidArg.
+    auto ro = dota::nav::Solve(g.snap, CellPos{2, 2}, CellPos{99, 99}, o,
+                               sc.View(), bad);
+    CHECK(!ro.IsOk());
+    // Undersized scratch: InvalidArg, no overrun.
+    std::vector<float> tiny_d(4, 0.0f);
+    std::vector<int32_t> tiny_i(4, 0);
+    std::vector<uint8_t> tiny_b(4, 0);
+    std::vector<uint32_t> tiny_u(4, 0u);
+    dota::nav::SolveScratch tiny{std::span<float>(tiny_d),
+                                 std::span<int32_t>(tiny_i),
+                                 std::span<int32_t>(tiny_i),
+                                 std::span<uint8_t>(tiny_b),
+                                 std::span<uint32_t>(tiny_u)};
+    auto rt = dota::nav::Solve(g.snap, CellPos{2, 2}, CellPos{3, 3}, o, tiny,
+                               bad);
+    CHECK(!rt.IsOk());
+  }
+
+  // 4. Ability edges: a full wall is uncrossable on foot, but Blink/Force/
+  // TP/Travel/Dash add graph edges with readiness-gated costs (O-16).
+  {
+    Grid g;
+    g.Init(32, 8);
+    g.WallV(16, 0, 7); // no gap: walking is impossible
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Path<256> p{};
+    CHECK(!dota::nav::Solve(g.snap, CellPos{2, 4}, CellPos{29, 4}, o,
+                            sc.View(), p)
+               .IsOk());
+    // Blink ready: jumps the wall, cheaper than any detour (none exists).
+    dota::nav::Mobility blink{};
+    blink.blink_ready = true;
+    blink.blink_range = dota::Distance{1200.0f};
+    blink.blink_cast = dota::Duration{0.2f};
+    auto rb = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
+                                        o, blink, sc.View(), p);
+    CHECK(rb.IsOk());
+    CHECK(p.edge == dota::nav::EdgeKind::Blink);
+    CHECK(p.cost_time < 30.0f); // bounded: cast + short walk, no detour
+    // Cooldown (not ready): still unreachable — the edge exists only
+    // when ready, it never shortens the path otherwise.
+    dota::nav::Mobility cold{};
+    cold.blink_ready = false;
+    cold.blink_range = dota::Distance{1200.0f};
+    CHECK(!dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4}, o,
+                                     cold, sc.View(), p)
+               .IsOk());
+    // Range too short to reach across: no improvement either.
+    dota::nav::Mobility short_blink{};
+    short_blink.blink_ready = true;
+    short_blink.blink_range = dota::Distance{10.0f};
+    CHECK(!dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4}, o,
+                                     short_blink, sc.View(), p)
+               .IsOk());
+    // TP / Travel: direct jump edges with channel cost.
+    dota::nav::Mobility tp{};
+    tp.tp_ready = true;
+    tp.tp_cast = dota::Duration{3.0f};
+    auto rt = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
+                                        o, tp, sc.View(), p);
+    CHECK(rt.IsOk() && p.edge == dota::nav::EdgeKind::Tp);
+    CHECK_NEAR(p.cost_time, 3.0f, 1e-4f);
+    CHECK(p.n == 2);
+    dota::nav::Mobility travel{};
+    travel.travel_ready = true;
+    travel.travel_cast = dota::Duration{3.0f};
+    auto rv = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
+                                        o, travel, sc.View(), p);
+    CHECK(rv.IsOk() && p.edge == dota::nav::EdgeKind::Travel);
+    // Force Staff / hero dash: same ray-landing shape as Blink (range is
+    // caller-supplied tuning; 1200 here clears the 14-cell gap to the wall).
+    dota::nav::Mobility force{};
+    force.force_ready = true;
+    force.force_range = dota::Distance{1200.0f};
+    force.force_cast = dota::Duration{0.2f};
+    auto rf = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
+                                        o, force, sc.View(), p);
+    CHECK(rf.IsOk() && p.edge == dota::nav::EdgeKind::Force);
+    dota::nav::Mobility dash{};
+    dash.dash_ready = true;
+    dash.dash_range = dota::Distance{1200.0f};
+    dash.dash_cast = dota::Duration{0.1f};
+    auto rd = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
+                                        o, dash, sc.View(), p);
+    CHECK(rd.IsOk() && p.edge == dota::nav::EdgeKind::Dash);
+    // Cheapest edge wins on the open map: walk 5.76s, blink 4.04s,
+    // TP channel 3.0s — the minimum is picked, nothing hardcoded.
+    for (uint32_t y = 0; y < 8; ++y) g.snap.SetWalkable(16, y, true);
+    dota::nav::Path<256> wo{};
+    CHECK(dota::nav::Solve(g.snap, CellPos{2, 4}, CellPos{29, 4}, o,
+                            sc.View(), wo)
+              .IsOk());
+    CHECK_NEAR(wo.cost_time, 27.0f * 64.0f / 300.0f, 1e-2f);
+    dota::nav::Mobility near_blink{};
+    near_blink.blink_ready = true;
+    near_blink.blink_range = dota::Distance{600.0f};
+    near_blink.blink_cast = dota::Duration{0.2f};
+    dota::nav::Mobility both = near_blink;
+    both.tp_ready = true;
+    both.tp_cast = dota::Duration{3.0f};
+    auto r2 = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
+                                        o, both, sc.View(), p);
+    CHECK(r2.IsOk() && p.edge == dota::nav::EdgeKind::Tp);
+    CHECK_NEAR(p.cost_time, 3.0f, 1e-4f);
+    dota::nav::Path<256> bo{};
+    auto r3 = dota::nav::SolveWithEdges(g.snap, CellPos{2, 4}, CellPos{29, 4},
+                                        o, near_blink, sc.View(), bo);
+    CHECK(r3.IsOk() && bo.edge == dota::nav::EdgeKind::Blink);
+    CHECK(bo.cost_time < wo.cost_time); // blink shortens the walk here
+  }
+
+  // 5. Safe (danger) and hidden (fog) routes warp the cost field (O-16).
+  {
+    Grid g;
+    g.Init(32, 16);
+    for (uint32_t x = 0; x < 32; ++x)
+      for (uint32_t y = 6; y <= 9; ++y) g.snap.SetDanger(x, y, 10.0f);
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts fast;
+    fast.speed = dota::Speed{300.0f};
+    auto max_danger = [&](const dota::nav::Path<256> &p) {
+      float w = 0.0f;
+      for (uint32_t i = 0; i < p.n; ++i) {
+        auto c = g.snap.WorldToCell(p.pts[i]);
+        if (c.HasValue() && g.snap.At(c->x, c->y).danger > w)
+          w = g.snap.At(c->x, c->y).danger;
+      }
+      return w;
+    };
+    dota::nav::Path<256> direct{};
+    CHECK(dota::nav::Solve(g.snap, CellPos{1, 7}, CellPos{30, 7}, fast,
+                            sc.View(), direct)
+              .IsOk());
+    CHECK(max_danger(direct) > 0.0f); // straight through the stripe
+    dota::nav::SolveOpts safe = fast;
+    safe.danger_weight = 2.0f;
+    dota::nav::Path<256> careful{};
+    auto rs = dota::nav::Solve(g.snap, CellPos{1, 7}, CellPos{30, 7}, safe,
+                               sc.View(), careful);
+    CHECK(rs.IsOk());
+    CHECK_NEAR(rs.Value(),
+               RefCost(g, CellPos{1, 7}, CellPos{30, 7}, safe), 1e-2f);
+    CHECK(max_danger(careful) == 0.0f); // detours around the stripe
+    // PreferFog: negative weight pulls the route into the fog bank.
+    for (uint32_t x = 0; x < 32; ++x)
+      for (uint32_t y = 0; y <= 4; ++y) g.snap.SetFog(x, y, 1.0f);
+    dota::nav::SolveOpts foggy = fast;
+    foggy.fog_weight = -0.9f;
+    dota::nav::Path<256> hidden{};
+    CHECK(dota::nav::Solve(g.snap, CellPos{1, 12}, CellPos{30, 12}, foggy,
+                            sc.View(), hidden)
+              .IsOk());
+    bool uses_fog = false;
+    for (uint32_t i = 0; i < hidden.n; ++i) {
+      auto c = g.snap.WorldToCell(hidden.pts[i]);
+      if (c.HasValue() && g.snap.At(c->x, c->y).fog > 0.5f) uses_fog = true;
+    }
+    CHECK(uses_fog);
+  }
+
+  // 6. Trees and cliffs obey the unit profile (O-15).
+  {
+    Grid g;
+    g.Init(12, 12);
+    for (uint32_t y = 0; y < 12; ++y) g.snap.SetTree(6, y,
+                                                     dota::nav::TreeState::Alive);
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Path<256> p{};
+    // Tree wall blocks a ground walker...
+    CHECK(!dota::nav::Solve(g.snap, CellPos{1, 5}, CellPos{10, 5}, o,
+                            sc.View(), p)
+               .IsOk());
+    // ...but not a tree-walker or a flyer.
+    dota::nav::SolveOpts woody = o;
+    woody.profile.tree_walker = true;
+    CHECK(dota::nav::Solve(g.snap, CellPos{1, 5}, CellPos{10, 5}, woody,
+                            sc.View(), p)
+              .IsOk());
+    dota::nav::SolveOpts air = o;
+    air.profile.flying = true;
+    CHECK(dota::nav::Solve(g.snap, CellPos{1, 5}, CellPos{10, 5}, air,
+                            sc.View(), p)
+              .IsOk());
+    // Cut trees are pass-through for everyone.
+    for (uint32_t y = 0; y < 12; ++y)
+      g.snap.SetTree(6, y, dota::nav::TreeState::Cut, 120);
+    CHECK(dota::nav::Solve(g.snap, CellPos{1, 5}, CellPos{10, 5}, o,
+                            sc.View(), p)
+              .IsOk());
+    // Wide units keep one-ring clearance: a 1-cell corridor passes a
+    // default profile but not a wide one.
+    Grid r;
+    r.Init(8, 8);
+    for (uint32_t y = 0; y < 8; ++y) {
+      r.snap.SetWalkable(3, y, false);
+      r.snap.SetWalkable(5, y, false);
+    }
+    Scratch sr;
+    sr.Init(r.snap);
+    dota::nav::Path<256> rp{};
+    CHECK(dota::nav::Solve(r.snap, CellPos{4, 0}, CellPos{4, 7}, o,
+                            sr.View(), rp)
+              .IsOk());
+    dota::nav::SolveOpts wide = o;
+    wide.profile.radius = dota::Distance{100.0f};
+    CHECK(!dota::nav::Solve(r.snap, CellPos{4, 0}, CellPos{4, 7}, wide,
+                            sr.View(), rp)
+               .IsOk());
+    // Cliffs: walkers stop, flyers pass.
+    Grid h;
+    h.Init(12, 4);
+    for (uint32_t x = 0; x < 12; ++x)
+      for (uint32_t y = 0; y < 4; ++y) h.snap.SetHeight(x, y, 0.0f);
+    for (uint32_t y = 0; y < 4; ++y) h.snap.SetHeight(6, y, 400.0f);
+    Scratch sh;
+    sh.Init(h.snap);
+    dota::nav::SolveOpts climb = o;
+    climb.max_climb = dota::Distance{100.0f};
+    dota::nav::Path<256> cp{};
+    CHECK(!dota::nav::Solve(h.snap, CellPos{1, 1}, CellPos{10, 1}, climb,
+                            sh.View(), cp)
+               .IsOk());
+    CHECK(dota::nav::Solve(h.snap, CellPos{1, 1}, CellPos{10, 1}, air,
+                            sh.View(), cp)
+              .IsOk());
+  }
+
+  // 7. Reachable / IsReachable / Nearest (O-15 vocabulary).
+  {
+    Grid g;
+    g.Init(20, 20);
+    g.WallV(10, 0, 19); // sealed halves
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    CellPos cells[400]{};
+    const uint32_t m = dota::nav::ReachableInto(
+        g.snap, CellPos{2, 2}, dota::Duration{60.0f}, o, sc.View(), cells, 400);
+    CHECK(m > 0 && m < 200); // left half only, capped by the wall
+    for (uint32_t i = 0; i < m; ++i) CHECK(cells[i].x < 10);
+    CHECK(dota::nav::IsReachable(g.snap, CellPos{2, 2}, CellPos{5, 5},
+                                 dota::Duration{60.0f}, o, sc.View()));
+    CHECK(!dota::nav::IsReachable(g.snap, CellPos{2, 2}, CellPos{15, 5},
+                                  dota::Duration{60.0f}, o, sc.View()));
+    CHECK(!dota::nav::IsReachable(g.snap, CellPos{2, 2}, CellPos{5, 5},
+                                  dota::Duration{0.01f}, o, sc.View()));
+    auto near = dota::nav::NearestWalkable(g.snap, g.snap.CellToWorld(CellPos{10, 5}),
+                                           dota::Distance{300.0f}, {});
+    CHECK(near.HasValue());
+    CHECK(dota::nav::IsPassable(g.snap, near->x, near->y, {}));
+  }
+
+  // 8. Eta is an Estimate with danger-discounted confidence (O-17).
+  {
+    auto e = dota::nav::Eta(dota::Distance{600.0f}, dota::Speed{300.0f}, 0.0f);
+    CHECK_NEAR(e.Raw().seconds, 2.0f, 1e-5f);
+    CHECK(e.Confidence() == 1.0f);
+    CHECK(e.Value(0.9f).HasValue());
+    auto d = dota::nav::Eta(dota::Distance{600.0f}, dota::Speed{300.0f}, 3.0f);
+    CHECK(d.Raw().seconds > 2.0f);
+    CHECK(d.Confidence() < 1.0f);
+    CHECK(!d.Value(0.9f).HasValue());
+    CHECK(d.Value(0.1f).HasValue());
+  }
+
+  // 9. RouteCache: repeat hits, edits invalidate, Clear resets (O-16).
+  {
+    Grid g;
+    g.Init(24, 24);
+    g.WallV(12, 0, 23);
+    g.snap.SetWalkable(12, 12, true);
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Mobility m{};
+    dota::nav::RouteCache<8, 256> cache{};
+    dota::nav::Path<256> p{};
+    CHECK(cache.CachedSolve(g.snap, CellPos{2, 2}, CellPos{21, 21}, o, m,
+                            sc.View(), p)
+              .IsOk());
+    CHECK(cache.Misses() == 1 && cache.Hits() == 0);
+    dota::nav::Path<256> p2{};
+    CHECK(cache.CachedSolve(g.snap, CellPos{2, 2}, CellPos{21, 21}, o, m,
+                            sc.View(), p2)
+              .IsOk());
+    CHECK(cache.Misses() == 1 && cache.Hits() == 1);
+    CHECK(p2.n == p.n && p2.cost_time == p.cost_time);
+    g.snap.SetDanger(5, 5, 1.0f); // any edit bumps version -> miss
+    dota::nav::Path<256> p3{};
+    CHECK(cache.CachedSolve(g.snap, CellPos{2, 2}, CellPos{21, 21}, o, m,
+                            sc.View(), p3)
+              .IsOk());
+    CHECK(cache.Misses() == 2 && cache.Hits() == 1);
+    cache.Clear();
+    dota::nav::Path<256> p4{};
+    CHECK(cache.CachedSolve(g.snap, CellPos{2, 2}, CellPos{21, 21}, o, m,
+                            sc.View(), p4)
+              .IsOk());
+    CHECK(cache.Misses() == 3);
+  }
+
+  // 10. Hierarchical ≈ fine A* on cost (O-16 HPA*-lite).
+  {
+    Grid g;
+    g.Init(64, 64);
+    g.WallV(20, 0, 50); // gap y51..63; second wall gap y0..12: the strip
+    g.WallV(44, 13, 63); // between them stays connected top to bottom
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Path<256> fine{};
+    CHECK(dota::nav::Solve(g.snap, CellPos{2, 2}, CellPos{61, 61}, o,
+                            sc.View(), fine)
+              .IsOk());
+    dota::nav::Path<256> hier{};
+    auto rh = dota::nav::SolveHierarchical(g.snap, CellPos{2, 2},
+                                           CellPos{61, 61}, o, 4, sc.View(),
+                                           hier);
+    CHECK(rh.IsOk());
+    CHECK(PathValid(g, hier, CellPos{2, 2}, CellPos{61, 61}, o));
+    CHECK(hier.cost_time <= fine.cost_time * 1.1f);
+    // stride 1 degenerates to fine.
+    dota::nav::Path<256> flat{};
+    CHECK(dota::nav::SolveHierarchical(g.snap, CellPos{2, 2}, CellPos{61, 61},
+                                       o, 1, sc.View(), flat)
+              .IsOk());
+    CHECK_NEAR(flat.cost_time, fine.cost_time, 1e-2f);
+  }
+
+  // 11. Bench: worker-budget proxy + cache speedup (numbers -> gateway log).
+  {
+    Grid g;
+    g.Init(256, 256);
+    g.WallV(128, 0, 255);
+    g.snap.SetWalkable(128, 128, true);
+    for (uint32_t y = 120; y <= 136; ++y) g.snap.SetWalkable(128, y, true);
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Path<1024> p{};
+    const auto t0 = std::chrono::steady_clock::now();
+    auto r = dota::nav::Solve(g.snap, CellPos{10, 10}, CellPos{245, 245}, o,
+                              sc.View(), p);
+    const auto t1 = std::chrono::steady_clock::now();
+    CHECK(r.IsOk());
+    const double ms256 =
+        std::chrono::duration<double, std::milli>(t1 - t0).count();
+    std::printf("[Suite SAM-219] bench 256x256 fine: %.2f ms, cost %.2f s\n",
+                ms256, r.Value());
+    CHECK(ms256 < 200.0);
+
+    Grid big;
+    big.Init(2000, 2000);
+    big.WallV(1000, 0, 1999);
+    for (uint32_t y = 990; y <= 1010; ++y) big.snap.SetWalkable(1000, y, true);
+    Scratch sb;
+    sb.Init(big.snap);
+    static dota::nav::RouteCache<4, 4096> cache{};
+    dota::nav::Path<4096> bp{};
+    const auto b0 = std::chrono::steady_clock::now();
+    auto rb = cache.CachedSolve(big.snap, CellPos{100, 1000},
+                                CellPos{1900, 1000}, o, dota::nav::Mobility{},
+                                sb.View(), bp);
+    const auto b1 = std::chrono::steady_clock::now();
+    CHECK(rb.IsOk());
+    const double ms2000 =
+        std::chrono::duration<double, std::milli>(b1 - b0).count();
+    std::printf("[Suite SAM-219] bench 2000x2000 fine: %.2f ms, cost %.2f s\n",
+                ms2000, rb.Value());
+    CHECK(ms2000 < 2000.0);
+    dota::nav::Path<4096> bp2{};
+    const auto c0 = std::chrono::steady_clock::now();
+    auto rc = cache.CachedSolve(big.snap, CellPos{100, 1000},
+                                CellPos{1900, 1000}, o, dota::nav::Mobility{},
+                                sb.View(), bp2);
+    const auto c1 = std::chrono::steady_clock::now();
+    CHECK(rc.IsOk() && bp2.n == bp.n);
+    const double us_hit =
+        std::chrono::duration<double, std::micro>(c1 - c0).count();
+    std::printf("[Suite SAM-219] bench 2000x2000 cache hit: %.2f us\n",
+                us_hit);
+    CHECK(us_hit * 5.0 < ms2000 * 1000.0);
+    CHECK(cache.Hits() >= 1);
+
+    Grid mid;
+    mid.Init(512, 512);
+    mid.WallV(200, 0, 450);
+    mid.WallV(350, 61, 511);
+    Scratch sm;
+    sm.Init(mid.snap);
+    dota::nav::Path<2048> fine{};
+    const auto h0 = std::chrono::steady_clock::now();
+    CHECK(dota::nav::Solve(mid.snap, CellPos{10, 10}, CellPos{500, 500}, o,
+                            sm.View(), fine)
+              .IsOk());
+    const auto h1 = std::chrono::steady_clock::now();
+    dota::nav::Path<2048> hier{};
+    auto rh = dota::nav::SolveHierarchical(mid.snap, CellPos{10, 10},
+                                           CellPos{500, 500}, o, 4, sm.View(),
+                                           hier);
+    const auto h2 = std::chrono::steady_clock::now();
+    CHECK(rh.IsOk());
+    const double ms_fine =
+        std::chrono::duration<double, std::milli>(h1 - h0).count();
+    const double ms_hier =
+        std::chrono::duration<double, std::milli>(h2 - h1).count();
+    std::printf("[Suite SAM-219] bench 512x512 fine %.2f ms vs hier %.2f ms "
+                "(cost %.2f vs %.2f)\n",
+                ms_fine, ms_hier, fine.cost_time, hier.cost_time);
+    CHECK(hier.cost_time <= fine.cost_time * 1.1f);
+  }
+
+  std::printf("[Suite SAM-219] PASSED\n");
+  return true;
+}
+
 bool RunSuiteQ197(const HostBindings &host,
                  const dota::detail::CoreApiTable *api) {
   std::printf("[Suite Q197] dota::q single query engine...\n");
@@ -29276,6 +29930,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam181(host, api);
   ok = ok && RunSuiteSam182(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
+  ok = ok && RunSuiteSam219();
   ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 

@@ -12,6 +12,7 @@
 #include "dota/net.hpp"
 #include "dota/scene_gfx_gui.hpp"
 #include "dota/nav_anim.hpp"
+#include "dota/nav.hpp"
 #include "dota/profiler.hpp"
 #include "dota/vscript_entities.hpp"
 #include "dota/vscript_misc.hpp"
