@@ -25981,7 +25981,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // 598) = 599.
   // SAM-195: +2 Appendix [Group:Jobs] верба (Exec_EnqueueGame/Exec_EnqueuePool,
   // 599-600) = 601.
-  CHECK(kApiVerbCount == 601u);
+  // SAM-195 round 2: +1 Appendix [Group:Jobs] верб (Exec_EnqueueIdle,
+  // 601) = 602.
+  CHECK(kApiVerbCount == 602u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
