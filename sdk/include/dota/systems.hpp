@@ -769,7 +769,8 @@ template <auto *F> struct System {
 
 // Fence (tools/api_docs.py): flushes the namespace scope above; also pins
 // the node size (graph nodes are copied by value while the graph is built).
-static_assert(sizeof(fn::System<nullptr>) <= 128,
+static_assert(sizeof(fn::System<static_cast<void (*)(
+                    dota::sys::RunCtx &)>(nullptr)>) <= 128,
               "sys: System node must stay small");
 
 // Runner internals (hidden from the doc gate by the namespace name).
@@ -1430,4 +1431,3 @@ template <typename... Ss> struct Systems {
 template <typename... Ss> Systems(Ss...) -> Systems<Ss...>;
 
 } // namespace fn
-...[truncated 9113 chars]
