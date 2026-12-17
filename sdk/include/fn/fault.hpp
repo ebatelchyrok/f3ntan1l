@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <source_location>
 #include <string_view>
+#include <type_traits>
 
 namespace fn {
 
@@ -54,6 +55,115 @@ constexpr std::string_view FaultName(FaultCode c) noexcept {
     case FaultCode::HostDenied: return "host-denied";
     }
     return "unknown";
+}
+
+// What: presentation code of a FaultCode in the unified error index (R-15).
+// Low-level: none (constexpr switch, no host calls).
+// Cost: zero (compile-time).
+// Thread: any.
+constexpr std::string_view FaultECode(FaultCode c) noexcept {
+    switch (c) {
+    case FaultCode::Generic: return "E2001";
+    case FaultCode::Assert: return "E2002";
+    case FaultCode::EmptyOption: return "E2003";
+    case FaultCode::OutOfMemory: return "E2004";
+    case FaultCode::Cancelled: return "E2005";
+    case FaultCode::Timeout: return "E2006";
+    case FaultCode::InvalidArg: return "E2007";
+    case FaultCode::NotFound: return "E2008";
+    case FaultCode::Overflow: return "E2009";
+    case FaultCode::HostDenied: return "E2010";
+    }
+    return "E2???";
+}
+
+namespace detail {
+// What: append a uint32 as decimal (report formatting without CRT).
+// Low-level: none (local digit buffer, one Append call).
+// Cost: O(digits), no allocation.
+// Thread: any.
+template <typename Sink>
+void AppendUint32(Sink& out, uint32_t v) {
+    char digits[10]{};
+    int n = 0;
+    uint32_t x = v;
+    do {
+        digits[n++] = static_cast<char>('0' + (x % 10));
+        x /= 10;
+    } while (x > 0 && n < 10);
+    char buf[10]{};
+    for (int i = 0; i < n; ++i) buf[i] = digits[n - 1 - i];
+    out.Append(std::string_view(buf, static_cast<size_t>(n)));
+}
+
+// What: append "file:line" or "<unknown>" for a fault site (no CRT).
+// Low-level: AppendUint32, no host calls.
+// Cost: O(digits), no allocation.
+// Thread: any.
+template <typename Sink>
+void AppendSite(Sink& out, const char* file, uint32_t line) {
+    if (file != nullptr && file[0] != '\0' && line != 0) {
+        out.Append(std::string_view(file));
+        out.Append(":");
+        AppendUint32(out, line);
+    } else {
+        out.Append("<unknown>");
+    }
+}
+} // namespace detail
+
+// What: one-line user report: short text naming the cause + restart hint (R-16).
+// Low-level: none (pure formatting into the caller sink).
+// Cost: O(message), no allocation.
+// Thread: any.
+template <typename Sink>
+void AppendFaultUserLine(Sink& out, const Fault& f) {
+    out.Append(FaultECode(f.code));
+    out.Append(" ");
+    out.Append(FaultName(f.code));
+    const std::string_view msg = f.msg != nullptr ? std::string_view(f.msg) : std::string_view{};
+    if (!msg.empty()) {
+        out.Append(": ");
+        out.Append(msg);
+    }
+    out.Append(" (");
+    detail::AppendSite(out, f.file, f.line);
+    out.Append(") — перезапустите плагин");
+}
+
+// What: full author report: code, message, creation site, cause, async trace (R-16).
+// Low-level: none (pure formatting into the caller sink).
+// Cost: O(message + depth), no allocation.
+// Thread: any.
+template <typename Sink>
+void AppendFaultAuthorReport(Sink& out, const Fault& f) {
+    out.Append(FaultECode(f.code));
+    out.Append(" ");
+    out.Append(FaultName(f.code));
+    const std::string_view msg = f.msg != nullptr ? std::string_view(f.msg) : std::string_view{};
+    if (!msg.empty()) {
+        out.Append(": ");
+        out.Append(msg);
+    }
+    out.Append("\ncreated at: ");
+    detail::AppendSite(out, f.file, f.line);
+    if (f.cause != static_cast<FaultCode>(0)) {
+        out.Append("\ncause: ");
+        out.Append(FaultECode(f.cause));
+        out.Append(" ");
+        out.Append(FaultName(f.cause));
+    }
+    out.Append("\nasync stack (innermost first):");
+    if (f.depth == 0) {
+        out.Append(" none");
+    } else {
+        for (uint8_t i = 0; i < f.depth; ++i) {
+            out.Append("\n  #");
+            detail::AppendUint32(out, static_cast<uint32_t>(i));
+            out.Append(" ");
+            detail::AppendSite(out, f.trace[i].file, f.trace[i].line);
+        }
+    }
 }
 
 struct FaultFrame {
@@ -165,5 +275,8 @@ struct ErrorTraits<Fault> {
 static_assert(ErrorTraits<Fault>::EmptyOption().code == FaultCode::EmptyOption, "fn::Fault traits");
 static_assert(FaultName(FaultCode::Timeout) == "timeout", "fn::FaultName smoke");
 static_assert(Fault::Make(FaultCode::NotFound, "gone").code == FaultCode::NotFound, "fn::Fault::Make smoke");
+static_assert(std::is_trivially_copyable_v<Fault>, "fn::Fault must stay trivially copyable (R-16)");
+static_assert(FaultECode(FaultCode::Timeout) == "E2006", "fn::FaultECode smoke");
+static_assert(FaultECode(FaultCode::HostDenied) == "E2010", "fn::FaultECode range end");
 
 } // namespace fn

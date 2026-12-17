@@ -11,7 +11,9 @@
 //
 // Каждое сообщение начинается с кода [SAM114-Exx]: его ищет негативный
 // харнесс tests/compile_fail (tools/compile_fail.py, рецепт just compile-fail).
-// Код устойчив к перекодировке вывода компилятора, русский текст — для людей.
+// Первые десять гардов несут и код единого индекса [E12xx] (SAM-193,
+// docs/errors/registry.json): страницу ищет `f3n explain E12xx`.
+// Оба кода устойчивы к перекодировке вывода компилятора, русский текст — для людей.
 //
 // Переиспользование вместо дублирования (канонические концепты — источник
 // правды, здешние имена — короткие алиасы для подсказок):
@@ -78,7 +80,7 @@ static_assert(!OrderTarget<float>);
 template <typename T>
 constexpr void RequireDistance(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Distance>,
-                "[SAM114-E01] Здесь нужна дистанция dota::Distance, а не "
+                "[E1201] [SAM114-E01] Здесь нужна дистанция dota::Distance, а не "
                 "голое число. Используйте литерал 900_u (using namespace "
                 "dota::literals) или явный Distance{значение}.");
 }
@@ -90,7 +92,7 @@ constexpr void RequireDistance(const T &) noexcept {
 template <typename T>
 constexpr void RequireDuration(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Duration>,
-                "[SAM114-E02] Здесь нужна длительность dota::Duration, а не "
+                "[E1202] [SAM114-E02] Здесь нужна длительность dota::Duration, а не "
                 "голое число. Используйте литерал 2_s или 500_ms (using "
                 "namespace dota::literals) или явный Duration{секунды}.");
 }
@@ -104,7 +106,7 @@ constexpr void RequireSameUnits(const A &, const B &) noexcept {
   static_assert(UnitQuantity<A> && UnitQuantity<B> &&
                     std::is_same_v<std::remove_cvref_t<A>,
                                    std::remove_cvref_t<B>>,
-                "[SAM114-E03] Нельзя смешивать разные единицы (например "
+                "[E1203] [SAM114-E03] Нельзя смешивать разные единицы (например "
                 "Distance с Duration): у результата нет смысла. Приведите оба "
                 "значения к одной единице.");
 }
@@ -116,7 +118,7 @@ constexpr void RequireSameUnits(const A &, const B &) noexcept {
 template <typename T>
 constexpr void RequirePercent(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Percent>,
-                "[SAM114-E04] Здесь нужен процент dota::Percent, а не доля. "
+                "[E1204] [SAM114-E04] Здесь нужен процент dota::Percent, а не доля. "
                 "Используйте литерал 25_pct (using namespace dota::literals) "
                 "или Percent{значение}: 100 означает 100%.");
 }
@@ -128,7 +130,7 @@ constexpr void RequirePercent(const T &) noexcept {
 template <typename T>
 constexpr void RequireGold(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Gold>,
-                "[SAM114-E05] Золото dota::Gold — целое. Используйте литерал "
+                "[E1205] [SAM114-E05] Золото dota::Gold — целое. Используйте литерал "
                 "500_gold (using namespace dota::literals) или Gold{целое}: "
                 "дробную часть округлите сами.");
 }
@@ -140,7 +142,7 @@ constexpr void RequireGold(const T &) noexcept {
 template <typename T>
 constexpr void RequireAbilityId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, AbilityId>,
-                "[SAM114-E06] Здесь нужен AbilityId (например "
+                "[E1206] [SAM114-E06] Здесь нужен AbilityId (например "
                 "AbilityId::LionImpale), а не текст. Текстовые имена "
                 "запрещены: используйте типизированный enum из dota.");
 }
@@ -152,7 +154,7 @@ constexpr void RequireAbilityId(const T &) noexcept {
 template <typename T>
 constexpr void RequireItemId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, ItemId>,
-                "[SAM114-E07] Здесь нужен ItemId (например ItemId::Blink), а "
+                "[E1207] [SAM114-E07] Здесь нужен ItemId (например ItemId::Blink), а "
                 "не текст. Текстовые имена запрещены: используйте "
                 "типизированный enum из dota.");
 }
@@ -164,7 +166,7 @@ constexpr void RequireItemId(const T &) noexcept {
 template <typename T>
 constexpr void RequireBuffId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, BuffId>,
-                "[SAM114-E08] Здесь нужен BuffId (например "
+                "[E1208] [SAM114-E08] Здесь нужен BuffId (например "
                 "BuffId::Modifier_Stunned), а не текст. Текстовые имена "
                 "запрещены: используйте типизированный enum из dota.");
 }
@@ -176,7 +178,7 @@ constexpr void RequireBuffId(const T &) noexcept {
 template <typename T>
 constexpr void RequireDomainId() noexcept {
   static_assert(DomainId<T>,
-                "[SAM114-E09] Здесь нужен идентификатор домена: AbilityId, "
+                "[E1209] [SAM114-E09] Здесь нужен идентификатор домена: AbilityId, "
                 "ItemId, BuffId, HeroId, UnitClassId или SpecialKey. Проверьте, "
                 "из какого каталога идентификатор.");
 }
@@ -190,7 +192,7 @@ constexpr void RequireSameDomainId(const A &, const B &) noexcept {
   static_assert(DomainId<A> && DomainId<B> &&
                     std::is_same_v<std::remove_cvref_t<A>,
                                    std::remove_cvref_t<B>>,
-                "[SAM114-E10] Нельзя смешивать идентификаторы разных каталогов "
+                "[E1210] [SAM114-E10] Нельзя смешивать идентификаторы разных каталогов "
                 "(например AbilityId с ItemId). Проверьте сигнатуру: какой "
                 "именно Id там ждут.");
 }

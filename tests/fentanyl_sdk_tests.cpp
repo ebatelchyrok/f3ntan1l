@@ -2248,6 +2248,95 @@ bool RunSuite184(const dota::detail::CoreApiTable *api) {
   return true;
 }
 
+// ==================== SUITE 193: SAM-193 error index, async stack, reports
+// ====================
+
+namespace {
+struct Suite193Sink {
+  std::string text;
+  void Append(std::string_view sv) { text.append(sv.data(), sv.size()); }
+};
+} // namespace
+
+fn::Result<int, fn::Fault> Suite193Leaf() noexcept {
+  fn::Result<int, fn::Fault> bad = fn::Result<int, fn::Fault>::MakeErr(
+      fn::Fault::Make(fn::FaultCode::Timeout, "slow mana"));
+  const int x = co_await bad.Try();
+  (void)x;
+  co_return fn::Ok(0); // unreachable: Try() suspends out on Err
+}
+
+fn::Result<int, fn::Fault> Suite193Mid() noexcept {
+  const int y = co_await Suite193Leaf().Try();
+  (void)y;
+  co_return fn::Ok(0); // unreachable
+}
+
+fn::Result<int, fn::Fault> Suite193Top() noexcept {
+  const int z = co_await Suite193Mid().Try();
+  (void)z;
+  co_return fn::Ok(0); // unreachable
+}
+
+bool RunSuite193(const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite 193] SAM-193 error index + 3-frame async stack + reports...\n");
+  (void)api;
+
+  // E-codes: every FaultCode maps into E2001..E2010 (docs/errors/registry.json).
+  {
+    CHECK(fn::FaultECode(fn::FaultCode::Generic) == "E2001");
+    CHECK(fn::FaultECode(fn::FaultCode::Assert) == "E2002");
+    CHECK(fn::FaultECode(fn::FaultCode::EmptyOption) == "E2003");
+    CHECK(fn::FaultECode(fn::FaultCode::OutOfMemory) == "E2004");
+    CHECK(fn::FaultECode(fn::FaultCode::Cancelled) == "E2005");
+    CHECK(fn::FaultECode(fn::FaultCode::Timeout) == "E2006");
+    CHECK(fn::FaultECode(fn::FaultCode::InvalidArg) == "E2007");
+    CHECK(fn::FaultECode(fn::FaultCode::NotFound) == "E2008");
+    CHECK(fn::FaultECode(fn::FaultCode::Overflow) == "E2009");
+    CHECK(fn::FaultECode(fn::FaultCode::HostDenied) == "E2010");
+    CHECK(fn::FaultECode(static_cast<fn::FaultCode>(0)) == "E2???");
+    CHECK(fn::FaultECode(static_cast<fn::FaultCode>(99)) == "E2???");
+  }
+
+  // Three nested co_await Try(): the error carries 3 frames with files/lines.
+  // Fault trace has no NDEBUG-only members, so this holds in release too.
+  {
+    auto r = Suite193Top();
+    CHECK(r.IsErr());
+    const fn::Fault &f = r.Error();
+    CHECK(f.code == fn::FaultCode::Timeout);
+    CHECK(f.depth == 3);
+    for (uint8_t i = 0; i < f.depth; ++i) {
+      CHECK(f.trace[i].file != nullptr && f.trace[i].file[0] != '\0');
+      CHECK(f.trace[i].line != 0);
+    }
+    // Three distinct Try() sites, innermost first.
+    CHECK(f.trace[0].line != f.trace[1].line);
+    CHECK(f.trace[1].line != f.trace[2].line);
+    CHECK(f.trace[0].line != f.trace[2].line);
+    // Author report prints all 3 frames with files/lines.
+    Suite193Sink author;
+    fn::AppendFaultAuthorReport(author, f);
+    CHECK(author.text.find("E2006") != std::string::npos);
+    CHECK(author.text.find("slow mana") != std::string::npos);
+    CHECK(author.text.find("#0") != std::string::npos);
+    CHECK(author.text.find("#1") != std::string::npos);
+    CHECK(author.text.find("#2") != std::string::npos);
+    std::printf("%s\n", author.text.c_str());
+    // User report: one line, short cause + restart hint.
+    Suite193Sink user;
+    fn::AppendFaultUserLine(user, f);
+    CHECK(user.text.find("E2006") != std::string::npos);
+    CHECK(user.text.find("slow mana") != std::string::npos);
+    CHECK(user.text.find("restart") != std::string::npos ||
+          user.text.find("перезапустите") != std::string::npos);
+    CHECK(user.text.find('\n') == std::string::npos);
+  }
+
+  std::printf("[Suite 193] PASSED\n");
+  return true;
+}
+
 namespace {
 
 struct Sam188Vec {
@@ -31055,6 +31144,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite83(api);
   ok = ok && RunSuite180(api);
   ok = ok && RunSuite184(api);
+  ok = ok && RunSuite193(api);
   ok = ok && RunSuite188(api);
   ok = ok && RunSuite2(host, api);
   ok = ok && RunTestOmniLifecycle(host, api, paths.test_dll,
