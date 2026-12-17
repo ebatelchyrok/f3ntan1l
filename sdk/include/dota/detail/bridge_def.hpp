@@ -1100,9 +1100,9 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Timer_Cancel, (uint64_t timer_id))                                     \
   X(uint32_t, Timer_CancelByOwner, (uint64_t owner))                             \
   X(uint32_t, Timer_AliveCount, (uint64_t owner))                                \
-  X(int32_t, Menu_GetHotkeyVk, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(int32_t, Menu_GetHotkeyMode, (uint64_t widget_id)) DOTA_VERB(Unmarked, kCapDraw, Normal) \
-  X(void, Menu_SetHotkey, (uint64_t widget_id, int32_t vk, int32_t mode)) DOTA_VERB(Unmarked, kCapDraw, Normal)
+  X(int32_t, Menu_GetHotkeyVk, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(int32_t, Menu_GetHotkeyMode, (uint64_t widget_id)) DOTA_VERB(Draw, kCapDraw, Normal) \
+  X(void, Menu_SetHotkey, (uint64_t widget_id, int32_t vk, int32_t mode)) DOTA_VERB(Draw, kCapDraw, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,

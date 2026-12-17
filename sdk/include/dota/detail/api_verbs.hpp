@@ -84,9 +84,11 @@ inline constexpr std::string_view LevelName(ApiVerbLevel l) noexcept {
 // struct exposes it as level_tag, so this header stays free of the heavy
 // context.hpp include). Unmarked never reaches the gate: callers apply
 // EffectiveLevel first, which folds it to Game, so new verbs are
-// worker-closed until inventoried. Stricter than the host runtime guard
-// (NoteWorkerThreadMutation), which only trips pool workers: here Game
-// needs GameCtx and Draw needs DrawCtx, the level the verb was audited for.
+// worker-closed until inventoried. Mirrors the host runtime guard
+// (NoteWorkerThreadMutation), which trips pool workers only: game-side
+// threads (game, engine hook) keep the Game/Draw verbs they were audited
+// for, pool/idle/init threads get Any verbs only. ReadPhase has no marked
+// verbs, so it intentionally has no branch (fail-closed until wired).
 } // namespace dota::abi
 
 // Execution tags live in ::fn (defined in dota/context.hpp), forward-declared
@@ -114,11 +116,13 @@ inline constexpr bool kVerbAllows<ApiVerbLevel::Any, Tag> = true;
 template <>
 inline constexpr bool kVerbAllows<ApiVerbLevel::Game, ::fn::Game> = true;
 template <>
+inline constexpr bool kVerbAllows<ApiVerbLevel::Game, ::fn::Hook> = true;
+template <>
+inline constexpr bool kVerbAllows<ApiVerbLevel::Draw, ::fn::Game> = true;
+template <>
 inline constexpr bool kVerbAllows<ApiVerbLevel::Draw, ::fn::Draw> = true;
 template <>
-inline constexpr bool kVerbAllows<ApiVerbLevel::ReadPhase, ::fn::Game> = true;
-template <>
-inline constexpr bool kVerbAllows<ApiVerbLevel::ReadPhase, ::fn::Worker> = true;
+inline constexpr bool kVerbAllows<ApiVerbLevel::Draw, ::fn::Hook> = true;
 template <>
 inline constexpr bool kVerbAllows<ApiVerbLevel::Raw, ::fn::Game> = true;
 

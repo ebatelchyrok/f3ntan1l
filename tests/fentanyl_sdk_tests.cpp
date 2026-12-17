@@ -25165,11 +25165,18 @@ bool RunSuiteSam164(const HostBindings &host,
     CHECK(mem != nullptr && mem->level == ApiVerbLevel::Unmarked);
     CHECK(EffectiveLevel(*mem) == ApiVerbLevel::Game); // R-08/Q-07 default
     // SAM-189: codegen level carried into the type gate (kVerbAllows).
+    // Game-side threads (game, engine hook) keep Game/Draw verbs, mirroring
+    // the host NoteWorkerThreadMutation guard; pool/idle/init get Any only.
     static_assert(kVerbAllows<ApiVerbLevel::Any, fn::Game>);
     static_assert(kVerbAllows<ApiVerbLevel::Any, fn::Worker>);
     static_assert(kVerbAllows<ApiVerbLevel::Game, fn::Game>);
+    static_assert(kVerbAllows<ApiVerbLevel::Game, fn::Hook>);
     static_assert(!kVerbAllows<ApiVerbLevel::Game, fn::Worker>);
+    static_assert(!kVerbAllows<ApiVerbLevel::Game, fn::Idle>);
+    static_assert(!kVerbAllows<ApiVerbLevel::Game, fn::Init>);
     static_assert(kVerbAllows<ApiVerbLevel::Draw, fn::Draw>);
+    static_assert(kVerbAllows<ApiVerbLevel::Draw, fn::Game>);
+    static_assert(kVerbAllows<ApiVerbLevel::Draw, fn::Hook>);
     static_assert(!kVerbAllows<ApiVerbLevel::Draw, fn::Worker>);
     static_assert(
         kVerbAllows<ApiVerbLevel::Game, dota::ctx::GameCtx::level_tag>);
@@ -25183,6 +25190,18 @@ bool RunSuiteSam164(const HostBindings &host,
                   ApiVerbLevel::Any);
     static_assert(EffectiveLevel(*FindVerbDesc("Menu_GetBool")) ==
                   ApiVerbLevel::Draw);
+    // QA on real verbs (not hardcoded levels): the Game verb Order_Submit
+    // issues from GameCtx and is closed to WorkerCtx (the negative half is
+    // tests/compile_fail/e50_game_verb_from_worker_ctx.cpp); the Any verb
+    // Jobs_NowNs is open from both.
+    static_assert(kVerbAllows<EffectiveLevel(*FindVerbDesc("Order_Submit")),
+                              dota::ctx::GameCtx::level_tag>);
+    static_assert(!kVerbAllows<EffectiveLevel(*FindVerbDesc("Order_Submit")),
+                               dota::ctx::WorkerCtx::level_tag>);
+    static_assert(kVerbAllows<EffectiveLevel(*FindVerbDesc("Jobs_NowNs")),
+                              dota::ctx::GameCtx::level_tag>);
+    static_assert(kVerbAllows<EffectiveLevel(*FindVerbDesc("Jobs_NowNs")),
+                              dota::ctx::WorkerCtx::level_tag>);
     CHECK(FindVerbDesc("NoSuchVerb") == nullptr);
     for (uint32_t i = 0; i < kApiVerbCount; ++i)
       for (uint32_t j = i + 1; j < kApiVerbCount; ++j)

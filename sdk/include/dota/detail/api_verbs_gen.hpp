@@ -610,9 +610,9 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Timer_Cancel", "Runtime", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Timer_CancelByOwner", "Runtime", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Timer_AliveCount", "Runtime", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
-    {"Menu_GetHotkeyVk", "Runtime", ApiVerbLevel::Unmarked, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
-    {"Menu_GetHotkeyMode", "Runtime", ApiVerbLevel::Unmarked, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
-    {"Menu_SetHotkey", "Runtime", ApiVerbLevel::Unmarked, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
+    {"Menu_GetHotkeyVk", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
+    {"Menu_GetHotkeyMode", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
+    {"Menu_SetHotkey", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
 };
 
 inline constexpr std::uint32_t kApiVerbCount =

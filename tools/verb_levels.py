@@ -21,9 +21,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_api_verbs as g
 
-Row = tuple[str, str, str, str]  # (name, level, cap, cost)
-
-
 def load() -> tuple[list[tuple[str, str, str, str, str]], dict]:
     text = g.BRIDGE.read_text(encoding="utf-8")
     return g.parse_table(text)
@@ -49,6 +46,11 @@ def report() -> int:
     return 0
 
 
+# Порядок ширины доступа (по матрице dota::abi::kVerbAllows: Any открыт
+# всем шести контекстам, Draw — трём game-side, Game/Raw — уже).
+_PERMISSIVE = {"Raw": 0, "Game": 1, "Draw": 2, "Any": 3}
+
+
 def ratchet_errors(cur, base) -> list[str]:
     """Чистая сверка: текущий список против базового. Пусто = ratchet держит."""
     errors: list[str] = []
@@ -68,6 +70,11 @@ def ratchet_errors(cur, base) -> list[str]:
         if base_by[name][2] != "Unmarked" and cur_by[name][2] == "Unmarked":
             errors.append(f"глагол {name} потерял уровень "
                           f"{base_by[name][2]} -> Unmarked")
+        elif (base_by[name][2] != "Unmarked" and cur_by[name][2] != "Unmarked"
+              and _PERMISSIVE[cur_by[name][2]] > _PERMISSIVE[base_by[name][2]]):
+            errors.append(f"глагол {name} расширен "
+                          f"{base_by[name][2]} -> {cur_by[name][2]}: "
+                          f"расширение уровня требует аудита волны-2")
     return errors
 
 
@@ -75,7 +82,9 @@ def check() -> int:
     cur, _ = load()
     base_rows, base_groups, _, note = g.base_descriptors()
     if base_rows is None:
-        print(f"verb-levels-check: SKIP ({note})")
+        print(f"verb-levels-check: SKIP — ratchet NOT verified ({note}); "
+              f"fetch the integration branch so merge-base resolves "
+              f"(git fetch origin dev)")
         return 0
     errors = ratchet_errors(cur, base_rows)
     cur_un = sum(1 for r in cur if r[2] == "Unmarked")
@@ -114,8 +123,20 @@ def self_test() -> int:
     reg = [row("A"), row("B", "Unmarked"), row("C")]
     check(any("потерял уровень" in e for e in ratchet_errors(reg, base)),
           "regress-fails")
-    shrunk = [row("A", "Game"), row("B", "Any"), row("C", "Draw")]
-    check(ratchet_errors(shrunk, base) == [], "marking-shrinks-ok")
+    widen = [row("A", "Any"), row("B", "Any"), row("C")]
+    check(any("A" in e and "расширен" in e for e in ratchet_errors(widen, base)),
+          "widen-game-to-any-fails", str(ratchet_errors(widen, base)))
+    check(ratchet_errors([row("A", "Game"), row("B", "Any"),
+                          row("C", "Raw")], base) == [], "narrow-marked-ok")
+    # Компенсаторная подмена: новый неразмеченный N плюс разметка старого
+    # Unmarked (сумма не меняется) — гейт ловит по имени нового глагола.
+    base2 = [row("A", "Game"), row("C", "Unmarked")]
+    comp = [row("A", "Game"), row("C", "Game"), row("N", "Unmarked")]
+    errs = ratchet_errors(comp, base2)
+    check(any("N" in e and "без уровня" in e for e in errs),
+          "compensated-swap-names-verb", str(errs))
+    marked = [row("A", "Game"), row("C", "Draw")]
+    check(ratchet_errors(marked, base2) == [], "marking-shrinks-ok")
     # Живое дерево: отчёт сходится, уровни из словаря, группы известны.
     rows, groups = load()
     marked, total, by_level = summarize(rows)

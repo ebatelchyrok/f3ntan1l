@@ -6,6 +6,7 @@
 #include "dota/awareness.hpp"
 #include "dota/combat.hpp"
 #include "dota/data_host.hpp"
+#include "dota/detail/api_verbs_gen.hpp"
 #include "dota/live.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/prediction.hpp"
@@ -616,10 +617,24 @@ inline Live<CHero> SelectTarget(
 
 namespace Orders {
 
+// What: submit a composed order event from an owning execution context.
+// Low-level: Order_Submit verb; the caller's level is checked against the
+// verb's inventoried level from the generated table (a Game verb from a
+// worker fails here with [SAM189-E01], not at the host guard).
+// Cost: one verb; no allocation, no locks.
+// Thread: game side only (GameCtx; HookCtx where the hook re-enters).
+template <typename Ctx>
 inline bool Submit(
+    const Ctx& ctx,
     const OrderEvent& ev,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     uint32_t ttl_ms = ::dota::detail::kDefaultOrderTtlMs) noexcept {
+    static_assert(dota::abi::kVerbAllows<dota::abi::EffectiveLevel(
+                      *dota::abi::FindVerbDesc("Order_Submit")),
+                  typename Ctx::level_tag>,
+        "[SAM189-E01] Order_Submit is a Game-level verb: issue it from "
+        "dota::ctx::GameCtx (co_await w.On<fn::Game>()), not from a worker");
+    if (!ctx.CheckLive()) return false;
     if (!::dota::detail::g_Api || !::dota::detail::g_Api->Order_Submit) return false;
     ::dota::detail::g_Api->Order_Submit(ev, static_cast<int32_t>(prio), ttl_ms);
     return true;
@@ -756,7 +771,9 @@ struct GameOrders {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
-        return Orders::Submit(ev, prio, ttl_ms);
+        // The view exists only via GameCtx::Orders, so the level token below
+        // restates that in the type gate; liveness stays with the view.
+        return Orders::Submit(GameCtx{}, ev, prio, ttl_ms);
     }
 
     // What: order the local hero to move to a point.

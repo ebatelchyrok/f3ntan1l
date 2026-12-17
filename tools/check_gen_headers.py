@@ -312,7 +312,9 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # result_ops, disjoint files) = 11748368 at 82 files, re-measured via this
 # tool's output on the merged tree (file count unchanged, omni ratio steady
 # at 2.20x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11748368
+# SAM-189 round-1: 3 hotkey verbs Unmarked -> Draw in bridge_def.hpp +
+# api_verbs_gen.hpp (-12 bytes); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11748356
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
