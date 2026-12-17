@@ -27136,7 +27136,7 @@ bool RunSuiteSam179(const HostBindings &host,
     fake.version = dota::detail::kCurrentApiVersion;
     fake.Input_WasKeyPressed = &suite179::FakeWasKeyPressed;
     dota::detail::g_Api = &fake;
-    reg.BindProfileHotkey(Hotkey{113, 0});
+    reg.BindProfileHotkey(fn::settings::Hotkey{113, 0});
     suite179::g_key_pressed = false;
     suite179::g_key_vk = 113;
     CHECK(!reg.PollProfileHotkey());
@@ -27239,7 +27239,7 @@ void LogFmt(const char *fmt, int32_t a, double b, const char *txt, size_t txt_n,
 dota::Vec2 FakeScreenSize() noexcept { return {1920.0f, 1080.0f}; }
 
 dota::ScreenPoint FakeW2S(dota::Vec3 v) noexcept {
-  return {{{v.x, v.y}}, true};
+  return {{v.x, v.y}, true};
 }
 
 dota::Vec2 FakeW2M(dota::Vec3) noexcept { return {50.0f, 60.0f}; }
