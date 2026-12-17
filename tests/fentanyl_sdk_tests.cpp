@@ -26820,8 +26820,16 @@ bool RunSuiteSam228(const HostBindings &host, const dota::detail::CoreApiTable *
     (void)duel.Attack(0u, 1u);
     (void)duel.Attack(1u, 0u);
     t0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < kIters; ++i)
+    for (int i = 0; i < kIters; ++i) {
+      if ((i % 128) == 0) {
+        // Мир умирает за ~300 живых шагов: обновляем дуэль, иначе дальше
+        // меряем мёртвый мир с early-out вместо живого шага.
+        duel = Sam228NukeDuel();
+        (void)duel.Attack(0u, 1u);
+        (void)duel.Attack(1u, 0u);
+      }
       duel.Step();
+    }
     t1 = std::chrono::steady_clock::now();
     const double step_ns =
         std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count() / static_cast<double>(kIters);

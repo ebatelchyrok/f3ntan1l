@@ -4,7 +4,9 @@
 // модель симуляции и уровни точности.
 //
 // Fork снимка с копированием при записи: ветка держит указатель на родителя
-// и журнал дельт (индекс + строка), Fork копирует только шапку (сотни байт),
+// и журнал дельт (индекс + строка), Fork не обнуляет inline-массив (журнал
+// переиспользуется без зануления; NRVO строит ребёнка прямо в слоте
+// возврата) и копирует только шапку (сотни байт) плюс живые strikes;
 // первая запись в строку копирует одну строку. Стоимость форка ограничена
 // размером изменений: DirtyRows()/ForkCostBytes(). Память ветви — обычные
 // байты значения: размещение через fn::mem::BranchHeap держит ветку в арене
@@ -13,11 +15,11 @@
 //
 // Borrow-правило (как Branch в value_kinds.hpp: ветвь не дольше выдавшего
 // контекста): корень заморожен, пока жив хоть один форк; мутация корня при
-// живых детях ловится FN_ASSERT по версии в dev-сборке. В release чтение
-// идёт дальше по текущим данным (документировано, детерминировано).
+// живых детях и чтение ветви после неё упираются в FN_ASSERT, который через
+// PanicAbort обрывает плагин в любой сборке.
 //
 // Sim<T> (типизированный вид ветви, value_kinds.hpp) с этим миром связывается только
-// явным преобразованием: SimUnit::FromFrozen(handle, snap.Frozen()) —
+// явным преобразованием: Unit::FromFrozen(handle, snap.Frozen()) —
 // неявных путей из Live/Now/Snap/Sim в World нет (ловушка AddUnit(T)
 // с [SAM228-E01], негативный тест e52).
 //
@@ -30,7 +32,8 @@
 // ордеров в игру не выпускает (нет вызовов Order_*: только данные).
 //
 // Уровни точности (W-04) выбираются задачей через SimConfig::fidelity:
-// Coarse — движение по прямой, средний урон, без снарядов (один шаг);
+// Coarse — движение по прямой, средний урон (первый удар сразу, дальше по
+// одному на каждый интервал в горизонте), без снарядов (один прыжок);
 // Normal — точки каста, полёт снарядов, модификаторы (подшаги по тикам);
 // Fine — плюс детерминированный разброс через fn::Rng (крит/уклонение).
 // Детерминизм (W-05): фиксированный порядок обхода, один и тот же сид —
@@ -135,7 +138,8 @@ enum class DamageKind : uint8_t { Physical = 0, Magical = 1, Pure = 2 };
 
 // What: итог попытки каста (текст ошибки — часть API: порядок проверок
 // зафиксирован: BadSlot (диапазон), CasterDead, Stunned, Silenced,
-// BadSlot (пустой слот), TargetDead, NoMana, OnCooldown, затем Ok).
+// BadSlot (пустой слот), TargetDead, OutOfRange, NoMana, OnCooldown,
+// затем Ok).
 // Low-level: plain enum, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -147,10 +151,13 @@ enum class CastVerdict : uint8_t {
   Silenced = 4,
   TargetDead = 5,
   NoMana = 6,
-  OnCooldown = 7
+  OnCooldown = 7,
+  OutOfRange = 8
 };
 
-// What: конфигурация ветви: точность, шаг Step(), горизонт и сид (W-04/W-05).
+// What: конфигурация ветви: точность, шаг Step(), плановый горизонт поиска
+// и сид (W-04/W-05). Горизонт читает вызывающий код (длина Advance задаётся
+// аргументом dt, Step берёт cfg.step); модель это поле не читает.
 // Low-level: plain data, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -162,8 +169,9 @@ struct SimConfig {
 };
 
 // What: описание способности данными (W-03/W-17): мана, откат, точка каста,
-// урон, круг-сплэш; known == false — механика модели неизвестна (урон идёт
-// как указан, ветвь помечается HasUnknown).
+// урон, круг-сплэш, дальность (0 — без проверки дальности, иначе каст вне
+// range даёт OutOfRange); known == false — механика модели неизвестна
+// (урон идёт как указан, ветвь помечается HasUnknown).
 // Low-level: plain data, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -175,6 +183,7 @@ struct AbilitySpec {
   float damage = 0.0f;
   DamageKind kind = DamageKind::Magical;
   float radius = 0.0f;
+  float range = 0.0f;
   bool known = true;
 };
 
@@ -287,6 +296,30 @@ class World; // defined below (also re-syncs tools/api_docs.py depth tracking)
 // родителя + журнал дельт. Тривиально копируема, без vtable (AGENTS.md §4).
 // Ордеров в игру нет по построению (ни одного вызова Order_*).
 class World {
+  // What: метка приватного конструктора форка (журнал строк и очередь
+  // остаются неинициализированными: Fork заполняет шапку, теги и только
+  // живые strikes сам).
+  // Low-level: пустой тип, ни во что не lowers.
+  // Cost: ноль; без аллокаций и локов.
+  // Thread: any.
+  struct ForkTag {
+    explicit ForkTag() noexcept = default;
+  };
+
+  // What: заготовка форка (только для Fork): большой журнал НЕ обнуляется,
+  // теги сбрасываются (дешёвая защита от чтения мусора), живые strikes
+  // докладывает сам Fork.
+  // Low-level: инициализация шапки + зануление тегов, вербов нет.
+  // Cost: сотни байт, без аллокаций и локов.
+  // Thread: owning thread.
+  explicit World(ForkTag) noexcept
+      : parent_(nullptr), pinned_version_(0u), version_(0u), epoch_(0u),
+        time_(0.0f), cfg_{}, rng_{1u}, count_(0u), dirty_(0u), base_size_(0u),
+        added_(0u), pending_count_(0u), unknown_(0u), dropped_strikes_(0u) {
+    for (uint32_t i = 0; i < kUnitCapacity; ++i)
+      tag_[i] = 0u;
+  }
+
 public:
   // What: пустой корень с конфигом по умолчанию (Normal, тик, сид 1).
   // Low-level: обнуление полей + Rng(seed), ни во что не lowers.
@@ -294,11 +327,23 @@ public:
   // Thread: any.
   World() noexcept : World(SimConfig{}) {}
 
-  // What: пустой корень с заданной точностью/шагом/горизонтом/сидом.
-  // Low-level: копия конфига + Rng(seed), ни во что не lowers.
-  // Cost: ноль; без аллокаций и локов.
+  // What: пустой корень с заданной точностью/шагом/горизонтом/сидом
+  // (таблицы обнуляются здесь — единственный платящий за это путь).
+  // Low-level: копия конфига + Rng(seed) + зануление таблиц, вербов нет.
+  // Cost: O(ёмкости), без аллокаций и локов.
   // Thread: any.
-  explicit World(SimConfig cfg) noexcept : cfg_(cfg), rng_(cfg.seed) {}
+  explicit World(SimConfig cfg) noexcept
+      : parent_(nullptr), pinned_version_(0u), version_(0u), epoch_(0u),
+        time_(0.0f), cfg_(cfg), rng_(cfg.seed), count_(0u), dirty_(0u),
+        base_size_(0u), added_(0u), pending_count_(0u), unknown_(0u),
+        dropped_strikes_(0u) {
+    for (uint32_t i = 0; i < kUnitCapacity; ++i) {
+      units_[i] = Unit{};
+      tag_[i] = 0u;
+    }
+    for (uint32_t s = 0; s < kStrikeCapacity; ++s)
+      pending_[s] = detail::Strike{};
+  }
 
   // What: снимок текущего мира в ветвь (Fork снимка, W-01): читает SoA-вид
   // хоста одним проходом (как FreezeRow, но батчем), строки без данных
@@ -314,12 +359,14 @@ public:
   // Thread: any.
   SimConfig Config() const noexcept { return cfg_; }
 
-  // What: меняет конфиг ветви (точность на выбор задачей, W-04).
-  // Low-level: копия поля + версия++, вербов нет.
+  // What: меняет конфиг ветви (точность на выбор задачей, W-04); сид
+  // применяется сразу — будущие Fine-броски идут от нового сида.
+  // Low-level: копия поля + Rng::Seed + версия++, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: owning thread (корень — пока нет живых форков).
   void SetConfig(SimConfig cfg) noexcept {
     cfg_ = cfg;
+    rng_.Seed(cfg.seed);
     BumpVersion();
   }
 
@@ -428,7 +475,7 @@ public:
   }
 
   // What: ловушка неявного смешения видов (Live/Now/Snap/Sim вместо строки):
-  // в World попадают только явные SimUnit (FromFrozen + прямые поля).
+  // в World попадают только явные строки Unit (FromFrozen + прямые поля).
   // Low-level: только компиляция; рантайм-кода нет.
   // Cost: только компиляция; рантайм-кода нет.
   // Thread: любая (отвергается везде).
@@ -441,9 +488,9 @@ public:
     return fn::Option<uint32_t>{};
   }
 
-  // What: приказ движения внутри ветви (цель — точка; интеграция в Advance).
-  // Ложь — плохой индекс или юнит мёртв (стан не мешает отдать приказ,
-  // он мешает идти — как в игре).
+  // What: приказ движения внутри ветви (цель — точка; интеграция в Advance;
+  // сбрасывает приказ атаки, как новый ордер в игре). Ложь — плохой индекс
+  // или юнит мёртв (стан не мешает отдать приказ, он мешает идти).
   // Low-level: копия точки в строку + версия++, вербов нет.
   // Cost: O(дельт) поиск + копия, без аллокаций и локов.
   // Thread: owning thread ветви.
@@ -455,13 +502,15 @@ public:
       return false;
     u->move_target = pos;
     u->has_move = true;
+    u->has_attack = false;
+    u->attack_target = kNoIndex;
     BumpVersion();
     return true;
   }
 
   // What: приказ атаки внутри ветви (цель — логический индекс; вне радиуса
-  // юнит сближается сам, как attack-move). Ложь — плохой индекс, мёртвый
-  // свой/чужой.
+  // юнит сближается сам, как attack-move; сбрасывает приказ движения).
+  // Ложь — плохой индекс, мёртвый свой/чужой.
   // Low-level: запись цели в строку + версия++, вербов нет.
   // Cost: O(дельт) поиск + копия, без аллокаций и локов.
   // Thread: owning thread ветви.
@@ -475,13 +524,14 @@ public:
       return false;
     u->attack_target = target;
     u->has_attack = true;
+    u->has_move = false;
     BumpVersion();
     return true;
   }
 
   // What: способность ветви по слоту (W-03): проверки в порядке BadSlot
   // (слот вне диапазона), CasterDead, Stunned, Silenced, BadSlot (пустой
-  // слот), TargetDead, NoMana, OnCooldown; мана списывается, откат
+  // слот), TargetDead, OutOfRange, NoMana, OnCooldown; мана списывается, откат
   // ставится, урон летит Strike'ом (Coarse — сразу, иначе — после точки
   // каста; radius — круг-сплэш). Неизвестная механика (known == false)
   // кастуется как описано и помечает ветвь HasUnknown.
@@ -505,6 +555,13 @@ public:
       return CastVerdict::BadSlot;
     if (target >= Size() || !Get(target).alive)
       return CastVerdict::TargetDead;
+    if (spec.range > 0.0f) {
+      const Unit &tv = Get(target);
+      const float rdx = tv.pos.x - ro.pos.x;
+      const float rdy = tv.pos.y - ro.pos.y;
+      if (rdx * rdx + rdy * rdy > spec.range * spec.range)
+        return CastVerdict::OutOfRange;
+    }
     if (ro.mana < spec.mana_cost)
       return CastVerdict::NoMana;
     if (time_ < ro.ability_ready_at[slot])
@@ -549,10 +606,12 @@ public:
     BumpVersion();
   }
 
-  // What: шаг времени ветви (W-05: тик 30 Гц; Coarse — один прыжок,
-  // Normal/Fine — подшаги не крупнее тика; прыжок к событию бесплатен:
-  // препятствий нет, движение линейно). Движение, сближение, триггеры атак,
-  // точки каста, снаряды, реген, откаты — абсолютными сроками.
+  // What: шаг времени ветви (W-05: тик 30 Гц; Coarse — один прыжок с серией
+  // ударов (первый сразу + по одному на интервал в горизонте), Normal/Fine —
+  // подшаги не крупнее тика; прыжок к событию бесплатен: препятствий нет,
+  // движение линейно). Движение, сближение, триггеры атак, точки каста,
+  // снаряды, реген, откаты — абсолютными сроками. dt свыше max_advance_sec
+  // (30 с) урезается до него: вызывающий видит итог через Time().
   // Low-level: интегрирование строк + очередь Strike, вербов нет.
   // Cost: O(подшаги x строки + strikes), без аллокаций и локов.
   // Thread: owning thread ветви.
@@ -562,15 +621,22 @@ public:
       return;
     if (h > kDefaultTuning.max_advance_sec)
       h = kDefaultTuning.max_advance_sec;
-    uint32_t n = 1u;
-    if (cfg_.fidelity != Fidelity::Coarse) {
-      const float tick = kDefaultTuning.tick_dt;
-      n = tick > 0.0f ? static_cast<uint32_t>(h / tick + 0.999999f) : 1u;
-      if (n < 1u)
-        n = 1u;
-      if (n > kDefaultTuning.max_substeps)
-        n = kDefaultTuning.max_substeps;
+    if (cfg_.fidelity == Fidelity::Coarse) {
+      const float t0 = time_;
+      time_ += h;
+      IntegrateMotion(h);
+      TriggerAttacksCoarse(t0, h);
+      ProcessStrikes();
+      ApplyRegen(h);
+      BumpVersion();
+      return;
     }
+    const float tick = kDefaultTuning.tick_dt;
+    uint32_t n = tick > 0.0f ? static_cast<uint32_t>(h / tick + 0.999999f) : 1u;
+    if (n < 1u)
+      n = 1u;
+    if (n > kDefaultTuning.max_substeps)
+      n = kDefaultTuning.max_substeps;
     const float sub = h / static_cast<float>(n);
     for (uint32_t s = 0; s < n; ++s) {
       time_ += sub;
@@ -592,11 +658,14 @@ public:
   // строки общие до первой записи; Rng делится через Fork, эпоха и время
   // закрепляются, очередь в полёте и счётчики unknown/dropped наследуются
   // (состояние мира, не превышающее kStrikeCapacity). DirtyRows ребёнка — 0.
-  // Low-level: копия шапки + Rng::Fork + копия strikes, вербов нет.
+  // Только на lvalue: форк временного умирал бы вместе с родителем.
+  // Low-level: шапка + Rng::Fork + только живые strikes (журнал строк не
+  // зануляется и не копируется: NRVO строит ребёнка в слоте возврата),
+  // вербов нет.
   // Cost: сотни байт, без аллокаций и локов.
   // Thread: owning thread (родитель после этого заморожен — borrow-правило).
-  World Fork() const noexcept {
-    World child;
+  World Fork() const & noexcept {
+    World child(ForkTag{});
     child.parent_ = this;
     child.pinned_version_ = version_;
     child.epoch_ = epoch_;
@@ -604,7 +673,10 @@ public:
     child.cfg_ = cfg_;
     child.rng_ = rng_.Fork("fork");
     child.base_size_ = Size();
-    for (uint32_t s = 0; s < kStrikeCapacity; ++s)
+    child.count_ = 0u;
+    child.dirty_ = 0u;
+    child.added_ = 0u;
+    for (uint32_t s = 0; s < pending_count_; ++s)
       child.pending_[s] = pending_[s];
     child.pending_count_ = pending_count_;
     child.unknown_ = unknown_;
@@ -643,8 +715,9 @@ public:
   // Thread: any.
   uint32_t UnknownCount() const noexcept { return unknown_; }
 
-  // What: strikes в полёте (Coarse — всегда 0: урон мгновенный; Normal/Fine —
-  // точки каста и снаряды ждут своего времени).
+  // What: strikes в полёте (Normal/Fine — точки каста и снаряды ждут своего
+  // времени; Coarse — задержка нулевая, но strike живёт до ближайшего
+  // Advance: сразу после Cast может быть 1, после Advance — снова 0).
   // Low-level: чтение счётчика, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
@@ -657,11 +730,13 @@ public:
   // Thread: any.
   uint32_t DroppedStrikes() const noexcept { return dropped_strikes_; }
 
-  // What: детерминированный отпечаток состояния (время, строки, Rng,
-  // конфиг): одна и та же ветка + одни и те же вводы — один и тот же хеш
-  // (транспозиции поиска W-09, тесты детерминизма). Адреса не хешируются.
+  // What: детерминированный отпечаток состояния (время, все семантические
+  // поля строк, очередь strikes, unknown, Rng, конфиг): одна и та же ветка
+  // + одни и те же вводы — один и тот же хеш (транспозиции поиска W-09,
+  // тесты детерминизма). Миры с разным будущим (сало, приказы, слоу,
+  // снаряды в полёте) дают разный хеш. Адреса не хешируются.
   // Low-level: FNV-1a 64 по семантическим полям (без паддинга), вербов нет.
-  // Cost: O(строки), без аллокаций и локов.
+  // Cost: O(строки + strikes), без аллокаций и локов.
   // Thread: any.
   uint64_t Hash() const noexcept {
     uint64_t h = ::fn::kFnv1a64Offset;
@@ -676,17 +751,60 @@ public:
       h = detail::Mix(h, u.pos.x);
       h = detail::Mix(h, u.pos.y);
       h = detail::Mix(h, u.pos.z);
-      h = detail::Mix(h, u.hp);
-      h = detail::Mix(h, u.mana);
-      h = detail::Mix(h, u.shield);
+      h = detail::Mix(h, u.move_target.x);
+      h = detail::Mix(h, u.move_target.y);
+      h = detail::Mix(h, u.move_target.z);
+      h = detail::Mix(h, u.has_move);
       h = detail::Mix(h, u.alive);
+      h = detail::Mix(h, u.has_attack);
       h = detail::Mix(h, u.team);
       h = detail::Mix(h, u.attack_target);
+      h = detail::Mix(h, u.hp);
+      h = detail::Mix(h, u.max_hp);
+      h = detail::Mix(h, u.mana);
+      h = detail::Mix(h, u.max_mana);
+      h = detail::Mix(h, u.hp_regen);
+      h = detail::Mix(h, u.mana_regen);
+      h = detail::Mix(h, u.move_speed);
+      h = detail::Mix(h, u.attack_damage);
+      h = detail::Mix(h, u.attack_range);
+      h = detail::Mix(h, u.attack_point);
+      h = detail::Mix(h, u.attack_interval);
+      h = detail::Mix(h, u.projectile_speed);
+      h = detail::Mix(h, u.armor);
+      h = detail::Mix(h, u.magic_resist);
+      h = detail::Mix(h, u.evasion);
+      h = detail::Mix(h, u.crit_chance);
+      h = detail::Mix(h, u.crit_mult);
+      h = detail::Mix(h, u.shield);
       h = detail::Mix(h, u.attack_ready_at);
       h = detail::Mix(h, u.stun_until);
       h = detail::Mix(h, u.slow_until);
-      for (uint32_t s = 0; s < kAbilitySlots; ++s)
+      h = detail::Mix(h, u.slow_factor);
+      h = detail::Mix(h, u.silence_until);
+      for (uint32_t s = 0; s < kAbilitySlots; ++s) {
+        h = detail::Mix(h, u.abilities[s].id);
+        h = detail::Mix(h, u.abilities[s].mana_cost);
+        h = detail::Mix(h, u.abilities[s].cooldown);
+        h = detail::Mix(h, u.abilities[s].cast_point);
+        h = detail::Mix(h, u.abilities[s].damage);
+        h = detail::Mix(h, u.abilities[s].kind);
+        h = detail::Mix(h, u.abilities[s].radius);
+        h = detail::Mix(h, u.abilities[s].range);
+        h = detail::Mix(h, u.abilities[s].known);
         h = detail::Mix(h, u.ability_ready_at[s]);
+      }
+    }
+    h = detail::Mix(h, pending_count_);
+    for (uint32_t k = 0; k < pending_count_; ++k) {
+      const detail::Strike &s = pending_[k];
+      h = detail::Mix(h, s.at);
+      h = detail::Mix(h, s.damage);
+      h = detail::Mix(h, s.radius);
+      h = detail::Mix(h, s.target);
+      h = detail::Mix(h, s.caster);
+      h = detail::Mix(h, s.kind);
+      h = detail::Mix(h, s.evaded);
     }
     h = detail::Mix(h, unknown_);
     const fn::RngState st = rng_.Save();
@@ -702,13 +820,15 @@ private:
   float time_ = 0.0f;
   SimConfig cfg_{};
   fn::Rng rng_{1u};
-  Unit units_[kUnitCapacity]{};
-  uint32_t tag_[kUnitCapacity]{};
+  // Без NSDMI: обычный корень обнуляет их в World(SimConfig), форк через
+  // ForkTag оставляет журнал и очередь неинициализированными (дешёвый Fork).
+  Unit units_[kUnitCapacity];
+  uint32_t tag_[kUnitCapacity];
   uint32_t count_ = 0u;
   uint32_t dirty_ = 0u;
   uint32_t base_size_ = 0u;
   uint32_t added_ = 0u;
-  detail::Strike pending_[kStrikeCapacity]{};
+  detail::Strike pending_[kStrikeCapacity];
   uint32_t pending_count_ = 0u;
   uint32_t unknown_ = 0u;
   uint32_t dropped_strikes_ = 0u;
@@ -871,7 +991,8 @@ private:
   }
 
   // What: движение и сближение за подшаг (прямая; недолёт — дальше, перелёт —
-  // встать в точку; стан — стоять; attack-move — к цели, если вне радиуса).
+  // встать в точку; стан — стоять; attack-move — к живой цели, если вне
+  // радиуса; мёртвая цель погоню не держит — идёт приказ движения).
   // Low-level: интегрирование позиций строк, вербов нет.
   // Cost: O(строки), без аллокаций и локов.
   // Thread: owning thread ветви.
@@ -883,15 +1004,15 @@ private:
         continue;
       Vec3 goal{};
       bool go = false;
-      if (ro.has_attack && ro.attack_target < n) {
+      const bool chase = ro.has_attack && ro.attack_target < n &&
+                         Get(ro.attack_target).alive;
+      if (chase) {
         const Unit &t = Get(ro.attack_target);
-        if (t.alive) {
-          const float dx = t.pos.x - ro.pos.x;
-          const float dy = t.pos.y - ro.pos.y;
-          if (dx * dx + dy * dy > ro.attack_range * ro.attack_range) {
-            goal = t.pos;
-            go = true;
-          }
+        const float dx = t.pos.x - ro.pos.x;
+        const float dy = t.pos.y - ro.pos.y;
+        if (dx * dx + dy * dy > ro.attack_range * ro.attack_range) {
+          goal = t.pos;
+          go = true;
         }
       } else if (ro.has_move) {
         goal = ro.move_target;
@@ -922,8 +1043,56 @@ private:
     }
   }
 
-  // What: триггеры автоатак (в радиусе, откат готов: Coarse — урон сразу,
-  // иначе — Strike с точкой удара и полётом снаряда).
+  // What: серия автоатак Coarse за прыжок [t0, t0 + h]: готовый и доставший
+  // (дальность — по конечным позициям) бьёт сразу, дальше — по одному на
+  // интервал; урон — напрямую через DealDamage, мимо очереди (снарядов нет,
+  // щит считается честно по ударам). Стан/откат сдвигают первый удар.
+  // Low-level: счётчик ударов + DealDamage, вербов нет.
+  // Cost: O(строки x удары), без аллокаций и локов.
+  // Thread: owning thread ветви.
+  void TriggerAttacksCoarse(float t0, float h) noexcept {
+    const uint32_t n = Size();
+    const float tend = t0 + h;
+    for (uint32_t i = 0; i < n; ++i) {
+      const Unit &ro = Get(i);
+      if (!ro.alive || !ro.has_attack || ro.attack_target >= n ||
+          ro.attack_target == i)
+        continue;
+      float start = t0;
+      if (ro.attack_ready_at > start)
+        start = ro.attack_ready_at;
+      if (ro.stun_until > start)
+        start = ro.stun_until;
+      if (start > tend)
+        continue;
+      const Unit &t = Get(ro.attack_target);
+      if (!t.alive)
+        continue;
+      const float dx = t.pos.x - ro.pos.x;
+      const float dy = t.pos.y - ro.pos.y;
+      if (dx * dx + dy * dy > ro.attack_range * ro.attack_range)
+        continue;
+      const float dmg = ro.attack_damage;
+      const float iv = ro.attack_interval;
+      const uint32_t tgt = ro.attack_target;
+      uint32_t count = 1u;
+      if (iv > 0.0f)
+        count = 1u + static_cast<uint32_t>((tend - start) / iv);
+      uint32_t fired = 0u;
+      for (uint32_t k = 0; k < count; ++k) {
+        if (!Get(tgt).alive)
+          break;
+        DealDamage(tgt, dmg, DamageKind::Physical);
+        ++fired;
+      }
+      if (Unit *u = EditRow(i); u != nullptr)
+        u->attack_ready_at =
+            iv > 0.0f ? start + static_cast<float>(fired) * iv : tend;
+    }
+  }
+
+  // What: триггеры автоатак Normal/Fine (в радиусе, откат готов: Strike
+  // с точкой удара и полётом снаряда; Coarse идёт через TriggerAttacksCoarse).
   // Low-level: очередь Strike + сроки готовности, вербов нет.
   // Cost: O(строки), без аллокаций и локов.
   // Thread: owning thread ветви.
