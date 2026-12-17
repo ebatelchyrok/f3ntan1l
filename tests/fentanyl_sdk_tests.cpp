@@ -29063,7 +29063,7 @@ bool RunSuiteQ197(const HostBindings &host,
     for (int i = 0; i < 70; ++i) {
       ci.pos = {static_cast<float>(-1500 + i * 40), 600.0f, 128.0f};
       CHECK(host.MockSpawnUnit(&ci, "C_DOTA_BaseNPC_Creep_Lane",
-                               "C_DOTA_BaseNPC_Creep_Lane") != 0u);
+                               "C_DOTA_BaseNPC_Creep_Lane", false) != 0u);
     }
     host.Tick(1300, 0.033f);
     auto qk = dota::q::Creeps().Alive();
