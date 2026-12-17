@@ -428,11 +428,18 @@ TickPhaseDriver &TickDriver() {
 }
 
 uint64_t HostQpcUs() noexcept {
+  // SAM-191 fix: the watchdog entry guards (CallEntrySEH/CallOnLoadSEH)
+  // run on the very first host call (round-trip LoadPluginsOrdered before
+  // any tick), when g_Ind.qpc_freq still holds its default 1. Dividing by
+  // 1 inflates every entry into a multi-second "hang" and rejects the load.
+  // Ensure the real frequency here (caller holds g_Ind.mtx, as documented
+  // for EnsureClockInitLocked) so the first measurement is already exact.
   LARGE_INTEGER now{};
   QueryPerformanceCounter(&now);
   uint64_t freq = 0;
   {
     std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    EnsureClockInitLocked();
     freq = g_Ind.qpc_freq;
   }
   if (freq == 0)
