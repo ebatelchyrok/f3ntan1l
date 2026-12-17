@@ -80,6 +80,7 @@ static_assert(dota::schema::blob::m_CurrentQueuedOrder == 0xD6EBD48Du,
 #include "dota/tactical_intelligence.hpp"
 #include "dota/targeting.hpp"
 #include "dota/threat.hpp"
+#include "dota/ui_canvas.hpp"
 #include "dota/ui_overlay.hpp"
 #include "dota/units.hpp"
 #include "dota/vscript_global.hpp"

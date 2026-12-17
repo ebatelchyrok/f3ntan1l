@@ -966,7 +966,15 @@ template <typename Schema> struct Registry {
     return out;
   }
 
-  // What: снимок схемы для героя (cfg.For(heroes::Lion), имя "hero:<число>").
+  // What: снимок схемы для типа героя (cfg.For<heroes::Lion>()).
+  // Low-level: HeroT::kHeroId -> For(HeroId) выше; без вербов.
+  // Cost: O(поля) на стеке вызывающего; нет аллокаций.
+  // Thread: любой поток.
+  template <typename HeroT> Schema For() const noexcept {
+    return For(HeroT::kHeroId);
+  }
+
+  // What: снимок схемы для героя (cfg.For(HeroId::Lion), имя "hero:<число>").
   // Low-level: StrBuf-имя + For выше.
   // Cost: O(поля) на стеке вызывающего; нет аллокаций.
   // Thread: любой поток.

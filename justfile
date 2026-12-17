@@ -2121,6 +2121,20 @@ macro-gate:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-207 (plan v3 B3-11 A-14): пиксельные константы в plugins/ запрещены —
+# только токены ui::Spacing/ui::Dp(), ui::Font, ui::Color/Ink, типизированные
+# литералы (_u/_px) и именованные константы. Stdlib-only python, секунды;
+# самопроверка доказывает, что гейт не слепой.
+# just ui-tokens-gate
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+ui-tokens-gate:
+    $ErrorActionPreference = 'Stop'
+    python tools/check/ui_tokens_gate.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check/ui_tokens_gate.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-198 (plan_v3 B3-2 A-25/A-26): имена API — геттеры без Get,
 # канонические булевы/короткие формы, удалённые неймспейсы и строковые
 # доменные вызовы под запретом, статики World::/Clocks::/FrameArena::/
