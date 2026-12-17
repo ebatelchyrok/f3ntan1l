@@ -1176,7 +1176,7 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 87057
-    $t1max = 258142
+    $t1max = 256692
     # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (dev side of
     # this merge, union): 1050753 (dev) + 49969 (SAM-179-only fn growth:
     # io 11571 + settings 15381 + timers 17490 + clock delta 2864 +
@@ -1189,10 +1189,12 @@ fn-budget-check:
     # timers 17490 + clock delta 2864 + timer_wheel delta 2663; disjoint
     # files) = 1142663 measured on the merged tree (exact; T0 lean 86644
     # exact, T1 256476 exact, tier/dota edges unchanged); re-pinned to fact.
-    # SAM-192 fix 3 (MSVC C2131): reflect.hpp index-name fallback for
-    # non-constexpr aggregates + fix-2 stop_token move ops (T0 lean 87057
-    # exact, T1 258142 exact); re-pinned to fact.
-    $allmax = 1144742
+    # SAM-192 fix 4: revert fix-3 index-name fallback (MSVC judged a
+    # constexpr-materializable aggregate non-constexpr, reflect_probe
+    # FieldName failed); TickFields/StopFields now iterate via Tie+apply
+    # without names. Fix-2 stop_token move ops stay (T0 lean 87057 exact,
+    # T1 256692 exact, reflect 39265); re-pinned to fact.
+    $allmax = 1143292
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

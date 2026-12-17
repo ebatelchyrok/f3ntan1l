@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <source_location>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -1300,12 +1301,29 @@ concept TickNoArg = requires(F &f) { f.Tick(); };
 template <typename F>
 concept Stoppable = requires(F &f, CancelReason r) { f.Stop(r); };
 
+// Шаг одного поля: имена полей не нужны, поэтому обход идёт через Tie, а не
+// через ForEachField (имя требует constexpr-экземпляра плагина, которого нет
+// у Script с атомиком: MSVC C2131).
+template <typename P, typename F> void TickOne(P &plugin, F &field) {
+  using Raw = std::remove_cvref_t<F>;
+  if constexpr (TickWithSelf<Raw, P>)
+    field.Tick(&plugin);
+  else if constexpr (TickNoArg<Raw>)
+    field.Tick();
+}
+
+template <typename F> void StopOne(F &field, CancelReason r) {
+  if constexpr (Stoppable<std::remove_cvref_t<F>>)
+    field.Stop(r);
+}
+
 } // namespace detail_scopes
 
 // What: шаг хоста по владеющим полям: Tick()/Tick(&plugin) у каждого поля,
 // у которого он есть (Script, UnitScripts, Every, Watch); остальное — пропуск.
 // Подписки пропускаются: они RAII (SubscribeTrackedHook) и гаснут сами.
-// Low-level: fn::reflect::ForEachField, без вербов.
+// Low-level: fn::reflect::Tie + std::apply (имена полей не вычисляются),
+// без вербов.
 // Cost: O(число полей) + шаги.
 // Thread: игровой тик.
 //
@@ -1317,18 +1335,18 @@ template <typename P> void TickFields(P &plugin) {
                 "агрегатом без баз (методы можно, конструкторы/базы — нет: "
                 "иначе fn::reflect не видит поля); либо вызывайте Tick() "
                 "каждого поля вручную.");
-  fn::reflect::ForEachField(plugin, [&](std::string_view, auto &field) {
-    using F = std::remove_cvref_t<decltype(field)>;
-    if constexpr (detail_scopes::TickWithSelf<F, P>)
-      field.Tick(&plugin);
-    else if constexpr (detail_scopes::TickNoArg<F>)
-      field.Tick();
-  });
+  auto tied = fn::reflect::Tie(plugin);
+  std::apply(
+      [&plugin](auto &...fields) {
+        ((void)detail_scopes::TickOne(plugin, fields), ...);
+      },
+      tied);
 }
 
 // What: останов хоста по владеющим полям: Stop(reason) у каждого поля,
 // у которого он есть (Script, UnitScripts, Every); вызывается из OnUnload.
-// Low-level: fn::reflect::ForEachField, без вербов.
+// Low-level: fn::reflect::Tie + std::apply (имена полей не вычисляются),
+// без вербов.
 // Cost: O(число полей).
 // Thread: игровой (выгрузка).
 template <typename P>
@@ -1338,11 +1356,12 @@ void StopFields(P &plugin, CancelReason r = CancelReason::Unload) {
                 "агрегатом без баз (методы можно, конструкторы/базы — нет: "
                 "иначе fn::reflect не видит поля); либо вызывайте Stop() "
                 "каждого поля вручную.");
-  fn::reflect::ForEachField(plugin, [&](std::string_view, auto &field) {
-    using F = std::remove_cvref_t<decltype(field)>;
-    if constexpr (detail_scopes::Stoppable<F>)
-      field.Stop(r);
-  });
+  auto tied = fn::reflect::Tie(plugin);
+  std::apply(
+      [r](auto &...fields) {
+        ((void)detail_scopes::StopOne(fields, r), ...);
+      },
+      tied);
 }
 
 // ---- A-21: состояние на юнит, на тик, на матч ----
