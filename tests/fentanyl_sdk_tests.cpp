@@ -27195,6 +27195,40 @@ bool RunSuiteSam195(const HostBindings &host,
   {
     CHECK(api->Exec_EnqueueGame != nullptr);
     CHECK(api->Exec_EnqueuePool != nullptr);
+    CHECK(api->Exec_EnqueueIdle != nullptr);
+  }
+
+  // 6. ReplayExec::Drain is not reentrant: a nested Drain returns 0 and the
+  // outer pass still drains everything (no double execution).
+  {
+    fn::exec::ReplayExec::Item store[4]{};
+    uint32_t n = 0;
+    fn::exec::ReplayExec replay{store, 4u, &n};
+    int runs = 0;
+    uint32_t nested = 0;
+    struct Probe {
+      int* runs;
+      uint32_t* nested;
+      fn::exec::ReplayExec* q;
+    };
+    Probe p0{&runs, &nested, &replay};
+    Probe p1{&runs, &nested, nullptr};
+    auto push = [&](Probe* p) {
+      replay.Enqueue(
+          +[](void* raw) noexcept {
+            auto* pb = static_cast<Probe*>(raw);
+            ++(*pb->runs);
+            if (pb->q != nullptr) *pb->nested = pb->q->Drain();
+          },
+          p);
+    };
+    push(&p0);
+    push(&p1);
+    CHECK(n == 2u);
+    CHECK(replay.Drain() == 2u);
+    CHECK(nested == 0u);
+    CHECK(runs == 2);
+    CHECK(n == 0u);
   }
 
   host.MockReset();

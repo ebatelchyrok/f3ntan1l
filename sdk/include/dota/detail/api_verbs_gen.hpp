@@ -4,8 +4,8 @@
 // sdk/include/dota/detail/bridge_def.hpp (X rows + [Group:]
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
-// file is the descriptor snapshot: 601 verbs,
-// 425 annotated, the rest defaults
+// file is the descriptor snapshot: 602 verbs,
+// 426 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
 #include "dota/detail/abi_autogen.hpp"
@@ -536,21 +536,21 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Global_Get", "Gates", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Resource_Acquire", "Gates", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Particle_CreateByHash", "Gates", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 0, ApiVerbCost::Normal},
-    {"Jobs_PoolInfo", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_Spawn", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_Join2", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_ScopeEnter", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_ScopeExit", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_YieldNow", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_NowNs", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_TickRemainingNs", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_SnapshotAcquire", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_SnapshotRelease", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_LaneSubmit", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_ParallelForEx", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_LastRejectReason", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Trace_ZoneBegin", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Trace_ZoneEnd", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
+    {"Jobs_PoolInfo", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_Spawn", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_Join2", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_ScopeEnter", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_ScopeExit", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_YieldNow", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_NowNs", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_TickRemainingNs", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_SnapshotAcquire", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_SnapshotRelease", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_LaneSubmit", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_ParallelForEx", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_LastRejectReason", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Trace_ZoneBegin", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Trace_ZoneEnd", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
     {"Reload_StashState", "Reload", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Reload_TakeState", "Reload", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Inspector_GetEntityFieldCount", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
@@ -587,7 +587,7 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"VmtHook_Remove", "Unsafe", ApiVerbLevel::Raw, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"Unsafe_LedgerCount", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
     {"Unsafe_LedgerAt", "Unsafe", ApiVerbLevel::Any, dota::coff::kCapRaw, 30, 0, ApiVerbCost::Heavy},
-    {"Jobs_PoolStats", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
+    {"Jobs_PoolStats", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
     {"Mem_AllocTagged", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Mem_LeakCount", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Mem_LeakAt", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
@@ -599,9 +599,9 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Entity_CacheStats", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Entity_CacheStatsArm", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Mem_AllocGuardedAt", "Memory", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
-    {"Jobs_CurrentTask", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_BoostTask", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
-    {"Jobs_UnboostTask", "Jobs", ApiVerbLevel::Game, 0, 30, 3, ApiVerbCost::Normal},
+    {"Jobs_CurrentTask", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_BoostTask", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
+    {"Jobs_UnboostTask", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
     {"Io_Load", "Runtime", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Io_Write", "Runtime", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
     {"Io_Append", "Runtime", ApiVerbLevel::Unmarked, 0, 30, 2, ApiVerbCost::Normal},
@@ -614,8 +614,9 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Menu_GetHotkeyMode", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
     {"Menu_SetHotkey", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
     {"Supervision_ReportComponentFault", "Arch", ApiVerbLevel::Any, 0, 30, 1, ApiVerbCost::Normal},
-    {"Exec_EnqueueGame", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
-    {"Exec_EnqueuePool", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
+    {"Exec_EnqueueGame", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Exec_EnqueuePool", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Exec_EnqueueIdle", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
 };
 
 inline constexpr std::uint32_t kApiVerbCount =

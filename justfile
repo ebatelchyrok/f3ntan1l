@@ -1324,7 +1324,17 @@ fn-budget-check:
     # (SAM-195 pin) + 4877 (dev-only fault.hpp 6619 -> 11496, disjoint files;
     # exec_sched/exec_core carry SAM-195 exact); measured on the merged tree
     # (fn_tier_size.py --check carries the same total); re-pinned to fact.
-    $allmax = 1332170
+    # SAM-195 review round 2: all 1334394 = 1332170 + 2224 (exec_sched
+    # 16638 -> 18862 only: IdleExec via Exec_EnqueueIdle + Pool Spawn-Inherit
+    # legacy restore + Drain reentrancy guard + per-verb version floors;
+    # exec_core/exec_algo untouched — header-only P2300 templates, thin
+    # dispatch is the movable part; T0 lean/T1 untouched); re-pinned to fact.
+    # QA note: fn_tiers `all` counts header SOURCE bytes, so the 5 new
+    # executors (required API surface) grow it by definition; the QA shrink
+    # is the COMPILED plugin image — new-host hot path per executor is one
+    # Exec_* verb call (Pool/Game/Idle; legacy chains stay for old hosts),
+    # measured by CI gen-budget (ref-plugin preprocessed pin) + bench obj.
+    $allmax = 1334394
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

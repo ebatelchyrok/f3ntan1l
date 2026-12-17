@@ -297,7 +297,9 @@ def self_test() -> int:
     # 598) = 599.
     # SAM-195: +2 Appendix [Group:Jobs] верба (Exec_EnqueueGame/Pool,
     # 599-600) = 601.
-    check(len(rows) == 601, "count", f"{len(rows)}")
+    # SAM-195 round 2: +1 Appendix [Group:Jobs] верб (Exec_EnqueueIdle,
+    # 601) = 602.
+    check(len(rows) == 602, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"

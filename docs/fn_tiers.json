@@ -1,7 +1,7 @@
 {
   "t0_lean": 88354,
   "t1": 294374,
-  "all": 1332170,
+  "all": 1334394,
   "files": {
     "algo": 30914,
     "bench": 8342,
@@ -21,7 +21,7 @@
     "exec": 197,
     "exec_algo": 93981,
     "exec_core": 110240,
-    "exec_sched": 16638,
+    "exec_sched": 18862,
     "fault": 11496,
     "fixed": 14909,
     "fixed_string": 4088,

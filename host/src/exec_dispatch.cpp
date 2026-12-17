@@ -36,4 +36,24 @@ void Exec_EnqueuePool(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
   host::g_JobSystem.EnqueueAsync(fn, ctx, owner_token);
 }
 
+void Exec_EnqueueIdle(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
+  if (!fn) return;
+  if (owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(owner_token, std::memory_order_relaxed);
+  }
+  // SAM-195 round 2: IdleExec (Background lane, E-cores) dispatches here so
+  // the plugin image keeps one verb call instead of a LaneSubmit chain; a
+  // rejected lane admission falls back to EnqueueAsync — never drops.
+  dota::JobsTaskDesc desc{};
+  desc.fn = fn;
+  desc.ctx = ctx;
+  desc.owner_token = owner_token;
+  desc.lane = static_cast<uint8_t>(::dota::Lane::Background);
+  if (host::g_JobSystem.LaneSubmit(
+          static_cast<uint8_t>(::dota::Lane::Background), &desc) != 0)
+    return;
+  host::g_JobSystem.EnqueueAsync(fn, ctx, owner_token);
+}
+
 } // namespace host_impl

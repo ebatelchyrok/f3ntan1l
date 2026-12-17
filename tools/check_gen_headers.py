@@ -404,7 +404,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 4877 (dev-only fault.hpp 6619 -> 11496, disjoint files) = 11757936 at
 # 82 files, re-measured via this tool's output on the merged tree (per-side
 # deltas add exactly, no member left the closure); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11757936
+# SAM-195 review round 2: 11757936 + 948 (bridge_def +579: Exec_EnqueueIdle
+# Appendix [Group:Jobs] verb + comment; abi_autogen +369: kCurrentApiVersion
+# 0x001E000B->0x001E000C, kApiPin/kApiCount 601->602 re-pin; no new
+# includes, still 82 files); re-measured via this tool's output.
+CLOSURE_BYTES_PIN = 11758884
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

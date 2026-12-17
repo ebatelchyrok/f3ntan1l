@@ -105,27 +105,36 @@ enum class Affinity : uint8_t { Any = 0, MainTick = 1, Pool = 2 };
 // WorkerPoolScheduler inherits (Jobs_Spawn with Inherit); the lane also rides in Env.
 enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 
-// SAM-195: version gate for the Exec_* tail verbs (hosts whose Jobs group
-// reached 30.3, table version 0x001E'000B). `version` rides at offset 0 —
-// always in bounds, even on old hosts — so gate on it BEFORE touching the
-// tail fields: reading Exec_* on an old table is an OOB heap read no
-// null-check can save (same-major legacy load without a manifest).
+// SAM-195: version gate for the Exec_* tail verbs. `version` rides at
+// offset 0 — always in bounds, even on old hosts — so gate on it BEFORE
+// touching the tail fields: reading Exec_* on an old table is an OOB heap
+// read no null-check can save (same-major legacy load without a manifest).
+// Each verb gates on its OWN introducing version, not kCurrentApiVersion:
+// a newer header on a host that ships Game/Pool but predates Idle must keep
+// routing Game/Pool through the verbs instead of dropping to legacy.
+// Game/Pool arrived with Jobs 30.3 (table 0x001E'000B), Idle with Jobs 30.4
+// (table 0x001E'000C).
 // A Detail-suffixed struct (not a namespace): tools/api_docs.py treats a
 // mid-file bare `}` namespace close as balanced and would swallow the next
 // struct, while a `};`-closed struct keeps the doc parser in sync.
 struct ExecHostDetail {
-    static inline bool VersionOk(
-        const ::dota::detail::CoreApiTable* api) noexcept {
-        return api != nullptr &&
-               api->version >= ::dota::detail::kCurrentApiVersion;
+    static constexpr uint32_t kGamePoolSince = 0x001E'000Bu;
+    static constexpr uint32_t kIdleSince = 0x001E'000Cu;
+    static inline bool AtLeast(
+        const ::dota::detail::CoreApiTable* api, uint32_t since) noexcept {
+        return api != nullptr && api->version >= since;
     }
     static inline bool GameReady(
         const ::dota::detail::CoreApiTable* api) noexcept {
-        return VersionOk(api) && api->Exec_EnqueueGame != nullptr;
+        return AtLeast(api, kGamePoolSince) && api->Exec_EnqueueGame != nullptr;
     }
     static inline bool PoolReady(
         const ::dota::detail::CoreApiTable* api) noexcept {
-        return VersionOk(api) && api->Exec_EnqueuePool != nullptr;
+        return AtLeast(api, kGamePoolSince) && api->Exec_EnqueuePool != nullptr;
+    }
+    static inline bool IdleReady(
+        const ::dota::detail::CoreApiTable* api) noexcept {
+        return AtLeast(api, kIdleSince) && api->Exec_EnqueueIdle != nullptr;
     }
 };
 
@@ -142,14 +151,24 @@ struct WorkerPoolScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
-        // SAM-195: диспетч живёт в хосте (Exec_EnqueuePool: Spawn-Inherit +
-        // EnqueueAsync-фолбэк внутри). Legacy для старого хоста — один
-        // Jobs_EnqueueAsync без Spawn-цепочки (цепочка переехала в хост,
-        // образ плагина её больше не дублирует).
+        // SAM-195: хот-путь — один верб хоста (Exec_EnqueuePool: Spawn-Inherit
+        // + EnqueueAsync-фолбэк внутри хоста). Legacy для старого хоста
+        // сохраняет семантику SAM-163: сначала Jobs_Spawn с наследованием
+        // полосы создателя (старый хост Spawn уже умеет — версионно
+        // запрещён только хвост Exec_*), отказ admission — EnqueueAsync.
         if (ExecHostDetail::PoolReady(api)) {
             void (*raw_fn)(void*) = fn;
             api->Exec_EnqueuePool(raw_fn, ctx, owner);
             return;
+        }
+        if (api && api->Jobs_Spawn) {
+            ::dota::JobsTaskDesc desc{};
+            void (*raw_fn)(void*) = fn;
+            desc.fn = raw_fn;
+            desc.ctx = ctx;
+            desc.owner_token = owner;
+            desc.lane = ::dota::kInheritLane;
+            if (api->Jobs_Spawn(&desc) != 0) return;
         }
         if (api && api->Jobs_EnqueueAsync) {
             void (*raw_fn)(void*) = fn;
@@ -212,9 +231,19 @@ struct LaneScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
+        // SAM-195 round 2: Background-полоса (IdleExec) на новом хосте едет
+        // одним вербом Exec_EnqueueIdle (LaneSubmit + фолбэк внутри хоста);
+        // остальные полосы и старый хост — явной цепочкой LaneSubmit ниже.
         // SAM-163 (R-02): L едет явной полосой LaneSubmit, а не дефолтом
         // EnqueueAsync. Отказ admission — фолбэк EnqueueAsync/инлайн
         // (постановка не теряет задачу).
+        if constexpr (L == Lane::Background) {
+            if (ExecHostDetail::IdleReady(api)) {
+                void (*raw_fn)(void*) = fn;
+                api->Exec_EnqueueIdle(raw_fn, ctx, owner);
+                return;
+            }
+        }
         if (api && api->Jobs_LaneSubmit) {
             ::dota::JobsTaskDesc desc{};
             void (*raw_fn)(void*) = fn;
@@ -275,8 +304,9 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 // Game/Pool/Idle are aliases, so existing code keeps compiling; Inline and
 // Replay are new stateless/queue-backed executors for tests and branches.
 // Heavy dispatch (pools, stealing, queues, timers) lives in the host behind
-// Exec_EnqueueGame/Exec_EnqueuePool verbs (SAM-195); the plugin image keeps
-// only these thin types plus a legacy fallback for old hosts.
+// Exec_EnqueueGame/Exec_EnqueuePool/Exec_EnqueueIdle verbs (SAM-195); the
+// plugin image keeps only these thin types plus a legacy fallback for old
+// hosts (Spawn-Inherit for Pool, LaneSubmit for Idle).
 
 // Game thread, Decide phase: continuations may emit orders.
 using GameExec = GameTickScheduler;
@@ -321,6 +351,10 @@ struct ReplayExec {
     Item* buf = nullptr;
     uint32_t cap = 0;
     uint32_t* size = nullptr;
+    // SAM-195 round 2: reentrancy guard for Drain (stays in padding next to
+    // cap on 64-bit: sizeof stays 24). A nested Drain is a contract
+    // violation, not a second pass — see Drain.
+    bool in_drain = false;
     static constexpr bool kIsMainTick = false;
     static constexpr Affinity kAffinity = Affinity::Any;
     // Draw ban (task §5): replayed continuations never emit orders.
@@ -345,11 +379,17 @@ struct ReplayExec {
     // requires only instance Enqueue plus the three typed traits.
     // What: run queued continuations FIFO, including arrivals during the
     // drain itself; resets the queue and returns the count that ran.
+    // NOT reentrant: a nested Drain (a drained continuation calling Drain
+    // on the same queue) returns 0 immediately — the outer loop re-reads
+    // *size every step, so arrivals from the nested context are still
+    // drained by the outer pass and counted in its result.
     // Low-level: plain loads/stores, no host verb.
     // Cost: O(n) in queued tasks, no allocations, no locks.
     // Thread: draining thread (single).
     uint32_t Drain() noexcept {
         if (buf == nullptr || size == nullptr) return 0;
+        if (in_drain) return 0;
+        in_drain = true;
         uint32_t ran = 0;
         uint32_t head = 0;
         while (head < *size) {
@@ -359,6 +399,7 @@ struct ReplayExec {
             if (it.fn != nullptr) it.fn(it.ctx);
         }
         *size = 0;
+        in_drain = false;
         return ran;
     }
 
@@ -371,9 +412,9 @@ namespace fn {
 // Executor (plan v3 R-21): where a coroutine continues. Every executor
 // offers instance Enqueue plus three typed traits; an optional static
 // EnqueueOwned is the owner-token fast path (EnqueueVia prefers it when
-// present, otherwise calls instance Enqueue). Game/Pool dispatch through
-// the host Exec_* verbs (Idle rides Jobs_LaneSubmit), Inline/Replay run
-// without the host. This is the canonical constraint for ContinuesOn and
+// present, otherwise calls instance Enqueue). Game/Pool/Idle dispatch
+// through the host Exec_* verbs, Inline/Replay run without the host. This
+// is the canonical constraint for ContinuesOn and
 // Schedule (detail::IsScheduler is the same check under its historic name).
 template <typename E>
 concept Executor = requires(E& e, void (*fn)(void*) noexcept, void* ctx) {

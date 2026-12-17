@@ -500,7 +500,7 @@ Control-code mapping ExecError -> провод E: тождество для Exec
 |---|---|---|
 | `GameExec` | игровой поток, фаза `Decide` | `Exec_EnqueueGame` (поверх `Jobs_EnqueueMainTick`) |
 | `PoolExec` | пул воркеров | `Exec_EnqueuePool` (Spawn-Inherit + `Jobs_EnqueueAsync`-фолбэк внутри) |
-| `IdleExec` | фоновая полоса (E-ядра) | `Jobs_LaneSubmit(Background)` |
+| `IdleExec` | фоновая полоса (E-ядра) | `Exec_EnqueueIdle` (LaneSubmit-Background + `Jobs_EnqueueAsync`-фолбэк внутри) |
 | `InlineExec` | тут же, без переключения | нет (тесты, ветви) |
 | `ReplayExec` | очередь FIFO, `Drain()` вручную | нет (повтор, тесты) |
 
