@@ -59,7 +59,7 @@ private:
     if (s.m_bIsIllusion()) co_return;                  // ← Schema_ReadField(h, hash(C_DOTA_BaseNPC), hash(m_bIsIllusion)), SEH на хосте
     // s.m_flDuration();                               // ошибка компиляции: такого поля нет у C_DOTA_BaseNPC и его предков
 
-    if (cfg_.use_hex && !foe.HasBuff<buffs::LionVoodoo>()) {   // есть: entities.hpp:1777
+    if (cfg_.use_hex && !foe.HasBuff<modifiers::LionVoodoo>()) {   // есть: entities.hpp:1777
       auto hex = co_await me.Voodoo().CastOn(foe);     // PX-02: Submit сразу, co_await ждёт фазу/КД; Result<CastDone, CastError>
       if (!hex) { log::warn("hex: {}", hex.Error()); co_return; }       // Vetoed | Interrupted | Timeout
     }
@@ -73,7 +73,7 @@ private:
     co_await (eta + me.Impale().CastPoint());          // ← await_transform(Duration) -> WaitDuration (есть: async.hpp:329)
 
     if (!co_await WaitUntil{[&] { return foe.IsStunned(); }, 0.5_s}) co_return;   // таймаут явный, не магические 5.0f
-    if (auto stun = foe.GetBuff<buffs::Modifier_Stunned>())          // есть: GetBuff, entities.hpp:1784
+    if (auto stun = foe.GetBuff<modifiers::Modifier_Stunned>())          // есть: GetBuff, entities.hpp:1784
       log::debug("stun left {}", stun->Remaining());                 // есть: Remaining() -> Duration, entities.hpp:764
 
     const Damage dmg = me.FingerOfDeath().DamageValue();             // ST-11: текущий уровень, без lvl = -1
