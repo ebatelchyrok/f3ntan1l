@@ -2073,7 +2073,16 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       // SAM-112: CancelByOwner evicted the queued pump dispatch (if any)
       // while pump_armed_ stayed true — disarm so the next wait re-arms it
       // instead of hanging on a pump that never runs again.
-      ::fn::DefaultTimerHub().DisarmPump();
+      ::fn::TimerHub &hub = ::fn::DefaultTimerHub();
+      hub.DisarmPump();
+      // SAM-198: StopFields above abandoned in-flight wheel waits; their
+      // quota blocks are released only when the wheel fires into the
+      // abandoned receiver (async.hpp drain rule). The pump dispatch that
+      // would do it was just evicted, so re-arm while timers are pending —
+      // otherwise the wheel never advances again and the quota leaks.
+      if (hub.Pending() > 0) {
+        ::dota::detail_async::EnsureTimerPump();
+      }
       // Main-tick Spawn continuations evicted above never ran: free their
       // quota blocks + Fn destructors here, otherwise they leak (Thunk is
       // the only other path that releases them).
