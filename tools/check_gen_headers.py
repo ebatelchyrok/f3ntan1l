@@ -395,20 +395,32 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # notes +147 as measured, +87 DOTA_VERB(Any, None, Normal) on
 # Exec_EnqueueGame required by the verb-levels ratchet; metadata, not an
 # include; context.hpp/exec_sched.hpp not in lion closure) = 11753059.
-# SAM-193 (dev): 11751274 + 4011 (fault.hpp: FaultECode E2001-E2010 +
+# SAM-193: 11751274 + 4011 (fault.hpp: FaultECode E2001-E2010 +
 # AppendFaultUserLine/AppendFaultAuthorReport report sinks; R-15/R-16 error
 # index, no new includes) = 11755285; round-1 review + 866 (fault.hpp
 # 10630 -> 11496: dropped counter + truncation mark in author report +
-# Because carry-over; struct size unchanged, no new includes) = 11756151.
-# Merge SAM-195 + dev SAM-193 (this merge, union): 11753059 (SAM-195 pin) +
-# 4877 (dev-only fault.hpp 6619 -> 11496, disjoint files) = 11757936 at
-# 82 files, re-measured via this tool's output on the merged tree (per-side
-# deltas add exactly, no member left the closure); re-pinned to fact.
+# Because carry-over; struct size unchanged, no new includes) = 11756151
+# (fn-budget-check carries the same +4011 for fault.hpp 6619 -> 10630).
+# Merge SAM-195 + dev SAM-193: 11753059 (SAM-195 pin) + 4877 (fault.hpp
+# 6619 -> 11496, disjoint files) = 11757936 at 82 files, re-measured via
+# this tool's output on the merged tree (per-side deltas add exactly, no
+# member left the closure); re-pinned to fact.
 # SAM-195 review round 2: 11757936 + 948 (bridge_def +579: Exec_EnqueueIdle
 # Appendix [Group:Jobs] verb + comment; abi_autogen +369: kCurrentApiVersion
 # 0x001E000B->0x001E000C, kApiPin/kApiCount 601->602 re-pin; no new
-# includes, still 82 files); re-measured via this tool's output.
-CLOSURE_BYTES_PIN = 11758884
+# includes, still 82 files); re-measured via this tool's output = 11758884.
+# SAM-198 (dev): 11751274 + 3305 (entities.hpp: A-25 short-form getters
+# Owner/Name/Ability/Caster/Parent/Ready + canonical Hero/Creep/Building/
+# Ability/Item aliases; dota::Unit stays the SAM-173 snapshot row so no Unit
+# alias here; 82 files, no new includes in closure, re-measured via this
+# tool's output on this tree).
+# Merge SAM-195 + dev SAM-198/SAM-193 (this merge, union): 11758884 (HEAD:
+# SAM-195 Exec verbs + round 2 + SAM-193 fault growth) + 3305 (dev-only
+# entities.hpp short-form getters + aliases, disjoint files) = 11762189 at
+# 82 files, re-measured via this tool's output on the merged tree (per-side
+# deltas add exactly, no member left the closure, no new includes on either
+# side); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11762189
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
