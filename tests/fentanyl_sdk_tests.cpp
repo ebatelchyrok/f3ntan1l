@@ -5460,6 +5460,10 @@ struct Suite6cProbe {
 };
 struct Suite6cFakeSched {
   static constexpr bool kIsMainTick = true;
+  // SAM-195: fn::Executor traits (Schedule/ContinuesOn constrain on them).
+  static constexpr fn::exec::Affinity kAffinity =
+      fn::exec::Affinity::MainTick;
+  static constexpr bool kCanEmitOrders = false;
   Suite6cProbe *probe = nullptr;
   void Enqueue(void (*fn)(void *) noexcept, void *ctx) noexcept {
     if (probe) {
