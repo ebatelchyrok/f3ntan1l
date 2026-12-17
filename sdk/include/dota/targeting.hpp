@@ -173,7 +173,7 @@ inline fn::Option<TargetPick> BestTarget(CHero me, HuntRole role,
   std::array<CHero, 32> cands{};
   size_t n = 0;
   {
-    auto stream = World::Heroes();
+    auto stream = ::dota::Entities::Heroes();
     stream.EnemiesOf(me).Alive().NotDormant();
     for (const CHero &e : stream) {
       if (n >= cands.size()) {

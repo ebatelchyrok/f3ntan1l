@@ -99,7 +99,7 @@ inline bool InRange(const CEntity &a, Vector pos, float radius_units) noexcept {
 // Enemies of me within radius. Float overload keeps 1200 == 1200_u.
 inline UnitStream<CHero, 32> Enemies(const CEntity &me,
                                      float radius_units = 1200.0f) noexcept {
-  UnitStream<CHero, 32> s = World::Heroes();
+  UnitStream<CHero, 32> s = ::dota::Entities::Heroes();
   s.EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
   if (radius_units >= 0.0f && me)
     s.InRadius(me.Pos().ValueOr(Vector{}), radius_units);
@@ -110,7 +110,7 @@ inline UnitStream<CHero, 32> Enemies(const CEntity &me, Distance r) noexcept {
 }
 inline UnitStream<CHero, 32> Allies(const CEntity &me,
                                     float radius_units = 1200.0f) noexcept {
-  UnitStream<CHero, 32> s = World::Heroes();
+  UnitStream<CHero, 32> s = ::dota::Entities::Heroes();
   s.AlliesOf(me).Alive().NotDormant();
   if (radius_units >= 0.0f && me)
     s.InRadius(me.Pos().ValueOr(Vector{}), radius_units);
@@ -408,7 +408,7 @@ inline fn::Option<CHero> NearestEnemy(const CEntity &me,
 }
 // Nearest rune to a position (bounty/water/wisdom — whatever is up).
 inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
-  auto runes = World::Runes();
+  auto runes = ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr);
   fn::Option<CRune> best{};
   float best_d = 1e9f;
   for (const CRune &r : runes) {
@@ -509,7 +509,7 @@ inline bool TryMoveToGated(const CNPC &me, OrderGate &gate, Vector pos,
 // Quick-buy the preset list + send the courier, no shop micro.
 inline bool TryQuickBuy() noexcept { return Shop::PurchaseQuickBuy(); }
 inline bool TryCourierDeliver(bool queue = false) noexcept {
-  auto couriers = World::Couriers();
+  auto couriers = ::dota::Entities::Couriers();
   for (CCourier c : couriers) {
     if (!c || !c.IsAlive())
       continue;

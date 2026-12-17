@@ -265,6 +265,26 @@ def compare_docs(baseline, current, time_pct, size_pct):
     for suite_name in SUITE_ORDER:
         cur = cur_suites.get(suite_name) or {}
         notes.extend("WARN " + w for w in suite_alloc_warnings(suite_name, cur))
+    # SAM-197: fused-vs-manual внутри текущего прогона query (шлюз B0-8:
+    # слитый q::Query не медленнее ручного цикла по колонкам). Сравнение идёт
+    # внутри одного прогона (одна машина, один процесс), а не с базой.
+    cur_q = (cur_suites.get("query") or {}).get("scenarios") or {}
+    fused = cur_q.get("q_fused") or {}
+    manual = cur_q.get("q_manual") or {}
+    if isinstance(fused, dict) and isinstance(manual, dict):
+        f_med, m_med = fused.get("median_us"), manual.get("median_us")
+        if (isinstance(f_med, (int, float)) and isinstance(m_med, (int, float))
+                and f_med > 0 and m_med > 0):
+            delta = (f_med - m_med) / m_med * 100.0
+            verdict = "FAIL" if delta > time_pct else "ok"
+            rows.append(("query", "q_fused_vs_q_manual", m_med, f_med, "us",
+                         delta, verdict))
+            if verdict == "FAIL":
+                fails.append(
+                    f"fused-vs-manual 'query.q_fused_vs_q_manual': "
+                    f"{f_med:.3f}us vs manual {m_med:.3f}us "
+                    f"(+{delta:.1f}% > +{time_pct:g}%)"
+                )
     return rows, fails, notes
 
 
@@ -719,6 +739,30 @@ def self_test():
                 md = f.read()
         check("pending-baseline-writes-markdown",
               rc == 0 and "SKIP" in md, f"rc={rc} md={md[:120]!r}")
+        # 6h. SAM-197: слитый медленнее ручного в одном прогоне -> FAIL,
+        # вровень или быстрее -> ok (без query-сценариев проверка молчит).
+        def qdoc(fused_us, manual_us):
+            return {"schema": 1, "status": "current", "suites": {
+                "query": {"scenarios": {
+                    "q_fused": {"rows": 10, "median_us": fused_us},
+                    "q_manual": {"rows": 10, "median_us": manual_us}}}}}
+        rows, fails, _ = compare_docs(qdoc(120.0, 100.0), qdoc(120.0, 100.0),
+                                      5.0, 2.0)
+        check("fused-slower-than-manual",
+              len(fails) == 1 and "q_fused_vs_q_manual" in fails[0],
+              str(fails))
+        rows, fails, _ = compare_docs(qdoc(100.0, 100.0), qdoc(100.0, 100.0),
+                                      5.0, 2.0)
+        check("fused-not-slower-ok",
+              fails == [] and any(r[1] == "q_fused_vs_q_manual" and
+                                  r[6] == "ok" for r in rows),
+              str((fails, rows)))
+        rows, fails, _ = compare_docs(doc_with(100.0), doc_with(100.0),
+                                      5.0, 2.0)
+        check("no-query-scenarios-silent",
+              fails == [] and not any(r[1] == "q_fused_vs_q_manual"
+                                      for r in rows),
+              str((fails, rows)))
         # 7c. Нет файла базы + --markdown-out -> тоже файл с SKIP.
         md2_p = os.path.join(tmp, "perf_gate_nobase.md")
         ns = argparse.Namespace(baseline=os.path.join(tmp, "nope.json"), current=None,
