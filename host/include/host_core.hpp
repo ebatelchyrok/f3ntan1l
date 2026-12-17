@@ -615,6 +615,10 @@ class ModuleManager {
   // Пока задачи owner живы, повторный опрос не должен снова вставать в
   // 10-секундное дренирование на каждой итерации.
   std::unordered_map<uint64_t, uint64_t> quarantine_retry_ms_;
+  // SAM-191: match boundary arrived while plugin code was on the stack
+  // (dispatch depth > 0): counters reset now, MatchBoundary restarts ride
+  // the next PollHotReload (same no-dispatch rule as the file path).
+  bool match_boundary_pending_ = false;
   // SAM-178 (K-15): текущий режим хоста (один бит fn::kMode*).
   std::atomic<uint32_t> host_mode_{::fn::kModeMatch};
   // SAM-178 (plan_v3 K-15): Publish fast-path hint - false means no module

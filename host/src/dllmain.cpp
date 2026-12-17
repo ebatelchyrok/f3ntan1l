@@ -233,17 +233,84 @@ FENTANYL_HOST_API void FentanylShutdownHost() {
 
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::FrameTickArm();
+  // SAM-191 (plan_v3 R-10): the host owns the phase clock. Every phase is a
+  // profiler band (TickPhaseName) around its real stage; work that missed
+  // tick N returns in Decide of N+1 with a TickLate mark.
+  host::TickDriver().EnterPhase(dota::TickPhase::Ingest);
+  const uint64_t ingest_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Ingest));
   host::GetSchemaBridge().BeginTick(tick_count, dt);
+  host_impl::Profiler_EndZone(ingest_zone);
+  host::TickDriver().EnterPhase(dota::TickPhase::Think);
   // SAM-159: kernel state hop Ready -> Running on the first tick (K-02).
   host::GetModuleManager().MarkTicked();
+  // SAM-191: every tick faults flight entries hung past 3 s (the exit path
+  // only sees code that returned).
+  host::GetModuleManager().PollWatchdog();
+  host::TickDriver().EnterPhase(dota::TickPhase::Decide);
+  {
+    const uint64_t decide_zone = host_impl::Profiler_BeginZone(
+        dota::TickPhaseName(dota::TickPhase::Decide));
+    const host::TickPhaseDriver::DrainStats dst =
+        host::TickDriver().DrainDecide(tick_count);
+    host_impl::Profiler_EndZone(decide_zone);
+    if (dst.late != 0) {
+      char msg[192]{};
+      std::snprintf(msg, sizeof(msg),
+                    "[Fentanyl] Decide drained %u deferred item(s), %u late "
+                    "(worst %u tick(s))\n",
+                    static_cast<unsigned>(dst.ran),
+                    static_cast<unsigned>(dst.late),
+                    static_cast<unsigned>(dst.max_late));
+      OutputDebugStringA(msg);
+    }
+  }
   host::GetModuleManager().PollHotReload();
+  host::TickDriver().EnterPhase(dota::TickPhase::Frame);
+  const uint64_t frame_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Frame));
   host::builtin::TickAll(tick_count, dt);
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
+  host_impl::Profiler_EndZone(frame_zone);
+  host::TickDriver().EnterPhase(dota::TickPhase::Idle);
   // SAM-123 [R11]: граница тика для replay-рекордера (дешёвый снимок
   // меты + постановка чанка в очередь; диск пишет фоновый поток).
   host::ReplayOnTickEnd(tick_count);
   host::FrameTickDisarm();
+}
+
+// SAM-191: single-ladder execution + supervision + watchdog + phases
+// (host-only, no CoreApiTable change, no ABI bump). ForceEnable is the
+// "enable anyway" surface for UI/CLI; the rest are Suite 191 hooks into the
+// same prod paths (explicit clocks, no sleeps).
+FENTANYL_HOST_API void FentanylNotifyMatchEndForTest() {
+  host::GetModuleManager().NotifyMatchEnd();
+}
+FENTANYL_HOST_API bool FentanylForceEnableModule(const wchar_t *path) {
+  return path ? host::GetModuleManager().ForceEnableModule(path) : false;
+}
+FENTANYL_HOST_API bool FentanylModuleRestartForTest(const wchar_t *path,
+                                                   uint32_t *out_strategy) {
+  return path ? host::GetModuleManager().RestartStrategyFor(path,
+                                                             out_strategy)
+              : false;
+}
+FENTANYL_HOST_API bool FentanylComponentFaultForTest(
+    const wchar_t *path, uint32_t failed, uint32_t total, uint32_t *out_begin,
+    uint32_t *out_count) {
+  return path ? host::GetModuleManager().OnComponentFault(
+                    path, failed, total, out_begin, out_count)
+              : false;
+}
+FENTANYL_HOST_API int
+FentanylWatchdogSimulateForTest(const wchar_t *path, uint64_t elapsed_us) {
+  return path ? host::GetModuleManager().WatchdogSimulateForTest(path,
+                                                                 elapsed_us)
+              : -1;
+}
+FENTANYL_HOST_API bool FentanylDeferDecideForTest(uint32_t from_tick) {
+  return host::GetModuleManager().DeferDecideForTest(from_tick);
 }
 
 // SAM-123 [R11]: управление записью replay (UTF-8 пути/имена, ABI плагинов

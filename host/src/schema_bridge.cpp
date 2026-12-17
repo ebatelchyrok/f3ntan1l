@@ -467,15 +467,28 @@ void InvokeJobVoidInner(void (*fn)(void *), void *ctx) noexcept {
 void InvokeJobVoidSEH(void (*fn)(void *), void *ctx) noexcept {
   PluginDispatchGuard guard(
       CoffEnvForAddress(reinterpret_cast<const void *>(fn)));
+  // SAM-191: pool tasks run inside the watchdog flight registry (PollWatchdog
+  // faults what never returns); a returned overrun only marks the profile.
+  const void *addr = reinterpret_cast<const void *>(fn);
+  const uint32_t tag =
+      static_cast<uint32_t>(reinterpret_cast<uintptr_t>(fn));
+  const int tok = WatchdogFlights().EnterAt(addr, tag, HostQpcUs());
   InvokeJobVoidInner(fn, ctx);
+  uint64_t elapsed = 0;
+  if (tok >= 0)
+    WatchdogFlights().ExitAt(tok, HostQpcUs(), &elapsed);
+  const WatchdogPolicy::Verdict wv = HostWatchdogExit(addr, tag, elapsed);
   // SAM-125: крэш задачи пула не убивает воркер (SEH выше уже сработал);
   // модуль уходит в Faulted, остальные задачи исполняются дальше.
   uint32_t code = 0;
   const void *fault_addr = nullptr;
-  if (TakeLastSehFault(&code, &fault_addr)) {
+  const bool crashed = TakeLastSehFault(&code, &fault_addr);
+  const bool hang = (wv == WatchdogPolicy::Verdict::Hang);
+  if (hang || crashed) {
     CoffEnvironment *fault_env =
         CoffEnvForAddress(reinterpret_cast<const void *>(fn));
-    HostOnPluginFault(fault_env, code, fault_addr);
+    HostOnPluginFault(fault_env, hang ? WatchdogPolicy::kHangFaultCode : code,
+                      hang ? addr : fault_addr);
   }
 }
 
@@ -485,13 +498,26 @@ void InvokeJobParItemSEH(void (*fn)(void *, uint32_t), void *ctx,
                          uint32_t idx) noexcept {
   PluginDispatchGuard guard(
       CoffEnvForAddress(reinterpret_cast<const void *>(fn)));
+  // SAM-191: parallel items share the task watchdog path (PollWatchdog
+  // faults what never returns; a returned overrun only marks the profile).
+  const void *addr = reinterpret_cast<const void *>(fn);
+  const uint32_t tag =
+      static_cast<uint32_t>(reinterpret_cast<uintptr_t>(fn) ^ idx);
+  const int tok = WatchdogFlights().EnterAt(addr, tag, HostQpcUs());
   InvokeJobParItemInner(fn, ctx, idx);
+  uint64_t elapsed = 0;
+  if (tok >= 0)
+    WatchdogFlights().ExitAt(tok, HostQpcUs(), &elapsed);
+  const WatchdogPolicy::Verdict wv = HostWatchdogExit(addr, tag, elapsed);
   uint32_t code = 0;
   const void *fault_addr = nullptr;
-  if (TakeLastSehFault(&code, &fault_addr)) {
+  const bool crashed = TakeLastSehFault(&code, &fault_addr);
+  const bool hang = (wv == WatchdogPolicy::Verdict::Hang);
+  if (hang || crashed) {
     CoffEnvironment *fault_env =
         CoffEnvForAddress(reinterpret_cast<const void *>(fn));
-    HostOnPluginFault(fault_env, code, fault_addr);
+    HostOnPluginFault(fault_env, hang ? WatchdogPolicy::kHangFaultCode : code,
+                      hang ? addr : fault_addr);
   }
 }
 
@@ -915,68 +941,33 @@ dota::Enum::Flow EventBus::Publish(dota::TopicId topic, const void *payload,
     tl_SubLane = HostJobSystem::SubLaneForPriority(s.priority);
     dota::Enum::Flow flow = dota::Enum::Flow::Continue;
     DWORD exc_code = 0;
-    LARGE_INTEGER t0{}, t1{};
-    QueryPerformanceCounter(&t0);
+    // SAM-191 (plan_v3 K-09; Q-30: budgets removed): one fixed watchdog.
+    // The flight registry sees the entry even when it never returns; the
+    // shared exit path marks 250 ms in the profile (log + LongTick journal
+    // + recorder, no fault). 3 s is a hang and rides the fault path below
+    // with the synthetic hang code (single ladder, docs/recovery.md).
+    const void *cb_addr = reinterpret_cast<const void *>(s.cb);
+    const uint32_t tag32 = static_cast<uint32_t>(topic);
+    const int flight = WatchdogFlights().EnterAt(cb_addr, tag32, HostQpcUs());
     const bool invoked = InvokeSubscriberSEH(s.cb, s.ctx, payload,
                                              payload_size, &flow, &exc_code);
-    QueryPerformanceCounter(&t1);
-    tl_SubLane = prev_sub_lane;
-    // SAM-191 (plan_v3 K-09; Q-30: budgets removed): one fixed watchdog.
-    // 250 ms marks the profile (log + LongTick journal + recorder, no
-    // fault); 3 s is a hang and rides the fault path below with the
-    // synthetic hang code (single ladder, docs/recovery.md).
     uint64_t elapsed_us = 0;
-    {
-      uint64_t freq = 0;
-      {
-        std::lock_guard<std::mutex> ilock(g_Ind.mtx);
-        freq = g_Ind.qpc_freq;
-      }
-      if (freq != 0) {
-        elapsed_us = static_cast<uint64_t>(t1.QuadPart - t0.QuadPart) *
-                     1000000ULL / freq;
-      }
-    }
-    const WatchdogPolicy::Verdict wv = WatchdogPolicy::Classify(elapsed_us);
-    if (wv == WatchdogPolicy::Verdict::ProfileMark) {
-      // Callback overrun: preemption is impossible in-process, so it is
-      // diagnosed (log + flight recorder), not aborted.
-      char msg[192]{};
-      std::snprintf(msg, sizeof(msg),
-                    "[Fentanyl] EventBus subscriber overran 250 ms "
-                    "(%llu us, topic=0x%llX); profile mark, no fault\n",
-                    static_cast<unsigned long long>(elapsed_us),
-                    static_cast<unsigned long long>(topic));
-      OutputDebugStringA(msg);
-      // SAM-178 (plan_v3 K-16): an overrun is one LongTick journal event
-      // (module 0 when the callback is not module-owned).
-      {
-        const CoffEnvironment *tick_env = CoffEnvForAddress(
-            reinterpret_cast<const void *>(s.cb));
-        HostJournal().Record(g_Runtime.tick_count, CoreEvent::LongTick,
-                            tick_env != nullptr ? tick_env->module_id : 0, 0,
-                            elapsed_us);
-      }
-      std::lock_guard<std::mutex> ilock(g_Ind.mtx);
-      dota::FlightRecordEntry rec{};
-      rec.tick = g_Runtime.tick_count;
-      rec.game_time = g_Runtime.game_time;
-      rec.category = 3; // Anomaly
-      rec.tag_hash =
-          static_cast<uint32_t>(topic ^ (elapsed_us & 0xFFFFFFFFULL));
-      RecordInternalLocked(rec);
-    }
+    if (flight >= 0)
+      WatchdogFlights().ExitAt(flight, HostQpcUs(), &elapsed_us);
+    tl_SubLane = prev_sub_lane;
+    const WatchdogPolicy::Verdict wv =
+        HostWatchdogExit(cb_addr, tag32, elapsed_us);
     const bool hang = (wv == WatchdogPolicy::Verdict::Hang);
     if (!invoked || hang) {
       // SAM-125: полный Faulted вместо точечного unsub. Первый крэш модуля
       // отписывает все его тики/события, отменяет задачи и пишет отчёт.
-      // SAM-191: зависший (3 с) идёт тем же путём с синтетическим кодом.
+      // SAM-191: зависший (3 с) идёт тем же путём с синтетическим кодом и
+      // fault_addr = зависший колбэк (символизация назовёт «завис в Y»).
       uint32_t code = hang ? WatchdogPolicy::kHangFaultCode : exc_code;
-      const void *fault_addr = nullptr;
+      const void *fault_addr = hang ? cb_addr : nullptr;
       if (!hang)
         TakeLastSehFault(&code, &fault_addr);
-      CoffEnvironment *fault_env =
-          CoffEnvForAddress(reinterpret_cast<const void *>(s.cb));
+      CoffEnvironment *fault_env = CoffEnvForAddress(cb_addr);
       if (fault_env &&
           HostOnPluginFault(fault_env, code, fault_addr)) {
         char msg[192]{};

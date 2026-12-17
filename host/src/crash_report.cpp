@@ -444,10 +444,12 @@ bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
     RecordInternalLocked(rec);
   }
   {
+    // SAM-191: short user text by recovery profile (recovery.md); the full
+    // report is the crash-report file (path in the plugin status).
     char toast[192]{};
-    std::snprintf(toast, sizeof(toast),
-                  "Plugin %s crashed (0x%08X), stopped with error",
+    std::snprintf(toast, sizeof(toast), "Plugin %s: %s (0x%08X)",
                   NarrowStem(snap.plugin_path).c_str(),
+                  RecoveryPolicy::UserText(snap.recovery_action),
                   static_cast<unsigned>(code));
     ImGui_Notify(3, toast);
   }

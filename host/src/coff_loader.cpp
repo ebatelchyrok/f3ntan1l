@@ -107,16 +107,26 @@ bool CallEntrySEH(EntryFn fn, const dota::detail::CoreApiTable *api,
                   dota::PluginCallbacks *cb,
                   const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
+  // SAM-191: entry runs inside the watchdog flight registry so a hang is
+  // visible to PollWatchdog; a returned overrun only marks the profile.
+  const void *addr = reinterpret_cast<const void *>(fn);
+  const int tok = WatchdogFlights().EnterAt(addr, 0, HostQpcUs());
   const bool ok = CallEntryInner(fn, api, cb);
+  uint64_t elapsed = 0;
+  if (tok >= 0)
+    WatchdogFlights().ExitAt(tok, HostQpcUs(), &elapsed);
+  const WatchdogPolicy::Verdict wv = HostWatchdogExit(addr, 0, elapsed);
   if (!ok) {
     // Load-time: модуль ещё не активен, изолировать нечего — только гасим
     // TLS, чтобы чужой крэш не подобрала следующая граница этого потока.
     uint32_t code = 0;
-    const void *addr = nullptr;
+    const void *fault = nullptr;
     void *stack[64]{};
-    TakeLastSehFault(&code, &addr);
+    TakeLastSehFault(&code, &fault);
     TakeLastSehStack(stack, 64);
   }
+  if (wv == WatchdogPolicy::Verdict::Hang)
+    return false; // 3 s in entry: reject the image like a crash
   return ok;
 }
 
@@ -133,14 +143,24 @@ bool CallOnLoadInner(OnLoadFn fn, void *instance) noexcept {
 bool CallOnLoadSEH(OnLoadFn fn, void *instance,
                    const CoffEnvironment *env) noexcept {
   PluginDispatchGuard guard(env);
+  // SAM-191: OnLoad runs inside the watchdog flight registry (same reason
+  // as the entry above); a 3 s hang rejects the load like a crash.
+  const void *addr = reinterpret_cast<const void *>(fn);
+  const int tok = WatchdogFlights().EnterAt(addr, 0, HostQpcUs());
   const bool ok = CallOnLoadInner(fn, instance);
+  uint64_t elapsed = 0;
+  if (tok >= 0)
+    WatchdogFlights().ExitAt(tok, HostQpcUs(), &elapsed);
+  const WatchdogPolicy::Verdict wv = HostWatchdogExit(addr, 0, elapsed);
   if (!ok) {
     uint32_t code = 0;
-    const void *addr = nullptr;
+    const void *fault = nullptr;
     void *stack[64]{};
-    TakeLastSehFault(&code, &addr);
+    TakeLastSehFault(&code, &fault);
     TakeLastSehStack(stack, 64);
   }
+  if (wv == WatchdogPolicy::Verdict::Hang)
+    return false;
   return ok;
 }
 
@@ -3014,18 +3034,27 @@ bool ModuleManager::ReloadCoffAt(size_t index, ReloadReason reason) {
   // module past its pause and reloads a healthy module plain (no counter
   // motion, e.g. the Suite 159f quarantine retry). Explicit is a host/user
   // restart decision for the same bits: it bypasses only the pause, so an
-  // immediate retry (Suite 159f reload-after-fault) succeeds. Anything
-  // Disabled refuses without touching the image; MatchBoundary only fits
-  // disabled-till-match-end modules. Success clears Faulted; only
-  // FileChanged clears the ladder.
+  // immediate retry (Suite 159f reload-after-fault) succeeds. MatchBoundary
+  // restarts only disabled-till-match-end modules at a fresh match. Anything
+  // Disabled otherwise refuses without touching the image. Success clears
+  // Faulted; only FileChanged clears the ladder.
   CoffModule &gate = *coff_modules_[index];
   if (reason != ReloadReason::FileChanged && gate.faulted) {
-    if (gate.recovery.broken_till_update ||
-        gate.last_decision.action != RecoveryAction::RestartAfterPause)
-      return false; // disabled till match end / update: no silent restart
-    if (reason == ReloadReason::Ladder &&
-        GetTickCount64() < gate.recover_not_before_ms)
-      return false; // pause not elapsed: caller (poll) retries later
+    if (gate.recovery.broken_till_update)
+      return false; // broken till update: only ForceEnable reloads
+    const RecoveryAction ga = gate.last_decision.action;
+    if (reason == ReloadReason::Ladder) {
+      if (ga != RecoveryAction::RestartAfterPause)
+        return false; // disabled till match end: waits for the boundary
+      if (GetTickCount64() < gate.recover_not_before_ms)
+        return false; // pause not elapsed: caller (poll) retries later
+    } else if (reason == ReloadReason::MatchBoundary) {
+      if (ga != RecoveryAction::DisableTillMatchEnd)
+        return false; // fresh ladder / restart pauses ride the poll, not this
+    } else { // Explicit: user/host restart of the same bits.
+      if (ga != RecoveryAction::RestartAfterPause)
+        return false; // disabled till match end / update: no silent restart
+    }
   }
   std::wstring path = coff_modules_[index]->env.path;
   uint64_t module_id = coff_modules_[index]->env.module_id;
@@ -3188,12 +3217,36 @@ int ModuleManager::PollHotReload() {
   int changed = 0;
   // SAM-191: due ladder restarts ride no file change, so they skip the
   // 200 ms file debounce below: the pause (100 ms / 2 s) is the schedule.
-  // Disabled modules (till match end / update) never restart here.
+  // Disabled modules (till match end / update) never restart here, except a
+  // deferred match boundary (NotifyMatchEnd under dispatch).
+  if (match_boundary_pending_) {
+    match_boundary_pending_ = false;
+    for (size_t i = 0; i < coff_modules_.size();) {
+      const CoffModule &m = *coff_modules_[i];
+      if (m.loaded && m.faulted && !m.recovery.broken_till_update &&
+          m.last_decision.action == RecoveryAction::DisableTillMatchEnd) {
+        if (ReloadCoffAt(i, ReloadReason::MatchBoundary)) {
+          ++changed;
+          ++i;
+          continue;
+        }
+        if (i < coff_modules_.size() && coff_modules_[i]->loaded) {
+          ++i; // drain stuck: the next boundary retries
+          continue;
+        }
+        continue; // slot erased, do not advance
+      }
+      ++i;
+    }
+  }
   for (size_t i = 0; i < coff_modules_.size();) {
     const CoffModule &m = *coff_modules_[i];
     if (m.loaded && m.faulted &&
         m.last_decision.action == RecoveryAction::RestartAfterPause &&
-        now >= m.recover_not_before_ms) {
+        now >= m.recover_not_before_ms &&
+        (quarantine_retry_ms_.find(m.env.module_id) ==
+             quarantine_retry_ms_.end() ||
+         now >= quarantine_retry_ms_[m.env.module_id])) {
       if (ReloadCoffAt(i, ReloadReason::Ladder)) {
         ++changed;
         ++i;
@@ -3499,6 +3552,7 @@ bool ModuleManager::MarkFaultedByEnv(const CoffEnvironment *env,
     snap.api_pin = found->image.callbacks.api_pin;
     snap.code = code;
     snap.tick = found->fault_tick;
+    snap.recovery_action = found->last_decision.action;
     snap.fault_addr = fault_addr;
     snap.image_base = image_base;
     snap.image_size = image_size;
@@ -3554,6 +3608,187 @@ bool ModuleManager::FaultModuleByPathForTest(const std::wstring &path) {
     return false;
   CrashReportSnapshot snap{};
   return MarkFaultedByEnv(env, 0xF159, nullptr, &snap);
+}
+
+// SAM-191: match boundary for the single ladder (prod: SchemaBridge OnGameEnd,
+// tests: FentanylNotifyMatchEndForTest). Counters reset here; modules disabled
+// till match end restart now (MatchBoundary). Under dispatch the restarts ride
+// the next PollHotReload via match_boundary_pending_.
+void ModuleManager::NotifyMatchEnd() {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_)
+    m->recovery.NoteMatchBoundary(m->recovery.faults_in_match > 0);
+  if (PluginDispatchDepth() > 0) {
+    match_boundary_pending_ = true;
+    return;
+  }
+  for (size_t i = 0; i < coff_modules_.size();) {
+    const CoffModule &m = *coff_modules_[i];
+    if (m.loaded && m.faulted && !m.recovery.broken_till_update &&
+        m.last_decision.action == RecoveryAction::DisableTillMatchEnd) {
+      if (ReloadCoffAt(i, ReloadReason::MatchBoundary)) {
+        ++i;
+        continue;
+      }
+      if (i < coff_modules_.size() && coff_modules_[i]->loaded) {
+        ++i; // drain stuck: the next boundary retries
+        continue;
+      }
+      continue; // slot erased, do not advance
+    }
+    ++i;
+  }
+}
+
+// SAM-191: user "enable anyway" for a broken module. Clears only
+// broken_till_update (ladder counters stay: fresh pauses still apply to the
+// next fault); the Explicit reload refuses only still-Disabled modules.
+bool ModuleManager::ForceEnableModule(const std::wstring &path) {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  const std::wstring canon = CanonicalPath(path);
+  for (size_t i = 0; i < coff_modules_.size(); ++i) {
+    if (coff_modules_[i]->env.path != canon)
+      continue;
+    coff_modules_[i]->recovery.broken_till_update = false;
+    coff_modules_[i]->last_decision = RecoveryPolicy::Decision{};
+    coff_modules_[i]->recover_not_before_ms = 0;
+    return ReloadCoffAt(i, ReloadReason::Explicit);
+  }
+  return false;
+}
+
+// SAM-191: declared OTP restart strategy (DotaPluginRestart, default
+// OneForOne as a raw value). False when the module is missing.
+bool ModuleManager::RestartStrategyFor(const std::wstring &path,
+                                      uint32_t *out) noexcept {
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  const std::wstring canon = CanonicalPath(path);
+  for (auto &m : coff_modules_) {
+    if (m->env.path == canon) {
+      if (out)
+        *out = m->env.restart_strategy;
+      return true;
+    }
+  }
+  return false;
+}
+
+// SAM-191: component fault (OTP scope). Counts on the single ladder and
+// returns the restart set for the in-image supervisor; at the ladder top the
+// fault escalates to a module fault. False when missing/bad index.
+bool ModuleManager::OnComponentFault(const std::wstring &path, uint32_t failed,
+                                    uint32_t total, uint32_t *out_begin,
+                                    uint32_t *out_count) {
+  if (total == 0 || failed >= total)
+    return false; // bad component index, nothing to supervise
+  CoffEnvironment *env = nullptr;
+  uint32_t strategy = 0;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    const std::wstring canon = CanonicalPath(path);
+    for (auto &m : coff_modules_) {
+      if (m->loaded && !m->faulted && m->env.path == canon) {
+        env = &m->env;
+        strategy = m->env.restart_strategy;
+        break;
+      }
+    }
+  }
+  if (!env)
+    return false;
+  const SuperviseScope scope = SuperviseRestartSet(
+      static_cast<fn::RestartStrategy>(strategy), failed, total);
+  if (out_begin)
+    *out_begin = scope.begin;
+  if (out_count)
+    *out_count = scope.count;
+  // Peek first so the top escalation faults exactly once: below the top the
+  // count stays here (no containment, the image restarts the scope itself).
+  RecoveryPolicy peek;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    for (auto &m : coff_modules_) {
+      if (&m->env == env) {
+        peek = m->recovery;
+        break;
+      }
+    }
+  }
+  if (peek.NoteFault().action != RecoveryAction::RestartAfterPause)
+    return HostOnPluginFault(env, RecoveryPolicy::kComponentFaultCode,
+                             nullptr);
+  std::lock_guard<std::recursive_mutex> lock(mtx_);
+  for (auto &m : coff_modules_) {
+    if (&m->env == env && m->loaded && !m->faulted) {
+      m->last_decision = m->recovery.NoteFault();
+      if (m->last_decision.action == RecoveryAction::RestartAfterPause)
+        m->recover_not_before_ms =
+            GetTickCount64() + m->last_decision.pause_ms;
+      return true;
+    }
+  }
+  return false;
+}
+
+// SAM-191: hung flight entries (older than kHangUs) fault every tick. The
+// exit path only sees code that returned; this is what catches code that
+// never returns, with fault_addr = the hung callback (symbolication names
+// the "hang in Y" function in the mini-dump).
+void ModuleManager::PollWatchdog() {
+  const uint64_t now = HostQpcUs();
+  if (now == 0)
+    return; // clock not initialized yet (the first tick arms it)
+  WatchdogFlight::Slot hung[8];
+  const size_t n = WatchdogFlights().CollectHung(now, hung, 8);
+  for (size_t i = 0; i < n; ++i) {
+    CoffEnvironment *env = FindEnvByAddress(hung[i].addr);
+    if (env)
+      HostOnPluginFault(env, WatchdogPolicy::kHangFaultCode, hung[i].addr);
+    else
+      MarkDllFaulted(hung[i].addr, WatchdogPolicy::kHangFaultCode);
+    WatchdogFlights().DropAddr(hung[i].addr);
+  }
+}
+
+// SAM-191: the shared watchdog exit path with an explicit clock (no sleeps).
+// Hang advances the ladder without a report thread (Suite 191); the faulted
+// image stays mapped for symbolication, like FaultModuleByPathForTest.
+int ModuleManager::WatchdogSimulateForTest(const std::wstring &path,
+                                           uint64_t elapsed_us) {
+  CoffEnvironment *env = nullptr;
+  const void *addr = nullptr;
+  uint32_t tag = 0;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    const std::wstring canon = CanonicalPath(path);
+    for (auto &m : coff_modules_) {
+      if (m->loaded && m->env.path == canon) {
+        env = &m->env;
+        addr = m->image.image_base;
+        tag = static_cast<uint32_t>(m->env.module_id);
+        break;
+      }
+    }
+  }
+  if (!env || !addr)
+    return -1;
+  const WatchdogPolicy::Verdict v = HostWatchdogExit(addr, tag, elapsed_us);
+  if (v == WatchdogPolicy::Verdict::Hang) {
+    CrashReportSnapshot snap{};
+    MarkFaultedByEnv(env, WatchdogPolicy::kHangFaultCode, addr, &snap);
+  }
+  return static_cast<int>(v);
+}
+
+namespace {
+// Suite 191h probe: drained in Decide of the next tick with its TickLate
+// mark (FentanylTick owns the drain, this only enqueues).
+void ProbeDecideFn(void *, ::dota::TickLate) noexcept {}
+} // namespace
+
+// SAM-191: enqueue one Decide probe stamped from_tick (Suite 191h).
+bool ModuleManager::DeferDecideForTest(uint32_t from_tick) {
+  return TickDriver().Defer(&ProbeDecideFn, nullptr, from_tick);
 }
 
 void ModuleManager::SetFaultReport(uint64_t module_id,
