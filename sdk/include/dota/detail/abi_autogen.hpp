@@ -92,11 +92,19 @@ namespace dota::detail {
 // Jobs 30.2 + Memory 30.2 (пин 0x7D542465 при 587: caps — метаданные вне
 // троек ret|name|args). Промежуточная попытка поверх 0x001E0003 без caps
 // давала 0x001E0005 — superseded вливанием caps (попыткой 2).
+// SAM-189 (plan_v3 R-08 wave-1): level inventory for 395 verbs (Any/Game/
+// Draw); no signature or layout change — patch bump 0x001E0006 -> 0x001E0007.
 // Merge SAM-179 + dev SAM-163 (this merge, union): 584 базы + 3 Jobs
 // appendix (584-586) + 8 Runtime appendix (587-594) = 595; состав строк
 // отличается от ОБЕИХ родительских 0x001E'0006 -> 0x001E'0007; группы
 // Jobs 30.2 + Memory 30.2 + Runtime 30.1.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0008u;
+// Merge SAM-189 + dev SAM-179/SAM-163 (this merge, union): HEAD-уровень
+// 0x001E'0007 (только DOTA_VERB-аннотации поверх 587 вербов) + dev-уровень
+// 0x001E'0008 (merge 595 + 3 хоткей-верба = 598); состав дескрипторов
+// отличается от ОБЕИХ родительских -> 0x001E'0009 (тройки ret|name|args,
+// порядок и пин 0x324EB8C6 при 598 — как в dev; от HEAD взяты только
+// метаданные-уровни 3 Jobs-вербов).
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0009u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

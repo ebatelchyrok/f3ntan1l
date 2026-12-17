@@ -6,6 +6,7 @@
 #include "dota/awareness.hpp"
 #include "dota/combat.hpp"
 #include "dota/data_host.hpp"
+#include "dota/detail/api_verbs_gen.hpp"
 #include "dota/live.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/prediction.hpp"
@@ -251,6 +252,8 @@ struct GameOrders;
 // Cost: no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
 struct GameCtx : detail::CtxCore<GameCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Game;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::GameCtx used after move: co_await g.On<...>() "
         "marked the old context moved-from and its verbs are dropped; use "
@@ -291,6 +294,8 @@ inline constexpr GameCtx g{};
 // Cost: no allocation, no locks.
 // Thread: engine hook thread only.
 struct HookCtx : detail::CtxCore<HookCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Hook;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::HookCtx used after move: co_await h.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -341,6 +346,8 @@ private:
 // Cost: no allocation, no locks.
 // Thread: draw thread only.
 struct DrawCtx : detail::CtxCore<DrawCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Draw;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::DrawCtx used after move: co_await d.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -365,6 +372,8 @@ struct DrawCtx : detail::CtxCore<DrawCtx> {
 // Cost: no allocation, no locks.
 // Thread: worker pool threads only.
 struct WorkerCtx : detail::CtxCore<WorkerCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Worker;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::WorkerCtx used after move: co_await w.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -389,6 +398,8 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
 // Cost: no allocation, no locks.
 // Thread: worker pool threads only.
 struct IdleCtx : detail::CtxCore<IdleCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Idle;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::IdleCtx used after move: co_await i.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -413,6 +424,8 @@ struct IdleCtx : detail::CtxCore<IdleCtx> {
 // Cost: no allocation, no locks.
 // Thread: load/unload thread only.
 struct InitCtx : detail::CtxCore<InitCtx> {
+    // SAM-189: execution tag for the verb level gate (dota::abi::kVerbAllows).
+    using level_tag = fn::Init;
     static constexpr const char* kDeadMsg =
         "[SAM187-B21] dota::InitCtx used after move: co_await i.On<...>() "
         "marked the old context moved-from; use the awaited new context instead";
@@ -604,10 +617,24 @@ inline Live<CHero> SelectTarget(
 
 namespace Orders {
 
+// What: submit a composed order event from an owning execution context.
+// Low-level: Order_Submit verb; the caller's level is checked against the
+// verb's inventoried level from the generated table (a Game verb from a
+// worker fails here with [SAM189-E01], not at the host guard).
+// Cost: one verb; no allocation, no locks.
+// Thread: game side only (GameCtx; HookCtx where the hook re-enters).
+template <typename Ctx>
 inline bool Submit(
+    const Ctx& ctx,
     const OrderEvent& ev,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     uint32_t ttl_ms = ::dota::detail::kDefaultOrderTtlMs) noexcept {
+    static_assert(dota::abi::kVerbAllows<dota::abi::EffectiveLevel(
+                      *dota::abi::FindVerbDesc("Order_Submit")),
+                  typename Ctx::level_tag>,
+        "[SAM189-E01] Order_Submit is a Game-level verb: issue it from "
+        "dota::ctx::GameCtx (co_await w.On<fn::Game>()), not from a worker");
+    if (!ctx.CheckLive()) return false;
     if (!::dota::detail::g_Api || !::dota::detail::g_Api->Order_Submit) return false;
     ::dota::detail::g_Api->Order_Submit(ev, static_cast<int32_t>(prio), ttl_ms);
     return true;
@@ -744,7 +771,9 @@ struct GameOrders {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
             return false;
         }
-        return Orders::Submit(ev, prio, ttl_ms);
+        // The view exists only via GameCtx::Orders, so the level token below
+        // restates that in the type gate; liveness stays with the view.
+        return Orders::Submit(GameCtx{}, ev, prio, ttl_ms);
     }
 
     // What: order the local hero to move to a point.

@@ -140,7 +140,6 @@ sdk/include/dota/context.hpp:dota::ctx::Orders::CastSmart
 sdk/include/dota/context.hpp:dota::ctx::Orders::CastTarget
 sdk/include/dota/context.hpp:dota::ctx::Orders::Hold
 sdk/include/dota/context.hpp:dota::ctx::Orders::MoveTo
-sdk/include/dota/context.hpp:dota::ctx::Orders::Submit
 sdk/include/dota/context.hpp:dota::ctx::Ping
 sdk/include/dota/context.hpp:dota::ctx::Player
 sdk/include/dota/context.hpp:dota::ctx::SelectTarget
