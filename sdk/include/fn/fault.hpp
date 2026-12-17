@@ -59,6 +59,8 @@ constexpr std::string_view FaultName(FaultCode c) noexcept {
 struct FaultFrame {
     const char* file = "";
     uint32_t line = 0;
+
+    constexpr bool operator==(const FaultFrame&) const = default;
 };
 
 struct Fault {

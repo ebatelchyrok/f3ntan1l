@@ -3,6 +3,7 @@
 
 #include "fn/result.hpp"
 
+#include <bit>
 #include <cstdint>
 #include <limits>
 #include <span>
@@ -147,6 +148,275 @@ struct RawFloat {
   ParseError err = ParseError::Empty;
 };
 
+// What: беззнаковое целое на стеке для точного decimal->double (≤ 2560 бит).
+// Low-level: little-endian uint32 лимбы, только целочисленная арифметика,
+// ни во что не lowers (CRT-free, COFF-safe).
+// Cost: O(лимбы) на операцию.
+// Thread: any.
+struct FlBig {
+  uint32_t w[80]{};
+  int n = 0;
+};
+
+// What: убрать старшие нулевые лимбы.
+// Low-level: проход с конца, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+constexpr void FlTrim(FlBig &a) noexcept {
+  while (a.n > 0 && a.w[a.n - 1] == 0u) --a.n;
+}
+
+// What: a *= 10.
+// Low-level: mul с переносом в uint64, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+constexpr void FlMul10(FlBig &a) noexcept {
+  uint64_t carry = 0;
+  for (int i = 0; i < a.n; ++i) {
+    const uint64_t t = static_cast<uint64_t>(a.w[i]) * 10ULL + carry;
+    a.w[i] = static_cast<uint32_t>(t);
+    carry = t >> 32;
+  }
+  if (carry != 0u && a.n < 80) a.w[a.n++] = static_cast<uint32_t>(carry);
+}
+
+// What: точное битовое длина (0 для нуля).
+// Low-level: сканирование старшего лимба, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: any.
+constexpr int FlBitLen(const FlBig &a) noexcept {
+  if (a.n == 0) return 0;
+  uint32_t top = a.w[a.n - 1];
+  int b = 0;
+  while (top != 0u) {
+    ++b;
+    top >>= 1;
+  }
+  return (a.n - 1) * 32 + b;
+}
+
+// What: сравнение беззнаковых (1/0/-1).
+// Low-level: сравнение длин затем лимбов сверху, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: any.
+constexpr int FlCmp(const FlBig &a, const FlBig &b) noexcept {
+  if (a.n != b.n) return (a.n < b.n) ? -1 : 1;
+  for (int i = a.n - 1; i >= 0; --i) {
+    if (a.w[i] != b.w[i]) return (a.w[i] < b.w[i]) ? -1 : 1;
+  }
+  return 0;
+}
+
+// What: бит i (0 за пределами).
+// Low-level: прямой доступ к лимбу, ни во что не lowers.
+// Cost: O(1).
+// Thread: any.
+constexpr uint32_t FlBit(const FlBig &a, int i) noexcept {
+  if (i < 0) return 0;
+  const int limb = i / 32;
+  if (limb >= a.n) return 0;
+  return (a.w[limb] >> (i % 32)) & 1u;
+}
+
+// What: есть ли ненулевой бит ниже i (строгий интервал [0, i)).
+// Low-level: маски + сканирование, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: any.
+constexpr bool FlAnyBelow(const FlBig &a, int i) noexcept {
+  if (i <= 0) return false;
+  const int limb = i / 32;
+  const int off = i % 32;
+  for (int k = 0; k < limb && k < a.n; ++k) {
+    if (a.w[k] != 0u) return true;
+  }
+  if (limb < a.n && off != 0) {
+    const uint32_t mask = (1u << off) - 1u;
+    if ((a.w[limb] & mask) != 0u) return true;
+  }
+  return false;
+}
+
+// What: 64 бита начиная с позиции drop (младшие — drop).
+// Low-level: сборка по лимбам, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: any.
+constexpr uint64_t FlShrToU64(const FlBig &a, int drop) noexcept {
+  uint64_t acc = 0;
+  for (int i = 0; i < a.n; ++i) {
+    const int base = i * 32 - drop;
+    if (base >= 0 && base < 64)
+      acc |= static_cast<uint64_t>(a.w[i]) << base;
+    else if (base < 0 && base > -32)
+      acc |= static_cast<uint64_t>(a.w[i]) >> (-base);
+  }
+  return acc;
+}
+
+// What: a <<= s (s >= 0).
+// Low-level: сдвиг бит + сдвиг лимбов, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+constexpr void FlShl(FlBig &a, int s) noexcept {
+  if (s <= 0 || a.n == 0) return;
+  const int ls = s / 32;
+  const int bs = s % 32;
+  if (bs != 0) {
+    uint64_t carry = 0;
+    for (int i = 0; i < a.n; ++i) {
+      const uint64_t t = (static_cast<uint64_t>(a.w[i]) << bs) | carry;
+      a.w[i] = static_cast<uint32_t>(t);
+      carry = t >> 32;
+    }
+    if (carry != 0u && a.n < 80) a.w[a.n++] = static_cast<uint32_t>(carry);
+  }
+  if (ls != 0 && a.n + ls < 80) {
+    for (int i = a.n - 1; i >= 0; --i) a.w[i + ls] = a.w[i];
+    for (int i = 0; i < ls; ++i) a.w[i] = 0;
+    a.n += ls;
+  }
+}
+
+// What: a >>= 1.
+// Low-level: сдвиг с переносом сверху, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+constexpr void FlShr1(FlBig &a) noexcept {
+  uint32_t carry = 0;
+  for (int i = a.n - 1; i >= 0; --i) {
+    const uint32_t next = (a.w[i] & 1u) ? 0x80000000u : 0u;
+    a.w[i] = (a.w[i] >> 1) | carry;
+    carry = next;
+  }
+  FlTrim(a);
+}
+
+// What: a -= b (требуется a >= b).
+// Low-level: заём в uint64, ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: owning thread.
+constexpr void FlSub(FlBig &a, const FlBig &b) noexcept {
+  uint64_t borrow = 0;
+  for (int i = 0; i < a.n; ++i) {
+    const uint64_t bv = (i < b.n) ? static_cast<uint64_t>(b.w[i]) : 0ULL;
+    const uint64_t av = static_cast<uint64_t>(a.w[i]);
+    uint64_t t = av - bv - borrow;
+    a.w[i] = static_cast<uint32_t>(t);
+    borrow = (av < bv + borrow) ? 1ULL : 0ULL;
+  }
+  FlTrim(a);
+}
+
+// What: точное частное и остаток (q = a / b, r = a % b; b > 0).
+// Low-level: двоичное деление столбиком (сдвиг-вычитание), только целые
+// операции, ни во что не lowers.
+// Cost: O(биты x лимбы); делитель ≤ 42 лимбов, делимое ≤ 60.
+// Thread: owning thread.
+constexpr void FlDivMod(const FlBig &a, const FlBig &b, FlBig &q,
+                        FlBig &r) noexcept {
+  q = FlBig{};
+  r = a;
+  const int lb = FlBitLen(b);
+  int lr = FlBitLen(r);
+  if (lb == 0 || lr < lb) return;
+  FlBig d = b;
+  FlShl(d, lr - lb);
+  for (int i = lr - lb; i >= 0; --i) {
+    if (FlCmp(r, d) >= 0) {
+      FlSub(r, d);
+      const int limb = i / 32;
+      if (limb < 80) {
+        if (limb >= q.n) {
+          for (int k = q.n; k <= limb; ++k) q.w[k] = 0;
+          q.n = limb + 1;
+        }
+        q.w[limb] |= (1u << (i % 32));
+      }
+    }
+    FlShr1(d);
+  }
+  FlTrim(q);
+}
+
+// What: правильно округлённое (half-even) значение точного
+// V = (X + f) * 2^-S, где X > 0 целое, а дробный хвост 0 <= f < 1 приходит
+// флагом rem (ненулевой остаток деления выше). Возвращает биты мантиссы и
+// порядка (без знака) либо признак переполнения.
+// Low-level: старшие 54 бита + guard/sticky из целой арифметики выше
+// (rem идёт в sticky); субнормали — округлением целого m = V * 2^1074.
+// Перенос через степень двойки (X = 2^L - 1, f > 0) закрывается естественным
+// переполнением мантиссы в e2 + 1; граница нормаль/субнормаль — возвратом
+// m == 2^52 (минимальная нормаль). Ни во что не lowers.
+// Cost: O(лимбы).
+// Thread: any.
+constexpr uint64_t FlRoundBits(const FlBig &x, int s, bool rem,
+                               bool *over) noexcept {
+  const int L = FlBitLen(x);
+  int e2 = (L - 1) - s;
+  if (e2 > 1023) {
+    *over = true;
+    return 0;
+  }
+  if (e2 >= -1022) {
+    // Нормаль: старшие 54 бита + guard/sticky, затем half-even до 53.
+    const int drop = L - 54;
+    uint64_t hi;
+    bool guard = false, sticky = rem;
+    if (drop <= 0) {
+      hi = FlShrToU64(x, 0) << (-drop);
+    } else {
+      hi = FlShrToU64(x, drop);
+      guard = FlBit(x, drop - 1) != 0u;
+      sticky = sticky || FlAnyBelow(x, drop - 1);
+    }
+    uint64_t m = hi >> 1;
+    const bool g = (hi & 1u) != 0u;
+    if (g && (guard || sticky || ((m & 1u) != 0u))) {
+      ++m;
+      if (m == (1ULL << 53)) {
+        m >>= 1;
+        ++e2;
+        if (e2 > 1023) {
+          *over = true;
+          return 0;
+        }
+      }
+    }
+    *over = false;
+    return (static_cast<uint64_t>(e2 + 1023) << 52) |
+           (m & 0x000FFFFFFFFFFFFFULL);
+  }
+  // Субнормаль или ноль: m = round(V * 2^1074) целым. Живые вызовы с rem
+  // из E < 0 всегда попадают в ветку t < 0 (доказано в ScanFloat: там
+  // субнормаль влечёт сдвиг > 1074); при E >= 0 значение >= 1 и rem идёт
+  // в sticky нормальной ветки выше, сюда не попадает.
+  const int t = 1074 - s;
+  uint64_t m;
+  if (t >= 0) {
+    FlBig y = x;
+    FlShl(y, t);
+    m = FlShrToU64(y, 0);
+  } else {
+    const int drop2 = -t;
+    m = FlShrToU64(x, drop2);
+    const bool g2 = FlBit(x, drop2 - 1) != 0u;
+    const bool s2 = FlAnyBelow(x, drop2 - 1) || rem;
+    if (g2 && (s2 || ((m & 1u) != 0u))) ++m;
+  }
+  *over = false;
+  if (m >= (1ULL << 52)) return (static_cast<uint64_t>(1) << 52);
+  return m & 0x000FFFFFFFFFFFFFULL;
+}
+
+// What: разобрать десятичное число в double с единственным округлением
+// (correctly rounded, half-even). Границы ошибок — как раньше (Empty,
+// InvalidChar, Overflow при exp > 9999 и вне диапазона double); накопление
+// в double заменено точной целой арифметикой, поэтому parse(write(x)) == x.
+// Low-level: значащие цифры (≤64, отброшенный хвост — липкий sticky для
+// точного tie) + точный 10^E через FlBig; округление — FlRoundBits.
+// Без операций с плавающей точкой, без аллокаций.
+// Cost: обычно O(цифры); худший случай (сотни в показателе) — тысячи
+// операций с лимбами, стек ~0.6 КБ.
+// Thread: any.
 constexpr RawFloat ScanFloat(std::string_view s) noexcept {
   RawFloat r{};
   if (s.empty()) {
@@ -159,33 +429,58 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
     neg = (s[0] == '-');
     i = 1;
   }
-  double int_part = 0.0;
-  size_t int_digits = 0;
+  // Значащие цифры (ведущие нули пропускаются), значение = D * 10^exp10.
+  // За 64 цифрами хранится только липкий хвост (sticky): отброшенные цифры
+  // целой части компенсируются ростом exp10 (иначе теряется порядок),
+  // отброшенные цифры дробной части уже учтены в exp10; ненулевой хвост
+  // идёт в sticky точного округления (иначе неверный tie на длинных
+  // десятичных строках — субнормали, малые степени двойки).
+  uint8_t dig[64]{};
+  int nsig = 0;
+  bool any = false;
+  bool tail = false;
+  int exp10 = 0;
   while (i < s.size() && IsDigit(s[i])) {
-    int_part = int_part * 10.0 + static_cast<double>(s[i] - '0');
+    any = true;
+    const uint8_t d = static_cast<uint8_t>(s[i] - '0');
+    if (nsig == 0 && d == 0) {
+      // Ведущий нуль целой части: ни цифры, ни порядка.
+    } else if (nsig < 64) {
+      dig[nsig++] = d;
+    } else {
+      // Отброшенная цифра целой части: порядок растёт, ненулевая — sticky.
+      ++exp10;
+      if (d != 0) tail = true;
+    }
     ++i;
-    ++int_digits;
   }
-  double frac_part = 0.0;
-  double frac_div = 1.0;
-  size_t frac_digits = 0;
   if (i < s.size() && s[i] == '.') {
     ++i;
     while (i < s.size() && IsDigit(s[i])) {
-      frac_part = frac_part * 10.0 + static_cast<double>(s[i] - '0');
-      frac_div *= 10.0;
+      any = true;
+      const uint8_t d = static_cast<uint8_t>(s[i] - '0');
+      if (nsig == 0 && d == 0) {
+        // Ведущий нуль дробной части: только порядок.
+        --exp10;
+      } else {
+        if (nsig < 64) {
+          dig[nsig++] = d;
+        } else if (d != 0) {
+          tail = true;
+        }
+        --exp10;
+      }
       ++i;
-      ++frac_digits;
     }
   }
-  if (int_digits == 0 && frac_digits == 0) {
+  if (!any) {
     r.err = ParseError::InvalidChar;
     return r;
   }
-  double v = int_part + frac_part / frac_div;
+  int exp = 0;
+  bool exp_neg = false;
   if (i < s.size() && (s[i] == 'e' || s[i] == 'E')) {
     ++i;
-    bool exp_neg = false;
     if (i < s.size() && (s[i] == '+' || s[i] == '-')) {
       exp_neg = (s[i] == '-');
       ++i;
@@ -194,7 +489,6 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
       r.err = ParseError::InvalidChar;
       return r;
     }
-    int exp = 0;
     for (; i < s.size(); ++i) {
       if (!IsDigit(s[i])) {
         r.err = ParseError::InvalidChar;
@@ -206,25 +500,95 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
         return r;
       }
     }
-    double scale = 1.0;
-    for (int k = 0; k < exp; ++k) {
-      scale *= 10.0;
-      if (scale > 1e308) {
-        r.err = ParseError::Overflow;
-        return r;
-      }
-    }
-    v = exp_neg ? v / scale : v * scale;
+    exp10 += exp_neg ? -exp : exp;
   } else if (i != s.size()) {
     r.err = ParseError::InvalidChar;
     return r;
   }
-  if (v > 1e308) {
+  if (nsig == 0) {
+    // Все цифры — нули: знаковый ноль (точнее старого поведения, где
+    // гигантский показатель давал Overflow даже для "0e-9999").
+    r.ok = true;
+    r.value = neg ? -0.0 : 0.0;
+    return r;
+  }
+  // P ~ десятичный порядок значения: вне [10^-326, 10^309] ответ известен
+  // без точной арифметики (границы доказаны выше через 10^(P-1) <= V < 10^P
+  // и DBL_MAX < 10^309, min_subnormal/2 > 10^-326).
+  const int porder = nsig + exp10;
+  if (porder > 309) {
+    r.err = ParseError::Overflow;
+    return r;
+  }
+  if (porder <= -326) {
+    r.ok = true;
+    r.value = neg ? -0.0 : 0.0;
+    return r;
+  }
+  // Точное значение D * 10^exp10 в FlBig, затем единственное округление.
+  bool over = false;
+  uint64_t bits = 0;
+  if (exp10 >= 0) {
+    FlBig x{};
+    x.w[0] = 0;
+    x.n = 1;
+    for (int k = 0; k < nsig; ++k) {
+      FlMul10(x);
+      uint64_t carry = dig[k];
+      for (int j = 0; j < x.n; ++j) {
+        const uint64_t t = static_cast<uint64_t>(x.w[j]) + carry;
+        x.w[j] = static_cast<uint32_t>(t);
+        carry = t >> 32;
+        if (carry == 0u) break;
+      }
+      if (carry != 0u && x.n < 80) x.w[x.n++] = static_cast<uint32_t>(carry);
+    }
+    FlTrim(x);
+    for (int k = 0; k < exp10; ++k) FlMul10(x);
+    // Округлить точное целое (S = 0); отброшенные за 64 цифрами разряды
+    // идут липким хвостом (rem): иначе tie превращается в неверное чётное.
+    bits = FlRoundBits(x, 0, tail, &over);
+  } else {
+    const int k = -exp10;
+    // D как целое.
+    FlBig d{};
+    d.w[0] = 0;
+    d.n = 1;
+    for (int j = 0; j < nsig; ++j) {
+      FlMul10(d);
+      uint64_t carry = dig[j];
+      for (int q = 0; q < d.n; ++q) {
+        const uint64_t t = static_cast<uint64_t>(d.w[q]) + carry;
+        d.w[q] = static_cast<uint32_t>(t);
+        carry = t >> 32;
+        if (carry == 0u) break;
+      }
+      if (carry != 0u && d.n < 80) d.w[d.n++] = static_cast<uint32_t>(carry);
+    }
+    FlTrim(d);
+    // 10^k точное (k <= 390 из границы porder выше).
+    FlBig p10{};
+    p10.w[0] = 1;
+    p10.n = 1;
+    for (int j = 0; j < k; ++j) FlMul10(p10);
+    // Сдвиг выбран так, чтобы частное имело ≥ 62 бита: Q >= 2^62 > 0.
+    const int bitlen = FlBitLen(d);
+    int shift = 64 + 4 * k - bitlen;
+    if (shift < 0) shift = 0;
+    FlBig num = d;
+    FlShl(num, shift);
+    FlBig q{}, qr{};
+    FlDivMod(num, p10, q, qr);
+    // V = (Q + R/10^k) * 2^-shift: остаток деления и отброшенный хвост
+    // идут в sticky внутри.
+    bits = FlRoundBits(q, shift, qr.n != 0 || tail, &over);
+  }
+  if (over) {
     r.err = ParseError::Overflow;
     return r;
   }
   r.ok = true;
-  r.value = neg ? -v : v;
+  r.value = std::bit_cast<double>(bits | (neg ? 0x8000000000000000ULL : 0ULL));
   return r;
 }
 
@@ -437,15 +801,28 @@ inline size_t Join(std::span<const std::string_view> parts, char delim,
 
 template <typename Buf>
 struct JsonWriter {
+  // Глубина запятых покрывает kJsonMaxDepth = 32 (как парсер fn::json).
+  // Глубже — fail-closed: поддерево заменяется null, взводится Overflowed,
+  // лишние begin/end проглатываются до баланса; эмит всегда валидный JSON.
+  static constexpr uint8_t kJsonMaxDepth = 32;
   Buf* b_ = nullptr;
   uint8_t depth_ = 0;
-  bool first_[8]{};
+  bool first_[33]{};
   bool expect_value_ = false;
+  bool overflow_ = false;
+  uint32_t clipped_ = 0;
 
   JsonWriter() noexcept = default;
   explicit JsonWriter(Buf& b) noexcept { reset(b); }
 
-  void reset(Buf& b) noexcept { b_ = &b; depth_ = 0; first_[0] = true; expect_value_ = false; }
+  void reset(Buf& b) noexcept { b_ = &b; depth_ = 0; first_[0] = true; expect_value_ = false; overflow_ = false; clipped_ = 0; }
+
+  // What: было ли отсечение слишком глубокого поддерева (см. класс).
+  // Low-level: чтение липкого флага (сбрасывается только reset),
+  // ни во что не lowers.
+  // Cost: O(1).
+  // Thread: owning thread.
+  bool Overflowed() const noexcept { return overflow_; }
 
   void preValue() noexcept {
     if (b_ == nullptr) return;
@@ -455,26 +832,63 @@ struct JsonWriter {
   }
 
   void key(std::string_view k) noexcept {
-    if (b_ == nullptr) return;
+    if (b_ == nullptr || clipped_ != 0) return;
     preValue();
     appendQuoted(k);
     b_->Append(":");
     expect_value_ = true;
   }
-  void beginObject() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("{"); if (depth_ < 7) { ++depth_; first_[depth_] = true; } }
-  void endObject() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("}"); }
-  void beginArray() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("["); if (depth_ < 7) { ++depth_; first_[depth_] = true; } }
-  void endArray() noexcept { if (b_ == nullptr) return; if (depth_ > 0) --depth_; b_->Append("]"); }
-  void value(std::string_view v) noexcept { if (b_ == nullptr) return; preValue(); appendQuoted(v); }
-  void value(int64_t v) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendInt(v); }
-  void value(uint64_t v) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendUInt(v); }
+  void beginObject() noexcept { beginComposite("{"); }
+  void endObject() noexcept { endComposite("}"); }
+  void beginArray() noexcept { beginComposite("["); }
+  void endArray() noexcept { endComposite("]"); }
+  void value(std::string_view v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); appendQuoted(v); }
+  void value(int64_t v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendInt(v); }
+  void value(uint64_t v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendUInt(v); }
   void value(int32_t v) noexcept { value(static_cast<int64_t>(v)); }
   void value(uint32_t v) noexcept { value(static_cast<uint64_t>(v)); }
-  void value(float v, int prec = 2) noexcept { if (b_ == nullptr) return; preValue(); b_->AppendFloatFmt(v, prec); }
+  void value(float v, int prec = 2) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendFloatFmt(v, prec); }
   void value(double v, int prec = 2) noexcept { value(static_cast<float>(v), prec); }
-  void value(bool v) noexcept { if (b_ == nullptr) return; preValue(); b_->Append(v ? "true" : "false"); }
-  void null() noexcept { if (b_ == nullptr) return; preValue(); b_->Append("null"); }
-  void raw(std::string_view already_json) noexcept { if (b_ == nullptr) return; preValue(); b_->Append(already_json); }
+  void value(bool v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append(v ? "true" : "false"); }
+  void null() noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append("null"); }
+  void raw(std::string_view already_json) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append(already_json); }
+
+  // What: открыть контейнер или null-заглушку за лимитом глубины.
+  // Low-level: запятая родителя + "{" / "[" либо "null" + проглатывание.
+  // Cost: O(1) + Append.
+  // Thread: owning thread.
+  void beginComposite(std::string_view open) noexcept {
+    if (b_ == nullptr) return;
+    if (clipped_ != 0) {
+      if (clipped_ != 0xFFFFFFFFu) ++clipped_;
+      return;
+    }
+    preValue();
+    if (depth_ < kJsonMaxDepth) {
+      b_->Append(open);
+      ++depth_;
+      first_[depth_] = true;
+      return;
+    }
+    // Лимит глубины: null-заглушка вместо поддерева, дальше — проглатывание
+    // до парного закрытия (clipped_ считает вложенные открытия обоих видов).
+    b_->Append("null");
+    overflow_ = true;
+    clipped_ = 1;
+  }
+  // What: закрыть контейнер (за лимитом — проглотить до баланса).
+  // Low-level: счётчик clipped_ либо "}" / "]" + depth--.
+  // Cost: O(1) + Append.
+  // Thread: owning thread.
+  void endComposite(std::string_view close) noexcept {
+    if (b_ == nullptr) return;
+    if (clipped_ != 0) {
+      --clipped_;
+      return;
+    }
+    if (depth_ > 0) --depth_;
+    b_->Append(close);
+  }
 
   void appendQuoted(std::string_view s) noexcept {
     static constexpr char kH[] = "0123456789abcdef";

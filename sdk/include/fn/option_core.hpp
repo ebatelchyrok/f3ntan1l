@@ -90,6 +90,15 @@ constexpr ErrValue<std::decay_t<E>> Err(E&& err,
 
 template <typename T>
 class Option {
+    // SAM-186: cv-квалифицированный payload запрещён. Option<const Setting<...>>
+    // прячет контейнер от проверок бинарного кодека (тихо теряет данные) и
+    // роняет MSVC C1001 при рефлексии таких полей, поэтому запрет стоит здесь
+    // (на объявлении поля), а не только в fn/ser.hpp [SAM186-E01].
+    static_assert(!std::is_const_v<T> && !std::is_volatile_v<T>,
+                  "fn::Option<const/volatile T> is not supported: cv-qualified "
+                  "payloads (incl. const/volatile Setting) hide containers from "
+                  "the binary codec and lose data; use a plain payload type "
+                  "[SAM186-E01]");
     alignas(T) uint8_t storage_[sizeof(T)]{};
     bool has_ = false;
 

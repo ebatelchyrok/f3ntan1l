@@ -325,7 +325,7 @@ fuzz seconds iters:
     Start-SccacheServer
     $buck = Find-Buck2
     if (-not $buck) { Write-Error "buck2 не найден"; exit 1 }
-    $lines = & $buck build -j 8 //host:fentanyl_host //tests:fuzz_coff_audit //tests:fuzz_proto_view //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output
+    $lines = & $buck build -j 8 //host:fentanyl_host //tests:fuzz_coff_audit //tests:fuzz_proto_view //tests:fuzz_fn_jsonkv //tests:test_omni_plugin_obj //plugins:all_plugins_coff --show-output
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $paths = @{}
     foreach ($line in $lines) {
@@ -352,6 +352,7 @@ fuzz seconds iters:
     & (Output '//tests:fuzz_coff_audit') --host-dll (Output '//host:fentanyl_host') --seconds {{seconds}} --iters {{iters}} $objs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & (Output '//tests:fuzz_proto_view') --seconds {{seconds}} --iters {{iters}}
+    & (Output '//tests:fuzz_fn_jsonkv') --seconds {{seconds}} --iters {{iters}}
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "ok fuzz" -ForegroundColor Green
     exit 0
@@ -1015,6 +1016,16 @@ vscript-coverage-check:
 # (PushBack(Front())/PushFront(Back())/Emplace build-before-relocate)
 # + InplaceVec ExtendFrom empty Bump guard (T1 234197 -> 236466 = +2269
 # deque, all 872415 -> 874704 = +2289 measured on this tree); re-pinned to fact.
+# SAM-186 (B3-21 fn coroutines/reflect/serialization): tier fixed_string +
+# enum_map as T1 (reflect FieldKind/Doc/Since/Group require them per TASK.md;
+# both were untiered T1-types from 9d2ca7aca, deps hash/crt+option already tiered).
+# T1 236466 -> 253475 (+7655 reflect Option/Vec/InplaceVec/EnumMap support +
+# annotations, +4088 fixed_string, +5266 enum_map), all 874704 -> 979448
+# (+104744: new coro/json/kv/ser headers); re-pinned to fact.
+# Merge SAM-186 + dev SAM-177/SAM-180 (this merge): union of both sides -
+# HEAD 979448 + dev fn/enum_info.hpp 1342 (untiered EnumInfo<E> descriptor)
+# = 980790 measured on the merged tree (exact; T0 lean 74540 exact,
+# T1 253475 exact, tier/dota edges unchanged); re-pinned to fact.
 # Merge SAM-179 + SAM-180/dev (this merge): union of both sides -
 # HEAD SAM-179 (io.hpp/timers.hpp/settings.hpp + clock EngineClock/EngineTime,
 # all 910429) + dev-only SAM-180 fn growth + manifest (874704 - 805584 = 69120).
@@ -1081,6 +1092,18 @@ vscript-coverage-check:
 # priority-donation growth: sync/sync_send/task/exec_core/exec_sched) + 1342
 # (SAM-177 untiered fn/enum_info.hpp) = 888804 measured on the merged tree
 # (exact; T0 lean 74540 exact, T1 236466 exact); re-pinned to fact.
+# Merge SAM-186 + dev SAM-163/SAM-177 (this merge, union): all 980790 (HEAD:
+# SAM-186 coro/json/kv/ser + enum_info descriptor) + 12758 (dev SAM-163
+# priority-donation: sync/sync_send/task/exec_core/exec_sched) + 28113
+# (HEAD-side review-fix growth after the 980790 pin: coro +2338, json +15270,
+# kv +3897, reflect +3329, ser +3279) = 1021661 measured on the merged tree
+# (exact; T0 lean 74540 exact, T1 253475 + 3329 reflect = 256804 exact,
+# tier/dota edges unchanged); re-pinned to fact.
+# SAM-186 CI fix 3 (MSVC + clang): portable noinline (#if _MSC_VER __declspec /
+# __attribute__((noinline))) in option_core/option_ops/result_core/result_ops,
+# fn:: aliases for kv Parse/Write, json WriteDoubleRaw qualification, reflect
+# single-arg SettingLo/Hi, hash Combine disambiguation (T0 lean 74540 -> 74745
+# = +205, all 1045530 -> 1045950 = +420 measured on this tree); re-pinned to fact.
 # Merge SAM-179 + dev SAM-163 (this merge, union): 922962 (HEAD) + 12758
 # (dev-only SAM-163 priority-donation growth: sync/sync_send/task/exec_core/
 # exec_sched) = 935720 measured on the merged tree (exact; T0 lean 74540
@@ -1172,11 +1195,42 @@ vscript-coverage-check:
 # overload for LP64 and documented it; the comment lines are the +79).
 # T1 256476 exact, tier/dota edges unchanged; re-pinned to fact.
 # just fn-budget-check
+# Merge SAM-186 + dev SAM-184/SAM-163 (this merge, union): all 1102088 =
+# 1045950 (HEAD: SAM-186 coro/json/kv/ser + review fixes) + 55202 (dev:
+# 944006 dev pin - 888804 pre-dev base = SAM-184 fault/option/result/parallel
+# + SAM-163 priority donation + enum_info descriptor) + 936 (kv.hpp 14766 ->
+# 15702 post-pin drift on the merged tree) measured on the merged tree
+# (exact; T0 lean 85541 = 85336 dev + 205 portable-noinline/hash, T1 280650 =
+# 269886 HEAD + 10764 dev algo, tier/dota edges unchanged); re-pinned to fact.
+# Merge SAM-186 + dev SAM-185/SAM-184/SAM-163 (this merge, union): all 1204183 =
+# 1102088 (HEAD: SAM-186 coro/json/kv/ser + review fixes) + 102095 (dev SAM-185
+# side: geom 32529 + stats 34832 new, simd +21561, math +3927, rand +9246)
+# measured on the merged tree (exact; T0 lean 85541 exact, T1 280650 + 9246
+# rand = 289896, tier/dota edges unchanged); re-pinned to fact.
+# SAM-186 CI fix 3: re-pin T1 289896 -> 290176 (+280) and all 1204183 ->
+# 1205312 (+1129) to fact (CI + local measure agree). The delta is exactly
+# the fix-1 correctness hunk byte-for-byte: reflect.hpp +280 (T1: ProbeArg
+# operator T&& for move-only members + comment), inplace_vec.hpp +715
+# (Data()/const Data() for json InternStr Slot migration), fault.hpp +67
+# (FaultFrame operator==), option_ops.hpp +61 (portable noinline for
+# MSVC/clang), json.hpp +6 (Slot -> Data, same logic). T0 lean 85541
+# unchanged (exactly at max); tier/dota edges unchanged.
+# SAM-186 review fix 3 (round 3): re-pin T1 290176 -> 294314 (+4138)
+# and all 1205312 -> 1220264 (+14952) to fact. The delta is the
+# review-fix-2 drift (+3453/+14267: coro +2329, json +4719, reflect
+# +521, ser +3766, str +2932) plus the StripSetting const/volatile
+# specializations (reflect.hpp +685, T1). T0 lean 85541 unchanged
+# (exactly at max); tier/dota edges unchanged.
+# Merge SAM-186 + dev SAM-187/SAM-178 (this merge, union): all 1220264 (HEAD:
+# SAM-186 coro/json/kv/ser + review fixes) + 4652 (dev SAM-178 review fix 1:
+# manifest.hpp 14792 -> 15691) = 1224916 measured on the merged tree (exact;
+# T0 lean 85541 exact, T1 294314 exact - dev touches no lean/T1 file);
+# re-pinned to fact.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 87057
-    $t1max = 256692
+    $t0max = 87860
+    $t1max = 294374
     # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (dev side of
     # this merge, union): 1050753 (dev) + 49969 (SAM-179-only fn growth:
     # io 11571 + settings 15381 + timers 17490 + clock delta 2864 +
@@ -1194,11 +1248,30 @@ fn-budget-check:
     # FieldName failed); TickFields/StopFields now iterate via Tie+apply
     # without names. Fix-2 stop_token move ops stay (T0 lean 87057 exact,
     # T1 256692 exact, reflect 39265); re-pinned to fact.
-    $allmax = 1143292
+    # Merge SAM-186 + dev SAM-179 (this merge, union): 1224916 (HEAD SAM-186) +
+    # 49969 (dev-only SAM-179 growth: io 11571 + settings 15381 + timers 17490 +
+    # clock delta 2864 + timer_wheel delta 2663) = 1274885 measured on the merged
+    # tree (exact; T0 lean 85541 / T1 294314 carry HEAD exact, tier/dota edges
+    # unchanged); re-pinned to fact.
+    # Merge SAM-186 + dev SAM-188 (this merge, union): 1274885 (HEAD SAM-186:
+    # coro/json/kv/ser + review fixes) + 39521 (dev SAM-188-only files, disjoint:
+    # compat 9522 + log 11743 + bench 8342 + test 9914) + 2774 (shared-file union
+    # drift: portable FN_NOINLINE + doc comments in crt +349, hash +79,
+    # option_core +1028, option_ops +434, result_core +450, result_ops +434) =
+    # 1317180 measured on the merged tree (exact; T0 lean 87447 = 85541 HEAD +
+    # 1906 noinline/doc hunks, T1 294314 carry HEAD exact, tier/dota edges
+    # unchanged); re-pinned to fact.
+    # Merge SAM-192 + dev (this merge, union): all 1317653 = 1317180 (dev pin)
+    # + 413 (SAM-192-only stop_token move ops, disjoint file) + 60 (reflect.hpp
+    # ProbeArg comment union: CancelSource + InplaceVec notes) measured on the
+    # merged tree (exact; T0 lean 87860 = 87447 dev + 413 stop_token, T1 294374
+    # = 294314 dev + 60 reflect comment, tier/dota edges unchanged); re-pinned
+    # to fact.
+    $allmax = 1317653
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','strbuf','ring_buffer','scratch_kv','fixed','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
-    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel')
+    $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
+    $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel','coro','json','kv','ser')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
     foreach ($h in $t1) { $tier[$h] = 1 }
@@ -1246,7 +1319,7 @@ fn-budget-check:
     if ($umbrellaUsers.Count -ne 0) { Write-Error ("fn-budget-check FAIL: umbrella include banned, use granular fn/ headers: " + $umbrellaUsers[0].Path + ":" + $umbrellaUsers[0].LineNumber + " " + $umbrellaUsers[0].Line.Trim()); exit 1 }
     $omniUmbrella = Select-String -Path 'sdk/include/dota/omni.hpp' -Pattern '#include "(fn/core_stl|nx/core_stl|fn/ext)\.hpp"' | Select-Object -First 1
     if ($omniUmbrella) { Write-Error "fn-budget-check FAIL: dota/omni.hpp must use granular fn/ headers, not an umbrella ($($omniUmbrella.Line.Trim()))"; exit 1 }
-    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @(); timer_wheel = @() }
+    $t2dota = @{ exec = @(); parallel = @('dota/detail/abi_autogen.hpp'); task = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); speculate = @(); math = @(); persist = @(); exec_core = @('dota/detail/abi_autogen.hpp', 'dota/units.hpp'); exec_sched = @('dota/detail/abi_autogen.hpp'); exec_algo = @(); timer_wheel = @(); coro = @(); json = @(); kv = @(); ser = @() }
     foreach ($h in $t2) {
         $got = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "(dota/[^"]+)"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique | Sort-Object)
         $want = @($t2dota[$h] | Sort-Object)
