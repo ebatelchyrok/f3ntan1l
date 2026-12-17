@@ -665,14 +665,14 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
       const Unit &u = w.Get(e);
       if (!u.alive || u.team == own_team)
         continue;
-      const uint32_t near = detail::NearestOwn(w, own, own_count, e);
-      if (near == kNoIndex)
+      const uint32_t nearest = detail::NearestOwn(w, own, own_count, e);
+      if (nearest == kNoIndex)
         continue;
       const float r = rng.NextFloat01();
       if (r < m.tuning.sample_attack_p)
-        w.Attack(e, near);
+        w.Attack(e, nearest);
       else if (r < m.tuning.sample_flee_p)
-        detail::FleeFrom(w, e, near, m.tuning.flee_distance);
+        detail::FleeFrom(w, e, nearest, m.tuning.flee_distance);
     }
     return;
   }
@@ -683,14 +683,14 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
     if (!u.alive || u.team == own_team)
       continue;
     if (m.policy == EnemyPolicy::Likely) {
-      const uint32_t near = detail::NearestOwn(w, own, own_count, e);
-      if (near == kNoIndex)
+      const uint32_t nearest = detail::NearestOwn(w, own, own_count, e);
+      if (nearest == kNoIndex)
         continue;
       const float frac = u.max_hp > 0.0f ? u.hp / u.max_hp : 1.0f;
       if (frac < m.tuning.flee_hp_frac)
-        detail::FleeFrom(w, e, near, m.tuning.flee_distance);
+        detail::FleeFrom(w, e, nearest, m.tuning.flee_distance);
       else
-        w.Attack(e, near);
+        w.Attack(e, nearest);
     } else { // EnemyPolicy::Worst: жадное давление на самого слабого своего.
       uint32_t weak = kNoIndex;
       float weak_frac = 1.0f;
@@ -1044,5 +1044,3 @@ static_assert(std::is_trivially_copyable_v<dota::sim::SearchConfig>,
               "sim_search::SearchConfig must stay trivially copyable (AGENTS.md p.4)");
 static_assert(std::is_trivially_copyable_v<dota::sim::SearchState>,
               "sim_search::SearchState must stay trivially copyable (AGENTS.md p.4)");
-
-...[truncated 15918 chars]

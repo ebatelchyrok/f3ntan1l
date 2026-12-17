@@ -26875,9 +26875,9 @@ void Sam233HookAttackNearest(sim::World &w, uint32_t enemy, void *ctx) noexcept 
   ++(*h->calls);
   if (h->own == nullptr)
     return;
-  const uint32_t near = sim::detail::NearestOwn(w, h->own, h->own_count, enemy);
-  if (near != sim::kNoIndex)
-    w.Attack(enemy, near);
+  const uint32_t nearest = sim::detail::NearestOwn(w, h->own, h->own_count, enemy);
+  if (nearest != sim::kNoIndex)
+    w.Attack(enemy, nearest);
 }
 
 sim::SearchConfig Sam233KillCfg() noexcept {
