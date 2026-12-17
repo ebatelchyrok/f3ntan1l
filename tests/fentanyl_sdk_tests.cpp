@@ -112,6 +112,7 @@
 #include "../host/src/snapshot_ring.hpp"
 #include "dota/generated/names/vphysics2.gen.hpp" // Name(E): включается по требованию
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
+#include <new> // placement new ветви sim::World в BranchHeap (SAM-228)
 
 // Dependent alias: a requires-expression outside a template is ill-formed
 // when a requirement is invalid ([expr.prim.req]); negative checks below
@@ -26534,6 +26535,403 @@ bool RunSuiteSam190(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-228: cheap world branch ====================
+// plan_v3 W-01…W-05, W-17 (В6-1): Fork COW, Fidelity, модель (шаг, движение,
+// атаки, способности, откаты), детерминизм, память ветви в арене.
+void Sam228HexStun(sim::World &w, uint32_t caster, uint32_t target) noexcept {
+  (void)caster;
+  if (sim::Unit *v = w.Mutable(target); v != nullptr)
+    v->stun_until = w.Time().seconds + 2.0f;
+}
+
+sim::Unit Sam228Melee(uint64_t id, float x, uint8_t team, float hp = 1000.0f) noexcept {
+  sim::Unit u;
+  u.id = Handle{id};
+  u.pos = Vec3{x, 0.0f, 0.0f};
+  u.team = team;
+  u.hp = hp;
+  u.max_hp = hp;
+  u.mana = 600.0f;
+  u.max_mana = 600.0f;
+  u.move_speed = 300.0f;
+  u.attack_damage = 100.0f;
+  u.attack_range = 150.0f;
+  u.attack_point = 0.3f;
+  u.attack_interval = 1.0f;
+  u.projectile_speed = 0.0f;
+  return u;
+}
+
+sim::AbilitySpec Sam228Nuke(bool known = true) noexcept {
+  sim::AbilitySpec s;
+  s.id = Hash("sam228_nuke");
+  s.mana_cost = 100.0f;
+  s.cooldown = 8.0f;
+  s.cast_point = 0.5f;
+  s.damage = 180.0f;
+  s.kind = sim::DamageKind::Magical;
+  s.radius = 0.0f;
+  s.known = known;
+  return s;
+}
+
+sim::World Sam228NukeDuel() noexcept {
+  sim::World w;
+  sim::Unit a = Sam228Melee(1u, 0.0f, 2u);
+  a.abilities[0] = Sam228Nuke();
+  (void)w.AddUnit(a);
+  sim::Unit v = Sam228Melee(2u, 400.0f, 3u);
+  v.magic_resist = 0.25f;
+  (void)w.AddUnit(v);
+  return w;
+}
+
+bool RunSuiteSam228(const HostBindings &host, const dota::detail::CoreApiTable *api) {
+  (void)api;
+  std::printf("[Suite SAM-228] Cheap world branch: Fork, Sim, model, fidelity...\n");
+
+  // 1. Layout: тривиально копируемые value-типы в одном чанке 8 KiB.
+  {
+    static_assert(std::is_trivially_copyable_v<sim::Unit>);
+    static_assert(std::is_trivially_copyable_v<sim::World>);
+    sim::World w;
+    CHECK(w.Size() == 0u);
+    CHECK(w.FidelityLevel() == sim::Fidelity::Normal);
+    CHECK(w.Time().seconds == 0.0f);
+    CHECK(w.Tick() == 0u);
+    CHECK(!w.HasUnknown() && w.UnknownCount() == 0u);
+    CHECK(w.PendingCount() == 0u && w.DroppedStrikes() == 0u);
+    CHECK(w.DirtyRows() == 0u && w.ForkCostBytes() > 0u);
+  }
+
+  // 2. Движение по прямой + шаг тика (одинаково на всех точностях).
+  for (sim::Fidelity f : {sim::Fidelity::Coarse, sim::Fidelity::Normal, sim::Fidelity::Fine}) {
+    sim::World w(sim::SimConfig{f, Duration{1.0f / 30.0f}, Duration{3.0f}, 7u});
+    (void)w.AddUnit(Sam228Melee(1u, 0.0f, 2u));
+    CHECK(w.MoveTo(0u, Vec3{300.0f, 0.0f, 0.0f}));
+    w.Advance(Duration{1.0f});
+    CHECK(w.Get(0u).pos.x == 300.0f);
+    CHECK(!w.Get(0u).has_move);
+    CHECK(w.Tick() == 30u);
+    CHECK_NEAR(w.Time().seconds, 1.0, 1e-4);
+  }
+
+  // 3. Автоатака в упор: точный урон, смерть, мёртвые не приказываются.
+  {
+    sim::World w;
+    (void)w.AddUnit(Sam228Melee(1u, 0.0f, 2u));
+    (void)w.AddUnit(Sam228Melee(2u, 100.0f, 3u));
+    CHECK(w.Attack(0u, 1u));
+    w.Advance(Duration{1.0f});
+    CHECK(w.Get(1u).hp == 900.0f);
+    CHECK(w.Get(1u).alive);
+    CHECK(w.PendingCount() == 0u);
+    // Добивание: урон сверх hp — труп с hp 0, приказы мёртвым — ложь.
+    sim::Unit *v = w.Mutable(1u);
+    CHECK(v != nullptr);
+    v->hp = 50.0f;
+    w.Advance(Duration{1.0f});
+    CHECK(!w.Get(1u).alive && w.Get(1u).hp == 0.0f);
+    CHECK(!w.Attack(0u, 1u));
+    CHECK(!w.MoveTo(1u, Vec3{}));
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::BadSlot);
+  }
+
+  // 4. Способность: вердикты, мана, откат, точка каста через очередь.
+  {
+    sim::World w = Sam228NukeDuel();
+    CHECK(w.Cast(0u, 3u, 1u) == sim::CastVerdict::BadSlot);
+    CHECK(w.Cast(0u, 9u, 1u) == sim::CastVerdict::BadSlot);
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    CHECK(w.Get(0u).mana == 500.0f);
+    CHECK(w.PendingCount() == 1u);
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::OnCooldown);
+    w.Advance(Duration{0.4f});
+    CHECK(w.Get(1u).hp == 1000.0f); // точка каста 0.5с ещё не вышла
+    CHECK(w.PendingCount() == 1u);
+    w.Advance(Duration{0.2f});
+    CHECK(w.PendingCount() == 0u);
+    CHECK(w.Get(1u).hp == 865.0f); // 180 магического x (1 - 0.25)
+    w.Advance(Duration{8.0f});
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    // NoMana / Silenced / Stunned / CasterDead / TargetDead.
+    sim::Unit *c = w.Mutable(0u);
+    CHECK(c != nullptr);
+    c->mana = 0.0f;
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::NoMana);
+    c->mana = 600.0f;
+    c->silence_until = 100.0f;
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Silenced);
+    c->silence_until = 0.0f;
+    c->stun_until = 100.0f;
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Stunned);
+    c->stun_until = 0.0f;
+    c->alive = false;
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::CasterDead);
+    c->alive = true;
+    sim::Unit *t = w.Mutable(1u);
+    CHECK(t != nullptr);
+    t->alive = false;
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::TargetDead);
+  }
+
+  // 5. Точность: Coarse бьёт сразу, Normal ждёт полёт снаряда.
+  {
+    for (sim::Fidelity f : {sim::Fidelity::Coarse, sim::Fidelity::Normal}) {
+      sim::World w(sim::SimConfig{f, Duration{1.0f / 30.0f}, Duration{3.0f}, 11u});
+      sim::Unit a = Sam228Melee(1u, 0.0f, 2u);
+      a.attack_range = 600.0f;
+      a.projectile_speed = 900.0f;
+      (void)w.AddUnit(a);
+      (void)w.AddUnit(Sam228Melee(2u, 450.0f, 3u));
+      CHECK(w.Attack(0u, 1u));
+      w.Advance(Duration{0.4f});
+      if (f == sim::Fidelity::Coarse) {
+        CHECK(w.Get(1u).hp == 900.0f);
+        CHECK(w.PendingCount() == 0u);
+      } else {
+        CHECK(w.Get(1u).hp == 1000.0f);
+        CHECK(w.PendingCount() == 1u);
+        w.Advance(Duration{0.5f});
+        CHECK(w.Get(1u).hp == 900.0f);
+        CHECK(w.PendingCount() == 0u);
+      }
+    }
+  }
+
+  // 6. Fine: крит x2 и уклонение детерминированы; хеш ловит расхождение.
+  {
+    sim::World n;
+    sim::Unit a = Sam228Melee(1u, 0.0f, 2u);
+    (void)n.AddUnit(a);
+    (void)n.AddUnit(Sam228Melee(2u, 100.0f, 3u));
+    sim::World f(sim::SimConfig{sim::Fidelity::Fine, Duration{1.0f / 30.0f}, Duration{3.0f}, 5u});
+    sim::Unit ac = Sam228Melee(1u, 0.0f, 2u);
+    ac.crit_chance = 1.0f;
+    ac.crit_mult = 2.0f;
+    (void)f.AddUnit(ac);
+    (void)f.AddUnit(Sam228Melee(2u, 100.0f, 3u));
+    CHECK(n.Attack(0u, 1u) && f.Attack(0u, 1u));
+    n.Advance(Duration{1.0f});
+    f.Advance(Duration{1.0f});
+    CHECK(n.Get(1u).hp == 900.0f);
+    CHECK(f.Get(1u).hp == 800.0f);
+    CHECK(n.Hash() != f.Hash());
+    // Уклонение 1.0: удар испаряется, hp цел.
+    sim::World e(sim::SimConfig{sim::Fidelity::Fine, Duration{1.0f / 30.0f}, Duration{3.0f}, 5u});
+    (void)e.AddUnit(Sam228Melee(1u, 0.0f, 2u));
+    sim::Unit dodger = Sam228Melee(2u, 100.0f, 3u);
+    dodger.evasion = 1.0f;
+    (void)e.AddUnit(dodger);
+    CHECK(e.Attack(0u, 1u));
+    e.Advance(Duration{1.0f});
+    CHECK(e.Get(1u).hp == 1000.0f);
+    // Детерминизм: те же вводы — тот же хеш; форки одного корня совпадают,
+    // расхождение после разных вводов — нет.
+    sim::World d1 = Sam228NukeDuel();
+    sim::World d2 = Sam228NukeDuel();
+    CHECK(d1.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    CHECK(d2.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    d1.Advance(Duration{1.0f});
+    d2.Advance(Duration{1.0f});
+    CHECK(d1.Hash() == d2.Hash());
+    sim::World g1 = d1.Fork();
+    sim::World g2 = d1.Fork();
+    CHECK(g1.Hash() == g2.Hash());
+    g1.Advance(Duration{0.5f});
+    CHECK(g1.Hash() != g2.Hash());
+  }
+
+  // 7. Сплэш: бьёт цель и чужих рядом, своих не задевает.
+  {
+    sim::World w;
+    sim::Unit c = Sam228Melee(1u, 0.0f, 2u);
+    c.abilities[0] = Sam228Nuke();
+    c.abilities[0].radius = 200.0f;
+    (void)w.AddUnit(c);
+    sim::Unit primary = Sam228Melee(2u, 0.0f, 3u);
+    primary.hp = 500.0f;
+    primary.max_hp = 500.0f;
+    (void)w.AddUnit(primary);
+    sim::Unit ally = Sam228Melee(3u, 100.0f, 2u);
+    ally.hp = 500.0f;
+    ally.max_hp = 500.0f;
+    (void)w.AddUnit(ally);
+    sim::Unit foe2 = Sam228Melee(4u, 150.0f, 3u);
+    foe2.hp = 500.0f;
+    foe2.max_hp = 500.0f;
+    (void)w.AddUnit(foe2);
+    sim::Unit distant = Sam228Melee(5u, 1000.0f, 3u);
+    distant.hp = 500.0f;
+    distant.max_hp = 500.0f;
+    (void)w.AddUnit(distant);
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    w.Advance(Duration{1.0f});
+    CHECK(w.Get(1u).hp == 320.0f);
+    CHECK(w.Get(3u).hp == 320.0f);
+    CHECK(w.Get(2u).hp == 500.0f);
+    CHECK(w.Get(4u).hp == 500.0f);
+  }
+
+  // 8. W-17: неизвестная механика помечается; своя — через CastCustom.
+  {
+    sim::World w = Sam228NukeDuel();
+    sim::Unit *c = w.Mutable(0u);
+    CHECK(c != nullptr);
+    c->abilities[0] = Sam228Nuke(false);
+    CHECK(!w.HasUnknown());
+    CHECK(w.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    CHECK(w.HasUnknown() && w.UnknownCount() == 1u);
+    w.Advance(Duration{1.0f});
+    CHECK(w.Get(1u).hp == 865.0f); // урон как описан, уверенность — у потребителя
+    // Хекс кодом: стан 2с — жертва не кастует и не идёт, потом оживает.
+    sim::World h = Sam228NukeDuel();
+    h.CastCustom(0u, 1u, Sam228HexStun);
+    CHECK(h.Get(1u).stun_until == 2.0f);
+    CHECK(h.Cast(1u, 0u, 0u) == sim::CastVerdict::Stunned);
+    CHECK(h.MoveTo(1u, Vec3{900.0f, 0.0f, 0.0f}));
+    h.Advance(Duration{1.0f});
+    CHECK(h.Get(1u).pos.x == 400.0f);
+    h.Advance(Duration{1.5f});
+    CHECK(h.Get(1u).pos.x > 400.0f);
+  }
+
+  // 9. Fork: шапка в сотни байт, дельты по числу записей, независимость.
+  {
+    sim::World root;
+    (void)root.AddUnit(Sam228Melee(1u, 0.0f, 2u));
+    (void)root.AddUnit(Sam228Melee(2u, 400.0f, 3u));
+    sim::World f = root.Fork();
+    CHECK(f.Size() == 2u);
+    CHECK(f.DirtyRows() == 0u);
+    CHECK(f.ForkCostBytes() < 2u * sizeof(sim::Unit));
+    CHECK(root.DirtyRows() == 0u);
+    CHECK(f.MoveTo(0u, Vec3{300.0f, 0.0f, 0.0f}));
+    CHECK(f.DirtyRows() == 1u);
+    f.Advance(Duration{1.0f});
+    CHECK(f.Get(0u).pos.x == 300.0f);
+    CHECK(root.Get(0u).pos.x == 0.0f); // родитель не тронут
+    // Второй форк того же корня: те же вводы — тот же хеш.
+    sim::World f2 = root.Fork();
+    CHECK(f2.MoveTo(0u, Vec3{300.0f, 0.0f, 0.0f}));
+    f2.Advance(Duration{1.0f});
+    CHECK(f.Hash() == f2.Hash());
+    // Форк форка наследует базу; свои записи не трогают родителя.
+    const uint64_t f_hash = f.Hash();
+    sim::World g = f.Fork();
+    CHECK(g.Size() == 2u && g.DirtyRows() == 0u);
+    sim::Unit ward;
+    ward.id = Handle{9u};
+    ward.pos = Vec3{100.0f, 100.0f, 0.0f};
+    ward.team = 2u;
+    auto oi = g.AddUnit(ward);
+    CHECK(oi.HasValue() && *oi == 2u);
+    CHECK(g.Size() == 3u && f.Size() == 2u && root.Size() == 2u);
+    CHECK(f.Hash() == f_hash);
+    // Таблица полна — пусто, честно.
+    sim::World full;
+    for (uint32_t k = 0; k < sim::kUnitCapacity; ++k) {
+      sim::Unit u = Sam228Melee(100u + k, 0.0f, 2u);
+      CHECK(full.AddUnit(u).HasValue());
+    }
+    sim::Unit extra = Sam228Melee(999u, 0.0f, 2u);
+    CHECK(!full.AddUnit(extra).HasValue());
+  }
+
+  // 10. Capture снимка + явный путь Snap -> Unit (FromFrozen).
+  {
+    host.MockReset();
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    (void)PopAllOrders(host);
+    host.Tick(910, 0.033f);
+    sim::World w = sim::World::Capture();
+    CHECK(w.HasClock() && w.Epoch() == 910u);
+    CHECK(w.Size() > 0u);
+    bool seen_hero = false;
+    for (uint32_t i = 0; i < w.Size(); ++i) {
+      if (w.Get(i).hp == 850.0f && w.Get(i).max_hp == 1000.0f)
+        seen_hero = true;
+    }
+    CHECK(seen_hero);
+    const CHero hero_now(Handle{s.hero});
+    Snap<CHero> snap = CaptureSnap(hero_now);
+    sim::Unit u = sim::Unit::FromFrozen(snap.Frozen().Id(), snap.Frozen());
+    CHECK(u.hp == 850.0f && u.max_hp == 1000.0f && u.alive);
+    sim::World w2;
+    auto oi = w2.AddUnit(u);
+    CHECK(oi.HasValue());
+    CHECK(w2.Get(*oi).hp == 850.0f);
+    host.MockReset();
+  }
+
+  // 11. Ветвь живёт в арене ветви (BranchHeap): размещение + форк + free.
+  {
+    size_t before_bytes = 0, before_count = 0;
+    CHECK(api->Mem_ClassStats(static_cast<uint8_t>(MemClass::Branch), &before_bytes, &before_count));
+    void *mem = fn::mem::BranchHeap::Alloc(sizeof(sim::World), alignof(sim::World));
+    CHECK(mem != nullptr);
+    sim::World *w = new (mem) sim::World();
+    (void)w->AddUnit(Sam228Melee(1u, 0.0f, 2u));
+    void *child = fn::mem::BranchHeap::Alloc(sizeof(sim::World), alignof(sim::World));
+    CHECK(child != nullptr);
+    sim::World *f = new (child) sim::World(w->Fork());
+    CHECK(f->Size() == 1u && f->DirtyRows() == 0u);
+    size_t mid_bytes = 0, mid_count = 0;
+    CHECK(api->Mem_ClassStats(static_cast<uint8_t>(MemClass::Branch), &mid_bytes, &mid_count));
+    CHECK(mid_count == before_count + 2u);
+    f->~World();
+    fn::mem::BranchHeap::Free(child, sizeof(sim::World), alignof(sim::World));
+    w->~World();
+    fn::mem::BranchHeap::Free(mem, sizeof(sim::World), alignof(sim::World));
+    size_t after_bytes = 0, after_count = 0;
+    CHECK(api->Mem_ClassStats(static_cast<uint8_t>(MemClass::Branch), &after_bytes, &after_count));
+    CHECK(after_count == before_count);
+  }
+
+  // 12. Бенч: Fork и шаг (цифры в PR; границы щедрые, не флакают).
+  {
+    sim::World w;
+    for (uint32_t k = 0; k < 4u; ++k) {
+      sim::Unit u = Sam228Melee(10u + k, static_cast<float>(k) * 200.0f, (k % 2u) + 2u);
+      (void)w.AddUnit(u);
+    }
+    constexpr int kIters = 20000;
+    volatile uint64_t sink = 0u;
+    auto t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < kIters; ++i) {
+      sim::World f = w.Fork();
+      sink += f.Size() + f.DirtyRows();
+    }
+    auto t1 = std::chrono::steady_clock::now();
+    const double fork_ns =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count() / static_cast<double>(kIters);
+    sim::World duel = Sam228NukeDuel();
+    (void)duel.Attack(0u, 1u);
+    (void)duel.Attack(1u, 0u);
+    t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < kIters; ++i) {
+      if ((i % 128) == 0) {
+        // Мир умирает за ~300 живых шагов: обновляем дуэль, иначе дальше
+        // меряем мёртвый мир с early-out вместо живого шага.
+        duel = Sam228NukeDuel();
+        (void)duel.Attack(0u, 1u);
+        (void)duel.Attack(1u, 0u);
+      }
+      duel.Step();
+    }
+    t1 = std::chrono::steady_clock::now();
+    const double step_ns =
+        std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count() / static_cast<double>(kIters);
+    std::printf("[Suite SAM-228] bench Fork: %.2f ns/op, Step: %.2f ns/op\n", fork_ns, step_ns);
+    CHECK(fork_ns < 50000.0 && step_ns < 50000.0);
+    (void)sink;
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-228] PASSED\n");
+  return true;
+}
+
 // SAM-178: две ступеньки для end-to-end теста Extension (реестр + вызов).
 static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
 static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
@@ -28839,6 +29237,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam187(host, api);
   ok = ok && RunSuiteSam190(host, api);
+  ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
