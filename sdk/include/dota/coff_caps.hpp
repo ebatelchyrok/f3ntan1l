@@ -145,6 +145,39 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   return nullptr;
 }
 
+// SAM-191 (plan_v3 K-09): `const uint32_t DotaPluginRestart` — сырое значение
+// fn::RestartStrategy из манифеста (one_for_one/rest_for_one/one_for_all).
+// Отсутствие экспорта = OneForOne (дефолт). Чужое значение — E1019.
+inline constexpr char kManifestRestartSymbol[] = "DotaPluginRestart";
+
+// What: предикат ошибки загрузки E1019 для стратегии супервизии из манифеста.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
+  if (v > 2)
+    return "unknown restart strategy in plugin manifest (DotaPluginRestart): "
+           "want 0 (one_for_one), 1 (one_for_all) or 2 (rest_for_one)";
+  return nullptr;
+}
+
+// What: сырой экспорт DotaPluginRestart обязан повторять kManifest.restart.
+// Хост читает стратегию только из экспорта (без выполнения кода плагина),
+// поэтому экспорт инициализируется из манифеста:
+//   DOTA_EXPORT_ATTR const uint32_t DotaPluginRestart =
+//       static_cast<uint32_t>(kManifest.restart);
+// Иначе объявленная стратегия и исполняемая молча расходятся (дефолт
+// OneForOne). Сверка — static_assert у экспорта, как ManifestExportsMatch
+// для имени/зависимостей (dllexport-переменная — не константное выражение,
+// сравнить саму переменную нельзя, только литерал инициализатора).
+// Low-level: чистое constexpr-сравнение, без вербов хоста.
+// Cost: compile time only.
+// Thread: compile time.
+constexpr bool ManifestRestartMatches(uint32_t restart_export,
+                                      const ::fn::Manifest &m) noexcept {
+  return restart_export == static_cast<uint32_t>(m.restart);
+}
+
 // SAM-175: право -> группы API (проверка при загрузке модуля).
 //   kCapDraw -> kCapUI, kCapFiles -> kCapConfig (группы уже есть);
 //   kCapNet/kCapRaw -> сами себе (общий бит);

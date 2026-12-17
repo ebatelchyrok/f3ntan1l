@@ -22,11 +22,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <string_view>
 
 namespace dota {
 
 // Фаза тика Dota: решение считается в Think, ордера уходят только в Orders.
-// Порядок объявления — порядок наступления в тике.
+//
+// plan_v3 R-10 держит полную таблицу фаз (Hook/Ingest/Events/Think/Decide/
+// Arbitrate/Apply/Frame/Idle): первые пять значений — исходная пятёрка SDK
+// (числа стабильны), остальные дописаны в порядке таблицы R-10. Числовой
+// порядок НЕ равен порядку наступления в тике: хост ведёт фазы как
+// Ingest → Think → Decide → Frame → Idle (см. FentanylTick), а Hook,
+// Events, Arbitrate и Apply называют слоты драйвера/маяка плагина.
+// Think/Decide/Frame — те же точки, что Think/Orders/Draw видели раньше:
+// Decide — возврат задач и сбор ордеров, Apply — отправка движку, Frame —
+// отрисовка. Имя фазы — оно же полоса профиля (Profiler_BeginZone).
 enum class TickPhase : uint8_t {
     Unknown = 0,
     PreUpdate = 1,
@@ -34,6 +44,58 @@ enum class TickPhase : uint8_t {
     Orders = 3,
     PostOrders = 4,
     Draw = 5,
+    Hook = 6,      // R-10: перехваты пакетов и вызовов (HookCtx)
+    Ingest = 7,    // R-10: чтение мира, новая версия снимка
+    Events = 8,    // R-10: разбор событий тика, подписки dota::On
+    Decide = 9,    // R-10: возврат задач, сбор предложений ордеров
+    Arbitrate = 10, // R-10: конвейер ордеров (мидлвари, конфликты)
+    Apply = 11,    // R-10: отправка ордеров движку, квитанции
+    Frame = 12,    // R-10: отрисовка оверлеев (DrawCtx)
+    Idle = 13,     // R-10: Background и IdleCtx на E-ядрах
+};
+
+// What: имя фазы тика; оно же полоса профиля и подпись в журнале ядра.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view TickPhaseName(TickPhase p) noexcept {
+    switch (p) {
+    case TickPhase::Unknown: return "unknown";
+    case TickPhase::PreUpdate: return "pre-update";
+    case TickPhase::Think: return "think";
+    case TickPhase::Orders: return "orders";
+    case TickPhase::PostOrders: return "post-orders";
+    case TickPhase::Draw: return "draw";
+    case TickPhase::Hook: return "hook";
+    case TickPhase::Ingest: return "ingest";
+    case TickPhase::Events: return "events";
+    case TickPhase::Decide: return "decide";
+    case TickPhase::Arbitrate: return "arbitrate";
+    case TickPhase::Apply: return "apply";
+    case TickPhase::Frame: return "frame";
+    case TickPhase::Idle: return "idle";
+    }
+    return "unknown";
+}
+
+// What: метка «опоздал на N тиков» для работы, не успевшей в тик N.
+// Low-level: номер тика из GameRules_GetTick, чистая арифметика вычитания.
+// Cost: один верб чтения тика, без аллокаций и блокировок.
+// Thread: игровой поток (Decide) — там deferred-работа возвращается в N+1.
+//
+// Что не успело в тик N, возвращается в Decide тика N+1 с этой меткой:
+// from_tick ставится при откладывании, LateByTicks — при возврате; метка
+// видна в профиле и в журнале ядра рядом с фазой decide.
+struct TickLate {
+    uint32_t from_tick = 0;
+
+    // What: сколько тиков прошло с откладывания (0 — успели в свой тик).
+    // Low-level: вычитание номеров тиков, без вербов хоста.
+    // Cost: нет аллокаций, нет блокировок.
+    // Thread: игровой поток, фаза Decide.
+    constexpr uint32_t LateByTicks(uint32_t now_tick) const noexcept {
+        return now_tick >= from_tick ? now_tick - from_tick : 0;
+    }
 };
 
 // Жизненный цикл сущности (§4.4, SAM-63): событие создания приходит в фазе

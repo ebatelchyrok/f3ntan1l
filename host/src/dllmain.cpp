@@ -226,24 +226,151 @@ FENTANYL_HOST_API size_t FentanylCoffGetApiProcDenyForTest(char *out,
 FENTANYL_HOST_API void FentanylShutdownHost() {
   host::builtin::ShutdownAll();
   host::ImGui_UninstallHooks();
+  // K-09 review: сторож-тред останавливается до teardown — опрос PollWatchdog
+  // посреди UnloadAll запрещён (раньше тред жил до деструктора менеджера).
+  host::GetModuleManager().StopWatchdogThread();
   host::GetModuleManager().UnloadAll();
   host::GetEventBus().Clear();
   host::GetSchemaBridge().Shutdown();
 }
 
+// SAM-191 (plan_v3 R-10): one OnTickPhase event per phase transition, so a
+// plugin can mirror the host clock into its own PhaseBeacon. Cheap: one
+// locked scan per transition, early-out with no subscribers (same shape as
+// OnUpdate/OnFrame below).
+void PublishTickPhase(dota::TickPhase p) {
+  const uint32_t v = static_cast<uint32_t>(p);
+  host::GetEventBus().Publish(dota::Hash64Str("OnTickPhase"), &v, sizeof(v));
+}
+
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt) {
   host::FrameTickArm();
+  // SAM-191 (plan_v3 R-10): the host owns the phase clock. Every phase is a
+  // profiler band (TickPhaseName) around its real stage; work that missed
+  // tick N returns in Decide of N+1 with a TickLate mark. Hook/Events/
+  // Arbitrate/Apply name driver/plugin-beacon slots but have no dedicated
+  // host stage in this tick, so the tick does not enter them.
+  host::TickDriver().EnterPhase(dota::TickPhase::Ingest);
+  PublishTickPhase(dota::TickPhase::Ingest);
+  const uint64_t ingest_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Ingest));
   host::GetSchemaBridge().BeginTick(tick_count, dt);
+  host_impl::Profiler_EndZone(ingest_zone);
+  host::TickDriver().EnterPhase(dota::TickPhase::Think);
+  PublishTickPhase(dota::TickPhase::Think);
+  const uint64_t think_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Think));
   // SAM-159: kernel state hop Ready -> Running on the first tick (K-02).
   host::GetModuleManager().MarkTicked();
+  // SAM-191: every tick faults flight entries hung past 3 s (the exit path
+  // only sees code that returned).
+  // Review (K-09): опрос только с игрового потока не ловит повисший тик —
+  // сторож-тред опрашивает реестр и между тиками, и при wedged-потоке.
+  host::GetModuleManager().EnsureWatchdogThread();
+  host::GetModuleManager().PollWatchdog();
+  host_impl::Profiler_EndZone(think_zone);
+  host::TickDriver().EnterPhase(dota::TickPhase::Decide);
+  PublishTickPhase(dota::TickPhase::Decide);
+  {
+    const uint64_t decide_zone = host_impl::Profiler_BeginZone(
+        dota::TickPhaseName(dota::TickPhase::Decide));
+    const host::TickPhaseDriver::DrainStats dst =
+        host::TickDriver().DrainDecide(tick_count);
+    host_impl::Profiler_EndZone(decide_zone);
+    if (dst.late != 0) {
+      char msg[192]{};
+      std::snprintf(msg, sizeof(msg),
+                    "[Fentanyl] Decide drained %u deferred item(s), %u late "
+                    "(worst %u tick(s))\n",
+                    static_cast<unsigned>(dst.ran),
+                    static_cast<unsigned>(dst.late),
+                    static_cast<unsigned>(dst.max_late));
+      OutputDebugStringA(msg);
+      // Review: опоздание видно не только в дебаг-канале, но и в профиле
+      // (FlightRecord) и журнале ядра (LongTick, код — худшее опоздание в
+      // тиках), как обещает TickPhaseDriver. Продюсер Defer для Decide
+      // появится с конвейером ордеров; тип Ticket принадлежит ему же.
+      dota::FlightRecordEntry rec{};
+      rec.tick = tick_count;
+      rec.game_time = host::g_Runtime.game_time;
+      rec.category = 3; // Anomaly
+      rec.tag_hash = dota::Hash("fentanyl/decide_late");
+      {
+        std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
+        host::RecordInternalLocked(rec);
+      }
+      host::HostJournal().Record(tick_count, host::CoreEvent::LongTick, 0,
+                                dst.max_late);
+    }
+  }
   host::GetModuleManager().PollHotReload();
+  host::TickDriver().EnterPhase(dota::TickPhase::Frame);
+  PublishTickPhase(dota::TickPhase::Frame);
+  const uint64_t frame_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Frame));
   host::builtin::TickAll(tick_count, dt);
   host::GetEventBus().Publish(dota::Hash64Str("OnUpdate"), &dt, sizeof(dt));
   host::GetEventBus().Publish(dota::Hash64Str("OnFrame"), nullptr, 0);
+  host_impl::Profiler_EndZone(frame_zone);
+  host::TickDriver().EnterPhase(dota::TickPhase::Idle);
+  PublishTickPhase(dota::TickPhase::Idle);
+  const uint64_t idle_zone = host_impl::Profiler_BeginZone(
+      dota::TickPhaseName(dota::TickPhase::Idle));
   // SAM-123 [R11]: граница тика для replay-рекордера (дешёвый снимок
   // меты + постановка чанка в очередь; диск пишет фоновый поток).
   host::ReplayOnTickEnd(tick_count);
   host::FrameTickDisarm();
+  host_impl::Profiler_EndZone(idle_zone);
+}
+
+// SAM-191: single-ladder execution + supervision + watchdog + phases
+// (host-only, no CoreApiTable change, no ABI bump). ForceEnable is the
+// "enable anyway" surface for UI/CLI; the rest are Suite 191 hooks into the
+// same prod paths (explicit clocks, no sleeps).
+FENTANYL_HOST_API void FentanylNotifyMatchEndForTest() {
+  host::GetModuleManager().NotifyMatchEnd();
+}
+FENTANYL_HOST_API bool FentanylForceEnableModule(const wchar_t *path) {
+  return path ? host::GetModuleManager().ForceEnableModule(path) : false;
+}
+FENTANYL_HOST_API bool FentanylModuleRestartForTest(const wchar_t *path,
+                                                   uint32_t *out_strategy) {
+  return path ? host::GetModuleManager().RestartStrategyFor(path,
+                                                             out_strategy)
+              : false;
+}
+FENTANYL_HOST_API bool FentanylComponentFaultForTest(
+    const wchar_t *path, uint32_t failed, uint32_t total, uint32_t *out_begin,
+    uint32_t *out_count) {
+  return path ? host::GetModuleManager().OnComponentFault(
+                    path, failed, total, out_begin, out_count)
+              : false;
+}
+FENTANYL_HOST_API int
+FentanylWatchdogSimulateForTest(const wchar_t *path, uint64_t elapsed_us) {
+  return path ? host::GetModuleManager().WatchdogSimulateForTest(path,
+                                                                 elapsed_us)
+              : -1;
+}
+FENTANYL_HOST_API bool FentanylDeferDecideForTest(uint32_t from_tick) {
+  return host::GetModuleManager().DeferDecideForTest(from_tick);
+}
+FENTANYL_HOST_API bool FentanylExpireLadderPauseForTest(const wchar_t *path) {
+  return path ? host::GetModuleManager().ExpireLadderPauseForTest(path)
+              : false;
+}
+FENTANYL_HOST_API int FentanylWatchdogEnterHangForTest(const wchar_t *path,
+                                                      uint64_t age_us) {
+  return path ? host::GetModuleManager().WatchdogEnterHangForTest(path,
+                                                                  age_us)
+              : -1;
+}
+FENTANYL_HOST_API bool FentanylSupervisionVerbForTest(
+    const wchar_t *path, uint32_t failed, uint32_t total, uint32_t *out_begin,
+    uint32_t *out_count) {
+  return path ? host::GetModuleManager().SupervisionVerbForTest(
+                    path, failed, total, out_begin, out_count)
+              : false;
 }
 
 // SAM-123 [R11]: управление записью replay (UTF-8 пути/имена, ABI плагинов
@@ -814,6 +941,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
     host::builtin::ShutdownAll();
     host::ImGui_UninstallHooks();
     host::SetDllDetachState(true, lpReserved != nullptr);
+    // K-09 review: как в FentanylShutdownHost — сторож-тред останавливается
+    // до teardown, опрос посреди выгрузки запрещён.
+    host::GetModuleManager().StopWatchdogThread();
     host::GetModuleManager().UnloadAll();
     host::GetEventBus().Clear();
     host::GetSchemaBridge().Shutdown();

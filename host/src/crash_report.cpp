@@ -412,11 +412,13 @@ std::wstring PdbPathForObj(const std::wstring &obj_path) {
 }
 
 bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
-                       const void *fault_addr) noexcept {
+                       const void *fault_addr,
+                       bool hold_till_update) noexcept {
   if (!env)
     return false;
   CrashReportSnapshot snap{};
-  if (!GetModuleManager().MarkFaultedByEnv(env, code, fault_addr, &snap))
+  if (!GetModuleManager().MarkFaultedByEnv(env, code, fault_addr, &snap,
+                                           hold_till_update))
     return false; // чужой env или уже Faulted: containment уже применён
   {
     // Тот же поток, флаги ещё висят: стек крэша и последний FN_ASSERT.
@@ -441,13 +443,17 @@ bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
     rec.game_time = g_Runtime.game_time;
     rec.category = 3; // Anomaly
     rec.tag_hash = code;
+    // RecordInternalLocked — locked-форма: зовём строго под g_Ind.mtx.
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
     RecordInternalLocked(rec);
   }
   {
+    // SAM-191: short user text by recovery profile (recovery.md); the full
+    // report is the crash-report file (path in the plugin status).
     char toast[192]{};
-    std::snprintf(toast, sizeof(toast),
-                  "Plugin %s crashed (0x%08X), stopped with error",
+    std::snprintf(toast, sizeof(toast), "Plugin %s: %s (0x%08X)",
                   NarrowStem(snap.plugin_path).c_str(),
+                  RecoveryPolicy::UserText(snap.recovery_action),
                   static_cast<unsigned>(code));
     ImGui_Notify(3, toast);
   }

@@ -329,14 +329,48 @@ void DispatchMockNetInterceptors(bool is_recv, uint32_t msg_id, void* payload, s
         // EventBus::Publish liveness guard), then run survivors under SEH
         // like EventBus subscribers so a crashing interceptor cannot take
         // the host down. The crasher is unregistered so it fires only once.
+        // SAM-191: every entry registers in the watchdog flight registry
+        // (kernel_process.hpp), like menu callbacks and pool tasks: the
+        // 250 ms mark lands on HostWatchdogExit, a 3 s overrun faults the
+        // module, and code that never returns is caught by PollWatchdog
+        // on the next tick with fault_addr = the interceptor.
         if (!host::GetModuleManager().IsLiveCodeAddress(
                 reinterpret_cast<const void*>(buf[i].cb)))
             continue;
+        const void* cb_addr = reinterpret_cast<const void*>(buf[i].cb);
+        const uint32_t tag =
+            static_cast<uint32_t>(msg_id ^ (is_recv ? 0x9E3779B9u : 0u));
+        const int flight = host::WatchdogFlights().EnterAt(
+            cb_addr, tag, host::HostQpcUs(),
+            host::WatchdogPolicy::EntryLevel::Hook);
         uint8_t action = 0;
-        if (!InvokeNetInterceptorInner(buf[i].cb, buf[i].ctx, payload, size, &action)) {
-            OutputDebugStringA("[Fentanyl] SEH exception in Net interceptor; "
-                               "unregistering the crashing interceptor\n");
+        const bool ran = InvokeNetInterceptorInner(buf[i].cb, buf[i].ctx,
+                                                   payload, size, &action);
+        uint64_t elapsed_us = 0;
+        if (flight >= 0)
+            host::WatchdogFlights().ExitAt(flight, host::HostQpcUs(),
+                                           &elapsed_us);
+        const bool hang =
+            (host::HostWatchdogExit(cb_addr, tag, elapsed_us) ==
+             host::WatchdogPolicy::Verdict::Hang);
+        if (!ran || hang) {
+            if (hang)
+                OutputDebugStringA("[Fentanyl] hang (3 s) in Net interceptor; "
+                                   "unregistering it, plugin stopped with "
+                                   "error\n");
+            else
+                OutputDebugStringA("[Fentanyl] SEH exception in Net "
+                                   "interceptor; unregistering the crashing "
+                                   "interceptor\n");
             UnregisterNetInterceptorById(buf[i].id);
+            // K-09: перехватчик входит с уровнем Hook (pinned) — зависание
+            // держит модуль выключенным до обновления/включения, как в
+            // PollWatchdog (без само-перезапуска по лестнице).
+            if (hang)
+                host::HostOnPluginFault(
+                    host::CoffEnvForAddress(cb_addr),
+                    host::WatchdogPolicy::kHangFaultCode, cb_addr,
+                    true /* hold_till_update */);
             continue;
         }
         if (action == 2u) return; // Drop: absorbed
@@ -537,11 +571,39 @@ void Gfx_RenderBakedSurface(uint64_t surf_id, dota::Vec2 /*pos*/, bool (*bake_cb
     if (should_bake && bake_cb) {
         // SEH: a crashing bake callback must not take the host down. On a
         // crash the surface is marked clean so the crasher is not re-invoked
-        // on every frame.
+        // on every frame. SAM-191: the bake registers in the watchdog
+        // flight registry like menu callbacks — the 250 ms mark lands on
+        // HostWatchdogExit, a 3 s overrun faults the module, and a bake
+        // that never returns is caught by PollWatchdog with fault_addr =
+        // the bake callback.
+        const void* bake_addr = reinterpret_cast<const void*>(bake_cb);
+        const uint32_t bake_tag =
+            static_cast<uint32_t>(surf_id ^ (surf_id >> 32));
+        const int bake_flight = host::WatchdogFlights().EnterAt(
+            bake_addr, bake_tag, host::HostQpcUs());
         bool keep_dirty = false;
-        if (!InvokeBakeInner(bake_cb, ctx, &keep_dirty)) {
+        const bool bake_ok = InvokeBakeInner(bake_cb, ctx, &keep_dirty);
+        uint64_t bake_elapsed_us = 0;
+        if (bake_flight >= 0)
+            host::WatchdogFlights().ExitAt(bake_flight, host::HostQpcUs(),
+                                           &bake_elapsed_us);
+        const bool bake_hang =
+            (host::HostWatchdogExit(bake_addr, bake_tag, bake_elapsed_us) ==
+             host::WatchdogPolicy::Verdict::Hang);
+        if (!bake_ok) {
             OutputDebugStringA("[Fentanyl] SEH exception in bake callback; "
                                "surface left clean\n");
+            keep_dirty = false;
+        } else if (bake_hang) {
+            OutputDebugStringA("[Fentanyl] hang (3 s) in bake callback; "
+                               "surface left clean, plugin stopped with "
+                               "error\n");
+            // K-09: bake входит с уровнем Game (pinned) — зависание держит
+            // модуль выключенным до обновления/включения, как в PollWatchdog.
+            host::HostOnPluginFault(
+                host::CoffEnvForAddress(bake_addr),
+                host::WatchdogPolicy::kHangFaultCode, bake_addr,
+                true /* hold_till_update */);
             keep_dirty = false;
         }
         std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
