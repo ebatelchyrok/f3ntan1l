@@ -110,6 +110,86 @@ constexpr DisableSet operator&(Disable a, Disable b) noexcept {
     return DisableSet{a} & DisableSet{b};
 }
 
+// Hierarchical status tag (plan_v3 A-07): a StateSet view with named groups.
+// `Status::Disabled` covers every crowd-control state at once, so
+// `unit.Has(Tag::Disabled)` (see CNPC::Has(Tag)) is one call for the whole
+// class. Tag is a distinct type so it never collides with Has(State),
+// Has<Buff> or Has<AbilityWithApplies>.
+struct Tag {
+  StateSet mask{};
+
+  constexpr Tag() noexcept = default;
+  constexpr explicit Tag(State s) noexcept : mask() { mask |= s; }
+  constexpr explicit Tag(StateSet m) noexcept : mask(m) {}
+
+  constexpr bool operator==(const Tag &) const noexcept = default;
+
+  // Issue spelling t.Has(Tag::Disabled) for the canonical Status::Disabled.
+  static const Tag Disabled;
+};
+
+constexpr Tag operator|(Tag a, Tag b) noexcept {
+  return Tag{a.mask | b.mask};
+}
+constexpr Tag operator|(Tag a, State b) noexcept {
+  StateSet m = a.mask;
+  m |= b;
+  return Tag{m};
+}
+constexpr Tag operator|(State a, Tag b) noexcept { return b | a; }
+
+// Named tag hierarchy (plan_v3 A-07: Status.Disabled.Stun). Single-state tags
+// mirror State one-to-one; Disabled is the crowd-control class (stun, hex,
+// root, silence, mute, disarm, sleep, fear, taunt). Break/invisibility/
+// invulnerability/magic-immunity are states, not crowd control.
+// Coverage note: Sleep/Fear/Taunt/Break have no ModifierState counterpart,
+// so the live state verbs never report them today; they resolve only through
+// the kCodedTags table once codegen carries their kStates facts (today the
+// table covers the hex class: Disarmed/Hexed/Silenced). Has(Tag) answers
+// from what the engine exposes, not from the Disabled spelling alone.
+namespace Status {
+inline constexpr Tag Stunned{State::Stunned};
+inline constexpr Tag Hexed{State::Hexed};
+inline constexpr Tag Rooted{State::Rooted};
+inline constexpr Tag Silenced{State::Silenced};
+inline constexpr Tag Muted{State::Muted};
+inline constexpr Tag Disarmed{State::Disarmed};
+inline constexpr Tag Sleep{State::Sleep};
+inline constexpr Tag Fear{State::Fear};
+inline constexpr Tag Taunt{State::Taunt};
+inline constexpr Tag Break{State::Break};
+inline constexpr Tag Invulnerable{State::Invulnerable};
+inline constexpr Tag MagicImmune{State::MagicImmune};
+inline constexpr Tag Invisible{State::Invisible};
+inline constexpr Tag Disabled = Stunned | Hexed | Rooted | Silenced | Muted |
+                                Disarmed | Sleep | Fear | Taunt;
+} // namespace Status
+
+inline const Tag Tag::Disabled = Status::Disabled;
+
+namespace tags_detail {
+// Modifier facts the codegen carries today (buffs.gen.hpp kStates): exactly
+// the buffs below. CNPC::Has(Tag) consults this table in addition to the live
+// state verbs, so states applied by modifiers with no ModifierState
+// counterpart (Sleep/Fear/Taunt/Break class) still resolve when the codegen
+// learns them.
+// shortcut: hand-synced with codegen; when kStates facts grow, extend this
+// table (tags.hpp static_asserts every entry against modifiers::*::kStates).
+struct CodedTag {
+  BuffId id;
+  StateSet states;
+};
+inline constexpr CodedTag kCodedTags[] = {
+    {BuffId::Modifier_SheepstickDebuff, State::Disarmed | State::Hexed | State::Silenced},
+    {BuffId::Modifier_LionVoodoo, StateSet{} | State::Hexed},
+};
+// Union of every state the kCodedTags rows resolve (hand-synced with the
+// rows above; tags.hpp static_asserts each row against modifiers::*::kStates).
+// shortcut: when codegen facts grow, extend the rows and this union together.
+inline constexpr StateSet kCodedStates =
+    State::Disarmed | State::Hexed | State::Silenced;
+} // namespace tags_detail
+
 // A generated buff: a CModifier-derived value type with
 // `static constexpr BuffId kId` (any form converting to BuffId).
 template <typename T>

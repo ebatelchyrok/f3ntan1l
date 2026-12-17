@@ -1316,11 +1316,13 @@ fn-budget-check:
     # exactly at max, tier/dota edges unchanged); re-pinned to fact.
     # SAM-196 review fix 2 follow-up: all 1327731 + 99 (fn/migrate.hpp 2902 ->
     # 3001: kDeclared same-layout opt-in + docs; T0 lean/T1 unchanged).
-    # Pre-pin for the pending dev merge (union, no overlapping fn/ edits on
-    # either side: this tree 1327830 measured on disk + dev-side fn/signal.hpp
-    # 7876 from SAM-200) = 1335706; T0 lean 88354 / T1 294374 unchanged
-    # (signal/migrate untiered on both sides). docs/fn_tiers.json keeps the
-    # current-tree fact until the merge, then regenerate it and re-pin exact.
+    # SAM-200 (dev): all 1324829 + 7876 (new fn/signal.hpp 7876:
+    # fn::Signal<T> + fn::rx::Computed<T>, plan_v3 A-08; T0 lean/T1 untouched,
+    # tier/dota edges unchanged); re-pinned to fact.
+    # Merge SAM-196 + dev SAM-200 (this merge, union): all 1332705 (dev pin:
+    # SAM-200 signal.hpp 7876) + 3001 (SAM-196-side fn/migrate.hpp K-10) =
+    # 1335706 measured on the merged tree (exact; T0 lean 88354 / T1 294374
+    # unchanged, tier/dota edges unchanged); re-pinned to fact.
     $allmax = 1335706
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')

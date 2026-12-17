@@ -84,8 +84,8 @@
 //              World::IsUnderEnemyTower(pos, me)
 //   Spell      me.GetAbility<abilities::LionFingerOfDeath>()
 //   Item       if (auto hex = me.Item<items::Sheepstick>())
-//   Buff       me.Has<buffs::Modifier_Stunned>()
-//              me.GetBuff<buffs::Modifier_Stunned>()
+//   Buff       me.Has<modifiers::Modifier_Stunned>()
+//              me.GetBuff<modifiers::Modifier_Stunned>()
 //   Cast       script::CastIfReady(*hex, target)
 //              script::CastAtIfReady(spell, pos)     point spells
 //              script::TriggerIfReady(spell)         no-target
@@ -198,7 +198,7 @@
 //   Config     Config::Save("profile")  Config::Load("profile")
 //   Numbers    1200_u  0.5_s  80_ms  200_hp   (dota::literals)
 //
-// Typed ids live in dota::abilities, dota::items, dota::buffs, dota::heroes.
+// Typed ids live in dota::abilities, dota::items, dota::modifiers, dota::heroes.
 // Schema fields on a generated class are methods: hero.Mana(),
 // modifier.StackCount().
 //
