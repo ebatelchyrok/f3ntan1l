@@ -93,12 +93,13 @@ struct BeginCast : events::payload::DotaPlayerBeginCast::View {
 // Task spelling for the cast-routing subscription (plan_v3 A-08 example
 // `On<ev::AbilityCast>().Where(...).Enemy()`): the player BeginCast event.
 // Filter by ability inside Where — Abilityname() carries the hashed ability
-// name, compared against the compile-time hash (no strings at runtime):
+// name, compared against the compile-time enum id (no strings at runtime):
 //   On<ev::AbilityCast, &Self::OnCast> on{};
 //   auto bound = on.Bind(&self)
 //                    .Where([](const ev::AbilityCast &c) {
 //                      auto ab = c.Abilityname();
-//                      return ab.HasValue() && *ab == Hash("item_blink");
+//                      return ab.HasValue() &&
+//                             *ab == static_cast<Hash32>(ItemId::Blink);
 //                    })
 //                    .Enemy();
 using AbilityCast = BeginCast;

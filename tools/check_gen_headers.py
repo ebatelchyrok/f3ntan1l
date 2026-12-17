@@ -383,12 +383,16 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on both sides) = 11749996 at 82 files, re-measured via this tool's output
 # on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
 # member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11761298  # Merge SAM-200 + dev SAM-193 (this merge,
-# union): 11756151 (dev: SAM-191 + SAM-193 fault.hpp growth below) + 5147
-# (HEAD SAM-200: entities.hpp CNPC::Has(Tag) tag-class check +
-# CNPC::Sources<B> caster query, disjoint files) = 11761298 at 82 files,
-# re-measured via this tool's output on the merged tree (omni ratio steady
-# at ~2.25x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11761975  # SAM-200 review fix 1: 11761298 + 677
+# (review-fix remarks in buff_types.hpp/entities.hpp/tags.hpp, all inside
+# the existing lion closure; file count steady at 82, no new includes —
+# on.hpp/tags.hpp/signal.hpp stay omni-only; omni ratio steady at ~2.25x);
+# re-pinned to fact, measured via this tool's output on this tree.
+# Merge SAM-200 + dev SAM-193 (union): 11756151 (dev: SAM-191 + SAM-193
+# fault.hpp growth below) + 5147 (HEAD SAM-200: entities.hpp CNPC::Has(Tag)
+# tag-class check + CNPC::Sources<B> caster query, disjoint files) =
+# 11761298 at 82 files, re-measured via this tool's output on the merged
+# tree (omni ratio steady at ~2.25x); re-pinned to fact.
 # SAM-200: 11751274 + 5147 (entities.hpp: CNPC::Has(Tag)
 # tag-class check + CNPC::Sources<B> caster query, both in the lion closure;
 # no new includes, omni ratio steady at ~2.25x; re-pinned to fact.
