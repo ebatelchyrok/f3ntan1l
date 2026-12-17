@@ -5,7 +5,7 @@
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
 // file is the descriptor snapshot: 601 verbs,
-// 424 annotated, the rest defaults
+// 425 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
 #include "dota/detail/abi_autogen.hpp"
@@ -614,7 +614,7 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Menu_GetHotkeyMode", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
     {"Menu_SetHotkey", "Runtime", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
     {"Supervision_ReportComponentFault", "Arch", ApiVerbLevel::Any, 0, 30, 1, ApiVerbCost::Normal},
-    {"Exec_EnqueueGame", "Jobs", ApiVerbLevel::Unmarked, 0, 30, 3, ApiVerbCost::Normal},
+    {"Exec_EnqueueGame", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
     {"Exec_EnqueuePool", "Jobs", ApiVerbLevel::Any, 0, 30, 3, ApiVerbCost::Normal},
 };
 

@@ -1119,13 +1119,14 @@ enum class GlobalKind : std::uint8_t;
    * dispatch moved to the host. GameExec/PoolExec route through these        \
    * verbs (IdleExec rides Jobs_LaneSubmit, InlineExec/ReplayExec stay        \
    * host-free). Physical end of the table (append-only): base indices stay   \
-   * stable for legacy same-major plugins. Exec_EnqueueGame is Unmarked,      \
-   * like the Jobs_EnqueueMainTick it fronts: the hop is *initiated* from     \
-   * pool threads (worker->game via ContinuesOn), so a Game level would       \
-   * forbid the primary scenario in static gates. Exec_EnqueuePool is Any     \
-   * (a worker may resubmit pool work); cap None on both. */                  \
+   * stable for legacy same-major plugins. Both Exec_* verbs are Any:       \
+   * the hop is *initiated* from pool threads (worker->game via              \
+   * ContinuesOn for Game, worker may resubmit pool work for Pool), so a     \
+   * Game level would forbid the primary scenario in static gates;            \
+   * the legacy Jobs_EnqueueMainTick they front stays Unmarked.              \
+   * Cap None on both. */                                                     \
   X(void, Exec_EnqueueGame,                                                    \
-    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token))                  \
+    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token)) DOTA_VERB(Any, None, Normal) \
   X(void, Exec_EnqueuePool,                                                    \
     (void (*fn)(void *ctx), void *ctx, uint64_t owner_token)) DOTA_VERB(Any, None, Normal)
 

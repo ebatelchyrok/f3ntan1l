@@ -381,7 +381,7 @@ concept Executor = requires(E& e, void (*fn)(void*) noexcept, void* ctx) {
     requires std::is_same_v<decltype(E::kIsMainTick), const bool>;
     requires std::is_same_v<decltype(E::kCanEmitOrders), const bool>;
     requires std::is_same_v<decltype(E::kAffinity),
-                            ::fn::exec::Affinity>;
+                            const ::fn::exec::Affinity>;
 };
 } // namespace fn
 

@@ -387,10 +387,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # TickPhaseName + TickLate; no new includes) + 112 (DOTA_VERB(Any, None,
 # Normal) + comment on Supervision_ReportComponentFault, required by the
 # verb-levels ratchet; metadata, not an include) = 11751274 at 82 files.
-CLOSURE_BYTES_PIN = 11752825  # SAM-195: 11751274 + 1551 (bridge_def +1013:
-# 2 Exec_EnqueueGame/Exec_EnqueuePool Appendix [Group:Jobs] verbs +
-# abi_autogen +538: kCurrentApiVersion 0x001E000A->0x001E000B, kApiPin/
-# kApiCount 599->601 re-pin; context.hpp/exec_sched.hpp not in lion closure).
+CLOSURE_BYTES_PIN = 11753059  # SAM-195 CI fix 2: 11752825 + 234 (review-1
+# phase.hpp/snapshot.hpp executor notes +147 as measured, +87 DOTA_VERB(Any,
+# None, Normal) on Exec_EnqueueGame required by the verb-levels ratchet;
+# metadata, not an include; context.hpp/exec_sched.hpp not in lion closure).
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
