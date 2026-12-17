@@ -28973,13 +28973,17 @@ bool RunSuiteSam192(const HostBindings &host,
     CHECK(p.scan.IsPaused());
     CHECK(p.scan.Reason() == dota::CancelReason::Unload);
     // Flush abandoned waits so quota blocks are freed before the check.
-    // An abandoned Task wheel-timer block (the 50-tick Script/UnitScripts
-    // waits stopped above) is released only when the wheel reaches its
-    // deadline, and the wheel advances one step per host tick (a single
-    // TimerPumpDispatch per seq-gated drain, not tick_count steps), so pump
-    // past the longest abandoned deadline. Scope/Nursery blocks free
-    // synchronously on destroy and need no pump.
-    for (uint32_t i = 0; i < 64; ++i) host.Tick(2000u + i, 0.033f);
+    // An abandoned wheel-timer block (the 100-tick Nursery wait from section
+    // 4, the 50-tick Script/UnitScripts waits stopped above) is released only
+    // when the wheel reaches its deadline: neither Task::Cancel nor
+    // fn::Scope::Clear destroys the op synchronously, they only drop the
+    // owner ref (AbandonPending / AsyncSlot::Cancel) and the op ref goes out
+    // when the wheel fires into the abandoned receiver. The wheel advances
+    // one step per host tick (a single TimerPumpDispatch per seq-gated
+    // drain, not tick_count steps), and ~14 ticks elapse between the
+    // section-4 arm and this pump, so 128 pumps (14 + 128 > 100) pass the
+    // longest abandoned deadline.
+    for (uint32_t i = 0; i < 128; ++i) host.Tick(2000u + i, 0.033f);
     p.tick_cache.Get() = 5;
     p.tick_cache.BeginTick();
     CHECK(p.tick_cache.Get() == 0);
