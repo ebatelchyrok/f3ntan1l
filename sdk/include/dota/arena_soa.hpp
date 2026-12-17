@@ -16,7 +16,11 @@ namespace dota {
 // Linear per-frame arena allocator: O(1) pointer bump, zero free() calls
 class FrameArena {
 public:
+    // NOTE (SAM-198 fix 4): [[deprecated]] after the template-head — MSVC
+    // 19.44 rejects the attribute before `template <...>` (C2059).
     template <typename T>
+    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
+                 "removal in V3-24, see docs/api_migration.md")]]
     static std::span<T> AllocSpan(size_t count) noexcept {
         if (count == 0) return {};
         if (!detail::g_Api || !detail::g_Api->Arena_Alloc) return {};
@@ -29,12 +33,16 @@ public:
         return {ptr, count};
     }
 
+    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
+                 "removal in V3-24, see docs/api_migration.md")]]
     static void Reset() noexcept {
         if (detail::g_Api && detail::g_Api->Arena_Reset) {
             detail::g_Api->Arena_Reset();
         }
     }
 
+    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
+                 "removal in V3-24, see docs/api_migration.md")]]
     static size_t UsedBytes() noexcept {
         return detail::g_Api && detail::g_Api->Arena_GetUsedBytes
                    ? detail::g_Api->Arena_GetUsedBytes()
@@ -73,7 +81,17 @@ public:
 
     template <typename T>
     std::span<T> AllocSpan(size_t count) noexcept {
-        return FrameArena::AllocSpan<T>(count);
+        // Same bump as FrameArena::AllocSpan, inlined so the recommended
+        // path does not call the deprecated static surface.
+        if (count == 0) return {};
+        if (!detail::g_Api || !detail::g_Api->Arena_Alloc) return {};
+        void* raw = detail::g_Api->Arena_Alloc(sizeof(T) * count, alignof(T));
+        if (!raw) return {};
+        T* ptr = static_cast<T*>(raw);
+        for (size_t i = 0; i < count; ++i) {
+            ::new (static_cast<void*>(ptr + i)) T{};
+        }
+        return {ptr, count};
     }
 
     size_t Mark() const noexcept { return mark_; }
@@ -85,15 +103,19 @@ public:
 // do not remove it here.
 namespace World {
 
+[[deprecated("Legacy static entry (SAM-198): use dota::q::Heroes()/g.Heroes(); "
+             "removal in V3-24, see docs/api_migration.md")]]
 inline SoAEntityView SoA() noexcept {
     return detail::g_Api && detail::g_Api->World_GetSoAView
                ? detail::g_Api->World_GetSoAView()
                : SoAEntityView{};
 }
 
-inline nx::TempVec<CHero, 16> EnemyHeroes() noexcept {
-    nx::TempVec<CHero, 16> out;
-    CHero me = LocalHero();
+[[deprecated("Legacy static entry (SAM-198): use g.Heroes()/dota::q; removal "
+             "in V3-24, see docs/api_migration.md")]]
+inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
+    fn::TempVec<CHero, 16> out;
+    CHero me = ::dota::Heroes::GetLocal();
     auto my_team = me ? me.Team() : Enum::TeamNum::None;
     const auto all = ::dota::Heroes::All();
     if (all.Empty()) return out;

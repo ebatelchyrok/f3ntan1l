@@ -383,19 +383,24 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on both sides) = 11749996 at 82 files, re-measured via this tool's output
 # on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
 # member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11761975  # SAM-200 review fix 1: 11761298 + 677
-# (review-fix remarks in buff_types.hpp/entities.hpp/tags.hpp, all inside
-# the existing lion closure; file count steady at 82, no new includes —
-# on.hpp/tags.hpp/signal.hpp stay omni-only; omni ratio steady at ~2.25x);
-# re-pinned to fact, measured via this tool's output on this tree.
+# SAM-198: 11751274 + 3305 (entities.hpp: A-25
+# short-form getters Owner/Name/Ability/Caster/Parent/Ready + canonical
+# Hero/Creep/Building/Ability/Item aliases; dota::Unit stays the SAM-173
+# snapshot row so no Unit alias here; 82 files, no new includes in closure,
+# re-measured via this tool's output on this tree).
+# SAM-200: 11751274 + 5147 (entities.hpp: CNPC::Has(Tag)
+# tag-class check + CNPC::Sources<B> caster query, both in the lion closure;
+# no new includes, omni ratio steady at ~2.25x; re-pinned to fact.
 # Merge SAM-200 + dev SAM-193 (union): 11756151 (dev: SAM-191 + SAM-193
 # fault.hpp growth below) + 5147 (HEAD SAM-200: entities.hpp CNPC::Has(Tag)
 # tag-class check + CNPC::Sources<B> caster query, disjoint files) =
 # 11761298 at 82 files, re-measured via this tool's output on the merged
 # tree (omni ratio steady at ~2.25x); re-pinned to fact.
-# SAM-200: 11751274 + 5147 (entities.hpp: CNPC::Has(Tag)
-# tag-class check + CNPC::Sources<B> caster query, both in the lion closure;
-# no new includes, omni ratio steady at ~2.25x; re-pinned to fact.
+# SAM-200 review fix 1: 11761298 + 677 (review-fix remarks in
+# buff_types.hpp/entities.hpp/tags.hpp, all inside the existing lion closure;
+# file count steady at 82, no new includes — on.hpp/tags.hpp/signal.hpp stay
+# omni-only; omni ratio steady at ~2.25x) = 11761975 at 82 files, re-pinned
+# to fact, measured via this tool's output on this tree.
 # SAM-191: 11749996 + 1166 (phase.hpp: R-10
 # TickPhase Hook..Idle + TickPhaseName + TickLate; no new includes) + 112
 # (DOTA_VERB(Any, None, Normal) + comment on Supervision_ReportComponentFault,
@@ -407,6 +412,20 @@ CLOSURE_BYTES_PIN = 11761975  # SAM-200 review fix 1: 11761298 + 677
 # SAM-193 round-1 review: 11755285 + 866 (fault.hpp 10630 -> 11496: dropped
 # counter + truncation mark in author report + Because carry-over; struct
 # size unchanged, no new includes); re-pinned to fact.
+# Merge SAM-198 + dev SAM-193 (this merge, union): 11751274 (base) + 3305
+# (SAM-198 entities.hpp short-form getters + aliases, disjoint) + 4011 + 866
+# (dev SAM-193 fault.hpp E-codes + report sinks + round-1, disjoint) =
+# 11759456 at 82 files, re-measured via this tool's output on the merged
+# tree (no new includes on either side, no member left the closure);
+# re-pinned to fact.
+# Merge SAM-200 + dev SAM-198/SAM-193 (attempt 2, union): 11759456 (dev:
+# SAM-198 getters/aliases + SAM-193 fault E-codes + round-1) + 5147 (HEAD
+# SAM-200: entities.hpp CNPC::Has(Tag) + CNPC::Sources<B>, disjoint) + 677
+# (HEAD SAM-200 review fix 1 remarks in buff_types.hpp/entities.hpp/tags.hpp,
+# disjoint) = 11765280 at 82 files, re-measured via this tool's output on
+# the merged tree (per-side deltas sum exactly: 11759456 + 5147 + 677, no
+# member left the closure, omni ratio steady at 2.25x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11765280
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

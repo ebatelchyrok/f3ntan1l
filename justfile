@@ -2124,6 +2124,21 @@ macro-gate:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-198 (plan_v3 B3-2 A-25/A-26): имена API — геттеры без Get,
+# канонические булевы/короткие формы, удалённые неймспейсы и строковые
+# доменные вызовы под запретом, статики World::/Clocks::/FrameArena::/
+# Watchdog:: в plugins/ только по пинам (ratchet к удалению в В3-24).
+# Stdlib-only python, секунды; самопроверка доказывает, что гейт не слепой.
+# just api-names-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+api-names-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/check/api_names.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/check/api_names.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-172 (plan_v3 D-05): схема KV — неизвестный ключ уходит в отчёт
 # патча и raw IR, смена типа ключа роняет гейт красным звеном.
 # Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит

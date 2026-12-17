@@ -60,14 +60,14 @@ UnitStream<TUnit, MaxCap> operator|(UnitStream<TUnit, MaxCap> s,
 }
 
 template <typename TUnit, size_t MaxCap>
-nx::Option<TUnit> operator|(const UnitStream<TUnit, MaxCap> &s, Nearest n) noexcept {
+fn::Option<TUnit> operator|(const UnitStream<TUnit, MaxCap> &s, Nearest n) noexcept {
   if (!n.any_)
     return {};
   return s.ClosestTo(n.pt_);
 }
 
 template <typename TUnit, size_t MaxCap>
-nx::Option<TUnit> operator|(const UnitStream<TUnit, MaxCap> &s, First) noexcept {
+fn::Option<TUnit> operator|(const UnitStream<TUnit, MaxCap> &s, First) noexcept {
   return s.First();
 }
 
@@ -80,14 +80,14 @@ ObjectStream<T, MaxCap> operator|(ObjectStream<T, MaxCap> s,
 }
 
 template <typename T, size_t MaxCap>
-nx::Option<T> operator|(const ObjectStream<T, MaxCap> &s, Nearest n) noexcept {
+fn::Option<T> operator|(const ObjectStream<T, MaxCap> &s, Nearest n) noexcept {
   if (!n.any_)
     return {};
   return s.ClosestTo(n.pt_);
 }
 
 template <typename T, size_t MaxCap>
-nx::Option<T> operator|(const ObjectStream<T, MaxCap> &s, First) noexcept {
+fn::Option<T> operator|(const ObjectStream<T, MaxCap> &s, First) noexcept {
   return s.First();
 }
 
