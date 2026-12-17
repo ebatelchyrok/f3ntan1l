@@ -87,8 +87,7 @@ namespace detail {
 constexpr float ColScore(float v) noexcept { return v; }
 constexpr float ColScore(double v) noexcept { return static_cast<float>(v); }
 constexpr float ColScore(int v) noexcept { return static_cast<float>(v); }
-constexpr float ColScore(int32_t v) noexcept { return static_cast<float>(v); }
-constexpr float ColScore(uint32_t v) noexcept { return static_cast<float>(v); }
+constexpr float ColScore(unsigned int v) noexcept { return static_cast<float>(v); }
 constexpr float ColScore(Health v) noexcept {
   return static_cast<float>(v.value);
 }
@@ -151,9 +150,9 @@ namespace detail {
 // Cost: one verb; no locks.
 // Thread: game thread in the read phase (borrowed lanes).
 inline SoAEntityView LiveView() noexcept {
-  if (!detail::g_Api || !detail::g_Api->World_GetSoAView)
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetSoAView)
     return SoAEntityView{};
-  return detail::g_Api->World_GetSoAView();
+  return ::dota::detail::g_Api->World_GetSoAView();
 }
 
 // What: local hero handle for Enemy()/Ally().
@@ -161,7 +160,8 @@ inline SoAEntityView LiveView() noexcept {
 // Cost: one verb; no locks.
 // Thread: game thread.
 inline CHero LocalHero() noexcept {
-  return detail::g_Api ? CHero(detail::g_Api->Heroes_GetLocal()) : CHero{};
+  return ::dota::detail::g_Api ? CHero(::dota::detail::g_Api->Heroes_GetLocal())
+                               : CHero{};
 }
 
 // Element traits: every query element exposes a handle key except Sim<T>
@@ -1186,10 +1186,10 @@ inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept 
 // Thread: game thread.
 inline Query<CPhysicalItem, 64> Items() noexcept {
   Query<CPhysicalItem, 64> q;
-  if (!detail::g_Api || !detail::g_Api->World_GetPhysicalItems)
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetPhysicalItems)
     return q;
   PhysicalItemInfoAbi raw[64]{};
-  size_t n = detail::g_Api->World_GetPhysicalItems(raw, 64);
+  size_t n = ::dota::detail::g_Api->World_GetPhysicalItems(raw, 64);
   if (n > 64)
     n = 64;
   for (size_t i = 0; i < n; ++i) {
@@ -1206,10 +1206,10 @@ inline Query<CPhysicalItem, 64> Items() noexcept {
 // Thread: game thread.
 inline Query<Live<CRune>, 32> Runes() noexcept {
   Query<Live<CRune>, 32> q;
-  if (!detail::g_Api || !detail::g_Api->World_GetRunes)
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes)
     return q;
   RuneInfoAbi raw[32]{};
-  size_t n = detail::g_Api->World_GetRunes(raw, 32);
+  size_t n = ::dota::detail::g_Api->World_GetRunes(raw, 32);
   if (n > 32)
     n = 32;
   for (size_t i = 0; i < n; ++i) {
@@ -1274,10 +1274,10 @@ inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
 inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
   (void)snap; // no rune lanes: uniform entry, verb-fetched list
   Query<Snap<CRune>, 32> q;
-  if (!detail::g_Api || !detail::g_Api->World_GetRunes)
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes)
     return q;
   RuneInfoAbi raw[32]{};
-  size_t n = detail::g_Api->World_GetRunes(raw, 32);
+  size_t n = ::dota::detail::g_Api->World_GetRunes(raw, 32);
   if (n > 32)
     n = 32;
   for (size_t i = 0; i < n; ++i) {
@@ -1328,10 +1328,11 @@ inline Query<Sim<CNPC>, 64> SimCreeps(const Branch &branch,
 // Thread: worker pool, inside the branch.
 inline Query<Sim<CRune>, 32> SimRunes(const Branch &branch) noexcept {
   Query<Sim<CRune>, 32> q;
-  if (!detail::g_Api || !detail::g_Api->World_GetRunes || !branch.IsLive())
+  if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes ||
+      !branch.IsLive())
     return q;
   RuneInfoAbi raw[32]{};
-  size_t n = detail::g_Api->World_GetRunes(raw, 32);
+  size_t n = ::dota::detail::g_Api->World_GetRunes(raw, 32);
   if (n > 32)
     n = 32;
   for (size_t i = 0; i < n; ++i) {

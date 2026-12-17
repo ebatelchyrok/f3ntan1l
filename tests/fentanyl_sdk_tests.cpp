@@ -28401,7 +28401,7 @@ bool RunSuiteQ197(const HostBindings &host,
     CAbility laguna{Handle{s.laguna}};
     CHECK(laguna);
     auto qc = dota::q::Heroes().EnemyOf(me_ent).Alive().CastableBy(laguna);
-    auto legacy = ::dota::Entities::Heroes().EnemyOf(me_ent).Alive();
+    auto legacy = ::dota::Entities::Heroes().EnemiesOf(me_ent).Alive();
     size_t manual = 0;
     for (const CHero &h : legacy) {
       const auto r = laguna.CanCast(CNPC(h.Id()));
