@@ -105,7 +105,6 @@ sdk/include/dota/config.hpp:dota::config::Slider::Restore
 sdk/include/dota/config.hpp:dota::config::Slider::Set
 sdk/include/dota/config.hpp:dota::config::Slider::Snapshot
 sdk/include/dota/config.hpp:dota::config::Slider::ToFloat
-sdk/include/dota/config.hpp:dota::config::SnapshotOf
 sdk/include/dota/config.hpp:dota::config::StashFields
 sdk/include/dota/config.hpp:dota::config::StashInstance
 sdk/include/dota/config.hpp:dota::config::StashOne

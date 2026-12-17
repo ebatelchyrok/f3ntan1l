@@ -35,6 +35,7 @@
 #include "dota/human_concepts.hpp"
 #include "fn/persist.hpp"
 #include "fn/reflect.hpp"
+#include "fn/settings.hpp"
 #include "fn/stop_token.hpp"
 
 #include <concepts>
@@ -456,6 +457,66 @@ inline const Record *FindRecord(const Record *recs, size_t n,
   return nullptr;
 }
 
+namespace detail {
+// ---- K-10 шаг 4 / K-14: переименования через маркеры RenamedFrom ----
+
+// What: старое и новое имя из маркера (пустые — не маркер).
+// Low-level: чистый типаж, без вербов хоста.
+// Cost: нет (compile time).
+// Thread: any.
+using ::fn::FixedString;
+template <typename M> struct RenameNames {};
+template <FixedString Old, FixedString New>
+struct RenameNames<::fn::settings::RenamedFrom<Old, New>> {
+  static constexpr std::string_view old_name{Old.value};
+  static constexpr std::string_view new_name{New.value};
+};
+
+// What: старое имя поля leaf по маркерам родителя (пусто — переименования нет).
+// Low-level: один обход полей родителя, без вербов хоста.
+// Cost: O(число полей); нет аллокаций, нет блокировок.
+// Thread: any.
+template <typename T>
+std::string_view AliasFor(const T &obj, std::string_view leaf) noexcept {
+  static_assert(::fn::Reflectable<T>);
+  std::string_view old;
+  ::fn::reflect::ForEachField(obj, [&](std::string_view, const auto &f) {
+    using F = std::remove_cvref_t<decltype(f)>;
+    if constexpr (::fn::settings::IsRenameMarker<F>::value) {
+      if (old.empty() && RenameNames<F>::new_name == leaf)
+        old = RenameNames<F>::old_name;
+    }
+  });
+  return old;
+}
+} // namespace detail
+
+// What: запись блоба по текущему имени, иначе по старому имени из маркера
+// RenamedFrom (переименование без смены версии, K-14); иначе null.
+// Low-level: два линейных поиска по записям, без вербов хоста.
+// Cost: O(записи + поля родителя); нет аллокаций, нет блокировок.
+// Thread: any.
+template <typename T>
+inline const Record *FindRecordAliased(const T &obj, const Record *recs,
+                                       size_t n, std::string_view full,
+                                       std::string_view leaf,
+                                       size_t prefix) noexcept {
+  static_assert(::fn::Reflectable<T>);
+  if (const Record *r = FindRecord(recs, n, full))
+    return r;
+  const std::string_view old = detail::AliasFor(obj, leaf);
+  if (old.empty())
+    return nullptr;
+  char path[128]{};
+  size_t len = prefix;
+  if (len > 0 && len + 1 < 128)
+    path[len++] = '.';
+  for (size_t i = 0; i < old.size() && len + 1 < 128; ++i)
+    path[len++] = old[i];
+  path[len] = '\0';
+  return FindRecord(recs, n, std::string_view(path, len));
+}
+
 // ---- Снапшот поля: полезная нагрузка без id виджетов ----
 
 template <typename F> auto SnapshotOf(const F &f) noexcept {
@@ -491,6 +552,9 @@ void StashFields(const T &obj, Writer &w, char *path, size_t prefix,
       path[len++] = fname[i];
     path[len] = '\0';
     const std::string_view full(path, len);
+    // K-10 шаг 4 / K-14: маркер RenamedFrom — не данные, только старое имя.
+    if constexpr (::fn::settings::IsRenameMarker<F>::value)
+      return;
     if constexpr (IsConfigField<F>) {
       const auto snap = SnapshotOf(field);
       StashOne(w, full, ::fn::TypeTag<SnapshotT<F>>(), &snap, sizeof(snap));
@@ -591,13 +655,17 @@ void RestoreFields(T &obj, const Record *recs, size_t n, char *path,
       path[len++] = fname[i];
     path[len] = '\0';
     const std::string_view full(path, len);
+    // K-10 шаг 4 / K-14: маркер RenamedFrom — не данные, только старое имя.
+    if constexpr (::fn::settings::IsRenameMarker<F>::value)
+      return;
     if constexpr (::fn::Reflectable<F> && !IsConfigField<F> &&
                   !IsEntityHandle<F> && !std::is_arithmetic_v<F> &&
                   !std::is_enum_v<F> && !std::is_pointer_v<F> &&
                   !std::is_same_v<F, ::fn::StopToken>) {
       RestoreFields(field, recs, n, path, len, origin);
     } else {
-      RestoreLeaf(field, FindRecord(recs, n, full), full, origin);
+      RestoreLeaf(field, FindRecordAliased(obj, recs, n, full, fname, prefix),
+                  full, origin);
     }
   });
 }

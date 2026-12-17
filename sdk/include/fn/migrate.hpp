@@ -15,14 +15,22 @@
 //     }
 //   };
 //
-// Rules: the primary template migrates same-layout states field-by-field
-// (its From is State itself, so an unmigrated hop degrades to the safe
-// name+type-checked restore, never to a reinterpreted blob). A hop that
-// needs a layout change MUST specialize: without it the old bytes stay
-// owned by the old generation (dota::reload puts the stash back) and the
-// reload rolls back instead of starting from zeroes. Chains (1 -> 2 -> 3)
-// are one specialization per supported source version; the restore picks
-// the hop matching the stored version, it never guesses.
+// Rules: a hop is honored only when it is explicitly declared — either its
+// From is a dedicated stored layout (From != State) or the specialization
+// sets kDeclared = true for a same-layout hop. The primary template below
+// (From is State itself, kDeclared is false) is NEVER a migration route:
+// dota::reload answers it with kNoRoute, puts the stash blob back untouched,
+// and the host rolls back to the old generation instead of starting from
+// zeroes. A hop that needs a layout change MUST specialize with From set to
+// the stored layout; without it the old bytes stay owned by the old
+// generation and the reload rolls back with the field named, never silently.
+// Direct hops (one specialization per supported source version, FromV set to
+// the stored version and ToV to the live one) migrate straight into the live
+// type; consecutive links Migrator<T, k, k+1> compose into a chain 1 -> 2 ->
+// 3 which the core walks link by link (dota::reload::RestoreMigrated). Every
+// link strict-restores its From from the original blob first: a From field
+// missing from the blob, or one with a changed type, aborts the whole chain
+// as kFieldMismatch (blob put back), it never defaults through Apply.
 //
 // Invariants (AGENTS.md §2/§3/§5): no macros, no exceptions, no RTTI, no
 // CRT/STL containers; header-only, COFF .obj-safe.
@@ -33,9 +41,13 @@ namespace fn {
 
 // Versioned migration from schema FromV to schema ToV for plugin state.
 // Specialize with a nested `From` type (the stored layout) and a static
-// `Apply(const From&, State&)`; see the file header for the shape.
+// `Apply(const From&, State&)`; see the file header for the shape. A
+// same-layout specialization (From is State) additionally sets
+// `static constexpr bool kDeclared = true;` to mark the versions as
+// intentionally compatible; without it the hop is treated as missing.
 template <typename State, uint32_t FromV, uint32_t ToV> struct Migrator {
   using From = State;
+  static constexpr bool kDeclared = false;
   // What: migrates one stored hop into the live state (same-layout default).
   // Low-level: plain field assignment; specializations replace From and body.
   // Cost: one state copy, no allocations, no locks.
