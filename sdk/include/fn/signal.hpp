@@ -194,7 +194,7 @@ public:
 private:
   Fn<T()> eval_;
   const uint64_t *deps_[kMaxDeps]{};
-  uint64_t seen_[kMaxDeps]{};
+  mutable uint64_t seen_[kMaxDeps]{};
   uint8_t ndeps_ = 0;
   mutable T cached_{};
   mutable bool has_ = false;
