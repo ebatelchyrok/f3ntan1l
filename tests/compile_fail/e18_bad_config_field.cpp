@@ -1,5 +1,6 @@
 // SAM-114: произвольный тип как поле cfg.
 // EXPECT: [SAM114-E18]
+// EXPECT: [E1217]
 #include "dota/human_errors.hpp"
 
 namespace {
