@@ -147,7 +147,7 @@ inline Render::FontHandle Font::Body() noexcept {
   if (cell.Get() == 0 && detail::g_Api) {
     cell.Get() = Render::LoadSystemFont(Enum::FontFamily::MuseoSansEx,
                                         Enum::FontCreate::AntiAlias,
-                                        static_cast<int32_t>(Enum::FontWeight::Regular));
+                                        Enum::FontWeight::Regular);
   }
   return cell.Get();
 }
@@ -160,7 +160,7 @@ inline Render::FontHandle Font::Mono() noexcept {
   HotState<int32_t> cell("fentanyl.ui.font.mono", 0);
   if (cell.Get() == 0 && detail::g_Api) {
     cell.Get() =
-        Render::LoadFont("Consolas", static_cast<uint32_t>(Enum::FontCreate::AntiAlias), 400);
+        Render::LoadFont("Consolas", Enum::FontCreate::AntiAlias, 400);
   }
   return cell.Get();
 }
@@ -444,6 +444,8 @@ void Effect(std::string_view key, const Deps &deps, Fn &&fn) {
 }
 
 } // namespace dota::ui
+
+} // namespace dota
 
 namespace dota::hotkey {
 
