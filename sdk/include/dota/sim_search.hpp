@@ -13,22 +13,29 @@
 // ScoreCard (взвешенная сумма); встроенные ScoreKill/HpLeft/ManaLeft/Damage/
 // Risk/Survival/Reach; итог — Outcome (mean/worst/chance/unknown_share).
 // W-09: поиск — грубый проход Coarse по всем комбинациям + уточнение лучших
-// refine_top на refine_fidelity (W-04); таблица транспозиций по хешу предка
-// (повторные планы не пересчитываются); лимит — max_nodes (узлы) и
-// deadline_sec (часы, если есть); anytime — SearchBest валиден после первого
-// узла. W-10: SearchStep продолжается с курсора между тиками, SearchNextTick
-// пересаживает поиск на свежий корень (инкумбент переоценивается первым).
+// refine_top на refine_fidelity (W-04); таблица транспозиций по хешу плана
+// (повторные планы не пересчитываются, движковые политики при runs == 1);
+// бюджет — max_nodes узлов и deadline_sec (часы, если есть), комбинация из
+// runs прогонов атомарна (узел = прогон); anytime — SearchBest валиден после
+// первого узла. W-10: SearchStep продолжается с курсора, SearchNextTick
+// пересаживает поиск на свежий корень с round-robin старта (scan_origin —
+// место остановки прошлого тика, инкумбент переоценивается первым).
 // W-13: поиск вербов в игру не вызывает (ни одного Order_*): Plan применяется
-// только к ветви через ApplyPlan, в игру уходит ордерами своих юнитов через
-// конвейер M-02 (origin = Plan).
+// только к ветви через ApplyPlan/ApplyPlanChecked, в игру уходит только через
+// PlanOwnSteps + PlanTagHash (origin-штамп в OrderOpts.tag_hash) и
+// orders::Submit плагина: чужие шаги отфильтровываются, сухого прогона
+// звеньев M-02 в ветви нет.
 //
 // shortcut: у Likely/Worst нет кастов и предметов (BKB/блинк врага — вне модели
 // World: нет предметов и маны врага как механики отхода); Worst — жадное
 // давление, а не полный минимакс; Sampled-политики — фиксированный набор
-// {атака, бегство, стоять}; многошаговые цепочки — receding horizon (поиск на
-// тик + NextTick), глубина дерева всегда один совместный шаг + horizon;
-// счёта за золото/опыт/визию/объекты нет (в World нет этих строк — появятся с
-// моделью, ScoreFn уже сейчас подключаемый).
+// {атака, бегство, стоять}; союзники (team == own_team, не свои) ведут себя
+// как Passive (их приказы ветвь не трогает), юниты прочих команд считаются
+// противником — намерения Y-12 и бронь слотов M-05 вне модели; многошаговые
+// цепочки — receding horizon (поиск на тик + NextTick), глубина дерева всегда
+// один совместный шаг + horizon; счёта за золото/опыт/визию/объекты нет
+// (в World нет этих строк — появятся с моделью, ScoreFn уже сейчас
+// подключаемый).
 //
 // shortcut: SearchState ~17 КБ (корень World + таблицы): держать в арене ветви
 // (BranchHeap), статике или поле плагина, не на глубоком стеке.
@@ -37,8 +44,8 @@
 // различаются и ветви честно разные.
 // shortcut: deadline_sec работает только при bound-часах (fn::HasClock),
 // иначе лимит — один max_nodes; часы в headless-тестах даёт
-// InitControlledRuntimes, expiry-гонки тестами не покрываются (флаки),
-// покрывается детерминированный бюджет узлов.
+// InitControlledRuntimes, положительный путь покрыт детерминированно через
+// прошедший deadline_at (без сна и гонок), живой expiry тестами не гоняется.
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только Handle,
 // типизированные enum-ID, Duration, fn::Rng; пороги — через EnemyTuning, без
@@ -297,7 +304,8 @@ struct SearchConfig {
 
 // What: входы перечисления (W-07): свои юниты (индексы строк), их команда,
 // варианты приказов по юнитам. Указатели живут только на время InitSearch
-// (состояние хранит копии).
+// (состояние хранит копии). Пустой cfg.ctx.own InitSearch заполняет отсюда
+// (единый источник своих — SearchParams).
 // Low-level: plain data, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -309,8 +317,9 @@ struct SearchParams {
 };
 
 // What: состояние поиска между тиками (W-10): корень-копия, конфиг, копии
-// входов, курсор перечисления, coarse-таблица, очередь refine, таблица
-// транспозиций, лучший ответ, счётчик узлов. Тривиально копируемо.
+// входов, курсор перечисления от scan_origin (round-robin старт эпохи),
+// coarse-таблица, очередь refine, таблица транспозиций, лучший ответ,
+// счётчик узлов. Тривиально копируемо.
 // Low-level: plain data, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: owning thread (шаги — по одному за раз, без воркеров).
@@ -323,6 +332,7 @@ struct SearchState {
   UnitOptions options[kMaxOwnUnits]{};
   uint32_t combos = 0u;
   uint32_t cursor = 0u;
+  uint32_t scan_origin = 0u;
   float coarse[kMaxCandidates]{};
   uint64_t seen_key[kMaxCandidates]{};
   Outcome seen_out[kMaxCandidates]{};
@@ -457,6 +467,23 @@ inline uint64_t PlanHash(const Plan &p) noexcept {
   return h;
 }
 
+// What: один шаг плана внутри ветви (Move/Attack/Cast по строкам).
+// Low-level: MoveTo/Attack/Cast, вербов в игру нет.
+// Cost: ноль; без аллокаций и локов.
+// Thread: owning thread ветви.
+inline bool ApplyStep(World &w, const PlanStep &s) noexcept {
+  switch (s.kind) {
+    case PlanStepKind::Move:
+      return w.MoveTo(s.unit, s.pos);
+    case PlanStepKind::Attack:
+      return w.Attack(s.unit, s.target);
+    case PlanStepKind::Cast:
+      return w.Cast(s.unit, s.slot, s.target) == CastVerdict::Ok;
+    default:
+      return false;
+  }
+}
+
 // What: план комбинации j: смешанная система счисления по вариантам юнитов
 // (юнит 0 — младший разряд; юниты без вариантов — hold, шага нет).
 // Low-level: арифметика + копии шагов, вербов нет.
@@ -513,6 +540,26 @@ inline uint32_t ComboTotal(const UnitOptions *per_unit, uint32_t own_count,
 // mid-file namespace на голом } (приём из dota/context.hpp: struct GameOrders),
 // эта строка с ; роняет глубину и выводит detail из стека. Рантайма нет.
 struct SimSearchDetailSync;
+
+// What: санация тюнинга врага (пороги — в [0, 1], attack/flee упорядочены,
+// иначе одна ветвь Sampled недостижима; дистанция — неотрицательна).
+// Low-level: арифметика через detail::Clamp01, вербов нет.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+inline EnemyTuning ClampEnemyTuning(const EnemyTuning &t) noexcept {
+  EnemyTuning o = t;
+  o.flee_hp_frac = detail::Clamp01(o.flee_hp_frac);
+  o.sample_attack_p = detail::Clamp01(o.sample_attack_p);
+  o.sample_flee_p = detail::Clamp01(o.sample_flee_p);
+  if (o.sample_flee_p < o.sample_attack_p) {
+    const float tmp = o.sample_attack_p;
+    o.sample_attack_p = o.sample_flee_p;
+    o.sample_flee_p = tmp;
+  }
+  if (!(o.flee_distance >= 0.0f))
+    o.flee_distance = 0.0f;
+  return o;
+}
 
 // What: цель мертва (1) или нет (0); плохой индекс — 0.
 // Low-level: чтение строки, вербов нет.
@@ -632,6 +679,8 @@ inline bool GoalTargetDead(const World &w, const ScoreCtx &ctx) noexcept {
 // по индексам; Passive — ничего; Likely — бегство ниже flee_hp_frac, иначе
 // атака ближайшего своего; Worst — атака самого слабого своего; Sampled —
 // случайная политика из сида; Profile/Custom — хук автора (null — Passive).
+// Союзники (team == own_team, не свои) не трогаются; юниты прочих команд —
+// противник. Тюнинг санируется через ClampEnemyTuning.
 // Low-level: MoveTo/Attack (+ хук), вербов в игру нет.
 // Cost: O(строки), без аллокаций и локов.
 // Thread: owning thread ветви.
@@ -641,6 +690,7 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
     return;
   if (own_count > kMaxOwnUnits)
     own_count = kMaxOwnUnits;
+  const EnemyTuning tun = ClampEnemyTuning(m.tuning);
   const uint32_t n = w.Size();
   if (m.policy == EnemyPolicy::Passive)
     return;
@@ -669,10 +719,10 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
       if (nearest == kNoIndex)
         continue;
       const float r = rng.NextFloat01();
-      if (r < m.tuning.sample_attack_p)
+      if (r < tun.sample_attack_p)
         w.Attack(e, nearest);
-      else if (r < m.tuning.sample_flee_p)
-        detail::FleeFrom(w, e, nearest, m.tuning.flee_distance);
+      else if (r < tun.sample_flee_p)
+        detail::FleeFrom(w, e, nearest, tun.flee_distance);
     }
     return;
   }
@@ -687,8 +737,8 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
       if (nearest == kNoIndex)
         continue;
       const float frac = u.max_hp > 0.0f ? u.hp / u.max_hp : 1.0f;
-      if (frac < m.tuning.flee_hp_frac)
-        detail::FleeFrom(w, e, nearest, m.tuning.flee_distance);
+      if (frac < tun.flee_hp_frac)
+        detail::FleeFrom(w, e, nearest, tun.flee_distance);
       else
         w.Attack(e, nearest);
     } else { // EnemyPolicy::Worst: жадное давление на самого слабого своего.
@@ -712,34 +762,82 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
 }
 
 // What: приказы плана внутри ветви (W-07/W-13): Move/Attack/Cast по строкам;
-// ложь шага не прерывает остальные; итог — все ли шаги принялись (сухой
-// прогон перед отправкой ордеров в игру через M-02).
+// ложь шага не прерывает остальные; итог — все ли шаги принялись. Своих и
+// чужих не различает (сухой прогон ветви); в игру уходит только отфильтрованное
+// через PlanOwnSteps (см. ApplyPlanChecked).
 // Low-level: MoveTo/Attack/Cast, вербов в игру нет.
 // Cost: O(шагов), без аллокаций и локов.
 // Thread: owning thread ветви.
 inline bool ApplyPlan(World &w, const Plan &p) noexcept {
   bool ok = true;
   const uint32_t n = p.count < kMaxPlanSteps ? p.count : kMaxPlanSteps;
+  for (uint32_t k = 0; k < n; ++k)
+    ok = detail::ApplyStep(w, p.steps[k]) && ok;
+  return ok;
+}
+
+// What: приказы плана только своих юнитов (W-13, граница ветви/игры): шаги
+// чужих строк пропускаются (не применяются), итог — false при пропуске или
+// лжи любого шага. Единственный путь применения плана к живой игре —
+// отфильтровать через PlanOwnSteps и отправить ордерами.
+// Low-level: IsOwn + MoveTo/Attack/Cast, вербов в игру нет.
+// Cost: O(шагов x own_count), без аллокаций и локов.
+// Thread: owning thread ветви.
+inline bool ApplyPlanChecked(World &w, const Plan &p, const uint32_t *own,
+                             uint32_t own_count) noexcept {
+  if (own_count > 0u && own == nullptr)
+    return false;
+  if (own_count > kMaxOwnUnits)
+    own_count = kMaxOwnUnits;
+  bool ok = true;
+  const uint32_t n = p.count < kMaxPlanSteps ? p.count : kMaxPlanSteps;
   for (uint32_t k = 0; k < n; ++k) {
-    const PlanStep &s = p.steps[k];
-    bool step_ok = false;
-    switch (s.kind) {
-      case PlanStepKind::Move:
-        step_ok = w.MoveTo(s.unit, s.pos);
-        break;
-      case PlanStepKind::Attack:
-        step_ok = w.Attack(s.unit, s.target);
-        break;
-      case PlanStepKind::Cast:
-        step_ok = w.Cast(s.unit, s.slot, s.target) == CastVerdict::Ok;
-        break;
-      default:
-        step_ok = false;
-        break;
+    if (!detail::IsOwn(own, own_count, p.steps[k].unit)) {
+      ok = false;
+      continue;
     }
-    ok = ok && step_ok;
+    ok = detail::ApplyStep(w, p.steps[k]) && ok;
   }
   return ok;
+}
+
+// What: шаги плана только своих юнитов (W-13, конверсия в ордера M-02):
+// пишет шаги с unit из own по порядку, чужие отбрасывает; итог — число
+// записанных шагов. Плагин маппит строки в живые Handle через ветвь и
+// отправляет каждый шаг через orders::Submit с OrderOpts.tag_hash от
+// PlanTagHash (origin = Plan).
+// Low-level: IsOwn + копии шагов, вербов нет.
+// Cost: O(шагов x own_count), без аллокаций и локов.
+// Thread: any.
+inline uint32_t PlanOwnSteps(const Plan &p, const uint32_t *own, uint32_t own_count,
+                             PlanStep *out, uint32_t cap) noexcept {
+  if (out == nullptr || cap == 0u)
+    return 0u;
+  if (cap > kMaxPlanSteps)
+    cap = kMaxPlanSteps;
+  if (own_count > 0u && own == nullptr)
+    return 0u;
+  if (own_count > kMaxOwnUnits)
+    own_count = kMaxOwnUnits;
+  uint32_t n = 0u;
+  const uint32_t total = p.count < kMaxPlanSteps ? p.count : kMaxPlanSteps;
+  for (uint32_t k = 0; k < total && n < cap; ++k) {
+    if (detail::IsOwn(own, own_count, p.steps[k].unit))
+      out[n++] = p.steps[k];
+  }
+  return n;
+}
+
+// What: origin-штамп плана для конвейера ордеров M-02 (W-13): свёртка хеша
+// плана в 32 бита; плагин кладёт её в OrderOpts.tag_hash при orders::Submit,
+// ноль не возвращается (0 — «без origin»).
+// Low-level: PlanHash + свёртка XOR, вербов нет.
+// Cost: O(шагов), без аллокаций и локов.
+// Thread: any.
+inline Hash32 PlanTagHash(const Plan &p) noexcept {
+  const uint64_t h = detail::PlanHash(p);
+  const uint32_t folded = static_cast<uint32_t>(h) ^ static_cast<uint32_t>(h >> 32u);
+  return folded != 0u ? folded : 1u;
 }
 
 // What: совместные планы из вариантов по юнитам (W-07, декомпозиция): смешанная
@@ -761,8 +859,10 @@ inline uint32_t BuildJointPlans(const uint32_t *own, uint32_t own_count, const U
   return total;
 }
 
-// What: стартует поиск на копии корня (W-09): копирует входы, считает combos,
-// взводит deadline_at по часам (нет часов — только max_nodes).
+// What: стартует поиск на копии корня (W-09): копирует входы, считает combos
+// (перечисление капается только табличным kMaxCandidates, не бюджетом),
+// пустой ctx.own наследует своих из SearchParams, взводит deadline_at по
+// часам (нет часов — только max_nodes).
 // Low-level: копии + ComboTotal, вербов нет.
 // Cost: копия корня (8 КиБ) + O(own_count), без аллокаций и локов.
 // Thread: owning thread.
@@ -783,10 +883,12 @@ inline SearchState InitSearch(const World &root, const SearchParams &p,
           st.options[u].count = kMaxOptionsPerUnit;
       }
     }
-    uint32_t cap = cfg.max_nodes < kMaxCandidates ? cfg.max_nodes : kMaxCandidates;
-    if (cap == 0u)
-      cap = kMaxCandidates;
-    st.combos = detail::ComboTotal(st.options, st.own_count, cap);
+    if (st.cfg.ctx.own_count == 0u) {
+      st.cfg.ctx.own_count = st.own_count;
+      for (uint32_t u = 0; u < st.own_count; ++u)
+        st.cfg.ctx.own[u] = st.own[u];
+    }
+    st.combos = detail::ComboTotal(st.options, st.own_count, kMaxCandidates);
   }
   for (uint32_t j = 0; j < kMaxCandidates; ++j) {
     st.coarse[j] = 0.0f;
@@ -805,8 +907,9 @@ inline SearchState InitSearch(const World &root, const SearchParams &p,
 namespace detail {
 
 // What: прогоны комбинации: форк корня, точность, план своих, поведение врага,
-// горизонт, оценка и цель; nodes++ за прогон (узел = ветвь); out_hash — хеш
-// ветви лучшего прогона.
+// горизонт, оценка и цель; nodes++ за прогон (узел = прогон, комбинация из
+// runs прогонов атомарна для бюджета SearchStep); out_hash — хеш ветви
+// лучшего прогона.
 // Low-level: Fork/SetFidelity/ApplyPlan/ApplyEnemyBehavior/Advance, вербов нет.
 // Cost: O(прогоны x (строки + strikes)), без аллокаций и локов.
 // Thread: owning thread ветви.
@@ -855,8 +958,9 @@ inline Outcome EvalCombo(SearchState &st, const Plan &plan, uint32_t combo,
 // что SimSearchDetailSync выше (второй detail-блок файла). Рантайма нет.
 struct SimSearchEvalSync;
 
-// What: истёк ли срок поиска при незавершённом фронте (флакоопасный путь часов
-// покрывается только отрицательной ветвью: не истёк — ложь).
+// What: истёк ли срок поиска при незавершённом фронте (положительный путь
+// покрыт детерминированно через прошедший deadline_at, живой expiry тестами
+// не гоняется).
 // Low-level: чтение часов через HasClock-сторож, вербов нет.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -872,6 +976,8 @@ inline bool SearchTimedOut(const SearchState &st) noexcept {
 // What: кусок поиска до budget_nodes узлов (W-09/W-10): сначала recheck после
 // NextTick, затем coarse-скан с дедупликацией повторов плана (только движковые
 // политики врага при runs == 1), затем refine лучших на refine_fidelity;
+// комбинация из runs прогонов атомарна (не хватает бюджета или запаса
+// max_nodes — шаг её пропускает без частичного прогресса и overshoot);
 // итог — true, если остался фронт работ. Истёкший срок — ложь (Best забирать,
 // продолжать — через NextTick с новым сроком).
 // Low-level: EvalCombo + отбор вставки, вербов нет.
@@ -882,8 +988,14 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
     return false;
   if (SearchTimedOut(st))
     return false;
+  const uint32_t runs = detail::RunCount(st.cfg);
+  const bool dedupe = runs == 1u &&
+                      (st.cfg.enemy.policy == EnemyPolicy::Passive ||
+                       st.cfg.enemy.policy == EnemyPolicy::Likely ||
+                       st.cfg.enemy.policy == EnemyPolicy::Worst);
+  const bool fits = st.nodes < st.cfg.max_nodes && st.cfg.max_nodes - st.nodes >= runs;
   uint32_t budget = budget_nodes;
-  if (st.has_recheck && budget > 0u && st.nodes < st.cfg.max_nodes) {
+  if (st.has_recheck && runs <= budget && fits) {
     st.has_recheck = false;
     uint64_t h = 0u;
     Outcome o = detail::EvalCombo(st, st.recheck, kNoIndex, st.cfg.refine_fidelity, h);
@@ -893,21 +1005,21 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
     st.best.nodes = st.nodes;
     st.best.best_hash = h;
     st.best.refined = true;
-    --budget;
+    budget -= runs;
   }
   const Fidelity prescreen =
       st.cfg.refine_top == 0u ? st.cfg.refine_fidelity : Fidelity::Coarse;
+  const bool eval_refined = prescreen == st.cfg.refine_fidelity;
   while (budget > 0u && st.cursor < st.combos && st.nodes < st.cfg.max_nodes) {
     if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
       break;
+    const uint32_t combo =
+        st.combos > 0u ? (st.scan_origin + st.cursor) % st.combos : 0u;
     Plan plan{};
-    detail::ComboPlan(st.own, st.options, st.own_count, st.cursor, plan);
+    detail::ComboPlan(st.own, st.options, st.own_count, combo, plan);
     Outcome o{};
     uint64_t h = 0u;
-    const bool engine_foe = st.cfg.enemy.policy == EnemyPolicy::Passive ||
-                            st.cfg.enemy.policy == EnemyPolicy::Likely ||
-                            st.cfg.enemy.policy == EnemyPolicy::Worst;
-    if (detail::RunCount(st.cfg) == 1u && engine_foe) {
+    if (dedupe) {
       const uint64_t key = detail::PlanHash(plan);
       uint32_t found = st.seen_count + 1u;
       for (uint32_t k = 0; k < st.seen_count; ++k) {
@@ -920,7 +1032,11 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
         o = st.seen_out[found];
         h = st.seen_hash[found];
       } else {
-        o = detail::EvalCombo(st, plan, st.cursor, prescreen, h);
+        if (runs > budget || !(st.nodes < st.cfg.max_nodes &&
+                               st.cfg.max_nodes - st.nodes >= runs))
+          break;
+        o = detail::EvalCombo(st, plan, combo, prescreen, h);
+        budget -= runs;
         if (st.seen_count < kMaxCandidates) {
           st.seen_key[st.seen_count] = key;
           st.seen_out[st.seen_count] = o;
@@ -929,19 +1045,23 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
         }
       }
     } else {
-      o = detail::EvalCombo(st, plan, st.cursor, prescreen, h);
+      if (runs > budget || !(st.nodes < st.cfg.max_nodes &&
+                             st.cfg.max_nodes - st.nodes >= runs))
+        break;
+      o = detail::EvalCombo(st, plan, combo, prescreen, h);
+      budget -= runs;
     }
-    st.coarse[st.cursor] = o.mean;
-    if (!st.best.has_plan || (!st.best.refined && o.mean > st.best.outcome.mean)) {
+    st.coarse[combo] = o.mean;
+    if (!st.best.has_plan ||
+        (o.mean > st.best.outcome.mean && (!st.best.refined || eval_refined))) {
       st.best.plan = plan;
       st.best.has_plan = true;
       st.best.outcome = o;
       st.best.nodes = st.nodes;
       st.best.best_hash = h;
-      st.best.refined = false;
+      st.best.refined = eval_refined;
     }
     ++st.cursor;
-    --budget;
   }
   if (st.cursor >= st.combos && !st.refining) {
     uint32_t take = st.cfg.refine_top;
@@ -950,7 +1070,23 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
     if (take > st.combos)
       take = st.combos;
     uint32_t placed = 0u;
+    uint64_t sel_hash[kRefineTopMax]{};
     for (uint32_t j = 0; j < st.combos; ++j) {
+      uint64_t hj = 0u;
+      if (dedupe) {
+        Plan pj{};
+        detail::ComboPlan(st.own, st.options, st.own_count, j, pj);
+        hj = detail::PlanHash(pj);
+        bool dup = false;
+        for (uint32_t t = 0; t < placed; ++t) {
+          if (sel_hash[t] == hj) {
+            dup = true;
+            break;
+          }
+        }
+        if (dup)
+          continue;
+      }
       const float v = st.coarse[j];
       uint32_t at = placed;
       for (uint32_t t = 0; t < placed; ++t) {
@@ -961,9 +1097,12 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
       }
       if (at < take) {
         const uint32_t last = placed < take ? placed : take - 1u;
-        for (uint32_t t = last; t > at; --t)
+        for (uint32_t t = last; t > at; --t) {
           st.refine_idx[t] = st.refine_idx[t - 1u];
+          sel_hash[t] = sel_hash[t - 1u];
+        }
         st.refine_idx[at] = j;
+        sel_hash[at] = hj;
         if (placed < take)
           ++placed;
       }
@@ -972,8 +1111,8 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
     st.refine_done = 0u;
     st.refining = true;
   }
-  while (budget > 0u && st.refining && st.refine_done < st.refine_total &&
-         st.nodes < st.cfg.max_nodes) {
+  while (runs <= budget && st.refining && st.refine_done < st.refine_total &&
+         st.nodes < st.cfg.max_nodes && st.cfg.max_nodes - st.nodes >= runs) {
     if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
       break;
     const uint32_t combo = st.refine_idx[st.refine_done];
@@ -981,6 +1120,7 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
     detail::ComboPlan(st.own, st.options, st.own_count, combo, plan);
     uint64_t h = 0u;
     Outcome o = detail::EvalCombo(st, plan, combo, st.cfg.refine_fidelity, h);
+    budget -= runs;
     st.coarse[combo] = o.mean;
     if (!st.best.refined || o.mean > st.best.outcome.mean) {
       st.best.plan = plan;
@@ -991,7 +1131,6 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
       st.best.refined = true;
     }
     ++st.refine_done;
-    --budget;
   }
   const bool coarse_left = st.cursor < st.combos;
   const bool refine_left = st.refining && st.refine_done < st.refine_total;
@@ -1000,15 +1139,18 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
 }
 
 // What: лучший найденный ответ в любой момент (W-09 anytime): валиден после
-// первого узла (до refine — coarse, refined == false).
+// первого узла (до refine — coarse, refined == false; при refine_top == 0
+// coarse идёт на refine-точности и refined == true сразу).
 // Low-level: копия результата, вербов нет.
 // Cost: копия плана (~100 Б), без аллокаций и локов.
 // Thread: any.
 inline SearchResult SearchBest(const SearchState &st) noexcept { return st.best; }
 
-// What: продолжение между тиками (W-10): корень заменяется свежим, скан и
-// таблицы сбрасываются, инкумбент переоценивается первым (Best снова валиден
-// после одного узла), срок обновляется.
+// What: продолжение между тиками (W-10): корень заменяется свежим, таблицы
+// прошлой эпохи сбрасываются, скан продолжается с места остановки
+// (scan_origin — round-robin: тик с малым бюджетом не топчется на префиксе),
+// инкумбент переоценивается первым (Best снова валиден после одного узла),
+// срок обновляется.
 // Low-level: копии + сброс счётчиков, вербов нет.
 // Cost: копия корня (8 КиБ), без аллокаций и локов.
 // Thread: owning thread.
@@ -1020,6 +1162,7 @@ inline void SearchNextTick(SearchState &st, const World &fresh) noexcept {
     st.has_recheck = true;
   }
   st.root = fresh;
+  st.scan_origin = st.combos > 0u ? (st.scan_origin + st.cursor) % st.combos : 0u;
   st.cursor = 0u;
   st.seen_count = 0u;
   st.refine_total = 0u;
