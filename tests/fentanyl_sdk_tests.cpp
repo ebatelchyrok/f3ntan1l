@@ -31196,6 +31196,170 @@ bool RunSuiteSam192(const HostBindings &host,
   return true;
 }
 
+namespace sam198 {
+// SAM-198 (plan_v3 B3-2): контекстная форма плагина. Init регистрирует,
+// Think/Orders идут через GameCtx, владеющие поля шагает/гасит хост через
+// fn::reflect — ручных Step()/Cancel() в коде плагина нет.
+struct CtxPlugin {
+  bool loaded = false;
+  int thinks = 0;
+  int orders = 0;
+  dota::Script combo;
+
+  bool OnLoad(dota::ctx::InitCtx &i) {
+    (void)i;
+    loaded = true;
+    return true;
+  }
+  void Think(dota::ctx::GameCtx &g) {
+    (void)g;
+    ++thinks;
+  }
+  void Orders(dota::ctx::GameCtx &g) {
+    (void)g;
+    ++orders;
+  }
+  void OnUnload(dota::ctx::InitCtx &i) {
+    (void)i;
+    g_unloaded = true;
+  }
+
+  static inline bool g_unloaded = false;
+};
+
+// SAM-198 (A-01 без Think): только Orders(GameCtx&) — владеющие поля обязан
+// шагать Orders-хук хоста, иначе Script/Every/Watch молча стоят до выгрузки.
+struct OrdersOnlyPlugin {
+  void OnEvery() { ++everies; }
+
+  bool loaded = false;
+  int orders = 0;
+  int everies = 0;
+  dota::Script combo;
+  dota::Every<&OrdersOnlyPlugin::OnEvery, 2> every;
+
+  bool OnLoad(dota::ctx::InitCtx &i) {
+    (void)i;
+    loaded = true;
+    return true;
+  }
+  void Orders(dota::ctx::GameCtx &g) {
+    (void)g;
+    ++orders;
+  }
+  void OnUnload(dota::ctx::InitCtx &i) {
+    (void)i;
+    g_unloaded = true;
+  }
+
+  static inline bool g_unloaded = false;
+};
+} // namespace sam198
+
+// ==================== SUITE SAM-198: контексты вместо статиков ============
+bool RunSuiteSam198(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-198] GameCtx/InitCtx entry points, clean unload...\n");
+  static_assert(dota::detail::HasOnLoadCtx<sam198::CtxPlugin>);
+  static_assert(dota::detail::HasOnUnloadCtx<sam198::CtxPlugin>);
+  static_assert(dota::detail::HasThinkCtx<sam198::CtxPlugin>);
+  static_assert(dota::detail::HasOrdersCtx<sam198::CtxPlugin>);
+  static_assert(!dota::HasThink<sam198::CtxPlugin>);
+  static_assert(!dota::HasOrders<sam198::CtxPlugin>);
+  // Баланс квоты на входе (как в SAM-192): выгрузка обязана вернуть его же.
+  const size_t quota0 = api->Crt_GetQuotaUsedBytes();
+
+  // 1. Алиасы A-25 — та же семантика, что Get*-оригиналы (моки null-safe).
+  {
+    dota::CEntity e{};
+    CHECK(e.Owner() == e.GetOwner());
+    dota::CModifier m{};
+    CHECK(m.Name() == m.GetName());
+    CHECK(m.Ability() == m.GetAbility());
+    CHECK(m.Caster() == m.GetCaster());
+    CHECK(m.Parent() == m.GetParent());
+    dota::CAbility ab{};
+    CHECK(ab.Ready() == ab.IsReady());
+  }
+
+  // 2. Контекстные точки входа: Init регистрирует, Think/Orders — через GameCtx.
+  sam198::CtxPlugin::g_unloaded = false;
+  const auto saved_phase = dota::PhaseBeacon::Current();
+  host.MockReset();
+  const size_t hooks_base = detail::g_PluginSubscriptions.hook_count;
+  dota::Plugin<sam198::CtxPlugin> desc{.name = "SAM-198 ctx",
+                                       .lane_weight = 1};
+  dota::PluginCallbacks cb{};
+  CHECK(desc.Register(api, &cb));
+  CHECK(cb.instance != nullptr);
+  CHECK(cb.OnLoad(cb.instance));
+  auto *plug = static_cast<sam198::CtxPlugin *>(cb.instance);
+  CHECK(plug->loaded);
+  CHECK(!sam198::CtxPlugin::g_unloaded);
+  CHECK(detail::g_PluginSubscriptions.hook_count > hooks_base);
+
+  // 3. Владение без ручных Step/Cancel: задача шагается хостом в фазе Think.
+  bool ran = false;
+  plug->combo.EnsureRunning(Sam192DeferTask(&ran));
+  CHECK(plug->combo.IsRunning());
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(plug->thinks == 1);
+  CHECK(!ran);
+  CHECK(plug->combo.IsRunning());
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(plug->orders == 1);
+
+  // 3b. A-01 без Think: плагин только с Orders(GameCtx&) шагает владеющие
+  // поля в фазе Orders (Every<OnEvery, 2> стреляет 4 раза за 8 публикаций).
+  static_assert(dota::detail::HasOrdersCtx<sam198::OrdersOnlyPlugin>);
+  static_assert(!dota::detail::HasThinkCtx<sam198::OrdersOnlyPlugin>);
+  static_assert(!dota::HasThink<sam198::OrdersOnlyPlugin>);
+  static_assert(!dota::HasOrders<sam198::OrdersOnlyPlugin>);
+  sam198::OrdersOnlyPlugin::g_unloaded = false;
+  const size_t hooks_ctx = detail::g_PluginSubscriptions.hook_count;
+  dota::Plugin<sam198::OrdersOnlyPlugin> desc_orders{
+      .name = "SAM-198 orders-only", .lane_weight = 1};
+  dota::PluginCallbacks cb_orders{};
+  CHECK(desc_orders.Register(api, &cb_orders));
+  CHECK(cb_orders.instance != nullptr);
+  CHECK(cb_orders.OnLoad(cb_orders.instance));
+  auto *plug_orders =
+      static_cast<sam198::OrdersOnlyPlugin *>(cb_orders.instance);
+  CHECK(plug_orders->loaded);
+  bool ran_orders = false;
+  plug_orders->combo.EnsureRunning(Sam192DeferTask(&ran_orders));
+  CHECK(plug_orders->combo.IsRunning());
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+  for (uint32_t i = 0; i < 8; ++i)
+    api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  CHECK(plug_orders->orders == 8);
+  CHECK(plug_orders->everies == 4);
+  CHECK(plug_orders->combo.IsRunning());
+  cb_orders.OnUnload(cb_orders.instance);
+  CHECK(sam198::OrdersOnlyPlugin::g_unloaded);
+  CHECK(ran_orders);
+  CHECK(detail::g_PluginSubscriptions.hook_count == hooks_ctx);
+
+  // 4. Выгрузка: OnUnload(InitCtx) + авто-стоп полей, живых задач нет.
+  cb.OnUnload(cb.instance);
+  CHECK(sam198::CtxPlugin::g_unloaded);
+  CHECK(ran);
+  CHECK(detail::g_PluginSubscriptions.hook_count == hooks_base);
+  dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+  api->Hook_Publish(Topic::OnUpdate, nullptr, 0);
+  dota::PhaseBeacon::SetCurrent(saved_phase);
+  // Парк комбо (WaitTicks{5}) после Cancel освобождается не синхронно, а
+  // прогоном колеса (см. SAM-192 §8 и async.hpp: after abandon, pump ticks).
+  // Без прогона следующий сьют (SAM-167) видит quota != 0 на входе.
+  for (uint32_t i = 0; i < 32; ++i) host.Tick(810000u + i, 0.033f);
+  CHECK(api->Crt_GetQuotaUsedBytes() == quota0);
+
+  std::printf("[Suite SAM-198] PASSED\n");
+  return true;
+}
+
 // ==================== SUITE SAM-167: wave-0 acceptance ====================
 // plan_v3 Z-02 волна 0 (признак готовности): sam98_industrial_typed как
 // COFF-образ грузится новым загрузчиком (процесс плагина, handle модуля,
@@ -31882,6 +32046,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam181(host, api);
   ok = ok && RunSuiteSam182(host, api);
   ok = ok && RunSuiteSam192(host, api);
+  ok = ok && RunSuiteSam198(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
   ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.

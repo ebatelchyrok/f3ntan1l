@@ -383,7 +383,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on both sides) = 11749996 at 82 files, re-measured via this tool's output
 # on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
 # member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11756151  # SAM-191: 11749996 + 1166 (phase.hpp: R-10
+# SAM-198: 11751274 + 3305 (entities.hpp: A-25
+# short-form getters Owner/Name/Ability/Caster/Parent/Ready + canonical
+# Hero/Creep/Building/Ability/Item aliases; dota::Unit stays the SAM-173
+# snapshot row so no Unit alias here; 82 files, no new includes in closure,
+# re-measured via this tool's output on this tree).
+# SAM-191: 11749996 + 1166 (phase.hpp: R-10
 # TickPhase Hook..Idle + TickPhaseName + TickLate; no new includes) + 112
 # (DOTA_VERB(Any, None, Normal) + comment on Supervision_ReportComponentFault,
 # required by the verb-levels ratchet; metadata, not an include).
@@ -394,6 +399,13 @@ CLOSURE_BYTES_PIN = 11756151  # SAM-191: 11749996 + 1166 (phase.hpp: R-10
 # SAM-193 round-1 review: 11755285 + 866 (fault.hpp 10630 -> 11496: dropped
 # counter + truncation mark in author report + Because carry-over; struct
 # size unchanged, no new includes); re-pinned to fact.
+# Merge SAM-198 + dev SAM-193 (this merge, union): 11751274 (base) + 3305
+# (SAM-198 entities.hpp short-form getters + aliases, disjoint) + 4011 + 866
+# (dev SAM-193 fault.hpp E-codes + report sinks + round-1, disjoint) =
+# 11759456 at 82 files, re-measured via this tool's output on the merged
+# tree (no new includes on either side, no member left the closure);
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 11759456
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

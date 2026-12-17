@@ -68,8 +68,9 @@ public:
   explicit operator bool() const noexcept { return id_ != 0; }
   uint64_t Id() const noexcept { return id_; }
 
-  // Detach without unsubscribing: ownership returns to the host sweep
-  // (CleanupPluginHooks on unload still covers tracked ids).
+  // Detach without unsubscribing: ownership returns to the unload sweep
+  // (covered when subscribed during wiring/OnLoad; a runtime subscribe
+  // outside them needs an explicit Release before unload).
   uint64_t Leak() noexcept {
     const uint64_t id = id_;
     id_ = 0;
@@ -81,17 +82,9 @@ public:
       return;
     if (detail::g_Api && detail::g_Api->Hook_Unsubscribe)
       detail::g_Api->Hook_Unsubscribe(id_);
-    // Untrack on the SDK side so the unload sweep does not revisit the id.
-    for (size_t i = 0; i < detail::g_PluginSubscriptions.hook_count; ++i) {
-      if (detail::g_PluginSubscriptions.hook_ids[i] == id_) {
-        detail::g_PluginSubscriptions.hook_ids[i] =
-            detail::g_PluginSubscriptions
-                .hook_ids[--detail::g_PluginSubscriptions.hook_count];
-        detail::g_PluginSubscriptions
-            .hook_ids[detail::g_PluginSubscriptions.hook_count] = 0;
-        break;
-      }
-    }
+    // Untrack on the SDK side so the unload sweep does not revisit the id
+    // (RemoveHook keeps the per-owner tags in sync).
+    detail::g_PluginSubscriptions.RemoveHook(id_);
     id_ = 0;
   }
 

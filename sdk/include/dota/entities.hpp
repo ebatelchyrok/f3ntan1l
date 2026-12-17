@@ -626,6 +626,11 @@ public:
     return detail::g_Api ? CEntity(detail::g_Api->Entity_GetOwner(h_))
                          : CEntity{};
   }
+  // What: canonical short spelling of GetOwner() (A-25: getters without Get).
+  // Low-level: same Entity_GetOwner verb; no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  CEntity Owner() const noexcept { return GetOwner(); }
 
   void SetModel(std::string_view vmdl_path) const noexcept {
     if (detail::g_Api && detail::g_Api->Scene_SetEntityModel) {
@@ -750,6 +755,11 @@ public:
     return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
                          : std::string_view{};
   }
+  // What: canonical short spelling of GetName() (A-25: getters without Get).
+  // Low-level: same Modifier_GetName verb; no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  std::string_view Name() const noexcept { return GetName(); }
   Hash32 NameHash() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Data_GetRuntimeNameHash)
@@ -762,7 +772,7 @@ public:
   bool Is(BuffId id) const noexcept {
     return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
   }
-  template <typename BuffT> nx::Option<BuffT> As() const noexcept {
+  template <typename BuffT> fn::Option<BuffT> As() const noexcept {
     if (Is(BuffT::kId))
       return BuffT(h_);
     return {};
@@ -798,6 +808,21 @@ public:
   inline CAbility GetAbility() const noexcept;
   inline CNPC GetCaster() const noexcept;
   inline CNPC GetParent() const noexcept;
+  // What: canonical short spelling of GetAbility() (A-25: getters without Get).
+  // Low-level: same Entity_GetAbility verb; no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  inline CAbility Ability() const noexcept;
+  // What: canonical short spelling of GetCaster() (A-25: getters without Get).
+  // Low-level: same Entity_GetCaster verb; no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  inline CNPC Caster() const noexcept;
+  // What: canonical short spelling of GetParent() (A-25: getters without Get).
+  // Low-level: same Entity_GetParent verb; no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  inline CNPC Parent() const noexcept;
 };
 
 // SAM-141: shared base for every generated buff (codegen_v4.md §3.2).
@@ -958,7 +983,7 @@ public:
   bool IsItem(ItemId id) const noexcept {
     return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
   }
-  template <typename T> nx::Option<T> As() const noexcept {
+  template <typename T> fn::Option<T> As() const noexcept {
     if (!h_.IsValid())
       return {};
     if constexpr (requires { T::kId; }) {
@@ -1056,6 +1081,11 @@ public:
   bool IsReady() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_IsReady(h_) : false;
   }
+  // What: canonical A-25 spelling of IsReady() (adjective, not Is-prefix).
+  // Low-level: same Ability_IsReady verb; no extra cost.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  bool Ready() const noexcept { return IsReady(); }
   bool IsCastable(float owner_mana = -1.0f) const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_IsCastable(h_, owner_mana)
                          : false;
@@ -1883,13 +1913,13 @@ public:
     return false;
   }
 
-  template <Buff B> nx::Option<B> GetBuff() const noexcept {
+  template <Buff B> fn::Option<B> GetBuff() const noexcept {
     CModifier m = GetModifierById(static_cast<Hash32>(B::kId));
     if (!m)
       return {};
     return B(m.Id());
   }
-  template <Buff B> nx::Option<B> Get() const noexcept { return GetBuff<B>(); }
+  template <Buff B> fn::Option<B> Get() const noexcept { return GetBuff<B>(); }
   template <Buff B> Duration Remaining() const noexcept {
     return GetBuff(B::kId).Remaining();
   }
@@ -1958,7 +1988,7 @@ public:
   }
 
   template <typename ItemT>
-  nx::Option<ItemT> Item(bool include_backpack = false) const noexcept {
+  fn::Option<ItemT> Item(bool include_backpack = false) const noexcept {
     CItem it = GetItemById(static_cast<Hash32>(ItemT::kId), !include_backpack);
     if (!it)
       return {};
@@ -1977,7 +2007,7 @@ public:
     return AbilityT(GetAbilityById(static_cast<Hash32>(AbilityT::kId)).Id());
   }
 
-  template <typename TargetT> nx::Option<TargetT> As() const noexcept {
+  template <typename TargetT> fn::Option<TargetT> As() const noexcept {
     if (!h_.IsValid() || !detail::g_Api ||
         !detail::g_Api->Data_GetRuntimeNameHash)
       return {};
@@ -3259,6 +3289,21 @@ inline CNPC CModifier::GetCaster() const noexcept {
 inline CNPC CModifier::GetParent() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetParent(h_)) : CNPC{};
 }
+// What: short-spelling body, see CModifier::Ability() declaration.
+// Low-level: same verb as GetAbility(); no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
+inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
+// What: short-spelling body, see CModifier::Caster() declaration.
+// Low-level: same verb as GetCaster(); no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
+inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
+// What: short-spelling body, see CModifier::Parent() declaration.
+// Low-level: same verb as GetParent(); no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
+inline CNPC CModifier::Parent() const noexcept { return GetParent(); }
 inline CNPC CModifier::AuraOwner() const noexcept {
   return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
              ? CNPC(detail::g_Api->Modifier_GetAuraOwner(h_))
@@ -3656,5 +3701,18 @@ static_assert(!std::is_polymorphic_v<CAbility>);
 static_assert(sizeof(CItem) == sizeof(CObject));
 static_assert(std::is_trivially_copyable_v<CItem>);
 static_assert(!std::is_polymorphic_v<CItem>);
+
+// SAM-198 (plan_v3 B3-2 §A-03): канонические имена (A-25). Creep/Building —
+// пока CNPC, остальное — в В3-24. Алиаса Unit нет: dota::Unit — строка
+// снимка SAM-173 (columns.hpp); живой тип — CNPC, Hero : CNPC (ниже).
+using Hero = CHero;
+using Creep = CNPC;
+using Building = CNPC;
+using Ability = CAbility;
+using Item = CItem;
+static_assert(std::is_same_v<Hero, CHero>);
+static_assert(std::is_same_v<Creep, CNPC>);
+static_assert(std::is_same_v<Building, CNPC>);
+static_assert(std::is_convertible_v<Hero *, CNPC *>);
 
 } // namespace dota

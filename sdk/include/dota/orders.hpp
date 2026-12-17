@@ -89,6 +89,11 @@ inline Hash32 TagHash(OrderTag tag) noexcept {
 // zero vector can never mean "not provided". A verb that requires a position
 // (kOrderArgPos) or a facing (kOrderArgDir) fails closed with BadPosition /
 // BadDirection only when the field is disengaged.
+// B3-24-REMOVE (plan_v3 B3-2 §A-26, Q-30): OrderBuilder помечен к удалению
+// вместе с новым API приказов (глаголы Live<T>, GameCtx::Orders). Новому коду
+// — Draft::Submit() и контекстные глаголы, см. docs/api_migration.md. Сам
+// struct пока без [[deprecated]] (валидация SubmitWithTag ещё на нём), уходит
+// целиком в В3-24.
 struct OrderBuilder {
   Enum::UnitOrder order = Enum::UnitOrder::None;
   CEntity issuer{};
@@ -145,6 +150,10 @@ enum class OrderError : uint8_t {
                   // higher-priority lease/arbitration won (see
                   // host/src/detail/umbrella_phase3.inl)
   WrongPhase,     // SubmitGated outside TickPhase::Orders (emitted never)
+  // B3-24-REMOVE (plan_v3 B3-2 §A-26, Q-30: бюджетов времени на плагин
+  // нет — только фиксированный сторож 250 мс/3 с; ограничение частоты приказов
+  // требует движок и живёт в Humanizer, не в бюджете). Значение остаётся до
+  // В3-24 ради ABI-совместимости, новый код его не проверяет.
   BudgetExhausted, // Humanizer tick budget spent (OrdersCanBeCastedThisTick)
   EmptyOption,    // an empty fn::Option was awaited inside a Result<_, OrderError> coroutine
   Internal,       // coroutine frame allocation failure and other SDK-internal failures
@@ -352,6 +361,8 @@ ResolveStage(OrderStageEvent &ev) noexcept {
 struct OrderGatePolicy {
   bool require_orders_phase = true;
   Duration manual_window = Duration{0.35f}; // informational: pass the matching read
+  // B3-24-REMOVE (plan_v3 B3-2 §A-26, Q-30): поле-бюджет уходит вместе с
+  // BudgetExhausted; лимит частоты приказов остаётся в Humanizer.
   int32_t min_budget = 1; // minimum Humanizer budget left to emit
 };
 
@@ -558,6 +569,16 @@ struct SubmitSender : fn::exec::detail::SenderTag {
   }
 };
 
+// What: fire-and-forget sender over Submit (receipt следующим тиком).
+// Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
+// Cost: один верб; no allocation, no locks.
+// Thread: game thread only.
+//
+// B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API
+// (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
+[[deprecated("orders::SubmitAsync is scheduled for removal in V3-24: use "
+             "Draft::Submit() or GameCtx::Orders()/Live<T> verbs; see "
+             "docs/api_migration.md")]]
 inline SubmitSender
 SubmitAsync(const OrderBuilder &b,
             uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
@@ -671,8 +692,30 @@ template <Enum::UnitOrder Kind> struct Draft {
   fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
     return ::dota::orders::Submit(builder, ttl_ms);
   }
+  // What: B3-24-REMOVE alias of Draft::Submit() as a sender (A-26: no
+  // (void)co_await in new code; receipt следующим тиком, см. Submit()).
+  // Low-level: orders::SubmitAsync, тот же билдер и транспорт.
+  // Cost: один верб; no allocation, no locks.
+  // Thread: game thread only.
+  [[deprecated("orders::draft::Draft::SubmitAsync is scheduled for removal in "
+               "V3-24: use Draft::Submit() or GameCtx::Orders()/Live<T> "
+               "verbs; see docs/api_migration.md")]]
   SubmitSender SubmitAsync() const noexcept {
+    // Single warning at the user call site: the forward to the equally
+    // deprecated orders::SubmitAsync below is an SDK-internal detail.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#elif defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
     return ::dota::orders::SubmitAsync(builder, ttl_ms);
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
   }
 };
 
