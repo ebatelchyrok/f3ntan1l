@@ -1307,7 +1307,13 @@ fn-budget-check:
     # SAM-195 round 2 (Exec_* verbs): all 1325739 = 1324452 + 1287
     # (Exec_EnqueueGame/Pool routing in exec_sched schedulers, T2-only;
     # dota/ table + host impl outside the fn/ budget); re-pinned to fact.
-    $allmax = 1325739
+    # SAM-195 review round 1: all 1327287 = 1325739 + 1548 (version-gated
+    # ExecHostDetail + canonical Executor concept + co_await tests; Spawn
+    # chain deleted from the plugin image, dispatch in host/exec_dispatch).
+    # Still above base 1319952: full ~204KB exec move needs exec_core/algo
+    # redistribution (later rounds); preprocessed .obj numbers via CI
+    # gen-budget (no toolchain on this box).
+    $allmax = 1327287
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

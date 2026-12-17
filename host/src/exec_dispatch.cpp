@@ -1,0 +1,39 @@
+// SAM-195 (plan_v3 R-21/F-24/B2-9): host-owned executor dispatch.
+//
+// GameExec/PoolExec continuations route here instead of spreading
+// Spawn/EnqueueAsync fallback chains across every plugin image;
+// InlineExec/ReplayExec never leave the plugin. Split byte-verbatim out of
+// schema_bridge_abi_services.cpp: zero behavior change. Declarations live
+// in schema_bridge_internal.hpp; the table binds them in the generated
+// CoreApiTable path like every other Jobs verb.
+#include "schema_bridge_internal.hpp"
+
+namespace host_impl {
+
+void Exec_EnqueueGame(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
+  if (!fn) return;
+  if (owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(owner_token, std::memory_order_relaxed);
+  }
+  host::g_JobSystem.EnqueueMainTick(fn, ctx, owner_token);
+}
+
+void Exec_EnqueuePool(void (*fn)(void *ctx), void *ctx, uint64_t owner_token) {
+  if (!fn) return;
+  if (owner_token != 0) {
+    if (auto *env = host::ResolveCallerCoffEnv())
+      env->owner_token.store(owner_token, std::memory_order_relaxed);
+  }
+  // SAM-163 default (R-02): inherit the creator lane/subscription first; a
+  // rejected admission falls back to EnqueueAsync — dispatch never drops.
+  dota::JobsTaskDesc desc{};
+  desc.fn = fn;
+  desc.ctx = ctx;
+  desc.owner_token = owner_token;
+  desc.lane = ::dota::kInheritLane;
+  if (host::g_JobSystem.Spawn(&desc) != 0) return;
+  host::g_JobSystem.EnqueueAsync(fn, ctx, owner_token);
+}
+
+} // namespace host_impl

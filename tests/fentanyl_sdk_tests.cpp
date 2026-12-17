@@ -26929,6 +26929,21 @@ template <typename Exec> auto Sam195Scenario() {
          fn::exec::Then([](int a, int b) noexcept { return a * b; });
 }
 
+// SAM-195: co_await through the new executor wiring. On<Worker>(fn) must
+// ride SchedFor<Worker> = PoolExec -> Exec_EnqueuePool; On<Game>(fn) rides
+// SchedFor<Game> = GameExec -> Exec_EnqueueGame.
+dota::Task<void> Sam195OnWorkerTask(int *out) noexcept {
+  dota::ctx::GameCtx g0;
+  auto r = co_await g0.On<fn::Worker>([]() noexcept { return 6 * 7; });
+  if (out != nullptr && r.IsOk()) *out = r.Value();
+}
+
+dota::Task<void> Sam195OnGameTask(int *out) noexcept {
+  dota::ctx::GameCtx g0;
+  auto r = co_await g0.On<fn::Game>([]() noexcept { return 20 + 22; });
+  if (out != nullptr && r.IsOk()) *out = r.Value();
+}
+
 bool RunSuiteSam195(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   std::printf("[Suite SAM-195] fn::Executor: five executors...\n");
@@ -27002,9 +27017,11 @@ bool RunSuiteSam195(const HostBindings &host,
     CHECK(r2.HasValue() && r2->IsOk() && r2->Value() == 2);
   }
 
-  // 4. Context move: g.On<Worker>() marks the source moved-from (the
-  // co_await form itself is covered by SAM-187) and the hop targets the
-  // PoolExec-backed worker context.
+  // 4. Context move + real co_await hops through the new executors:
+  // g.On<Worker>() marks the source moved-from and rebinds inline, while
+  // co_await On<Worker>(fn) rides PoolExec -> Exec_EnqueuePool (worker
+  // pool, back to the game tick) and co_await On<Game>(fn) rides GameExec
+  // -> Exec_EnqueueGame.
   {
     dota::ctx::GameCtx g0;
     CHECK(!g0.IsMovedFrom());
@@ -27012,6 +27029,33 @@ bool RunSuiteSam195(const HostBindings &host,
     CHECK(g0.IsMovedFrom());
     dota::ctx::WorkerCtx w = std::move(hop).ctx;
     CHECK(!w.IsMovedFrom());
+  }
+  {
+    int worker_res = 0;
+    auto tw = Sam195OnWorkerTask(&worker_res);
+    uint32_t tick = 200;
+    tw.Step();
+    const uint64_t t0 = GetTickCount64();
+    while (tw.IsRunning()) {
+      tw.Step();
+      host.Tick(++tick, 0.033f);
+      if (GetTickCount64() - t0 > 10000) break;
+      Sleep(1);
+    }
+    CHECK(tw.IsDone());
+    CHECK(worker_res == 42);
+  }
+  {
+    int game_res = 0;
+    auto tg = Sam195OnGameTask(&game_res);
+    uint32_t tick = 100;
+    tg.Step();
+    for (int i = 0; i < 4 && tg.IsRunning(); ++i) {
+      tg.Step();
+      host.Tick(++tick, 0.033f);
+    }
+    CHECK(tg.IsDone());
+    CHECK(game_res == 42);
   }
 
   // 5. Host-owned dispatch: the Exec_* verbs are bound in the loaded host
