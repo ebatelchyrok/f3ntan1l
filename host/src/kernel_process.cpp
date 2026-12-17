@@ -415,4 +415,77 @@ uint64_t KernelObjectManager::ClosedTotal() noexcept {
   return g_KernelClosed;
 }
 
+// SAM-191 (plan_v3 K-09): single watchdog registry + tick phase driver.
+// The game thread owns the driver; workers only enter/exit the registry.
+WatchdogFlight &WatchdogFlights() {
+  static WatchdogFlight flights;
+  return flights;
+}
+
+TickPhaseDriver &TickDriver() {
+  static TickPhaseDriver driver;
+  return driver;
+}
+
+uint64_t HostQpcUs() noexcept {
+  // SAM-191 fix: the watchdog entry guards (CallEntrySEH/CallOnLoadSEH)
+  // run on the very first host call (round-trip LoadPluginsOrdered before
+  // any tick), when g_Ind.qpc_freq still holds its default 1. Dividing by
+  // 1 inflates every entry into a multi-second "hang" and rejects the load.
+  // Ensure the real frequency here (caller holds g_Ind.mtx, as documented
+  // for EnsureClockInitLocked) so the first measurement is already exact.
+  LARGE_INTEGER now{};
+  QueryPerformanceCounter(&now);
+  uint64_t freq = 0;
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    EnsureClockInitLocked();
+    freq = g_Ind.qpc_freq;
+  }
+  if (freq == 0)
+    return 0;
+  // Review: QuadPart*1e6 переполнял uint64 на ~21 сутки аптайма при 10 МГц
+  // QPC (после wrap — elapsed=0 и пропуск зависания). Делим до умножения:
+  // (q/freq)*1e6 + (q%freq)*1e6/freq — каждое слагаемое влезает в uint64.
+  const uint64_t q = static_cast<uint64_t>(now.QuadPart);
+  return (q / freq) * 1000000ULL + ((q % freq) * 1000000ULL) / freq;
+}
+
+// SAM-191: shared watchdog exit path (every entry guard ends here).
+// ProfileMark is diagnosed (log + flight recorder), never a fault; the Hang
+// verdict just returns so the caller faults through the normal fault path
+// with fault_addr = the entry address.
+WatchdogPolicy::Verdict HostWatchdogExit(const void *addr, uint32_t tag,
+                                         uint64_t elapsed_us) {
+  const WatchdogPolicy::Verdict v = WatchdogPolicy::Classify(elapsed_us);
+  if (v != WatchdogPolicy::Verdict::ProfileMark)
+    return v;
+  // Callback overrun: preemption is impossible in-process, so it is
+  // diagnosed (log + flight recorder), not aborted.
+  char msg[192]{};
+  std::snprintf(msg, sizeof(msg),
+                "[Fentanyl] plugin entry overran 250 ms "
+                "(%llu us, tag=0x%08X); profile mark, no fault\n",
+                static_cast<unsigned long long>(elapsed_us),
+                static_cast<unsigned>(tag));
+  OutputDebugStringA(msg);
+  // SAM-178 (plan_v3 K-16): an overrun is one LongTick journal event
+  // (module 0 when the callback is not module-owned).
+  const CoffEnvironment *env = GetModuleManager().FindEnvByAddress(addr);
+  HostJournal().Record(CurrentTickCount(), CoreEvent::LongTick,
+                       env != nullptr ? env->module_id : 0, 0, elapsed_us);
+  dota::FlightRecordEntry rec{};
+  rec.tick = CurrentTickCount();
+  rec.game_time = g_Runtime.game_time;
+  rec.category = 3; // Anomaly
+  rec.tag_hash = tag ^ static_cast<uint32_t>(elapsed_us & 0xFFFFFFFFULL);
+  // Review: RecordInternalLocked — locked-форма, зовём строго под g_Ind.mtx
+  // (гонка кольца рекордера с пул/меню/net-потоков на профильных метках).
+  {
+    std::lock_guard<std::mutex> lock(g_Ind.mtx);
+    RecordInternalLocked(rec);
+  }
+  return v;
+}
+
 } // namespace host

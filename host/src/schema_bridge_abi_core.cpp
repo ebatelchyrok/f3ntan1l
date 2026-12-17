@@ -621,13 +621,30 @@ const void *Service_QueryVersioned(dota::Hash64 service_id,
 }
 
 void Watchdog_SetBudgetUs(uint32_t max_microseconds) {
-  std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
-  host::g_Ind.watchdog_budget_us = max_microseconds;
+  // SAM-191 (Q-30): budgets removed, one fixed policy (250 ms / 3 s).
+  // The verb stays for ABI compatibility and is ignored.
+  (void)max_microseconds;
 }
 
 uint32_t Watchdog_GetLastElapsedUs() {
   std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
   return host::g_Ind.last_elapsed_us;
+}
+
+// SAM-191 (plan_v3 K-09): OTP component-fault report from the image. The
+// caller owns the fault (dispatch-scope env first, return address second),
+// so the verb resolves it and delegates to the same ladder core as the
+// host-side OnComponentFault: below the top the scope restarts in-image,
+// at the top the fault escalates to a module fault. False for bad indices,
+// an unknown caller or an already-faulted module.
+bool Supervision_ReportComponentFault(uint32_t failed, uint32_t total,
+                                      uint32_t *out_begin,
+                                      uint32_t *out_count) {
+  host::CoffEnvironment *env = host::ResolveCallerCoffEnv();
+  if (!env)
+    return false;
+  return host::GetModuleManager().OnComponentFaultEnv(env, failed, total,
+                                                      out_begin, out_count);
 }
 
 void Recorder_Log(const dota::FlightRecordEntry &entry) {

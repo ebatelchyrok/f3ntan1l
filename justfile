@@ -1229,6 +1229,18 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
+    $t0max = 87447
+    $t1max = 294314
+    # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (this merge, union):
+    # 1050753 (dev) + 49969 (SAM-179-only fn growth: io 11571 + settings 15381
+    # + timers 17490 + clock delta 2864 + timer_wheel delta 2663) = 1100722 measured
+    # on the merged tree (exact; T0 lean 85336 / T1 256476 carry dev exact,
+    # tier/dota edges unchanged); re-pinned to fact.
+    # Merge SAM-191 + dev SAM-179 (this merge, union): all 1100722 (dev) + 1805
+    # (SAM-191-side manifest.hpp 15691 -> 17496: RestartStrategy OTP-supervision
+    # K-09; T0 lean/T1 untouched) = 1102527 measured on the merged tree
+    # (exact; T0 lean 85336 / T1 256476 carry exact, tier/dota edges unchanged);
+    # re-pinned to fact.
     # Merge SAM-179 + dev SAM-178/SAM-185/SAM-184/SAM-163/SAM-177 (dev side of
     # this merge, union): 1050753 (dev) + 49969 (SAM-179-only fn growth:
     # io 11571 + settings 15381 + timers 17490 + clock delta 2864 +
@@ -1241,6 +1253,12 @@ fn-budget-check:
     # timers 17490 + clock delta 2864 + timer_wheel delta 2663; disjoint
     # files) = 1142663 measured on the merged tree (exact; T0 lean 86644
     # exact, T1 256476 exact, tier/dota edges unchanged); re-pinned to fact.
+    # Merge SAM-191 + dev SAM-188/SAM-179 (this merge, union): all 1142663
+    # (dev: SAM-188 compat/test/bench/log + SAM-178 manifest + SAM-179-only
+    # fn growth) + 1805 (SAM-191-side manifest.hpp 15691 -> 17496:
+    # RestartStrategy OTP-supervision K-09; T0 lean/T1 untouched) = 1144468
+    # measured on the merged tree (exact; T0 lean 86644 / T1 256476 carry
+    # exact, tier/dota edges unchanged); re-pinned to fact.
     # Merge SAM-186 + dev SAM-179 (this merge, union): 1224916 (HEAD SAM-186) +
     # 49969 (dev-only SAM-179 growth: io 11571 + settings 15381 + timers 17490 +
     # clock delta 2864 + timer_wheel delta 2663) = 1274885 measured on the merged
@@ -1254,9 +1272,13 @@ fn-budget-check:
     # 1317180 measured on the merged tree (exact; T0 lean 87447 = 85541 HEAD +
     # 1906 noinline/doc hunks, T1 294314 carry HEAD exact, tier/dota edges
     # unchanged); re-pinned to fact.
-    $t0max = 87447
-    $t1max = 294314
-    $allmax = 1317180
+    # Merge SAM-191 + dev SAM-186/SAM-188/SAM-179 (this merge, union): all 1317180
+    # (dev: SAM-186 coro/json/kv/ser + review fixes + SAM-188-only files + noinline/doc
+    # drift + SAM-179-only fn growth) + 1805 (SAM-191-side manifest.hpp 15691 -> 17496:
+    # RestartStrategy OTP-supervision K-09; T0 lean/T1 untouched) = 1318985 measured
+    # on the merged tree (exact; T0 lean 87447 / T1 294314 carry dev exact, tier/dota
+    # edges unchanged); re-pinned to fact.
+    $allmax = 1318985
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

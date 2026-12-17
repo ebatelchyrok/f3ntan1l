@@ -254,6 +254,23 @@ struct HostBindings {
                           uint64_t *out_closed) = nullptr;
   // SAM-159: crash containment without a real crash (Suite 159f).
   bool (*FaultModuleForTest)(const wchar_t *path) = nullptr;
+  // SAM-191: single ladder + supervision + watchdog + phases (host-only).
+  void (*NotifyMatchEndForTest)() = nullptr;
+  bool (*ForceEnableModule)(const wchar_t *path) = nullptr;
+  bool (*ModuleRestartForTest)(const wchar_t *path,
+                               uint32_t *out_strategy) = nullptr;
+  bool (*ComponentFaultForTest)(const wchar_t *path, uint32_t failed,
+                                uint32_t total, uint32_t *out_begin,
+                                uint32_t *out_count) = nullptr;
+  int (*WatchdogSimulateForTest)(const wchar_t *path,
+                                 uint64_t elapsed_us) = nullptr;
+  bool (*DeferDecideForTest)(uint32_t from_tick) = nullptr;
+  int (*WatchdogEnterHangForTest)(const wchar_t *path,
+                                 uint64_t age_us) = nullptr;
+  bool (*SupervisionVerbForTest)(const wchar_t *path, uint32_t failed,
+                                uint32_t total, uint32_t *out_begin,
+                                uint32_t *out_count) = nullptr;
+  bool (*ExpireLadderPauseForTest)(const wchar_t *path) = nullptr;
   // SAM-179 QA: Io_Write / Timer_Arm от имени загруженного модуля (реальная
   // атрибуция вызывающего через guard, а не доверенный путь хоста).
   int32_t (*IoWriteModuleForTest)(const wchar_t *module_path, const char *rel,
@@ -518,6 +535,24 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylCoffKernelStats", h.CoffKernelStats) &&
          BindProc(h.module, "FentanylFaultModuleForTest",
                   h.FaultModuleForTest) &&
+         BindProc(h.module, "FentanylNotifyMatchEndForTest",
+                  h.NotifyMatchEndForTest) &&
+         BindProc(h.module, "FentanylForceEnableModule",
+                  h.ForceEnableModule) &&
+         BindProc(h.module, "FentanylModuleRestartForTest",
+                  h.ModuleRestartForTest) &&
+         BindProc(h.module, "FentanylComponentFaultForTest",
+                  h.ComponentFaultForTest) &&
+         BindProc(h.module, "FentanylWatchdogSimulateForTest",
+                  h.WatchdogSimulateForTest) &&
+         BindProc(h.module, "FentanylDeferDecideForTest",
+                  h.DeferDecideForTest) &&
+         BindProc(h.module, "FentanylWatchdogEnterHangForTest",
+                  h.WatchdogEnterHangForTest) &&
+         BindProc(h.module, "FentanylSupervisionVerbForTest",
+                  h.SupervisionVerbForTest) &&
+         BindProc(h.module, "FentanylExpireLadderPauseForTest",
+                  h.ExpireLadderPauseForTest) &&
          BindProc(h.module, "FentanylIoWriteModuleForTest",
                   h.IoWriteModuleForTest) &&
          BindProc(h.module, "FentanylTimerArmModuleForTest",
@@ -13089,6 +13124,505 @@ bool RunSuite159(const HostBindings &host, const dota::detail::CoreApiTable *api
   return ok;
 }
 
+bool RunSuite191a_TickPhases() {
+  std::printf("[Suite 191a] R-10 tick phases, bands, late mark...\n");
+  using dota::TickPhase;
+  // Legacy values are stable: old SDK code keeps its numbers.
+  CHECK(static_cast<uint8_t>(TickPhase::Unknown) == 0);
+  CHECK(static_cast<uint8_t>(TickPhase::Think) == 2);
+  CHECK(static_cast<uint8_t>(TickPhase::Orders) == 3);
+  CHECK(static_cast<uint8_t>(TickPhase::Draw) == 5);
+  // R-10 phases exist and each names its own profiler band.
+  CHECK(dota::TickPhaseName(TickPhase::Hook) == std::string_view{"hook"});
+  CHECK(dota::TickPhaseName(TickPhase::Ingest) == std::string_view{"ingest"});
+  CHECK(dota::TickPhaseName(TickPhase::Events) == std::string_view{"events"});
+  CHECK(dota::TickPhaseName(TickPhase::Think) == std::string_view{"think"});
+  CHECK(dota::TickPhaseName(TickPhase::Decide) == std::string_view{"decide"});
+  CHECK(dota::TickPhaseName(TickPhase::Arbitrate) ==
+        std::string_view{"arbitrate"});
+  CHECK(dota::TickPhaseName(TickPhase::Apply) == std::string_view{"apply"});
+  CHECK(dota::TickPhaseName(TickPhase::Frame) == std::string_view{"frame"});
+  CHECK(dota::TickPhaseName(TickPhase::Idle) == std::string_view{"idle"});
+  // Late-by-N mark: work deferred from tick N returning in N+1.
+  const dota::TickLate late{100};
+  CHECK(late.LateByTicks(100) == 0);
+  CHECK(late.LateByTicks(101) == 1);
+  CHECK(late.LateByTicks(105) == 5);
+  std::printf("[Suite 191a] PASSED\n");
+  return true;
+}
+
+bool RunSuite191b_Watchdog() {
+  std::printf("[Suite 191b] Hang watchdog: 250 ms mark, 3 s hang...\n");
+  using host::WatchdogPolicy;
+  using V = WatchdogPolicy::Verdict;
+  CHECK(WatchdogPolicy::kProfileUs == 250000);
+  CHECK(WatchdogPolicy::kHangUs == 3000000);
+  CHECK(WatchdogPolicy::Classify(0) == V::Ok);
+  CHECK(WatchdogPolicy::Classify(249999) == V::Ok);
+  CHECK(WatchdogPolicy::Classify(250000) == V::ProfileMark);
+  CHECK(WatchdogPolicy::Classify(300000) == V::ProfileMark); // 300 ms: mark
+  CHECK(WatchdogPolicy::Classify(2999999) == V::ProfileMark);
+  CHECK(WatchdogPolicy::Classify(3000000) == V::Hang); // 3 s: ladder
+  CHECK(WatchdogPolicy::Classify(9000000) == V::Hang);
+  CHECK(std::string_view{WatchdogPolicy::VerdictName(V::Hang)} ==
+        std::string_view{"hang"});
+  // K-09 entry levels: Game/Hook are pinned (no preemption), Worker/Idle ride
+  // the ladder. EnterAt defaults to Game (conservative), pool workers pass
+  // Worker explicitly — all deterministic with explicit clocks, no sleeps.
+  using L = WatchdogPolicy::EntryLevel;
+  CHECK(WatchdogPolicy::IsPinned(L::Game));
+  CHECK(WatchdogPolicy::IsPinned(L::Hook));
+  CHECK(!WatchdogPolicy::IsPinned(L::Worker));
+  CHECK(!WatchdogPolicy::IsPinned(L::Idle));
+  {
+    host::WatchdogFlight flights;
+    static int marker_game = 0;
+    static int marker_worker = 0;
+    const void *game_addr = &marker_game;
+    const void *worker_addr = &marker_worker;
+    CHECK(flights.EnterAt(game_addr, 1, 1000000) >= 0); // default: Game
+    CHECK(flights.EnterAt(worker_addr, 2, 1000000, L::Worker) >= 0);
+    host::WatchdogFlight::Slot hung[4];
+    int hung_tok[4]{};
+    const size_t n = flights.CollectHung(1000000 + 3000000 + 1, hung, hung_tok,
+                                         4);
+    CHECK(n == 2);
+    bool saw_game = false, saw_worker = false;
+    for (size_t i = 0; i < n; ++i) {
+      if (hung[i].addr == game_addr) {
+        CHECK(hung[i].level == L::Game);
+        saw_game = true;
+      }
+      if (hung[i].addr == worker_addr) {
+        CHECK(hung[i].level == L::Worker);
+        saw_worker = true;
+      }
+      CHECK(flights.DropToken(hung_tok[i]));
+    }
+    CHECK(saw_game && saw_worker);
+    CHECK(flights.ActiveCount() == 0);
+  }
+  std::printf("[Suite 191b] PASSED\n");
+  return true;
+}
+
+bool RunSuite191c_Ladder() {
+  std::printf("[Suite 191c] One recovery ladder, reset rules...\n");
+  using host::RecoveryAction;
+  using host::RecoveryPolicy;
+  RecoveryPolicy p;
+  // Faults 1-2 restart with a growing pause, 3rd disables till match end.
+  const auto d1 = p.NoteFault();
+  CHECK(d1.action == RecoveryAction::RestartAfterPause);
+  CHECK(d1.pause_ms == RecoveryPolicy::kRestartPauseMs1);
+  const auto d2 = p.NoteFault();
+  CHECK(d2.action == RecoveryAction::RestartAfterPause);
+  CHECK(d2.pause_ms == RecoveryPolicy::kRestartPauseMs2);
+  CHECK(d2.pause_ms > d1.pause_ms);
+  const auto d3 = p.NoteFault();
+  CHECK(d3.action == RecoveryAction::DisableTillMatchEnd);
+  // Further faults stay disabled (no counter motion past the ladder top).
+  const auto d4 = p.NoteFault();
+  CHECK(d4.action == RecoveryAction::DisableTillMatchEnd);
+  // Match boundary resets the per-match counter: fresh ladder next match.
+  p.NoteMatchBoundary(true);
+  CHECK(p.faults_in_match == 0);
+  const auto d5 = p.NoteFault();
+  CHECK(d5.action == RecoveryAction::RestartAfterPause);
+  CHECK(d5.pause_ms == RecoveryPolicy::kRestartPauseMs1);
+  // Clean match resets the faulty-matches row.
+  p.NoteMatchBoundary(false);
+  CHECK(p.matches_with_faults_row == 0);
+  // Faults in three matches in a row break the module till its update.
+  p.NoteMatchBoundary(true);
+  p.NoteMatchBoundary(true);
+  CHECK(!p.broken_till_update);
+  p.NoteMatchBoundary(true);
+  CHECK(p.broken_till_update);
+  const auto d6 = p.NoteFault();
+  CHECK(d6.action == RecoveryAction::DisableTillUpdate);
+  // Update clears everything.
+  p.NoteUpdated();
+  CHECK(!p.broken_till_update);
+  const auto d7 = p.NoteFault();
+  CHECK(d7.action == RecoveryAction::RestartAfterPause);
+  CHECK(std::string_view{RecoveryPolicy::UserText(d7.action)}[0] != '\0');
+  CHECK(std::string_view{
+            host::RecoveryActionName(RecoveryAction::DisableTillUpdate)}[0] !=
+        '\0');
+  std::printf("[Suite 191c] PASSED\n");
+  return true;
+}
+
+bool RunSuite191d_Supervision() {
+  std::printf("[Suite 191d] OTP restart strategy in the manifest...\n");
+  using fn::RestartStrategy;
+  fn::Manifest m{};
+  m.name = "probe";
+  m.version = {1, 0, 0};
+  CHECK(m.restart == RestartStrategy::OneForOne); // default: only the fallen
+  CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+  m.restart = RestartStrategy::RestForOne;
+  CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+  CHECK(fn::RestartName(RestartStrategy::OneForOne) ==
+        std::string_view{"one_for_one"});
+  CHECK(fn::RestartName(RestartStrategy::OneForAll) ==
+        std::string_view{"one_for_all"});
+  CHECK(fn::RestartName(RestartStrategy::RestForOne) ==
+        std::string_view{"rest_for_one"});
+  std::printf("[Suite 191d] PASSED\n");
+  return true;
+}
+
+bool RunSuite191e_WatchdogSimulate(const HostBindings &host,
+                                          const dota::detail::CoreApiTable *api,
+                                          const TestPaths &paths) {
+  std::printf("[Suite 191e] Watchdog simulate: 300 ms mark, 3 s ladder...\n");
+  CHECK(host.WatchdogSimulateForTest);
+  CHECK(host.FaultModuleForTest);
+  CHECK(host.ReloadPlugin);
+  CHECK(host.CoffModuleStats);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7100, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  uint64_t live_loaded = 0, created0 = 0, closed0 = 0;
+  host.CoffKernelStats(&live_loaded, &created0, &closed0);
+  uint64_t gen0 = 0, mid0 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen0, &mid0, nullptr,
+                             nullptr, nullptr, nullptr));
+  // Missing module: -1, nothing faulted.
+  CHECK(host.WatchdogSimulateForTest(L"no_such_plugin.obj", 3000000) == -1);
+  // 300 ms: profile mark only — verdict 1, no fault, service stays.
+  CHECK(host.WatchdogSimulateForTest(paths.test_obj.c_str(), 300000) == 1);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), nullptr, nullptr,
+                             nullptr, nullptr, nullptr, nullptr));
+  // 3 s: hang rides the single ladder — verdict 2, service revoked (same
+  // isolation as the SEH path in Suite 159f), image kept for symbolication.
+  CHECK(host.WatchdogSimulateForTest(paths.test_obj.c_str(), 3000000) == 2);
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  uint64_t live_fault = 0, created1 = 0, closed1 = 0;
+  host.CoffKernelStats(&live_fault, &created1, &closed1);
+  CHECK(live_fault < live_loaded);
+  CHECK(!host.FaultModuleForTest(paths.test_obj.c_str())); // already faulted
+  // Explicit reload bypasses only the ladder pause (Disabled would refuse).
+  CHECK(host.ReloadPlugin(paths.test_obj.c_str()));
+  uint64_t gen1 = 0, mid1 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen1, &mid1, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen1 == gen0 + 1 && mid1 == mid0);
+  host.Tick(7101, 0.033f);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191e] PASSED\n");
+  return true;
+}
+
+bool RunSuite191f_DecideDrain() {
+  std::printf("[Suite 191f] Decide drain with TickLate mark...\n");
+  host::TickPhaseDriver driver;
+  CHECK(driver.Current() == dota::TickPhase::Unknown);
+  driver.EnterPhase(dota::TickPhase::Decide);
+  CHECK(driver.Current() == dota::TickPhase::Decide);
+  CHECK(driver.Pending() == 0);
+  // Two items deferred from tick N, drained in Decide of N+1: both late by 1.
+  static int ran = 0;
+  static uint32_t worst_late = 0;
+  ran = 0;
+  worst_late = 0;
+  struct Ctx {
+    int *ran;
+    uint32_t *worst;
+  };
+  static Ctx ctx{&ran, &worst_late};
+  auto fn = [](void *raw, ::dota::TickLate late) noexcept {
+    auto *c = static_cast<Ctx *>(raw);
+    ++(*c->ran);
+    const uint32_t by = late.LateByTicks(101);
+    if (by > *c->worst)
+      *c->worst = by;
+  };
+  CHECK(driver.Defer(fn, &ctx, 100));
+  CHECK(driver.Defer(fn, &ctx, 100));
+  CHECK(driver.Pending() == 2);
+  const auto st = driver.DrainDecide(101);
+  CHECK(st.ran == 2 && st.late == 2 && st.max_late == 1);
+  CHECK(ran == 2 && worst_late == 1);
+  CHECK(driver.Pending() == 0);
+  // Same-tick drain: not late. Null fn: dropped, never runs.
+  CHECK(driver.Defer(fn, &ctx, 200));
+  CHECK(!driver.Defer(nullptr, nullptr, 200));
+  const auto st2 = driver.DrainDecide(200);
+  CHECK(st2.ran == 1 && st2.late == 0 && st2.max_late == 0);
+  CHECK(st2.dropped == 1);
+  std::printf("[Suite 191f] PASSED\n");
+  return true;
+}
+
+bool RunSuite191g_Supervision(const HostBindings &host,
+                                      const dota::detail::CoreApiTable *api,
+                                      const TestPaths &paths) {
+  std::printf("[Suite 191g] OTP scopes + component faults on the ladder...\n");
+  using host::SuperviseRestartSet;
+  using fn::RestartStrategy;
+  // Header-only scope math (strategy from the manifest, default one-for-one).
+  CHECK(SuperviseRestartSet(RestartStrategy::OneForOne, 2, 5).begin == 2);
+  CHECK(SuperviseRestartSet(RestartStrategy::OneForOne, 2, 5).count == 1);
+  const auto rest = SuperviseRestartSet(RestartStrategy::RestForOne, 2, 5);
+  CHECK(rest.begin == 2 && rest.count == 3);
+  const auto all = SuperviseRestartSet(RestartStrategy::OneForAll, 2, 5);
+  CHECK(all.begin == 0 && all.count == 5);
+  CHECK(SuperviseRestartSet(RestartStrategy::OneForOne, 0, 0).count == 0);
+  const auto clamp = SuperviseRestartSet(RestartStrategy::OneForOne, 9, 3);
+  CHECK(clamp.begin == 2 && clamp.count == 1); // failed clamps to total - 1
+  CHECK(host.ModuleRestartForTest);
+  CHECK(host.ComponentFaultForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7110, 0.033f);
+  // Declared strategy: test_obj has no DotaPluginRestart -> default 0.
+  uint32_t strategy = 0xFFFFFFFFu;
+  CHECK(host.ModuleRestartForTest(paths.test_obj.c_str(), &strategy));
+  CHECK(strategy ==
+        static_cast<uint32_t>(fn::RestartStrategy::OneForOne));
+  CHECK(!host.ModuleRestartForTest(L"no_such_plugin.obj", &strategy));
+  CHECK(!host.ComponentFaultForTest(L"no_such_plugin.obj", 0, 1, nullptr,
+                                    nullptr));
+  CHECK(!host.ComponentFaultForTest(paths.test_obj.c_str(), 1, 1, nullptr,
+                                    nullptr)); // bad index: failed >= total
+  CHECK(!host.ComponentFaultForTest(paths.test_obj.c_str(), 0, 0, nullptr,
+                                    nullptr)); // bad index: total == 0
+  // Two component faults stay below the top: scope one-for-one, no module
+  // containment (service keeps running, the image restarts the scope).
+  for (int i = 0; i < 2; ++i) {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(host.ComponentFaultForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                     &count));
+    CHECK(begin == 0 && count == 1);
+    CHECK(api->Service_Query(kProbeService) != nullptr);
+  }
+  // Third fault hits the ladder top: escalates to a module fault — the verb
+  // reports false with an empty scope (nothing in-image restarts, contract in
+  // dota/reliability.hpp).
+  {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(!host.ComponentFaultForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                      &count));
+    CHECK(begin == 0 && count == 0);
+  }
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), nullptr, nullptr,
+                             nullptr, nullptr, nullptr, nullptr));
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191g] PASSED\n");
+  return true;
+}
+
+bool RunSuite191h_LadderAndDefer(const HostBindings &host,
+                                         const dota::detail::CoreApiTable *api,
+                                         const TestPaths &paths) {
+  std::printf("[Suite 191h] Ladder via ModuleManager + Decide drain...\n");
+  CHECK(host.DeferDecideForTest);
+  CHECK(host.NotifyMatchEndForTest);
+  CHECK(host.ForceEnableModule);
+  CHECK(host.PollHotReload);
+  CHECK(host.FaultModuleForTest);
+  CHECK(host.ExpireLadderPauseForTest);
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  uint32_t tick = 7120;
+  host.Tick(tick, 0.033f); // Ready -> Running
+  // Decide drain proof: the ring holds 48; two full batches with one tick
+  // between succeed only when the tick drained the first batch.
+  for (int i = 0; i < 48; ++i)
+    CHECK(host.DeferDecideForTest(tick));
+  host.Tick(++tick, 0.033f); // Decide of N+1 drains with TickLate
+  for (int i = 0; i < 48; ++i)
+    CHECK(host.DeferDecideForTest(tick));
+  host.Tick(++tick, 0.033f);
+  uint64_t gen = 0, mid = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen, &mid, nullptr,
+                             nullptr, nullptr, nullptr));
+  // Fault 1: RestartAfterPause(100 ms) — immediate poll restarts nothing.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  // Deterministic (no Sleep): the test hook expires the ladder pause, the
+  // next poll restarts through the same prod path.
+  CHECK(host.ExpireLadderPauseForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() >= 1);
+  uint64_t gen1 = 0, mid1 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen1, &mid1, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen1 == gen + 1 && mid1 == mid);
+  // Fault 2: RestartAfterPause(2 s) — pause gates the restart.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  CHECK(host.ExpireLadderPauseForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() >= 1);
+  // Fault 3: DisableTillMatchEnd — the poll never restarts it here.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  // Fresh match: counters reset, disabled module restarts (MatchBoundary).
+  host.NotifyMatchEndForTest();
+  uint64_t gen3 = 0;
+  CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen3, nullptr, nullptr,
+                             nullptr, nullptr, nullptr));
+  CHECK(gen3 == gen1 + 2);
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str())); // healthy again
+  // Faults in three matches in a row break the module till its update:
+  // one fault + restart + boundary per match, then ForceEnable ("enable
+  // anyway") clears the broken flag on a successful reload and reloads.
+  for (int m = 0; m < 2; ++m) {
+    CHECK(host.ExpireLadderPauseForTest(paths.test_obj.c_str()));
+    CHECK(host.PollHotReload() >= 1);
+    host.NotifyMatchEndForTest();
+    if (m == 0)
+      CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  }
+  // The boundary above (row 3) broke the module; the next fault reports
+  // DisableTillUpdate and no boundary restarts it.
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str()));
+  CHECK(host.PollHotReload() == 0);
+  host.NotifyMatchEndForTest();
+  CHECK(host.PollHotReload() == 0);
+  CHECK(host.ForceEnableModule(paths.test_obj.c_str()));
+  CHECK(host.FaultModuleForTest(paths.test_obj.c_str())); // healthy again
+  CHECK(!host.ExpireLadderPauseForTest(L"no_such_plugin.obj"));
+  CHECK(!host.ForceEnableModule(L"no_such_plugin.obj"));
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191h] PASSED\n");
+  return true;
+}
+
+bool RunSuite191j_SupervisionVerb(const HostBindings &host,
+                                        const dota::detail::CoreApiTable *api,
+                                        const TestPaths &paths) {
+  std::printf("[Suite 191j] OTP scopes via the real supervision verb...\n");
+  CHECK(host.SupervisionVerbForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7140, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  // Missing module and bad indices: false, no counter motion.
+  CHECK(!host.SupervisionVerbForTest(L"no_such_plugin.obj", 0, 1, nullptr,
+                                    nullptr));
+  CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 1, 1, nullptr,
+                                    nullptr)); // bad: failed >= total
+  CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 0, nullptr,
+                                    nullptr)); // bad: total == 0
+  // Two verb faults stay below the top: scope one-for-one, no module
+  // containment (service keeps running, the image restarts the scope).
+  for (int i = 0; i < 2; ++i) {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                      &count));
+    CHECK(begin == 0 && count == 1);
+    CHECK(api->Service_Query(kProbeService) != nullptr);
+  }
+  // Third fault hits the ladder top: escalates to a module fault — the verb
+  // reports false with an empty scope (nothing in-image restarts, contract in
+  // dota/reliability.hpp).
+  {
+    uint32_t begin = 0xFFFFFFFFu, count = 0xFFFFFFFFu;
+    CHECK(!host.SupervisionVerbForTest(paths.test_obj.c_str(), 0, 1, &begin,
+                                       &count));
+    CHECK(begin == 0 && count == 0);
+  }
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191j] PASSED\n");
+  return true;
+}
+
+bool RunSuite191k_WatchdogFlight(const HostBindings &host,
+                                         const dota::detail::CoreApiTable *api,
+                                         const TestPaths &paths) {
+  std::printf("[Suite 191k] Flight entry -> PollWatchdog -> ladder...\n");
+  CHECK(host.WatchdogEnterHangForTest);
+  const dota::Hash64 kProbeService =
+      Hash64Str("TestOmniPlugin/ProbeService");
+  host.UnloadAll();
+  host.MockReset();
+  CHECK(host.LoadPluginEx(paths.test_obj.c_str(),
+                          dota::coff::kCapAll | dota::coff::kCapServices |
+                              dota::coff::kCapIntercept,
+                          0));
+  host.Tick(7150, 0.033f); // Ready -> Running
+  CHECK(api->Service_Query(kProbeService) != nullptr); // OnLoad registered it
+  // Missing module: -1, nothing faulted.
+  CHECK(host.WatchdogEnterHangForTest(L"no_such_plugin.obj", 3100000ULL) ==
+        -1);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  // One entry aged past the 3 s hang line; the next tick runs the real
+  // PollWatchdog against it (no sleeps): same fault path as a true hang,
+  // service revoked, image kept for symbolication.
+  CHECK(host.WatchdogEnterHangForTest(paths.test_obj.c_str(), 3100000ULL) >=
+        0);
+  host.Tick(7151, 0.033f);
+  CHECK(api->Service_Query(kProbeService) == nullptr);
+  // K-09 pinned hang (Game is the default entry level): the module is held
+  // disabled till the user enables it — no self-restart on the poll, none on
+  // the match boundary either; only ForceEnable brings it back.
+  CHECK(host.PollHotReload() == 0);
+  host.NotifyMatchEndForTest();
+  CHECK(host.PollHotReload() == 0);
+  CHECK(host.ForceEnableModule(paths.test_obj.c_str()));
+  host.Tick(7152, 0.033f);
+  CHECK(api->Service_Query(kProbeService) != nullptr);
+  host.UnloadAll();
+  CHECK(api->Crt_GetQuotaUsedBytes() == 0);
+  std::printf("[Suite 191k] PASSED\n");
+  return true;
+}
+
+bool RunSuite191(const HostBindings &host,
+                 const dota::detail::CoreApiTable *api,
+                 const TestPaths &paths) {
+  std::printf("[Suite 191] Tick phases, watchdog, ladder, supervision...\n");
+  bool ok = true;
+  ok = ok && RunSuite191a_TickPhases();
+  ok = ok && RunSuite191b_Watchdog();
+  ok = ok && RunSuite191c_Ladder();
+  ok = ok && RunSuite191d_Supervision();
+  ok = ok && RunSuite191e_WatchdogSimulate(host, api, paths);
+  ok = ok && RunSuite191f_DecideDrain();
+  ok = ok && RunSuite191g_Supervision(host, api, paths);
+  ok = ok && RunSuite191h_LadderAndDefer(host, api, paths);
+  ok = ok && RunSuite191j_SupervisionVerb(host, api, paths);
+  ok = ok && RunSuite191k_WatchdogFlight(host, api, paths);
+  if (ok)
+    std::printf("[Suite 191] PASSED\n");
+  return ok;
+}
+
 bool RunSuite30(const HostBindings &host,
                 const dota::detail::CoreApiTable *api) {
   std::printf(
@@ -25140,7 +25674,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // + 8 Runtime (Io_*/Timer_*, 587-594) = 595.
   // SAM-179 review round 2: +3 хоткей-верба Appendix [Group:Runtime]
   // (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
-  CHECK(kApiVerbCount == 598u);
+  // SAM-191: +1 Appendix [Group:Arch] верб (Supervision_ReportComponentFault,
+  // 598) = 599.
+  CHECK(kApiVerbCount == 599u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -29883,6 +30419,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite21(host, api, paths);
   ok = ok && RunSuite174(host, api, paths);
   ok = ok && RunSuite159(host, api, paths);
+  ok = ok && RunSuite191(host, api, paths);
   ok = ok && RunSuite30(host, api);
   ok = ok && RunSuite31(host, api);
   ok = ok && RunSuite32(host, api);

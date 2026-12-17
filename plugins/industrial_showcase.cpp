@@ -17,7 +17,8 @@ static_assert(!std::is_convertible_v<GameTime, EngineTime>);
 namespace {
 
 struct ShowcaseConfig {
-    static constexpr uint32_t kWatchdogBudgetUs  = 3500;
+    // SAM-191 (Q-30): no time budgets; the fixed 250 ms / 3 s watchdog
+    // (docs/recovery.md) watches every plugin instead.
     static constexpr Duration kHeartbeatPeriod   = 1.0_s;
     static constexpr Duration kDecisionInterval  = 500_ms;
     static constexpr Distance kEnemyScanRadius   = 1200_u;
@@ -96,7 +97,6 @@ class IndustrialShowcase {
 
 public:
     bool OnLoad() {
-        Watchdog::SetBudgetUs(ShowcaseConfig::kWatchdogBudgetUs);
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
         last_heartbeat_et_ = Clocks::Engine();
         return true;

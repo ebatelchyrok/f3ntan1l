@@ -15,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -258,8 +259,12 @@ bool TakeLastPanic(const char **out_msg, const char **out_file,
 // net-перехватов, CancelByOwner, тост оверлея, отчёт на фоновом потоке.
 // Возвращает false, когда модуль не найден (legacy per-callback containment
 // уже применён вызывающей границей). Не бросает; остальные плагины не трогает.
+// hold_till_update (только K-09 pinned-зависание Game/Hook): вместо лестничного
+// решения модуль сразу помечается сломанным до обновления/включения
+// пользователем (DisableTillUpdate + персист в Storage).
 bool HostOnPluginFault(const CoffEnvironment *env, uint32_t code,
-                       const void *fault_addr) noexcept;
+                       const void *fault_addr,
+                       bool hold_till_update = false) noexcept;
 // PDB рядом с .obj: тот же каталог и stem, расширение .pdb (конвенция сборки
 // BUCK, закрывает §8 вопрос 4 — ручных настроек нет).
 std::wstring PdbPathForObj(const std::wstring &obj_path);
@@ -289,6 +294,8 @@ struct CrashReportSnapshot {
   uint32_t api_pin = 0;
   uint32_t code = 0;
   uint32_t tick = 0;
+  // SAM-191: ladder decision behind this fault (toast + report show it).
+  RecoveryAction recovery_action = RecoveryAction::RestartAfterPause;
   const void *fault_addr = nullptr;
   const void *image_base = nullptr;
   size_t image_size = 0;
@@ -467,6 +474,28 @@ struct CoffModule {
   uint32_t fault_code = 0; // GetExceptionCode() первого крэша
   uint32_t fault_tick = 0; // g_Runtime.tick_count на момент крэша
   std::string fault_report; // UTF-8 путь к файлу отчёта (пусто — отчёта нет)
+  // SAM-191: единая лестница (K-09): счёт на модуль, решение — в
+  // last_decision, исполнение — ReloadCoffAt(reason) из PollHotReload /
+  // NotifyMatchEnd / ForceEnable (пауза) / Disabled.
+  RecoveryPolicy recovery;
+  RecoveryPolicy::Decision last_decision;
+  uint64_t recover_not_before_ms = 0; // GetTickCount64, 0 — срок вышел
+};
+
+// SAM-191: why a module image is being reloaded (single ladder execution).
+enum class ReloadReason : uint8_t {
+  FileChanged = 0, // new bits on disk (or explicit user reload of changed
+                   // file): always allowed, success clears the ladder
+  Ladder = 1,      // scheduled restart after a fault: faulted modules only,
+                   // RestartAfterPause with an elapsed pause; a healthy
+                   // module reloads plain (no counter motion)
+  MatchBoundary = 2, // disabled-till-match-end module at a fresh match
+  Explicit = 3, // explicit host/user ReloadPlugin of the same bits: bypasses
+                // only the ladder pause (the caller is the restart decision),
+                // Disabled still refuses, counters are kept (no update)
+  Force = 4, // user "enable anyway" (ForceEnableModule): bypasses the broken
+             // flag, the disabled refusals and the ladder pause in one
+             // explicit decision; counters are kept (no update)
 };
 
 // SAM-125: снимок статуса плагина для меню (Status page). POD-копия, меню
@@ -594,6 +623,15 @@ class ModuleManager {
   // Пока задачи owner живы, повторный опрос не должен снова вставать в
   // 10-секундное дренирование на каждой итерации.
   std::unordered_map<uint64_t, uint64_t> quarantine_retry_ms_;
+  // SAM-191: match boundary arrived while plugin code was on the stack
+  // (dispatch depth > 0): counters reset now, MatchBoundary restarts ride
+  // the next PollHotReload (same no-dispatch rule as the file path).
+  bool match_boundary_pending_ = false;
+  // SAM-191 review: сторож-тред K-09 (см. EnsureWatchdogThread). once_flag —
+  // ленивый старт вне loader lock; stop + join — в деструкторе.
+  std::once_flag watchdog_once_;
+  std::atomic<bool> watchdog_stop_{false};
+  std::thread watchdog_thread_;
   // SAM-178 (K-15): текущий режим хоста (один бит fn::kMode*).
   std::atomic<uint32_t> host_mode_{::fn::kModeMatch};
   // SAM-178 (plan_v3 K-15): Publish fast-path hint - false means no module
@@ -703,12 +741,77 @@ public:
   // True + заполненный snap — модуль найден и только что остановлен (зовущий
   // пишет отчёт); false — чужой env или уже Faulted (containment уже был).
   // Не бросает, образ не трогает: нужен для символизации и reload.
+  // hold_till_update (только K-09 pinned-зависание): форсирует
+  // DisableTillUpdate вместо лестничного решения + персист в Storage.
   bool MarkFaultedByEnv(const CoffEnvironment *env, uint32_t code,
-                        const void *fault_addr,
-                        CrashReportSnapshot *out_snap);
+                        const void *fault_addr, CrashReportSnapshot *out_snap,
+                        bool hold_till_update = false);
   // Test hook (Suite 159f): crash containment for the loaded module at path
   // without a real crash. False when the module is missing or already faulted.
   bool FaultModuleByPathForTest(const std::wstring &path);
+  // SAM-191: match boundary for the single ladder (prod: SchemaBridge on
+  // OnGameEnd; tests: FentanylNotifyMatchEndForTest). Resets per-match
+  // counters and restarts modules disabled till match end.
+  void NotifyMatchEnd();
+  // SAM-191: user "enable anyway" for a ladder-parked module (broken till
+  // update or disabled till match end: clears broken_till_update and reloads
+  // with Force; counters stay). False when the module is missing or the
+  // reload fails.
+  bool ForceEnableModule(const std::wstring &path);
+  // SAM-191: declared OTP restart strategy (DotaPluginRestart, default
+  // OneForOne as a raw value). False when the module is missing.
+  bool RestartStrategyFor(const std::wstring &path, uint32_t *out) noexcept;
+  // SAM-191: component-fault core shared by OnComponentFault (by path) and
+  // the Supervision_ReportComponentFault verb (caller env). Same validation
+  // and ladder in both: stale or foreign env is false, no counter motion.
+  bool OnComponentFaultEnv(CoffEnvironment *env, uint32_t failed,
+                           uint32_t total, uint32_t *out_begin,
+                           uint32_t *out_count);
+  // SAM-191: component fault (OTP scope). Counts on the single ladder and
+  // returns the restart set for the in-image supervisor; at the ladder top
+  // the fault escalates to a module fault. False when missing/bad index.
+  bool OnComponentFault(const std::wstring &path, uint32_t failed,
+                        uint32_t total, uint32_t *out_begin,
+                        uint32_t *out_count);
+  // SAM-191: fault entries hung past kHangUs (every tick; the exit path only
+  // sees code that returned).
+  void PollWatchdog();
+  // SAM-191 review: K-09 pinned-зависания (Game/Hook) вешают игровой поток,
+  // поэтому опрос только из FentanylTick их не ловит. Отдельный сторож-тред
+  // опрашивает реестр каждые 100 мс; стартует лениво из FentanylTick
+  // (вне loader lock), останавливается StopWatchdogThread (shutdown/detach)
+  // и в деструкторе. Сам PollWatchdog потокобезопасен (все мутации под
+  // mtx_, FindEnvByAddress lock-free).
+  void EnsureWatchdogThread();
+  // Остановить сторож-тред (идемпотентно): флаг + join. Зовут shutdown-пути
+  // до UnloadAll, чтобы опрос не шёл посреди teardown.
+  void StopWatchdogThread();
+  ~ModuleManager();
+  // Test hooks (Suite 191): same prod paths with explicit clocks, no sleeps.
+  // WatchdogSimulateForTest runs the shared watchdog exit path for module
+  // code with the given elapsed time; returns the Classify verdict (0/1/2),
+  // -1 when the module is missing.
+  int WatchdogSimulateForTest(const std::wstring &path, uint64_t elapsed_us);
+  // WatchdogEnterHangForTest plants one flight entry for the module image
+  // with start_us = now - age_us: the next FentanylTick runs the real
+  // PollWatchdog against it (no sleeps). Returns the entry token, -1 when
+  // the module is missing.
+  int WatchdogEnterHangForTest(const std::wstring &path, uint64_t age_us);
+  // SupervisionVerbForTest runs the real Supervision_ReportComponentFault
+  // verb under this module's dispatch scope (the same ResolveCallerCoffEnv
+  // path a plugin takes); returns the verb verdict with the restart scope.
+  // False when the module is missing (verb would see an unknown caller).
+  bool SupervisionVerbForTest(const std::wstring &path, uint32_t failed,
+                              uint32_t total, uint32_t *out_begin,
+                              uint32_t *out_count);
+  // DeferDecideForTest enqueues one probe item stamped from_tick, drained in
+  // Decide of the next tick with a TickLate mark (Suite 191h).
+  bool DeferDecideForTest(uint32_t from_tick);
+  // ExpireLadderPauseForTest обнуляет recover_not_before_ms модуля и его
+  // карантинную отсрочку: следующий PollHotReload перезапускает сразу, без
+  // реальных Sleep в тесте. Паузы лестницы в проде не меняет. False, когда
+  // модуль не найден. Только для Suite 191h.
+  bool ExpireLadderPauseForTest(const std::wstring &path);
   // SAM-125: путь готового отчёта (пишет фоновый поток после записи файла).
   void SetFaultReport(uint64_t module_id, const std::string &path);
   // SAM-125: отметить DLL-крэш (per-callback containment) для статуса в меню.
@@ -716,7 +819,7 @@ public:
 
 private:
   void UnloadManualLocked();
-  bool ReloadCoffAt(size_t index);
+  bool ReloadCoffAt(size_t index, ReloadReason reason);
   bool UnloadCoffAt(size_t index);
 };
 
@@ -730,12 +833,31 @@ public:
 EventBus &GetEventBus();
 ModuleManager &GetModuleManager();
 SchemaBridge &GetSchemaBridge();
+// SAM-191: single watchdog in-flight registry + tick phase driver (the game
+// thread owns the driver; workers only enter/exit the registry).
+WatchdogFlight &WatchdogFlights();
+TickPhaseDriver &TickDriver();
+// SAM-191: QPC as microseconds (0 when the clock is not initialized yet).
+uint64_t HostQpcUs() noexcept;
+// SAM-191: shared watchdog exit path (every entry guard ends here):
+// ProfileMark records journal + flight record, Hang returns for the caller
+// to fault, Ok is silent.
+WatchdogPolicy::Verdict HostWatchdogExit(const void *addr, uint32_t tag,
+                                         uint64_t elapsed_us);
 
 } // namespace host
 
 namespace host_impl {
 
 const dota::detail::CoreApiTable *GetHostApiTable() noexcept;
+
+// SAM-191 (plan_v3 K-09): OTP component-fault report called from the image.
+// Defined in host/src/schema_bridge_abi_core.cpp; declared here (not via the
+// internal bridge header) so ModuleManager paths in coff_loader.cpp can reach
+// the real verb under the module dispatch scope (Suite 191j).
+bool Supervision_ReportComponentFault(uint32_t failed, uint32_t total,
+                                      uint32_t *out_begin,
+                                      uint32_t *out_count);
 
 // Immediate-mode Ui_* overlay (implemented in host/src/imgui_ui.cpp).
 bool Ui_BeginWindow(std::string_view label, bool *p_open, uint32_t flags);
@@ -879,6 +1001,27 @@ FENTANYL_HOST_API void FentanylCoffKernelStats(uint64_t *out_live,
                                               uint64_t *out_closed);
 FENTANYL_HOST_API void FentanylShutdownHost();
 FENTANYL_HOST_API void FentanylTick(uint32_t tick_count, float dt);
+// SAM-191: single-ladder execution + supervision + watchdog + phases
+// (host-only, no CoreApiTable change, no ABI bump). ForceEnable is the
+// "enable anyway" surface for UI/CLI; the rest are Suite 191 hooks into the
+// same prod paths (explicit clocks, no sleeps).
+FENTANYL_HOST_API void FentanylNotifyMatchEndForTest();
+FENTANYL_HOST_API bool FentanylForceEnableModule(const wchar_t *path);
+FENTANYL_HOST_API bool FentanylModuleRestartForTest(const wchar_t *path,
+                                                   uint32_t *out_strategy);
+FENTANYL_HOST_API bool FentanylComponentFaultForTest(const wchar_t *path,
+                                                     uint32_t failed,
+                                                     uint32_t total,
+                                                     uint32_t *out_begin,
+                                                     uint32_t *out_count);
+FENTANYL_HOST_API int FentanylWatchdogSimulateForTest(const wchar_t *path,
+                                                      uint64_t elapsed_us);
+FENTANYL_HOST_API bool FentanylDeferDecideForTest(uint32_t from_tick);
+FENTANYL_HOST_API int FentanylWatchdogEnterHangForTest(const wchar_t *path,
+                                                      uint64_t age_us);
+FENTANYL_HOST_API bool FentanylSupervisionVerbForTest(
+    const wchar_t *path, uint32_t failed, uint32_t total, uint32_t *out_begin,
+    uint32_t *out_count);
 // SAM-118: host-only QA inspection, no CoreApiTable change, no version bump.
 FENTANYL_HOST_API uint64_t FentanylTickAllocCountForTest();
 FENTANYL_HOST_API size_t FentanylQuotaPeakForTest();
