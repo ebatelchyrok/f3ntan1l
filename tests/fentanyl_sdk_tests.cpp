@@ -12,6 +12,7 @@
 #include <dota/generated/game_event_fire.gen.hpp>
 #include <dota/generated/protobuf_messages.gen.hpp>
 #include <dota/nav.hpp>
+#include <dota/nav_anim.hpp>
 #include <dota/nav_async.hpp>
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
@@ -32077,7 +32078,12 @@ bool RunSuiteSam219() {
     dbl.AttachDouble(front, keep, 8, 8, dota::Vec3{}, 64.0f);
     CHECK(dbl.Pin().cells == front);
     dbl.view.SetDanger(1, 1, 5.0f);
-    dbl.RebuildFromLive(); // no host bound: IsTraversable is false -> blocked
+    // The headless mock reports every cell traversable, so cover (1,1) with
+    // a blocker first (radius 40 < 64 cell step: neighbours stay walkable).
+    dota::nav::ScopedObstacle block{dota::nav::AddCircleBlocker(
+        dbl.view.CellToWorld(CellPos{1, 1}), 40.0f, 0.0f)};
+    CHECK(static_cast<bool>(block));
+    dbl.RebuildFromLive(); // blocker over (1,1): live reports it blocked
     CHECK(keep[1u * 8u + 1u].danger == 5.0f); // carried front -> back
     const uint64_t v1 = dbl.view.version;
     dbl.Flip();
