@@ -259,7 +259,9 @@ struct PollTracker {
         return;
       }
     }
-    FN_ASSERT(n < kMaxPolls, "sys::PollTracker: too many waits (max 16)");
+    // No FN_ASSERT: this runs under the tracker spinlock and PanicAbort never
+    // returns, so an assert would hang every wave worker (same rule as
+    // AccessGuard::Enter and PushEdge); waits past the table are dropped.
     if (n >= kMaxPolls) {
       lk.store(0, std::memory_order_release);
       return;
@@ -1147,7 +1149,8 @@ inline BuildRc BuildGraph(const SysDesc *descs, size_t n, Graph &g,
   // Conflict edges: lower ID first (deterministic serialization), but an
   // explicit After/Before path always wins: when j already reaches i through
   // any path, adding i->j would close a cycle (e.g. explicit 1->2, 2->0 plus
-  // a WW conflict on pair (0,1)) — drop the conflict arc entirely. When i
+  // a WW conflict on pair (0,1)) — no planning arc is added, but the
+  // conflict is still recorded for Describe (one pair, two edges). When i
   // already reaches j, planning needs no new arc; the conflict is still
   // recorded for Describe.
   for (size_t i = 0; i < n; ++i) {
@@ -1162,8 +1165,13 @@ inline BuildRc BuildGraph(const SysDesc *descs, size_t n, Graph &g,
       } else {
         continue;
       }
-      if (Reaches(adj, n, j, i))
-        continue; // explicit path against the IDs wins: drop the arc
+      if (Reaches(adj, n, j, i)) {
+        // Explicit path against the IDs wins for planning; the conflict is
+        // still recorded so Describe shows both edges of the pair.
+        PushEdge(g, static_cast<uint8_t>(i), static_cast<uint8_t>(j), kind,
+                 key, label);
+        continue;
+      }
       if (!Reaches(adj, n, i, j))
         adj[i][j] = true;
       PushEdge(g, static_cast<uint8_t>(i), static_cast<uint8_t>(j), kind, key,
@@ -1496,14 +1504,22 @@ template <typename... Ss> struct Systems {
         }
       }
     }
-    if (need_slices && rt.out != nullptr) {
-      for (size_t i = 0; i < kCount; ++i) {
-        dota::sys::Orders &sl = rt.slices[i];
-        for (size_t k = 0; k < sl.count; ++k) {
-          if (rt.out_count < rt.out_cap)
-            rt.out[rt.out_count++] = sl.buf[k];
-          else
-            ++rt.dropped_orders;
+    if (need_slices) {
+      // slices is non-null here (the null case returned above).
+      if (rt.out == nullptr) {
+        // No merge sink: every produced slice is lost — count it as dropped
+        // instead of reporting orders=0 with no signal.
+        for (size_t i = 0; i < kCount; ++i)
+          rt.dropped_orders += rt.slices[i].count;
+      } else {
+        for (size_t i = 0; i < kCount; ++i) {
+          dota::sys::Orders &sl = rt.slices[i];
+          for (size_t k = 0; k < sl.count; ++k) {
+            if (rt.out_count < rt.out_cap)
+              rt.out[rt.out_count++] = sl.buf[k];
+            else
+              ++rt.dropped_orders;
+          }
         }
       }
     }

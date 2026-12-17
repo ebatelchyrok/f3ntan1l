@@ -27397,6 +27397,12 @@ bool RunSuiteSam194(const HostBindings &host,
     CHECK(ost.waves == 1);
     CHECK(ost.orders == 2);
     CHECK(oout[0].int_param == 501 && oout[1].int_param == 502);
+    // Null merge sink: slices are counted as dropped, not lost silently.
+    ort.out = nullptr;
+    fn::RunStats onull = ord_graph.Run(ort);
+    CHECK(onull.ok);
+    CHECK(onull.orders == 0);
+    CHECK(onull.dropped_orders == 2);
   }
   {
     // Direct: explicit 1->0 (Before) plus WW on Mana — valid, edge order wins.
@@ -27453,6 +27459,11 @@ bool RunSuiteSam194(const HostBindings &host,
     CHECK(tst.traced == 3);
     CHECK(ttbuf[0].sys == 1 && ttbuf[1].sys == 2 && ttbuf[2].sys == 0);
     CHECK(tmana.v == 11);
+    // The dropped planning arc is still a Describe edge: explicit order
+    // 1->2->0 plus the 0->1 write-write conflict (one pair, two edges).
+    char tdesc[512]{};
+    CHECK(t_graph.Describe(tdesc, sizeof(tdesc), &treg, nullptr) > 0);
+    CHECK(std::strstr(tdesc, "edge 0 -> 1 write-write:Mana") != nullptr);
   }
 
   // 4. Event policies over one tick batch (Latest uses change ticks;
@@ -27515,7 +27526,12 @@ bool RunSuiteSam194(const HostBindings &host,
     CHECK(std::strstr(desc, "edge 2 -> 3 write-write:Mana") != nullptr);
     CHECK(std::strstr(desc, "edge 0 -> 4 read-write:Threat") != nullptr);
     CHECK(std::strstr(desc, "wave=") != nullptr);
-    CHECK(std::strstr(desc, "phase=3") != nullptr); // ManaD emits in Orders
+    // Phase renders as its numeric TickPhase value: derive the probe from the
+    // enum so a TickPhase reorder cannot silently break it.
+    char phase_probe[24]{};
+    std::snprintf(phase_probe, sizeof(phase_probe), "phase=%u",
+                  static_cast<unsigned>(dota::TickPhase::Orders));
+    CHECK(std::strstr(desc, phase_probe) != nullptr); // ManaD emits in Orders
     CHECK(std::strstr(desc, "poll 's194-wait'") != nullptr);
     CHECK(std::strstr(desc, "poll 's194-snap'") != nullptr);
   }
