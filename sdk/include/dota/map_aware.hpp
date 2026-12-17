@@ -54,7 +54,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
 
   // Enemy towers covering the point.
   {
-    auto towers = World::Towers();
+    auto towers = ::dota::Entities::Towers();
     for (const CNPC &t : towers) {
       if (!t || !t.IsAlive()) {
         continue;
@@ -179,7 +179,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
         return;
       }
       score = cand.Dist2D(zone);
-      for (const CWard &w : World::Wards()) {
+      for (const CWard &w : ::dota::World::detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetWards : nullptr)) {
         if (!w) {
           continue;
         }
@@ -225,7 +225,7 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
 
   std::array<CRune, 32> runes{};
   size_t n = 0;
-  for (const CRune &r : World::Runes()) {
+  for (const CRune &r : ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr)) {
     if (n >= runes.size()) {
       break;
     }

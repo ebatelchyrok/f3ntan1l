@@ -60,7 +60,7 @@ inline bool TryDeny(const CNPC &me, float radius_units = 700.0f,
                     bool queue = false) noexcept {
   if (!Ready(me) || !me.CanAttack())
     return false;
-  auto creeps = World::Creeps();
+  auto creeps = ::dota::Entities::Creeps();
   creeps.AlliesOf(me).Alive().NotDormant().DenyableBy(me);
   if (me)
     creeps.InRadius(me.Pos().ValueOr(Vector{}), radius_units);
