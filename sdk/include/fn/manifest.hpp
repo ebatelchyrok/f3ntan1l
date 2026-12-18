@@ -299,6 +299,66 @@ constexpr std::string_view DepEntryTarget(std::string_view s) noexcept {
   return Trim(ge == std::string_view::npos ? s : s.substr(0, ge));
 }
 
+// Область звена SAM-204 M-01/M-13 в экспорте DotaPluginOrderLinks.
+constexpr bool IsOrderLinkScope(std::string_view s) noexcept {
+  return s == "global" || s == "plugin" || s == "unit";
+}
+
+// Операция звена SAM-204 M-12 в экспорте DotaPluginOrderLinks.
+constexpr bool IsOrderLinkOp(std::string_view s) noexcept {
+  return s == "observe" || s == "filter" || s == "mutate" ||
+         s == "replace" || s == "guard";
+}
+
+// Одна запись звена `name[:scope[/op]]` (та же грамматика, что разбирает
+// dota::order_pipe::ParseOrderLinks: без trim внутри записи, пустые
+// сегменты пропускает вызывающий список, дубли ловит ResolveOrder).
+constexpr bool IsOrderLinkEntry(std::string_view s) noexcept {
+  if (s.empty())
+    return false;
+  const size_t colon = s.find(':');
+  const std::string_view name =
+      (colon == std::string_view::npos) ? s : s.substr(0, colon);
+  if (name.empty())
+    return false;
+  for (char c : name)
+    if (!IsDepNameChar(c))
+      return false;
+  if (colon == std::string_view::npos)
+    return true;
+  const std::string_view rest = s.substr(colon + 1);
+  if (rest.find(':') != std::string_view::npos)
+    return false;
+  const size_t slash = rest.find('/');
+  const std::string_view scope =
+      (slash == std::string_view::npos) ? rest : rest.substr(0, slash);
+  if (!IsOrderLinkScope(scope))
+    return false;
+  if (slash == std::string_view::npos)
+    return true;
+  const std::string_view op = rest.substr(slash + 1);
+  if (op.find('/') != std::string_view::npos)
+    return false;
+  return IsOrderLinkOp(op);
+}
+
+// Весь экспорт DotaPluginOrderLinks: записи через запятую, пустые сегменты
+// пропускаются (висячая запятая — не ошибка, как в IsDepEntry выше).
+// Пустой текст — звеньев нет, это валидно.
+constexpr bool IsOrderLinksList(std::string_view text) noexcept {
+  size_t pos = 0;
+  while (pos <= text.size()) {
+    size_t comma = text.find(',', pos);
+    if (comma == std::string_view::npos)
+      comma = text.size();
+    const std::string_view seg = Trim(text.substr(pos, comma - pos));
+    if (!seg.empty() && !IsOrderLinkEntry(seg))
+      return false;
+    pos = comma + 1;
+  }
+  return true;
+}
+
 // Одна зависимость: имя[>=версия].
 constexpr bool IsDepEntry(std::string_view s) noexcept {
   s = Trim(s);
@@ -351,6 +411,10 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
       pos = comma + 1;
     }
   }
+  // SAM-204: звенья конвейера приказов — та же грамматика, что разбирает
+  // dota::order_pipe::ParseOrderLinks; пусто — звеньев нет (валидно).
+  if (!detail_manifest::IsOrderLinksList(m.order_links))
+    return ManifestError::BadOrderLinks;
   return ManifestError::Ok;
 }
 
@@ -366,6 +430,20 @@ constexpr bool ManifestExportsMatch(std::string_view name_export,
                                     std::string_view deps_export,
                                     const Manifest &m) noexcept {
   return name_export == m.name && deps_export == m.deps;
+}
+
+// What: tie the raw pre-load export (DotaPluginOrderLinks, read by the host
+// without executing code) to the single-source fn::Manifest: the export text
+// must equal kManifest.order_links, else the declared link order and the
+// executed chain silently diverge. Enforce with static_assert at the export
+// site, like ManifestExportsMatch for name/deps (a dllexport variable is not
+// a constant expression, so compare the initializer literal).
+// Low-level: чистое constexpr-сравнение строк, без вербов хоста.
+// Cost: compile time only.
+// Thread: compile time.
+constexpr bool ManifestOrderLinksMatch(std::string_view order_links_export,
+                                       const Manifest &m) noexcept {
+  return order_links_export == m.order_links;
 }
 
 } // namespace fn

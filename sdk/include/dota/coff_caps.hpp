@@ -124,6 +124,34 @@ inline constexpr char kManifestNameSymbol[] = "DotaPluginName";
 // экспортов ловит ревью, а не компилятор.
 inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 
+// SAM-204 (plan_v3 M-01): `const char DotaPluginOrderLinks[]` — звенья
+// конвейера приказов `name[:scope[/op]],...` в порядке объявления (грамматика
+// fn::CheckManifest). Отсутствие/пусто = звеньев нет. Хост читает экспорт до
+// выполнения кода (PreRead + LoadInto): битый текст — E1019, копия — в env,
+// права — через AuthorizeOrderLinks при загрузке. Single-source rule, как у
+// имени/зависимостей: экспорт обязан повторять kManifest.order_links —
+// зафиксировать через static_assert рядом с экспортом СТРОКОВЫМ ЛИТЕРАЛОМ:
+// static_assert(fn::ManifestOrderLinksMatch("<links>", kManifest)).
+inline constexpr char kManifestOrderLinksSymbol[] = "DotaPluginOrderLinks";
+
+// What: предикат ошибки загрузки E1019 для экспорта звеньев — тот же код, что
+// хост выполняет в LoadInto/PreRead: текст вне грамматики
+// `name[:scope[/op]],...` (см. fn::detail_manifest::IsOrderLinksList).
+// Пустой текст (отсутствие звеньев, legacy без конвейера) — валиден.
+// Возвращает текст ошибки или nullptr, когда экспорт чист.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr const char *
+ValidateManifestOrderLinks(std::string_view text) noexcept {
+  if (text.empty())
+    return nullptr;
+  if (!::fn::detail_manifest::IsOrderLinksList(text))
+    return "bad order link entry in plugin manifest (DotaPluginOrderLinks): "
+           "want name[:scope[/op]],...";
+  return nullptr;
+}
+
 // What: предикат ошибки загрузки E1019 для бит режимов — тот же код, что
 // хост выполняет в MapAndProtect: чужой бит в DotaPluginModes.
 // fn::kModeAny (дефолт отсутствующего экспорта, legacy без переимен) —

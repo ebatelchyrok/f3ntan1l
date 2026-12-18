@@ -36062,6 +36062,26 @@ op::LinkFlow LinkStop(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
   return op::LinkFlow::Stop;
 }
 
+// SAM-204 round-3: звено подмены — правит точку и возвращается БЕЗ next.
+op::LinkFlow LinkReplace(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  (void)n;
+  if (c.spec.pos.HasValue()) {
+    dota::WorldPos p = *c.spec.pos;
+    p.x += 100.0f;
+    c.spec.pos = fn::Option<dota::WorldPos>{p};
+  }
+  return op::LinkFlow::Replace;
+}
+
+// SAM-204 round-3: звено само сняло ордер, но вернуло Replace — раннер
+// возвращает Stop (решение звена уже учтено, коммитить нечего).
+op::LinkFlow LinkStopReplace(op::OrderCtx &c,
+                             op::Next<op::OrderCtx> n) noexcept {
+  (void)n;
+  c.Stop("link veto");
+  return op::LinkFlow::Replace;
+}
+
 op::LinkFlow Terminal(op::OrderCtx &c) noexcept {
   (void)c;
   ++g_terminal;
@@ -36716,6 +36736,41 @@ bool RunSuiteSam204() {
     distant.pos =
         fn::Option<dota::WorldPos>{dota::WorldPos{900.0f, 0.0f, 128.0f}};
     CHECK(op::IdempotencyKey(distant) != k);
+    // Отрицательные ячейки: floor, а не trunc — −7 и +7 в разных ячейках.
+    dota::OrderSpec plus7 = base;
+    plus7.pos = fn::Option<dota::WorldPos>{dota::WorldPos{7.0f, 0.0f, 128.0f}};
+    dota::OrderSpec minus7 = base;
+    minus7.pos =
+        fn::Option<dota::WorldPos>{dota::WorldPos{-7.0f, 0.0f, 128.0f}};
+    CHECK(op::IdempotencyKey(plus7) != op::IdempotencyKey(minus7));
+    // Отрицательная окрестность квантуется так же, как положительная.
+    dota::OrderSpec neg = base;
+    neg.pos =
+        fn::Option<dota::WorldPos>{dota::WorldPos{-100.0f, 0.0f, 128.0f}};
+    dota::OrderSpec neg_near = base;
+    neg_near.pos =
+        fn::Option<dota::WorldPos>{dota::WorldPos{-103.0f, 1.0f, 128.0f}};
+    CHECK(op::IdempotencyKey(neg) == op::IdempotencyKey(neg_near));
+    CHECK(op::IdempotencyKey(neg) != op::IdempotencyKey(minus7));
+    // Нефинитные входы при прямых вызовах ключа — не UB: детерминированный
+    // сентинел (повторный вызов даёт тот же ключ), отличный от нормы.
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    dota::OrderSpec nan_spec = base;
+    nan_spec.pos =
+        fn::Option<dota::WorldPos>{dota::WorldPos{qnan, 0.0f, 128.0f}};
+    CHECK(op::IdempotencyKey(nan_spec) == op::IdempotencyKey(nan_spec));
+    CHECK(op::IdempotencyKey(nan_spec) != k);
+    dota::OrderSpec inf_spec = base;
+    inf_spec.pos =
+        fn::Option<dota::WorldPos>{dota::WorldPos{inf, 0.0f, 128.0f}};
+    CHECK(op::IdempotencyKey(inf_spec) == op::IdempotencyKey(inf_spec));
+    CHECK(op::IdempotencyKey(inf_spec) != k);
+    dota::OrderSpec huge_spec = base;
+    huge_spec.pos =
+        fn::Option<dota::WorldPos>{dota::WorldPos{1.0e30f, 0.0f, 128.0f}};
+    CHECK(op::IdempotencyKey(huge_spec) == op::IdempotencyKey(huge_spec));
+    CHECK(op::IdempotencyKey(huge_spec) != k);
   }
 
   // 16. Путь продакшена: AuthorizeOrderLinks ловит Global/EngineGuard без
@@ -36819,6 +36874,154 @@ bool RunSuiteSam204() {
     CHECK(ok.total == 2u);
     CHECK(ok.done == 2u);
     CHECK(ok.ok);
+  }
+
+  // 18. Манифест звеньев M-01 (путь загрузчика): грамматика CheckManifest
+  // (BadOrderLinks), single-source ManifestOrderLinksMatch, предикат
+  // ValidateManifestOrderLinks и разбор ParseOrderLinks → AuthorizeOrderLinks.
+  {
+    namespace C = fn::caps;
+    fn::Manifest m{};
+    m.name = "sam204";
+    m.version = {1, 0, 0};
+    m.caps_required = C::kCapOrders;
+    m.order_links = "";
+    CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+    CHECK(fn::ManifestOrderLinksMatch("", m));
+    CHECK(dota::coff::ValidateManifestOrderLinks("") == nullptr);
+    CHECK(dota::coff::ValidateManifestOrderLinks(std::string_view{}) ==
+          nullptr);
+
+    m.order_links = "audit:global/observe,policy:plugin/filter,fx:unit/mutate";
+    CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+    CHECK(fn::ManifestOrderLinksMatch(
+        "audit:global/observe,policy:plugin/filter,fx:unit/mutate", m));
+    CHECK(!fn::ManifestOrderLinksMatch("audit", m));
+    CHECK(dota::coff::ValidateManifestOrderLinks(m.order_links) == nullptr);
+    // Дефолты scope/op совпадают с LinkDecl (plugin/filter); висячая
+    // запятая и пробелы по краям — не ошибка.
+    m.order_links = " solo , trail:unit/replace, ";
+    CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+    CHECK(dota::coff::ValidateManifestOrderLinks(m.order_links) == nullptr);
+
+    const char *bad[] = {"bad name:x",
+                         "a:everywhere",
+                         "a:global/nuke",
+                         "a:/filter",
+                         ":global",
+                         ":plugin",
+                         "a:plugin/filter/extra",
+                         "a:global/filter:extra",
+                         "a::filter",
+                         "a:plugin//filter"};
+    for (const char *t : bad) {
+      m.order_links = t;
+      CHECK(fn::CheckManifest(m) == fn::ManifestError::BadOrderLinks);
+      CHECK(dota::coff::ValidateManifestOrderLinks(t) != nullptr);
+    }
+
+    // Parse → decls → Authorize: путь LoadInto до выполнения кода.
+    op::LinkDecl<op::OrderCtx> decls[8]{};
+    const op::OrderLinksParse pr = op::ParseOrderLinks(
+        "audit:global/observe,policy:plugin/filter,fx:unit/replace", decls,
+        8u);
+    CHECK(pr.error == nullptr);
+    CHECK(pr.count == 3u);
+    CHECK(decls[0].name == std::string_view("audit"));
+    CHECK(decls[0].scope == op::LinkScope::Global);
+    CHECK(decls[0].op == op::LinkOp::Observe);
+    CHECK(decls[1].scope == op::LinkScope::Plugin);
+    CHECK(decls[1].op == op::LinkOp::Filter);
+    CHECK(decls[2].scope == op::LinkScope::Unit);
+    CHECK(decls[2].op == op::LinkOp::Replace);
+    // Дефолты: голое имя — plugin/filter.
+    op::LinkDecl<op::OrderCtx> one[2]{};
+    CHECK(op::ParseOrderLinks("solo", one, 2u).count == 1u);
+    CHECK(one[0].scope == op::LinkScope::Plugin);
+    CHECK(one[0].op == op::LinkOp::Filter);
+    // Переполнение хранилища — ошибка, а не тихий срез.
+    op::LinkDecl<op::OrderCtx> tiny[1]{};
+    CHECK(op::ParseOrderLinks("a,b", tiny, 1u).error != nullptr);
+    // Observe и свои звенья проходят даже без caps; чужой Filter на
+    // Global — нет (путь LoadInto: NeedHost — отказ загрузки).
+    CHECK(op::AuthorizeOrderLinks<op::OrderCtx>(decls, 3u, 0u, false).error ==
+          op::LinkAuthError::Ok);
+    op::LinkDecl<op::OrderCtx> obs[1]{};
+    CHECK(op::ParseOrderLinks("audit:global/observe", obs, 1u).count == 1u);
+    CHECK(op::AuthorizeOrderLinks<op::OrderCtx>(obs, 1u, 0u, false).error ==
+          op::LinkAuthError::Ok);
+    op::LinkDecl<op::OrderCtx> gf[1]{};
+    CHECK(op::ParseOrderLinks("g:global/filter", gf, 1u).count == 1u);
+    CHECK(op::AuthorizeOrderLinks<op::OrderCtx>(gf, 1u, 0u, false).error ==
+          op::LinkAuthError::NeedHost);
+    CHECK(op::AuthorizeOrderLinks<op::OrderCtx>(gf, 1u, C::kCapIntercept,
+                                               false)
+              .error == op::LinkAuthError::Ok);
+  }
+
+  // 19. Replace-звено M-01: подмена спеки коммитится и возвращается
+  // вызывающему (ордер не теряется); Replace поверх терминала — Stop.
+  {
+    op::PipeAuth auth{};
+    op::NormProbes probes{};
+    op::LinkDecl<op::OrderCtx> rd[1]{};
+    rd[0].name = "R";
+    rd[0].fn = &sam204::LinkReplace;
+    const op::LinkDecl<op::OrderCtx> *chain[1] = {&rd[0]};
+    op::PipeRunner<op::OrderCtx> r{};
+    r.chain = chain;
+    r.n = 1u;
+    op::DedupeWindow<8> w{};
+    dota::Ticket t(sam204::Move(0u, 7.0f).spec);
+    op::OrderCtx c = sam204::Move(0u, 7.0f);
+    c.BindTicket(&t);
+    CHECK(op::RunOrderPipeline(c, r, auth, probes, &w, 6u) ==
+          op::LinkFlow::Replace);
+    CHECK(c.life == op::OrderLife::Committed);
+    CHECK(c.spec.pos.HasValue() && (*c.spec.pos).x == 107.0f);
+    CHECK(t.IsPipePassed());
+    CHECK(t.Is(dota::TicketState::Queued));
+    CHECK(t.Spec().pos.HasValue() && (*t.Spec().pos).x == 107.0f);
+
+    // Звено само перевело ctx в терминал и вернуло Replace: коммитить
+    // нечего, раннер возвращает Stop, типизированный отказ на месте.
+    op::LinkDecl<op::OrderCtx> sd[1]{};
+    sd[0].name = "S";
+    sd[0].fn = &sam204::LinkStopReplace;
+    const op::LinkDecl<op::OrderCtx> *chain2[1] = {&sd[0]};
+    op::PipeRunner<op::OrderCtx> r2{};
+    r2.chain = chain2;
+    r2.n = 1u;
+    op::OrderCtx c2 = sam204::Move(0u, 7.0f);
+    dota::Ticket t2(c2.spec);
+    c2.BindTicket(&t2);
+    CHECK(op::RunOrderPipeline<8>(c2, r2, auth, probes, nullptr, 0u) ==
+          op::LinkFlow::Stop);
+    CHECK(c2.life == op::OrderLife::Failed);
+    CHECK(c2.error == dota::orders::OrderError::Vetoed);
+    CHECK(t2.Is(dota::TicketState::Failed));
+  }
+
+  // 20. Привязка закрывает обход: bound-тикет без прогона конвейера
+  // EnsureSent переводит в Failed(Vetoed) и ничего не отправляет.
+  {
+    dota::Ticket t(sam204::Move(0u, 7.0f).spec);
+    op::OrderCtx c = sam204::Move(0u, 7.0f);
+    c.BindTicket(&t);
+    t.EnsureSent();
+    CHECK(t.Is(dota::TicketState::Failed));
+    CHECK(t.Fail() == dota::orders::OrderError::Vetoed);
+    // Непривязанный тикет с битой спекой по-прежнему валидируется местно:
+    // NaN-точка — Failed(BadPosition), транспорт не вызывается.
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    dota::OrderSpec bad{};
+    bad.kind = dota::Enum::UnitOrder::MoveToPosition;
+    bad.issuer = dota::CEntity(dota::Handle{101});
+    bad.pos = fn::Option<dota::WorldPos>{dota::WorldPos{qnan, 0.0f, 0.0f}};
+    dota::Ticket tn(bad);
+    tn.EnsureSent();
+    CHECK(tn.Is(dota::TicketState::Failed));
+    CHECK(tn.Fail() == dota::orders::OrderError::BadPosition);
   }
 
   std::printf("[Suite SAM-204] PASSED\n");

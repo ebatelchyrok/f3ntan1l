@@ -18,19 +18,21 @@
 // Декларация звеньев — `constexpr LinkDecl<OrderCtx> kOrderLinks[]` рядом с
 // `fn::kManifest` в файле плагина + сырой экспорт `const char
 // DotaPluginOrderLinks[]` (`name[:scope[/op]]`, порядок объявления).
-// Одноисточник: экспорт обязан повторять декларацию (static_assert через
-// fn::ManifestOrderLinksMatch, как ManifestExportsMatch для имени/зависимостей).
-// Хост читает экспорт без выполнения кода: валидирует грамматику
-// (dota::coff::ValidateManifestOrderLinks), кладёт копию в env и при загрузке
-// вызывает AuthorizeOrderLinks против выданных caps (права звена по
-// LinkAllowed: EngineGuard/Global — только хост или kCapIntercept; отказ —
-// BadManifest, звено с недоданным правом в сокращённом режиме глушится
-// RunPipeChecked на каждый ордер). Порядок резолвит ResolveOrder
-// (стадия → приоритет → ID плагина, before:/after:, циклы — ошибка).
-// В тике звенья крутит только RunPipeChecked — он же проверяет права каждого
-// звена, обход раннера обходит и caps-инвариант. Любой отказ типизирован
-// (error + зеркало в привязанный Ticket); тикет после отказа терминален и
-// EnsureSent его не отправляет.
+// Одноисточник: экспорт обязан повторять kManifest.order_links (static_assert
+// через fn::ManifestOrderLinksMatch, как ManifestExportsMatch для
+// имени/зависимостей); грамматика поля — fn::CheckManifest (BadOrderLinks).
+// Хост читает экспорт без выполнения кода (PreRead + LoadInto): валидирует
+// грамматику тем же кодом (dota::coff::ValidateManifestOrderLinks,
+// dota::coff::kManifestOrderLinksSymbol), кладёт копию в env и при загрузке
+// прогоняет ParseOrderLinks + AuthorizeOrderLinks против declared caps
+// (права звена по LinkAllowed: EngineGuard/Global — только хост или
+// kCapIntercept; битый текст или звено без прав — BadManifest; отозванные
+// пользователем права глушатся уже в тике — RunPipeChecked на каждый ордер).
+// Порядок резолвит ResolveOrder (стадия → приоритет → ID плагина, before:/
+// after:, циклы — ошибка). В тике звенья крутит только RunPipeChecked — он же
+// проверяет права каждого звена, обход раннера обходит и caps-инвариант.
+// Любой отказ типизирован (error + зеркало в привязанный Ticket); тикет после
+// отказа терминален и EnsureSent его не отправляет.
 
 #include "dota/detail/spaces_types.hpp"
 #include "dota/orders.hpp"
@@ -357,8 +359,10 @@ constexpr uint64_t NextChainId(uint64_t base, uint64_t salt) noexcept {
   return detail_pipe::MixId(base, salt);
 }
 
-// Исход звена M-01: Continue — дальше по цепочке, Stop — обрыв (ордер не
-// идёт дальше), Replace — звено подменило ордер и цепочка продолжается.
+// Исход звена M-01: Continue — дальше по цепочке (звено вызвало next),
+// Stop — обрыв (ордер не идёт дальше), Replace — звено подменило ордер
+// (правит ctx.spec и возвращается БЕЗ next): остаток цепочки пропускается,
+// конвейер коммитит подмену и возвращает Replace вызывающему.
 enum class LinkFlow : uint8_t {
   Continue = 0,
   Stop = 1,
@@ -622,11 +626,17 @@ struct OrderCtx {
   // После привязки конвейер владеет приказом: NormalizeOrder и звенья правят
   // ctx.spec, а тикет получает копию через SyncSpec (успех — ещё и
   // NotePipePassed); отказ (Fail/Replaced) зеркалится в тикет и EnsureSent
-  // уже не отправляет.
-  // Low-level: указатель, без вербов хоста.
+  // уже не отправляет. Привязка ставит Ticket::NoteBound: EnsureSent
+  // привязанного тикета без прогона RunOrderPipeline отказывает
+  // Failed(Vetoed) — единственный путь ордера соблюдается и деструктором.
+  // Low-level: указатель + флаг тикета, без вербов хоста.
   // Cost: ноль.
   // Thread: игровой.
-  void BindTicket(Ticket *t) noexcept { ticket = t; }
+  void BindTicket(Ticket *t) noexcept {
+    ticket = t;
+    if (t != nullptr)
+      t->NoteBound();
+  }
 
   // What: запомнить версии мира на момент решения (M-07).
   // Low-level: поля, без вербов хоста.
@@ -651,6 +661,11 @@ struct OrderCtx {
     return true;
   }
 };
+
+// Лимит разбора DotaPluginOrderLinks для загрузчика (стековый массив decls
+// при ParseOrderLinks + AuthorizeOrderLinks в LoadInto): больше записей —
+// BadManifest, а не тихий срез.
+inline constexpr uint32_t kMaxManifestOrderLinks = 32u;
 
 // Итог разбора экспорта DotaPluginOrderLinks в декларации.
 struct OrderLinksParse {
@@ -1164,6 +1179,14 @@ inline uint64_t IdempotencyKey(const OrderSpec &s) noexcept {
   auto mix_coord = [&](float v) noexcept {
     if (grid) {
       const float d = v / kMoveDedupeCell;
+      // Range gate до int64-каста (та же идиома, что в dota::nav): NaN
+      // проваливает сравнение, Inf/гигантское — границы; иначе каст — UB.
+      // Сентинел детерминирован; такие точки всё равно режет NormalizeOrder,
+      // а прямые вызовы ключа обязаны хотя бы не падать и не плыть.
+      if (!(d > -1152921504606846976.0f && d < 1152921504606846976.0f)) {
+        mix(0xC2B025FB5A7E4C3DULL);
+        return;
+      }
       int64_t q = static_cast<int64_t>(d);
       if (d < 0.0f && static_cast<float>(q) != d)
         --q;
@@ -1450,9 +1473,11 @@ BatchResult ArbitrateBatch(OrderCtx *ctxs, uint32_t n,
 
 // What: единственный путь ордера в игру (M-02 п.2–4): validate → normalize →
 // dedupe → звенья Policy/UserGuard (проверенные RunPipeChecked) → commit.
-// Любой отказ типизирован (error + зеркало в Ticket), звено без прав
-// останавливает ордер до вызова. Хост крутит это в фазе Commit; арбитраж
-// батча — раньше через ArbitrateBatch, отправка — позже через Ticket.
+// Replace от звена (подмена ctx.spec без next) — успех: подмена коммитится и
+// возвращается вызывающему (ордер не теряется). Любой другой отказ типизирован
+// (error + зеркало в Ticket), звено без прав останавливает ордер до вызова.
+// Хост крутит это в фазе Commit; арбитраж батча — раньше через ArbitrateBatch,
+// отправка — позже через Ticket.
 // Low-level: ValidateOrder + NormalizeOrder + DedupeOrder + RunPipeChecked.
 // Cost: O(звенья + окно дедупа), без аллокаций.
 // Thread: игровой поток, фаза Commit.
@@ -1469,15 +1494,27 @@ LinkFlow RunOrderPipeline(OrderCtx &ctx, PipeRunner<OrderCtx> &links,
       !DedupeOrder(ctx, *dedupe, dedupe_window_ticks))
     return LinkFlow::Stop;
   const LinkFlow f = RunPipeChecked(links, ctx, auth);
+  if (f == LinkFlow::Replace && ctx.life != OrderLife::Failed &&
+      ctx.life != OrderLife::Replaced && ctx.life != OrderLife::Done) {
+    // Подмена состоялась, терминала звено не ставило: коммитить ЗАМЕНУ, а не
+    // вето — иначе документированный replace-flow терял бы ордер. Остаток
+    // цепочки уже пропущен (звено вернулось без next), арбитраж батча шёл
+    // раньше, так что порядок и права уже проверены.
+    if (ctx.ticket != nullptr) {
+      ctx.ticket->SyncSpec(ctx.spec);
+      ctx.ticket->NotePipePassed();
+    }
+    ctx.Advance(OrderLife::PolicyChecked);
+    ctx.Advance(OrderLife::Committed);
+    return LinkFlow::Replace;
+  }
   if (f != LinkFlow::Continue) {
-    // Fail-closed: звено вернуло Stop/Replace, но ctx не перевело (нет ни
-    // Fail, ни NoteReplacedBy) — снятый/подменённый ордер не должен уйти:
-    // типизированный отказ зеркалится в привязанный Ticket через Fail.
+    // Fail-closed: звено вернуло Stop (или Replace поверх уже терминального
+    // ctx — решение звена уже учтено), но ctx не перевело: снятый ордер не
+    // должен уйти — типизированный отказ зеркалится в Ticket через Fail.
     if (ctx.life != OrderLife::Failed && ctx.life != OrderLife::Replaced &&
         ctx.life != OrderLife::Done)
-      ctx.Fail(f == LinkFlow::Replace ? "link replaced order"
-                                      : "link stopped order",
-               orders::OrderError::Vetoed);
+      ctx.Fail("link stopped order", orders::OrderError::Vetoed);
     return LinkFlow::Stop;
   }
   if (ctx.life == OrderLife::Failed || ctx.life == OrderLife::Replaced)
