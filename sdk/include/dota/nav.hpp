@@ -27,6 +27,7 @@
 #include "fn/result.hpp"
 
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -1811,15 +1812,20 @@ fn::Distribution<Duration, 8> EtaDist(const Path<Cap> &path,
   // the walk part spans [min, max - delay], so Quantile(0) == spread.min
   // and Quantile(1) == spread.max hold for every chance in [0, 1]. Mean is
   // the sample mean, not spread.expected: the contract is the quantiles.
+  // A degenerate (empty-route) spread pins every sample to min == max.
   uint32_t delayed = static_cast<uint32_t>(chance * 8.0f + 0.5f);
   if (delayed > 7u) {
     delayed = 7u;
   }
-  const float top =
-      (delayed > 0 && f.interrupt_delay.seconds > 0.0f)
-          ? f.interrupt_delay.seconds
-          : 0.0f;
-  const float span = s.max.seconds - s.min.seconds - top;
+  const float total =
+      s.max.seconds > s.min.seconds ? s.max.seconds - s.min.seconds : 0.0f;
+  float top = (delayed > 0 && f.interrupt_delay.seconds > 0.0f)
+                  ? f.interrupt_delay.seconds
+                  : 0.0f;
+  if (top > total) {
+    top = total;
+  }
+  const float span = total - top;
   for (uint32_t i = 0; i < 8; ++i) {
     const float walk = s.min.seconds + span * (static_cast<float>(i) / 7.0f);
     out.Push(Duration{walk + (i >= 8 - delayed && top > 0.0f ? top : 0.0f)});
@@ -1901,8 +1907,11 @@ template <size_t Cap = 32> struct Route {
     return Distance{acc};
   }
 
-  // What: nearest checkpoint to a world point (2D); None when empty.
-  // Low-level: squared-distance scan, one sqrt, no verbs.
+  // What: nearest point on the checkpoint polyline to a world point (2D);
+  //   None when empty. Segments win over vertices, so a query between two
+  //   far checkpoints projects onto the leg; index is the winning segment
+  //   start (0 for a single-point route), ties keep the first segment.
+  // Low-level: per-segment 2D projection, one sqrt, no verbs.
   // Cost: O(n), no allocation.
   // Thread: any.
   fn::Option<RouteHit> Nearest(Vec3 p) const noexcept {
@@ -1912,33 +1921,54 @@ template <size_t Cap = 32> struct Route {
     uint32_t best = 0;
     float best_d2 = pts[0].DistanceSqr2D(p);
     for (uint32_t i = 1; i < n; ++i) {
-      const float d2 = pts[i].DistanceSqr2D(p);
+      const float dx = pts[i].x - pts[i - 1].x;
+      const float dy = pts[i].y - pts[i - 1].y;
+      const float len2 = dx * dx + dy * dy;
+      float t = 0.0f;
+      if (len2 > 0.0f) {
+        t = ((p.x - pts[i - 1].x) * dx + (p.y - pts[i - 1].y) * dy) / len2;
+        t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+      }
+      const float qx = pts[i - 1].x + dx * t - p.x;
+      const float qy = pts[i - 1].y + dy * t - p.y;
+      const float d2 = qx * qx + qy * qy;
       if (d2 < best_d2) {
         best_d2 = d2;
-        best = i;
+        best = i - 1;
       }
     }
     fn::Option<RouteHit> out;
     float d = 0.0f;
     if (best_d2 > 0.0f) {
-      // One sqrt via double multiply refinement is overkill here: the
-      // callers need units, not ulps — plain sqrtf through Dist2D shape.
-      d = pts[best].Dist2D(p);
+      d = static_cast<float>(std::sqrt(best_d2));
     }
     out = RouteHit{best, Distance{d}};
     return out;
   }
 
   // What: branch route starting at checkpoint idx (O-18 fork): suffix
-  //   idx..n with the same name; false and empty out when idx >= n.
+  //   idx..n with the same name; false and empty out when idx >= n, except
+  //   a failed self-branch (out aliases *this) leaves the route untouched.
+  //   A successful self-branch compacts the suffix in place.
   // Low-level: suffix copy, no verbs.
   // Cost: O(n - idx), no allocation.
   // Thread: any.
   bool BranchFrom(uint32_t idx, Route &out) const noexcept {
-    out = Route{};
     if (idx >= n) {
+      if (&out != this) {
+        out = Route{};
+      }
       return false;
     }
+    if (&out == this) {
+      uint32_t m = 0;
+      for (uint32_t i = idx; i < n; ++i) {
+        out.pts[m++] = pts[i];
+      }
+      out.n = m;
+      return true;
+    }
+    out = Route{};
     out.name = name;
     for (uint32_t i = idx; i < n; ++i) {
       out.pts[out.n++] = pts[i];

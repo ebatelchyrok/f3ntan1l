@@ -918,12 +918,27 @@ Times BenchZoneQuery() {
         if (qx >= cx - 300.0f && qx <= cx + 300.0f && qy >= -300.0f &&
             qy <= 300.0f)
           acc += 1.0f;
-        const float ex = qx < cx - 300.0f   ? cx - 300.0f - qx
-                         : qx > cx + 300.0f ? qx - (cx + 300.0f)
-                                            : 0.0f;
-        const float ey =
-            qy < -300.0f ? -300.0f - qy : (qy > 300.0f ? qy - 300.0f : 0.0f);
-        acc += sqrtf(ex * ex + ey * ey);
+        // Same math as PolyZone::DistanceToBorder on the square above:
+        // inside measures the nearest edge gap, outside the edge/corner gap.
+        const float dl = qx - (cx - 300.0f);
+        const float dr = (cx + 300.0f) - qx;
+        const float db = qy - (-300.0f);
+        const float dt = 300.0f - qy;
+        float dd = 0.0f;
+        if (dl >= 0.0f && dr >= 0.0f && db >= 0.0f && dt >= 0.0f) {
+          dd = dl;
+          if (dr < dd)
+            dd = dr;
+          if (db < dd)
+            dd = db;
+          if (dt < dd)
+            dd = dt;
+        } else {
+          const float ex = dl < 0.0f ? -dl : (dr < 0.0f ? -dr : 0.0f);
+          const float ey = db < 0.0f ? -db : (dt < 0.0f ? -dt : 0.0f);
+          dd = sqrtf(ex * ex + ey * ey);
+        }
+        acc += dd;
       }
     }
     g_sink += static_cast<uint64_t>(acc);

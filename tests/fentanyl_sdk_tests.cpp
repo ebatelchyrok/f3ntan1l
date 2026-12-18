@@ -33140,6 +33140,18 @@ bool RunSuiteSam227() {
     dota::nav::Path<64> empty{};
     CHECK(dota::nav::CountTurns(empty) == 0u);
     CHECK(dota::nav::EtaSpreadForRoute(empty, {}).max == dota::Duration{});
+    // Empty route with an interruption model: every sample pins to the
+    // degenerate spread (min == max), no negatives, quantiles on the ends.
+    dota::nav::EtaFactors noisy{};
+    noisy.interrupt_chance = dota::Percent{50.0f};
+    noisy.interrupt_delay = dota::Duration{2.0f};
+    const auto de = dota::nav::EtaDist(empty, noisy);
+    CHECK(de.Size() == 8u);
+    CHECK(de.Quantile(0.0f).Value() == dota::Duration{});
+    CHECK(de.Quantile(1.0f).Value() == dota::Duration{});
+    for (uint32_t i = 0; i < de.Size(); ++i) {
+      CHECK(de.At(i) == dota::Duration{});
+    }
     dota::nav::EtaFactors f{};
     f.cruise = dota::Speed{300.0f};
     f.slowed = dota::Speed{150.0f};
@@ -33174,9 +33186,12 @@ bool RunSuiteSam227() {
     CHECK(r.Push(dota::Vec3{100.0f, 0.0f, 0.0f}));
     CHECK(r.Push(dota::Vec3{100.0f, 100.0f, 0.0f}));
     CHECK_NEAR(r.Length().units, 200.0f, 1e-3f);
+    // Nearest projects onto legs: (90,10) sits 10.0 off the first leg.
     const auto nearest = r.Nearest(dota::Vec3{90.0f, 10.0f, 0.0f});
-    CHECK(nearest.HasValue() && nearest->index == 1u);
-    CHECK_NEAR(nearest->dist.units, 14.1421f, 1e-3f);
+    CHECK(nearest.HasValue() && nearest->index == 0u);
+    CHECK_NEAR(nearest->dist.units, 10.0f, 1e-3f);
+    const auto vertex = r.Nearest(dota::Vec3{100.0f, 0.0f, 0.0f});
+    CHECK(vertex.HasValue() && vertex->dist == dota::Distance{});
     CHECK(!dota::nav::Route<8>{}.Nearest(dota::Vec3{}).HasValue());
     dota::nav::Route<8> fork{};
     CHECK(r.BranchFrom(1, fork));
@@ -33184,6 +33199,11 @@ bool RunSuiteSam227() {
     CHECK(fork.pts[0] == dota::Vec3{100.0f, 0.0f, 0.0f});
     dota::nav::Route<8> bad{};
     CHECK(!r.BranchFrom(9, bad) && bad.n == 0u);
+    // Self-branch compacts in place; a failed one keeps the route.
+    dota::nav::Route<8> self = r;
+    CHECK(self.BranchFrom(1, self));
+    CHECK(self.n == 2u && self.pts[0] == dota::Vec3{100.0f, 0.0f, 0.0f});
+    CHECK(!self.BranchFrom(9, self) && self.n == 2u);
     // Same input twice: identical checkpoints (deterministic, O-18).
     dota::nav::Path<64> p{};
     p.n = 2;
@@ -33233,6 +33253,10 @@ bool RunSuiteSam227() {
     CHECK(sq.Push(dota::Vec3{-10.0f, 10.0f, 0.0f}));
     CHECK(sq.Contains(dota::Vec3{0.0f, 0.0f, 0.0f}));
     CHECK(!sq.Contains(dota::Vec3{20.0f, 0.0f, 0.0f}));
+    // Border is inclusive on every edge (CircleZone parity).
+    CHECK(sq.Contains(dota::Vec3{10.0f, 5.0f, 0.0f}));
+    CHECK(sq.Contains(dota::Vec3{-10.0f, 5.0f, 0.0f}));
+    CHECK(sq.Contains(dota::Vec3{10.0f, 10.0f, 0.0f}));
     CHECK(!dota::map::PolyZone<8>{}.Contains(dota::Vec3{}));
     CHECK_NEAR(sq.DistanceToBorder(dota::Vec3{0.0f, 0.0f, 0.0f}).units, 10.0f,
                1e-3f);
@@ -33291,6 +33315,22 @@ bool RunSuiteSam227() {
     CHECK(hit0.HasValue() && hit0.Value() == 0u);
     CHECK(hit1.HasValue() && hit1.Value() == 1u);
     CHECK(!miss.HasValue());
+    // Rings beyond the old 8-vertex cap ride Region too (O-19): a 12-gon
+    // forest ring converts, contains its center and resolves via lookup.
+    dota::map::PolyZone<16> woods{};
+    for (uint32_t i = 0; i < 12u; ++i) {
+      const float a = 6.283185307f * static_cast<float>(i) / 12.0f;
+      const float wx = 200.0f + 10.0f * static_cast<float>(std::cos(a));
+      const float wy = 10.0f * static_cast<float>(std::sin(a));
+      CHECK(woods.Push(dota::Vec3{wx, wy, 0.0f}));
+    }
+    const dota::map::Region rw = dota::map::Region::FromPoly(woods);
+    CHECK(rw.Contains(dota::Vec3{200.0f, 0.0f, 0.0f}));
+    dota::map::Region regs3[3]{rd, rp, rw};
+    const auto hit2 = dota::map::FindContaining(
+        std::span<const dota::map::Region>(regs3, 3),
+        dota::Vec3{200.0f, 0.0f, 0.0f});
+    CHECK(hit2.HasValue() && hit2.Value() == 2u);
     // Game zones convert from the committed static tables (O-19): camps
     // carry their block box, fountains stay degenerate point pins.
     constexpr size_t kNeed = dota::map_data::kCampBoxes.size() +

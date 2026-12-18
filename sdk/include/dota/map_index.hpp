@@ -201,9 +201,11 @@ template <size_t Cap = 8> struct PolyZone {
     return true;
   }
 
-  // What: true when p falls inside the ring (2D even-odd rule); fewer
-  //   than 3 vertices and NaN points hold nothing.
-  // Low-level: ray cast over edges, no verbs.
+  // What: true when p falls inside the ring (2D even-odd rule) or on its
+  //   border; fewer than 3 vertices and NaN points hold nothing. Border is
+  //   inclusive (CircleZone parity), so an edge hit never reaches ray-cast
+  //   parity, which alone answers left/right border points inconsistently.
+  // Low-level: exact on-segment test, then ray cast over edges, no verbs.
   // Cost: O(n), no allocation.
   // Thread: any; constant-evaluated.
   constexpr bool Contains(Vec3 p) const noexcept {
@@ -214,6 +216,12 @@ template <size_t Cap = 8> struct PolyZone {
     for (uint32_t i = 0, j = n - 1; i < n; j = i++) {
       const Vec3 &a = pts[i];
       const Vec3 &b = pts[j];
+      const float cross =
+          (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+      if (cross == 0.0f &&
+          (p.x - a.x) * (p.x - b.x) + (p.y - a.y) * (p.y - b.y) <= 0.0f) {
+        return true;
+      }
       if ((a.y > p.y) != (b.y > p.y)) {
         const float t = (p.y - a.y) / (b.y - a.y);
         if (p.x < a.x + t * (b.x - a.x)) {
@@ -337,7 +345,7 @@ struct Region {
 
   Kind kind = Kind::Empty;
   CircleZone disc{};
-  PolyZone<8> poly{};
+  PolyZone<32> poly{};
 
   constexpr bool operator==(const Region &) const noexcept = default;
 
@@ -352,14 +360,21 @@ struct Region {
     return r;
   }
 
-  // What: region wrapping a polygon zone.
-  // Low-level: payload copy, no verbs.
-  // Cost: O(1), no allocation.
+  // What: region wrapping a polygon zone of any caller cap (forests and
+  //   rivers pack up to 32 vertices); longer rings truncate to 32, the same
+  //   truncation rule as Route::CopyFrom.
+  // Low-level: vertex copy, no verbs.
+  // Cost: O(vertices), no allocation.
   // Thread: any; constant-evaluated.
-  static constexpr Region FromPoly(PolyZone<8> p) noexcept {
+  template <size_t C>
+  static constexpr Region FromPoly(const PolyZone<C> &p) noexcept {
     Region r{};
     r.kind = Kind::Poly;
-    r.poly = p;
+    const uint32_t m = p.n < 32u ? p.n : 32u;
+    for (uint32_t i = 0; i < m; ++i) {
+      r.poly.pts[i] = p.pts[i];
+    }
+    r.poly.n = m;
     return r;
   }
 
