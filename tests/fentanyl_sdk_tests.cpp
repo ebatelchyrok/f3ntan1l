@@ -26257,13 +26257,15 @@ bool RunSuiteRaw(const HostBindings &host,
     // Обрезанная копия таблицы (модуль без kCapRaw: верб Guard занулён
     // фильтром хоста, как в секции 7): новые глаголы отказывают, задача
     // не тронута, понятной причины достаточно (пусто/ложь/nullptr).
+    // Копия локальна: таблица хоста — inline constexpr в .rdata, писать
+    // в неё через const_cast нельзя (AV 0xC0000005 на Windows); подменяем
+    // только g_Api процесса теста, как в сьютах 134/179.
     {
-      auto *mutable_api =
-          const_cast<dota::detail::CoreApiTable *>(api);
-      auto *saved_guard = mutable_api->Unsafe_Guard;
-      auto *saved_ledger_count = mutable_api->Unsafe_LedgerCount;
-      mutable_api->Unsafe_Guard = nullptr;
-      mutable_api->Unsafe_LedgerCount = nullptr;
+      const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+      dota::detail::CoreApiTable nocap = *api;
+      nocap.Unsafe_Guard = nullptr;
+      nocap.Unsafe_LedgerCount = nullptr;
+      dota::detail::g_Api = &nocap;
       LocalTask denied_task;
       auto df = raw::Field<dota::schema::FieldId::m_iHealth>(
           raw::why<"suite: field nocap">, h, dota::low::kClientMod());
@@ -26272,8 +26274,7 @@ bool RunSuiteRaw(const HostBindings &host,
             denied_task.steps == 0);
       CHECK(!raw::Cancel(raw::why<"suite: cancel nocap">, denied_task));
       CHECK(raw::Table(raw::why<"suite: table nocap">) == nullptr);
-      mutable_api->Unsafe_Guard = saved_guard;
-      mutable_api->Unsafe_LedgerCount = saved_ledger_count;
+      dota::detail::g_Api = saved;
     }
   }
 
