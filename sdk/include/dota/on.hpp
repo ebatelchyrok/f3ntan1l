@@ -78,6 +78,9 @@ struct KilledHero : events::payload::DotaPlayerKilled::View {
     return KilledHero{raw};
   }
 };
+// Death of a hero (player-killed feed event); the Y-06 `g.Next<ev::Death>()`
+// spelling for awaiting the next death from a dota::Task.
+using Death = KilledHero;
 struct BeginCast : events::payload::DotaPlayerBeginCast::View {
   using View::View;
   static constexpr game_events::GameEventId kEvent =

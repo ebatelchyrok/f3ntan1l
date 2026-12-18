@@ -1,5 +1,6 @@
 #include <dota/ability_traits.hpp>
 #include <dota/ability_values.hpp>
+#include <dota/bricks.hpp>
 #include <dota/generated/heroes/facets.gen.hpp>
 #include <dota/heroes/lion.hpp>
 #include <dota/talent_bonus.hpp>
@@ -35058,6 +35059,223 @@ bool RunSuiteSam231(const HostBindings &host) {
   return true;
 }
 
+namespace sam199 {
+
+dota::Task<bool> UntilGtTask(fn::Signal<int> *sig, int threshold,
+                             bool *out) noexcept {
+  auto r = co_await sig->Until(
+      [threshold](const int &v) noexcept { return v > threshold; });
+  const bool ok = r.IsOk() && r.Value();
+  if (out != nullptr)
+    *out = ok;
+  co_return ok;
+}
+
+dota::Task<bool> RecvTask(dota::svc::Mailbox<uint32_t, 8> *box,
+                          uint32_t *out_val, bool *out_got) noexcept {
+  auto r = co_await box->Receive(10);
+  const bool got = r.IsOk() && r.Value().HasValue();
+  if (got && out_val != nullptr)
+    *out_val = r.Value().Value();
+  if (out_got != nullptr)
+    *out_got = got;
+  co_return got;
+}
+
+dota::Task<fn::BrickStatus> DoneTask(fn::Node *node,
+                                     fn::BrickStatus *out) noexcept {
+  auto r = co_await node->Done(10);
+  const fn::BrickStatus s =
+      r.IsOk() ? r.Value() : fn::BrickStatus::Failure;
+  if (out != nullptr)
+    *out = s;
+  co_return s;
+}
+
+} // namespace sam199
+
+bool RunSuiteSam199(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-199] four bricks: status, adapters, co_await...\n");
+
+  // 1. Общий статус: текст, терминальность, маппинг тикета (Y-02).
+  {
+    using fn::BrickStatus;
+    CHECK(std::string_view(fn::Describe(BrickStatus::Idle)) == "idle");
+    CHECK(std::string_view(fn::Describe(BrickStatus::Running)) == "running");
+    CHECK(std::string_view(fn::Describe(BrickStatus::Success)) == "success");
+    CHECK(std::string_view(fn::Describe(BrickStatus::Failure)) == "failure");
+    CHECK(std::string_view(fn::Describe(BrickStatus::Cancelled)) ==
+          "cancelled");
+    CHECK(!fn::IsTerminal(BrickStatus::Idle) &&
+          !fn::IsTerminal(BrickStatus::Running));
+    CHECK(fn::IsTerminal(BrickStatus::Success) &&
+          fn::IsTerminal(BrickStatus::Failure) &&
+          fn::IsTerminal(BrickStatus::Cancelled));
+    CHECK(dota::ToBrickStatus(dota::TicketState::Queued) ==
+          BrickStatus::Running);
+    CHECK(dota::ToBrickStatus(dota::TicketState::Sent) ==
+          BrickStatus::Running);
+    CHECK(dota::ToBrickStatus(dota::TicketState::Acked) ==
+          BrickStatus::Running);
+    CHECK(dota::ToBrickStatus(dota::TicketState::Started) ==
+          BrickStatus::Running);
+    CHECK(dota::ToBrickStatus(dota::TicketState::Done) ==
+          BrickStatus::Success);
+    CHECK(dota::ToBrickStatus(dota::TicketState::Failed) ==
+          BrickStatus::Failure);
+    CHECK(dota::ToBrickStatus(dota::TicketState::Replaced) ==
+          BrickStatus::Cancelled);
+    static_assert(std::is_trivially_copyable_v<fn::NodeTrace>);
+    static_assert(std::is_trivially_copyable_v<fn::Node>);
+    static_assert(sizeof(fn::NodeTrace) <= 64);
+    static_assert(sizeof(fn::Node) <= 512);
+  }
+
+  // 2. Круг адаптеров без потери статуса: функция → Task → Signal → Node.
+  {
+    auto task = fn::AsTask([] { return fn::BrickStatus::Success; });
+    task.Step();
+    CHECK(task.IsDone());
+    CHECK(task.Result().HasValue() &&
+          task.Result().Value() == fn::BrickStatus::Success);
+    fn::Signal<fn::BrickStatus> sig(fn::BrickStatus::Idle);
+    CHECK(fn::AsSignal(task, sig));
+    CHECK(sig.Get() == fn::BrickStatus::Success);
+    fn::Node n = fn::AsNode(dota::Hash64Str("sam199-roundtrip"), sig);
+    CHECK(n.Status() == fn::BrickStatus::Success);
+    CHECK(n.TraceSize() == 1u && n.TraceTotal() == 1u);
+    CHECK(n.TraceAt(0).status == fn::BrickStatus::Success);
+    CHECK(n.TraceAt(0).node == dota::Hash64Str("sam199-roundtrip"));
+    // Пустая задача в сигнал не пишется, узел из неё — Idle.
+    auto empty = dota::Task<fn::BrickStatus>{};
+    CHECK(!fn::AsSignal(empty, sig));
+    CHECK(sig.Get() == fn::BrickStatus::Success);
+    fn::Node idle_node =
+        fn::AsNode(dota::Hash64Str("sam199-idle"), empty);
+    CHECK(idle_node.Status() == fn::BrickStatus::Idle);
+  }
+
+  // 3. Адаптеры без аллокаций: квота плагина не растёт (шлюз B0-8).
+  {
+    const uint64_t q0 = api->Crt_GetQuotaUsedBytes();
+    fn::Node m = fn::AsNode(dota::Hash64Str("sam199-quota"),
+                            fn::BrickStatus::Running);
+    for (int i = 0; i < 32; ++i)
+      m.SetStatus(fn::BrickStatus::Running, static_cast<dota::Hash64>(i),
+                  0, 0.0f, 0);
+    CHECK(m.TraceSize() == fn::Node::kTraceCap);
+    CHECK(m.TraceTotal() == 33u);
+    dota::svc::Mailbox<fn::NodeTrace, 8> box;
+    auto sink = fn::AsMessageSink(box);
+    for (uint8_t i = 0; i < m.TraceSize(); ++i)
+      CHECK(sink.Push(m.TraceAt(i)));
+    CHECK(sink.Size() == m.TraceSize());
+    CHECK(!sink.Push(m.TraceAt(0))); // ящик полон: запись отброшена
+    CHECK(api->Crt_GetQuotaUsedBytes() == q0);
+    // Размер/бенч горячего пути: SetStatus в цикле, только печать.
+    auto t0 = std::chrono::steady_clock::now();
+    uint32_t sink_sum = 0;
+    for (int i = 0; i < 20000; ++i) {
+      m.SetStatus(fn::BrickStatus::Running, static_cast<dota::Hash64>(i),
+                  0, 0.0f, 0);
+      sink_sum += m.TraceTotal();
+    }
+    auto t1 = std::chrono::steady_clock::now();
+    const double ns =
+        static_cast<double>((t1 - t0).count()) / 20000.0;
+    std::printf("[Suite SAM-199] bench Node::SetStatus: %.2f ns/op\n", ns);
+    CHECK(sink_sum != 0u);
+    CHECK(api->Crt_GetQuotaUsedBytes() == q0);
+  }
+
+  // 4. Структурная отмена (R-12): смерть обёртки гасит узел, статусы
+  // согласованы — задача ушла, узел Cancelled с записью в трассе.
+  {
+    fn::Node n(dota::Hash64Str("sam199-cancel"));
+    n.SetStatus(fn::BrickStatus::Running, 0, 0, 0.0f, 0);
+    auto wrap = fn::AsTask(n);
+    wrap.Step();
+    CHECK(wrap.IsRunning());
+    CHECK(n.Status() == fn::BrickStatus::Running);
+    wrap.Cancel();
+    CHECK(!wrap.IsRunning());
+    CHECK(n.Status() == fn::BrickStatus::Cancelled);
+    CHECK(n.TraceAt(n.TraceSize() - 1).status ==
+          fn::BrickStatus::Cancelled);
+  }
+
+  // 5. co_await на кирпичах: Until / Receive / Done / Next<ev::Death>.
+  {
+    host.MockReset();
+    host.MockSetTime(
+        500.0f, 470.0f,
+        static_cast<int32_t>(dota::Enum::GameState::GameInProgress), true);
+    host.Tick(1, 0.033f);
+    uint32_t tick_no = 1;
+    auto pump = [&](auto &t, int n) {
+      for (int i = 0; i < n && t.IsRunning(); ++i) {
+        t.Step();
+        host.Tick(++tick_no, 0.033f);
+      }
+    };
+    // signal.Until(x > 3): висит, пока предикат ложен.
+    fn::Signal<int> sig(0);
+    bool until_ok = false;
+    auto tu = sam199::UntilGtTask(&sig, 3, &until_ok);
+    tu.Step();
+    CHECK(tu.IsRunning() && !until_ok);
+    CHECK(sig.Set(5));
+    pump(tu, 3);
+    CHECK(!tu.IsRunning() && until_ok);
+    // mailbox.Receive(): висит на пустом, забирает сообщение.
+    dota::svc::Mailbox<uint32_t, 8> mb;
+    uint32_t got_val = 0;
+    bool got = false;
+    auto tr = sam199::RecvTask(&mb, &got_val, &got);
+    tr.Step();
+    CHECK(tr.IsRunning() && !got);
+    CHECK(mb.TryPush(42u));
+    pump(tr, 3);
+    CHECK(!tr.IsRunning() && got && got_val == 42u);
+    // node.Done(): висит на Running, отдаёт терминальный статус.
+    fn::Node dn(dota::Hash64Str("sam199-done"));
+    dn.SetStatus(fn::BrickStatus::Running, 0, 0, 0.0f, 0);
+    fn::BrickStatus done_s = fn::BrickStatus::Idle;
+    auto td = sam199::DoneTask(&dn, &done_s);
+    td.Step();
+    CHECK(td.IsRunning());
+    dn.Complete(dota::Hash64Str("sam199-out"), 1.0f);
+    pump(td, 3);
+    CHECK(!td.IsRunning() && done_s == fn::BrickStatus::Success);
+    // Таймауты без прогресса: пустой ящик и вечный узел за бюджетом.
+    dota::svc::Mailbox<uint32_t, 8> empty_mb;
+    bool no_got = true;
+    uint32_t no_val = 0;
+    auto te = sam199::RecvTask(&empty_mb, &no_val, &no_got);
+    pump(te, 15);
+    CHECK(!te.IsRunning() && !no_got);
+    fn::Node hung(dota::Hash64Str("sam199-hung"));
+    hung.SetStatus(fn::BrickStatus::Running, 0, 0, 0.0f, 0);
+    fn::BrickStatus hung_s = fn::BrickStatus::Idle;
+    auto th = sam199::DoneTask(&hung, &hung_s);
+    pump(th, 15);
+    CHECK(!th.IsRunning() && hung_s == fn::BrickStatus::Failure);
+    // g.Next<ev::Death>(): спеллинг и маппинг на kEvent (без выстрела).
+    {
+      const dota::GameCtx g{};
+      auto w = g.Next<dota::ev::Death>(0.0f);
+      CHECK(w.id == dota::ev::Death::kEvent);
+      CHECK(w.timeout == 0.0f);
+      static_assert(fn::exec::detail::IsSender<decltype(w)>);
+      static_assert(decltype(w)::kNeedsMainTick);
+    }
+  }
+
+  std::printf("[Suite SAM-199] PASSED\n");
+  return true;
+}
+
 bool RunSuiteQ197(const HostBindings &host,
                  const dota::detail::CoreApiTable *api) {
   std::printf("[Suite Q197] dota::q single query engine...\n");
@@ -36282,6 +36500,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam231(host);
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteQ197(host, api);
+  ok = ok && RunSuiteSam199(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

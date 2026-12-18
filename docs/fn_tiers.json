@@ -1,12 +1,13 @@
 {
   "t0_lean": 88354,
   "t1": 294371,
-  "all": 1345551,
+  "all": 1362233,
   "files": {
     "algo": 30914,
     "bench": 8342,
     "bits": 5854,
     "bitset": 5268,
+    "bricks": 12116,
     "clock": 16293,
     "compat": 9522,
     "coro": 21496,
@@ -66,7 +67,7 @@
     "scratch_kv": 4453,
     "ser": 39158,
     "settings": 15381,
-    "signal": 7876,
+    "signal": 12442,
     "simd": 41721,
     "sleeper": 1640,
     "slot_map": 7299,
