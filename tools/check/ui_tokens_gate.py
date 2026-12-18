@@ -7,6 +7,10 @@ typed literal (1200_u, 16_px), a token (ui::Spacing::M, ui::Font::Body(),
 ui::Color::Danger) or wrapped in ui::Dp()/ui::Px(). Named constants
 (CoolBar::kFontSize) stay allowed: they are reviewable in one place.
 
+Exempt spans are matched precisely (a token call blanks only its own balanced
+parens, a bare token blanks only itself), so a token anywhere in the argument
+list never hides a bare pixel elsewhere in the same call.
+
 Usage:
   python tools/check/ui_tokens_gate.py              # gate over plugins/
   python tools/check/ui_tokens_gate.py --self-test  # the gate must flag its own bad samples
@@ -38,16 +42,26 @@ SINK_RES = [
      re.compile(r"(?:^|[^\w:])(?:\w+::)*" + name + r"\s*\("))
     for name in SINKS + LAST_ARG_SINKS
 ]
-# Spans that never carry bare pixels: token/dp wrappers, typed literals,
-# semantic colors (channels, not geometry).
-EXEMPT_RES = [
-    re.compile(r"\b(?:dota::)?ui::(?:Dp|Px|Spacing|Font|Color|Ink)\b[^\n;]*"),
-    re.compile(r"\bDp\s*\([^;]*\)"),
-    re.compile(r"\bPx\s*\([^;]*\)"),
+# Token calls: only the balanced parens of the call itself are exempt, never
+# the rest of the argument list (a token first must not hide a bare pixel
+# later: Render::Text(ui::Font::Body(), 14.0f, ...) is still a hit).
+CALL_EXEMPT_RES = [
+    re.compile(r"\b(?:dota::)?ui::Dp\s*\("),
+    re.compile(r"\b(?:dota::)?ui::Px\s*\("),
+    re.compile(r"(?<![\w:])Dp\s*\("),
+    re.compile(r"(?<![\w:])Px\s*\("),
+    re.compile(r"\b(?:dota::)?ui::Font::\w+\s*\("),
+    re.compile(r"\b(?:dota::)?ui::Color::\w+\s*\("),
+    re.compile(r"\bColor::\w+\s*\("),
+]
+# Bare tokens and value forms: only the token itself is exempt.
+BARE_EXEMPT_RES = [
+    re.compile(r"\b(?:dota::)?ui::Spacing::\w+"),
+    re.compile(r"\b(?:dota::)?ui::Ink::\w+"),
     re.compile(r"\b(?:dota::)?Color\s*\{[^}]*\}"),
-    re.compile(r"\bColor::\w+\s*\([^)]*\)"),
     re.compile(r"\b\d[\w.]*_(?:u|ms|s|pct|px)\b"),
 ]
+STR_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 NUM_RE = re.compile(r"0x[0-9a-fA-F]+|\b\d+\.?\d*f?\b")
 
 
@@ -104,6 +118,30 @@ def split_top_args(args: str) -> list:
     return parts
 
 
+def blank_spans(text: str, spans: list) -> str:
+    chars = list(text)
+    for start, end in spans:
+        for i in range(start, min(end, len(chars))):
+            chars[i] = " "
+    return "".join(chars)
+
+
+def strip_exempt(args: str) -> str:
+    # String/char literals first: digits inside text are not pixels, and their
+    # parens must not disturb the balanced-span scan below.
+    args = STR_RE.sub(lambda m: " " * len(m.group(0)), args)
+    spans = []
+    for rx in CALL_EXEMPT_RES:
+        for m in rx.finditer(args):
+            close_idx = balance(args, m.end() - 1)
+            if close_idx >= 0:
+                spans.append((m.start(), close_idx + 1))
+    args = blank_spans(args, spans)
+    for rx in BARE_EXEMPT_RES:
+        args = rx.sub(lambda m: " " * len(m.group(0)), args)
+    return args
+
+
 def scan(rel: str, text: str) -> list:
     out = []
     code = strip_comments(text)
@@ -117,8 +155,7 @@ def scan(rel: str, text: str) -> list:
             if mode == "last":
                 parts = split_top_args(args)
                 args = parts[-1] if parts else ""
-            for ex in EXEMPT_RES:
-                args = ex.sub(" ", args)
+            args = strip_exempt(args)
             hit = NUM_RE.search(args)
             if hit:
                 line = code.count("\n", 0, m.start()) + 1
@@ -156,6 +193,8 @@ void Draw() {
   Render::Arc2D(c, r, -90.0f, sweep, col, 2.0f);
   Render::Circle(c, 6, col, 1.5f);
   Draw::Line3D(a, b, col, 2.0f);
+  Render::Text(ui::Font::Body(), 14.0f, "hp", pos, col);
+  Render::Circle(c, r, ui::Color::Danger(), 7.0f);
 }
 """
 
@@ -167,7 +206,10 @@ void Draw() {
   Draw::Text(pos, "x", col, ui::Dp(16));
   Render::Arc2D(c, r, kStartDeg, sweep, col, ui::Dp(2));
   Render::Circle(c, ui::Dp(6), col, ui::Dp(2));
+  Render::Circle(c, ui::Dp(6), ui::Color::Danger(), ui::Dp(2));
+  Draw::Line3D(a, b, col, ui::Dp(2));
   Render::Circle3D(c, 1200_u, Color{80, 180, 255, 160}, ui::Dp(2));
+  ui::Button("Reset", Vec2{ui::Dp(120.0f), ui::Dp(0.0f)});
   human::MinimapDot(at, ui::Color::Danger(), ui::Spacing::S);
 }
 """
@@ -177,8 +219,8 @@ def self_test() -> list:
     bad = scan("self/bad.cpp", SELF_BAD)
     good = scan("self/good.cpp", SELF_GOOD)
     errors = []
-    if len(bad) != 6:
-        errors.append(f"self-test: expected 6 hits in bad sample, got {len(bad)}: {bad}")
+    if len(bad) != 8:
+        errors.append(f"self-test: expected 8 hits in bad sample, got {len(bad)}: {bad}")
     if good:
         errors.append(f"self-test: expected 0 hits in good sample, got {good}")
     return errors

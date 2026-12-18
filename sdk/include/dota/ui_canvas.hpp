@@ -220,7 +220,8 @@ inline void CanvasDot(Canvas c, Vec3 world, Color col, float size_dp) noexcept {
   } else if (!CanvasProject(c, world, p)) {
     return;
   }
-  Render::Circle(p, ui::Dp(size_dp), col, ui::Dp(size_dp));
+  const float ds = ui::DpiScale();
+  Render::Circle(p, size_dp * ds, col, size_dp * ds);
 }
 
 // What: text label at a world point (all surfaces, size in dp).
@@ -294,59 +295,66 @@ inline void CanvasLine(Canvas c, Vec3 a, Vec3 b, Color col,
 // ---- Golden-testable components (all geometry in dp, Ink colors) ----
 
 // What: titled panel: background fill plus a title line (golden component 1).
-// Low-level: Render_FilledRect + Render_Text with the Body font.
-// Cost: two draw verbs.
+// Low-level: Render_FilledRect + Render_Text with the Body font; the DPI
+// scale is read once and reused, so N dp values cost one ScreenSize verb.
+// Cost: one ScreenSize verb + two draw verbs.
 // Thread: draw thread.
 inline void Panel(Vec2 pos_dp, Vec2 size_dp, std::string_view title,
                   Color bg) noexcept {
-  const Vec2 p0{ui::Dp(pos_dp.x), ui::Dp(pos_dp.y)};
-  const Vec2 p1{ui::Dp(pos_dp.x + size_dp.x), ui::Dp(pos_dp.y + size_dp.y)};
-  Render::FilledRect(p0, p1, bg, ui::Dp(ui::Spacing::S));
-  Render::Text(ui::Font::Body(), ui::Dp(ui::Spacing::M), title,
-               Vec2{p0.x + ui::Dp(ui::Spacing::S), p0.y + ui::Dp(2.0f)}, ui::Color::Text());
+  const float ds = ui::DpiScale();
+  const Vec2 p0{pos_dp.x * ds, pos_dp.y * ds};
+  const Vec2 p1{(pos_dp.x + size_dp.x) * ds, (pos_dp.y + size_dp.y) * ds};
+  Render::FilledRect(p0, p1, bg, ui::Spacing::S * ds);
+  Render::Text(ui::Font::Body(), ui::Spacing::M * ds, title,
+               Vec2{p0.x + ui::Spacing::S * ds, p0.y + 2.0f * ds}, ui::Color::Text());
 }
 
 // What: horizontal fraction bar with background (golden component 2).
-// Low-level: two Render_FilledRect verbs (bg, then clamped fill).
-// Cost: two draw verbs.
+// Low-level: two Render_FilledRect verbs (bg, then clamped fill); the DPI
+// scale is read once and reused.
+// Cost: one ScreenSize verb + two draw verbs.
 // Thread: draw thread.
 inline void Bar(Vec2 pos_dp, float width_dp, float frac_0_to_1, Color fill,
                 Color bg) noexcept {
   const float frac = frac_0_to_1 < 0.0f ? 0.0f : (frac_0_to_1 > 1.0f ? 1.0f : frac_0_to_1);
-  const float h = ui::Dp(ui::Spacing::S);
-  const Vec2 p0{ui::Dp(pos_dp.x), ui::Dp(pos_dp.y)};
-  const Vec2 p1{ui::Dp(pos_dp.x + width_dp), p0.y + h};
+  const float ds = ui::DpiScale();
+  const float h = ui::Spacing::S * ds;
+  const Vec2 p0{pos_dp.x * ds, pos_dp.y * ds};
+  const Vec2 p1{(pos_dp.x + width_dp) * ds, p0.y + h};
   Render::FilledRect(p0, p1, bg, 0.0f);
   Render::FilledRect(p0, Vec2{p0.x + (p1.x - p0.x) * frac, p1.y}, fill, 0.0f);
 }
 
 // What: screen-space text label (golden component 3).
-// Low-level: Render_Text with the Body font.
-// Cost: one draw verb.
+// Low-level: Render_Text with the Body font; the DPI scale is read once.
+// Cost: one ScreenSize verb + one draw verb.
 // Thread: draw thread.
 inline void Label(Vec2 pos_dp, std::string_view text, Color col,
                   float size_dp) noexcept {
-  Render::Text(ui::Font::Body(), ui::Dp(size_dp), text,
-               Vec2{ui::Dp(pos_dp.x), ui::Dp(pos_dp.y)}, col);
+  const float ds = ui::DpiScale();
+  Render::Text(ui::Font::Body(), size_dp * ds, text,
+               Vec2{pos_dp.x * ds, pos_dp.y * ds}, col);
 }
 
 // What: range ring around a world point (golden component 4).
-// Low-level: Render_Circle3D with token thickness.
-// Cost: one draw verb.
+// Low-level: Render_Circle3D with token thickness; the DPI scale is read once.
+// Cost: one ScreenSize verb + one draw verb.
 // Thread: draw thread.
 inline void WorldRange(Vec3 center, Distance radius, Color col) noexcept {
-  Render::Circle3D(center, radius, col, ui::Dp(1.5f));
+  Render::Circle3D(center, radius, col, 1.5f * ui::DpiScale());
 }
 
 // What: minimap dot for a world point (golden component 5).
-// Low-level: Gui_WorldToMinimap + Render_Circle2D with token diameter.
-// Cost: one map verb + one draw verb.
+// Low-level: Gui_WorldToMinimap + Render_Circle2D with token diameter; the
+// DPI scale is read once and reused.
+// Cost: one ScreenSize verb + one map verb + one draw verb.
 // Thread: draw thread.
 inline void MinimapDot(Vec3 world, Color col, float size_dp) noexcept {
   if (!detail::g_Api || !detail::g_Api->Gui_WorldToMinimap)
     return;
+  const float ds = ui::DpiScale();
   const Vec2 p = detail::g_Api->Gui_WorldToMinimap(world);
-  Render::Circle(p, ui::Dp(size_dp), col, ui::Dp(size_dp));
+  Render::Circle(p, size_dp * ds, col, size_dp * ds);
 }
 
 namespace ui {
@@ -429,6 +437,10 @@ template <typename Deps, typename Fn>
 void Effect(std::string_view key, const Deps &deps, Fn &&fn) {
   static_assert(std::is_trivially_copyable_v<Deps>,
                 "ui::Effect Deps must be trivially copyable (hashed by bytes)");
+  static_assert(std::has_unique_object_representations_v<Deps>,
+                "ui::Effect Deps must have no padding bytes (raw-byte hash "
+                "would flap on indeterminate padding): reorder fields or "
+                "pass a scalar");
   static_assert(noexcept(fn()),
                 "ui::Effect body must be noexcept (AGENTS.md: no exceptions)");
   char buf[192] = "fentanyl.ui.effect.";
@@ -441,6 +453,41 @@ void Effect(std::string_view key, const Deps &deps, Fn &&fn) {
     slot.Get() = h;
     fn();
   }
+}
+
+// What: keyless Effect keyed by the call site, so `ui::Effect(deps, fn)`
+// just works (plan v3 A-14); same cell as the keyed form.
+// Low-level: file/line folded into the key, then the keyed Effect above.
+// Cost: one hash + one HotState bind; fn cost only on change.
+// Thread: any (draw thread for frame UI state).
+template <typename Deps, typename Fn>
+  requires(!std::convertible_to<Deps, std::string_view>)
+void Effect(const Deps &deps, Fn &&fn,
+            std::source_location loc = std::source_location::current()) {
+  static_assert(std::is_trivially_copyable_v<Deps>,
+                "ui::Effect Deps must be trivially copyable (hashed by bytes)");
+  static_assert(std::has_unique_object_representations_v<Deps>,
+                "ui::Effect Deps must have no padding bytes (raw-byte hash "
+                "would flap on indeterminate padding): reorder fields or "
+                "pass a scalar");
+  static_assert(noexcept(fn()),
+                "ui::Effect body must be noexcept (AGENTS.md: no exceptions)");
+  char buf[192] = "fentanyl.ui.effect.";
+  size_t n = 19;
+  const char *file = loc.file_name();
+  for (size_t i = 0; file[i] != '\0' && n + 1 < sizeof(buf); ++i)
+    buf[n++] = file[i];
+  buf[n++] = ':';
+  uint32_t line = loc.line();
+  char digits[12]{};
+  size_t nd = 0;
+  do {
+    digits[nd++] = static_cast<char>('0' + line % 10);
+    line /= 10;
+  } while (line > 0 && nd < sizeof(digits));
+  for (size_t i = 0; i < nd && n + 1 < sizeof(buf); ++i)
+    buf[n++] = digits[nd - 1 - i];
+  Effect(std::string_view{buf, n}, deps, static_cast<Fn &&>(fn));
 }
 
 } // namespace dota::ui
@@ -497,7 +544,24 @@ inline HotState<Board> SharedBoard() {
   return HotState<Board>("fentanyl.hotkey_board.v1", Board{});
 }
 
+// What: owner id for board rows, stable across InitCompatHost.
+// Low-level: the host token when set; before InitCompatHost (token is 0 for
+// every module) the address of the per-module token itself — the same scheme
+// InitCompatHost installs, so a pre-init registration lands on the same owner
+// row as a post-init one, and two modules never share owner 0.
+// Cost: none.
+// Thread: any.
+inline uint64_t OwnerToken() noexcept {
+  const uint64_t t = detail::g_PluginOwnerToken;
+  return t != 0 ? t
+                : reinterpret_cast<uint64_t>(&detail::g_PluginOwnerToken);
+}
+
 // What: publish (owner, name) -> (vk, mode); re-registration updates in place.
+// Returns the slot index, or Board::kCap when the 24-slot board is full —
+// the binding is then NOT visible to ConflictsInto/ConflictCount (Held/Pressed
+// keep polling the key directly). Callers must check for kCap (Hotkey keeps
+// the outcome in Registered() and retries on Rebind).
 // Low-level: linear scan of the 24 shared slots, no verbs beyond the bind.
 // Cost: one bind + O(24) scan.
 // Thread: any.
@@ -592,14 +656,15 @@ template <fn::FixedString Name, Enum::KeyCode DefaultKey,
 class Hotkey {
 public:
   // What: publish the default binding into the shared board.
-  // Low-level: hotkey::Register with the owner token, no draw verbs.
+  // Low-level: hotkey::Register with OwnerToken(), no draw verbs.
   // Cost: one bind + O(24) scan.
   // Thread: any (usually OnLoad).
   Hotkey() noexcept
       : vk_(static_cast<int32_t>(DefaultKey)),
         mode_(static_cast<uint8_t>(DefaultMode)) {
-    hotkey::Register(detail::g_PluginOwnerToken, hotkey::NameHash<Name>(), vk_,
-                     mode_);
+    registered_ = hotkey::Register(hotkey::OwnerToken(),
+                                   hotkey::NameHash<Name>(), vk_,
+                                   mode_) != hotkey::Board::kCap;
   }
   Hotkey(const Hotkey &) = delete;
   Hotkey &operator=(const Hotkey &) = delete;
@@ -608,8 +673,17 @@ public:
   // Cost: one bind + O(24) scan.
   // Thread: any (usually OnUnload via member destruction).
   ~Hotkey() noexcept {
-    hotkey::Unregister(detail::g_PluginOwnerToken, hotkey::NameHash<Name>());
+    if (registered_)
+      hotkey::Unregister(hotkey::OwnerToken(), hotkey::NameHash<Name>());
   }
+  // What: true while the binding owns a visible row on the shared board.
+  // A false here after construction means the board was full (Register hit
+  // kCap): Held/Pressed still poll the key, but ConflictsInto cannot see it
+  // until a Rebind republishes.
+  // Low-level: plain field, no verbs.
+  // Cost: none.
+  // Thread: any.
+  bool Registered() const noexcept { return registered_; }
   // What: true while the key is physically down.
   // Low-level: Input_IsKeyDown verb.
   // Cost: one verb.
@@ -639,15 +713,17 @@ public:
   // Thread: any.
   uint8_t Mode() const noexcept { return mode_; }
   // What: rebind to another key/mode and republish (user resolution path for
-  // a conflict the board surfaced).
+  // a conflict the board surfaced; also retries a construction-time publish
+  // that hit a full board).
   // Low-level: hotkey::Register (in-place update), no draw verbs.
   // Cost: one bind + O(24) scan.
   // Thread: any.
   void Rebind(int32_t vk, uint8_t mode) noexcept {
     vk_ = vk;
     mode_ = mode;
-    hotkey::Register(detail::g_PluginOwnerToken, hotkey::NameHash<Name>(), vk_,
-                     mode_);
+    registered_ = hotkey::Register(hotkey::OwnerToken(),
+                                   hotkey::NameHash<Name>(), vk_,
+                                   mode_) != hotkey::Board::kCap;
   }
   // What: pull the live value from a menu hotkey Setting (kind 4 widget) and
   // republish when it changed (keys are settings, plan v3 A-16).
@@ -663,6 +739,7 @@ public:
 private:
   int32_t vk_;
   uint8_t mode_;
+  bool registered_ = false;
 };
 
 namespace ui {
@@ -706,7 +783,8 @@ inline void SetStreamerEnabled(bool on) noexcept {
 }
 
 // What: true while the layer is hidden by streamer mode.
-// Low-level: HotState cell read, no draw verbs.
+// Low-level: one HotState cell bind (no draw verbs); same one-bind-per-call
+// pattern as ui::State/ui::Effect, so the toggle applies instantly.
 // Cost: one bind.
 // Thread: draw thread (checked inside LayerScope).
 inline bool LayerHidden(Layer l) noexcept {
@@ -730,8 +808,9 @@ inline void SetLayerHidden(Layer l, bool hidden) noexcept {
 // What: draw body unless streamer mode hides the layer (M-15 middleware:
 // clip via Render::ClipGuard and alpha via Render::AlphaGuard wrap the call
 // site, the streamer decision wraps the layer).
-// Low-level: LayerHidden check, then fn; no verbs when hidden.
-// Cost: one bind when enabled, none otherwise; fn cost only when drawn.
+// Low-level: LayerHidden check (one HotState bind, no draw verbs), then fn;
+// fn and its draw verbs are skipped entirely when hidden.
+// Cost: one bind per call; fn cost only when drawn.
 // Thread: draw thread.
 template <typename Fn> void LayerScope(Layer l, Fn &&fn) {
   static_assert(noexcept(fn()),

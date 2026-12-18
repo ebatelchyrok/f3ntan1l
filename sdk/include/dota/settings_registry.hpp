@@ -702,11 +702,11 @@ template <typename Schema> struct Registry {
     detail_settings::SkipWs(c);
     if (c.p < c.end)
       return Fail(rep, JsonError::TrailingGarbage, c.line);
-    // Ревью-1 (m_version): файл новее схемы раньше грузился молча —
-    // миграции вперёд нет (только RenamedFrom), поэтому помечаем отчёт.
-    // Значения при этом применяются как обычно (graceful, не отказ).
+    // Файл новее схемы: миграции вперёд нет (только RenamedFrom), поэтому
+    // неуспешная загрузка откатывается в дефолт через Fail — как любая другая
+    // ошибка парсинга, без частично применённых значений.
     if (file_version > SchemaVersion<Schema>())
-      NoteError(rep, JsonError::VersionMismatch, version_line);
+      return Fail(rep, JsonError::VersionMismatch, version_line);
     if (active_len > 0) {
       if (!SelectProfile({active_name, active_len})) {
         // Висячая ссылка на удалённый вручную профиль: база уже применена,

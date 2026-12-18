@@ -52,7 +52,7 @@ public:
       ui::InputText("Name", name_);
       ui::ColorEdit("Tint", tint_);
 
-      if (ui::Button("Reset", Vec2{ui::Dp(120.0f), 0.0f}).pressed) {
+      if (ui::Button("Reset", Vec2{ui::Dp(120.0f), ui::Dp(0.0f)}).pressed) {
         speed_ = 0.5f;
         level_ = 3;
         mode_ = 0;

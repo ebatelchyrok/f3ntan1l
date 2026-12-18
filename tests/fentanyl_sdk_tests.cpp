@@ -27420,8 +27420,11 @@ bool RunSuiteSam207(const HostBindings &host,
   {
     dota::Hotkey<"sam207a", dota::Enum::KeyCode::F5> key_a;
     dota::Hotkey<"sam207b", dota::Enum::KeyCode::F5> key_b;
+    CHECK(key_a.Registered());
+    CHECK(key_b.Registered());
     CHECK(dota::hotkey::ConflictCount(0x74) == 2);
     key_b.Rebind(0x76, 1);
+    CHECK(key_b.Registered());
     CHECK(dota::hotkey::ConflictCount(0x74) == 1);
     CHECK(dota::hotkey::ConflictCount(0x76) == 1);
     CHECK(key_a.Vk() == 0x74);
@@ -27438,10 +27441,30 @@ bool RunSuiteSam207(const HostBindings &host,
     const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
     dota::detail::g_Api = &fake;
     dota::Hotkey<"sam207poll", dota::Enum::KeyCode::Space> key_p;
+    CHECK(key_p.Registered());
     CHECK(key_p.Held());
     CHECK(key_p.Pressed());
     dota::detail::g_Api = saved;
   }
+  // Board overflow stays visible: a Hotkey built while all 24 slots are taken
+  // is not on the board (Registered() == false), and republishes on Rebind
+  // once a slot frees — Held/Pressed keep working off-board meanwhile.
+  {
+    for (uint32_t i = 0; i < dota::hotkey::Board::kCap; ++i)
+      CHECK(dota::hotkey::Register(0xF00Du, 0x5000u + i, 0x41, 0) <
+            dota::hotkey::Board::kCap);
+    dota::Hotkey<"sam207full", dota::Enum::KeyCode::F6> key_full;
+    CHECK(!key_full.Registered());
+    CHECK(dota::hotkey::ConflictCount(0x75) == 0);
+    dota::hotkey::Unregister(0xF00Du, 0x5000u);
+    key_full.Rebind(0x75, 0);
+    CHECK(key_full.Registered());
+    CHECK(dota::hotkey::ConflictCount(0x75) == 1);
+    for (uint32_t i = 1; i < dota::hotkey::Board::kCap; ++i)
+      dota::hotkey::Unregister(0xF00Du, 0x5000u + i);
+  }
+  CHECK(dota::hotkey::ConflictCount(0x75) == 0);
+  CHECK(dota::hotkey::ConflictCount(0x41) == 0);
   CHECK(dota::hotkey::ConflictCount(0x74) == 0);
   CHECK(dota::hotkey::ConflictCount(0x75) == 0);
   CHECK(dota::hotkey::ConflictCount(0x20) == 0);
@@ -27460,6 +27483,25 @@ bool RunSuiteSam207(const HostBindings &host,
     CHECK(runs == 1);
     dota::ui::Effect("sam207.fx", 8, [&]() noexcept { ++runs; });
     CHECK(runs == 2);
+  }
+  // Keyless forms from the task text: `ui::State(false)` and
+  // `ui::Effect(deps, fn)` — same call-site line re-executed across frames
+  // shares one cell.
+  {
+    for (int frame = 0; frame < 2; ++frame) {
+      auto [flag, set_flag] = dota::ui::State(false);
+      if (frame == 0) {
+        CHECK(!flag);
+        set_flag(true);
+      } else {
+        CHECK(flag);
+      }
+    }
+    int fx_runs = 0;
+    for (int frame = 0; frame < 3; ++frame) {
+      dota::ui::Effect(frame / 2, [&]() noexcept { ++fx_runs; });
+    }
+    CHECK(fx_runs == 2);
   }
 
   // Streamer mode hides selected layers; clip/DPI/alpha wrap the call site.
@@ -27527,17 +27569,20 @@ bool RunSuiteSam207(const HostBindings &host,
     CHECK(r1.defaulted == 1);
     CHECK(reg.Current().retries.value == 5);
     CHECK(reg.Current().scale.value == 1.5f);
+    // Newer-than-schema file: failed Load rolls back to defaults (Fail), it
+    // must not leave partially applied values behind.
     const dota::settings::LoadReport r2 =
         reg.Load("{\"version\":9,\"values\":{\"retries\":7}}");
     CHECK(!r2.ok);
     CHECK(r2.error == dota::settings::JsonError::VersionMismatch);
-    CHECK(reg.Current().retries.value == 7);
+    CHECK(reg.Current().retries.value == 3);
+    CHECK(reg.Current().scale.value == 1.5f);
     char buf[1024]{};
     const size_t need = reg.Save(buf, sizeof(buf));
     CHECK(need > 0 && need < sizeof(buf));
     dota::settings::Registry<Mig> re;
     CHECK(re.Load({buf, need}).ok);
-    CHECK(re.Current().retries.value == 7);
+    CHECK(re.Current().retries.value == 3);
   }
 
   std::printf("[Suite SAM-207] PASSED\\n");
