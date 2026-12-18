@@ -30438,7 +30438,7 @@ bool RunSuiteSam234() {
     cfg.ctx.target_hp_before = 120.0f;
     const sim::SearchState st = Sam233RunAll(root, p, cfg);
     const sim::SearchResult best = sim::SearchBest(st);
-    CHECK(best.has_plan && best.chance == 1.0f);
+    CHECK(best.has_plan && best.outcome.chance == 1.0f);
     const sim::BranchTree tree = sim::InspectSearch(st);
     CHECK(tree.count == st.combos && tree.count == 2u);
     CHECK(tree.has_best && tree.best_hash == best.best_hash);
