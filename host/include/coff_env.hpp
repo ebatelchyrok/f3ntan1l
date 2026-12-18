@@ -79,6 +79,7 @@ struct CoffEnvironment {
     manifest_modes = o.manifest_modes;
     manifest_name = std::move(o.manifest_name);
     restart_strategy = o.restart_strategy;
+    manifest_order_links = std::move(o.manifest_order_links);
     quota_used.store(o.quota_used.load(std::memory_order_relaxed),
                      std::memory_order_relaxed);
     quota_limit.store(o.quota_limit.load(std::memory_order_relaxed),
@@ -120,6 +121,11 @@ struct CoffEnvironment {
   // SAM-191: стратегия супервизии (`const uint32_t DotaPluginRestart`,
   // сырое значение fn::RestartStrategy). Отсутствие = OneForOne.
   uint32_t restart_strategy = 0;
+  // SAM-204: звенья конвейера приказов (`const char DotaPluginOrderLinks[]`,
+  // грамматика fn::CheckManifest / dota::coff::ValidateManifestOrderLinks).
+  // Отсутствие/пусто = звеньев нет. Копия текста для `f3n ps`/doctor: порядок
+  // звеньев виден до и без выполнения кода плагина.
+  std::string manifest_order_links;
   // SAM-159: детуры/VMT-хуки, подписки, виджеты и перехваты модуля живут в
   // KernelObjectManager под owner module_id (см. Track* в coff_loader.cpp);
   // здесь остаётся только журнал загрузки (K-04, задел под K-16).

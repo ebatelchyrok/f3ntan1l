@@ -159,6 +159,8 @@ enum class OrderError : uint8_t {
   Internal,       // coroutine frame allocation failure and other SDK-internal failures
   Timeout,        // TicketStage wait gave up: V1 transport confirms only the
                   // publish (Acked); Started/Done need a host Note* that never came
+  Stale,          // SAM-204 M-07: target/issuer changed between decision and
+                  // send (optimistic world-version check in OrderCtx::CheckFresh)
 };
 // What: human-readable text for the error value (static string, never null).
 // Low-level: pure switch, no host verbs.
@@ -180,6 +182,7 @@ constexpr const char *Describe(OrderError e) noexcept {
   case OrderError::EmptyOption: return "empty Option awaited";
   case OrderError::Internal: return "internal SDK failure";
   case OrderError::Timeout: return "stage wait timed out";
+  case OrderError::Stale: return "target or issuer changed since the decision";
   }
   return "unknown OrderError";
 }

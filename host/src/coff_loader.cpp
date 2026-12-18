@@ -1,6 +1,7 @@
 #include "coff_env.hpp"
 #include "dota/detail/api_verbs_gen.hpp"
 #include "dota/menu_and_callbacks.hpp"
+#include "dota/order_pipeline.hpp"
 #include "dota/reload.hpp"
 #include "host_core.hpp"
 #include "pool_trace.hpp"
@@ -1889,6 +1890,56 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       env.restart_strategy = v;
     }
   }
+  // SAM-204: звенья конвейера приказов (`const char DotaPluginOrderLinks[]`,
+  // грамматика fn::CheckManifest). Отсутствие/пусто = звеньев нет (legacy).
+  // Читается и валидируется ДО OnLoad: код плагина с битым манифестом не
+  // выполняется. Копия — в env для `f3n ps`/doctor (порядок виден без
+  // загрузки); права звеньев — через AuthorizeOrderLinks против declared
+  // caps (манифест не может запросить звену больше, чем декларировал сам
+  // плагин; отозванные пользователем права глушит уже RunPipeChecked в тике).
+  env.manifest_order_links.clear();
+  {
+    auto it_links =
+        global_defined_syms.find(dota::coff::kManifestOrderLinksSymbol);
+    if (it_links != global_defined_syms.end()) {
+      std::string_view v = host::AbiRequiresImageView(
+          reinterpret_cast<const char *>(it_links->second), image, alloc_size,
+          1024);
+      if (const char *bad = dota::coff::ValidateManifestOrderLinks(v)) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = bad;
+        set_code(LoadError::BadManifest);
+        return false;
+      }
+      if (!v.empty()) {
+        env.manifest_order_links.assign(v.data(), v.size());
+        dota::order_pipe::LinkDecl<dota::order_pipe::OrderCtx>
+            decls[dota::order_pipe::kMaxManifestOrderLinks]{};
+        const dota::order_pipe::OrderLinksParse parsed =
+            dota::order_pipe::ParseOrderLinks(
+                env.manifest_order_links, decls,
+                dota::order_pipe::kMaxManifestOrderLinks);
+        if (parsed.error != nullptr) {
+          HeapDestroy(heap);
+          VirtualFree(image, 0, MEM_RELEASE);
+          err = parsed.error;
+          set_code(LoadError::BadManifest);
+          return false;
+        }
+        const auto auth = dota::order_pipe::AuthorizeOrderLinks<
+            dota::order_pipe::OrderCtx>(decls, parsed.count,
+                                       env.declared_caps, /*is_host=*/false);
+        if (auth.error != dota::order_pipe::LinkAuthError::Ok) {
+          HeapDestroy(heap);
+          VirtualFree(image, 0, MEM_RELEASE);
+          err = dota::order_pipe::Describe(auth.error);
+          set_code(LoadError::BadManifest);
+          return false;
+        }
+      }
+    }
+  }
 
   // W^X: code RX, data RW without execute, const RO after relocations.
   // The layout guarantees page-aligned group bases, so no page is both
@@ -2303,6 +2354,10 @@ struct PreReadManifest {
   // caps_found mirrors LoadInto's legacy rule (no export = legacy plugin).
   uint64_t caps_required = 0;
   bool caps_found = false;
+  // SAM-204: сырой текст DotaPluginOrderLinks (грамматика fn::CheckManifest).
+  // Пусто = звеньев нет. Валидируется при загрузке (BadManifest); здесь —
+  // только видимость порядка до выполнения кода.
+  std::string order_links;
 };
 
 std::string NarrowStem(const std::wstring &path) {
@@ -2345,7 +2400,8 @@ bool PreReadObjManifest(const uint8_t *data, size_t size,
     const bool want_name = sname == dota::coff::kManifestNameSymbol;
     const bool want_deps = sname == dota::coff::kManifestDepsSymbol;
     const bool want_caps = sname == dota::coff::kManifestSymbol;
-    if (!want_name && !want_deps && !want_caps) {
+    const bool want_links = sname == dota::coff::kManifestOrderLinksSymbol;
+    if (!want_name && !want_deps && !want_caps && !want_links) {
       if (adv == 0)
         break;
       i += adv;
@@ -2386,6 +2442,8 @@ bool PreReadObjManifest(const uint8_t *data, size_t size,
         }
       if (ok)
         out.name.assign(v.data(), v.size());
+    } else if (want_links) {
+      out.order_links.assign(v.data(), v.size());
     } else {
       out.deps.assign(v.data(), v.size());
     }
@@ -2417,6 +2475,12 @@ bool PreReadDllManifest(const std::wstring &path, PreReadManifest &out) {
           GetProcAddress(h, dota::coff::kManifestDepsSymbol))) {
     std::string_view v = host::AbiRequiresView(pd, 1024);
     out.deps.assign(v.data(), v.size());
+  }
+  // SAM-204: звенья конвейера (сырой текст; валидируется при загрузке).
+  if (const char *pl = reinterpret_cast<const char *>(
+          GetProcAddress(h, dota::coff::kManifestOrderLinksSymbol))) {
+    std::string_view v = host::AbiRequiresView(pl, 1024);
+    out.order_links.assign(v.data(), v.size());
   }
   // SAM-178 (plan_v3 K-08): same required-caps pre-read as the .obj path
   // above, for the per-module services grant in LoadPluginsOrdered.
@@ -2607,11 +2671,26 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     }
     // SAM-178: режимы/имя DLL (опциональные экспорты, как в COFF). Читаются
     // и проверяются ДО OnLoad: код плагина с битым манифестом не выполняется.
+    // SAM-204: звенья конвейера — тот же контракт (читать до OnLoad, битый
+    // текст — отказ; авторизация прав — в тике через RunPipeChecked: у DLL
+    // нет гранулярного caps-гейта загрузки).
     uint32_t dll_modes = ::fn::kModeAny;
     std::string dll_name;
+    std::string dll_order_links;
     if (const auto *pm = reinterpret_cast<const uint32_t *>(
             GetProcAddress(hmod, dota::coff::kManifestModesSymbol)))
       dll_modes = *pm;
+    if (const char *pl = reinterpret_cast<const char *>(
+            GetProcAddress(hmod, dota::coff::kManifestOrderLinksSymbol))) {
+      std::string_view v = host::AbiRequiresView(pl, 1024);
+      if (const char *bad = dota::coff::ValidateManifestOrderLinks(v)) {
+        host::SetLastErrorStr(bad);
+        FreeLibrary(hmod);
+        return false;
+      }
+      if (!v.empty())
+        dll_order_links.assign(v.data(), v.size());
+    }
     if (const char *pn = reinterpret_cast<const char *>(
             GetProcAddress(hmod, dota::coff::kManifestNameSymbol))) {
       std::string_view v = host::AbiRequiresView(pn);
@@ -2653,6 +2732,7 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     LoadedDll rec{hmod, cb, path, shadow.wstring()};
     rec.manifest_modes = dll_modes;
     rec.manifest_name = std::move(dll_name);
+    rec.manifest_order_links = std::move(dll_order_links);
     rec.service_owner = dll_services.owner;
     dll_services.Commit();
     dll_modules_.push_back(std::move(rec));

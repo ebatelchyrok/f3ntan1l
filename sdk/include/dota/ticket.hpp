@@ -122,6 +122,24 @@ struct OrderSpec {
       return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadPosition);
     if (orders::detail_orders::PublishesDirection(args) && !direction.HasValue())
       return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadDirection);
+    // Контекстно-свободный префикс нормализации (тот же fail-closed, что в
+    // NormalizeOrder конвейера): нефинитные координаты — не спека, отказ до
+    // транспорта. Поэтому EnsureSent/деструктор никогда не отправляют NaN/Inf
+    // даже в обход полного конвейера (дедуп/звенья/права — только через
+    // RunOrderPipeline с контекстом хоста).
+    if (orders::detail_orders::PublishesPosition(args) && pos.HasValue()) {
+      const WorldPos p = *pos;
+      if (!(p.x == p.x && p.y == p.y && p.z == p.z))
+        return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(
+            OrderError::BadPosition);
+    }
+    if (orders::detail_orders::PublishesDirection(args) &&
+        direction.HasValue()) {
+      const WorldPos d = *direction;
+      if (!(d.x == d.x && d.y == d.y && d.z == d.z))
+        return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(
+            OrderError::BadDirection);
+    }
     orders::OrderBuilder b{};
     b.order = kind;
     b.issuer = issuer;
@@ -248,7 +266,8 @@ public:
   // Thread: игровой.
   Ticket(Ticket &&o) noexcept
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
-        channel_(o.channel_), disarmed_(o.disarmed_) {
+        channel_(o.channel_), disarmed_(o.disarmed_),
+        pipe_passed_(o.pipe_passed_), bound_(o.bound_) {
     o.state_ = TicketState::Done;
     o.disarmed_ = true;
   }
@@ -265,6 +284,8 @@ public:
       fail_ = o.fail_;
       channel_ = o.channel_;
       disarmed_ = o.disarmed_;
+      pipe_passed_ = o.pipe_passed_;
+      bound_ = o.bound_;
       o.state_ = TicketState::Done;
       o.disarmed_ = true;
     }
@@ -330,14 +351,58 @@ public:
     channel_ = d;
     return *this;
   }
+  // What: принять нормализованную спеку из конвейера (SAM-204 M-06):
+  // конвейер владеет приказом после BindTicket, тикет везёт его копию.
+  // Действует только до отправки (потом — игнор с FN_ASSERT, как Priority).
+  // Low-level: копия спеки, без вербов.
+  // Cost: копия спеки; без аллокаций и локов.
+  // Thread: игровой.
+  void SyncSpec(const OrderSpec &s) noexcept {
+    if (state_ != TicketState::Queued) {
+      FN_ASSERT(false, "Ticket::SyncSpec after send is ignored");
+      return;
+    }
+    spec_ = s;
+  }
+  // What: отметить успешный прогон конвейера (ставит RunOrderPipeline).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NotePipePassed() noexcept { pipe_passed_ = true; }
+  // What: отметить привязку к OrderCtx (ставит BindTicket конвейера).
+  // Привязанный тикет идёт только через RunOrderPipeline: его EnsureSent
+  // (включая деструктор) без прогона отказывает Failed(Vetoed) вместо
+  // отправки сырого ордера в обход стадий конвейера.
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteBound() noexcept { bound_ = true; }
+  // What: прошёл ли тикет конвейер (защёлка NotePipePassed).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool IsPipePassed() const noexcept { return pipe_passed_; }
 
   // What: отправить намерение, если ещё Queued (идемпотентно).
+  // Полный путь — привязать тикет к OrderCtx (BindTicket) и прогнать
+  // RunOrderPipeline: отказ конвейера переводит тикет в Failed/Replaced и
+  // отправки нет; успех синхронизирует нормализованную спеку (SyncSpec) и
+  // ставит NotePipePassed. Привязанный тикет без прогона (bound, но не
+  // pipe-passed — забыли RunOrderPipeline) отказывает Failed(Vetoed): сырой
+  // ордер в обход validate/normalize/dedupe/звеньев/прав не уходит, в том
+  // числе из деструктора. Непривязанный тикет стадий дедупа/звеньев/прав не
+  // проходит (им нужен контекст хоста), но ToBuilder всегда валидирует форму
+  // и финитность координат — местный префикс нормализации.
   // Low-level: OrderSpec::ToBuilder + Orders_SubmitTagged, без вербов сверх.
   // Cost: одна отправка; без аллокаций и локов.
   // Thread: игровой.
   void EnsureSent() noexcept {
     if (state_ != TicketState::Queued)
       return;
+    if (bound_ && !pipe_passed_) {
+      NoteFailed(orders::OrderError::Vetoed);
+      return;
+    }
     auto built = spec_.ToBuilder();
     if (built.IsErr()) {
       NoteFailed(*built.Err());
@@ -485,6 +550,8 @@ private:
   orders::OrderError fail_ = orders::OrderError::NoBridge;
   Duration channel_ = Duration{0.0f};
   bool disarmed_ = false;
+  bool pipe_passed_ = false;
+  bool bound_ = false;
 };
 
 // What: отправить тикет при нужде и встать на GameTick (реализация Op).
