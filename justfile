@@ -1350,7 +1350,11 @@ fn-budget-check:
     # 16682 (new fn/bricks.hpp 12116 + signal.hpp 7876 -> 12442 SignalUntil
     # sender; disjoint files, T0 lean 88354 / T1 294374 exact, tier/dota
     # edges unchanged); re-pinned to fact.
-    $allmax = 1362239
+    # SAM-217 (plan v3 B4-3 inspector): all 1363272 = 1362239 (SAM-199 pin) +
+    # 1033 (fn/coro.hpp 21496 -> 22529: AsyncStackTrace async-stack export
+    # for the inspector, plan v3 U-03; T0 lean 88354 / T1 294374 exact,
+    # tier/dota edges unchanged); re-pinned to fact.
+    $allmax = 1363272
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
