@@ -17,6 +17,7 @@
 #include <dota/net_messages.hpp>
 #include <dota/proto_wire.hpp>
 #include <dota/q.hpp>
+#include <dota/reload.hpp>
 #include <dota/scopes.hpp>
 #include <dota/services.hpp>
 #include <dota/systems.hpp>
@@ -27197,6 +27198,441 @@ bool RunSuiteSam179(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-196: transactional reload (K-10) =======
+// plan_v3 K-10 (six-step transaction with rollback), Y-22 (state carry),
+// Z-07 p.3 (world branches transfer / recompute on owner decision).
+namespace suite196 {
+// Stored layout v2, live layout v3 (unit change seconds -> milliseconds).
+struct LionV2 {
+  int32_t cooldown_sec = 0;
+  int32_t casts = 0;
+};
+struct LionState {
+  int32_t cooldown_ms = 0;
+  int32_t casts = 0;
+  int32_t added_v3 = 0;
+};
+// Coroutine-checkpoint style state: the await step travels with the reload.
+struct CoroState {
+  int32_t await_step = 0;
+  uint64_t branch_epoch = 0;
+  uint32_t branch_version = 0;
+  int32_t casts = 0;
+};
+// Same field name, changed field type (kFieldMismatch path).
+struct LionWide {
+  int64_t cooldown_ms = 0;
+  int32_t casts = 0;
+  int32_t added_v3 = 0;
+};
+// Chain 1 -> 2 -> 3 through consecutive links: seconds (v1) ->
+// milliseconds (v2) -> milliseconds + added field (v3).
+struct ChainV1 {
+  int32_t cooldown_sec = 0;
+  int32_t casts = 0;
+};
+struct ChainV2 {
+  int32_t cooldown_ms = 0;
+  int32_t casts = 0;
+};
+struct ChainV3 {
+  int32_t cooldown_ms = 0;
+  int32_t casts = 0;
+  int32_t added_v3 = 0;
+};
+// World-branch anchors travelling inside the state (Z-07 p.3).
+struct BranchState {
+  int32_t casts = 0;
+  dota::reload::BranchAnchor search{};
+  dota::reload::BranchAnchor sim{};
+};
+// Nested rename without a version bump (K-14): inner.old -> inner.fresh.
+struct NestInnerOld {
+  int32_t old = 0;
+};
+struct NestOuterOld {
+  NestInnerOld inner{};
+  int32_t other = 0;
+};
+struct NestInnerNew {
+  int32_t fresh = 0;
+  fn::settings::RenamedFrom<"old", "fresh"> _alias{};
+};
+struct NestOuterNew {
+  NestInnerNew inner{};
+  int32_t other = 0;
+};
+// Versioned state with the K-10 hook: checkpoint crossed, hook resumes it.
+struct WireV2 {
+  int32_t cooldown_sec = 0;
+  int32_t casts = 0;
+};
+struct WireState {
+  static constexpr uint32_t kStateVersion = 3;
+  static constexpr uint32_t kStateFrom[] = {2};
+  int32_t cooldown_ms = 0;
+  int32_t casts = 0;
+  int32_t added_v3 = 0;
+  bool hook_fired = false;
+  uint32_t hook_from = 0;
+  int32_t hook_status = -1;
+  void OnReload(dota::ctx::InitCtx&,
+                const dota::reload::ReloadInfo& info) {
+    hook_fired = true;
+    hook_from = info.from_version;
+    hook_status = static_cast<int32_t>(info.status);
+  }
+};
+// Coroutine checkpoint: the frame never crosses, the checkpoint does.
+struct CoroReloader {
+  static constexpr uint32_t kStateVersion = 3;
+  int32_t await_step = 0;
+  int32_t resumed_from = -1;
+  void OnReload(dota::ctx::InitCtx&,
+                const dota::reload::ReloadInfo& info) {
+    if (info.status == dota::reload::StateRestore::kRestored)
+      resumed_from = await_step;
+  }
+};
+} // namespace suite196
+
+template <> struct fn::Migrator<suite196::LionState, 2, 3> {
+  using From = suite196::LionV2;
+  static void Apply(const From& from, suite196::LionState& to) noexcept {
+    to.cooldown_ms = from.cooldown_sec * 1000;
+    to.casts = from.casts;
+    to.added_v3 = -1;
+  }
+};
+
+template <> struct fn::Migrator<suite196::ChainV3, 1, 2> {
+  using From = suite196::ChainV1;
+  static void Apply(const From& from, suite196::ChainV3& to) noexcept {
+    to.cooldown_ms = from.cooldown_sec * 1000;
+    to.casts = from.casts;
+  }
+};
+
+template <> struct fn::Migrator<suite196::ChainV3, 2, 3> {
+  using From = suite196::ChainV2;
+  static void Apply(const From& from, suite196::ChainV3& to) noexcept {
+    to.cooldown_ms = from.cooldown_ms;
+    to.casts = from.casts;
+    to.added_v3 = -1;
+  }
+};
+
+template <> struct fn::Migrator<suite196::WireState, 2, 3> {
+  using From = suite196::WireV2;
+  static void Apply(const From& from, suite196::WireState& to) noexcept {
+    to.cooldown_ms = from.cooldown_sec * 1000;
+    to.casts = from.casts;
+    to.added_v3 = -1;
+  }
+};
+
+bool RunSuiteSam196(const HostBindings& host,
+                    const dota::detail::CoreApiTable* api,
+                    const TestPaths& paths) {
+  std::printf("[Suite SAM-196] transactional reload...\\n");
+  (void)api;
+  // 1. Six steps: names, order, unknown.
+  {
+    using dota::reload::ReloadStep;
+    CHECK(dota::reload::ReloadStepName(ReloadStep::Prepare) == "prepare");
+    CHECK(dota::reload::ReloadStepName(ReloadStep::Compat) == "compat");
+    CHECK(dota::reload::ReloadStepName(ReloadStep::Freeze) == "freeze");
+    CHECK(dota::reload::ReloadStepName(ReloadStep::Transfer) == "transfer");
+    CHECK(dota::reload::ReloadStepName(ReloadStep::Switch) == "switch");
+    CHECK(dota::reload::ReloadStepName(ReloadStep::Rollback) == "rollback");
+    CHECK(static_cast<uint32_t>(ReloadStep::Rollback) == 5);
+    CHECK(dota::reload::ReloadStepName(static_cast<ReloadStep>(99)) == "?");
+  }
+  // 2. Branch owner decision (Z-07 p.3): carry when compatible, recompute else.
+  {
+    CHECK(dota::reload::DecideBranchFate(3, 3) ==
+          dota::reload::BranchFate::Carried);
+    CHECK(dota::reload::DecideBranchFate(2, 3) ==
+          dota::reload::BranchFate::Recomputed);
+  }
+  // 3. Migrator shape: v2 seconds become v3 milliseconds.
+  {
+    static_assert(std::is_same_v<fn::Migrator<suite196::LionState, 2, 3>::From,
+                                  suite196::LionV2>);
+    suite196::LionV2 from{4, 7};
+    suite196::LionState to{};
+    fn::Migrator<suite196::LionState, 2, 3>::Apply(from, to);
+    CHECK(to.cooldown_ms == 4000 && to.casts == 7 && to.added_v3 == -1);
+  }
+  // 4-8. Versioned stash round-trips through the real host verbs.
+  {
+    // Same version: the coroutine checkpoint survives the reload.
+    suite196::CoroState live{2, 911, 3, 5};
+    CHECK(dota::reload::StashStateVersioned(live, "sam196/coro", 3));
+    live = suite196::CoroState{99, 0, 0, 0};
+    const auto rep = dota::reload::RestoreMigrated<suite196::CoroState, 3>(
+        live, "sam196/coro");
+    CHECK(rep.status == dota::reload::StateRestore::kRestored);
+    CHECK(rep.from_version == 3 && rep.to_version == 3);
+    CHECK(live.await_step == 2 && live.branch_epoch == 911 &&
+          live.branch_version == 3 && live.casts == 5);
+    suite196::CoroState blank{};
+    const auto rep_empty =
+        dota::reload::RestoreMigrated<suite196::CoroState, 3>(blank,
+                                                             "sam196/coro");
+    CHECK(rep_empty.status == dota::reload::StateRestore::kEmpty);
+
+    // A foreign blob is put back untouched for its own plugin.
+    suite196::CoroState a{1, 2, 3, 4};
+    CHECK(dota::reload::StashStateVersioned(a, "sam196/a", 3));
+    suite196::CoroState b{};
+    const auto rep_f =
+        dota::reload::RestoreMigrated<suite196::CoroState, 3>(b, "sam196/b");
+    CHECK(rep_f.status == dota::reload::StateRestore::kForeign);
+    const auto rep_a =
+        dota::reload::RestoreMigrated<suite196::CoroState, 3>(b, "sam196/a");
+    CHECK(rep_a.status == dota::reload::StateRestore::kRestored);
+    CHECK(b.await_step == 1 && b.branch_epoch == 2);
+
+    // Older version with a declared hop: Migrator runs, nothing defaults.
+    suite196::LionV2 old{4, 7};
+    CHECK(dota::reload::StashStateVersioned(old, "sam196/lion", 2));
+    suite196::LionState cur{};
+    const auto rep_m =
+        dota::reload::RestoreMigrated<suite196::LionState, 3, 2>(
+            cur, "sam196/lion");
+    CHECK(rep_m.status == dota::reload::StateRestore::kMigrated);
+    CHECK(rep_m.from_version == 2 && rep_m.to_version == 3);
+    CHECK(cur.cooldown_ms == 4000 && cur.casts == 7 && cur.added_v3 == -1);
+
+    // Stored version without a declared hop: no route, blob put back, the
+    // old generation restores it intact (rollback loses nothing).
+    suite196::LionV2 old9{1, 2};
+    CHECK(dota::reload::StashStateVersioned(old9, "sam196/lion9", 9));
+    suite196::LionState cur9{};
+    const auto rep_n =
+        dota::reload::RestoreMigrated<suite196::LionState, 3, 2>(
+            cur9, "sam196/lion9");
+    CHECK(rep_n.status == dota::reload::StateRestore::kNoRoute);
+    CHECK(rep_n.from_version == 9);
+    CHECK(cur9.cooldown_ms == 0 && cur9.casts == 0);
+    suite196::LionV2 back9{};
+    const auto rep_b9 = dota::reload::RestoreMigrated<suite196::LionV2, 9>(
+        back9, "sam196/lion9");
+    CHECK(rep_b9.status == dota::reload::StateRestore::kRestored);
+    CHECK(back9.cooldown_sec == 1 && back9.casts == 2);
+
+    // Same version but a field changed type: rollback names the field.
+    suite196::LionWide wide{4000, 7, 0};
+    CHECK(dota::reload::StashStateVersioned(wide, "sam196/lionwide", 3));
+    suite196::LionState curw{};
+    const auto rep_w = dota::reload::RestoreMigrated<suite196::LionState, 3>(
+        curw, "sam196/lionwide");
+    CHECK(rep_w.status == dota::reload::StateRestore::kFieldMismatch);
+    CHECK(std::strcmp(rep_w.field, "cooldown_ms") == 0);
+    CHECK(curw.cooldown_ms == 0);
+  }
+  // 9. Migrator chain 1 -> 2 -> 3 through consecutive links.
+  {
+    suite196::ChainV1 v1{4, 7};
+    CHECK(dota::reload::StashStateVersioned(v1, "sam196/chain", 1));
+    suite196::ChainV3 cur{};
+    const auto rep_c =
+        dota::reload::RestoreMigrated<suite196::ChainV3, 3, 1, 2>(
+            cur, "sam196/chain");
+    CHECK(rep_c.status == dota::reload::StateRestore::kMigrated);
+    CHECK(rep_c.from_version == 1 && rep_c.to_version == 3);
+    CHECK(cur.cooldown_ms == 4000 && cur.casts == 7 && cur.added_v3 == -1);
+  }
+  // 10. BranchAnchor carry / recompute, incl. the restore integration.
+  {
+    suite196::BranchState st{};
+    st.casts = 5;
+    st.search = {911, 5};
+    st.sim = {912, 5};
+    CHECK(dota::reload::CarryStashedBranches(st, 5, "sam196/br") == 2);
+    st.search.version = 3; // incompatible payload: recompute, not carried
+    CHECK(dota::reload::CarryStashedBranches(st, 5, "sam196/br") == 1);
+    CHECK(dota::reload::StashStateVersioned(st, "sam196/brstate", 5));
+    suite196::BranchState live{};
+    const auto rep_b =
+        dota::reload::RestoreMigrated<suite196::BranchState, 5>(
+            live, "sam196/brstate");
+    CHECK(rep_b.status == dota::reload::StateRestore::kRestored);
+    CHECK(live.casts == 5 && live.search.base_epoch == 911);
+    CHECK(dota::reload::CarryStashedBranches(live, rep_b.to_version,
+                                             "sam196/brstate") == 1);
+  }
+  // 11. Nested RenamedFrom: inner.old restores into inner.fresh.
+  {
+    suite196::NestOuterOld old{};
+    old.inner.old = 9;
+    old.other = 1;
+    CHECK(dota::reload::StashStateVersioned(old, "sam196/nest", 7));
+    suite196::NestOuterNew cur{};
+    const auto rep_n =
+        dota::reload::RestoreMigrated<suite196::NestOuterNew, 7>(
+            cur, "sam196/nest");
+    CHECK(rep_n.status == dota::reload::StateRestore::kRestored);
+    CHECK(cur.inner.fresh == 9 && cur.other == 1);
+  }
+  // 12. WireReloadedState: migration fires the hook; refusal fails closed.
+  {
+    using dota::reload::StateRestore;
+    suite196::WireV2 old{4, 7};
+    CHECK(dota::reload::StashStateVersioned(old, "sam196/wire", 2));
+    suite196::WireState cur{};
+    const StateRestore rep = dota::reload::WireReloadedState(cur, "sam196/wire");
+    CHECK(rep.status == StateRestore::kMigrated);
+    CHECK(dota::reload::ReloadEntryMayProceed(rep.status));
+    CHECK(cur.cooldown_ms == 4000 && cur.casts == 7 && cur.added_v3 == -1);
+    CHECK(cur.hook_fired && cur.hook_from == 2 &&
+          cur.hook_status == static_cast<int32_t>(StateRestore::kMigrated));
+    // Unsupported stored version: no hook, no defaults, blob put back.
+    suite196::WireV2 old9{1, 2};
+    CHECK(dota::reload::StashStateVersioned(old9, "sam196/wire9", 9));
+    suite196::WireState cur9{};
+    const StateRestore rep9 =
+        dota::reload::WireReloadedState(cur9, "sam196/wire9");
+    CHECK(rep9.status == StateRestore::kNoRoute);
+    CHECK(!dota::reload::ReloadEntryMayProceed(rep9.status));
+    CHECK(!cur9.hook_fired && cur9.cooldown_ms == 0);
+    suite196::WireV2 back9{};
+    const StateRestore rep_b9 =
+        dota::reload::RestoreMigrated<suite196::WireV2, 9>(back9, "sam196/wire9");
+    CHECK(rep_b9.status == StateRestore::kRestored);
+    CHECK(back9.cooldown_sec == 1 && back9.casts == 2);
+    // The entry gate across every status.
+    CHECK(dota::reload::ReloadEntryMayProceed(StateRestore::kRestored));
+    CHECK(dota::reload::ReloadEntryMayProceed(StateRestore::kMigrated));
+    CHECK(dota::reload::ReloadEntryMayProceed(StateRestore::kForeign));
+    CHECK(dota::reload::ReloadEntryMayProceed(StateRestore::kEmpty));
+    CHECK(dota::reload::ReloadEntryMayProceed(StateRestore::kUnavailable));
+    CHECK(dota::reload::ReloadEntryMayProceed(StateRestore::kCorrupt));
+    CHECK(!dota::reload::ReloadEntryMayProceed(StateRestore::kNoRoute));
+    CHECK(!dota::reload::ReloadEntryMayProceed(StateRestore::kFieldMismatch));
+  }
+  // 13. Reload during a running coroutine resumes from the checkpoint.
+  {
+    suite196::CoroReloader gen1{};
+    gen1.await_step = 2;
+    CHECK(dota::reload::StashStateVersioned(gen1, "sam196/coro2", 3));
+    suite196::CoroReloader gen2{};
+    const auto rep = dota::reload::WireReloadedState(gen2, "sam196/coro2");
+    CHECK(rep.status == dota::reload::StateRestore::kRestored);
+    CHECK(gen2.await_step == 2 && gen2.resumed_from == 2);
+  }
+  // 14. No kernel-object leaks across 100 consecutive reloads.
+  if (paths.test_obj.empty()) {
+    std::printf("[Suite SAM-196] stress skipped (no test_obj)\\n");
+  } else {
+    CHECK(host.LoadPluginEx != nullptr && host.ReloadPlugin != nullptr &&
+          host.CoffModuleStats != nullptr && host.CoffKernelStats != nullptr);
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    uint64_t gen0 = 0, mid0 = 0;
+    size_t w0 = 0, h0 = 0, q0 = 0, lim0 = 0;
+    CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen0, &mid0, &w0, &h0,
+                               &q0, &lim0));
+    uint64_t live0 = 0, created0 = 0, closed0 = 0;
+    host.CoffKernelStats(&live0, &created0, &closed0);
+    for (int i = 0; i < 100; ++i)
+      CHECK(host.ReloadPlugin(paths.test_obj.c_str()));
+    uint64_t gen1 = 0, mid1 = 0;
+    size_t w1 = 0, h1 = 0, q1 = 0, lim1 = 0;
+    CHECK(host.CoffModuleStats(paths.test_obj.c_str(), &gen1, &mid1, &w1, &h1,
+                               &q1, &lim1));
+    uint64_t live1 = 0, created1 = 0, closed1 = 0;
+    host.CoffKernelStats(&live1, &created1, &closed1);
+    CHECK(gen1 == gen0 + 100 && mid1 == mid0);
+    CHECK(q1 == q0);
+    CHECK(live1 == live0);
+    std::printf("[Suite SAM-196] 100 reloads: gen %llu->%llu quota %zu->%zu "
+                "kernel-live %llu->%llu\\n",
+                static_cast<unsigned long long>(gen0),
+                static_cast<unsigned long long>(gen1), q0, q1,
+                static_cast<unsigned long long>(live0),
+                static_cast<unsigned long long>(live1));
+    host.UnloadAll();
+  }
+  // 15. A broken new image rolls back: the old generation keeps its slot.
+  if (paths.test_obj.empty()) {
+    std::printf("[Suite SAM-196] rollback skipped (no test_obj)\\n");
+  } else {
+    namespace fs = std::filesystem;
+    CHECK(host.LoadPluginEx != nullptr && host.ReloadPlugin != nullptr &&
+          host.CoffModuleStats != nullptr);
+    host.UnloadAll();
+    fs::path work = paths.test_obj.parent_path() / "sam196_rollback.obj";
+    std::error_code ec{};
+    fs::copy_file(paths.test_obj, work,
+                  fs::copy_options::overwrite_existing, ec);
+    CHECK(!ec);
+    CHECK(host.LoadPluginEx(work.c_str(), dota::coff::kCapAll, 0));
+    uint64_t gen0 = 0, mid0 = 0;
+    size_t w0 = 0, h0 = 0, q0 = 0, lim0 = 0;
+    CHECK(host.CoffModuleStats(work.c_str(), &gen0, &mid0, &w0, &h0, &q0,
+                               &lim0));
+    // Missing file: prepare fails before the old generation is touched.
+    fs::remove(work, ec);
+    CHECK(!host.ReloadPlugin(work.c_str()));
+    uint64_t gen_a = 0, mid_a = 0;
+    size_t wa = 0, ha = 0, qa = 0, lima = 0;
+    CHECK(host.CoffModuleStats(work.c_str(), &gen_a, &mid_a, &wa, &ha, &qa,
+                               &lima));
+    CHECK(gen_a == gen0 && mid_a == mid0);
+    // Garbage bytes: parse/audit/staging probe fails, old generation lives.
+    {
+      // 0xAB fill: not a parseable object, but big enough to pass prepare.
+      std::string junk(4096, '\xAB');
+      std::ofstream out(work, std::ios::binary | std::ios::trunc);
+      out.write(junk.data(), static_cast<std::streamsize>(junk.size()));
+    }
+    CHECK(!host.ReloadPlugin(work.c_str()));
+    uint64_t gen_b = 0, mid_b = 0;
+    size_t wb = 0, hb = 0, qb = 0, limb = 0;
+    CHECK(host.CoffModuleStats(work.c_str(), &gen_b, &mid_b, &wb, &hb, &qb,
+                               &limb));
+    CHECK(gen_b == gen0 && mid_b == mid0);
+    // Healthy bytes again: the reload commits, the generation advances.
+    fs::copy_file(paths.test_obj, work,
+                  fs::copy_options::overwrite_existing, ec);
+    CHECK(!ec);
+    CHECK(host.ReloadPlugin(work.c_str()));
+    uint64_t gen_c = 0, mid_c = 0;
+    size_t wc = 0, hc = 0, qc = 0, limc = 0;
+    CHECK(host.CoffModuleStats(work.c_str(), &gen_c, &mid_c, &wc, &hc, &qc,
+                               &limc));
+    CHECK(gen_c == gen0 + 1 && mid_c == mid0);
+    host.UnloadAll();
+    fs::remove(work, ec);
+  }
+  // 16. Trial: the first post-reload tick runs with order verbs muted.
+  if (paths.test_obj.empty()) {
+    std::printf("[Suite SAM-196] trial skipped (no test_obj)\\n");
+  } else {
+    CHECK(host.Tick != nullptr && host.CoffGetApiProc != nullptr);
+    host.UnloadAll();
+    CHECK(host.LoadPluginEx(paths.test_obj.c_str(), dota::coff::kCapAll, 0));
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Order_Submit") !=
+          nullptr);
+    CHECK(host.ReloadPlugin(paths.test_obj.c_str()));
+    // Reload armed the mute: the new generation boots order-free.
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Order_Submit") ==
+          nullptr);
+    host.Tick(9101, 0.033f); // promotion (Switch): the trial tick runs muted
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Order_Submit") ==
+          nullptr);
+    host.Tick(9102, 0.033f); // trial completes: verbs restored
+    CHECK(host.CoffGetApiProc(paths.test_obj.c_str(), "Order_Submit") !=
+          nullptr);
+    host.UnloadAll();
+  }
+  host.MockReset();
+  std::printf("[Suite SAM-196] PASSED\\n");
+  return true;
+}
+
 // ==================== SUITE SAM-187: six execution levels as context types
 // plan_v3 K-07/R-07/A-02/Q-32 (B2-1): HookCtx/GameCtx/DrawCtx/WorkerCtx/
 // IdleCtx/InitCtx, transitions On/Post/Defer, use-after-move protection.
@@ -33942,6 +34378,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
+  ok = ok && RunSuiteSam196(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);
   ok = ok && RunSuite186Sam186(host, api);
