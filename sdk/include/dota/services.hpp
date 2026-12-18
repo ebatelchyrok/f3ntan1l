@@ -661,6 +661,19 @@ public:
         return CParticle(detail::g_Api->Particle_Create(vpcf, attach, owner.Id()));
     }
 
+    // What: создать частицу по compile-time хешу пути (plan_v3 A-20: строк
+    // в коде нет, имя — particles::k* из дампа, наблюдаемый факт игры).
+    // Low-level: один верб Particle_CreateByHash, без копирования строк.
+    // Cost: один верб, без аллокаций.
+    // Thread: игровой поток.
+    static CParticle CreateByHash(
+        Hash32 path_hash,
+        Enum::ParticleAttachment attach,
+        CEntity owner = {}) noexcept {
+        if (!detail::g_Api || !detail::g_Api->Particle_CreateByHash) return {};
+        return CParticle(detail::g_Api->Particle_CreateByHash(path_hash, attach, owner.Id()));
+    }
+
     void SetControlPoint(int32_t cp, Vector val) noexcept {
         if (index_ > 0 && detail::g_Api && detail::g_Api->Particle_SetControlPoint) {
             detail::g_Api->Particle_SetControlPoint(index_, cp, val);
@@ -1001,6 +1014,153 @@ private:
     };
     Entry entries_[N]{};
     size_t count_ = 0;
+};
+
+// SAM-208 (plan_v3 A-18): типизированный контракт данных между плагинами.
+// Один писатель публикует значение, читатели забирают согласованную версию.
+// Транспорт — versioned-сервис на ячейку Shared<T> писателя (новых ABI-вербов
+// нет); согласованность версий даёт поколение Shared: читатель на воркере
+// видит закреплённый снимок, копия переживает выгрузку писателя.
+// Контракт описывается типажом с kContractId (Hash64Str при компиляции:
+// опечатка в имени — другой id, линкуется тот же провайдер — нет) и
+// kMinVersion (несовместимая версия — null вместо данных, как у Need).
+// Изменения схемы — по правилам fn::ser: новые поля в конец, старые не
+// удаляются в пределах мажорной версии (см. план v3 A-18).
+// Thread: публикация — игровой поток; чтение снимка — любой поток, пока
+// писатель не публикует конкурентно (порядок — ответственностью поставщика,
+// как у Shared).
+template <typename T>
+struct Contract {
+    // What: открыть ячейку контракта (null — нет провайдера или версия старше).
+    // Low-level: один верб Service_QueryVersioned, без копирования.
+    // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
+    // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+    static const Shared<T>* Open() noexcept {
+        SemVer actual{};
+        return static_cast<const Shared<T>*>(detail::ServiceQueryVersionedRaw(
+            T::kContractId, T::kMinVersion, &actual));
+    }
+    // What: опубликовать ячейку контракта под версией (вызывает писатель в OnLoad).
+    // Low-level: один верб Service_RegisterVersioned, без копирования значения.
+    // Cost: как регистрация сервиса, без аллокаций значения.
+    // Thread: уровень Init (OnLoad).
+    static bool Expose(Shared<T>* cell, SemVer version) noexcept {
+        return detail::g_Api && detail::g_Api->Service_RegisterVersioned
+                   ? detail::g_Api->Service_RegisterVersioned(T::kContractId, version, cell)
+                   : false;
+    }
+};
+
+// SAM-208 (plan_v3 A-18): писатель контракта (один на контракт).
+// Держит ячейку Shared<T>: Write публикует новую версию поколения.
+template <typename T>
+struct Publish {
+    // What: ячейка контракта (передать в Contract<T>::Expose в OnLoad).
+    // Low-level: чистый value-тип, без вербов хоста.
+    // Cost: sizeof(Shared<T>), без аллокаций.
+    // Thread: см. Contract.
+    Shared<T> cell{};
+    // What: опубликовать новую версию значения (инкремент поколения).
+    // Low-level: копия в ячейку, без вербов хоста.
+    // Cost: одна копия T, без аллокаций.
+    // Thread: игровой поток.
+    void Write(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        cell.Publish(v);
+    }
+    // What: текущее поколение (для диагностики журнала).
+    // Low-level: чтение счётчика, без вербов хоста.
+    // Cost: нет аллокаций, нет блокировок.
+    // Thread: см. Contract.
+    uint64_t Generation() const noexcept { return cell.Generation(); }
+};
+
+// SAM-208 (plan_v3 A-18): читатель контракта (читателей много).
+// Держит seen-поколение: Read копирует только новую версию (COW-снимок).
+template <typename T>
+struct Subscribe {
+    // What: забрать снимок, если поколение новее seen (seen обновляется).
+    // Low-level: Contract<T>::Open + Shared::Snapshot, одна копия новой версии.
+    // Cost: ноль копий без изменений, одна копия T на новую версию.
+    // Thread: любой поток, пока писатель не публикует конкурентно.
+    bool Read(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        const Shared<T>* cell = Contract<T>::Open();
+        if (!cell) return false;
+        return cell->Snapshot(out, seen_);
+    }
+    // What: последнее виденное поколение (для диагностики журнала).
+    // Low-level: чтение счётчика, без вербов хоста.
+    // Cost: нет аллокаций, нет блокировок.
+    // Thread: см. Read.
+    uint64_t Seen() const noexcept { return seen_; }
+
+private:
+    uint64_t seen_ = 0;
+};
+
+// SAM-208 (plan_v3 M-14): метрики вызовов сервисов (retry/timeout — через
+// fn::exec::Retry/fn::exec::Timeout вокруг вызова, см. тест SAM-208).
+// Чистый value-тип, без вербов: инкремент — ответственностью вызывающего.
+struct SvcMetrics {
+    uint64_t calls = 0;
+    uint64_t ok = 0;
+    uint64_t retries = 0;
+    uint64_t fails = 0;
+    uint64_t breaks = 0;
+};
+
+// SAM-208 (plan_v3 M-14): circuit breaker вокруг вызовов сервисов.
+// Закрыт — вызовы идут; после fail_threshold подряд — разомкнут на cooldown
+// секунд игрового времени (вызовы отклоняются без обращения к провайдеру);
+// по истечении cooldown — полуоткрыт (одна проба). Состояние видно через
+// IsOpen() для инспектора. Чистый value-тип, без вербов и аллокаций.
+class CircuitBreaker {
+public:
+    // What: создать breaker (порог подряд идущих сбоев + cooldown в секундах).
+    // Low-level: только инициализация полей, без вербов хоста.
+    // Cost: нет аллокаций, нет блокировок.
+    // Thread: любой (порядок — ответственностью вызывающего).
+    constexpr explicit CircuitBreaker(uint32_t fail_threshold = 3, float cooldown_sec = 5.0f) noexcept
+        : threshold_(fail_threshold), cooldown_(cooldown_sec) {}
+    // What: можно ли вызывать (false — разомкнут, отклонить и учесть в breaks).
+    // Low-level: сравнение игрового времени с моментом размыкания.
+    // Cost: ноль.
+    // Thread: см. класс.
+    bool Allow(float now_game_time) noexcept {
+        if (!open_) return true;
+        if (now_game_time - opened_at_ >= cooldown_) {
+            open_ = false;
+            consecutive_ = 0;
+            return true;
+        }
+        return false;
+    }
+    // What: зафиксировать успех (сброс счётчика подряд идущих сбоев).
+    // Low-level: обнуление счётчика, без вербов хоста.
+    // Cost: ноль.
+    // Thread: см. класс.
+    void ReportOk() noexcept { consecutive_ = 0; }
+    // What: зафиксировать сбой (размыкание по достижении порога).
+    // Low-level: инкремент счётчика, без вербов хоста.
+    // Cost: ноль.
+    // Thread: см. класс.
+    void ReportFail(float now_game_time) noexcept {
+        if (++consecutive_ >= threshold_) {
+            open_ = true;
+            opened_at_ = now_game_time;
+        }
+    }
+    // What: разомкнут ли сейчас (для инспектора и метрик).
+    // Low-level: чтение флага, без вербов хоста.
+    // Cost: ноль.
+    // Thread: см. класс.
+    bool IsOpen() const noexcept { return open_; }
+
+private:
+    uint32_t threshold_ = 3;
+    float cooldown_ = 5.0f;
+    uint32_t consecutive_ = 0;
+    bool open_ = false;
+    float opened_at_ = 0.0f;
 };
 
 } // namespace svc

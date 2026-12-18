@@ -1155,6 +1155,32 @@ struct SoundEvent {
   uint32_t guid = 0;
 };
 
+// SAM-208 (plan_v3 A-20): звуки — наблюдаемые факты игры. Звук приходит живым
+// событием OnGameSound (кодоген-ID, строк в коде нет): id прибывает из игры,
+// а не из строковой таблицы. Предикат ниже — чистая проверка «слышно ли»
+// по позиции наблюдателя.
+// What: слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции).
+// Low-level: чистая арифметика позиций, без вербов хоста.
+// Cost: ноль, без аллокаций.
+// Thread: любой поток, любая фаза тика.
+inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float radius_units) noexcept {
+  const float dx = ev.pos.x - listener_pos.x;
+  const float dy = ev.pos.y - listener_pos.y;
+  const float dz = ev.pos.z - listener_pos.z;
+  return (dx * dx + dy * dy + dz * dz) <= radius_units * radius_units;
+}
+
+// What: domain-вариант предиката слышимости (декодированное событие + позиция).
+// Low-level: чистая арифметика позиций, без вербов хоста.
+// Cost: ноль, без аллокаций.
+// Thread: любой поток, любая фаза тика.
+inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius_units) noexcept {
+  SoundEventAbi abi{};
+  abi.sound_hash = ev.sound_hash;
+  abi.pos = ev.pos;
+  return SoundHeardNear(abi, listener_pos, radius_units);
+}
+
 struct UnitAnimationState {
   CNPC unit{};
   Enum::GameActivity activity = Enum::GameActivity::Idle;

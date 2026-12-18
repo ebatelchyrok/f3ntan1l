@@ -104,7 +104,10 @@ namespace dota::detail {
 // отличается от ОБЕИХ родительских -> 0x001E'0009 (тройки ret|name|args,
 // порядок и пин 0x324EB8C6 при 598 — как в dev; от HEAD взяты только
 // метаданные-уровни 3 Jobs-вербов).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Au;
+// SAM-208 (plan_v3 A-19): +uint64_t chain_id в хвост FlightRecordEntry
+// (цепочка «событие → решение → ордер»); сигнатуры вербов те же, поэтому
+// пин/счётчик не меняются — только ревизия таблицы 0x001E'000A -> 0x001E'000B.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Bu;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

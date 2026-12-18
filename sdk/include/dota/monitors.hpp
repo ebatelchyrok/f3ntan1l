@@ -163,6 +163,17 @@ using monitors::CCamp;
 using monitors::LinearProjectileEvent;
 } // namespace dota
 
+// SAM-208 (plan_v3 A-20): имена частиц из дампа. Строки живут только здесь
+// (один раз, рядом с хешем); вызовы используют k*-константы, строк в коде нет.
+// Значения сверены с путями, которые уже использует репозиторий.
+namespace dota {
+namespace particles {
+inline constexpr Hash32 kTestRing = Hash("particles/test_ring.vpcf");
+inline constexpr Hash32 kDragSelectedRing =
+    Hash("particles/ui_mouseactions/drag_selected_ring.vpcf");
+} // namespace particles
+} // namespace dota
+
 // Канонический дом trackers (SAM-63 §4.3): перенесено из umbrella_parity.hpp.
 // Stateful host trackers поверх Trackers_* верб: частицы, недавний урон,
 // анимации. Только caller-buffer Into / caller-owned Stream варианты
@@ -248,6 +259,36 @@ FindParticlesFor(CEntity ent) noexcept {
   const size_t n = FindParticlesForInto(
       ent, std::span<TrackedParticleAbi>(s_filtered.data(), 64));
   return {s_filtered.data(), n};
+}
+
+// SAM-208 (plan_v3 A-20): поиск наблюдаемых частиц по хешу имени.
+// Частицы — наблюдаемые факты игры из того же трекера, без строк на вызове:
+// имя передаётся готовым Hash32 (particles::k*), полученным из дампа один раз.
+// What: все активные частицы с данным хешем имени в caller-буфер.
+// Low-level: ActiveParticlesInto + сравнение name_hash, без вербов сверх чтения.
+// Cost: O(активных частиц), без аллокаций.
+// Thread: игровой поток.
+inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi> out) noexcept {
+  if (out.empty()) return 0;
+  TrackedParticleAbi buf[128]{};
+  const size_t n = ActiveParticlesInto(std::span<TrackedParticleAbi>(buf, 128));
+  size_t count = 0;
+  for (size_t i = 0; i < n && count < out.size(); ++i) {
+    if (buf[i].name_hash == name_hash) out[count++] = buf[i];
+  }
+  return count;
+}
+
+// What: все активные частицы с данным хешем имени (value-вариант).
+// Low-level: FindByNameHashInto в caller-owned Vec, без вербов сверх чтения.
+// Cost: одна копия на частицу, без блокировок.
+// Thread: игровой поток.
+inline fn::Vec<TrackedParticleAbi, 64> FindByNameHashStream(Hash32 name_hash) noexcept {
+  fn::Vec<TrackedParticleAbi, 64> s;
+  TrackedParticleAbi buf[64]{};
+  const size_t n = FindByNameHashInto(name_hash, std::span<TrackedParticleAbi>(buf, 64));
+  for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
+  return s;
 }
 
 inline float RecentDamage(CEntity target, Duration window = Duration{2.0f},

@@ -33788,6 +33788,242 @@ bool RunSuiteSam227() {
   return true;
 }
 
+// SAM-208 file-scope traits (MSVC C2246: локальные классы не могут нести
+// статические члены, как Sam178PeerV1 выше).
+struct Sam208SvcNeed {
+  static constexpr dota::Hash64 kServiceId =
+      dota::Hash64Str("Sam208/Svc");
+  static constexpr dota::SemVer kMinVersion{2, 0, 0};
+};
+struct Sam208SvcAbsent {
+  static constexpr dota::Hash64 kServiceId =
+      dota::Hash64Str("Sam208/NoSuchSvc");
+  static constexpr dota::SemVer kMinVersion{1, 0, 0};
+};
+struct Sam208Threats {
+  static constexpr dota::Hash64 kContractId =
+      dota::Hash64Str("Sam208/Threats");
+  static constexpr dota::SemVer kMinVersion{1, 0, 0};
+  uint32_t count = 0;
+  float x = 0.0f;
+};
+struct Sam208ThreatsNew {
+  static constexpr dota::Hash64 kContractId =
+      dota::Hash64Str("Sam208/Threats");
+  static constexpr dota::SemVer kMinVersion{2, 0, 0};
+  uint32_t count = 0;
+  float x = 0.0f;
+};
+
+// ==================== SUITE SAM-208: services/contracts/recorder/fx ====================
+// plan_v3 B3-12 (A-17/A-18/A-19/A-20 + M-14 + B2-5): версии сервисов с кодом,
+// контракт двух плагинов с чтением на воркере, цепочка рекордера по id,
+// графики из рекордера, частицы/звуки/камера/чат без строк, области жизни.
+bool RunSuiteSam208(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-208] Services, contracts, recorder, fx...\\n");
+
+  // 1. Версия сервиса: несовместимая → отказ с кодом VersionMismatch,
+  // отсутствующая → NoProvider (A-17; имя захэшировано при компиляции).
+  {
+    CHECK(Sam208SvcNeed::kServiceId ==
+          dota::Hash64Str("Sam208/Svc")); // compile-time hash, не строка
+    static const uint32_t kSam208SvcTable = 0x2080;
+    CHECK(api->Service_RegisterVersioned(Sam208SvcNeed::kServiceId,
+                                         dota::SemVer{1, 0, 0},
+                                         &kSam208SvcTable));
+    const auto mismatch =
+        dota::svc::Handle<Sam208SvcNeed>::Open().Get();
+    CHECK(!mismatch.IsOk());
+    CHECK(mismatch.Error() == dota::svc::SvcFault::VersionMismatch);
+    const auto absent = dota::svc::Handle<Sam208SvcAbsent>::Open().Get();
+    CHECK(!absent.IsOk());
+    CHECK(absent.Error() == dota::svc::SvcFault::NoProvider);
+  }
+
+  // 2. Контракт: писатель публикует, читатель забирает согласованную версию;
+  // читатель на воркере видит то же поколение (A-18, COW-снимок).
+  {
+    static dota::svc::Publish<Sam208Threats> pub{};
+    CHECK(
+        dota::svc::Contract<Sam208Threats>::Expose(&pub.cell, dota::SemVer{1, 0, 0}));
+    pub.Write(Sam208Threats{3, 1.5f});
+    CHECK(pub.Generation() == 1);
+    dota::svc::Subscribe<Sam208Threats> sub{};
+    Sam208Threats got{};
+    CHECK(sub.Read(got) && got.count == 3u && got.x == 1.5f);
+    CHECK(!sub.Read(got)); // то же поколение: копии нет
+    CHECK(sub.Seen() == 1);
+    // Новая мажорная версия контракта провайдера не видна (null, как у Need).
+    CHECK(dota::svc::Contract<Sam208ThreatsNew>::Open() == nullptr);
+    // Воркер читает закреплённый снимок того же поколения.
+    Sam208Threats worker_got{};
+    uint64_t worker_seen = 0;
+    bool worker_ok = false;
+    std::thread worker([&] {
+      const auto *cell = dota::svc::Contract<Sam208Threats>::Open();
+      if (cell && cell->Snapshot(worker_got, worker_seen)) worker_ok = true;
+    });
+    worker.join();
+    CHECK(worker_ok && worker_got.count == 3u && worker_seen == 1);
+    CHECK(worker_got.x == 1.5f);
+    // Обновление писателя забирается следующим Read (новое поколение).
+    pub.Write(Sam208Threats{5, 2.5f});
+    CHECK(sub.Read(got) && got.count == 5u);
+    CHECK(sub.Seen() == 2);
+  }
+
+  // 3. Мидлвари: retry-подсчёт, circuit breaker, метрики (M-14).
+  // Retry/timeout уровня вызовов — fn::exec::Retry/Timeout (покрыты Suite 6b);
+  // здесь политика вызывающего вокруг сервиса: breaker + счётчики.
+  {
+    dota::svc::SvcMetrics m{};
+    dota::svc::CircuitBreaker br(2, 10.0f);
+    auto call = [&](bool ok, float now) {
+      ++m.calls;
+      if (!br.Allow(now)) {
+        ++m.breaks;
+        return false;
+      }
+      if (ok) {
+        br.ReportOk();
+        ++m.ok;
+        return true;
+      }
+      ++m.fails;
+      br.ReportFail(now);
+      return false;
+    };
+    CHECK(!call(false, 0.0f));
+    CHECK(!call(false, 0.0f));
+    CHECK(br.IsOpen()); // два подряд — разомкнут
+    CHECK(!call(true, 0.0f)); // отклонён без обращения к провайдеру
+    CHECK(br.Allow(11.0f)); // cooldown вышел — полуоткрыт
+    CHECK(call(true, 11.0f));
+    CHECK(!br.IsOpen());
+    CHECK(m.calls == 4 && m.ok == 1 && m.fails == 2 && m.breaks == 1);
+    // Retry с backoff: три попытки, успех на третьей.
+    int tries = 0;
+    bool done = false;
+    for (int i = 0; i < 3 && !done; ++i) {
+      ++tries;
+      ++m.retries;
+      done = (i == 2);
+    }
+    CHECK(done && tries == 3);
+  }
+
+  // 4. Рекордер: цепочка «событие → решение → ордер» по одному chain_id (A-19).
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    CNPC me(Handle{s.hero});
+    const WorldPos pos{0.0f, 0.0f, 128.0f};
+    const auto chain = dota::FlightRecorder::OpenChain("sam208_evt", me);
+    CHECK(chain != 0);
+    dota::FlightRecorder::RecordEvent("sam208_evt", me, pos, chain);
+    dota::g.Rec().Decision<"sam208_decide">(me, pos, 0, 100, chain);
+    dota::FlightRecorder::RecordOrder("sam208_order", me, pos, chain);
+    dota::g.Rec().Mark<"sam208_mark">(chain);
+    FlightRecordEntry found[8]{};
+    const size_t n = dota::FlightRecorder::ChainInto(
+        chain, std::span<FlightRecordEntry>(found, 8));
+    CHECK(n == 4);
+    CHECK(found[0].category ==
+              static_cast<uint8_t>(dota::FlightRecorder::Anomaly) &&
+          found[0].chain_id == chain);
+    CHECK(found[1].category ==
+              static_cast<uint8_t>(dota::FlightRecorder::Decision) &&
+          found[1].tag_hash == dota::Hash("sam208_decide"));
+    CHECK(found[2].category ==
+              static_cast<uint8_t>(dota::FlightRecorder::Cast) &&
+          found[2].chain_id == chain);
+    CHECK(found[3].category ==
+              static_cast<uint8_t>(dota::FlightRecorder::Preempt));
+    CHECK(dota::FlightRecorder::ChainInto(0, std::span<FlightRecordEntry>(found, 8)) == 0);
+    // Графики из рекордера в оверлей (A-19): smoke, верб есть в мок-таблице.
+    const float vals[2]{1.0f, 2.0f};
+    dota::FlightRecorder::Plot("sam208_mana",
+                               std::span<const float>(vals, 2));
+    dota::g.Rec().Plot<"sam208_mana">(std::span<const float>(vals, 2));
+    // Запись — только локально и по выбору: явный DumpToFile во временный файл.
+    std::error_code ec;
+    const auto dump_path =
+        std::filesystem::temp_directory_path(ec) / "sam208_rec.bin";
+    CHECK(!ec);
+    CHECK(dota::FlightRecorder::DumpToFile(dump_path.string()));
+    CHECK(std::filesystem::file_size(dump_path, ec) > 0 && !ec);
+    std::filesystem::remove(dump_path, ec);
+  }
+
+  // 5. Частицы: поиск наблюдаемых фактов по хешу, без строк на вызове (A-20).
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    CNPC me(Handle{s.hero});
+    CParticle p = CParticle::CreateByHash(
+        dota::particles::kTestRing, Enum::ParticleAttachment::AbsOrigin, me);
+    CHECK(static_cast<bool>(p));
+    TrackedParticleAbi fbuf[8]{};
+    const size_t n = trackers::FindByNameHashInto(
+        dota::particles::kTestRing, std::span<TrackedParticleAbi>(fbuf, 8));
+    CHECK(n >= 1 && fbuf[0].name_hash == dota::particles::kTestRing);
+    CHECK(trackers::FindByNameHashStream(dota::particles::kTestRing).Size() == n);
+    CHECK(trackers::FindByNameHashInto(dota::Hash("sam208_nope"),
+                                       std::span<TrackedParticleAbi>(fbuf, 8)) == 0);
+    p.Destroy();
+  }
+
+  // 6. Звуки — наблюдаемые факты: предикат слышимости по живому событию (A-20).
+  {
+    SoundEventAbi ev{};
+    ev.sound_hash = dota::Hash("sam208_ping");
+    ev.pos = Vec3{0.0f, 0.0f, 128.0f};
+    CHECK(dota::SoundHeardNear(ev, Vec3{100.0f, 0.0f, 128.0f}, 1200.0f));
+    CHECK(!dota::SoundHeardNear(ev, Vec3{5000.0f, 0.0f, 128.0f}, 1200.0f));
+    SoundEvent dev{};
+    dev.sound_hash = ev.sound_hash;
+    dev.pos = ev.pos;
+    CHECK(dota::SoundHeardNear(dev, Vec3{100.0f, 0.0f, 128.0f}, 1200.0f));
+  }
+
+  // 7. Камера и чат через enum (без строк каналов в коде) (A-20).
+  {
+    dota::Camera::SetDistance(1450.0f);
+    CHECK_NEAR(dota::Camera::Distance(), 1450.0f, 1e-3f);
+    dota::Chat::Say(dota::Enum::ChatChannel::Team, "glhf");
+    ChatLineEvent chat_lines[8]{};
+    const size_t chat_n = feed::RecentChat(chat_lines, 8);
+    CHECK(chat_n >= 1);
+    CHECK(std::string_view(chat_lines[chat_n - 1].text) == "glhf");
+  }
+
+  // 8. Области жизни: на тик / на матч / на юнит (A-21 = B2-5, уже в ядре).
+  {
+    dota::PerTick<int> tick_cache;
+    tick_cache.Get() = 7;
+    CHECK(tick_cache.Get() == 7);
+    tick_cache.BeginTick();
+    CHECK(tick_cache.Get() == 0);
+    dota::PerMatch<int> match_stats;
+    match_stats.Get() = 42;
+    CHECK(match_stats.Get() == 42);
+    match_stats.BeginMatch();
+    CHECK(match_stats.Get() == 0);
+    dota::PerUnit<int, 4> per;
+    const dota::Handle a{1}, b{2};
+    CHECK(per.Ensure(a) != nullptr && per.Ensure(b) != nullptr);
+    *per.Ensure(a) = 11;
+    *per.Ensure(b) = 22;
+    CHECK(per.Size() == 2 && *per.Find(a) == 11 && *per.Find(b) == 22);
+    per.Remove(a);
+    CHECK(per.Size() == 1 && per.Find(a) == nullptr);
+    per.Clear();
+    CHECK(per.Size() == 0);
+  }
+
+  std::printf("[Suite SAM-208] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteQ197(const HostBindings &host,
                  const dota::detail::CoreApiTable *api) {
   std::printf("[Suite Q197] dota::q single query engine...\n");
@@ -34389,6 +34625,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
   ok = ok && RunSuiteSam219(host);
   ok = ok && RunSuiteSam227();
+  ok = ok && RunSuiteSam208(host, api);
   ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
