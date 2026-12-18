@@ -75,6 +75,21 @@ FENTANYL_HOST_API size_t FentanylPluginsPsJson(char *out, size_t cap) {
   return host::GetModuleManager().WritePsJson(out, cap);
 }
 
+// SAM-217 (plan_v3 U-03): COFF-section map for the debugger (host-only,
+// no CoreApiTable change).
+FENTANYL_HOST_API size_t FentanylDebugModulesJson(char *out, size_t cap) {
+  return host::GetModuleManager().WriteDebugModulesJson(out, cap);
+}
+
+// SAM-217 (plan_v3 B4-3): headless inspector + profiler snapshots (no UI).
+FENTANYL_HOST_API size_t FentanylInspectorSnapshotJson(char *out, size_t cap) {
+  return host_impl::Inspector_ExportSnapshotJson(out, cap);
+}
+
+FENTANYL_HOST_API size_t FentanylProfilerSnapshotJson(char *out, size_t cap) {
+  return host_impl::Profiler_ExportJson(out, cap);
+}
+
 FENTANYL_HOST_API bool FentanylCoffCheckExternal(const char *name,
                                                  uint32_t *out_category) {
   return name ? host::CoffLoader::CheckExternal(name, out_category) : false;

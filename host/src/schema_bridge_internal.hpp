@@ -353,14 +353,7 @@ struct RenderTelemetryState {
   float global_alpha = 1.0f;
   std::deque<RenderCommandRecord> commands;
 
-  void Record(const RenderCommandRecord &rec) {
-    total_calls.fetch_add(1, std::memory_order_relaxed);
-    std::lock_guard<std::mutex> lock(mtx);
-    if (commands.size() >= kMaxRecorded) {
-      commands.pop_front();
-    }
-    commands.push_back(rec);
-  }
+  void Record(const RenderCommandRecord &rec);
 
   void Reset() {
     total_calls.store(0, std::memory_order_relaxed);
@@ -453,6 +446,25 @@ struct OmniRuntimeState {
   bool inspector_open = false;
   uint64_t zone_depth = 0;
   std::unordered_map<uint64_t, std::pair<std::string, uint64_t>> active_zones;
+  // SAM-217: completed profiler zones (bands by tick phase / plugin).
+  // Bounded ring (oldest dropped); counters survive the ring.
+  static constexpr uint64_t kProfilerOverBudgetNs = 250000000ULL; // 250 ms
+  static constexpr size_t kProfilerCompletedCap = 64;
+  struct ProfilerCompletedZone {
+    char name[48]{};
+    uint64_t dur_ns = 0;
+    uint64_t qpc_end = 0;
+    uint64_t qpc_freq = 0;
+    uint8_t depth = 0;
+    bool over_budget = false;
+  };
+  std::deque<ProfilerCompletedZone> completed_zones;
+  uint64_t profiler_zones_total = 0;
+  uint64_t profiler_zones_over_budget = 0;
+  uint64_t profiler_max_dur_ns = 0;
+  char profiler_max_name[48]{};
+  // SAM-217: debug overlays (plugin Render_* verbs) enabled by menu command.
+  bool debug_overlays_enabled = true;
 };
 
 // moved verbatim: schema_bridge.cpp:775-787
@@ -1553,6 +1565,18 @@ extern RenderTelemetryState g_RenderTelemetry;
 extern std::mutex g_HotStateMtx;
 extern std::unordered_map<dota::Hash64, HotStateEntry> g_HotState;
 extern OmniRuntimeState g_Omni;
+// SAM-217: overlay gate (complete OmniRuntimeState + g_Omni visible here).
+// Off = no queued draw commands; per-verb call counters still count attempts.
+inline void RenderTelemetryState::Record(const RenderCommandRecord &rec) {
+  if (!g_Omni.debug_overlays_enabled)
+    return;
+  total_calls.fetch_add(1, std::memory_order_relaxed);
+  std::lock_guard<std::mutex> lock(mtx);
+  if (commands.size() >= kMaxRecorded) {
+    commands.pop_front();
+  }
+  commands.push_back(rec);
+}
 extern IndustrialState g_Ind;
 extern std::atomic<bool> g_InDllDetach;
 extern std::atomic<bool> g_HostProcessTerminating;
@@ -6153,6 +6177,22 @@ uint64_t Profiler_BeginZone(
     std::string_view zone_name); // host/src/detail/omni_pillars.inl:632
 void Profiler_EndZone(
     uint64_t zone_token);        // host/src/detail/omni_pillars.inl:642
+// SAM-217: completed-zone counters (250 ms over-budget mark), headless
+// Chrome-trace-compatible JSON export, and test reset.
+struct ProfilerSnapshot {
+  uint64_t total = 0;
+  uint64_t over_budget = 0;
+  uint64_t max_dur_ns = 0;
+  size_t stored = 0;
+  char max_name[48]{};
+};
+ProfilerSnapshot Profiler_SnapshotForTest();
+void Profiler_ResetForTest();
+size_t Profiler_ExportJson(char *out, size_t cap);
+// SAM-217: debug-overlay enable flag (menu command; Render_* verbs gate on
+// it, default on so headless/telemetry behavior is unchanged).
+bool DebugOverlays_IsEnabled();
+void DebugOverlays_SetEnabled(bool on);
 void Trace_ZoneBegin(const char *name, const char *file,
                      uint32_t line); // SAM-119: fn::Zone
 void Trace_ZoneEnd(); // SAM-119: fn::Zone
@@ -6525,6 +6565,12 @@ void Inspector_QueuePluginEdit(dota::Hash32 plugin_hash,
                                dota::Hash32 field_hash, const void *src_bytes,
                                size_t size);
 void Inspector_FlushPendingEdits();
+// SAM-217: headless JSON snapshot of inspector state (no UI): registered
+// plugins with their fields (paradigm nodes/statuses ride on plugin fields
+// via Inspector_RegisterPluginField), recent live orders
+// (recent_tagged_orders), debug-overlay flag and profiler counters.
+// Truncation-safe: whole rows only, valid JSON always.
+size_t Inspector_ExportSnapshotJson(char *out, size_t cap);
 
 // SAM-U: dota::unsafe (kCapRaw), реализация — schema_bridge_unsafe.cpp.
 bool Mem_ReadGuarded(uint64_t addr, void *out, size_t n,

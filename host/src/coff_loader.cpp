@@ -3031,6 +3031,131 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
   return WritePluginPsJson(rows.data(), rows.size(), out, cap);
 }
 
+// SAM-217 (plan_v3 U-03): COFF-section map for the debugger: every loaded
+// module with its image base + size and PDB path (windbg `sympath` / VS
+// solution attach). Hex base as a string (exact for 64-bit pointers);
+// unknown sizes/PDBs are 0/"". Whole rows only, valid JSON always.
+namespace {
+std::string NarrowLossy(const std::wstring &w) {
+  std::string out;
+  out.reserve(w.size());
+  for (wchar_t c : w)
+    out.push_back(c < 128 ? static_cast<char>(c) : '?');
+  return out;
+}
+void EmitHex(std::string &doc, uintptr_t v) {
+  char b[19]{};
+  b[0] = '0';
+  b[1] = 'x';
+  for (int i = 0; i < 16; ++i)
+    b[2 + i] = "0123456789abcdef"[(v >> (60 - i * 4)) & 0xF];
+  doc.append(b, sizeof(b));
+}
+void EmitEscaped(std::string &doc, const std::string &s) {
+  for (char c : s) {
+    if (c == '"' || c == '\\')
+      doc += '\\';
+    doc += c;
+  }
+}
+} // namespace
+
+size_t ModuleManager::WriteDebugModulesJson(char *out, size_t cap) {
+  struct Row {
+    std::string kind;
+    std::string name;
+    uintptr_t base = 0;
+    size_t size = 0;
+    std::string pdb;
+  };
+  std::vector<Row> rows;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    rows.reserve(coff_modules_.size() + dll_modules_.size() +
+                 manual_modules_.size());
+    for (auto &m : coff_modules_) {
+      Row r{};
+      r.kind = "coff";
+      r.name = !m->env.manifest_name.empty()
+                   ? m->env.manifest_name
+                   : (!m->env.path.empty() ? NarrowStem(m->env.path) : "");
+      r.base = reinterpret_cast<uintptr_t>(m->image.image_base);
+      r.size = m->image.image_size;
+      r.pdb = NarrowLossy(m->env.pdb_path);
+      rows.push_back(std::move(r));
+    }
+    for (auto &d : dll_modules_) {
+      Row r{};
+      r.kind = "dll";
+      r.name = !d.manifest_name.empty()
+                   ? d.manifest_name
+                   : (!d.original_path.empty() ? NarrowStem(d.original_path)
+                                              : "");
+      r.base = reinterpret_cast<uintptr_t>(d.hmod);
+      rows.push_back(std::move(r));
+    }
+    for (auto &m : manual_modules_) {
+      Row r{};
+      r.kind = "manual";
+      r.name = m.base != nullptr ? NarrowStem(m.path) : "";
+      r.base = reinterpret_cast<uintptr_t>(m.base);
+      r.size = m.image_size;
+      rows.push_back(std::move(r));
+    }
+  }
+  std::string doc("{\"modules\":[");
+  bool first = true;
+  for (const Row &r : rows) {
+    // Whole-row commit: measure, then append only when it fits with the
+    // 2-byte tail + NUL reserved.
+    std::string row(first ? "{" : ",{");
+    row += "\"kind\":\"";
+    row += r.kind;
+    row += "\",\"name\":\"";
+    EmitEscaped(row, r.name);
+    row += "\",\"base\":\"";
+    EmitHex(row, r.base);
+    row += "\",\"size\":";
+    row += std::to_string(r.size);
+    row += ",\"pdb\":\"";
+    EmitEscaped(row, r.pdb);
+    row += "\"}";
+    if (doc.size() + row.size() + 3 < cap || out == nullptr || cap == 0) {
+      doc += row;
+      first = false;
+    }
+    // Else: drop the row (valid JSON preserved; length still counted via
+    // the full rebuild below — rows are deterministic, so recompute).
+  }
+  doc += "]}";
+  // Full length (snprintf semantics): rebuild cost is one cold-path pass.
+  size_t full = 9; // {"modules":[
+  bool f2 = true;
+  for (const Row &r : rows) {
+    std::string row(f2 ? "{" : ",{");
+    row += "\"kind\":\"";
+    row += r.kind;
+    row += "\",\"name\":\"";
+    EmitEscaped(row, r.name);
+    row += "\",\"base\":\"";
+    EmitHex(row, r.base);
+    row += "\",\"size\":";
+    row += std::to_string(r.size);
+    row += ",\"pdb\":\"";
+    EmitEscaped(row, r.pdb);
+    row += "\"}";
+    full += row.size();
+    f2 = false;
+  }
+  full += 2; // ]}
+  if (out && cap > 0) {
+    const size_t n = doc.size() < cap - 1 ? doc.size() : cap - 1;
+    std::memcpy(out, doc.data(), n);
+    out[n] = '\0';
+  }
+  return full;
+}
+
 bool ModuleManager::ComputeAnySuspendedLocked() noexcept {
   const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
   for (const auto &m : coff_modules_) {

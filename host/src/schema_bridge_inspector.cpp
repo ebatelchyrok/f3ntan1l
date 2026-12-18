@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -694,6 +695,246 @@ void Inspector_QueuePluginEdit(dota::Hash32 plugin_hash,
   (void)src_bytes;
   (void)size;
 #endif
+}
+
+// SAM-217: headless JSON snapshot of inspector state (no UI).
+// {"plugins":[{name,hash,fields:[{name,kind,size}]}],"orders":[{unit,order,
+// target,x,y,z,tag,game_time}],"overlays":{enabled},"profile":{counters}}.
+// Paradigm node/status state rides on plugin fields (registered via
+// Inspector_RegisterPluginField); live orders come from recent_tagged_orders.
+size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
+  struct PlugRow {
+    std::string name;
+    uint32_t hash = 0;
+    std::vector<dota::InspectorFieldDesc> fields;
+  };
+  struct OrdRow {
+    uint64_t unit = 0;
+    uint32_t order = 0;
+    uint64_t target = 0;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    uint32_t tag = 0;
+    float game_time = 0.0f;
+  };
+  std::vector<PlugRow> plugs;
+  std::vector<OrdRow> ords;
+  bool overlays = true;
+  ProfilerSnapshot prof{};
+  {
+    // One lock at a time (no g_InspectorMtx -> g_Runtime nesting anywhere).
+    std::lock_guard<std::mutex> lock(g_InspectorMtx);
+    auto &reg = InspectorRegistry();
+    plugs.reserve(reg.size());
+    for (const auto &[h, e] : reg) {
+      PlugRow r{};
+      r.name = e.name;
+      r.hash = h;
+      r.fields.reserve(e.fields.size());
+      for (const auto &[fh, d] : e.fields)
+        r.fields.push_back(d);
+      std::sort(r.fields.begin(), r.fields.end(), [](const auto &a,
+                                                     const auto &b) {
+        const size_t na = BoundedStrLen(a.name, sizeof(a.name));
+        const size_t nb = BoundedStrLen(b.name, sizeof(b.name));
+        return std::string_view(a.name, na) < std::string_view(b.name, nb);
+      });
+      plugs.push_back(std::move(r));
+    }
+  }
+  std::sort(plugs.begin(), plugs.end(),
+            [](const PlugRow &a, const PlugRow &b) { return a.name < b.name; });
+  {
+    std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+    ords.reserve(host::g_Runtime.recent_tagged_orders.size());
+    for (const auto &o : host::g_Runtime.recent_tagged_orders) {
+      OrdRow r{};
+      r.unit = o.unit.raw;
+      r.order = static_cast<uint32_t>(o.order);
+      r.target = o.target.raw;
+      r.x = o.pos.x;
+      r.y = o.pos.y;
+      r.z = o.pos.z;
+      r.tag = o.tag_hash;
+      r.game_time = o.game_time;
+      ords.push_back(r);
+    }
+  }
+  {
+    std::lock_guard<std::mutex> olock(host::g_Omni.mtx);
+    overlays = host::g_Omni.debug_overlays_enabled;
+    prof.total = host::g_Omni.profiler_zones_total;
+    prof.over_budget = host::g_Omni.profiler_zones_over_budget;
+    prof.max_dur_ns = host::g_Omni.profiler_max_dur_ns;
+  }
+  // Counting emitter: rows commit whole or not at all (valid JSON always);
+  // the return is the full length (snprintf semantics).
+  struct Emitter {
+    char *out = nullptr;
+    size_t cap = 0;
+    size_t pos = 0;
+    size_t dropped = 0;
+    void Raw(const char *s, size_t n) {
+      if (!out || cap == 0 || pos + n + 2 < cap) {
+        if (out && cap > 0 && pos + n + 2 < cap) {
+          std::memcpy(out + pos, s, n);
+          pos += n;
+          out[pos] = '\0';
+        } else if (!out || cap == 0) {
+          pos += n; // measuring pass (cap == 0): count only
+        } else {
+          dropped += n;
+        }
+      } else {
+        dropped += n;
+      }
+    }
+    void Lit(const char *s) { Raw(s, std::strlen(s)); }
+    void Esc(const char *s, size_t n) {
+      for (size_t i = 0; i < n; ++i) {
+        const char c = s[i];
+        if (c == '\0')
+          break;
+        if (c == '"' || c == '\\') {
+          const char bs = '\\';
+          Raw(&bs, 1);
+        }
+        Raw(&c, 1);
+      }
+    }
+    void U64(uint64_t v) {
+      char b[20]{};
+      size_t n = 0;
+      if (v == 0) {
+        b[0] = '0';
+        n = 1;
+      } else {
+        char rev[20]{};
+        while (v > 0 && n < sizeof(rev)) {
+          rev[n++] = static_cast<char>('0' + (v % 10));
+          v /= 10;
+        }
+        for (size_t i = 0; i < n; ++i)
+          b[i] = rev[n - 1 - i];
+      }
+      Raw(b, n);
+    }
+    void Flt(float v) {
+      char b[32]{};
+      const int n = std::snprintf(b, sizeof(b), "%.3f", static_cast<double>(v));
+      if (n > 0)
+        Raw(b, static_cast<size_t>(n));
+    }
+  };
+  Emitter e{out, cap, 0, 0};
+  if (out && cap > 0)
+    out[0] = '\0';
+  e.Lit("{\"plugins\":[");
+  bool first_plug = true;
+  for (const PlugRow &p : plugs) {
+    // Measure-then-commit per plugin row so a tight buffer drops whole
+    // plugins, never half rows.
+    Emitter m{nullptr, 0, 0, 0};
+    m.Lit(first_plug ? "{\"name\":\"" : ",{\"name\":\"");
+    m.Esc(p.name.data(), p.name.size());
+    m.Lit("\",\"hash\":");
+    m.U64(p.hash);
+    m.Lit(",\"fields\":[");
+    bool first_f = true;
+    for (const auto &f : p.fields) {
+      const size_t nl = BoundedStrLen(f.name, sizeof(f.name));
+      m.Lit(first_f ? "{\"name\":\"" : ",{\"name\":\"");
+      m.Esc(f.name, nl);
+      m.Lit("\",\"kind\":");
+      m.U64(static_cast<uint64_t>(f.kind));
+      m.Lit(",\"size\":");
+      m.U64(f.size);
+      m.Lit("}");
+      first_f = false;
+    }
+    m.Lit("]}");
+    const size_t need = m.pos;
+    const bool fits = !out || cap == 0 || e.pos + need + 2 < cap;
+    if (fits) {
+      // Re-emit for real (small rows: rebuild cost is negligible cold-path).
+      e.Lit(first_plug ? "{\"name\":\"" : ",{\"name\":\"");
+      e.Esc(p.name.data(), p.name.size());
+      e.Lit("\",\"hash\":");
+      e.U64(p.hash);
+      e.Lit(",\"fields\":[");
+      bool ff = true;
+      for (const auto &f : p.fields) {
+        const size_t nl = BoundedStrLen(f.name, sizeof(f.name));
+        e.Lit(ff ? "{\"name\":\"" : ",{\"name\":\"");
+        e.Esc(f.name, nl);
+        e.Lit("\",\"kind\":");
+        e.U64(static_cast<uint64_t>(f.kind));
+        e.Lit(",\"size\":");
+        e.U64(f.size);
+        e.Lit("}");
+        ff = false;
+      }
+      e.Lit("]}");
+      first_plug = false;
+    } else {
+      e.dropped += need + (first_plug ? 0 : 1);
+    }
+  }
+  e.Lit("],\"orders\":[");
+  bool first_o = true;
+  for (const OrdRow &o : ords) {
+    Emitter m{nullptr, 0, 0, 0};
+    m.Lit(first_o ? "{\"unit\":" : ",{\"unit\":");
+    m.U64(o.unit);
+    m.Lit(",\"order\":");
+    m.U64(o.order);
+    m.Lit(",\"target\":");
+    m.U64(o.target);
+    m.Lit(",\"x\":");
+    m.Flt(o.x);
+    m.Lit(",\"y\":");
+    m.Flt(o.y);
+    m.Lit(",\"z\":");
+    m.Flt(o.z);
+    m.Lit(",\"tag\":");
+    m.U64(o.tag);
+    m.Lit(",\"game_time\":");
+    m.Flt(o.game_time);
+    m.Lit("}");
+    const size_t need = m.pos;
+    const bool fits = !out || cap == 0 || e.pos + need + 2 < cap;
+    if (fits) {
+      e.Lit(first_o ? "{\"unit\":" : ",{\"unit\":");
+      e.U64(o.unit);
+      e.Lit(",\"order\":");
+      e.U64(o.order);
+      e.Lit(",\"target\":");
+      e.U64(o.target);
+      e.Lit(",\"x\":");
+      e.Flt(o.x);
+      e.Lit(",\"y\":");
+      e.Flt(o.y);
+      e.Lit(",\"z\":");
+      e.Flt(o.z);
+      e.Lit(",\"tag\":");
+      e.U64(o.tag);
+      e.Lit(",\"game_time\":");
+      e.Flt(o.game_time);
+      e.Lit("}");
+      first_o = false;
+    } else {
+      e.dropped += need + (first_o ? 0 : 1);
+    }
+  }
+  e.Lit("],\"overlays\":{\"enabled\":");
+  e.Lit(overlays ? "true}" : "false}");
+  e.Lit(",\"profile\":{\"total\":");
+  e.U64(prof.total);
+  e.Lit(",\"over250\":");
+  e.U64(prof.over_budget);
+  e.Lit(",\"max_ns\":");
+  e.U64(prof.max_dur_ns);
+  e.Lit("}}");
+  return e.pos + e.dropped;
 }
 
 // Called from FrameTickArm (tick thread, between ticks): queued overlay edits

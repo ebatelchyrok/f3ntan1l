@@ -60,6 +60,27 @@ inline std::string_view AsyncFile(const AsyncFrame &f) noexcept {
 // Thread: any.
 inline uint32_t AsyncLine(const AsyncFrame &f) noexcept { return f.line; }
 
+// What: выгрузить цепочку async-стека в буферы вызывающего (для инспектора,
+// план v3 U-03: «на чём ждёт задача»). Кадр 0 — самый внутренний (текущий),
+// дальше — наружу по parent. Возвращает число записанных кадров
+// (min(глубина, cap)); полную глубину даёт AsyncDepth.
+// Low-level: проход по указателям, ни во что не lowers.
+// Cost: O(min(глубина, cap)), без аллокаций и блокировок.
+// Thread: owning thread; кадры должны быть живы.
+inline size_t AsyncStackTrace(const AsyncFrame *f, const char **files,
+                              uint32_t *lines, size_t cap) noexcept {
+  size_t n = 0;
+  while (f != nullptr && n < cap) {
+    if (files != nullptr)
+      files[n] = f->file;
+    if (lines != nullptr)
+      lines[n] = f->line;
+    ++n;
+    f = f->parent;
+  }
+  return n;
+}
+
 // Ленивый синхронный генератор: `co_yield v;`, обход через Next()/range-for.
 // Кадр — из fn::detail::CoroFrameAlloc (куча плагина, переживает тик);
 // аллокации внутри значений — дело вызывающего, не генератора.
