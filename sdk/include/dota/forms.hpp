@@ -70,29 +70,36 @@ template <typename Col> struct Changed {
 };
 
 // Фильтр добавленных строк (plan_v3 Y-16: Added<T>). Col фиксирует написание
-// колонки (один спеллинг на Changed/Added/Removed); принадлежность —
-// свойство таблицы, поэтому все подписные линии штампуются одинаково.
+// колонки (один спеллинг на Changed/Added/Removed) и обязан лежать в
+// снапшоте: Added<Armor> не компилируется, как и Changed<Armor>.
 template <typename Col> struct Added {
+  static_assert(Col::kInSnapshot,
+                "dota::Added: column is not in the snapshot "
+                "(verb-backed fields need the game thread)");
+
   // What: строки cur, чьих handle нет в prev (появились/сдвинулись внутрь).
   // Low-level: CountAdded по handle-идентичности, без вербов.
   // Cost: O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
   // Thread: любой; виды должны пережить вызов.
   static size_t Rows(const SoAEntityView &prev, const SoAEntityView &cur,
                      std::span<uint32_t> out) noexcept {
-    (void)sizeof(Col);
     return CountAdded(prev, cur, out);
   }
 };
 
-// Фильтр удалённых строк (plan_v3 Y-16: Removed<T>). Col — как в Added.
+// Фильтр удалённых строк (plan_v3 Y-16: Removed<T>). Col — как в Added:
+// только колонка из снапшота, иначе неверный спеллинг виден на сборке.
 template <typename Col> struct Removed {
+  static_assert(Col::kInSnapshot,
+                "dota::Removed: column is not in the snapshot "
+                "(verb-backed fields need the game thread)");
+
   // What: строки prev, чьих handle нет в cur (индексы относятся к prev).
   // Low-level: CountRemoved по handle-идентичности, без вербов.
   // Cost: O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
   // Thread: любой; виды должны пережить вызов.
   static size_t Rows(const SoAEntityView &prev, const SoAEntityView &cur,
                      std::span<uint32_t> out) noexcept {
-    (void)sizeof(Col);
     return CountRemoved(prev, cur, out);
   }
 };
@@ -105,7 +112,9 @@ namespace forms {
 // выполняются в фазе действий тика, поэтому порядок предсказуем (R-03).
 // Тело обязано не писать сигналы, которые само читает (иначе каждый Poll
 // видит собственную запись грязной); fn::Signal явно не трекается —
-// читайте dota::rx::Signal внутри Effect.
+// читайте dota::rx::Signal внутри Effect. Зависимостей трекается не больше
+// 16 (кап ObserverFrame в dota/rx.hpp): тело, читающее больше 16 сигналов,
+// не перезапустится при изменении 17-го и далее — держите эффекты узкими.
 template <typename Fn> class Effect {
 public:
   // What: действие с именем-хэшем для трассы (стартовый статус Idle).
@@ -207,6 +216,8 @@ public:
   // Low-level: один вызов Update, копии команд в слот; запись в Node.
   // Cost: цена Update + O(cmds) копий; без аллокаций.
   // Thread: ветвь мира или игровой поток (команды исполняются позже).
+  // Update обязано вернуть n <= kMaxCmds; превышение упирается в FN_ASSERT
+  // (с clamp как страховкой) и видно в трассу через счётчик команд ниже.
   bool Dispatch(const Msg &msg) {
     FN_ASSERT(update_ != nullptr, "forms::Elm: null update");
     if (update_ == nullptr)
@@ -214,6 +225,7 @@ public:
     Cmd tmp[kMaxCmds]{};
     size_t n = 0;
     const State next = update_(state_, msg, tmp, kMaxCmds, &n);
+    FN_ASSERT(n <= kMaxCmds, "forms::Elm: update emitted more cmds than cap");
     if (n > kMaxCmds)
       n = kMaxCmds;
     state_ = next;
@@ -228,14 +240,27 @@ public:
   }
 
   // What: исполнить команды последнего шага на игровом потоке и сбросить их.
-  // Low-level: по одному вызову exec на команду, без вербов сверх exec.
-  // Cost: O(cmds) вызовов exec; без аллокаций.
+  // Low-level: копия команд в локальный слот, по одному вызову exec,
+  // без вербов сверх exec. Реентрантность: exec может вызвать Dispatch
+  // (обратная связь Cmd→Msg) — цикл идёт по копии, а сброс касается только
+  // команд этого шага (свежие от рекурсивного Dispatch остаются в слоте);
+  // вложенный Execute во время обхода — занято, возвращает 0 как в Pump.
+  // Cost: O(cmds) копий + O(cmds) вызовов exec; без аллокаций.
   // Thread: игровой поток (только здесь команды касаются мира).
   template <typename Exec> size_t Execute(Exec &&exec) {
+    if (busy_)
+      return 0;
     const size_t n = n_cmds_;
+    const uint32_t seq0 = seq_;
+    Cmd pending[kMaxCmds]{};
     for (size_t i = 0; i < n; ++i)
-      exec(cmds_[i]);
-    n_cmds_ = 0;
+      pending[i] = cmds_[i];
+    busy_ = true;
+    for (size_t i = 0; i < n; ++i)
+      exec(pending[i]);
+    busy_ = false;
+    if (seq_ == seq0)
+      n_cmds_ = 0;
     return n;
   }
 
@@ -278,6 +303,7 @@ private:
   Cmd cmds_[kMaxCmds]{};
   size_t n_cmds_ = 0;
   uint32_t seq_ = 0;
+  bool busy_ = false;
 };
 
 // Акторы с почтовым ящиком на ключ (plan_v3 Y-14). Сообщения типизированы
@@ -447,11 +473,13 @@ private:
 };
 
 // Граф данных (plan_v3 Y-15): узлы с типизированными портами — все порты
-// несут T (сложные значения — структурой T или отдельными графами). Рёбра
-// только на более ранние индексы (DAG по построению, без поиска циклов).
-// Пересчитываются только грязные узлы (тики версий, как в Computed).
-// Узлы одного уровня независимы (вход строго ниже по уровню) — хост
-// параллелит уровень на воркерах; Run идёт по уровням тем же порядком.
+// несут один T (гетерогенный конвейер — структурой T или отдельными
+// графами; дизайн осознанно мономорфный ради CRT-free фиксированных
+// массивов). Рёбра только на более ранние индексы (DAG по построению, без
+// поиска циклов). Пересчитываются только грязные узлы (тики версий, как в
+// Computed). Узлы одного уровня независимы (вход строго ниже по уровню) —
+// хост параллелит уровень на воркерах; пачку уровня отдаёт NodesAtLevel,
+// Run идёт по уровням тем же порядком.
 template <typename T, size_t kMaxNodes = 8, size_t kMaxInputs = 4>
 class DataGraph {
 public:
@@ -502,12 +530,14 @@ public:
 
   // What: вычислимый узел над более ранними индексами (DAG по построению).
   // Low-level: append + уровень 1 + max(уровни входов), без вербов.
+  // Пустой узел (n_inputs == 0) и уровень глубже 255 отклоняются через kBad:
+  // узел без входов никогда не грязнеет, а уровень — uint8_t.
   // Cost: O(входов); без аллокаций.
   // Thread: owning thread (построение до первого Run).
   size_t AddNode(EvalFn eval, const size_t *inputs, size_t n_inputs) {
     FN_ASSERT(eval != nullptr, "forms::DataGraph: null eval");
     if (eval == nullptr || n_ >= kMaxNodes || inputs == nullptr ||
-        n_inputs > kMaxInputs)
+        n_inputs == 0 || n_inputs > kMaxInputs)
       return kBad;
     uint8_t top = 0;
     for (size_t k = 0; k < n_inputs; ++k) {
@@ -516,6 +546,8 @@ public:
       if (nodes_[inputs[k]].level > top)
         top = nodes_[inputs[k]].level;
     }
+    if (top == static_cast<uint8_t>(255))
+      return kBad; // top + 1 обернулся бы в 0 и сломал порядок уровней
     Node &nd = nodes_[n_];
     nd.eval = eval;
     nd.n_inputs = n_inputs;
@@ -550,12 +582,14 @@ public:
 
   // What: пересчитать грязные узлы по уровням (независимые — пачкой уровня).
   // Low-level: проход по индексам (индексы растут с уровнем), один вызов
-  // eval на грязный узел; запись в Node на каждый пересчёт.
+  // eval на грязный узел; запись в Node на каждый пересчёт. Счётчик уровня
+  // широкий (uint32_t): при max_level_ == 255 цикл 0..255 завершается, а не
+  // зацикливается как на uint8_t.
   // Cost: O(узлов * входов) + цена eval грязных; без аллокаций.
   // Thread: owning thread (уровни независимы — хост может распараллелить).
   size_t Run() {
     size_t did = 0;
-    for (uint8_t lv = 0; lv <= max_level_; ++lv) {
+    for (uint32_t lv = 0; lv <= static_cast<uint32_t>(max_level_); ++lv) {
       for (size_t i = 0; i < n_; ++i) {
         Node &nd = nodes_[i];
         if (nd.is_source || nd.level != lv)
@@ -587,16 +621,37 @@ public:
   }
 
   // What: текущее значение узла (источника или вычисленного).
-  // Low-level: чтение поля, без вербов.
+  // Low-level: чтение поля, без вербов; чужой индекс (включая kBad после
+  // неудачного Add) упирается в FN_ASSERT, как TraceAt в fn::Node.
   // Cost: нет.
   // Thread: owning thread.
-  const T &Value(size_t idx) const noexcept { return nodes_[idx].value; }
+  const T &Value(size_t idx) const noexcept {
+    FN_ASSERT(idx < n_, "forms::DataGraph: node index out of range");
+    return nodes_[idx].value;
+  }
 
   // What: уровень узла в DAG (источники — 0; один уровень — параллельно).
-  // Low-level: чтение поля, без вербов.
+  // Low-level: чтение поля, без вербов; чужой индекс — FN_ASSERT.
   // Cost: нет.
   // Thread: owning thread.
-  uint8_t LevelOf(size_t idx) const noexcept { return nodes_[idx].level; }
+  uint8_t LevelOf(size_t idx) const noexcept {
+    FN_ASSERT(idx < n_, "forms::DataGraph: node index out of range");
+    return nodes_[idx].level;
+  }
+
+  // What: индексы вычислимых узлов уровня level (пачка для хостовой
+  // параллелизации; источники пропускаются — у них нет eval).
+  // Low-level: линейный проход, пишет не больше out.size().
+  // Cost: O(узлов), без аллокаций.
+  // Thread: owning thread.
+  size_t NodesAtLevel(uint8_t level, std::span<size_t> out) const noexcept {
+    size_t w = 0;
+    for (size_t i = 0; i < n_ && w < out.size(); ++i) {
+      if (!nodes_[i].is_source && nodes_[i].level == level)
+        out[w++] = i;
+    }
+    return w;
+  }
 
   // What: максимальный уровень графа (число пачек минус один).
   // Low-level: чтение поля, без вербов.

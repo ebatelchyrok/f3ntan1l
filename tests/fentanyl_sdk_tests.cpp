@@ -36198,22 +36198,22 @@ bool RunSuiteSam203() {
     uint32_t cells[3 * kColumnCount]{};
     uint32_t colt[kColumnCount]{};
     CHECK(UpdateColumnTicks(prev, prev, kAllSnapshotColumns, 10,
-                            std::span<const uint32_t>(tick9, 21),
-                            std::span<uint32_t>(tick10, 21), colt) == 0);
+                            std::span<const uint32_t>(tick9, 3 * kColumnCount),
+                            std::span<uint32_t>(tick10, 3 * kColumnCount), colt) == 0);
     CHECK(!dota::Changed<HpCol>::Any(
-        10, std::span<const uint32_t>(tick10, 21), 3));
+        10, std::span<const uint32_t>(tick10, 3 * kColumnCount), 3));
     CHECK(UpdateColumnTicks(prev, cur, kAllSnapshotColumns, 11,
-                            std::span<const uint32_t>(tick10, 21),
-                            std::span<uint32_t>(cells, 21), colt) == 1);
+                            std::span<const uint32_t>(tick10, 3 * kColumnCount),
+                            std::span<uint32_t>(cells, 3 * kColumnCount), colt) == 1);
     CHECK(dota::Changed<HpCol>::Any(
-        10, std::span<const uint32_t>(cells, 21), 3));
+        10, std::span<const uint32_t>(cells, 3 * kColumnCount), 3));
     CHECK(!dota::Changed<HpCol>::Any(
-        11, std::span<const uint32_t>(cells, 21), 3));
+        11, std::span<const uint32_t>(cells, 3 * kColumnCount), 3));
     CHECK(!dota::Changed<ManaCol>::Any(
-        10, std::span<const uint32_t>(cells, 21), 3)); // мана тихая
+        10, std::span<const uint32_t>(cells, 3 * kColumnCount), 3)); // мана тихая
     uint32_t rows[3]{};
     CHECK(dota::Changed<HpCol>::Rows(10,
-                                     std::span<const uint32_t>(cells, 21), 3,
+                                     std::span<const uint32_t>(cells, 3 * kColumnCount), 3,
                                      std::span<uint32_t>(rows, 3)) == 1 &&
           rows[0] == 1);
     // Система-сторож: ранний выход, когда колонка не двигалась.
@@ -36226,9 +36226,9 @@ bool RunSuiteSam203() {
         return;
       ++threat_runs;
     };
-    threat_system(10, std::span<const uint32_t>(cells, 21));
+    threat_system(10, std::span<const uint32_t>(cells, 3 * kColumnCount));
     CHECK(threat_runs == 1);
-    threat_system(11, std::span<const uint32_t>(cells, 21));
+    threat_system(11, std::span<const uint32_t>(cells, 3 * kColumnCount));
     CHECK(threat_runs == 1); // тихо — система не вызвалась
     // Added/Removed по handle-идентичности.
     Handle h4[4]{{11}, {22}, {33}, {44}};
@@ -36291,6 +36291,29 @@ bool RunSuiteSam203() {
       CHECK(got_cmd[0][i] == got_cmd[1][i]);
       CHECK(got_emit[0][i] == got_emit[1][i]);
     }
+    // Реентрантность Execute: Dispatch внутри exec не теряет команды.
+    dota::forms::Elm<Counter, Delta, Emit> e2(
+        Counter{0}, sam203::CounterUpdate,
+        dota::Hash64Str("sam203-elm-re"));
+    CHECK(e2.Dispatch(Delta{5})); // команда Emit{5} ждёт исполнения
+    bool inner_fired = false;
+    bool inner_ok = false;
+    size_t nested_seen = 999u;
+    const size_t ran =
+        e2.Execute([&](const Emit &c) {
+          (void)c;
+          if (!inner_fired) {
+            inner_fired = true;
+            inner_ok = e2.Dispatch(Delta{7}); // свежая команда Emit{12}
+            nested_seen =
+                e2.Execute([](const Emit &) {}); // вложенный — занято, 0
+          }
+        });
+    CHECK(ran == 1u);
+    CHECK(inner_ok);
+    CHECK(nested_seen == 0u);
+    CHECK(e2.Cmds().size() == 1u && e2.Cmds()[0] == Emit{12});
+    CHECK(e2.Get() == Counter{12});
   }
 
   // 4. Акторы: по одному сообщению, виртуалы по первому (Y-14, стресс).
@@ -36373,7 +36396,19 @@ bool RunSuiteSam203() {
     const size_t fwd[1] = {g.Size()}; // ребро в будущее — отказ
     CHECK(g.AddNode(sam203::DblEv, fwd, 1) ==
           static_cast<size_t>(-1));
+    const size_t empty_in[1] = {s0};
+    CHECK(g.AddNode(sam203::DblEv, empty_in, 0) ==
+          static_cast<size_t>(-1)); // узел без входов — отказ
     CHECK(g.Size() == 5u);
+    // Пачки уровней для хостовой параллелизации (источники пропускаются).
+    size_t lvl0[4]{};
+    size_t lvl1[4]{};
+    size_t lvl2[4]{};
+    CHECK(g.NodesAtLevel(0, std::span<size_t>(lvl0, 4)) == 0u);
+    CHECK(g.NodesAtLevel(1, std::span<size_t>(lvl1, 4)) == 2u &&
+          lvl1[0] == n_add && lvl1[1] == n_dbl);
+    CHECK(g.NodesAtLevel(2, std::span<size_t>(lvl2, 4)) == 1u &&
+          lvl2[0] == n_mul);
   }
 
   std::printf("[Suite SAM-203] PASSED\n");
