@@ -22,6 +22,8 @@
 #include <dota/reload.hpp>
 #include <dota/scopes.hpp>
 #include <dota/services.hpp>
+#include <dota/sim_accuracy.hpp>
+#include <dota/sim_inspect.hpp>
 #include <dota/systems.hpp>
 #include <dota/units.hpp>
 #include <dota/settings_registry.hpp>
@@ -30298,6 +30300,236 @@ bool RunSuiteSam233() {
   return true;
 }
 
+// ==================== SUITE SAM-234: branch accuracy, inspector, carry ===
+// plan_v3 W-14 (отчёт точности на записи), W-15 (инспектор ветвей),
+// W-16 (перенос веток при перезагрузке: версия формата, отказ с причиной).
+namespace sam234 {
+struct Anchored {
+  int32_t casts = 0;
+  dota::reload::BranchAnchor anchor{};
+};
+}  // namespace sam234
+
+bool RunSuiteSam234() {
+  std::printf("[Suite SAM-234] branch accuracy report, inspector, reload carry...\n");
+
+  // 1. Layout: тривиально копируемые value-типы; имена причин; пустое дерево.
+  {
+    static_assert(std::is_trivially_copyable_v<sim::AccuracyReport>);
+    static_assert(std::is_trivially_copyable_v<sim::FidelityReport>);
+    static_assert(std::is_trivially_copyable_v<sim::CalibrationBatch>);
+    static_assert(std::is_trivially_copyable_v<sim::BranchView>);
+    static_assert(std::is_trivially_copyable_v<sim::BranchTree>);
+    static_assert(std::is_trivially_copyable_v<dota::reload::BranchCarryReport>);
+    CHECK(dota::reload::kBranchFormatVersion == 1u);
+    CHECK(sim::BranchVerdictName(sim::BranchVerdict::Winner) == "winner");
+    CHECK(sim::BranchVerdictName(sim::BranchVerdict::Refined) == "refined");
+    CHECK(sim::BranchVerdictName(sim::BranchVerdict::QueuedForRefine) == "queued_for_refine");
+    CHECK(sim::BranchVerdictName(sim::BranchVerdict::Scored) == "scored");
+    CHECK(sim::BranchVerdictName(sim::BranchVerdict::CutByCoarse) == "cut_by_coarse");
+    CHECK(sim::BranchVerdictName(sim::BranchVerdict::Unvisited) == "unvisited");
+    const sim::BranchTree empty = sim::InspectSearch(sim::SearchState{});
+    CHECK(empty.count == 0u && !empty.has_best && empty.cut == 0u);
+    CHECK(sim::FindBranch(empty, 1u) == nullptr);
+  }
+
+  // 2. Точность на эталонной записи: тот же прогон модели — ноль расхождений.
+  // actual — форк, а не копия: Hash включает поток Rng (W-05: Fork делит
+  // генератор), поэтому битовая детерминированность проверяется в одной
+  // линии наследования — Predict внутри тоже форкает основу.
+  {
+    sim::World base = Sam228NukeDuel();
+    CHECK(base.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    sim::World actual = base.Fork();
+    actual.Advance(Duration{1.0f});
+    const sim::World predicted =
+        sim::Predict(base, sim::Fidelity::Normal, Duration{1.0f});
+    CHECK(predicted.Hash() == actual.Hash());
+    const sim::AccuracyReport r = sim::CheckAccuracy(predicted, actual);
+    CHECK(r.compared == 2u && !r.size_mismatch);
+    CHECK(r.max_hp_err == 0.0f && r.max_pos_err == 0.0f && r.time_err == 0.0f);
+    CHECK(r.kill_mismatches == 0u && r.unknown_marks == 0u && r.over_tolerance == 0u);
+    CHECK(sim::AccuracyPasses(r));
+  }
+
+  // 2b. Расхождение видно: реальность увела цель в сторону — отчёт ловит.
+  {
+    sim::World base = Sam228NukeDuel();
+    CHECK(base.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    sim::World actual = base;
+    actual.Advance(Duration{1.0f});
+    sim::Unit* t = actual.Mutable(1u);
+    CHECK(t != nullptr);
+    t->pos.x += 50.0f;
+    const sim::World predicted =
+        sim::Predict(base, sim::Fidelity::Normal, Duration{1.0f});
+    const sim::AccuracyReport r = sim::CheckAccuracy(predicted, actual);
+    CHECK_NEAR(r.max_pos_err, 50.0f, 1e-3f);
+    CHECK(r.max_hp_err == 0.0f && r.kill_mismatches == 0u);
+    CHECK(r.over_tolerance == 1u && !sim::AccuracyPasses(r));
+  }
+
+  // 2c. Промах «убил или нет» считается отдельно от ошибки hp.
+  {
+    sim::World bp = Sam228NukeDuel();
+    sim::Unit* tp = bp.Mutable(1u);
+    CHECK(tp != nullptr);
+    tp->hp = 100.0f;
+    CHECK(bp.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    const sim::World predicted =
+        sim::Predict(bp, sim::Fidelity::Normal, Duration{1.0f});
+    CHECK(!predicted.Get(1u).alive);
+    sim::World ba = Sam228NukeDuel();
+    sim::Unit* ta = ba.Mutable(1u);
+    CHECK(ta != nullptr);
+    ta->hp = 100.0f;
+    ba.Advance(Duration{1.0f});
+    CHECK(ba.Get(1u).alive);
+    const sim::AccuracyReport r = sim::CheckAccuracy(predicted, ba);
+    CHECK(r.kill_mismatches == 1u && !sim::AccuracyPasses(r));
+  }
+
+  // 2d. Расхождения по уровням точности: Coarse бьёт сразу, Normal ждёт снаряд.
+  {
+    sim::World base;
+    sim::Unit a = Sam228Melee(1u, 0.0f, 2u);
+    a.attack_range = 600.0f;
+    a.projectile_speed = 900.0f;
+    (void)base.AddUnit(a);
+    (void)base.AddUnit(Sam228Melee(2u, 450.0f, 3u));
+    CHECK(base.Attack(0u, 1u));
+    sim::World actual = base;
+    actual.Advance(Duration{0.4f});
+    CHECK(actual.Get(1u).hp == 1000.0f);
+    const sim::FidelityReport fr =
+        sim::CheckAllFidelities(base, actual, Duration{0.4f});
+    CHECK_NEAR(fr.coarse.max_hp_err, 100.0f, 1e-3f);
+    CHECK(!sim::AccuracyPasses(fr.coarse));
+    CHECK(fr.normal.max_hp_err == 0.0f && sim::AccuracyPasses(fr.normal));
+    CHECK(sim::AccuracyPasses(fr.fine));
+    CHECK(fr.coarse.unknown_marks == 0u);
+  }
+
+  // 2e. Калибровка уверенности — пачкой: пустая не калибруется, полная не пишет.
+  {
+    sim::CalibrationBatch b{};
+    CHECK(!sim::CalibrationError(b).HasValue());
+    CHECK(sim::AddCalibration(b, 0.8f, true));
+    CHECK(sim::AddCalibration(b, 0.8f, false));
+    const ::fn::Option<float> err = sim::CalibrationError(b);
+    CHECK(err.HasValue());
+    CHECK_NEAR(err.Value(), 0.5f, 1e-6f);
+    for (uint32_t i = b.count; i < sim::kMaxCalibrationPoints; ++i)
+      CHECK(sim::AddCalibration(b, 1.0f, true));
+    CHECK(b.count == sim::kMaxCalibrationPoints);
+    CHECK(!sim::AddCalibration(b, 1.0f, true));
+  }
+
+  // 3. Инспектор ветвей: дерево, значения, причина выбора.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit* t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    const sim::SearchState st = Sam233RunAll(root, p, cfg);
+    const sim::SearchResult best = sim::SearchBest(st);
+    CHECK(best.has_plan && best.outcome.chance == 1.0f);
+    const sim::BranchTree tree = sim::InspectSearch(st);
+    CHECK(tree.count == st.combos && tree.count == 2u);
+    CHECK(tree.has_best && tree.best_hash == best.best_hash);
+    const sim::BranchView* w =
+        sim::FindBranch(tree, sim::detail::PlanHash(best.plan));
+    CHECK(w != nullptr);
+    CHECK(w->verdict == sim::BranchVerdict::Winner);
+    CHECK(w->chance == 1.0f);
+    CHECK(sim::BranchVerdictName(w->verdict) == "winner");
+    uint32_t winners = 0u, refined = 0u, unvisited = 0u;
+    for (uint32_t i = 0u; i < tree.count; ++i) {
+      CHECK(!sim::BranchVerdictName(tree.nodes[i].verdict).empty());
+      if (tree.nodes[i].verdict == sim::BranchVerdict::Winner)
+        ++winners;
+      else if (tree.nodes[i].verdict == sim::BranchVerdict::Refined)
+        ++refined;
+      else if (tree.nodes[i].verdict == sim::BranchVerdict::Unvisited)
+        ++unvisited;
+    }
+    CHECK(winners == 1u && refined == 1u && unvisited == 0u && tree.cut == 0u);
+  }
+
+  // 3b. Отсечение грубым проходом видно в дереве (комбинаций больше refine_top).
+  {
+    sim::World root = Sam233Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 4u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[2] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    opts[0].options[3] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{0.0f, 200.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.refine_top = 1u;
+    cfg.ctx.target_hp_before = 400.0f;
+    const sim::SearchState st = Sam233RunAll(root, p, cfg);
+    const sim::BranchTree tree = sim::InspectSearch(st);
+    CHECK(tree.count == 4u && tree.has_best);
+    uint32_t winners = 0u, unvisited = 0u, total = 0u;
+    for (uint32_t i = 0u; i < tree.count; ++i) {
+      if (tree.nodes[i].verdict == sim::BranchVerdict::Winner)
+        ++winners;
+      else if (tree.nodes[i].verdict == sim::BranchVerdict::Unvisited)
+        ++unvisited;
+      ++total;
+    }
+    CHECK(winners == 1u && unvisited == 0u && total == tree.count);
+    CHECK(tree.cut > 0u && tree.cut < tree.count);
+  }
+
+  // 4. Перенос веток при перезагрузке: версия формата, отказ с причиной.
+  {
+    using dota::reload::BranchAnchor;
+    using dota::reload::BranchFate;
+    CHECK(dota::reload::CheckBranchCarry(2u, 3u).fate ==
+          dota::reload::DecideBranchFate(2u, 3u));
+    const dota::reload::BranchCarryReport ok = dota::reload::CheckBranchCarry(
+        dota::reload::kBranchFormatVersion, dota::reload::kBranchFormatVersion);
+    CHECK(ok.fate == BranchFate::Carried && ok.why != nullptr && ok.why[0] != '\0');
+    CHECK(std::strstr(ok.why, "refused") == nullptr);
+    const dota::reload::BranchCarryReport bad =
+        dota::reload::CheckBranchCarry(0u, dota::reload::kBranchFormatVersion);
+    CHECK(bad.fate == BranchFate::Recomputed && bad.why != nullptr);
+    CHECK(std::strstr(bad.why, "refused") != nullptr);
+    const BranchAnchor carried{911u, dota::reload::kBranchFormatVersion};
+    CHECK(dota::reload::CarryBranch(carried, dota::reload::kBranchFormatVersion,
+                                   "sam234/br") == BranchFate::Carried);
+    const BranchAnchor stale{911u, 0u};
+    CHECK(dota::reload::CarryBranch(stale, dota::reload::kBranchFormatVersion,
+                                   "sam234/br") == BranchFate::Recomputed);
+    sam234::Anchored st{};
+    st.casts = 5;
+    st.anchor = {911u, dota::reload::kBranchFormatVersion};
+    CHECK(dota::reload::CarryStashedBranches(st, dota::reload::kBranchFormatVersion,
+                                            "sam234/br") == 1u);
+    st.anchor.version = 0u;  // чужой формат: отказ, а не потеря — основа цела
+    CHECK(dota::reload::CarryStashedBranches(st, dota::reload::kBranchFormatVersion,
+                                            "sam234/br") == 0u);
+    CHECK(st.anchor.base_epoch == 911u);
+  }
+
+  std::printf("[Suite SAM-234] PASSED\n");
+  return true;
+}
+
 // SAM-178: две ступеньки для end-to-end теста Extension (реестр + вызов).
 static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
 static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
@@ -36418,6 +36650,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam200(host, api);
   ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam233();
+  ok = ok && RunSuiteSam234();
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam207(host, api);
