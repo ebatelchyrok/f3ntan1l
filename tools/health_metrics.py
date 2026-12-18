@@ -12,7 +12,8 @@ never a fabricated number:
   catalog_coverage         mean of tools/coverage/baseline.json metric values
                           (components included; the 0.0 rows are tracked
                           open work, not a veto).
-  edit_cycle_minutes       null: needs CI timing data (plan U-07).
+  edit_cycle_minutes       median of bench/edit_cycle.json probes in
+                         minutes (SAM-221, plan U-07), else null.
   patch_to_host_hours      null: needs a release log with game-patch dates.
   broken_corpus_plugins   plugins/*.cpp files mentioning a verb removed
                           since base (0 today; null when base unreadable).
@@ -160,6 +161,32 @@ def broken_corpus_plugins() -> int | None:
     return broken
 
 
+EDIT_CYCLE_PROBES = REPO / "bench" / "edit_cycle.json"
+
+
+def edit_cycle_minutes() -> float | None:
+    """What: медиана замеров цикла правки (save→sync→retest) в минутах.
+    Low-level: bench/edit_cycle.json — JSON lines {"seconds": N} от
+    `f3n watch --cycle-out` (U-07); медиана устойчива к выбросам.
+    Cost: чтение одного маленького файла.
+    Thread: any (CLI)."""
+    try:
+        rows = [json.loads(line) for line in
+                EDIT_CYCLE_PROBES.read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+    except (OSError, ValueError):
+        return None
+    secs = sorted(float(r["seconds"]) for r in rows
+                  if isinstance(r, dict)
+                  and isinstance(r.get("seconds"), (int, float))
+                  and not isinstance(r.get("seconds"), bool))
+    if not secs:
+        return None
+    mid = len(secs) // 2
+    median = secs[mid] if len(secs) % 2 else (secs[mid - 1] + secs[mid]) / 2
+    return round(median / 60, 4)
+
+
 def expired_flags() -> int:
     try:
         text = FLAGS.read_text(encoding="utf-8")
@@ -193,9 +220,12 @@ def build_metrics() -> dict:
         "generated_share": generated_share(),
         "codegen_manual_overrides": codegen_manual_overrides(),
         "catalog_coverage": catalog_coverage(),
-        "edit_cycle_minutes": None,
-        "edit_cycle_note": "needs CI timing data (plan U-07), "
-                           "not measurable hermetically",
+        "edit_cycle_minutes": edit_cycle_minutes(),
+        "edit_cycle_note": ("median of bench/edit_cycle.json probes "
+                            "(f3n watch --cycle-out)"
+                            if edit_cycle_minutes() is not None else
+                            "needs CI timing data (plan U-07), "
+                            "no bench/edit_cycle.json probes"),
         "patch_to_host_hours": None,
         "patch_to_host_note": "needs a release log with game-patch dates",
         "broken_corpus_plugins": broken,
@@ -337,6 +367,22 @@ def self_test() -> int:
               "multiline-verb-parsed", str(sorted(parse_bridge_verbs(multi))))
         check(run_check(good) == 0, "check-good-passes")
         check(run_check(Path(tmp) / "nope.json") == 1, "check-missing-fails")
+        # SAM-221 (U-07): медиана проб цикла правки, мусор/пусто — None.
+        saved_probes = EDIT_CYCLE_PROBES
+        try:
+            probe = Path(tmp) / "edit_cycle.json"
+            probe.write_text('{"seconds": 3.0, "note": "x"}\n'
+                             '{"seconds": 1.0}\n{"seconds": 2.0}\n',
+                             encoding="utf-8")
+            globals()["EDIT_CYCLE_PROBES"] = probe
+            check(edit_cycle_minutes() == round(2.0 / 60, 4),
+                  "edit-cycle-median", str(edit_cycle_minutes()))
+            probe.write_text("not json\n", encoding="utf-8")
+            check(edit_cycle_minutes() is None, "edit-cycle-garbage-none")
+            probe.unlink()
+            check(edit_cycle_minutes() is None, "edit-cycle-missing-none")
+        finally:
+            globals()["EDIT_CYCLE_PROBES"] = saved_probes
 
     print("ok health_metrics self-test" if failures == 0
           else f"health_metrics self-test FAILED: {failures} case(s)")
