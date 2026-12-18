@@ -157,6 +157,8 @@ enum class OrderError : uint8_t {
   BudgetExhausted, // Humanizer tick budget spent (OrdersCanBeCastedThisTick)
   EmptyOption,    // an empty fn::Option was awaited inside a Result<_, OrderError> coroutine
   Internal,       // coroutine frame allocation failure and other SDK-internal failures
+  Timeout,        // TicketStage wait gave up: V1 transport confirms only the
+                  // publish (Acked); Started/Done need a host Note* that never came
 };
 // What: human-readable text for the error value (static string, never null).
 // Low-level: pure switch, no host verbs.
@@ -177,6 +179,7 @@ constexpr const char *Describe(OrderError e) noexcept {
   case OrderError::BudgetExhausted: return "humanizer tick budget spent";
   case OrderError::EmptyOption: return "empty Option awaited";
   case OrderError::Internal: return "internal SDK failure";
+  case OrderError::Timeout: return "stage wait timed out";
   }
   return "unknown OrderError";
 }
