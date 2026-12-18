@@ -1,13 +1,13 @@
 # Формат записи входов плагина (replay, R11)
 
-Версия формата: 1. Статус: рекордер хоста (`host/src/replay.cpp`,
+Версия формата: 2 (SAM-214). Статус: рекордер хоста (`host/src/replay.cpp`,
 `host/src/replay_host.cpp`, хуки `FentanylTick`/`Order_Submit`, секция меню)
-реализован и пишет профиль R11 (мета §1 + входы §2 + камера §3 + нулевые
-§4–§10 + выходы §11). Проигрыватель на MockWorld, CLI
-(`--replay`/`--replay-update`/`--break-at-tick`), `just replay`/`replay-update`
-и golden-тесты (`tests/golden/`) в этот diff не входят — следующий шаг;
-живой снапшот (§4–§10) рекордером не пишется, читатель ненулевые секции
-отклоняет (см. `host/include/replay.hpp`).
+пишет профиль R11 (мета §1 + входы §2 + камера §3 + живой снапшот §4–§8
++ события §9 + omni §10 + выходы §11) и журнал решений §12 (только v2).
+Проигрыватель — `ReplayPlayer` в `host/include/replay.hpp` (seek/step,
+цепочки §12, diff прогонов), CLI — `tools/f3n_replay.py`
+(`info`/`verify`/`show`/`diff`/`prune`/`run`); прогон плагина на записи
+в MockWorld — следующий шаг (см. историю версий ниже).
 
 ## Зачем
 
@@ -38,11 +38,11 @@ dirty-битов, поэтому снапшот пишется ПОЛНЫЙ на
 ## Файл
 
 ```
-header                       # 40 байт
+header                       # 36 байт
 per-tick chunk × tick_count  # u32 chunk_len + payload
 ```
 
-Header (40 байт):
+Header (36 байт: 4+2+2+4+4+16+4):
 
 | Поле | Тип | Значение |
 |---|---|---|
@@ -114,6 +114,22 @@ Chunk payload (порядок секций фиксирован):
 11. Выходы: orders `vec` (OrderEvent: `order u32`, `issuer/target u64`,
     `target_pos 3×f32`, `ability u64`, `queue/shown/fast/from_script 4×u8`,
     `vector_direction 3×f32`, `int_param i32`), затем `render_delta u64`.
+12. Решения (только v2, SAM-214): decisions `vec` (зеркало
+    `dota::FlightRecordEntry`: `tick u32`, `game_time f32`, `category u8`,
+    `channel_mask u8`, `priority u16`, `tag_hash u32`, `actor u64`,
+    `pos 3×f32`, `chain_id u64`). Только новые с прошлого тика,
+    на проводе oldest-first, канонический порядок — по
+    `(tick, chain_id, tag_hash)`; `chain_id` связывает
+    «событие → решение → ордер» (0 = вне цепочки, конвенция A-19).
+    Кап рекордера — 256 записей на тик (старейшие), переполнение молча
+    режет хвост: файл остаётся валидным, полнота журнала — нет.
+
+## История версий
+
+- v1 (SAM-123): §1–§11, чанк кончается на `render_delta`.
+- v2 (SAM-214): + §12 решений с `chain_id`. Читатель принимает v1
+  (решения пустые) и v2, пишет всегда v2; чужую версию отклоняет
+  (`unsupported replay version N (expected 2)`).
 
 Вне скоупа R11 (причина): `PlayerResourceStatsAbi` (внутри `string_view`,
 несериализуем без таблицы строк), per-primitive аргументы отрисовки
@@ -125,7 +141,7 @@ Chunk payload (порядок секций фиксирован):
 ## Ошибки (строкой, без крэша)
 
 - Не `FDRP` → `not a replay file`.
-- `version != 1` → `unsupported replay version N (expected 1)`.
+- `version != 1,2` → `unsupported replay version N (expected 2)`.
 - Обрыв (`chunk_len` шире остатка, конец раньше `tick_count` чанков) →
   `truncated at tick N (need M bytes, have K)`.
 - Ненулевые `flags`/`reserved`, `bool > 1`, мусор в enum-диапазоне —

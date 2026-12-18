@@ -21,6 +21,13 @@ std::mutex g_ReplayMetaMtx;
 std::string g_ReplayPlugin;
 std::string g_ReplayPath;
 uint64_t g_ReplayLastRenderCalls = 0;
+// SAM-214 [В4-2] §12: слив журнала решений (FlightRecorder, chain_id) в тик.
+// Окно (last, cur]: записи старых тиков уже слиты, будущих быть не должно.
+// Кап на тик — чанки остаются малыми (дешёвый игровой поток, см. replay.cpp).
+uint32_t g_ReplayLastDecisionTick = 0;
+inline constexpr size_t kMaxDecisionsPerTick = 256;
+// Буфер слива кольца (96 КБ): thread-local, не стек тика и не аллокация.
+thread_local dota::FlightRecordEntry t_Recent[2048];
 
 } // namespace
 
@@ -38,6 +45,12 @@ bool ReplayStartRecording(const std::string &path, const std::string &plugin,
   g_ReplayPlugin = plugin;
   g_ReplayPath = path;
   g_ReplayLastRenderCalls = GetRenderCallCount();
+  // Записи кольца до старта — не наши (матч уже идёт): окно слива
+  // начинается с текущего тика, иначе первый чанк вберёт чужой хвост.
+  {
+    std::lock_guard<std::recursive_mutex> rlock(g_Runtime.mtx);
+    g_ReplayLastDecisionTick = g_Runtime.tick_count;
+  }
   return true;
 }
 
@@ -143,6 +156,29 @@ void ReplayOnTickEnd(uint32_t tick_no) {
     meta.render_delta =
         cur >= g_ReplayLastRenderCalls ? cur - g_ReplayLastRenderCalls : 0;
     g_ReplayLastRenderCalls = cur;
+    // SAM-214 §12: новые записи FlightRecorder этого тика (oldest-first,
+    // канон — SortReplayTick в NoteTickBoundary). Верб только читает кольцо.
+    const size_t n = host_impl::Recorder_GetRecent(t_Recent, 2048);
+    for (size_t i = 0; i < n && meta.decisions.size() < kMaxDecisionsPerTick;
+         ++i) {
+      const dota::FlightRecordEntry &e = t_Recent[i];
+      if (e.tick <= g_ReplayLastDecisionTick || e.tick > tick_no)
+        continue;
+      fentanyl::replay::ReplayDecision d{};
+      d.tick = e.tick;
+      d.game_time = e.game_time;
+      d.category = e.category;
+      d.channel_mask = e.channel_mask;
+      d.priority = e.priority;
+      d.tag_hash = e.tag_hash;
+      d.actor = e.actor.raw;
+      d.pos[0] = e.pos.x;
+      d.pos[1] = e.pos.y;
+      d.pos[2] = e.pos.z;
+      d.chain_id = e.chain_id;
+      meta.decisions.push_back(d);
+    }
+    g_ReplayLastDecisionTick = tick_no;
   }
   g_ReplayRecorder.NoteTickBoundary(meta);
 }

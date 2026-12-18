@@ -435,6 +435,11 @@ fenv-schema-dump *args="":
 
 
 # Собрать и прогнать headless-тесты SDK.
+# SAM-214: записи матчей без игры (план v3 В4-2) — info/verify/show/diff/prune/run.
+# Примеры: just replay info match.fdrp | just replay diff a.fdrp b.fdrp
+replay *args="":
+    python tools/f3n_replay.py {{args}}
+
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 test:
     . ./tools/dev.ps1
