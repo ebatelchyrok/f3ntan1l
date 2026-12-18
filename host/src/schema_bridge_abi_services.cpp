@@ -470,6 +470,8 @@ void Jobs_EnqueueMainTick(void (*fn)(void *ctx), void *ctx,
   host::g_JobSystem.EnqueueMainTick(fn, ctx, owner_token);
 }
 
+// SAM-195: Exec_EnqueueGame/Exec_EnqueuePool live in exec_dispatch.cpp
+// (host-owned executor dispatch); declared in schema_bridge_internal.hpp.
 void Jobs_CancelByOwner(uint64_t owner_token) {
   LARGE_INTEGER qpf{}, t0{};
   QueryPerformanceFrequency(&qpf);
