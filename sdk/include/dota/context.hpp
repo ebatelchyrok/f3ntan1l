@@ -13,6 +13,7 @@
 #include "dota/q.hpp"
 #include "dota/query.hpp"
 #include "dota/reliability.hpp"
+#include "dota/scopes.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/world_objects.hpp"
 
@@ -248,6 +249,13 @@ private:
 // structs qualify as dota::ctx::*.
 struct GameOrders;
 
+// Events usable with GameCtx::Next expose their id as member kEvent
+// (dota::ev wrappers do; raw payload Views carry it only at namespace scope,
+// which MSVC qualified lookup cannot see). A concept, not a function, so
+// tools/api_docs.py skips it like the other concepts in this file.
+template <typename Ev>
+concept HasMemberKEvent = requires { Ev::kEvent; };
+
 // What: game entry point (plan_v3 D-16): g.Me<heroes::Lion>() narrows the
 // local hero to its generated type; g.Me() returns it untyped (Live<CHero>,
 // empty when there is no local hero or you are on another hero).
@@ -368,6 +376,17 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Cost: no allocation, no locks; one verb batch per call at most.
     // Thread: game thread only.
     GameOrders Orders() const noexcept;
+    // What: wait for the next event of type Ev (`co_await g.Next<ev::Death>()`
+    // from a dota::Task; completes with the event Option, empty on timeout).
+    // Ev must expose a member kEvent (dota::ev wrappers do).
+    // Low-level: NextEvent over the Events ring (seq-cursor ListenSince).
+    // Cost: ноль до постановки; опрос каждый тик пока нет события.
+    // Thread: постановка — игровой тик внутри Task.
+    template <typename Ev>
+        requires HasMemberKEvent<Ev>
+    NextEvent Next(float timeout_sec = 5.0f) const noexcept {
+        return NextEvent{Ev::kEvent, timeout_sec};
+    }
     // What: рекордер решений этого контекста (plan_v3 A-19):
     // g.Rec().Decision<"name">(me, pos, ..., chain).
     // Low-level: stateless RecRef над FlightRecorder, без вербов при создании.
