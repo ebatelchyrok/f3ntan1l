@@ -23,6 +23,7 @@
 #include "fn/reflect.hpp"
 #include "fn/result.hpp"
 #include "fn/stop_token.hpp"
+#include "fn/task.hpp"
 
 #include <atomic>
 #include <cstddef>
