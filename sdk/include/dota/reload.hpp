@@ -34,11 +34,13 @@
 //   name/tag-compatible with what the previous Apply produces — in practice
 //   renames (via RenamedFrom markers) and added fields; anything else fails
 //   safe (blob put back for the host rollback), never half-migrated.
-// - DecideBranchFate/CarryBranch carry the Z-07 owner decision: a branch
-//   whose payload version the new code accepts is carried (re-anchored from
-//   the same base epoch, which travels inside the stashed state as a
-//   BranchAnchor); an incompatible branch is recomputed from that base, never
-//   resumed blindly, and the reason is journaled through the host log.
+// - DecideBranchFate/CheckBranchCarry/CarryBranch carry the Z-07 owner
+//   decision: a branch whose payload version the new code accepts is carried
+//   (re-anchored from the same base epoch, which travels inside the stashed
+//   state as a BranchAnchor); an incompatible branch is refused with a reason
+//   and recomputed from that base, never resumed blindly, and the reason is
+//   journaled through the host log. kBranchFormatVersion names the payload
+//   schema the current code accepts.
 //   CarryStashedBranches walks every BranchAnchor stored in the state and
 //   carries it against the restored state version; WireReloadedState and
 //   WireScriptReload call it on the load path, so CarryBranch is production
@@ -140,6 +142,43 @@ constexpr BranchFate DecideBranchFate(uint32_t saved_version,
                                           : BranchFate::Recomputed;
 }
 
+// What: версия формата полезной нагрузки ветви (W-16, SAM-234): схема
+// BranchAnchor, которую принимает текущий код. Несовпадение — отказ
+// в переносе с понятной причиной (см. CheckBranchCarry): ветвь не теряется
+// молча, а пересчитывается с той же основы.
+// Low-level: константа, ни во что не lowers.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+inline constexpr uint32_t kBranchFormatVersion = 1u;
+
+// What: итог проверки переноса ветви: решение владельца и понятная причина
+// (статический литерал, без форматирования чисел).
+// Low-level: plain data, ни во что не lowers.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+struct BranchCarryReport {
+  BranchFate fate;
+  const char* why;
+};
+
+// What: проверяет перенос ветви и называет причину (W-16): совпала версия —
+// перенос с привязкой к основе; нет — отказ с причиной и пересчёт с той же
+// основы, никогда не вслепую. Чистые данные без лога — тестируемое ядро,
+// журнал ведёт CarryBranch.
+// Low-level: сравнение версий, вербов нет.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+constexpr BranchCarryReport CheckBranchCarry(uint32_t saved_version,
+                                             uint32_t current_version) noexcept {
+  if (saved_version == current_version)
+    return BranchCarryReport{BranchFate::Carried,
+                             "branch carried, re-anchor from base epoch"};
+  return BranchCarryReport{
+      BranchFate::Recomputed,
+      "branch refused: payload version mismatch, recompute from base epoch, "
+      "never resume blindly"};
+}
+
 // What: the reload-crossing half of a world branch or unfinished search.
 // Low-level: plain value type, no verbs; stash it inside the plugin state.
 // Cost: none beyond the stash of two scalars.
@@ -153,7 +192,7 @@ struct BranchAnchor {
 };
 
 // What: carries one branch/search anchor across the reload and journals why.
-// Low-level: DecideBranchFate plus one host log line, no other verbs.
+// Low-level: CheckBranchCarry plus one host log line, no other verbs.
 // Cost: one log write on the reload path.
 // Thread: game thread on the transfer step (new generation, before first tick).
 // A carried anchor must be re-anchored from its base epoch, never resumed
@@ -161,13 +200,16 @@ struct BranchAnchor {
 inline BranchFate CarryBranch(const BranchAnchor& saved,
                               uint32_t current_version,
                               std::string_view label) noexcept {
-  const BranchFate fate = DecideBranchFate(saved.version, current_version);
-  if (fate == BranchFate::Carried)
-    config::EmitLog(0, "reload", label, ": branch carried, re-anchor from base");
-  else
-    config::EmitLog(1, "reload", label,
-                    ": branch recomputed from base (payload version mismatch)");
-  return fate;
+  const BranchCarryReport rep = CheckBranchCarry(saved.version, current_version);
+  char suffixed[160]{};
+  suffixed[0] = ':';
+  suffixed[1] = ' ';
+  size_t n = 2u;
+  for (const char* p = rep.why; *p != '\0' && n + 1u < sizeof(suffixed); ++p)
+    suffixed[n++] = *p;
+  suffixed[n] = '\0';
+  config::EmitLog(rep.fate == BranchFate::Carried ? 0 : 1, "reload", label, suffixed);
+  return rep.fate;
 }
 
 namespace detail {
