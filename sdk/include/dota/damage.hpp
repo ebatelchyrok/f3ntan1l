@@ -215,7 +215,8 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
 // math. `ttk` is the {-1} single-cast sentinel (no cast point is known here).
 // What: прогноз урона как значение с доверием (план v3 O-07): итог
 // EvalDamageInstance плюс честность. Доверие 1.0 — детерминированный исход,
-// 0.0 — невалидный вход; модель — predict::kModelLinear.
+// 0.0 — невалидный вход; модель — predict::kModelFormula (статика формул,
+// не позиционный трекинг).
 // Low-level: EvalDamageInstance, без новых вербов и формул.
 // Cost: как один EvalDamage; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
@@ -223,8 +224,8 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
                                     CNPC dst) noexcept {
   const DamageReport rep = EvalDamage(src, spell, dst);
   if (!rep.valid)
-    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelLinear};
-  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelLinear};
+    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelFormula};
+  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelFormula};
 }
 
 // What: то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
@@ -238,9 +239,48 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
   full.victim = dst;
   const DamageReport rep = EvalDamageInstance(full);
   if (!rep.valid)
-    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelLinear};
-  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelLinear};
+    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelFormula};
+  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelFormula};
 }
+
+// What: плоская величина лечения способности (план v3 A-06, heal-сторона
+// Predict): первый положительный спец-ключ из Heal/HealAmount/HealthRestore.
+// Процентные ключи (HealPct и подобные) — другая семантика, не читаются.
+// Low-level: CAbility::Special, без новых вербов и формул.
+// Cost: до трёх чтений спецов; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline Health RawHealAmount(CAbility spell) noexcept {
+  if (!spell)
+    return Health{0};
+  float amount = spell.Special(SpecialKey::Heal);
+  if (!(amount > 0.0f))
+    amount = spell.Special(SpecialKey::HealAmount);
+  if (!(amount > 0.0f))
+    amount = spell.Special(SpecialKey::HealthRestore);
+  return Health{amount > 0.0f ? static_cast<int32_t>(amount) : 0};
+}
+
+// What: прогноз лечения как значение с доверием — симметрия Predict
+// для урона: оценка восстановленного HP. Перегрев (цель почти полна)
+// не вычитается, как Predict не вычитает избыток урона из dealt.
+// Доверие 1.0 — валидный вход, 0.0 — невалидный; модель —
+// predict::kModelFormula.
+// Low-level: RawHealAmount, без новых вербов и формул.
+// Cost: как RawHealAmount; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell,
+                                        CNPC dst) noexcept {
+  if (!src || !spell || !dst || !dst.IsAlive())
+    return fn::Estimate<Health>{Health{0}, 0.0f, predict::kModelFormula};
+  const Health amount = RawHealAmount(spell);
+  if (!(amount.value > 0))
+    return fn::Estimate<Health>{Health{0}, 0.0f, predict::kModelFormula};
+  return fn::Estimate<Health>{amount, 1.0f, predict::kModelFormula};
+}
+
+// Допуск границы убийства: HP целые, урон дробный — добивание в пределах
+// пол-единицы HP считается убийством (округление дробного урона в int-HP).
+inline constexpr float kKillHpTolerance = 0.5f;
 
 // What: убьёт ли каст с учётом регена цели до попадания
 // (план v3 A-06: finger.Kills(target)).
@@ -261,7 +301,7 @@ inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
                                    })
                                    .ValueOr(WorldPos{}));
   const float hp_at_hit = HealthPrediction::PredictHP(dst, delay);
-  return rep.dealt.value + 0.5f >= hp_at_hit;
+  return rep.dealt.value + kKillHpTolerance >= hp_at_hit;
 }
 
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {

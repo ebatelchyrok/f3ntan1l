@@ -68,9 +68,9 @@ inline MinimapPos ToMinimap(WorldPos wp) noexcept {
 namespace dota {
 
 // SAM-205 (plan_v3 A-10): точка и вектор — разные типы. WorldPos — точка
-// (где), WorldVec — смещение (куда и насколько). Путь точка->вектор идёт
-// через именованные операции ниже; legacy точечная арифметика WorldPos
-// оставлена нетронутой ради совместимости плагинов.
+// (где), WorldVec — смещение (куда и насколько). Точечной арифметики нет:
+// точка минус точка — Delta, точка плюс/минус вектор — операторы ниже;
+// удалённые операторы WorldPos в detail/spaces_types.hpp ломают сборку.
 struct WorldVec {
     float x = 0.0f;
     float y = 0.0f;
@@ -108,18 +108,27 @@ struct WorldVec {
     // Cost: без аллокаций; регистры.
     // Thread: any.
     constexpr float LengthSqr() const noexcept { return x * x + y * y + z * z; }
-    // What: длина смещения в юнитах карты.
+    // What: длина смещения в юнитах карты (плоская 2D: игровые дистанции
+    // плоские, как Dist; Delta(a, b).Length() == Dist(a, b) при любом z).
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
     Distance Length() const noexcept {
-        return Distance{std::hypot(x, y, z)};
+        return Distance{std::hypot(x, y)};
     }
     // What: 2D-длина смещения в юнитах карты (игровые дистанции плоские).
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
-    Distance Length2D() const noexcept { return Distance{std::hypot(x, y)}; }
+    Distance Length2D() const noexcept { return Length(); }
+    // What: полная 3D-длина смещения (с учётом высоты; для игровых
+    // дистанций используйте Length()).
+    // Low-level: std::hypot, ни во что не lowers.
+    // Cost: без аллокаций; один корень.
+    // Thread: any.
+    Distance Length3D() const noexcept {
+        return Distance{std::hypot(x, y, z)};
+    }
 };
 
 namespace detail_geom {

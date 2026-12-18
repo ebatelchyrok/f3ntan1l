@@ -26,6 +26,14 @@ struct Tormentor {};
 
 namespace detail_timers {
 
+// What: метка неподдерживаемого тега для Next<Tag>: неизвестный тег обязан
+// ломать сборку, а не молча возвращать sentinel (опечатка в Tag видна сразу).
+// Low-level: чистая compile-time константа, ни во что не lowers.
+// Cost: нет.
+// Thread: any.
+template <typename>
+struct UnsupportedTimerTag : std::false_type {};
+
 // What: доля суток до ближайшей границы ночи (TimeOfDay 0.25..0.75 — день).
 // Low-level: GameRules_GetTimeOfDay + арифметика 600-секундного цикла.
 // Cost: один верб; без аллокаций.
@@ -89,8 +97,16 @@ struct Timers {
       return detail_timers::UntilDay();
     else if constexpr (std::is_same_v<Tag, Roshan>)
       return detail_timers::UntilRoshan();
-    else
+    else if constexpr (std::is_same_v<Tag, Outpost> ||
+                       std::is_same_v<Tag, Tormentor>)
+      // Теги без committed-источника: аванпост/тормент возвращают sentinel
+      // «неизвестно» вместо выдуманных таймингов патча.
       return Duration{-1.0f};
+    else {
+      static_assert(detail_timers::UnsupportedTimerTag<Tag>::value,
+                    "dota::timers::Timers::Next: unsupported tag");
+      return Duration{-1.0f};
+    }
   }
 };
 

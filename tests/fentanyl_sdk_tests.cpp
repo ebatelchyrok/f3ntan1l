@@ -35297,8 +35297,17 @@ bool RunSuiteSam205(const HostBindings &host) {
     const auto est = dmg::Predict(me, laguna, enemy);
     CHECK(est.Confidence() == 1.0f);
     CHECK_NEAR(est.Raw().value, 375.0f, 1.0f);
+    CHECK(est.Model() == predict::kModelFormula);
     CHECK(!dmg::Kills(me, laguna, enemy));
     CHECK(dmg::Kills(me, laguna, creep));
+    // Heal-сторона Predict: bottle лечит 110 (HealthRestore), laguna — нет.
+    CAbility bottle(Handle{s.bottle});
+    const auto heal = dmg::PredictHeal(me, bottle, me);
+    CHECK(heal.Confidence() == 1.0f);
+    CHECK(heal.Raw() == Health{110});
+    CHECK(heal.Model() == predict::kModelFormula);
+    CHECK(dmg::PredictHeal(me, laguna, me).Confidence() == 0.0f);
+    CHECK(dmg::PredictHeal(CNPC{}, bottle, me).Confidence() == 0.0f);
   }
 
   // 3. Items: template lookup, neutral slot, backpack flags, Ready.
@@ -35375,6 +35384,12 @@ bool RunSuiteSam205(const HostBindings &host) {
     CHECK(v.x == 3.0f && v.y == 4.0f);
     CHECK((a + v) == b);
     CHECK(Dist(a, b) == Distance{5.0f});
+    // Плоские дистанции: Delta().Length() == Dist() и при z != 0.
+    CHECK(Delta(WorldPos{0.0f, 0.0f, 0.0f}, WorldPos{3.0f, 4.0f, 5.0f}) ==
+          WorldVec{3.0f, 4.0f, 5.0f});
+    CHECK(Delta(WorldPos{0.0f, 0.0f, 0.0f}, WorldPos{3.0f, 4.0f, 5.0f})
+              .Length() == Dist(WorldPos{0.0f, 0.0f, 0.0f},
+                                WorldPos{3.0f, 4.0f, 5.0f}));
     CHECK_NEAR(DistToSegment(WorldPos{1.0f, 1.0f, 0.0f}, a, b).units,
                0.2f, 1e-4f);
     const WorldPos path[3] = {a, b, WorldPos{3.0f, 8.0f, 0.0f}};
@@ -35395,15 +35410,32 @@ bool RunSuiteSam205(const HostBindings &host) {
                                         Duration{0.0f});
     CHECK(hit.Raw().x > 420.0f && hit.Confidence() == 0.9f);
     CHECK(predict::kModelLinear == where.Model());
+    // Соосная цель без разворота: та же точка, модель поворота.
+    const auto aligned = predict::WithTurn(enemy, Duration{1.0f});
+    CHECK_NEAR(aligned.Raw().x, 720.0f, 1.0f);
+    CHECK(aligned.Confidence() == 0.9f);
+    CHECK(aligned.Model() == predict::kModelTurn);
+    // Путь без препятствий идёт по прямой к линейной цели.
+    const auto pathed = predict::AlongPath(enemy, Duration{1.0f});
+    CHECK(pathed.Model() == predict::kModelPath);
+    CHECK_NEAR(pathed.Raw().x, 720.0f, 100.0f);
+    CHECK_NEAR(pathed.Confidence(), 0.9f * 0.8f, 1e-6f);
+    // Вырожденная ветка a≈0: равные скорости сближения (300 vs 300,
+    // цель идёт на кастера) — корень u = -c/b = 0.7, без fallback.
+    SetSchema(host, s.enemy_hero, "m_vecAbsVelocity",
+              WorldPos{-300.0f, 0.0f, 0.0f});
+    const auto chase = predict::Intercept(me, enemy, Speed{300.0f},
+                                          Duration{0.0f});
+    CHECK_NEAR(chase.Raw().x, 210.0f, 1.0f);
+    CHECK(chase.Confidence() == 0.9f);
   }
 
-  // 8. Enum print/parse from IR (incl. fresh HPRemoval fallback).
+  // 8. Enum print/parse from IR (HPRemoval — именованный raw=8 в таблице).
   {
     CHECK(EnumToString(Enum::TeamNum::Radiant).View() == "Radiant");
     CHECK(EnumFromString<Enum::TeamNum>("Radiant").ValueOr(
               Enum::TeamNum::None) == Enum::TeamNum::Radiant);
-    CHECK(EnumToString(Enum::DamageType::HPRemoval).View() ==
-          "DamageType(8)");
+    CHECK(EnumToString(Enum::DamageType::HPRemoval).View() == "HPRemoval");
     static_assert(static_cast<uint8_t>(Enum::DamageType::HPRemoval) == 8);
   }
 
