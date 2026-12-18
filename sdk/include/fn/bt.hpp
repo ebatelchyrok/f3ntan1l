@@ -275,6 +275,7 @@ inline uint64_t ComputeSpecId(const NodeDesc *nodes, uint16_t n) noexcept {
     h = HashCombine(h, static_cast<uint64_t>(nodes[i].child_count));
     h = HashCombine(h, static_cast<uint64_t>(nodes[i].flags));
     h = HashCombine(h, static_cast<uint64_t>(nodes[i].param));
+    h = HashCombine(h, HashValue(nodes[i].budget_sec));
   }
   return h;
 }
@@ -307,8 +308,9 @@ public:
   Tree(const Tree &) = delete;
   Tree &operator=(const Tree &) = delete;
 
-  // What: структурная проверка спеки (диапазоны, арности, счётчики).
-  // Low-level: сканы массива, без вербов.
+  // What: структурная проверка спеки (диапазоны, арности, счётчики,
+  // ацикличность: спека — дерево/лес, цикл уходит в бесконечную рекурсию).
+  // Low-level: сканы массива + итеративный DFS, без вербов.
   // Cost: O(узлы^2), без аллокаций.
   // Thread: owning thread.
   bool Validate() const noexcept {
@@ -368,6 +370,44 @@ public:
         if (d.kind == Kind::Guard && d.cond == nullptr)
           return false;
         break;
+      default:
+        return false; // неизвестный Kind: Tick молча отдал бы Failure
+      }
+    }
+    // Ацикличность (итеративный DFS от каждого узла — спека может быть лесом;
+    // самоподчинение ловится как цикл длиной 1).
+    uint8_t mark[kBtMaxNodes] = {}; // 0 — новый, 1 — в стеке, 2 — готов
+    int16_t stack[kBtMaxNodes] = {};
+    uint8_t next[kBtMaxNodes] = {};
+    for (uint16_t r = 0; r < n_; ++r) {
+      if (mark[r] != 0)
+        continue;
+      uint16_t sp = 0;
+      stack[0] = static_cast<int16_t>(r);
+      next[0] = 0;
+      mark[r] = 1;
+      while (true) {
+        const uint16_t i = static_cast<uint16_t>(stack[sp]);
+        const NodeDesc &d = nodes_[i];
+        if (next[sp] < d.child_count) {
+          const uint16_t c =
+              static_cast<uint16_t>(d.first_child + next[sp]++);
+          if (mark[c] == 1)
+            return false;
+          if (mark[c] == 0) {
+            if (sp + 1 >= kBtMaxNodes)
+              return false;
+            ++sp;
+            stack[sp] = static_cast<int16_t>(c);
+            next[sp] = 0;
+            mark[c] = 1;
+          }
+        } else {
+          mark[i] = 2;
+          if (sp == 0)
+            break;
+          --sp;
+        }
       }
     }
     return true;
@@ -525,6 +565,8 @@ public:
   // Cost: O(узлы), без аллокаций.
   // Thread: owning thread.
   template <size_t N> void WriteDot(fn::StrBuf<N> &sb) const noexcept {
+    if (!Usable())
+      return;
     sb.Append("digraph bt {\n");
     for (uint16_t i = 0; i < n_; ++i) {
       sb.Append("n");
@@ -550,6 +592,8 @@ public:
   // Cost: O(узлы + слоты + трасса), без аллокаций.
   // Thread: owning thread.
   template <typename Buf> void WriteJson(fn::JsonWriter<Buf> &w) const noexcept {
+    if (!Usable())
+      return;
     w.beginObject();
     w.key("spec");
     w.value(spec_id_);
@@ -589,6 +633,17 @@ public:
       w.value(board_.f64[i].id);
       w.key("v");
       w.value(board_.f64[i].value, 3);
+      w.endObject();
+    }
+    w.endArray();
+    w.key("b");
+    w.beginArray();
+    for (uint32_t i = 0; i < board_.b.Size(); ++i) {
+      w.beginObject();
+      w.key("id");
+      w.value(board_.b[i].id);
+      w.key("v");
+      w.value(board_.b[i].value);
       w.endObject();
     }
     w.endArray();
@@ -652,12 +707,14 @@ private:
   // Low-level: рекурсия по детям + запись Cancelled, без вербов.
   // Cost: O(поддерево).
   // Thread: owning thread.
-  void ResetSubtree(uint16_t i, float now_sec, uint64_t reason) noexcept {
-    if (i >= n_)
-      return; // битая спека без Validate: игнор вместо OOB
+  void ResetSubtree(uint16_t i, float now_sec, uint64_t reason,
+                    uint16_t depth = 0) noexcept {
+    if (i >= n_ || depth > n_)
+      return; // битая спека без Validate: игнор вместо OOB/рекурсии
     const NodeDesc &d = nodes_[i];
     for (uint8_t c = 0; c < d.child_count; ++c)
-      ResetSubtree(static_cast<uint16_t>(d.first_child + c), now_sec, reason);
+      ResetSubtree(static_cast<uint16_t>(d.first_child + c), now_sec, reason,
+                   depth + 1);
     cursor_[i] = -1;
     if (d.kind == Kind::Timeout || d.kind == Kind::Cooldown)
       stamp_[i] = 0.0f;
@@ -675,9 +732,9 @@ private:
   // Low-level: switch + хуки плагина, без вербов хоста.
   // Cost: O(поддерево), без аллокаций.
   // Thread: owning thread.
-  BrickStatus TickNode(uint16_t i, void *ctx, float now_sec,
-                       float dt_sec) noexcept {
-    if (i >= n_)
+  BrickStatus TickNode(uint16_t i, void *ctx, float now_sec, float dt_sec,
+                       uint16_t depth = 0) noexcept {
+    if (i >= n_ || depth > n_)
       return BrickStatus::Failure; // битая спека без Validate
     const NodeDesc &d = nodes_[i];
     switch (d.kind) {
@@ -698,22 +755,22 @@ private:
       return s;
     }
     case Kind::Sequence:
-      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/false);
+      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/false, depth + 1);
     case Kind::Selector:
-      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/true);
+      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/true, depth + 1);
     case Kind::Parallel:
-      return TickParallel(i, ctx, now_sec, dt_sec);
+      return TickParallel(i, ctx, now_sec, dt_sec, depth + 1);
     case Kind::Repeat:
-      return TickRepeat(i, ctx, now_sec, dt_sec);
+      return TickRepeat(i, ctx, now_sec, dt_sec, depth + 1);
     case Kind::Retry:
-      return TickRetry(i, ctx, now_sec, dt_sec);
+      return TickRetry(i, ctx, now_sec, dt_sec, depth + 1);
     case Kind::Timeout:
-      return TickTimeout(i, ctx, now_sec, dt_sec);
+      return TickTimeout(i, ctx, now_sec, dt_sec, depth + 1);
     case Kind::Cooldown:
-      return TickCooldown(i, ctx, now_sec, dt_sec);
+      return TickCooldown(i, ctx, now_sec, dt_sec, depth + 1);
     case Kind::Invert: {
-      const BrickStatus s =
-          TickNode(static_cast<uint16_t>(d.first_child), ctx, now_sec, dt_sec);
+      const BrickStatus s = TickNode(static_cast<uint16_t>(d.first_child), ctx,
+                                     now_sec, dt_sec, depth + 1);
       BrickStatus out = s;
       if (s == BrickStatus::Success)
         out = BrickStatus::Failure;
@@ -735,7 +792,7 @@ private:
         Note(i, BrickStatus::Failure, now_sec, d.key);
         return BrickStatus::Failure;
       }
-      const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec);
+      const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
       Note(i, s, now_sec, d.key);
       return s;
     }
@@ -749,7 +806,7 @@ private:
   // Cost: O(дети + сбросы), без аллокаций.
   // Thread: owning thread.
   BrickStatus TickSequence(uint16_t i, void *ctx, float now_sec, float dt_sec,
-                          bool select) noexcept {
+                          bool select, uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
     const bool reactive = (d.flags & kBtReactive) != 0;
     int16_t begin = 0;
@@ -763,7 +820,7 @@ private:
         Note(i, BrickStatus::Failure, now_sec, d.key);
         return BrickStatus::Failure; // битая спека без Validate
       }
-      const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec);
+      const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
       if (s == BrickStatus::Running) {
         if (reactive && prev >= 0 && prev != k)
           ResetSubtree(static_cast<uint16_t>(d.first_child + prev), now_sec,
@@ -822,8 +879,8 @@ private:
   // Low-level: цикл по детям, сброс остальных по решению, без вербов.
   // Cost: O(дети + сбросы), без аллокаций.
   // Thread: owning thread.
-  BrickStatus TickParallel(uint16_t i, void *ctx, float now_sec,
-                           float dt_sec) noexcept {
+  BrickStatus TickParallel(uint16_t i, void *ctx, float now_sec, float dt_sec,
+                           uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
     const uint16_t need =
         d.param != 0 ? d.param : static_cast<uint16_t>(d.child_count);
@@ -835,7 +892,7 @@ private:
         Note(i, BrickStatus::Failure, now_sec, d.key);
         return BrickStatus::Failure; // битая спека без Validate
       }
-      const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec);
+      const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
       if (s == BrickStatus::Success)
         ++succ;
       else if (s == BrickStatus::Running || s == BrickStatus::Idle)
@@ -862,11 +919,11 @@ private:
   // Low-level: счётчик в cursor_, сброс по терминалу, без вербов.
   // Cost: O(1) + тик ребёнка.
   // Thread: owning thread.
-  BrickStatus TickRepeat(uint16_t i, void *ctx, float now_sec,
-                        float dt_sec) noexcept {
+  BrickStatus TickRepeat(uint16_t i, void *ctx, float now_sec, float dt_sec,
+                       uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
     const uint16_t c = static_cast<uint16_t>(d.first_child);
-    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec);
+    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
     if (s == BrickStatus::Running) {
       Note(i, BrickStatus::Running, now_sec, d.key);
       return BrickStatus::Running;
@@ -894,11 +951,11 @@ private:
   // Low-level: счётчик в cursor_, сброс ребёнка, без вербов.
   // Cost: O(1) + тик ребёнка.
   // Thread: owning thread.
-  BrickStatus TickRetry(uint16_t i, void *ctx, float now_sec,
-                       float dt_sec) noexcept {
+  BrickStatus TickRetry(uint16_t i, void *ctx, float now_sec, float dt_sec,
+                      uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
     const uint16_t c = static_cast<uint16_t>(d.first_child);
-    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec);
+    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
     if (s == BrickStatus::Running) {
       Note(i, BrickStatus::Running, now_sec, d.key);
       return BrickStatus::Running;
@@ -925,8 +982,8 @@ private:
   // Low-level: старт в stamp_, сброс по сроку, без вербов.
   // Cost: O(1) + тик ребёнка.
   // Thread: owning thread.
-  BrickStatus TickTimeout(uint16_t i, void *ctx, float now_sec,
-                         float dt_sec) noexcept {
+  BrickStatus TickTimeout(uint16_t i, void *ctx, float now_sec, float dt_sec,
+                        uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
     const uint16_t c = static_cast<uint16_t>(d.first_child);
     if (cursor_[i] < 0) {
@@ -939,7 +996,7 @@ private:
       Note(i, BrickStatus::Failure, now_sec, detail::kReasonTimeout);
       return BrickStatus::Failure;
     }
-    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec);
+    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
     if (s == BrickStatus::Running) {
       Note(i, BrickStatus::Running, now_sec, d.key);
       return BrickStatus::Running;
@@ -953,15 +1010,15 @@ private:
   // Low-level: метка в stamp_, ребёнок не тикает в окне, без вербов.
   // Cost: O(1) (+ тик ребёнка вне окна).
   // Thread: owning thread.
-  BrickStatus TickCooldown(uint16_t i, void *ctx, float now_sec,
-                          float dt_sec) noexcept {
+  BrickStatus TickCooldown(uint16_t i, void *ctx, float now_sec, float dt_sec,
+                           uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
     const uint16_t c = static_cast<uint16_t>(d.first_child);
     if (cursor_[i] >= 0 && now_sec - stamp_[i] < d.budget_sec) {
       Note(i, BrickStatus::Failure, now_sec, d.key);
       return BrickStatus::Failure;
     }
-    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec);
+    const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
     if (s == BrickStatus::Running) {
       Note(i, BrickStatus::Running, now_sec, d.key);
       return BrickStatus::Running;
