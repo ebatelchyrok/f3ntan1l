@@ -35375,10 +35375,11 @@ bool RunSuiteSam205(const HostBindings &host) {
     CHECK(v.x == 3.0f && v.y == 4.0f);
     CHECK((a + v) == b);
     CHECK(Dist(a, b) == Distance{5.0f});
-    CHECK(DistToSegment(WorldPos{1.0f, 1.0f, 0.0f}, a, b) ==
-          Distance{0.2f});
+    CHECK_NEAR(DistToSegment(WorldPos{1.0f, 1.0f, 0.0f}, a, b).units,
+               0.2f, 1e-4f);
     const WorldPos path[3] = {a, b, WorldPos{3.0f, 8.0f, 0.0f}};
-    CHECK(DistToPath(WorldPos{0.0f, 4.0f, 0.0f}, path) == Distance{1.8f});
+    CHECK_NEAR(DistToPath(WorldPos{0.0f, 4.0f, 0.0f}, path).units, 2.4f,
+               1e-4f);
     CHECK(!fn::Format<64>("{}", a).View().empty());
     CHECK(!fn::Format<64>("{}", v).View().empty());
   }
