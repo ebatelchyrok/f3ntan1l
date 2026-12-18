@@ -496,7 +496,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # CI fix 2 +234, round 2 +948, disjoint files) = 11862034 at 88 files,
 # re-measured via this tool's output on the merged tree (per-side deltas add
 # exactly, omni ratio steady at 2.25x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11862034
+# SAM-205 CI fix 3 (Velocity reads m_vecAbsVelocity): 11862034 -> 11862141
+# (+107: entities.hpp gains the canonical-field comment + multiline return,
+# nothing enters or leaves the closure); re-measured via this tool's output.
+CLOSURE_BYTES_PIN = 11862141
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

@@ -2945,7 +2945,10 @@ public:
                Enum::ModifierFunction::
                    MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE_UNIQUE_2);
   }
-  Vec3 Velocity() const noexcept { return Field<fields::Velocity>(); }
+  // Canonical NPC velocity: m_vecAbsVelocity, the same field NPC_PredictPos reads.
+  Vec3 Velocity() const noexcept {
+    return Field<schema::FieldId::m_vecAbsVelocity>();
+  }
   SpellShield Shields() const noexcept {
     SpellShield shield{};
     shield.linken = HasLinkensProtected();
