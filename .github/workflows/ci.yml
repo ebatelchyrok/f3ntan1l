@@ -142,6 +142,12 @@ jobs:
       - name: no syntactic user macros
         if: ${{ !cancelled() }}
         run: just macro-gate
+      # SAM-207 (plan v3 B3-11 A-14): пиксельные константы в plugins/ — только
+      # через ui-токены (Spacing/Dp/Font/Ink), типизированные литералы и
+      # именованные константы.
+      - name: ui token gate (no bare pixels)
+        if: ${{ !cancelled() }}
+        run: just ui-tokens-gate
       # SAM-198 (plan_v3 B3-2 A-25/A-26): имена API без Get, запрет
       # legacy-неймспейсов/строковых вызовов, статики только по пинам.
       - name: api naming rules (A-25)
