@@ -79,7 +79,7 @@ inline void Text(std::string_view text) noexcept {
     detail::g_Api->Ui_Text(text);
 }
 
-inline void TextColored(Color color, std::string_view text) noexcept {
+inline void TextColored(::dota::Color color, std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_TextColored)
     detail::g_Api->Ui_TextColored(color, text);
 }
@@ -188,13 +188,13 @@ inline UiResponse InputText(std::string_view label, char (&out)[N],
   return InputText(label, out, N, out_used);
 }
 
-inline UiResponse ColorEdit(std::string_view label, Color *color) noexcept {
+inline UiResponse ColorEdit(std::string_view label, ::dota::Color *color) noexcept {
   return detail::g_Api && detail::g_Api->Ui_ColorEdit
              ? detail::g_Api->Ui_ColorEdit(label, color)
              : UiResponse{};
 }
 
-inline UiResponse ColorEdit(std::string_view label, Color &color) noexcept {
+inline UiResponse ColorEdit(std::string_view label, ::dota::Color &color) noexcept {
   return ColorEdit(label, &color);
 }
 
@@ -224,7 +224,7 @@ inline void PopStyleVar() noexcept {
     detail::g_Api->Ui_PopStyleVar();
 }
 
-inline bool PushStyleColor(UiStyleColor kind, Color color) noexcept {
+inline bool PushStyleColor(UiStyleColor kind, ::dota::Color color) noexcept {
   const auto k = static_cast<uint8_t>(kind);
   if (k > static_cast<uint8_t>(UiStyleColor::Border))
     return false;
@@ -577,7 +577,7 @@ private:
 
 class StyleColor {
 public:
-  StyleColor(UiStyleColor kind, Color color) noexcept
+  StyleColor(UiStyleColor kind, ::dota::Color color) noexcept
       : pushed_(PushStyleColor(kind, color)) {}
 
   ~StyleColor() noexcept {

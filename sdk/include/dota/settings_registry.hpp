@@ -702,11 +702,11 @@ template <typename Schema> struct Registry {
     detail_settings::SkipWs(c);
     if (c.p < c.end)
       return Fail(rep, JsonError::TrailingGarbage, c.line);
-    // Ревью-1 (m_version): файл новее схемы раньше грузился молча —
-    // миграции вперёд нет (только RenamedFrom), поэтому помечаем отчёт.
-    // Значения при этом применяются как обычно (graceful, не отказ).
+    // Файл новее схемы: миграции вперёд нет (только RenamedFrom), поэтому
+    // неуспешная загрузка откатывается в дефолт через Fail — как любая другая
+    // ошибка парсинга, без частично применённых значений.
     if (file_version > SchemaVersion<Schema>())
-      NoteError(rep, JsonError::VersionMismatch, version_line);
+      return Fail(rep, JsonError::VersionMismatch, version_line);
     if (active_len > 0) {
       if (!SelectProfile({active_name, active_len})) {
         // Висячая ссылка на удалённый вручную профиль: база уже применена,
@@ -966,7 +966,15 @@ template <typename Schema> struct Registry {
     return out;
   }
 
-  // What: снимок схемы для героя (cfg.For(heroes::Lion), имя "hero:<число>").
+  // What: снимок схемы для типа героя (cfg.For<heroes::Lion>()).
+  // Low-level: HeroT::kHeroId -> For(HeroId) выше; без вербов.
+  // Cost: O(поля) на стеке вызывающего; нет аллокаций.
+  // Thread: любой поток.
+  template <typename HeroT> Schema For() const noexcept {
+    return For(HeroT::kHeroId);
+  }
+
+  // What: снимок схемы для героя (cfg.For(HeroId::Lion), имя "hero:<число>").
   // Low-level: StrBuf-имя + For выше.
   // Cost: O(поля) на стеке вызывающего; нет аллокаций.
   // Thread: любой поток.
