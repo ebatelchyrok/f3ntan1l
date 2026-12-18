@@ -430,7 +430,11 @@ inline FontHandle LoadFont(
     std::string_view name,
     Enum::FontCreate flags = Enum::FontCreate::AntiAlias,
     int32_t weight = 400) noexcept {
-    return detail::g_Api ? detail::g_Api->Render_LoadFont(name, static_cast<uint32_t>(flags), weight) : 0;
+    // SAM-207: a partial table (headless fake, older host) may lack the verb;
+    // siblings (Text/Circle/...) check theirs, so check it here as well.
+    if (!detail::g_Api || !detail::g_Api->Render_LoadFont)
+        return 0;
+    return detail::g_Api->Render_LoadFont(name, static_cast<uint32_t>(flags), weight);
 }
 
 inline FontHandle LoadSystemFont(

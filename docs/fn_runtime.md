@@ -487,6 +487,54 @@ Control-code mapping ExecError -> провод E: тождество для Exec
 `Jobs_CancelByOwner` снимает `pump_armed_` — следующий waiter перевзводит
 помпу (`WaitTicks` отмотке не подвержен: шкала тиков относительная).
 
+### 7.7. Исполнители (SAM-195, plan v3 R-21)
+
+Корутина знает, где продолжится, через исполнителя, а не через глобальный
+пул. Концепт `fn::Executor` (`fn/exec_sched.hpp`): `Enqueue(fn, ctx)` плюс
+три статических трейта (`kIsMainTick`, `kCanEmitOrders`, `kAffinity`).
+Диспетч идёт через вербы хоста — на новом хосте через `Exec_*`, на старом
+(same-major загрузка без манифеста) через legacy-цепочку `Jobs_*` за
+версионным гейтом, инлайн — только когда хост не даёт ни одного верба
+доставки. Локального пула в плагине нет, тяжёлое планирование (пулы,
+кража работы, очереди, таймеры) живёт в хосте
+(`host/src/job_scheduler.hpp`, вербы `Jobs_*`).
+
+| Исполнитель | Где продолжает | Верб |
+|---|---|---|
+| `GameExec` | игровой поток, фаза `Decide` | `Exec_EnqueueGame` (поверх `Jobs_EnqueueMainTick`) |
+| `PoolExec` | пул воркеров | `Exec_EnqueuePool` (Spawn-Inherit + `Jobs_EnqueueAsync`-фолбэк внутри) |
+| `IdleExec` | фоновая полоса (E-ядра) | `Exec_EnqueueIdle` (LaneSubmit-Background + `Jobs_EnqueueAsync`-фолбэк внутри) |
+| `InlineExec` | тут же, без переключения | нет (тесты, ветви) |
+| `ReplayExec` | очередь FIFO, `Drain()` вручную | нет (повтор, тесты) |
+
+`g.On<fn::Worker>()` — сахар над переходом на `PoolExec`
+(`dota::ctx::detail::SchedFor<fn::Worker>`). Тесты подменяют исполнители на
+`InlineExec`/`ReplayExec` без изменения кода плагина: сценарий templated по
+исполнителю, `ReplayExec` хранит очередь в caller-owned буфере, поэтому копии
+исполнителя делят одно хранилище и дренируются централизованно; гард
+реентерабельности `Drain` — в общем слове очереди (старший бит `*size`), виден
+всем копиям, `sizeof(ReplayExec) == 24`. `ReplayExec` — однопроизводительный:
+ровно один поток пишет (`Enqueue`), дренирует один поток, конкурентных
+`Enqueue`/`Drain` нет (слово очереди — не атомик, гонка теряет задачи).
+
+Размер (замер на этом дереве, сумма on-disk байт `#include "..."`-замыкания
+из `sdk/include`; прокси компилированного образа — препроцессированный TU
+и `.obj` считает Windows CI через gen-budget/bench): в `fn/exec_sched.hpp`
+удалены legacy-цепочки `Jobs_*` из `Game/Pool/Idle` — горячий путь каждого
+исполнителя на новом хосте это один верб `Exec_*`
+(`host/src/exec_dispatch.cpp`), в образе плагина цепочек больше нет. Старые
+хосты отбраковывают плагины с манифестом при загрузке
+(`DotaPluginAbiRequires`, `AbiGateCheck`: TooNew до `OnLoad`), угол без
+манифеста деградирует в инлайн, sender-пути отказывают `WrongThread`.
+Байты кода без комментариев и пустых строк, раунд к раунду: `exec_sched`
+11253 → 10743 (−510), `exec_core` 98216 → 98161 (−55); сумма on-disk байт
+`#include "..."`-замыкания из `sdk/include`: TU только с `fn/exec_sched.hpp` —
+18 заголовков / 611482 байт против 39 / 1122145 у полного P2300-стека
+`fn/exec.hpp` (executor-only TU не инстанцирует `exec_core`/`exec_algo`).
+P2300-комбинаторы (`exec_core`/`exec_algo`) — шаблоны, в хост не переносятся
+без explicit instantiation (совместимость SAM-58/59); снапшот и
+не-Background полосы верба пока не имеют (волна 3, ABI bump).
+
 ## 8. `fn::reflect` — поля агрегатов без макросов (SAM-113)
 
 Фундамент Ф6 (меню из `Config`, persist, hot reload, инспекторы — отдельные

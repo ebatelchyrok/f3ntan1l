@@ -33,13 +33,11 @@ template <typename T>
 concept IsPipeClosure = std::is_base_of_v<ClosureTag, T>;
 
 template <typename Sched>
-concept IsScheduler = requires(Sched& s, void (*fn)(void*) noexcept, void* ctx) {
-    s.Enqueue(fn, ctx);
-};
+concept IsScheduler = ::fn::Executor<Sched>;
 
 // Order-emission capability (task §5): kCanEmitOrders names emitters (full notes: docs/fn_runtime.md §7).
 template <typename Sched>
-concept CanEmitOrders = IsScheduler<Sched> && Sched::kCanEmitOrders;
+concept CanEmitOrders = ::fn::Executor<Sched> && Sched::kCanEmitOrders;
 
 // Emission gate for §5: order-emission sites call this with their delivery
 // scheduler. First callers are the SAM-60 phased verbs.
@@ -256,7 +254,9 @@ template <typename Sched>
 inline bool TickDeliveryAvailable() noexcept {
     if constexpr (!Sched::kIsMainTick) return true;
     const auto* api = ::dota::detail::g_Api;
-    return api && api->Jobs_EnqueueMainTick;
+    // Verb-only: the legacy MainTick verb proves nothing now. Old hosts
+    // (manifest-less corner) report unavailable; the hop refuses WrongThread.
+    return exec::ExecHostDetail::GameReady(api);
 }
 
 inline bool OnMainThread() noexcept {
@@ -1259,17 +1259,17 @@ constexpr auto Just(T0&& v0, T1&& v1, Rest&&... rest) noexcept {
     return detail::JustSender<TupT>{{}, TupT{std::forward<T0>(v0), std::forward<T1>(v1), std::forward<Rest>(rest)...}};
 }
 
-template <detail::IsScheduler Sched>
+template <::fn::Executor Sched>
 constexpr auto Schedule(Sched sched) noexcept {
     return detail::ScheduleSender<std::decay_t<Sched>>{{}, std::move(sched)};
 }
 
-template <detail::IsScheduler Sched>
+template <::fn::Executor Sched>
 constexpr auto ContinuesOn(Sched sched) noexcept {
     return detail::ContinuesOnClosure<std::decay_t<Sched>>{{}, std::move(sched)};
 }
 
-template <typename Sender, detail::IsScheduler Sched>
+template <typename Sender, ::fn::Executor Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
     return detail::ContinuesOnSender<std::decay_t<Sender>, std::decay_t<Sched>>{

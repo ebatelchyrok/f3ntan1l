@@ -1070,6 +1070,9 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Jobs_CurrentTask = nullptr;
     api->Jobs_BoostTask = nullptr;
     api->Jobs_UnboostTask = nullptr;
+    api->Exec_EnqueueGame = nullptr;
+    api->Exec_EnqueuePool = nullptr;
+    api->Exec_EnqueueIdle = nullptr;
     api->Planner_SubmitIntent = nullptr;
     api->Planner_IsScopePreempted = nullptr;
     api->Planner_ReleaseScope = nullptr;

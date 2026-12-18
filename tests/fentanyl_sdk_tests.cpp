@@ -1,6 +1,7 @@
 #include <dota/ability_traits.hpp>
 #include <dota/ability_values.hpp>
 #include <dota/generated/heroes/facets.gen.hpp>
+#include <dota/heroes/lion.hpp>
 #include <dota/talent_bonus.hpp>
 #include <dota/coff_caps.hpp>
 #include <dota/columns.hpp>
@@ -5467,6 +5468,10 @@ struct Suite6cProbe {
 };
 struct Suite6cFakeSched {
   static constexpr bool kIsMainTick = true;
+  // SAM-195: fn::Executor traits (Schedule/ContinuesOn constrain on them).
+  static constexpr fn::exec::Affinity kAffinity =
+      fn::exec::Affinity::MainTick;
+  static constexpr bool kCanEmitOrders = false;
   Suite6cProbe *probe = nullptr;
   void Enqueue(void (*fn)(void *) noexcept, void *ctx) noexcept {
     if (probe) {
@@ -26327,7 +26332,11 @@ bool RunSuiteSam164(const HostBindings &host,
   // (Menu_GetHotkeyVk/Mode/SetHotkey, 595-597) = 598.
   // SAM-191: +1 Appendix [Group:Arch] верб (Supervision_ReportComponentFault,
   // 598) = 599.
-  CHECK(kApiVerbCount == 599u);
+  // SAM-195: +2 Appendix [Group:Jobs] верба (Exec_EnqueueGame/Exec_EnqueuePool,
+  // 599-600) = 601.
+  // SAM-195 round 2: +1 Appendix [Group:Jobs] верб (Exec_EnqueueIdle,
+  // 601) = 602.
+  CHECK(kApiVerbCount == 602u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -27136,7 +27145,7 @@ bool RunSuiteSam179(const HostBindings &host,
     fake.version = dota::detail::kCurrentApiVersion;
     fake.Input_WasKeyPressed = &suite179::FakeWasKeyPressed;
     dota::detail::g_Api = &fake;
-    reg.BindProfileHotkey(Hotkey{113, 0});
+    reg.BindProfileHotkey(fn::settings::Hotkey{113, 0});
     suite179::g_key_pressed = false;
     suite179::g_key_vk = 113;
     CHECK(!reg.PollProfileHotkey());
@@ -27195,6 +27204,396 @@ bool RunSuiteSam179(const HostBindings &host,
   }
 
   std::printf("[Suite SAM-179] PASSED\\n");
+  return true;
+}
+
+// ==================== SUITE SAM-207: UI on tokens, hotkeys, config profiles
+// plan_v3 B3-11 (A-14/A-15/A-16/M-15/M-17): tokenized draw (Spacing/Font/Ink
+// + Dp), one-API canvases (World/Screen/Minimap), React-style State/Effect,
+// typed Hotkey with a shared cross-plugin conflict board, draw middlewares
+// (clip/DPI/alpha/streamer layers), config profiles per hero (For<HeroT>),
+// version migration of settings.
+namespace suite207 {
+
+char g_log[4096]{};
+size_t g_len = 0;
+
+void LogReset() noexcept {
+  g_len = 0;
+  g_log[0] = '\0';
+}
+
+void LogPut(std::string_view s) noexcept {
+  size_t n = s.size();
+  if (g_len + n >= sizeof(g_log))
+    n = sizeof(g_log) - g_len - 1;
+  for (size_t i = 0; i < n; ++i)
+    g_log[g_len++] = s[i];
+  g_log[g_len] = '\0';
+}
+
+void LogFmt(const char *fmt, int32_t a, double b, const char *txt, size_t txt_n,
+            double x, double y, uint32_t r, uint32_t g, uint32_t b2,
+            uint32_t al) noexcept {
+  char tmp[256]{};
+  const int n =
+      std::snprintf(tmp, sizeof(tmp), fmt, a, b, static_cast<int>(txt_n), txt,
+                    x, y, r, g, b2, al);
+  if (n > 0)
+    LogPut({tmp, static_cast<size_t>(n) < sizeof(tmp)
+                       ? static_cast<size_t>(n)
+                       : sizeof(tmp) - 1});
+}
+
+dota::Vec2 FakeScreenSize() noexcept { return {1920.0f, 1080.0f}; }
+
+dota::ScreenPoint FakeW2S(dota::Vec3 v) noexcept {
+  return {{v.x, v.y}, true};
+}
+
+dota::Vec2 FakeW2M(dota::Vec3) noexcept { return {50.0f, 60.0f}; }
+
+void FakeText(int32_t font, float size, std::string_view text, dota::Vec2 pos,
+              dota::Color col) noexcept {
+  LogFmt("T|%d|%.1f|%.*s|%.1f|%.1f|%u,%u,%u,%u|", font, size, text.data(),
+         text.size(), pos.x, pos.y, col.r, col.g, col.b, col.a);
+}
+
+void FakeRect(dota::Vec2 a, dota::Vec2 b, dota::Color col,
+              float rounding) noexcept {
+  char tmp[256]{};
+  const int n = std::snprintf(
+      tmp, sizeof(tmp), "R|%.1f|%.1f|%.1f|%.1f|%u,%u,%u,%u|%.1f|", a.x, a.y, b.x,
+      b.y, col.r, col.g, col.b, col.a, static_cast<double>(rounding));
+  if (n > 0)
+    LogPut({tmp, static_cast<size_t>(n) < sizeof(tmp)
+                       ? static_cast<size_t>(n)
+                       : sizeof(tmp) - 1});
+}
+
+void FakeCircle(dota::Vec2 c, float radius, dota::Color col,
+                float thick) noexcept {
+  char tmp[256]{};
+  const int n = std::snprintf(
+      tmp, sizeof(tmp), "C|%.1f|%.1f|%.1f|%u,%u,%u,%u|%.1f|", c.x, c.y,
+      static_cast<double>(radius), col.r, col.g, col.b, col.a,
+      static_cast<double>(thick));
+  if (n > 0)
+    LogPut({tmp, static_cast<size_t>(n) < sizeof(tmp)
+                       ? static_cast<size_t>(n)
+                       : sizeof(tmp) - 1});
+}
+
+void FakeCircle3(dota::Vec3 c, float radius, dota::Color col,
+                 float thick) noexcept {
+  char tmp[256]{};
+  const int n = std::snprintf(
+      tmp, sizeof(tmp), "C3|%.1f|%.1f|%.1f|%.1f|%u,%u,%u,%u|%.1f|", c.x, c.y,
+      c.z, static_cast<double>(radius), col.r, col.g, col.b, col.a,
+      static_cast<double>(thick));
+  if (n > 0)
+    LogPut({tmp, static_cast<size_t>(n) < sizeof(tmp)
+                       ? static_cast<size_t>(n)
+                       : sizeof(tmp) - 1});
+}
+
+void FakeLine2(dota::Vec2 a, dota::Vec2 b, dota::Color col,
+               float thick) noexcept {
+  char tmp[256]{};
+  const int n = std::snprintf(
+      tmp, sizeof(tmp), "L2|%.1f|%.1f|%.1f|%.1f|%u,%u,%u,%u|%.1f|", a.x, a.y,
+      b.x, b.y, col.r, col.g, col.b, col.a, static_cast<double>(thick));
+  if (n > 0)
+    LogPut({tmp, static_cast<size_t>(n) < sizeof(tmp)
+                       ? static_cast<size_t>(n)
+                       : sizeof(tmp) - 1});
+}
+
+void FakeLine3(dota::Vec3 a, dota::Vec3 b, dota::Color col,
+               float thick) noexcept {
+  char tmp[256]{};
+  const int n = std::snprintf(
+      tmp, sizeof(tmp), "L3|%.1f|%.1f|%.1f|%.1f|%.1f|%.1f|%u,%u,%u,%u|%.1f|",
+      a.x, a.y, a.z, b.x, b.y, b.z, col.r, col.g, col.b, col.a,
+      static_cast<double>(thick));
+  if (n > 0)
+    LogPut({tmp, static_cast<size_t>(n) < sizeof(tmp)
+                       ? static_cast<size_t>(n)
+                       : sizeof(tmp) - 1});
+}
+
+bool FakeKeyDown(uint32_t vk) noexcept { return vk == 0x20; }
+bool FakeKeyPressed(uint32_t vk) noexcept { return vk == 0x20; }
+
+struct Sam207HeroCfg {
+  fn::settings::Setting<int32_t> radius{100, "Radius"};
+};
+
+struct Sam207MigV2 {
+  static constexpr uint32_t kSettingsVersion = 2;
+  fn::settings::Setting<int32_t> retries{3, "Retries"};
+  fn::settings::Setting<float> scale{1.5f, "Scale"};
+  fn::settings::RenamedFrom<"old_retries", "retries"> mig{};
+};
+
+} // namespace suite207
+
+bool RunSuiteSam207(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  (void)host;
+  CHECK(api != nullptr);
+  CHECK(dota::detail::g_Api != nullptr);
+  std::printf("[Suite SAM-207] tokens, canvases, hotkeys, profiles, migration...\\n");
+
+  // QA-1: golden draw sequence of the 5 components + one-API canvases on a
+  // render stub (DPI scale is exactly 1 at 1920x1080, font falls back to 0).
+  {
+    dota::detail::CoreApiTable fake{};
+    fake.version = dota::detail::kCurrentApiVersion;
+    fake.Render_ScreenSize = &suite207::FakeScreenSize;
+    fake.Render_WorldToScreen = &suite207::FakeW2S;
+    fake.Gui_WorldToMinimap = &suite207::FakeW2M;
+    fake.Render_Text = &suite207::FakeText;
+    fake.Render_FilledRect = &suite207::FakeRect;
+    fake.Render_Circle2D = &suite207::FakeCircle;
+    fake.Render_Circle3D = &suite207::FakeCircle3;
+    fake.Render_Line2D = &suite207::FakeLine2;
+    fake.Render_Line3D = &suite207::FakeLine3;
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::g_Api = &fake;
+    suite207::LogReset();
+    const dota::Color red = dota::Color::Red();
+    dota::Panel(dota::Vec2{10.0f, 20.0f}, dota::Vec2{200.0f, 100.0f}, "Hi",
+                dota::ui::Color::PanelBg());
+    dota::Bar(dota::Vec2{10.0f, 20.0f}, 100.0f, 0.5f, dota::ui::Color::Hp(),
+              dota::ui::Color::BarBg());
+    dota::Label(dota::Vec2{10.0f, 20.0f}, "hp", dota::ui::Color::Mana(), 12.0f);
+    dota::WorldRange(dota::Vec3{100.0f, 200.0f, 0.0f},
+                     dota::Distance{300.0f}, dota::ui::Color::Range());
+    dota::MinimapDot(dota::Vec3{1000.0f, 2000.0f, 0.0f},
+                     dota::ui::Color::Danger(), 3.0f);
+    dota::CanvasDot(dota::Canvas{dota::CanvasSurface::World},
+                    dota::Vec3{10.0f, 20.0f, 30.0f}, red, 4.0f);
+    dota::CanvasDot(dota::Canvas{dota::CanvasSurface::Screen},
+                    dota::Vec3{10.0f, 20.0f, 99.0f}, red, 4.0f);
+    dota::CanvasDot(dota::Canvas{dota::CanvasSurface::Minimap},
+                    dota::Vec3{1.0f, 2.0f, 3.0f}, red, 4.0f);
+    dota::CanvasLine(dota::Canvas{dota::CanvasSurface::World},
+                     dota::Vec3{0.0f, 0.0f, 0.0f},
+                     dota::Vec3{3.0f, 4.0f, 0.0f}, red, 2.0f);
+    dota::CanvasText(dota::Canvas{dota::CanvasSurface::Screen},
+                     dota::Vec3{7.0f, 8.0f, 0.0f}, "yo", red, 10.0f);
+    dota::detail::g_Api = saved;
+    const std::string_view got{suite207::g_log, suite207::g_len};
+    const std::string_view want =
+        "R|10.0|20.0|210.0|120.0|12,14,20,220|4.0|"
+        "T|0|8.0|Hi|14.0|22.0|235,235,235,255|"
+        "R|10.0|20.0|110.0|24.0|0,0,0,160|0.0|"
+        "R|10.0|20.0|60.0|24.0|90,220,110,255|0.0|"
+        "T|0|12.0|hp|10.0|20.0|90,160,255,255|"
+        "C3|100.0|200.0|0.0|300.0|120,200,255,200|1.5|"
+        "C|50.0|60.0|3.0|255,60,70,255|3.0|"
+        "C|10.0|20.0|4.0|255,0,0,255|4.0|"
+        "C|10.0|20.0|4.0|255,0,0,255|4.0|"
+        "C|50.0|60.0|4.0|255,0,0,255|4.0|"
+        "L3|0.0|0.0|0.0|3.0|4.0|0.0|255,0,0,255|2.0|"
+        "T|0|10.0|yo|7.0|8.0|255,0,0,255|";
+    CHECK(got == want);
+  }
+
+  // QA-2: two plugins on one key — both observe the conflict on the shared
+  // board; the user resolves it by rebinding (menu path: Rebind/Refresh).
+  {
+    constexpr uint32_t kA = dota::hotkey::NameHash<"plugA">();
+    constexpr uint32_t kB = dota::hotkey::NameHash<"plugB">();
+    CHECK(dota::hotkey::Register(0xA001u, kA, 0x20, 0) <
+          dota::hotkey::Board::kCap);
+    CHECK(dota::hotkey::Register(0xB002u, kB, 0x20, 0) <
+          dota::hotkey::Board::kCap);
+    CHECK(dota::hotkey::ConflictCount(0x20) == 2);
+    dota::hotkey::Slot rows[4]{};
+    CHECK(dota::hotkey::ConflictsInto(0x20, rows, 4) == 2);
+    CHECK(rows[0].owner != rows[1].owner);
+    CHECK(dota::hotkey::Register(0xB002u, kB, 0x75, 0) <
+          dota::hotkey::Board::kCap);
+    CHECK(dota::hotkey::ConflictCount(0x20) == 1);
+    CHECK(dota::hotkey::ConflictCount(0x75) == 1);
+    dota::hotkey::Unregister(0xA001u, kA);
+    dota::hotkey::Unregister(0xB002u, kB);
+    CHECK(dota::hotkey::ConflictCount(0x20) == 0);
+    CHECK(dota::hotkey::ConflictCount(0x75) == 0);
+  }
+
+  // Typed Hotkey: RAII board rows, Rebind/Refresh, stubbed Input polling.
+  {
+    dota::Hotkey<"sam207a", dota::Enum::KeyCode::F5> key_a;
+    dota::Hotkey<"sam207b", dota::Enum::KeyCode::F5> key_b;
+    CHECK(key_a.Registered());
+    CHECK(key_b.Registered());
+    CHECK(dota::hotkey::ConflictCount(0x74) == 2);
+    key_b.Rebind(0x76, 1);
+    CHECK(key_b.Registered());
+    CHECK(dota::hotkey::ConflictCount(0x74) == 1);
+    CHECK(dota::hotkey::ConflictCount(0x76) == 1);
+    CHECK(key_a.Vk() == 0x74);
+    CHECK(key_b.Mode() == 1);
+    fn::settings::Setting<fn::settings::Hotkey> menu_hotkey{{0x75, 0}, "K"};
+    key_b.Refresh(menu_hotkey);
+    CHECK(key_b.Vk() == 0x75);
+    CHECK(dota::hotkey::ConflictCount(0x76) == 0);
+    CHECK(dota::hotkey::ConflictCount(0x75) == 1);
+    dota::detail::CoreApiTable fake{};
+    fake.version = dota::detail::kCurrentApiVersion;
+    fake.Input_IsKeyDown = &suite207::FakeKeyDown;
+    fake.Input_WasKeyPressed = &suite207::FakeKeyPressed;
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::g_Api = &fake;
+    dota::Hotkey<"sam207poll", dota::Enum::KeyCode::Space> key_p;
+    CHECK(key_p.Registered());
+    CHECK(key_p.Held());
+    CHECK(key_p.Pressed());
+    dota::detail::g_Api = saved;
+  }
+  // Board overflow stays visible: a Hotkey built while all 24 slots are taken
+  // is not on the board (Registered() == false), and republishes on Rebind
+  // once a slot frees — Held/Pressed keep working off-board meanwhile.
+  {
+    for (uint32_t i = 0; i < dota::hotkey::Board::kCap; ++i)
+      CHECK(dota::hotkey::Register(0xF00Du, 0x5000u + i, 0x41, 0) <
+            dota::hotkey::Board::kCap);
+    dota::Hotkey<"sam207full", dota::Enum::KeyCode::F6> key_full;
+    CHECK(!key_full.Registered());
+    CHECK(dota::hotkey::ConflictCount(0x75) == 0);
+    dota::hotkey::Unregister(0xF00Du, 0x5000u);
+    key_full.Rebind(0x75, 0);
+    CHECK(key_full.Registered());
+    CHECK(dota::hotkey::ConflictCount(0x75) == 1);
+    for (uint32_t i = 1; i < dota::hotkey::Board::kCap; ++i)
+      dota::hotkey::Unregister(0xF00Du, 0x5000u + i);
+  }
+  CHECK(dota::hotkey::ConflictCount(0x75) == 0);
+  CHECK(dota::hotkey::ConflictCount(0x41) == 0);
+  CHECK(dota::hotkey::ConflictCount(0x74) == 0);
+  CHECK(dota::hotkey::ConflictCount(0x75) == 0);
+  CHECK(dota::hotkey::ConflictCount(0x20) == 0);
+
+  // React-style State/Effect backed by HotState (persist across calls).
+  {
+    auto [open, set_open] = dota::ui::State("sam207.open", false);
+    CHECK(!open);
+    set_open(true);
+    auto [open2, set_open2] = dota::ui::State("sam207.open", false);
+    (void)set_open2;
+    CHECK(open2);
+    int runs = 0;
+    dota::ui::Effect("sam207.fx", 7, [&]() noexcept { ++runs; });
+    dota::ui::Effect("sam207.fx", 7, [&]() noexcept { ++runs; });
+    CHECK(runs == 1);
+    dota::ui::Effect("sam207.fx", 8, [&]() noexcept { ++runs; });
+    CHECK(runs == 2);
+  }
+  // Keyless forms from the task text: `ui::State(false)` and
+  // `ui::Effect(deps, fn)` — same call-site line re-executed across frames
+  // shares one cell.
+  {
+    for (int frame = 0; frame < 2; ++frame) {
+      auto [flag, set_flag] = dota::ui::State(false);
+      if (frame == 0) {
+        CHECK(!flag);
+        set_flag(true);
+      } else {
+        CHECK(flag);
+      }
+    }
+    int fx_runs = 0;
+    for (int frame = 0; frame < 3; ++frame) {
+      dota::ui::Effect(frame / 2, [&]() noexcept { ++fx_runs; });
+    }
+    CHECK(fx_runs == 2);
+  }
+
+  // Streamer mode hides selected layers; clip/DPI/alpha wrap the call site.
+  {
+    dota::ui::SetStreamerEnabled(false);
+    int drew = 0;
+    dota::ui::LayerScope(dota::ui::Layer::Debug, [&]() noexcept { ++drew; });
+    CHECK(drew == 1);
+    dota::ui::SetStreamerEnabled(true);
+    CHECK(dota::ui::StreamerEnabled());
+    dota::ui::SetLayerHidden(dota::ui::Layer::Debug, true);
+    CHECK(dota::ui::LayerHidden(dota::ui::Layer::Debug));
+    CHECK(!dota::ui::LayerHidden(dota::ui::Layer::Panel));
+    dota::ui::LayerScope(dota::ui::Layer::Debug, [&]() noexcept { ++drew; });
+    CHECK(drew == 1);
+    dota::ui::LayerScope(dota::ui::Layer::Panel, [&]() noexcept { ++drew; });
+    CHECK(drew == 2);
+    {
+      const dota::Render::ClipGuard clip(dota::Vec2{0.0f, 0.0f},
+                                         dota::Vec2{100.0f, 100.0f});
+    }
+    {
+      const dota::Render::AlphaGuard alpha(0.5f);
+    }
+    dota::ui::SetLayerHidden(dota::ui::Layer::Debug, false);
+    dota::ui::SetStreamerEnabled(false);
+    CHECK(!dota::ui::StreamerEnabled());
+  }
+
+  // Config: hero profile snapshot via type tag, migration across versions.
+  {
+    using Cfg = suite207::Sam207HeroCfg;
+    dota::settings::Registry<Cfg> reg;
+    CHECK(reg.Load("{\"values\":{\"radius\":777}}").ok);
+    char pname[32]{};
+    const int pn =
+        std::snprintf(pname, sizeof(pname), "hero:%u",
+                      static_cast<uint32_t>(dota::HeroId::Lion));
+    CHECK(pn > 0 && static_cast<size_t>(pn) < sizeof(pname));
+    CHECK(reg.StoreProfile({pname, static_cast<size_t>(pn)}));
+    // Профили живут в секции profiles файла: Load — полная замена состояния
+    // (ResetToDefaults сбрасывает слоты), поэтому второй Load несёт и базу,
+    // и снимок героя, а не только values.
+    char combo[192]{};
+    const int cn = std::snprintf(
+        combo, sizeof(combo),
+        "{\"values\":{\"radius\":100},\"profiles\":{\"%s\":{\"radius\":777}}}",
+        pname);
+    CHECK(cn > 0 && static_cast<size_t>(cn) < sizeof(combo));
+    CHECK(reg.Load({combo, static_cast<size_t>(cn)}).ok);
+    const Cfg snap_enum = reg.For(dota::HeroId::Lion);
+    const Cfg snap_tag = reg.For<dota::heroes::Lion>();
+    CHECK(snap_enum.radius.value == 777);
+    CHECK(snap_tag.radius.value == 777);
+    CHECK(reg.Current().radius.value == 100);
+  }
+  {
+    using Mig = suite207::Sam207MigV2;
+    dota::settings::Registry<Mig> reg;
+    const dota::settings::LoadReport r1 =
+        reg.Load("{\"version\":1,\"values\":{\"old_retries\":5}}");
+    CHECK(r1.ok);
+    CHECK(r1.migrated == 1);
+    CHECK(r1.loaded == 1);
+    CHECK(r1.defaulted == 1);
+    CHECK(reg.Current().retries.value == 5);
+    CHECK(reg.Current().scale.value == 1.5f);
+    // Newer-than-schema file: failed Load rolls back to defaults (Fail), it
+    // must not leave partially applied values behind.
+    const dota::settings::LoadReport r2 =
+        reg.Load("{\"version\":9,\"values\":{\"retries\":7}}");
+    CHECK(!r2.ok);
+    CHECK(r2.error == dota::settings::JsonError::VersionMismatch);
+    CHECK(reg.Current().retries.value == 3);
+    CHECK(reg.Current().scale.value == 1.5f);
+    char buf[1024]{};
+    const size_t need = reg.Save(buf, sizeof(buf));
+    CHECK(need > 0 && need < sizeof(buf));
+    dota::settings::Registry<Mig> re;
+    CHECK(re.Load({buf, need}).ok);
+    CHECK(re.Current().retries.value == 3);
+  }
+
+  std::printf("[Suite SAM-207] PASSED\\n");
   return true;
 }
 
@@ -27829,6 +28228,200 @@ bool RunSuiteSam187(const HostBindings &host,
 
   host.MockReset();
   std::printf("[Suite SAM-187] PASSED\n");
+  return true;
+}
+
+// ==================== SUITE SAM-195: fn::Executor + five executors =====
+// plan_v3 R-21/F-24 (B2-9): GameExec/PoolExec/IdleExec over host Jobs_*
+// verbs, InlineExec/ReplayExec host-free; g.On<fn::Worker>() is PoolExec
+// sugar. SAM-58/59 (P2300 senders, coroutines over senders) untouched.
+template <typename Exec> auto Sam195Scenario() {
+  return fn::exec::Just(6, 7) | fn::exec::ContinuesOn(Exec{}) |
+         fn::exec::Then([](int a, int b) noexcept { return a * b; });
+}
+
+// SAM-195: co_await through the new executor wiring. On<Worker>(fn) must
+// ride SchedFor<Worker> = PoolExec -> Exec_EnqueuePool; On<Game>(fn) rides
+// SchedFor<Game> = GameExec -> Exec_EnqueueGame.
+dota::Task<void> Sam195OnWorkerTask(int *out) noexcept {
+  dota::ctx::GameCtx g0;
+  auto r = co_await g0.On<fn::Worker>([]() noexcept { return 6 * 7; });
+  if (out != nullptr && r.IsOk()) *out = r.Value();
+}
+
+dota::Task<void> Sam195OnGameTask(int *out) noexcept {
+  dota::ctx::GameCtx g0;
+  auto r = co_await g0.On<fn::Game>([]() noexcept { return 20 + 22; });
+  if (out != nullptr && r.IsOk()) *out = r.Value();
+}
+
+bool RunSuiteSam195(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-195] fn::Executor: five executors...\n");
+  (void)api;
+  host.MockReset();
+
+  // 1. Concept: all five satisfy fn::Executor; thin names alias the
+  // schedulers, so SAM-58/59 code keeps compiling unchanged.
+  {
+    static_assert(fn::Executor<fn::exec::GameExec>);
+    static_assert(fn::Executor<fn::exec::PoolExec>);
+    static_assert(fn::Executor<fn::exec::IdleExec>);
+    static_assert(fn::Executor<fn::exec::InlineExec>);
+    static_assert(fn::Executor<fn::exec::ReplayExec>);
+    static_assert(sizeof(fn::exec::ReplayExec) == 24);
+    static_assert(std::is_same_v<fn::exec::GameExec,
+                                 fn::exec::GameTickScheduler>);
+    static_assert(std::is_same_v<fn::exec::PoolExec,
+                                 fn::exec::WorkerPoolScheduler>);
+    static_assert(std::is_same_v<fn::exec::IdleExec,
+                                 fn::exec::LaneScheduler<
+                                     fn::exec::Lane::Background>>);
+    static_assert(std::is_same_v<dota::ctx::detail::SchedFor<fn::Game>::type,
+                                 fn::exec::GameExec>);
+    static_assert(std::is_same_v<dota::ctx::detail::SchedFor<fn::Worker>::type,
+                                 fn::exec::PoolExec>);
+    static_assert(fn::exec::GameExec::kCanEmitOrders);
+    static_assert(!fn::exec::PoolExec::kCanEmitOrders);
+    static_assert(!fn::exec::IdleExec::kCanEmitOrders);
+    static_assert(!fn::exec::InlineExec::kCanEmitOrders);
+    static_assert(!fn::exec::ReplayExec::kCanEmitOrders);
+  }
+
+  // 2. Parity: the same plugin scenario on PoolExec and InlineExec gives
+  // the same result (executor swapped, plugin code unchanged).
+  {
+    auto r_pool = SyncOffMain(Sam195Scenario<fn::exec::PoolExec>());
+    auto r_inline = SyncOffMain(Sam195Scenario<fn::exec::InlineExec>());
+    CHECK(r_pool.IsOk() && r_inline.IsOk());
+    CHECK(r_pool.Value() == 42 && r_inline.Value() == 42);
+  }
+
+  // 3. ReplayExec: deterministic FIFO order, no host pumping involved.
+  {
+    fn::exec::ReplayExec::Item store[4]{};
+    uint32_t n = 0;
+    fn::exec::ReplayExec replay{store, 4u, &n};
+    int seen[3] = {-1, -1, -1};
+    int pos = 0;
+    auto mk = [&](int id) {
+      return fn::exec::Just(id) | fn::exec::ContinuesOn(replay) |
+             fn::exec::Then([&, id](int v) noexcept {
+               seen[pos++] = v;
+               return v;
+             });
+    };
+    fn::exec::AsyncSlot<int> s0, s1, s2;
+    CHECK(s0.Start(mk(0)));
+    CHECK(s1.Start(mk(1)));
+    CHECK(s2.Start(mk(2)));
+    CHECK(n == 3u);
+    CHECK(pos == 0);
+    CHECK(replay.Drain() == 3u);
+    CHECK(n == 0u);
+    CHECK(pos == 3);
+    CHECK(seen[0] == 0 && seen[1] == 1 && seen[2] == 2);
+    auto r0 = s0.TakeResult();
+    auto r1 = s1.TakeResult();
+    auto r2 = s2.TakeResult();
+    CHECK(r0.HasValue() && r0->IsOk() && r0->Value() == 0);
+    CHECK(r1.HasValue() && r1->IsOk() && r1->Value() == 1);
+    CHECK(r2.HasValue() && r2->IsOk() && r2->Value() == 2);
+  }
+
+  // 4. Context move + real co_await hops through the new executors:
+  // g.On<Worker>() marks the source moved-from and rebinds inline, while
+  // co_await On<Worker>(fn) rides PoolExec -> Exec_EnqueuePool (worker
+  // pool, back to the game tick) and co_await On<Game>(fn) rides GameExec
+  // -> Exec_EnqueueGame.
+  {
+    dota::ctx::GameCtx g0;
+    CHECK(!g0.IsMovedFrom());
+    auto hop = g0.On<fn::Worker>();
+    CHECK(g0.IsMovedFrom());
+    dota::ctx::WorkerCtx w = std::move(hop).ctx;
+    CHECK(!w.IsMovedFrom());
+  }
+  {
+    int worker_res = 0;
+    auto tw = Sam195OnWorkerTask(&worker_res);
+    uint32_t tick = 200;
+    tw.Step();
+    const uint64_t t0 = GetTickCount64();
+    while (tw.IsRunning()) {
+      tw.Step();
+      host.Tick(++tick, 0.033f);
+      if (GetTickCount64() - t0 > 10000) break;
+      Sleep(1);
+    }
+    CHECK(tw.IsDone());
+    CHECK(worker_res == 42);
+  }
+  {
+    int game_res = 0;
+    auto tg = Sam195OnGameTask(&game_res);
+    uint32_t tick = 100;
+    tg.Step();
+    for (int i = 0; i < 4 && tg.IsRunning(); ++i) {
+      tg.Step();
+      host.Tick(++tick, 0.033f);
+    }
+    CHECK(tg.IsDone());
+    CHECK(game_res == 42);
+  }
+
+  // 5. Host-owned dispatch: the Exec_* verbs are bound in the loaded host
+  // table (bridge_def.hpp Appendix [Group:Jobs] -> host_impl -> CoreApiTable
+  // bind). Section 2 above already routes PoolExec through Exec_EnqueuePool.
+  {
+    CHECK(api->Exec_EnqueueGame != nullptr);
+    CHECK(api->Exec_EnqueuePool != nullptr);
+    CHECK(api->Exec_EnqueueIdle != nullptr);
+  }
+
+  // 6. ReplayExec::Drain is not reentrant: a nested Drain returns 0 and the
+  // outer pass still drains everything (no double execution). The guard
+  // lives in the shared queue word, so it also holds through a copy that
+  // shares the same backing store (ContinuesOn copies the executor).
+  {
+    fn::exec::ReplayExec::Item store[4]{};
+    uint32_t n = 0;
+    fn::exec::ReplayExec replay{store, 4u, &n};
+    fn::exec::ReplayExec alias = replay;
+    int runs = 0;
+    uint32_t nested = 0;
+    uint32_t nested_alias = 0;
+    struct Probe {
+      int* runs;
+      uint32_t* nested;
+      fn::exec::ReplayExec* q;
+    };
+    Probe p0{&runs, &nested, &replay};
+    Probe p1{&runs, &nested_alias, &alias};
+    Probe p2{&runs, nullptr, nullptr};
+    auto push = [&](Probe* p) {
+      replay.Enqueue(
+          +[](void* raw) noexcept {
+            auto* pb = static_cast<Probe*>(raw);
+            ++(*pb->runs);
+            if (pb->q != nullptr && pb->nested != nullptr)
+              *pb->nested = pb->q->Drain();
+          },
+          p);
+    };
+    push(&p0);
+    push(&p1);
+    push(&p2);
+    CHECK(n == 3u);
+    CHECK(replay.Drain() == 3u);
+    CHECK(nested == 0u);
+    CHECK(nested_alias == 0u);
+    CHECK(runs == 3);
+    CHECK(n == 0u);
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-195] PASSED\n");
   return true;
 }
 
@@ -35265,6 +35858,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam160();
   ok = ok && RunSuiteSam164(host, api, paths);
   ok = ok && RunSuiteSam187(host, api);
+  ok = ok && RunSuiteSam195(host, api);
   ok = ok && RunSuiteSam190(host, api);
   ok = ok && RunSuiteSam194(host, api);
   ok = ok && RunSuiteSam200(host, api);
@@ -35272,6 +35866,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
+  ok = ok && RunSuiteSam207(host, api);
   ok = ok && RunSuiteSam196(host, api, paths);
   ok = ok && RunSuiteSam178(host, api, paths);
   ok = ok && RunSuiteSam177(host, api);

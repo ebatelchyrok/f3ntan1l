@@ -107,7 +107,17 @@ namespace dota::detail {
 // SAM-208 (plan_v3 A-19): +uint64_t chain_id в хвост FlightRecordEntry
 // (цепочка «событие → решение → ордер»); сигнатуры вербов те же, поэтому
 // пин/счётчик не меняются — только ревизия таблицы 0x001E'000A -> 0x001E'000B.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Bu;
+// SAM-195 (plan_v3 R-21/F-24/B2-9): +2 верба Appendix [Group:Jobs]
+// (Exec_EnqueueGame/Exec_EnqueuePool, группа Jobs 30.3) -> 0x001E'000B.
+// SAM-195 round 2: +1 верб Appendix [Group:Jobs] (Exec_EnqueueIdle,
+// группа Jobs 30.3 -> 30.4) -> 0x001E'000C.
+// Merge SAM-208 + dev SAM-195 (this merge, union): HEAD chain_id —
+// метаданные записи (троек ret|name|args не касается, пин/счётчик те же)
+// + dev 3 Exec-верба Appendix [Group:Jobs] (пин 0x768DEC4A при 602 —
+// как в dev); состав дерева отличается от ОБЕИХ родительских
+// 0x001E'000B/0x001E'000C -> 0x001E'000D; группы Jobs 30.4 +
+// Memory 30.2 + Runtime 30.1.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Du;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -182,12 +192,19 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // группа Arch 30.0 -> 30.1) -> 0xC06F730A при 599 (пин пересчитан
 // скриптом /tmp/pin_check.py: метод сверен — воспроизводит 0x324EB8C6
 // на 598 вербах до изменения).
-inline constexpr uint32_t kPinnedApiPin = 0xC06F730Au;
-inline constexpr uint32_t kPinnedApiCount = 599u;
-static_assert(kApiPin == 0xC06F730Au,
+// SAM-195 (plan_v3 R-21/F-24/B2-9): +2 верба Appendix [Group:Jobs]
+// (Exec_EnqueueGame/Exec_EnqueuePool: диспетч исполнителей в хосте;
+// группа Jobs 30.2 -> 30.3) -> 0x64854A16 при 601 (пин пересчитан тем же
+// скриптом: метод воспроизводит 0xC06F730A на 599 вербах до изменения).
+// SAM-195 round 2: +1 верб Appendix [Group:Jobs] (Exec_EnqueueIdle,
+// группа Jobs 30.3 -> 30.4) -> 0x768DEC4A при 602 (тот же метод:
+// воспроизводит 0x64854A16 на 601 вербе до изменения).
+inline constexpr uint32_t kPinnedApiPin = 0x768DEC4Au;
+inline constexpr uint32_t kPinnedApiCount = 602u;
+static_assert(kApiPin == 0x768DEC4Au,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 599u,
+static_assert(kApiCount == 602u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 
