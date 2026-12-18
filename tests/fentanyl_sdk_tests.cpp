@@ -33081,6 +33081,277 @@ bool RunSuiteSam219(const HostBindings &host) {
   return true;
 }
 
+// ==================== SUITE SAM-227: Eta / routes / zones ====================
+// plan_v3 O-17/O-18/O-19 (В5-5): arrival-time spread over solved routes,
+// named orienteering routes with checkpoints/branches, typed map regions
+// (discs/polygons) with inside/overlap/border queries. Pure header code:
+// no host, no game, no new ABI verbs (drawing stays verb-guarded no-ops).
+bool RunSuiteSam227() {
+  std::printf("[Suite SAM-227] Eta spread, routes, zones...\n");
+  using dota::nav::CellPos;
+  using suite_sam219::Grid;
+  using suite_sam219::Scratch;
+
+  // 1. Eta: zero factors collapse the spread onto the solved cost (O-17).
+  {
+    Grid g;
+    g.Init(16, 16);
+    Scratch sc;
+    sc.Init(g.snap);
+    dota::nav::SolveOpts o;
+    o.speed = dota::Speed{300.0f};
+    dota::nav::Path<256> p{};
+    CHECK(dota::nav::Solve(g.snap, CellPos{1, 1}, CellPos{11, 1}, o,
+                            sc.View(), p)
+              .IsOk());
+    dota::nav::EtaFactors f{};
+    f.cruise = dota::Speed{300.0f};
+    const dota::nav::EtaSpread s = dota::nav::EtaSpreadForRoute(p, f);
+    CHECK_NEAR(s.min.seconds, p.cost_time, 1e-5f);
+    CHECK(s.min == s.expected && s.expected == s.max);
+    CHECK(s.Quantile(-1.0f) == s.min && s.Quantile(2.0f) == s.max);
+    const auto d = dota::nav::EtaDist(p, f);
+    CHECK(d.Size() == 8u);
+    const auto q0 = d.Quantile(0.0f);
+    const auto q1 = d.Quantile(1.0f);
+    CHECK(q0.HasValue() && q1.HasValue());
+    CHECK(q0.Value() == s.min && q1.Value() == s.max);
+  }
+
+  // 2. Eta: full-factor etalons on a hand-built L-route (O-17 sources).
+  // base 1.0 s, 1 turn x 0.5 s, cruise/slowed 300/150 (ratio 2),
+  // slow share 50 %, interrupt 25 % x 2.0 s:
+  // min 1.5, exp 1.0+0.5+0.5+0.5 = 2.5, max 2.0+0.5+2.0 = 4.5.
+  {
+    dota::nav::Path<64> p{};
+    p.n = 3;
+    p.pts[0] = dota::Vec3{0.0f, 0.0f, 0.0f};
+    p.pts[1] = dota::Vec3{64.0f, 0.0f, 0.0f};
+    p.pts[2] = dota::Vec3{64.0f, 64.0f, 0.0f};
+    p.cost_time = 1.0f;
+    CHECK(dota::nav::CountTurns(p) == 1u);
+    dota::nav::Path<64> straight{};
+    straight.n = 3;
+    straight.pts[0] = dota::Vec3{0.0f, 0.0f, 0.0f};
+    straight.pts[1] = dota::Vec3{64.0f, 0.0f, 0.0f};
+    straight.pts[2] = dota::Vec3{128.0f, 0.0f, 0.0f};
+    straight.cost_time = 1.0f;
+    CHECK(dota::nav::CountTurns(straight) == 0u);
+    dota::nav::Path<64> empty{};
+    CHECK(dota::nav::CountTurns(empty) == 0u);
+    CHECK(dota::nav::EtaSpreadForRoute(empty, {}).max == dota::Duration{});
+    // Empty route with an interruption model: every sample pins to the
+    // degenerate spread (min == max), no negatives, quantiles on the ends.
+    dota::nav::EtaFactors noisy{};
+    noisy.interrupt_chance = dota::Percent{50.0f};
+    noisy.interrupt_delay = dota::Duration{2.0f};
+    const auto de = dota::nav::EtaDist(empty, noisy);
+    CHECK(de.Size() == 8u);
+    CHECK(de.Quantile(0.0f).Value() == dota::Duration{});
+    CHECK(de.Quantile(1.0f).Value() == dota::Duration{});
+    for (uint32_t i = 0; i < de.Size(); ++i) {
+      CHECK(de.At(i) == dota::Duration{});
+    }
+    dota::nav::EtaFactors f{};
+    f.cruise = dota::Speed{300.0f};
+    f.slowed = dota::Speed{150.0f};
+    f.turn_penalty = dota::Duration{0.5f};
+    f.slow_share = dota::Percent{50.0f};
+    f.interrupt_chance = dota::Percent{25.0f};
+    f.interrupt_delay = dota::Duration{2.0f};
+    const dota::nav::EtaSpread s = dota::nav::EtaSpreadForRoute(p, f);
+    CHECK_NEAR(s.min.seconds, 1.5f, 1e-5f);
+    CHECK_NEAR(s.expected.seconds, 2.5f, 1e-5f);
+    CHECK_NEAR(s.max.seconds, 4.5f, 1e-5f);
+    CHECK(s.min.seconds <= s.expected.seconds &&
+          s.expected.seconds <= s.max.seconds);
+    CHECK_NEAR(s.Quantile(0.5f).seconds, 3.0f, 1e-5f);
+    const auto d = dota::nav::EtaDist(p, f);
+    CHECK(d.Size() == 8u);
+    CHECK(d.Quantile(0.0f).Value() == s.min);
+    CHECK(d.Quantile(1.0f).Value() == s.max);
+    const auto d2 = dota::nav::EtaDist(p, f);
+    for (uint32_t i = 0; i < d.Size(); ++i) {
+      CHECK(d.At(i) == d2.At(i)); // deterministic: no RNG inside
+      CHECK(s.min <= d.At(i) && d.At(i) <= s.max);
+    }
+  }
+
+  // 3. Routes: named checkpoints, length etalon, nearest, branches (O-18).
+  {
+    dota::nav::Route<8> r =
+        dota::nav::Route<8>::Named(dota::Hash("mid_camps"));
+    CHECK(r.name == dota::Hash("mid_camps"));
+    CHECK(r.Push(dota::Vec3{0.0f, 0.0f, 0.0f}));
+    CHECK(r.Push(dota::Vec3{100.0f, 0.0f, 0.0f}));
+    CHECK(r.Push(dota::Vec3{100.0f, 100.0f, 0.0f}));
+    CHECK_NEAR(r.Length().units, 200.0f, 1e-3f);
+    // Nearest projects onto legs: (90,10) sits 10.0 off the first leg.
+    const auto nearest = r.Nearest(dota::Vec3{90.0f, 10.0f, 0.0f});
+    CHECK(nearest.HasValue() && nearest->index == 0u);
+    CHECK_NEAR(nearest->dist.units, 10.0f, 1e-3f);
+    const auto vertex = r.Nearest(dota::Vec3{100.0f, 0.0f, 0.0f});
+    CHECK(vertex.HasValue() && vertex->dist == dota::Distance{});
+    CHECK(!dota::nav::Route<8>{}.Nearest(dota::Vec3{}).HasValue());
+    dota::nav::Route<8> fork{};
+    CHECK(r.BranchFrom(1, fork));
+    CHECK(fork.name == r.name && fork.n == 2u);
+    CHECK(fork.pts[0] == dota::Vec3{100.0f, 0.0f, 0.0f});
+    dota::nav::Route<8> bad{};
+    CHECK(!r.BranchFrom(9, bad) && bad.n == 0u);
+    // Self-branch compacts in place; a failed one keeps the route.
+    dota::nav::Route<8> self = r;
+    CHECK(self.BranchFrom(1, self));
+    CHECK(self.n == 2u && self.pts[0] == dota::Vec3{100.0f, 0.0f, 0.0f});
+    CHECK(!self.BranchFrom(9, self) && self.n == 2u);
+    // Same input twice: identical checkpoints (deterministic, O-18).
+    dota::nav::Path<64> p{};
+    p.n = 2;
+    p.pts[0] = dota::Vec3{0.0f, 0.0f, 0.0f};
+    p.pts[1] = dota::Vec3{50.0f, 0.0f, 0.0f};
+    p.cost_time = 0.2f;
+    dota::nav::Route<8> a{};
+    dota::nav::Route<8> b{};
+    CHECK(a.CopyFrom(p) == 2u && b.CopyFrom(p) == 2u && a == b);
+    dota::nav::Route<2> tiny{};
+    CHECK(tiny.CopyFrom(p) == 2u);
+    dota::nav::Path<64> big{};
+    big.n = 5;
+    CHECK(tiny.CopyFrom(big) == 2u); // truncates to Cap, no overrun
+    for (uint32_t i = 0; i < 2u; ++i) CHECK(tiny.Push(dota::Vec3{}) == false);
+  }
+
+  // 4. Circle zones: inside/border/outside, border-distance and overlap (O-19).
+  {
+    constexpr dota::map::CircleZone z{dota::Vec3{0.0f, 0.0f, 0.0f},
+                                      dota::Distance{10.0f}};
+    CHECK(z.Contains(dota::Vec3{3.0f, 4.0f, 0.0f}));
+    CHECK(z.Contains(dota::Vec3{10.0f, 0.0f, 0.0f})); // border counts
+    CHECK(!z.Contains(dota::Vec3{10.0f, 10.0f, 0.0f}));
+    CHECK(!dota::map::CircleZone{}.Contains(dota::Vec3{}));
+    CHECK_NEAR(z.DistanceToBorder(dota::Vec3{0.0f, 0.0f, 0.0f}).units, 10.0f,
+               1e-4f);
+    CHECK_NEAR(z.DistanceToBorder(dota::Vec3{20.0f, 0.0f, 0.0f}).units, 10.0f,
+               1e-4f);
+    CHECK_NEAR(z.DistanceToBorder(dota::Vec3{10.0f, 0.0f, 0.0f}).units, 0.0f,
+               1e-4f);
+    const dota::map::CircleZone touch{dota::Vec3{20.0f, 0.0f, 0.0f},
+                                      dota::Distance{10.0f}};
+    const dota::map::CircleZone far_zone{dota::Vec3{21.0f, 0.0f, 0.0f},
+                                        dota::Distance{10.0f}};
+    CHECK(z.Intersects(touch) && touch.Intersects(z)); // symmetry
+    CHECK(!z.Intersects(far_zone) && !far_zone.Intersects(z));
+    CHECK(!dota::map::CircleZone{}.Intersects(z));
+  }
+
+  // 5. Polygon zones: square ring etalons + overlap properties (O-19).
+  {
+    dota::map::PolyZone<8> sq{};
+    CHECK(sq.Push(dota::Vec3{-10.0f, -10.0f, 0.0f}));
+    CHECK(sq.Push(dota::Vec3{10.0f, -10.0f, 0.0f}));
+    CHECK(sq.Push(dota::Vec3{10.0f, 10.0f, 0.0f}));
+    CHECK(sq.Push(dota::Vec3{-10.0f, 10.0f, 0.0f}));
+    CHECK(sq.Contains(dota::Vec3{0.0f, 0.0f, 0.0f}));
+    CHECK(!sq.Contains(dota::Vec3{20.0f, 0.0f, 0.0f}));
+    // Border is inclusive on every edge (CircleZone parity).
+    CHECK(sq.Contains(dota::Vec3{10.0f, 5.0f, 0.0f}));
+    CHECK(sq.Contains(dota::Vec3{-10.0f, 5.0f, 0.0f}));
+    CHECK(sq.Contains(dota::Vec3{10.0f, 10.0f, 0.0f}));
+    CHECK(!dota::map::PolyZone<8>{}.Contains(dota::Vec3{}));
+    CHECK_NEAR(sq.DistanceToBorder(dota::Vec3{0.0f, 0.0f, 0.0f}).units, 10.0f,
+               1e-3f);
+    CHECK_NEAR(sq.DistanceToBorder(dota::Vec3{15.0f, 0.0f, 0.0f}).units, 5.0f,
+               1e-3f);
+    CHECK_NEAR(sq.DistanceToBorder(dota::Vec3{10.0f, 5.0f, 0.0f}).units, 0.0f,
+               1e-3f);
+    const dota::map::CircleZone in{dota::Vec3{12.0f, 0.0f, 0.0f},
+                                   dota::Distance{5.0f}};
+    const dota::map::CircleZone out{dota::Vec3{30.0f, 0.0f, 0.0f},
+                                    dota::Distance{5.0f}};
+    CHECK(sq.Intersects(in));
+    CHECK(!sq.Intersects(out));
+    dota::map::PolyZone<8> overlap{};
+    CHECK(overlap.Push(dota::Vec3{5.0f, -5.0f, 0.0f}));
+    CHECK(overlap.Push(dota::Vec3{25.0f, -5.0f, 0.0f}));
+    CHECK(overlap.Push(dota::Vec3{25.0f, 5.0f, 0.0f}));
+    CHECK(overlap.Push(dota::Vec3{5.0f, 5.0f, 0.0f}));
+    CHECK(sq.Intersects(overlap) && overlap.Intersects(sq)); // symmetry
+    dota::map::PolyZone<8> apart{};
+    CHECK(apart.Push(dota::Vec3{50.0f, 50.0f, 0.0f}));
+    CHECK(apart.Push(dota::Vec3{60.0f, 50.0f, 0.0f}));
+    CHECK(apart.Push(dota::Vec3{60.0f, 60.0f, 0.0f}));
+    CHECK(!sq.Intersects(apart) && !apart.Intersects(sq));
+    CHECK(!dota::map::PolyZone<8>{}.Intersects(sq));
+  }
+
+  // 6. Regions: dispatch, game-zone converters, first-hit lookup (O-19).
+  {
+    constexpr dota::map::CircleZone disc{dota::Vec3{0.0f, 0.0f, 0.0f},
+                                         dota::Distance{10.0f}};
+    constexpr dota::map::Region rd = dota::map::Region::FromDisc(disc);
+    CHECK(rd.Contains(dota::Vec3{3.0f, 4.0f, 0.0f}));
+    CHECK(!dota::map::Region{}.Contains(dota::Vec3{}));
+    CHECK(!dota::map::Region{}.Intersects(rd));
+    CHECK(rd.Intersects(rd));
+    CHECK_NEAR(rd.DistanceToBorder(dota::Vec3{0.0f, 0.0f, 0.0f}).units, 10.0f,
+               1e-4f);
+    dota::map::PolyZone<8> sq{};
+    CHECK(sq.Push(dota::Vec3{90.0f, -10.0f, 0.0f}));
+    CHECK(sq.Push(dota::Vec3{110.0f, -10.0f, 0.0f}));
+    CHECK(sq.Push(dota::Vec3{110.0f, 10.0f, 0.0f}));
+    CHECK(sq.Push(dota::Vec3{90.0f, 10.0f, 0.0f}));
+    const dota::map::Region rp = dota::map::Region::FromPoly(sq);
+    CHECK(rp.Contains(dota::Vec3{100.0f, 0.0f, 0.0f}));
+    CHECK(!rd.Intersects(rp) && !rp.Intersects(rd)); // cross-shape, apart
+    dota::map::Region regs[2]{rd, rp};
+    const auto hit0 = dota::map::FindContaining(
+        std::span<const dota::map::Region>(regs, 2), dota::Vec3{0.0f, 0.0f, 0.0f});
+    const auto hit1 = dota::map::FindContaining(
+        std::span<const dota::map::Region>(regs, 2),
+        dota::Vec3{100.0f, 0.0f, 0.0f});
+    const auto miss = dota::map::FindContaining(
+        std::span<const dota::map::Region>(regs, 2),
+        dota::Vec3{200.0f, 0.0f, 0.0f});
+    CHECK(hit0.HasValue() && hit0.Value() == 0u);
+    CHECK(hit1.HasValue() && hit1.Value() == 1u);
+    CHECK(!miss.HasValue());
+    // Rings beyond the old 8-vertex cap ride Region too (O-19): a 12-gon
+    // forest ring converts, contains its center and resolves via lookup.
+    dota::map::PolyZone<16> woods{};
+    for (uint32_t i = 0; i < 12u; ++i) {
+      const float a = 6.283185307f * static_cast<float>(i) / 12.0f;
+      const float wx = 200.0f + 10.0f * static_cast<float>(std::cos(a));
+      const float wy = 10.0f * static_cast<float>(std::sin(a));
+      CHECK(woods.Push(dota::Vec3{wx, wy, 0.0f}));
+    }
+    const dota::map::Region rw = dota::map::Region::FromPoly(woods);
+    CHECK(rw.Contains(dota::Vec3{200.0f, 0.0f, 0.0f}));
+    dota::map::Region regs3[3]{rd, rp, rw};
+    const auto hit2 = dota::map::FindContaining(
+        std::span<const dota::map::Region>(regs3, 3),
+        dota::Vec3{200.0f, 0.0f, 0.0f});
+    CHECK(hit2.HasValue() && hit2.Value() == 2u);
+    // Game zones convert from the committed static tables (O-19): camps
+    // carry their block box, fountains stay degenerate point pins.
+    constexpr size_t kNeed = dota::map_data::kCampBoxes.size() +
+                             dota::map_data::kRuneSpawns.size() + 2u;
+    dota::map::Zone zones[kNeed]{};
+    const size_t nz = dota::map::CollectStaticZones(zones, kNeed);
+    CHECK(nz == kNeed);
+    for (size_t i = 0; i < nz; ++i) {
+      const dota::map::CircleZone c = dota::map::ZoneToCircle(zones[i]);
+      if (zones[i].kind == dota::map::ZoneKind::Camp) {
+        CHECK(c.Contains(zones[i].center)); // block box covers its center
+      } else {
+        CHECK_NEAR(c.DistanceToBorder(zones[i].center).units, 0.0f, 1e-4f);
+      }
+    }
+  }
+
+  std::printf("[Suite SAM-227] PASSED\n");
+  return true;
+}
+
 bool RunSuiteQ197(const HostBindings &host,
                  const dota::detail::CoreApiTable *api) {
   std::printf("[Suite Q197] dota::q single query engine...\n");
@@ -33680,6 +33951,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam198(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
   ok = ok && RunSuiteSam219(host);
+  ok = ok && RunSuiteSam227();
   ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
