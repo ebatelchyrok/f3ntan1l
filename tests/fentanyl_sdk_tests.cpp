@@ -33788,6 +33788,258 @@ bool RunSuiteSam227() {
   return true;
 }
 
+// ==================== SUITE SAM-231: host hot update (K-17/V-08) =======
+// plan_v3 K-17 (the new host image stages next to the live one, kernel state
+// moves by format version, rollback keeps the old image serving, a hooks
+// change asks for a game restart) over the K-10 transaction vocabulary the
+// plugins already ride (SAM-196). Header-only like Suite159a/b/c: local
+// CoreJournal/BootLog, framed by host.MockReset() as the mock host.
+bool RunSuiteSam231(const HostBindings &host) {
+  std::printf("[Suite SAM-231] host hot update...\\n");
+  host.MockReset();
+  static_assert(std::is_trivially_copyable_v<host::HostPluginRecord>);
+  static_assert(std::is_trivially_copyable_v<host::HostImageState>);
+
+  // 1. Steps: names, order, unknown.
+  {
+    using host::HostUpdateStep;
+    CHECK(host::HostUpdateStepName(HostUpdateStep::Prepare) == "prepare");
+    CHECK(host::HostUpdateStepName(HostUpdateStep::Compat) == "compat");
+    CHECK(host::HostUpdateStepName(HostUpdateStep::Freeze) == "freeze");
+    CHECK(host::HostUpdateStepName(HostUpdateStep::Transfer) == "transfer");
+    CHECK(host::HostUpdateStepName(HostUpdateStep::Switch) == "switch");
+    CHECK(host::HostUpdateStepName(HostUpdateStep::Rollback) == "rollback");
+    CHECK(host::HostUpdateStepName(HostUpdateStep::Trial) == "trial");
+    CHECK(static_cast<uint32_t>(HostUpdateStep::Prepare) == 0);
+    CHECK(static_cast<uint32_t>(HostUpdateStep::Trial) == 6);
+    CHECK(host::HostUpdateStepName(static_cast<HostUpdateStep>(99)) == "?");
+  }
+  // 2. Image state: format stamp, records, full-table fail-closed.
+  {
+    CHECK(host::kHostStateFormat == 1);
+    host::HostImageState img{};
+    CHECK(img.format_version == host::kHostStateFormat);
+    CHECK(img.plugin_count == 0 && img.FindRecord(7) == nullptr);
+    CHECK(img.AddRecord(7, host::PluginState::Running, 1));
+    CHECK(img.AddRecord(9, host::PluginState::Suspended, 2));
+    const host::HostPluginRecord *r = img.FindRecord(9);
+    CHECK(r != nullptr && r->state == host::PluginState::Suspended &&
+          r->modes == 2);
+    host::HostImageState full{};
+    for (uint64_t i = 0; i < host::HostImageState::kCap; ++i)
+      CHECK(full.AddRecord(1000 + i, host::PluginState::Running, 0));
+    CHECK(!full.AddRecord(9999, host::PluginState::Running, 0));
+    CHECK(full.plugin_count == host::HostImageState::kCap);
+    const host::HostImageState copy = img;
+    CHECK(copy == img);
+  }
+  // 3. Carry policy: stable states resume verbatim, transient re-run entry,
+  // Unloading/Gone rows are dropped by Transfer.
+  {
+    using host::HostUpdateCarryState;
+    using host::PluginState;
+    CHECK(HostUpdateCarryState(PluginState::Ready) == PluginState::Ready);
+    CHECK(HostUpdateCarryState(PluginState::Running) == PluginState::Running);
+    CHECK(HostUpdateCarryState(PluginState::Suspended) ==
+          PluginState::Suspended);
+    CHECK(HostUpdateCarryState(PluginState::Faulted) == PluginState::Faulted);
+    CHECK(HostUpdateCarryState(PluginState::Disabled) ==
+          PluginState::Disabled);
+    CHECK(HostUpdateCarryState(PluginState::Loading) == PluginState::Loading);
+    CHECK(HostUpdateCarryState(PluginState::Reloading) ==
+          PluginState::Loading);
+    CHECK(HostUpdateCarryState(PluginState::Unloading) == PluginState::Gone);
+    CHECK(HostUpdateCarryState(PluginState::Gone) == PluginState::Gone);
+  }
+  // 4. Success: state moves to the new image, the old one is untouched, the
+  // journal reads prepare/compat/transfer/switch.
+  {
+    host::CoreJournal journal{};
+    host::HostImageState live{};
+    live.host_mode = 3;
+    live.kernel_created = 10;
+    live.kernel_closed = 7;
+    CHECK(live.AddRecord(7, host::PluginState::Running, 1));
+    CHECK(live.AddRecord(9, host::PluginState::Suspended, 2));
+    CHECK(live.AddRecord(11, host::PluginState::Unloading, 1));
+    CHECK(live.AddRecord(13, host::PluginState::Reloading, 0));
+    const host::HostImageState live_before = live;
+
+    host::HostUpdateTxn txn{};
+    CHECK(!txn.Prepared());
+    CHECK(txn.Prepare(live, journal, 101) == host::HostUpdateFault::None);
+    CHECK(txn.Prepared());
+    CHECK(txn.CheckCompat(host::kHostStateFormat, false, journal, 101) ==
+          host::HostUpdateFault::None);
+    host::HostImageState staged{};
+    CHECK(txn.Transfer(staged, journal, 102) == host::HostUpdateFault::None);
+    CHECK(staged.format_version == host::kHostStateFormat);
+    CHECK(staged.host_mode == 3 && staged.tick == 102);
+    CHECK(staged.kernel_created == 10 && staged.kernel_closed == 7);
+    CHECK(staged.plugin_count == 3); // Unloading row dropped
+    CHECK(staged.FindRecord(11) == nullptr);
+    const host::HostPluginRecord *r7 = staged.FindRecord(7);
+    const host::HostPluginRecord *r9 = staged.FindRecord(9);
+    const host::HostPluginRecord *r13 = staged.FindRecord(13);
+    CHECK(r7 != nullptr && r7->state == host::PluginState::Running &&
+          r7->modes == 1);
+    CHECK(r9 != nullptr && r9->state == host::PluginState::Suspended);
+    CHECK(r13 != nullptr && r13->state == host::PluginState::Loading);
+    host::HostImageState live2{};
+    CHECK(txn.Switch(live2, journal, 102));
+    CHECK(!txn.Prepared());
+    CHECK(live2 == staged);
+    CHECK(live == live_before); // the old image was never mutated
+
+    host::CoreEventRecord rec[8]{};
+    CHECK(journal.Snapshot(rec, 8) == 4);
+    const uint32_t want[4] = {
+        static_cast<uint32_t>(host::HostUpdateStep::Prepare),
+        static_cast<uint32_t>(host::HostUpdateStep::Compat),
+        static_cast<uint32_t>(host::HostUpdateStep::Transfer),
+        static_cast<uint32_t>(host::HostUpdateStep::Switch)};
+    for (size_t i = 0; i < 4; ++i) {
+      CHECK(rec[i].kind == host::CoreEvent::Reload);
+      CHECK(rec[i].plugin_hash == 0);
+      CHECK(rec[i].code == want[i]);
+      if (i > 0)
+        CHECK(rec[i].seq > rec[i - 1].seq);
+    }
+  }
+  // 5. Abort: the old image keeps serving, the journal ends in rollback.
+  {
+    host::CoreJournal journal{};
+    host::HostImageState live{};
+    CHECK(live.AddRecord(7, host::PluginState::Running, 0));
+    const host::HostImageState live_before = live;
+    host::HostUpdateTxn txn{};
+    CHECK(txn.Prepare(live, journal, 201) == host::HostUpdateFault::None);
+    txn.Abort(journal, 201);
+    CHECK(!txn.Prepared());
+    CHECK(live == live_before);
+    host::HostImageState staged{};
+    CHECK(txn.Transfer(staged, journal, 202) ==
+          host::HostUpdateFault::TransferFailed); // no flight: silent
+    CHECK(!txn.Switch(live, journal, 202));       // no flight: silent
+    host::CoreEventRecord rec[8]{};
+    CHECK(journal.Snapshot(rec, 8) == 2);
+    CHECK(rec[0].code ==
+          static_cast<uint32_t>(host::HostUpdateStep::Prepare));
+    CHECK(rec[1].code ==
+          static_cast<uint32_t>(host::HostUpdateStep::Rollback));
+    CHECK(live == live_before);
+  }
+  // 6. Incompatible format is rejected: no promotion, old image intact.
+  {
+    host::CoreJournal journal{};
+    host::HostImageState live{};
+    live.host_mode = 1;
+    CHECK(live.AddRecord(7, host::PluginState::Running, 0));
+    const host::HostImageState live_before = live;
+    host::HostUpdateTxn txn{};
+    CHECK(txn.Prepare(live, journal, 301) == host::HostUpdateFault::None);
+    CHECK(txn.CheckCompat(99, false, journal, 301) ==
+          host::HostUpdateFault::BadFormat);
+    CHECK(live == live_before);
+    // The Compat refusal closed the flight: follow-ups are silent, no journal.
+    CHECK(!txn.Prepared());
+    host::HostImageState staged{};
+    CHECK(txn.Transfer(staged, journal, 302) ==
+          host::HostUpdateFault::TransferFailed);
+    CHECK(!txn.Switch(live, journal, 302));
+    CHECK(!txn.Prepared());
+    CHECK(live == live_before);
+    host::CoreEventRecord rec[8]{};
+    CHECK(journal.Snapshot(rec, 8) == 3);
+    const uint32_t want[3] = {
+        static_cast<uint32_t>(host::HostUpdateStep::Prepare),
+        static_cast<uint32_t>(host::HostUpdateStep::Compat),
+        static_cast<uint32_t>(host::HostUpdateStep::Rollback)};
+    for (size_t i = 0; i < 3; ++i)
+      CHECK(rec[i].code == want[i]);
+  }
+  // 7. Hooks changed: no swap, the host asks for a game restart (K-17).
+  {
+    host::CoreJournal journal{};
+    host::HostImageState live{};
+    CHECK(live.AddRecord(7, host::PluginState::Running, 0));
+    const host::HostImageState live_before = live;
+    host::HostUpdateTxn txn{};
+    CHECK(txn.Prepare(live, journal, 401) == host::HostUpdateFault::None);
+    CHECK(txn.CheckCompat(host::kHostStateFormat, true, journal, 401) ==
+          host::HostUpdateFault::HooksChanged);
+    CHECK(!txn.Prepared()); // the refusal closed the flight
+    // A retry cannot resurrect the rejected flight: silent, no journal.
+    CHECK(txn.CheckCompat(host::kHostStateFormat, false, journal, 402) ==
+          host::HostUpdateFault::TransferFailed);
+    CHECK(live == live_before);
+    CHECK(std::strstr(host::HostUpdateFaultText(
+                          host::HostUpdateFault::HooksChanged),
+                      "restart") != nullptr);
+    host::CoreEventRecord rec[8]{};
+    CHECK(journal.Snapshot(rec, 8) == 3);
+    CHECK(rec[2].code ==
+          static_cast<uint32_t>(host::HostUpdateStep::Rollback));
+  }
+  // 8. Fault texts: ok is "ok", every fault names its fix, unknown is honest.
+  {
+    CHECK(std::strcmp(host::HostUpdateFaultText(host::HostUpdateFault::None),
+                      "ok") == 0);
+    CHECK(std::strstr(host::HostUpdateFaultText(
+                          host::HostUpdateFault::BadFormat),
+                      "incompatible") != nullptr);
+    CHECK(std::strstr(host::HostUpdateFaultText(
+                          host::HostUpdateFault::TransferFailed),
+                      "keeps serving") != nullptr);
+    CHECK(std::strcmp(host::HostUpdateFaultText(
+                          static_cast<host::HostUpdateFault>(99)),
+                      "unknown host update fault") == 0);
+  }
+  // 9. Guards: out-of-order calls are silent, re-Prepare abandons loudly,
+  // corrupt states fail closed without reading past the table.
+  {
+    host::CoreJournal journal{};
+    host::HostUpdateTxn txn{};
+    host::HostImageState live{};
+    host::HostImageState staged{};
+    CHECK(txn.CheckCompat(host::kHostStateFormat, false, journal, 501) ==
+          host::HostUpdateFault::TransferFailed); // no flight: silent
+    CHECK(txn.Transfer(staged, journal, 501) ==
+          host::HostUpdateFault::TransferFailed); // no flight: silent
+    CHECK(!txn.Switch(live, journal, 501));       // no flight: silent
+    CHECK(journal.Count() == 0);
+    host::HostImageState bad{};
+    bad.plugin_count = host::HostImageState::kCap + 1;
+    CHECK(txn.Prepare(bad, journal, 502) == host::HostUpdateFault::BadFormat);
+    CHECK(!txn.Prepared());
+    bad = host::HostImageState{};
+    bad.format_version = 99;
+    CHECK(txn.Prepare(bad, journal, 502) == host::HostUpdateFault::BadFormat);
+    CHECK(!txn.Prepared());
+    CHECK(journal.Count() == 0);
+    host::HostImageState over{};
+    over.plugin_count = 0xFFFFFFFFu; // corrupt count: clamped, no OOB
+    CHECK(over.FindRecord(7) == nullptr);
+    host::HostImageState img{};
+    CHECK(img.AddRecord(7, host::PluginState::Running, 0));
+    CHECK(!img.AddRecord(7, host::PluginState::Suspended, 1)); // dup key
+    CHECK(img.plugin_count == 1);
+    CHECK(live.AddRecord(7, host::PluginState::Running, 0));
+    CHECK(txn.Prepare(live, journal, 503) == host::HostUpdateFault::None);
+    CHECK(txn.Prepare(live, journal, 504) == host::HostUpdateFault::None);
+    host::CoreEventRecord rec[8]{};
+    CHECK(journal.Snapshot(rec, 8) == 3);
+    CHECK(rec[0].code == static_cast<uint32_t>(host::HostUpdateStep::Prepare));
+    CHECK(rec[1].code ==
+          static_cast<uint32_t>(host::HostUpdateStep::Rollback));
+    CHECK(rec[2].code == static_cast<uint32_t>(host::HostUpdateStep::Prepare));
+  }
+
+  host.MockReset();
+  std::printf("[Suite SAM-231] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteQ197(const HostBindings &host,
                  const dota::detail::CoreApiTable *api) {
   std::printf("[Suite Q197] dota::q single query engine...\n");
@@ -34796,6 +35048,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
   ok = ok && RunSuiteSam219(host);
   ok = ok && RunSuiteSam227();
+  ok = ok && RunSuiteSam231(host);
   ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
