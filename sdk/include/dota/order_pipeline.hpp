@@ -16,12 +16,21 @@
 // и версия таблицы не бампится.
 //
 // Декларация звеньев — `constexpr LinkDecl<OrderCtx> kOrderLinks[]` рядом с
-// `fn::kManifest` в файле плагина (порядок виден до загрузки, проверяется
-// `f3n doctor`); при загрузке хост вызывает AuthorizeOrderLinks (права звена
-// по LinkAllowed: EngineGuard/Global — только хост или kCapIntercept) и
-// ResolveOrder (стадия → приоритет → ID плагина, before:/after:, циклы —
-// ошибка). В тике звенья крутит только RunPipeChecked — он же проверяет
-// права каждого звена, обход раннера обходит и caps-инвариант.
+// `fn::kManifest` в файле плагина + сырой экспорт `const char
+// DotaPluginOrderLinks[]` (`name[:scope[/op]]`, порядок объявления).
+// Одноисточник: экспорт обязан повторять декларацию (static_assert через
+// fn::ManifestOrderLinksMatch, как ManifestExportsMatch для имени/зависимостей).
+// Хост читает экспорт без выполнения кода: валидирует грамматику
+// (dota::coff::ValidateManifestOrderLinks), кладёт копию в env и при загрузке
+// вызывает AuthorizeOrderLinks против выданных caps (права звена по
+// LinkAllowed: EngineGuard/Global — только хост или kCapIntercept; отказ —
+// BadManifest, звено с недоданным правом в сокращённом режиме глушится
+// RunPipeChecked на каждый ордер). Порядок резолвит ResolveOrder
+// (стадия → приоритет → ID плагина, before:/after:, циклы — ошибка).
+// В тике звенья крутит только RunPipeChecked — он же проверяет права каждого
+// звена, обход раннера обходит и caps-инвариант. Любой отказ типизирован
+// (error + зеркало в привязанный Ticket); тикет после отказа терминален и
+// EnsureSent его не отправляет.
 
 #include "dota/detail/spaces_types.hpp"
 #include "dota/orders.hpp"
@@ -511,8 +520,14 @@ LinkAuth<Ctx> AuthorizeOrderLinks(const LinkDecl<Ctx> *decls, uint32_t n,
                                  uint64_t granted_caps,
                                  bool is_host) noexcept {
   LinkAuth<Ctx> out{};
-  if (decls == nullptr)
+  // Fail-closed: вызов хоста без массива при n > 0 — отказ, а не пропуск.
+  if (decls == nullptr) {
+    if (n > 0) {
+      out.error = LinkAuthError::NeedHost;
+      out.bad = 0;
+    }
     return out;
+  }
   for (uint32_t i = 0; i < n; ++i) {
     if (!LinkAllowed(granted_caps, decls[i].scope, decls[i].op,
                      /*own=*/true, /*user_order=*/false, is_host)) {
@@ -522,6 +537,114 @@ LinkAuth<Ctx> AuthorizeOrderLinks(const LinkDecl<Ctx> *decls, uint32_t n,
     }
   }
   return out;
+}
+
+// Итог разбора экспорта DotaPluginOrderLinks в декларации.
+struct OrderLinksParse {
+  const char *error = nullptr; // nullptr = ok, иначе статический текст
+  uint32_t count = 0;          // сколько decls заполнено
+  uint32_t bad = 0;            // индекс записи при ошибке
+};
+
+// What: разобрать экспорт DotaPluginOrderLinks в массив деклараций для
+// AuthorizeOrderLinks при загрузке (порядок объявления — базовый порядок).
+// Формат записи: `name[:scope[/op]]`, scope — global/plugin/unit
+// (дефолт plugin), op — observe/filter/mutate/replace/guard (дефолт filter,
+// совпадает с дефолтами LinkDecl). Виды — string_view в text (хост держит
+// копию в env). Пустые сегменты пропускаются (висячая запятая — не ошибка),
+// дубли имён ловит позже ResolveOrder.
+// Low-level: один проход по строке, без вербов хоста.
+// Cost: O(len), без аллокаций.
+// Thread: любой (вызывается один раз при загрузке плагина).
+inline OrderLinksParse ParseOrderLinks(std::string_view text,
+                                       LinkDecl<OrderCtx> *out,
+                                       uint32_t cap) noexcept {
+  OrderLinksParse r{};
+  if (text.empty())
+    return r;
+  if (out == nullptr || cap == 0) {
+    r.error = "order links without storage";
+    return r;
+  }
+  uint32_t idx = 0;
+  size_t pos = 0;
+  while (pos <= text.size()) {
+    size_t comma = text.find(',', pos);
+    if (comma == std::string_view::npos)
+      comma = text.size();
+    const std::string_view seg =
+        fn::detail_manifest::Trim(text.substr(pos, comma - pos));
+    if (!seg.empty()) {
+      if (idx >= cap) {
+        r.error = "too many order links";
+        r.bad = idx;
+        return r;
+      }
+      const size_t colon = seg.find(':');
+      const std::string_view name =
+          (colon == std::string_view::npos) ? seg : seg.substr(0, colon);
+      if (name.empty()) {
+        r.error = "empty order link name";
+        r.bad = idx;
+        return r;
+      }
+      for (char c : name)
+        if (!fn::detail_manifest::IsDepNameChar(c)) {
+          r.error = "bad order link name";
+          r.bad = idx;
+          return r;
+        }
+      LinkScope scope = LinkScope::Plugin;
+      LinkOp op = LinkOp::Filter;
+      if (colon != std::string_view::npos) {
+        const std::string_view rest = seg.substr(colon + 1);
+        const size_t slash = rest.find('/');
+        const std::string_view scope_s = (slash == std::string_view::npos)
+                                             ? rest
+                                             : rest.substr(0, slash);
+        if (scope_s == "global")
+          scope = LinkScope::Global;
+        else if (scope_s == "plugin")
+          scope = LinkScope::Plugin;
+        else if (scope_s == "unit")
+          scope = LinkScope::Unit;
+        else {
+          r.error = "unknown order link scope (global/plugin/unit)";
+          r.bad = idx;
+          return r;
+        }
+        if (slash != std::string_view::npos) {
+          const std::string_view op_s = rest.substr(slash + 1);
+          if (op_s == "observe")
+            op = LinkOp::Observe;
+          else if (op_s == "filter")
+            op = LinkOp::Filter;
+          else if (op_s == "mutate")
+            op = LinkOp::Mutate;
+          else if (op_s == "replace")
+            op = LinkOp::Replace;
+          else if (op_s == "guard")
+            op = LinkOp::EngineGuard;
+          else {
+            r.error = "unknown order link op "
+                      "(observe/filter/mutate/replace/guard)";
+            r.bad = idx;
+            return r;
+          }
+        }
+      }
+      out[idx] = LinkDecl<OrderCtx>{};
+      out[idx].name = name;
+      out[idx].scope = scope;
+      out[idx].op = op;
+      ++idx;
+    }
+    if (comma == text.size())
+      break;
+    pos = comma + 1;
+  }
+  r.count = idx;
+  return r;
 }
 
 // What: связать next с бегущей цепочкой (определение конструктора).
@@ -641,6 +764,14 @@ template <class Ctx, size_t Max>
 OrderResolution<Ctx, Max> ResolveOrder(const LinkDecl<Ctx> *decls,
                                       uint32_t n) noexcept {
   OrderResolution<Ctx, Max> out{};
+  // Fail-closed, как в AuthorizeOrderLinks: массива нет, а звенья есть.
+  if (decls == nullptr) {
+    if (n > 0) {
+      out.error = ResolveError::NullFn;
+      out.bad = 0;
+    }
+    return out;
+  }
   if (n > Max) {
     out.error = ResolveError::TooMany;
     out.bad = n;
@@ -832,6 +963,10 @@ struct OrderCtx {
   }
 
   // What: привязать Ticket для зеркалирования исхода (borrow, не владеет).
+  // После привязки конвейер владеет приказом: NormalizeOrder и звенья правят
+  // ctx.spec, а тикет получает копию через SyncSpec (успех — ещё и
+  // NotePipePassed); отказ (Fail/Replaced) зеркалится в тикет и EnsureSent
+  // уже не отправляет.
   // Low-level: указатель, без вербов хоста.
   // Cost: ноль.
   // Thread: игровой.
@@ -997,6 +1132,10 @@ inline bool NormalizeOrder(OrderCtx &c, const NormProbes &p) noexcept {
     return false;
   }
   c.Advance(OrderLife::Normalized);
+  // clamp/resolve_target выше правили ctx.spec; привязанный Ticket хранит
+  // свою копию — синхронизировать, иначе EnsureSent уйдёт с исходной точкой.
+  if (c.ticket != nullptr)
+    c.ticket->SyncSpec(c.spec);
   return true;
 }
 
@@ -1019,11 +1158,19 @@ inline uint64_t IdempotencyKey(const OrderSpec &s) noexcept {
     }
   };
   const bool grid = (SlotOf(s.kind) == OrderSlot::Move);
+  // Ячейка floor-делением: trunc к нулю склеил бы −7 и +7 в ячейку 0 при
+  // пороге 8 (ложная дедупликация на 14 юнитов). Ручной floor вместо
+  // std::floor — заголовок CRT-free, <cmath> не тянем.
   auto mix_coord = [&](float v) noexcept {
-    if (grid)
-      mix(static_cast<uint64_t>(static_cast<int64_t>(v / kMoveDedupeCell)));
-    else
+    if (grid) {
+      const float d = v / kMoveDedupeCell;
+      int64_t q = static_cast<int64_t>(d);
+      if (d < 0.0f && static_cast<float>(q) != d)
+        --q;
+      mix(static_cast<uint64_t>(q));
+    } else {
       mix(static_cast<uint64_t>(std::bit_cast<uint32_t>(v)));
+    }
   };
   mix(s.issuer.Id().raw);
   mix(static_cast<uint64_t>(s.kind));
@@ -1322,10 +1469,25 @@ LinkFlow RunOrderPipeline(OrderCtx &ctx, PipeRunner<OrderCtx> &links,
       !DedupeOrder(ctx, *dedupe, dedupe_window_ticks))
     return LinkFlow::Stop;
   const LinkFlow f = RunPipeChecked(links, ctx, auth);
-  if (f != LinkFlow::Continue)
-    return f;
+  if (f != LinkFlow::Continue) {
+    // Fail-closed: звено вернуло Stop/Replace, но ctx не перевело (нет ни
+    // Fail, ни NoteReplacedBy) — снятый/подменённый ордер не должен уйти:
+    // типизированный отказ зеркалится в привязанный Ticket через Fail.
+    if (ctx.life != OrderLife::Failed && ctx.life != OrderLife::Replaced &&
+        ctx.life != OrderLife::Done)
+      ctx.Fail(f == LinkFlow::Replace ? "link replaced order"
+                                      : "link stopped order",
+               orders::OrderError::Vetoed);
+    return LinkFlow::Stop;
+  }
   if (ctx.life == OrderLife::Failed || ctx.life == OrderLife::Replaced)
     return LinkFlow::Stop;
+  // Звенья могли править спеку (Mutate/Replace): конвейер владеет приказом,
+  // тикет везёт копию — синхронизировать перед отправкой. Успех latch'ится.
+  if (ctx.ticket != nullptr) {
+    ctx.ticket->SyncSpec(ctx.spec);
+    ctx.ticket->NotePipePassed();
+  }
   ctx.Advance(OrderLife::PolicyChecked);
   ctx.Advance(OrderLife::Committed);
   return LinkFlow::Continue;

@@ -181,6 +181,11 @@ struct Manifest {
   // NOTE: тип объявлен выше (до struct), т.к. MSVC отклоняет use-before-decl
   // в default member initializer (C3646/C2653).
   RestartStrategy restart = RestartStrategy::OneForOne;
+  // Звенья конвейера приказов (SAM-204 M-01): `name[:scope[/op]]` через
+  // запятую в порядке объявления; пусто — звеньев нет. Сырой экспорт
+  // DotaPluginOrderLinks обязан повторять (static_assert через
+  // ManifestOrderLinksMatch); хост читает его без выполнения кода.
+  std::string_view order_links{};
 };
 
 // What: короткое имя стратегии перезапуска для журнала и ошибок.
@@ -211,6 +216,7 @@ enum class ManifestError : uint8_t {
   OptionalNotSubset, // optional вне required
   BadDeps,          // deps не в грамматике "имя[>=версия],..."
   BadModes,         // modes 0 (вечный Suspended) или чужой бит
+  BadOrderLinks,    // order_links не в грамматике "name[:scope[/op]],..."
 };
 
 // What: текст кода проверки манифеста для ошибок и журнала.
@@ -233,6 +239,8 @@ constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
     return "malformed deps entry (want name[>=major.minor[.patch]],...)";
   case ManifestError::BadModes:
     return "bad modes mask (0 suspends forever, unknown bits rejected)";
+  case ManifestError::BadOrderLinks:
+    return "bad order_links entry (want name[:scope[/op]],...)";
   }
   return "unknown manifest error";
 }

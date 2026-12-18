@@ -248,7 +248,8 @@ public:
   // Thread: игровой.
   Ticket(Ticket &&o) noexcept
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
-        channel_(o.channel_), disarmed_(o.disarmed_) {
+        channel_(o.channel_), disarmed_(o.disarmed_),
+        pipe_passed_(o.pipe_passed_) {
     o.state_ = TicketState::Done;
     o.disarmed_ = true;
   }
@@ -265,6 +266,7 @@ public:
       fail_ = o.fail_;
       channel_ = o.channel_;
       disarmed_ = o.disarmed_;
+      pipe_passed_ = o.pipe_passed_;
       o.state_ = TicketState::Done;
       o.disarmed_ = true;
     }
@@ -330,8 +332,36 @@ public:
     channel_ = d;
     return *this;
   }
+  // What: принять нормализованную спеку из конвейера (SAM-204 M-06):
+  // конвейер владеет приказом после BindTicket, тикет везёт его копию.
+  // Действует только до отправки (потом — игнор с FN_ASSERT, как Priority).
+  // Low-level: копия спеки, без вербов.
+  // Cost: копия спеки; без аллокаций и локов.
+  // Thread: игровой.
+  void SyncSpec(const OrderSpec &s) noexcept {
+    if (state_ != TicketState::Queued) {
+      FN_ASSERT(false, "Ticket::SyncSpec after send is ignored");
+      return;
+    }
+    spec_ = s;
+  }
+  // What: отметить успешный прогон конвейера (ставит RunOrderPipeline).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NotePipePassed() noexcept { pipe_passed_ = true; }
+  // What: прошёл ли тикет конвейер (защёлка NotePipePassed).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool IsPipePassed() const noexcept { return pipe_passed_; }
 
   // What: отправить намерение, если ещё Queued (идемпотентно).
+  // Полный путь — привязать тикет к OrderCtx (BindTicket) и прогнать
+  // RunOrderPipeline: отказ конвейера переводит тикет в Failed/Replaced и
+  // отправки нет; успех синхронизирует нормализованную спеку (SyncSpec).
+  // Непривязанный тикет стадий политики/звеньев/дедупа не проходит
+  // (ToBuilder всё равно валидирует форму).
   // Low-level: OrderSpec::ToBuilder + Orders_SubmitTagged, без вербов сверх.
   // Cost: одна отправка; без аллокаций и локов.
   // Thread: игровой.
@@ -485,6 +515,7 @@ private:
   orders::OrderError fail_ = orders::OrderError::NoBridge;
   Duration channel_ = Duration{0.0f};
   bool disarmed_ = false;
+  bool pipe_passed_ = false;
 };
 
 // What: отправить тикет при нужде и встать на GameTick (реализация Op).
