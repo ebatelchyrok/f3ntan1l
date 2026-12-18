@@ -1490,7 +1490,11 @@ gen-budget:
     # (new generated heroes/facets.gen.hpp, 35115 B, generator-faithful via
     # tools/gen_facet_enums.py --check clean, 339 facets; sole generated/ delta
     # since the pin) -> 24891990 re-pinned to fact.
-    $genMax = 24891990
+    # SAM-205 (plan_v3 B3-9): +16 B re-measured on the merged tree (DamageType
+    # gains HPRemoval in types.hpp, generator-faithful via
+    # tools/gen_enum_strings.py --check clean; sole generated/ delta since
+    # the pin) -> 24892006 re-pinned to fact.
+    $genMax = 24892006
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
