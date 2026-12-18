@@ -433,7 +433,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-201 review round 1: 11768611 + 197 (cast_types.hpp AbilityState::NoHealth
 # + Describe case; closure membership unchanged at 82 files) = 11768808,
 # re-measured via this tool's output; re-pinned to fact.
-CLOSURE_BYTES_PIN = 11768808
+# SAM-206 (plan_v3 B3-23): 11768808 + 137 (unsafe_abi.hpp 4607 -> raw_abi.hpp
+# 4748: переименование unsafe -> raw + строки про заморозку ABI; bridge_def.hpp
+# -4 за счёт тех же переименований в комментариях; состав closure не менялся,
+# 82 файла, omni 2.26x) = 11768945, перемерено этим инструментом на этом
+# дереве; re-pinned to fact.
+CLOSURE_BYTES_PIN = 11768945
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

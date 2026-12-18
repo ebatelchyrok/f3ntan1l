@@ -603,10 +603,12 @@ private:
 // Low-level: верб Schema_ReadField 1:1 (+ Handle/WorldPos wire-конверсия).
 // Cost: один верб на вызов, без аллокаций.
 // Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
+// MSVC 19.44 не разбирает requires-клаузу перед типом с ведущим `::`
+// (C2988): то же объявление, но без ведущих `::` (поиск имён тот же).
 template <typename T, ReasonTag R>
   requires std::is_trivially_copyable_v<T>
-::fn::Option<T> Field(R, ::dota::Handle h, ::dota::Hash32 mod,
-                      ::dota::Hash32 field) noexcept {
+fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod,
+                    dota::Hash32 field) noexcept {
   ::fn::Option<T> empty{};
   if (!Available())
     return empty;
