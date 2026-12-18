@@ -90,13 +90,14 @@ inline void ReportDeadCtx(const char* msg, const char* file, int line) noexcept 
 }
 
 // Target level tags (fn::Game / fn::Worker, declared above) select both the
-// scheduler for Post/Defer/On(fn) and the context type for On().
+// executor for Post/Defer/On(fn) and the context type for On().
+// g.On<fn::Worker>() is sugar over a transition to fn::exec::PoolExec.
 template <typename Tag> struct SchedFor;
 template <> struct SchedFor<fn::Game> {
-    using type = fn::exec::GameTickScheduler;
+    using type = fn::exec::GameExec;
 };
 template <> struct SchedFor<fn::Worker> {
-    using type = fn::exec::WorkerPoolScheduler;
+    using type = fn::exec::PoolExec;
 };
 
 // Only Game/Worker have a scheduler behind them; the other four levels are

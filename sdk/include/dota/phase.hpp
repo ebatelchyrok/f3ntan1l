@@ -17,6 +17,7 @@
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/types.hpp"
 #include "fn/crt.hpp"
+#include "fn/exec_sched.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -245,6 +246,10 @@ struct PhaseGateOp {
 template <TickPhase P>
 struct PhaseScheduler {
     static constexpr bool kIsMainTick = true;
+    // SAM-195: main-tick affinity, so PhaseScheduler satisfies
+    // fn::Executor and rides ContinuesOn/Schedule like GameTick.
+    static constexpr ::fn::exec::Affinity kAffinity =
+        ::fn::exec::Affinity::MainTick;
     // Order-emission capability (task SAM-58 §5): only the Orders phase may
     // emit. This constant names the capability next to the gate; the
     // requires-constrained phased emission verbs take their scheduler

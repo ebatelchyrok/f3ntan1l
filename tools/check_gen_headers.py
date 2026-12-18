@@ -383,7 +383,44 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # on both sides) = 11749996 at 82 files, re-measured via this tool's output
 # on the merged tree (per-file HEAD-blob diff sums exactly to the delta, no
 # member left the closure; omni ratio steady at ~2.22x); re-pinned to fact.
-# SAM-198: 11751274 + 3305 (entities.hpp: A-25
+# SAM-191: 11749996 + 1166 (phase.hpp: R-10 TickPhase Hook..Idle +
+# TickPhaseName + TickLate; no new includes) + 112 (DOTA_VERB(Any, None,
+# Normal) + comment on Supervision_ReportComponentFault, required by the
+# verb-levels ratchet; metadata, not an include) = 11751274 at 82 files.
+# SAM-195: 11751274 + 1551 (bridge_def +1013: 2 Exec_EnqueueGame/
+# Exec_EnqueuePool Appendix [Group:Jobs] verbs + abi_autogen +538:
+# kCurrentApiVersion 0x001E000A->0x001E000B, kApiPin/kApiCount 599->601
+# re-pin; context.hpp/exec_sched.hpp not in lion closure) = 11752825.
+# SAM-195 CI fix 2: 11752825 + 234 (review-1 phase.hpp/snapshot.hpp executor
+# notes +147 as measured, +87 DOTA_VERB(Any, None, Normal) on
+# Exec_EnqueueGame required by the verb-levels ratchet; metadata, not an
+# include; context.hpp/exec_sched.hpp not in lion closure) = 11753059.
+# SAM-193: 11751274 + 4011 (fault.hpp: FaultECode E2001-E2010 +
+# AppendFaultUserLine/AppendFaultAuthorReport report sinks; R-15/R-16 error
+# index, no new includes) = 11755285; round-1 review + 866 (fault.hpp
+# 10630 -> 11496: dropped counter + truncation mark in author report +
+# Because carry-over; struct size unchanged, no new includes) = 11756151
+# (fn-budget-check carries the same +4011 for fault.hpp 6619 -> 10630).
+# Merge SAM-195 + dev SAM-193: 11753059 (SAM-195 pin) + 4877 (fault.hpp
+# 6619 -> 11496, disjoint files) = 11757936 at 82 files, re-measured via
+# this tool's output on the merged tree (per-side deltas add exactly, no
+# member left the closure); re-pinned to fact.
+# SAM-195 review round 2: 11757936 + 948 (bridge_def +579: Exec_EnqueueIdle
+# Appendix [Group:Jobs] verb + comment; abi_autogen +369: kCurrentApiVersion
+# 0x001E000B->0x001E000C, kApiPin/kApiCount 601->602 re-pin; no new
+# includes, still 82 files); re-measured via this tool's output = 11758884.
+# SAM-198 (dev): 11751274 + 3305 (entities.hpp: A-25 short-form getters
+# Owner/Name/Ability/Caster/Parent/Ready + canonical Hero/Creep/Building/
+# Ability/Item aliases; dota::Unit stays the SAM-173 snapshot row so no Unit
+# alias here; 82 files, no new includes in closure, re-measured via this
+# tool's output on this tree).
+# Merge SAM-195 + dev SAM-198/SAM-193 (this merge, union): 11758884 (HEAD:
+# SAM-195 Exec verbs + round 2 + SAM-193 fault growth) + 3305 (dev-only
+# entities.hpp short-form getters + aliases, disjoint files) = 11762189 at
+# 82 files, re-measured via this tool's output on the merged tree (per-side
+# deltas add exactly, no member left the closure, no new includes on either
+# side); re-pinned to fact.
+# SAM-198 (dev): 11751274 + 3305 (entities.hpp: A-25
 # short-form getters Owner/Name/Ability/Caster/Parent/Ready + canonical
 # Hero/Creep/Building/Ability/Item aliases; dota::Unit stays the SAM-173
 # snapshot row so no Unit alias here; 82 files, no new includes in closure,
@@ -425,6 +462,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # disjoint) = 11765280 at 82 files, re-measured via this tool's output on
 # the merged tree (per-side deltas sum exactly: 11759456 + 5147 + 677, no
 # member left the closure, omni ratio steady at 2.25x); re-pinned to fact.
+# Merge SAM-195 + dev SAM-200 (this merge, union): 11765280 (dev:
+# SAM-198 getters/aliases + SAM-193 fault E-codes + round-1 + SAM-200
+# Has(Tag)/Sources + review remarks) + 2733 (HEAD-only SAM-195 Exec verbs:
+# bridge_def +1013, abi_autogen +538, CI fix 2 +234, round 2 +948, disjoint
+# files; entities.hpp/buff_types.hpp/tags.hpp carry dev exact) = 11768013
+# at 82 files, re-measured via this tool's output on the merged tree (no
+# member left the closure); re-pinned to fact.
 # SAM-201 (plan_v3 B3-3): 11765280 + 3331 (cast_types.hpp AbilityState +
 # Describe, entities.hpp CAbility::State decl+body, live.hpp Live verb decls
 # + fwd Ticket, script.hpp ticket.hpp umbrella line; ticket.hpp itself is
@@ -433,7 +477,15 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-201 review round 1: 11768611 + 197 (cast_types.hpp AbilityState::NoHealth
 # + Describe case; closure membership unchanged at 82 files) = 11768808,
 # re-measured via this tool's output; re-pinned to fact.
-CLOSURE_BYTES_PIN = 11768808
+# Merge SAM-195 + dev SAM-201 (this merge, union): 11768808 (dev: SAM-201
+# AbilityState/Describe/CAbility::State/Live verbs + round-1 NoHealth,
+# 82 files) + 2733 (HEAD-only SAM-195 Exec verbs: bridge_def +1013,
+# abi_autogen +538, CI fix 2 +234, round 2 +948, disjoint files:
+# cast_types.hpp/entities.hpp/live.hpp/script.hpp carry dev exact) =
+# 11771541 at 82 files, re-measured via this tool's output on the merged
+# tree (per-side deltas add exactly, no member left the closure, omni ratio
+# steady at ~2.27x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11771541
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
