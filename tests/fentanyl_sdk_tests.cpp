@@ -121,6 +121,8 @@
 // SAM-162: COW-кольцо снимка — POD структур статистики/стресса общие с
 // хостом (кольцом владеет хост, тесты видят его через Fentanyl-экспорты).
 #include "../host/src/snapshot_ring.hpp"
+// SAM-214: кодек и проигрыватель записей — только std, без хоста и диска.
+#include "../host/include/replay.hpp"
 #include "dota/generated/names/vphysics2.gen.hpp" // Name(E): включается по требованию
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 #include <new> // placement new ветви sim::World в BranchHeap (SAM-228)
@@ -35808,6 +35810,216 @@ bool RunSuiteSam201(const HostBindings &host,
   return true;
 }
 
+namespace suite_sam214 {
+
+fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param) {
+  using namespace fentanyl::replay;
+  ReplayTick t{};
+  t.tick_no = tick_no;
+  t.game_time = 1.5f;
+  t.dota_time = 1.5f;
+  t.local_hero = 3;
+  ReplayUnit hero{};
+  hero.handle = 3;
+  hero.is_local = 1;
+  hero.name = "npc_dota_hero_pudge";
+  hero.class_name = "CDOTA_Unit_Hero_Pudge";
+  hero.hp = 800.0f;
+  ReplayUnit enemy{};
+  enemy.handle = 9;
+  enemy.name = "npc_dota_hero_lion";
+  enemy.class_name = "CDOTA_Unit_Hero_Lion";
+  enemy.hp = 500.0f;
+  t.units.push_back(hero);
+  t.units.push_back(enemy);
+  ReplayOrder o{};
+  o.order = 4;
+  o.issuer = 3;
+  o.target_unit = 9;
+  o.ability = 20;
+  o.int_param = int_param;
+  t.orders.push_back(o);
+  t.render_delta = 12;
+  ReplayDecision d{};
+  d.tick = tick_no;
+  d.game_time = 1.5f;
+  d.tag_hash = 4242;
+  d.actor = 3;
+  d.chain_id = 777;
+  t.decisions.push_back(d);
+  d.tag_hash = 4243;
+  d.category = 1;
+  d.priority = 50;
+  t.decisions.push_back(d);
+  return t;
+}
+
+} // namespace suite_sam214
+
+// SAM-214 [В4-2]: записи матчей — §12 решений, time-travel, diff прогонов,
+// приватность (запись только явным действием, по умолчанию выкл).
+bool RunSuiteSam214() {
+  std::printf("[Suite SAM-214] match recording: decisions, time-travel, diff...\n");
+  using namespace fentanyl::replay;
+  ReplayTick t10 = suite_sam214::MakeTick(10, 0);
+  ReplayTick t11 = suite_sam214::MakeTick(11, 0);
+  SortReplayTick(t10);
+  SortReplayTick(t11);
+  const std::vector<ReplayTick> ticks{t10, t11};
+
+  // 1. Детерминизм: запись -> воспроизведение даёт те же ордера побайтно.
+  {
+    const std::vector<uint8_t> bytes = EncodeFile("lion", ticks);
+    ReplayFile file{};
+    std::string err;
+    CHECK(DecodeFile(bytes, file, err));
+    CHECK(err.empty());
+    CHECK(file.plugin_name == "lion");
+    CHECK(file.ticks.size() == 2);
+    CHECK(CompareOutputs(ticks, file.ticks).empty());
+    CHECK(EncodeFile(file.plugin_name, file.ticks) == bytes);
+    // Мутация одного поля видна как первый расходящийся тик/ордер/поле.
+    std::vector<ReplayTick> bad = file.ticks;
+    bad[1].orders[0].int_param = 5;
+    CHECK(CompareOutputs(file.ticks, bad) ==
+          "tick 11 order 0 field 'int_param' differs");
+  }
+
+  // 2. Time-travel: переход на тик N даёт состояние, равное записанному.
+  {
+    const std::vector<ReplayTick> ref = ticks;
+    const std::vector<uint8_t> bytes = EncodeFile("lion", ref);
+    ReplayPlayer p{};
+    std::string err;
+    CHECK(p.Load(bytes, err));
+    CHECK(p.TickCount() == 2 && p.PluginName() == "lion");
+    CHECK(p.SeekToTick(11));
+    const ReplayTick *cur = p.Current();
+    CHECK(cur != nullptr && cur->tick_no == 11);
+    CHECK(EncodeChunk(*cur) == EncodeChunk(ref[1]));
+    CHECK(p.StepBack());
+    CHECK(p.Current() != nullptr && p.Current()->tick_no == 10);
+    CHECK(!p.StepBack());
+    CHECK(p.StepForward());
+    CHECK(p.Current() != nullptr && p.Current()->tick_no == 11);
+    CHECK(!p.StepForward());
+    const size_t idx = p.Index();
+    CHECK(!p.SeekToTick(9999) && p.Index() == idx);
+  }
+
+  // 3. «Почему принято решение»: цепочки §12 + diff прогонов.
+  {
+    const std::vector<uint8_t> bytes = EncodeFile("lion", ticks);
+    ReplayPlayer p{};
+    std::string err;
+    CHECK(p.Load(bytes, err));
+    CHECK(p.SeekToTick(11));
+    const std::vector<uint64_t> chains = p.CurrentChains();
+    CHECK(chains.size() == 1 && chains[0] == 777);
+    CHECK(p.CurrentDecisions(777).size() == 2);
+    CHECK(p.CurrentDecisions(0).empty());
+    const std::string why = p.Explain(777);
+    CHECK(!why.empty() && why.find("tick 11") != std::string::npos &&
+          why.find("777") != std::string::npos);
+    CHECK(p.Explain(12345).empty());
+    std::string derr;
+    CHECK(ReplayPlayer::DiffRuns(bytes, bytes, derr).empty() &&
+          derr.empty());
+    std::vector<ReplayTick> bad = ticks;
+    bad[0].orders[0].int_param = 5;
+    const std::vector<uint8_t> bad_bytes = EncodeFile("lion", bad);
+    CHECK(ReplayPlayer::DiffRuns(bytes, bad_bytes, derr) ==
+          "tick 10 order 0 field 'int_param' differs");
+  }
+
+  // 4. Приватность: без явного старта записи нет (default off).
+  {
+    Recorder rec{};
+    CHECK(!rec.IsRecording());
+    CHECK(!rec.Start("", "", 0));
+    CHECK(!rec.IsRecording());
+    rec.Stop(); // safe no-op без старта
+    CHECK(!rec.IsRecording());
+  }
+
+  // 5. Совместимость: v1 читается (решения пустые), чужая версия — нет.
+  {
+    CHECK(kVersion == 2);
+    const std::vector<uint8_t> chunk2 = EncodeChunk(ticks[1]);
+    const size_t tail = 4 + ticks[1].decisions.size() * 44;
+    CHECK(chunk2.size() > 4 + tail);
+    std::vector<uint8_t> v1;
+    EncodeHeader(v1, "lion", 1);
+    v1[4] = 1;
+    v1[5] = 0;
+    const uint32_t len1 = static_cast<uint32_t>(chunk2.size() - 4 - tail);
+    for (int i = 0; i < 4; ++i)
+      v1.push_back(static_cast<uint8_t>(len1 >> (8 * i)));
+    v1.insert(v1.end(), chunk2.begin() + 4, chunk2.end() - tail);
+    ReplayFile f1{};
+    std::string e1;
+    CHECK(DecodeFile(v1, f1, e1));
+    CHECK(f1.ticks.size() == 1);
+    CHECK(f1.ticks[0].decisions.empty());
+    CHECK(f1.ticks[0].orders.size() == ticks[1].orders.size());
+    CHECK(f1.ticks[0].tick_no == ticks[1].tick_no);
+    const std::vector<uint8_t> bytes = EncodeFile("lion", ticks);
+    std::vector<uint8_t> badver = bytes;
+    badver[4] = 3;
+    badver[5] = 0;
+    ReplayFile fb{};
+    std::string eb;
+    CHECK(!DecodeFile(badver, fb, eb));
+    CHECK(eb == "unsupported replay version 3 (expected 2)");
+  }
+
+  // 6. Кросс-языковой golden с tools/f3n_replay.py self-test 4b/4c: ability
+  // сортируется раньше target_pos; равные (tick, chain, tag) — по actor.
+  {
+    ReplayTick t{};
+    t.tick_no = 10;
+    ReplayOrder hi{};
+    hi.order = 4;
+    hi.issuer = 3;
+    hi.target_unit = 9;
+    hi.target_pos[0] = 0.0f;
+    hi.ability = 30;
+    ReplayOrder lo{};
+    lo.order = 4;
+    lo.issuer = 3;
+    lo.target_unit = 9;
+    lo.target_pos[0] = 100.0f;
+    lo.ability = 20;
+    t.orders.push_back(hi);
+    t.orders.push_back(lo);
+    ReplayDecision d9{};
+    d9.tick = 10;
+    d9.tag_hash = 7;
+    d9.priority = 100;
+    d9.actor = 9;
+    d9.chain_id = 1;
+    ReplayDecision d3 = d9;
+    d3.actor = 3;
+    t.decisions.push_back(d9);
+    t.decisions.push_back(d3);
+    SortReplayTick(t);
+    CHECK(t.orders.size() == 2 && t.orders[0].ability == 20 &&
+          t.orders[1].ability == 30);
+    CHECK(t.decisions.size() == 2 && t.decisions[0].actor == 3 &&
+          t.decisions[1].actor == 9);
+    const std::vector<uint8_t> bytes = EncodeFile("lion", {t});
+    ReplayFile f{};
+    std::string err;
+    CHECK(DecodeFile(bytes, f, err));
+    CHECK(f.ticks.size() == 1 && f.ticks[0].orders[0].ability == 20 &&
+          f.ticks[0].decisions[0].actor == 3);
+    CHECK(EncodeFile(f.plugin_name, f.ticks) == bytes);
+  }
+
+  std::printf("[Suite SAM-214] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -36005,6 +36217,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam227();
   ok = ok && RunSuiteSam208(host, api);
   ok = ok && RunSuiteSam231(host);
+  ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 

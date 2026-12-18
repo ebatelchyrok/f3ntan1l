@@ -60,9 +60,36 @@ cxx_library(
     visibility = ["PUBLIC"],
 )
 
+# SAM-214 [В4-2]: Recorder живёт в src/replay.cpp (std-only: потоки и диск,
+# без WinAPI и dota-заголовков). Тест-бинарник //tests:fentanyl_sdk_tests
+# исполняет Recorder напрямую, но не линкует весь хост — поэтому тот же TU
+# собран отдельной статикой для тестов; хост линкует её ниже (exclude +
+# deps), а не компилирует TU вторым разом: иначе дубль символов при
+# совместной линковке и рассинхрон флагов. Дефайны хоста — в одном месте.
+_DOTA_HOST_PREPROCESSOR_FLAGS = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
+    "-DDOTA_HOST_BUILD=1",
+    "-DDOTA_BUILD_DLL=1",
+    "-DDOTA_BACKEND_DIRECT=1",
+]
+
+cxx_library(
+    name = "replay_recorder",
+    srcs = ["src/replay.cpp"],
+    headers = ["include/replay.hpp"],
+    header_namespace = "",
+    include_directories = ["include"],
+    preferred_linkage = "static",
+    preprocessor_flags = _DOTA_HOST_PREPROCESSOR_FLAGS,
+    compiler_flags = DOTA_DLL_COMPILER_FLAGS,
+    visibility = ["PUBLIC"],
+)
+
 cxx_library(
     name = "fentanyl_host",
-    srcs = glob(["src/**/*.cpp"], exclude = ["src/snapshot_filter.cpp"]),
+    srcs = glob(["src/**/*.cpp"], exclude = [
+        "src/snapshot_filter.cpp",
+        "src/replay.cpp",
+    ]),
     # *.inl implementation fragments are #included by the .cpp files. They must
     # be declared as inputs, otherwise editing them does not invalidate the
     # cached objects and the linker keeps seeing stale symbols.
@@ -71,11 +98,7 @@ cxx_library(
     header_namespace = "",
     include_directories = ["include"],
     preferred_linkage = "shared",
-    preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
-        "-DDOTA_HOST_BUILD=1",
-        "-DDOTA_BUILD_DLL=1",
-        "-DDOTA_BACKEND_DIRECT=1",
-    ],
+    preprocessor_flags = _DOTA_HOST_PREPROCESSOR_FLAGS,
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     linker_flags = DOTA_DLL_LINKER_FLAGS + [
         "d3d11.lib",
@@ -85,6 +108,7 @@ cxx_library(
     ],
     deps = [
         ":host_unsafe",
+        ":replay_recorder",
         ":snapshot_filter_avx2",
         "//sdk:fentanyl_sdk",
         "//third_party/internal-sdk:headers",
