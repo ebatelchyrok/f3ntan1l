@@ -34603,6 +34603,505 @@ bool RunSuiteSam201(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-204: order pipeline ====================
+// plan_v3 M-01/M-02/M-05…M-08/M-12/M-13/M-18/M-19 (В3-4): луковичные звенья,
+// жизнь ордера, арбитраж по тирам, нормализация, дедуп/коалесценция,
+// оптимистическая проверка, саги, права звеньев. Header-only: без хоста.
+namespace sam204 {
+namespace op = dota::order_pipe;
+
+inline int g_preA = 0;
+inline int g_postA = 0;
+inline int g_preB = 0;
+inline int g_postB = 0;
+inline int g_terminal = 0;
+
+op::LinkFlow LinkA(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  ++g_preA;
+  const op::LinkFlow f = n.Invoke(c);
+  ++g_postA;
+  return f;
+}
+
+op::LinkFlow LinkB(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  ++g_preB;
+  const op::LinkFlow f = n.Invoke(c);
+  ++g_postB;
+  return f;
+}
+
+op::LinkFlow LinkStop(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  (void)c;
+  (void)n;
+  ++g_preB;
+  return op::LinkFlow::Stop;
+}
+
+op::LinkFlow Terminal(op::OrderCtx &c) noexcept {
+  (void)c;
+  ++g_terminal;
+  return op::LinkFlow::Continue;
+}
+
+op::OrderCtx Attack(uint32_t plugin, dota::Enum::OrderPriority prio,
+                    bool started) {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::AttackTarget;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.target = dota::CEntity(dota::Handle{201});
+  s.priority = prio;
+  op::OrderCtx c = op::MakeCtx(s, plugin, 41233u, op::ChainFromEvent(777u));
+  c.started = started;
+  return c;
+}
+
+op::OrderCtx Move(uint32_t plugin, float x) {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::MoveToPosition;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.priority = dota::Enum::OrderPriority::Move;
+  s.pos = fn::Option<dota::WorldPos>{dota::WorldPos{x, 0.0f, 128.0f}};
+  return op::MakeCtx(s, plugin, 41233u, op::ChainFromEvent(777u));
+}
+
+dota::CEntity KeepTarget(dota::CEntity t) noexcept { return t; }
+
+dota::CEntity DeadTarget(dota::CEntity) noexcept { return dota::CEntity{}; }
+
+bool AlwaysAlly(dota::CEntity, dota::CEntity) noexcept { return true; }
+
+bool AlwaysAttackable(dota::CEntity) noexcept { return true; }
+
+dota::WorldPos ShiftClamp(dota::WorldPos p, bool *ok) noexcept {
+  if (ok != nullptr)
+    *ok = true;
+  return dota::WorldPos{p.x + 1.0f, p.y, p.z};
+}
+
+} // namespace sam204
+
+bool RunSuiteSam204() {
+  std::printf("[Suite SAM-204] order pipeline: links, arbitrage, normalize...\n");
+  namespace op = dota::order_pipe;
+
+  // 1. Тиры и слоты: маппинг M-05 (Override > Reflex > Combo > Action >
+  // Move > Idle) поверх существующих OrderPriority.
+  {
+    using P = dota::Enum::OrderPriority;
+    CHECK(op::TierOf(P::InstantPhase) == op::OrderTier::Override);
+    CHECK(op::TierOf(P::PanicInterrupt) == op::OrderTier::Override);
+    CHECK(op::TierOf(P::OrbwalkMove) == op::OrderTier::Reflex);
+    CHECK(op::TierOf(P::EscapeMove) == op::OrderTier::Reflex);
+    CHECK(op::TierOf(P::ComboCast) == op::OrderTier::Combo);
+    CHECK(op::TierOf(P::StandardCast) == op::OrderTier::Action);
+    CHECK(op::TierOf(P::Move) == op::OrderTier::Move);
+    CHECK(op::TierOf(P::Patrol) == op::OrderTier::Move);
+    CHECK(op::TierOf(P::Refill) == op::OrderTier::Move);
+    CHECK(op::TierOf(P::Idle) == op::OrderTier::Idle);
+    using U = dota::Enum::UnitOrder;
+    CHECK(op::SlotOf(U::MoveToPosition) == op::OrderSlot::Move);
+    CHECK(op::SlotOf(U::AttackTarget) == op::OrderSlot::Attack);
+    CHECK(op::SlotOf(U::AttackMove) == op::OrderSlot::Attack);
+    CHECK(op::SlotOf(U::CastTarget) == op::OrderSlot::Cast);
+    CHECK(op::SlotOf(U::Stop) == op::OrderSlot::Other);
+  }
+
+  // 2. Порядок M-18: стадия → приоритет → стабильный ID плагина + after:.
+  // D (Normalize/prio 0) в базовом порядке первый, но after "C" двигает его
+  // за C: итог B, C, D, A.
+  {
+    op::LinkDecl<op::OrderCtx> decls[4]{};
+    decls[0].name = "A";
+    decls[0].stage = op::PipeStage::Policy;
+    decls[0].fn = &sam204::LinkA;
+    decls[1].name = "B";
+    decls[1].stage = op::PipeStage::Normalize;
+    decls[1].prio = 5;
+    decls[1].plugin = 0;
+    decls[1].fn = &sam204::LinkA;
+    decls[2].name = "C";
+    decls[2].stage = op::PipeStage::Normalize;
+    decls[2].prio = 5;
+    decls[2].plugin = 1;
+    decls[2].fn = &sam204::LinkA;
+    decls[3].name = "D";
+    decls[3].stage = op::PipeStage::Normalize;
+    decls[3].prio = 0;
+    decls[3].after = "C";
+    decls[3].fn = &sam204::LinkA;
+    const auto res = op::ResolveOrder<op::OrderCtx, 8>(decls, 4u);
+    CHECK(res.error == op::ResolveError::Ok);
+    CHECK(res.count == 4u);
+    CHECK(res.seq[0] == 1u);
+    CHECK(res.seq[1] == 2u);
+    CHECK(res.seq[2] == 3u);
+    CHECK(res.seq[3] == 0u);
+  }
+
+  // 2b. Ошибки резолва: цикл, неизвестное ребро, дубликат имени.
+  {
+    op::LinkDecl<op::OrderCtx> cyc[2]{};
+    cyc[0].name = "X";
+    cyc[0].after = "Y";
+    cyc[0].fn = &sam204::LinkA;
+    cyc[1].name = "Y";
+    cyc[1].after = "X";
+    cyc[1].fn = &sam204::LinkA;
+    const auto rc = op::ResolveOrder<op::OrderCtx, 8>(cyc, 2u);
+    CHECK(rc.error == op::ResolveError::Cycle);
+
+    op::LinkDecl<op::OrderCtx> unk[1]{};
+    unk[0].name = "X";
+    unk[0].before = "ghost";
+    unk[0].fn = &sam204::LinkA;
+    const auto ru = op::ResolveOrder<op::OrderCtx, 8>(unk, 1u);
+    CHECK(ru.error == op::ResolveError::UnknownEdge);
+    CHECK(ru.bad == 0u);
+
+    op::LinkDecl<op::OrderCtx> dup[2]{};
+    dup[0].name = "X";
+    dup[0].fn = &sam204::LinkA;
+    dup[1].name = "X";
+    dup[1].fn = &sam204::LinkA;
+    const auto rd = op::ResolveOrder<op::OrderCtx, 8>(dup, 2u);
+    CHECK(rd.error == op::ResolveError::DuplicateName);
+    CHECK(rd.bad == 1u);
+  }
+
+  // 3. Луковица M-01: pre/post порядок A→B→терминал→B→A; Stop обрывает
+  // цепочку (терминал не вызван), но unwind идёт.
+  {
+    op::LinkDecl<op::OrderCtx> decls[2]{};
+    decls[0].name = "A";
+    decls[0].fn = &sam204::LinkA;
+    decls[1].name = "B";
+    decls[1].fn = &sam204::LinkB;
+    const op::LinkDecl<op::OrderCtx> *chain[2] = {&decls[0], &decls[1]};
+    op::PipeRunner<op::OrderCtx> r{};
+    r.chain = chain;
+    r.n = 2u;
+    r.terminal = &sam204::Terminal;
+    op::OrderCtx ctx = sam204::Move(0u, 0.0f);
+    sam204::g_preA = sam204::g_postA = 0;
+    sam204::g_preB = sam204::g_postB = 0;
+    sam204::g_terminal = 0;
+    const op::LinkFlow f = op::RunPipe(r, ctx);
+    CHECK(f == op::LinkFlow::Continue);
+    CHECK(sam204::g_preA == 1);
+    CHECK(sam204::g_preB == 1);
+    CHECK(sam204::g_terminal == 1);
+    CHECK(sam204::g_postB == 1);
+    CHECK(sam204::g_postA == 1);
+
+    decls[1].fn = &sam204::LinkStop;
+    sam204::g_preA = sam204::g_postA = 0;
+    sam204::g_preB = sam204::g_terminal = 0;
+    const op::LinkFlow fs = op::RunPipe(r, ctx);
+    CHECK(fs == op::LinkFlow::Stop);
+    CHECK(sam204::g_preA == 1);
+    CHECK(sam204::g_preB == 1);
+    CHECK(sam204::g_terminal == 0);
+    CHECK(sam204::g_postA == 1);
+  }
+
+  // 4. Арбитраж M-05: тир бьёт всё; при равном — Started; затем Pin; затем
+  // порядок списка. Проигравший — Replaced с победителем, бой — в журнал.
+  {
+    using P = dota::Enum::OrderPriority;
+    const uint32_t ranks[2] = {0u, 1u}; // плагин 0 выше плагина 1
+    // 4a. Выше тир побеждает вопреки списку.
+    {
+      op::OrderCtx c[2] = {sam204::Attack(0u, P::StandardCast, false),
+                           sam204::Attack(1u, P::ComboCast, false)};
+      fn::RingBuffer<op::Conflict, 16> journal{};
+      const uint32_t n =
+          op::Arbitrate<16>(c, 2u, ranks, 2u, nullptr, 0u, journal, 41233u);
+      CHECK(n == 1u);
+      CHECK(c[1].life == op::OrderLife::Arbitrated);
+      CHECK(c[0].life == op::OrderLife::Replaced);
+      CHECK(c[0].replaced_by == 1u);
+      CHECK(journal.Size() == 1u);
+      auto e0 = journal.At(0);
+      CHECK(e0.HasValue());
+      CHECK((*e0)->winner == 1u);
+      CHECK((*e0)->loser == 0u);
+      CHECK((*e0)->slot == op::OrderSlot::Attack);
+      CHECK((*e0)->tick == 41233u);
+    }
+    // 4b. Равный тир: инкумбент Started побеждает.
+    {
+      op::OrderCtx c[2] = {sam204::Attack(0u, P::ComboCast, true),
+                           sam204::Attack(1u, P::ComboCast, false)};
+      fn::RingBuffer<op::Conflict, 16> journal{};
+      const uint32_t n =
+          op::Arbitrate<16>(c, 2u, ranks, 2u, nullptr, 0u, journal, 1u);
+      CHECK(n == 1u);
+      CHECK(c[0].life == op::OrderLife::Arbitrated);
+      CHECK(c[1].replaced_by == 0u);
+      auto e0 = journal.At(0);
+      CHECK(e0.HasValue());
+      const bool incumbent = std::string_view((*e0)->why) ==
+                             std::string_view("incumbent started");
+      CHECK(incumbent);
+    }
+    // 4c. Равный тир без Started: решает список; Pin перекрывает список.
+    {
+      op::OrderCtx c[2] = {sam204::Attack(0u, P::ComboCast, false),
+                           sam204::Attack(1u, P::ComboCast, false)};
+      fn::RingBuffer<op::Conflict, 16> journal{};
+      const uint32_t n =
+          op::Arbitrate<16>(c, 2u, ranks, 2u, nullptr, 0u, journal, 1u);
+      CHECK(n == 1u);
+      CHECK(c[0].life == op::OrderLife::Arbitrated);
+      CHECK(c[1].replaced_by == 0u);
+
+      op::OrderCtx d[2] = {sam204::Attack(0u, P::ComboCast, false),
+                           sam204::Attack(1u, P::ComboCast, false)};
+      const op::Pin pins[1] = {{101u, op::OrderSlot::Attack, 1u}};
+      fn::RingBuffer<op::Conflict, 16> journal2{};
+      const uint32_t n2 =
+          op::Arbitrate<16>(d, 2u, ranks, 2u, pins, 1u, journal2, 1u);
+      CHECK(n2 == 1u);
+      CHECK(d[1].life == op::OrderLife::Arbitrated);
+      CHECK(d[0].replaced_by == 1u);
+    }
+    // 4d. Детерминизм: равный вход дважды — равный исход.
+    {
+      op::OrderCtx a[3] = {sam204::Attack(1u, P::StandardCast, false),
+                           sam204::Attack(0u, P::StandardCast, false),
+                           sam204::Move(0u, 5.0f)};
+      op::OrderCtx b[3] = {sam204::Attack(1u, P::StandardCast, false),
+                           sam204::Attack(0u, P::StandardCast, false),
+                           sam204::Move(0u, 5.0f)};
+      fn::RingBuffer<op::Conflict, 16> j1{};
+      fn::RingBuffer<op::Conflict, 16> j2{};
+      const uint32_t n1 =
+          op::Arbitrate<16>(a, 3u, ranks, 2u, nullptr, 0u, j1, 9u);
+      const uint32_t n2 =
+          op::Arbitrate<16>(b, 3u, ranks, 2u, nullptr, 0u, j2, 9u);
+      CHECK(n1 == n2);
+      CHECK(a[0].life == b[0].life);
+      CHECK(a[1].life == b[1].life);
+      CHECK(a[2].life == op::OrderLife::Arbitrated); // другой слот — без боя
+      CHECK(j1.Size() == j2.Size());
+    }
+    // 4e. Перебивание зеркалится в Ticket проигравшего.
+    {
+      dota::OrderSpec ts{};
+      ts.issuer = dota::CEntity(dota::Handle{101});
+      dota::Ticket t0(ts);
+      dota::Ticket t1(ts);
+      op::OrderCtx c[2] = {sam204::Attack(0u, P::StandardCast, false),
+                           sam204::Attack(1u, P::ComboCast, false)};
+      c[0].BindTicket(&t0);
+      c[1].BindTicket(&t1);
+      fn::RingBuffer<op::Conflict, 16> journal{};
+      const uint32_t n =
+          op::Arbitrate<16>(c, 2u, ranks, 2u, nullptr, 0u, journal, 1u);
+      CHECK(n == 1u);
+      CHECK(t0.Is(dota::TicketState::Replaced));
+      CHECK(t1.Is(dota::TicketState::Queued));
+    }
+  }
+
+  // 5. Дедуп/коалесценция M-06: 10 приказов движения за тик → 1 (последний).
+  {
+    op::OrderCtx c[11];
+    for (uint32_t i = 0; i < 10u; ++i)
+      c[i] = sam204::Move(0u, static_cast<float>(i) * 100.0f);
+    c[10] = sam204::Attack(0u, dota::Enum::OrderPriority::ComboCast, false);
+    const uint32_t n = op::CoalesceMoves(c, 11u);
+    CHECK(n == 2u);
+    CHECK(c[0u].spec.kind == dota::Enum::UnitOrder::MoveToPosition);
+    CHECK(c[1u].spec.kind == dota::Enum::UnitOrder::AttackTarget);
+    const dota::WorldPos kept = *c[0u].spec.pos;
+    CHECK(kept.x == 900.0f);
+
+    op::DedupeWindow<32> w{};
+    const uint64_t k = op::IdempotencyKey(c[0u].spec);
+    CHECK(!w.SeenOrAdd(k, 100u, 6u));
+    CHECK(w.SeenOrAdd(k, 102u, 6u));
+    CHECK(!w.SeenOrAdd(k, 200u, 6u));
+    CHECK(w.Size() == 2u);
+    op::OrderSpec other = c[0u].spec;
+    other.pos =
+        fn::Option<dota::WorldPos>{dota::WorldPos{1.0f, 0.0f, 128.0f}};
+    CHECK(op::IdempotencyKey(other) != k);
+  }
+
+  // 6. Оптимистическая проверка M-07: цель изменилась — Failed, иначе ок.
+  {
+    op::OrderCtx c = sam204::Attack(0u, dota::Enum::OrderPriority::ComboCast,
+                                    false);
+    c.RememberVersions(10u, 20u);
+    CHECK(c.CheckFresh(10u, 20u));
+    CHECK(c.life == op::OrderLife::Intent);
+    CHECK(!c.CheckFresh(11u, 20u));
+    CHECK(c.life == op::OrderLife::Failed);
+    CHECK(c.note != nullptr);
+    CHECK(dota::orders::Describe(dota::orders::OrderError::Stale) != nullptr);
+  }
+
+  // 7. Нормализация M-06: NaN — отказ; атака союзника — отказ; clamp правит
+  // точку; протухший handle — отказ; неизвестный вид — отказ.
+  {
+    using U = dota::Enum::UnitOrder;
+    // NaN-координата.
+    {
+      dota::OrderSpec s{};
+      s.kind = U::MoveToPosition;
+      s.issuer = dota::CEntity(dota::Handle{101});
+      const float qnan = std::numeric_limits<float>::quiet_NaN();
+      s.pos = fn::Option<dota::WorldPos>{dota::WorldPos{qnan, 0.0f, 0.0f}};
+      op::OrderCtx c = op::MakeCtx(s, 0u, 1u, op::ChainFromEvent(1u));
+      op::NormProbes p{};
+      CHECK(!op::NormalizeOrder(c, p));
+      CHECK(c.life == op::OrderLife::Failed);
+    }
+    // Атака союзника.
+    {
+      op::OrderCtx c = sam204::Attack(0u, dota::Enum::OrderPriority::ComboCast,
+                                      false);
+      op::NormProbes p{};
+      p.is_ally = &sam204::AlwaysAlly;
+      p.is_attackable = &sam204::AlwaysAttackable;
+      CHECK(!op::NormalizeOrder(c, p));
+    }
+    // Легитимная атака + clamp точки движения.
+    {
+      op::OrderCtx c = sam204::Attack(0u, dota::Enum::OrderPriority::ComboCast,
+                                      false);
+      op::NormProbes p{};
+      p.resolve_target = &sam204::KeepTarget;
+      p.is_attackable = &sam204::AlwaysAttackable;
+      CHECK(op::NormalizeOrder(c, p));
+      CHECK(c.life == op::OrderLife::Normalized);
+
+      op::OrderCtx m = sam204::Move(0u, 10.0f);
+      op::NormProbes pc{};
+      pc.clamp_to_walkable = &sam204::ShiftClamp;
+      CHECK(op::NormalizeOrder(m, pc));
+      CHECK((*m.spec.pos).x == 11.0f);
+    }
+    // Протухший handle и неизвестный вид.
+    {
+      op::OrderCtx c = sam204::Attack(0u, dota::Enum::OrderPriority::ComboCast,
+                                      false);
+      op::NormProbes p{};
+      p.resolve_target = &sam204::DeadTarget;
+      CHECK(!op::NormalizeOrder(c, p));
+      dota::OrderSpec s{};
+      s.kind = static_cast<U>(999u);
+      s.issuer = dota::CEntity(dota::Handle{101});
+      op::OrderCtx u = op::MakeCtx(s, 0u, 1u, op::ChainFromEvent(1u));
+      op::NormProbes pe{};
+      CHECK(!op::NormalizeOrder(u, pe));
+    }
+  }
+
+  // 8. Права M-12/M-13: наблюдение всегда; чужое — с kCapOverride; ордера
+  // игрока — с kCapUserOrders; EngineGuard и Global — только хост.
+  {
+    namespace C = fn::caps;
+    using S = op::LinkScope;
+    using O = op::LinkOp;
+    CHECK(op::LinkAllowed(0u, S::Plugin, O::Observe, false, false, false));
+    CHECK(op::LinkAllowed(0u, S::Plugin, O::Filter, true, false, false));
+    CHECK(!op::LinkAllowed(0u, S::Plugin, O::Filter, false, false, false));
+    CHECK(op::LinkAllowed(C::kCapOverride, S::Plugin, O::Replace, false,
+                          false, false));
+    CHECK(!op::LinkAllowed(C::kCapOverride, S::Plugin, O::Mutate, false,
+                           true, false));
+    CHECK(op::LinkAllowed(C::kCapUserOrders, S::Plugin, O::Mutate, false,
+                          true, false));
+    CHECK(!op::LinkAllowed(0u, S::Plugin, O::EngineGuard, true, false,
+                           false));
+    CHECK(op::LinkAllowed(0u, S::Global, O::EngineGuard, true, false, true));
+    CHECK(!op::LinkAllowed(C::kCapOverride, S::Global, O::Observe, false,
+                           false, false));
+  }
+
+  // 9. Саги M-08: успех без компенсаций; провал — компенсации завершённых
+  // в обратном порядке.
+  {
+    int runs[3] = {0, 0, 0};
+    int comp_order[3] = {-1, -1, -1};
+    int bn = 0;
+    op::SagaStep s0{[&]() noexcept {
+                      ++runs[0];
+                      return true;
+                    },
+                    [&]() noexcept { comp_order[bn++] = 0; }};
+    op::SagaStep s1{[&]() noexcept {
+                      ++runs[1];
+                      return true;
+                    },
+                    [&]() noexcept { comp_order[bn++] = 1; }};
+    op::SagaStep s2{[&]() noexcept {
+                      ++runs[2];
+                      return true;
+                    },
+                    [&]() noexcept { comp_order[bn++] = 2; }};
+    op::Saga saga_ok(s0, s1, s2);
+    const auto rok = saga_ok.Run();
+    CHECK(rok.ok);
+    CHECK(rok.failed_at == 3u);
+    CHECK(rok.compensated == 0u);
+    CHECK(bn == 0);
+
+    runs[0] = runs[1] = runs[2] = 0;
+    op::SagaStep f0{[&]() noexcept {
+                      ++runs[0];
+                      return true;
+                    },
+                    [&]() noexcept { comp_order[bn++] = 0; }};
+    op::SagaStep f1{[&]() noexcept {
+                      ++runs[1];
+                      return false;
+                    },
+                    [&]() noexcept { comp_order[bn++] = 1; }};
+    op::SagaStep f2{[&]() noexcept {
+                      ++runs[2];
+                      return true;
+                    },
+                    [&]() noexcept { comp_order[bn++] = 2; }};
+    op::Saga saga_fail(f0, f1, f2);
+    const auto rf = saga_fail.Run();
+    CHECK(!rf.ok);
+    CHECK(rf.failed_at == 1u);
+    CHECK(rf.compensated == 1u);
+    CHECK(runs[2] == 0);
+    CHECK(bn == 1);
+    CHECK(comp_order[0] == 0);
+  }
+
+  // 10. Жизнь и цепочка M-02: Intent → монотонный прогресс, терминал липкий;
+  // id цепочки связаны (событие → намерение → ордер).
+  {
+    op::OrderCtx c = sam204::Move(0u, 1.0f);
+    CHECK(c.life == op::OrderLife::Intent);
+    CHECK(c.slot == op::OrderSlot::Move);
+    CHECK(c.tier == op::OrderTier::Move);
+    c.Advance(op::OrderLife::Committed);
+    CHECK(c.life == op::OrderLife::Committed);
+    c.Advance(op::OrderLife::Normalized);
+    CHECK(c.life == op::OrderLife::Committed);
+    c.Fail("x");
+    CHECK(c.life == op::OrderLife::Failed);
+    c.Advance(op::OrderLife::Done);
+    CHECK(c.life == op::OrderLife::Failed);
+
+    const op::OrderChain ch = op::ChainFromEvent(777u);
+    CHECK(ch.event == 777u);
+    CHECK(ch.intent != 0u && ch.order != 0u);
+    CHECK(ch.intent != ch.order);
+    CHECK(op::NextChainId(ch.order, 5u) != ch.order);
+  }
+
+  std::printf("[Suite SAM-204] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -34782,6 +35281,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam200(host, api);
   ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam233();
+  ok = ok && RunSuiteSam204();
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam196(host, api, paths);
