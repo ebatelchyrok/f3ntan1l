@@ -33941,20 +33941,21 @@ bool RunSuiteSam231(const HostBindings &host) {
     CHECK(txn.CheckCompat(99, false, journal, 301) ==
           host::HostUpdateFault::BadFormat);
     CHECK(live == live_before);
+    // The Compat refusal closed the flight: follow-ups are silent, no journal.
+    CHECK(!txn.Prepared());
     host::HostImageState staged{};
     CHECK(txn.Transfer(staged, journal, 302) ==
           host::HostUpdateFault::TransferFailed);
     CHECK(!txn.Switch(live, journal, 302));
+    CHECK(!txn.Prepared());
     CHECK(live == live_before);
     host::CoreEventRecord rec[8]{};
-    CHECK(journal.Snapshot(rec, 8) == 5);
-    const uint32_t want[5] = {
+    CHECK(journal.Snapshot(rec, 8) == 3);
+    const uint32_t want[3] = {
         static_cast<uint32_t>(host::HostUpdateStep::Prepare),
         static_cast<uint32_t>(host::HostUpdateStep::Compat),
-        static_cast<uint32_t>(host::HostUpdateStep::Rollback),
-        static_cast<uint32_t>(host::HostUpdateStep::Rollback),
         static_cast<uint32_t>(host::HostUpdateStep::Rollback)};
-    for (size_t i = 0; i < 5; ++i)
+    for (size_t i = 0; i < 3; ++i)
       CHECK(rec[i].code == want[i]);
   }
   // 7. Hooks changed: no swap, the host asks for a game restart (K-17).
@@ -33967,6 +33968,10 @@ bool RunSuiteSam231(const HostBindings &host) {
     CHECK(txn.Prepare(live, journal, 401) == host::HostUpdateFault::None);
     CHECK(txn.CheckCompat(host::kHostStateFormat, true, journal, 401) ==
           host::HostUpdateFault::HooksChanged);
+    CHECK(!txn.Prepared()); // the refusal closed the flight
+    // A retry cannot resurrect the rejected flight: silent, no journal.
+    CHECK(txn.CheckCompat(host::kHostStateFormat, false, journal, 402) ==
+          host::HostUpdateFault::TransferFailed);
     CHECK(live == live_before);
     CHECK(std::strstr(host::HostUpdateFaultText(
                           host::HostUpdateFault::HooksChanged),
@@ -33989,6 +33994,45 @@ bool RunSuiteSam231(const HostBindings &host) {
     CHECK(std::strcmp(host::HostUpdateFaultText(
                           static_cast<host::HostUpdateFault>(99)),
                       "unknown host update fault") == 0);
+  }
+  // 9. Guards: out-of-order calls are silent, re-Prepare abandons loudly,
+  // corrupt states fail closed without reading past the table.
+  {
+    host::CoreJournal journal{};
+    host::HostUpdateTxn txn{};
+    host::HostImageState live{};
+    host::HostImageState staged{};
+    CHECK(txn.CheckCompat(host::kHostStateFormat, false, journal, 501) ==
+          host::HostUpdateFault::TransferFailed); // no flight: silent
+    CHECK(txn.Transfer(staged, journal, 501) ==
+          host::HostUpdateFault::TransferFailed); // no flight: silent
+    CHECK(!txn.Switch(live, journal, 501));       // no flight: silent
+    CHECK(journal.Count() == 0);
+    host::HostImageState bad{};
+    bad.plugin_count = host::HostImageState::kCap + 1;
+    CHECK(txn.Prepare(bad, journal, 502) == host::HostUpdateFault::BadFormat);
+    CHECK(!txn.Prepared());
+    bad = host::HostImageState{};
+    bad.format_version = 99;
+    CHECK(txn.Prepare(bad, journal, 502) == host::HostUpdateFault::BadFormat);
+    CHECK(!txn.Prepared());
+    CHECK(journal.Count() == 0);
+    host::HostImageState over{};
+    over.plugin_count = 0xFFFFFFFFu; // corrupt count: clamped, no OOB
+    CHECK(over.FindRecord(7) == nullptr);
+    host::HostImageState img{};
+    CHECK(img.AddRecord(7, host::PluginState::Running, 0));
+    CHECK(!img.AddRecord(7, host::PluginState::Suspended, 1)); // dup key
+    CHECK(img.plugin_count == 1);
+    CHECK(live.AddRecord(7, host::PluginState::Running, 0));
+    CHECK(txn.Prepare(live, journal, 503) == host::HostUpdateFault::None);
+    CHECK(txn.Prepare(live, journal, 504) == host::HostUpdateFault::None);
+    host::CoreEventRecord rec[8]{};
+    CHECK(journal.Snapshot(rec, 8) == 3);
+    CHECK(rec[0].code == static_cast<uint32_t>(host::HostUpdateStep::Prepare));
+    CHECK(rec[1].code ==
+          static_cast<uint32_t>(host::HostUpdateStep::Rollback));
+    CHECK(rec[2].code == static_cast<uint32_t>(host::HostUpdateStep::Prepare));
   }
 
   host.MockReset();

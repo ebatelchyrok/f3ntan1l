@@ -1385,9 +1385,11 @@ BootLog &HostBootLog() noexcept;
 // Per-plugin payload bytes are NOT here: they already move through the
 // versioned K-10 path (Reload_StashState + dota::reload::StashStateVersioned
 // with fn::Migrator hops). This block moves the kernel side: plugin records,
-// kernel-object counters, host mode and tick. In-image staging/promotion
-// reuses the K-04 map path in the loader (production work); the trial tick
-// runs order-muted like the K-10 trial and is journaled by the host loop.
+// kernel-object counters, host mode and tick. HostUpdateTxn is the in-image
+// staging primitive (mock host + future host loop); byte serialization, the
+// X-table reconnect and the full handle-table move are production work
+// deferred past the mock-host QA. Freeze/Trial have no HostUpdateTxn call by
+// design: the host loop emits them around this primitive when it lands.
 static constexpr uint32_t kHostStateFormat = 1;
 
 // One row of the kernel plugin table (K-02/K-06): who the module is, what it
@@ -1422,13 +1424,17 @@ struct HostImageState {
                  uint32_t modes) noexcept {
     if (plugin_count >= kCap)
       return false;
+    for (uint32_t i = 0; i < plugin_count && i < kCap; ++i)
+      if (plugins[i].module_id == module_id)
+        return false; // module_id is the row key: no duplicates
     plugins[plugin_count] = HostPluginRecord{module_id, state, modes};
     ++plugin_count;
     return true;
   }
 
   const HostPluginRecord *FindRecord(uint64_t module_id) const noexcept {
-    for (uint32_t i = 0; i < plugin_count; ++i)
+    // Clamped: a state arriving from another image may carry any count.
+    for (uint32_t i = 0; i < plugin_count && i < kCap; ++i)
       if (plugins[i].module_id == module_id)
         return &plugins[i];
     return nullptr;
@@ -1520,10 +1526,17 @@ public:
   bool Prepared() const noexcept { return prepared_; }
 
   // Snapshots the live tables; the old image keeps serving untouched.
+  // Re-Prepare abandons the previous flight loudly (Rollback) and restarts.
   HostUpdateFault Prepare(const HostImageState &live, CoreJournal &journal,
                           uint32_t tick) {
+    if (prepared_)
+      Abort(journal, tick);
+    if (live.format_version != kHostStateFormat)
+      return HostUpdateFault::BadFormat; // stale image: no flight, silent
+    if (live.plugin_count > HostImageState::kCap)
+      return HostUpdateFault::BadFormat; // corrupt table: no flight, no OOB
     snapshot_ = live;
-    snapshot_.tick = tick;
+    snapshot_.tick = tick; // prepare-time provenance; Transfer stamps its own
     compat_ok_ = false;
     transferred_ = false;
     prepared_ = true;
@@ -1534,7 +1547,8 @@ public:
 
   // Gates the staged image. BadFormat: version/pin mismatch, reject (V-13).
   // HooksChanged: game hooks moved, hot swap is unsafe (K-17) — the host
-  // reports it and asks for a game restart instead of swapping.
+  // reports it and asks for a game restart instead of swapping. Either fault
+  // closes the flight: exactly one Rollback, no resurrection by retry.
   HostUpdateFault CheckCompat(uint32_t staged_format_version,
                               bool staged_hooks_changed, CoreJournal &journal,
                               uint32_t tick) {
@@ -1545,11 +1559,13 @@ public:
     if (staged_format_version != kHostStateFormat) {
       journal.Record(tick, CoreEvent::Reload, 0,
                      static_cast<uint32_t>(HostUpdateStep::Rollback));
+      ResetFlight();
       return HostUpdateFault::BadFormat;
     }
     if (staged_hooks_changed) {
       journal.Record(tick, CoreEvent::Reload, 0,
                      static_cast<uint32_t>(HostUpdateStep::Rollback));
+      ResetFlight();
       return HostUpdateFault::HooksChanged;
     }
     compat_ok_ = true;
@@ -1557,21 +1573,35 @@ public:
   }
 
   // Moves the snapshot into the staged image: records carried per
-  // HostUpdateCarryState (Gone rows dropped), counters/mode/tick moved.
+  // HostUpdateCarryState (Gone rows dropped), counters/mode moved, tick
+  // stamped at transfer. A stale snapshot version fails instead of silently
+  // upgrading without migration; any fault closes the flight with one
+  // Rollback.
   HostUpdateFault Transfer(HostImageState &staged, CoreJournal &journal,
                            uint32_t tick) {
     if (!prepared_ || !compat_ok_) {
-      if (prepared_)
+      if (prepared_) {
         journal.Record(tick, CoreEvent::Reload, 0,
                        static_cast<uint32_t>(HostUpdateStep::Rollback));
+        ResetFlight();
+      }
+      return HostUpdateFault::TransferFailed;
+    }
+    if (snapshot_.format_version != kHostStateFormat ||
+        snapshot_.plugin_count > HostImageState::kCap) {
+      journal.Record(tick, CoreEvent::Reload, 0,
+                     static_cast<uint32_t>(HostUpdateStep::Rollback));
+      ResetFlight();
       return HostUpdateFault::TransferFailed;
     }
     HostImageState next{};
+    next.format_version = kHostStateFormat; // gated above: no silent upgrade
     next.host_mode = snapshot_.host_mode;
     next.tick = tick;
     next.kernel_created = snapshot_.kernel_created;
     next.kernel_closed = snapshot_.kernel_closed;
-    for (uint32_t i = 0; i < snapshot_.plugin_count; ++i) {
+    for (uint32_t i = 0; i < snapshot_.plugin_count && i < HostImageState::kCap;
+         ++i) {
       const PluginState carried =
           HostUpdateCarryState(snapshot_.plugins[i].state);
       if (carried == PluginState::Gone)
@@ -1589,20 +1619,18 @@ public:
 
   // Promotes the staged image. True: journaled Switch, flight over. False:
   // the flight is aborted (journaled Rollback), the live image is untouched.
+  // The journal goes first: if Record throws, the promotion never happened
+  // and the caller can still Abort.
   bool Switch(HostImageState &live, CoreJournal &journal, uint32_t tick) {
     if (!prepared_ || !transferred_) {
       if (prepared_)
         Abort(journal, tick);
       return false;
     }
-    live = staged_;
-    prepared_ = false;
-    compat_ok_ = false;
-    transferred_ = false;
     journal.Record(tick, CoreEvent::Reload, 0,
                    static_cast<uint32_t>(HostUpdateStep::Switch));
-    snapshot_ = HostImageState{};
-    staged_ = HostImageState{};
+    live = staged_;
+    ResetFlight();
     return true;
   }
 
@@ -1610,11 +1638,7 @@ public:
   void Abort(CoreJournal &journal, uint32_t tick) {
     journal.Record(tick, CoreEvent::Reload, 0,
                    static_cast<uint32_t>(HostUpdateStep::Rollback));
-    prepared_ = false;
-    compat_ok_ = false;
-    transferred_ = false;
-    snapshot_ = HostImageState{};
-    staged_ = HostImageState{};
+    ResetFlight();
   }
 
   HostUpdateTxn(const HostUpdateTxn &) = delete;
@@ -1622,6 +1646,14 @@ public:
   HostUpdateTxn() = default;
 
 private:
+  void ResetFlight() noexcept {
+    prepared_ = false;
+    compat_ok_ = false;
+    transferred_ = false;
+    snapshot_ = HostImageState{};
+    staged_ = HostImageState{};
+  }
+
   HostImageState snapshot_{};
   HostImageState staged_{};
   bool prepared_ = false;
