@@ -31,6 +31,7 @@
 
 #include <dota/detail/abi_autogen.hpp>
 #include <dota/detail/runtime_bind.hpp>
+#include <dota/map_index.hpp>
 #include <dota/query.hpp>
 #include <dota/units.hpp>
 #include <fn/algo.hpp>
@@ -44,6 +45,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -860,6 +862,106 @@ AllocSample ProbeAlgoSumBy() {
   return FinishProbe(qp, a0);
 }
 
+// O-19: запрос зоны (Contains + DistanceToBorder по 4 дискам и 4 полигонам
+// + одно пересечение регионов) против той же попиксельной арифметики на
+// голых float. Одна операция обязана укладываться в 1 мкс (приёмка
+// SAM-227); ratio выше 1.00 честно включает лишнее пересечение на fn-стороне.
+Times BenchZoneQuery() {
+  constexpr uint64_t kIters = 20000;
+  constexpr int kN = 8;
+  dota::map::Region regs[kN]{};
+  for (int i = 0; i < 4; ++i)
+    regs[i] = dota::map::Region::FromDisc(dota::map::CircleZone{
+        dota::Vec3{static_cast<float>(i) * 800.0f, 0.0f, 0.0f},
+        dota::Distance{500.0f}});
+  for (int i = 4; i < 8; ++i) {
+    const float cx = static_cast<float>(i) * 800.0f;
+    dota::map::PolyZone<8> p{};
+    p.Push(dota::Vec3{cx - 300.0f, -300.0f, 0.0f});
+    p.Push(dota::Vec3{cx + 300.0f, -300.0f, 0.0f});
+    p.Push(dota::Vec3{cx + 300.0f, 300.0f, 0.0f});
+    p.Push(dota::Vec3{cx - 300.0f, 300.0f, 0.0f});
+    regs[i] = dota::map::Region::FromPoly(p);
+  }
+  auto fn = [&]() {
+    auto t0 = Clock::now();
+    float acc = 0.0f;
+    for (uint64_t k = 0; k < kIters; ++k) {
+      const dota::Vec3 q{static_cast<float>(k % 6400), 100.0f, 0.0f};
+      for (int i = 0; i < kN; ++i) {
+        if (regs[i].Contains(q))
+          acc += 1.0f;
+        acc += regs[i].DistanceToBorder(q).units;
+      }
+      // Disc 0 and square 4 stay apart here: the overlap query itself.
+      if (regs[0].Intersects(regs[4]))
+        acc += 1.0f;
+    }
+    g_sink += static_cast<uint64_t>(acc);
+    return Clock::now() - t0;
+  };
+  auto raw = [&]() {
+    auto t0 = Clock::now();
+    float acc = 0.0f;
+    for (uint64_t k = 0; k < kIters; ++k) {
+      const float qx = static_cast<float>(k % 6400);
+      const float qy = 100.0f;
+      for (int i = 0; i < 4; ++i) {
+        const float dx = qx - static_cast<float>(i) * 800.0f;
+        const float d = sqrtf(dx * dx + qy * qy);
+        if (d <= 500.0f)
+          acc += 1.0f;
+        acc += d >= 500.0f ? d - 500.0f : 500.0f - d;
+      }
+      for (int i = 4; i < 8; ++i) {
+        const float cx = static_cast<float>(i) * 800.0f;
+        if (qx >= cx - 300.0f && qx <= cx + 300.0f && qy >= -300.0f &&
+            qy <= 300.0f)
+          acc += 1.0f;
+        // Same math as PolyZone::DistanceToBorder on the square above:
+        // inside measures the nearest edge gap, outside the edge/corner gap.
+        const float dl = qx - (cx - 300.0f);
+        const float dr = (cx + 300.0f) - qx;
+        const float db = qy - (-300.0f);
+        const float dt = 300.0f - qy;
+        float dd = 0.0f;
+        if (dl >= 0.0f && dr >= 0.0f && db >= 0.0f && dt >= 0.0f) {
+          dd = dl;
+          if (dr < dd)
+            dd = dr;
+          if (db < dd)
+            dd = db;
+          if (dt < dd)
+            dd = dt;
+        } else {
+          const float ex = dl < 0.0f ? -dl : (dr < 0.0f ? -dr : 0.0f);
+          const float ey = db < 0.0f ? -db : (dt < 0.0f ? -dt : 0.0f);
+          dd = sqrtf(ex * ex + ey * ey);
+        }
+        acc += dd;
+      }
+    }
+    g_sink += static_cast<uint64_t>(acc);
+    return Clock::now() - t0;
+  };
+  return {MedianNs(fn, kIters), MedianNs(raw, kIters)};
+}
+
+AllocSample ProbeZoneQuery() {
+  QuotaPeak qp;
+  const uint64_t a0 = NewDeleteNow();
+  {
+    const dota::map::Region r = dota::map::Region::FromDisc(
+        dota::map::CircleZone{dota::Vec3{800.0f, 0.0f, 0.0f},
+                              dota::Distance{500.0f}});
+    const dota::Vec3 q{100.0f, 100.0f, 0.0f};
+    qp.Sample();
+    g_sink += static_cast<uint64_t>(r.Contains(q) ? 1u : 0u);
+    g_sink += static_cast<uint64_t>(r.DistanceToBorder(q).units);
+  }
+  return FinishProbe(qp, a0);
+}
+
 struct Scenario {
   const char *name = nullptr;
   uint64_t tasks = 0;
@@ -945,6 +1047,7 @@ int main(int argc, char **argv) {
       {"quantity_speed_dist", 1024, true, &BenchQuantitySpeedDist,
        &ProbeQuantitySpeedDist},
       {"algo_sumby", 64, true, &BenchAlgoSumBy, &ProbeAlgoSumBy},
+      {"zone_query", 8, true, &BenchZoneQuery, &ProbeZoneQuery},
   };
 
   std::printf("%-20s %10s %12s %12s %8s %14s\n", "scenario", "tasks",

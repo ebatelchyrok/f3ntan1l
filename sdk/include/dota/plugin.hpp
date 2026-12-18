@@ -46,6 +46,7 @@
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/phase.hpp"
 #include "dota/query.hpp"
+#include "dota/reload.hpp"
 #include "dota/scopes.hpp"
 
 #include <type_traits>
@@ -724,7 +725,12 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
         detail::AutoWireCallbacks(inst, prio);
         detail_plugin::WireNewCallbacks(inst, prio);
         // SAM-129: меню из cfg + restore (stash свежее — иначе persist).
-        config::WirePluginConfig(*inst, desc.name);
+        // SAM-196: версионированный load-путь (миграция, перенос ветвей,
+        // OnReload) — для немигрируемых состояний совпадает с WirePluginConfig.
+        // Несовместимое состояние (kNoRoute/kFieldMismatch) отказывает entry:
+        // хост перезагружает старое поколение вместо старта с нулей.
+        return ::dota::reload::ReloadEntryMayProceed(
+            ::dota::reload::WireReloadedState(*inst, desc.name).status);
       });
 }
 

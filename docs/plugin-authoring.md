@@ -625,7 +625,7 @@ bool OnLoad() { state->counter++; return true; }
 `OnUnload` должен очистить всё, что не RAII: jobs, menu-колбэки, net-перехваты, панорамы.
 
 Hot reload: `FentanylSetHotReload(true)`, `FentanylPollHotReload()`, `FentanylReloadPlugin(path)`.
-При изменении `.obj`/`.coff` host делает unload → cleanup → load → OnLoad, сохраняя `HotState`/Config.
+При изменении `.obj`/`.coff` host выполняет транзакцию K-10 из шести шагов (шаг — запись `CoreEvent::Reload` в журнале ядра; шаги журналются по завершении); `python3 tools/f3n_watch.py --src <build.obj> --dest <watch.obj>` держит watch-путь свежим. Состояние — `dota::reload::StashStateVersioned`/`RestoreMigrated` (`fn::Migrator` между версиями схемы, несовместимая ветвь — `DecideBranchFate` → пересчёт с той же основы; класс с `kStateVersion`, но без `cfg`, сташится автоматически). Откат: сбой до выгрузки старого поколения (чтение, парсинг, аудит, staging-проба map/entry/манифестов) оставляет его нетронутым; сбой загрузки нового образа после выгрузки перезагружает старое поколение inplace из сохранённых в памяти байтов со снапшотом state-блоба (журнал `Rollback`), слот при этом никогда не стирается. Первый тик нового поколения — trial с приглушёнными ордер-вербами (`Switch` — при промоушене в `Running`, `Trial` — когда мьют снят). Несовместимое состояние (`kNoRoute`/`kFieldMismatch` с именем поля) отказывает entry: хост откатывается вместо старта с нулей. Состояние при этом не теряется: блоб принадлежит хосту, а не выгруженному образу.
 
 ## 12. Встроенные модули хоста (built-in)
 

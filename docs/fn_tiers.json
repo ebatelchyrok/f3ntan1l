@@ -1,7 +1,7 @@
 {
   "t0_lean": 88354,
   "t1": 294374,
-  "all": 1342831,
+  "all": 1345832,
   "files": {
     "algo": 30914,
     "bench": 8342,
@@ -47,6 +47,7 @@
     "mem": 10488,
     "mem_class": 16021,
     "mem_class_id": 1263,
+    "migrate": 3001,
     "opaque": 1831,
     "option": 233,
     "option_core": 12617,
