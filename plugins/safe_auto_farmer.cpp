@@ -104,6 +104,9 @@ struct FarmTuning {
     static constexpr Vec2     kHudIndicatorOffset   = {-14.0f, 8.0f};
     static constexpr float    kHudRingRadius        = 9.0f;
     static constexpr float    kHudArcRadius         = 12.0f;
+    static constexpr float    kHudLineThickDp       = 2.0f;
+    static constexpr float    kHudLabelSizeDp       = 16.0f;
+    static constexpr float    kArcStartDeg          = -90.0f;
 };
 
 } // namespace
@@ -634,8 +637,10 @@ public:
 
         Color col = PhaseColor(phase_);
         if (has_active_goal_) {
-            Draw::Line3D(me.Pos().ValueOr(Vector{}), active_goal_, col, 2.0f);
-            Draw::Circle3D(active_goal_, FarmTuning::kCampDrawRadius, col, 2.0f);
+            Draw::Line3D(me.Pos().ValueOr(Vector{}), active_goal_, col,
+                       ui::Dp(FarmTuning::kHudLineThickDp));
+            Draw::Circle3D(active_goal_, FarmTuning::kCampDrawRadius, col,
+                           ui::Dp(FarmTuning::kHudLineThickDp));
         }
 
         const Vec2 ind_center = FarmTuning::kHudLabelPos + FarmTuning::kHudIndicatorOffset;
@@ -643,7 +648,8 @@ public:
                                        ? 360.0f
                                        : (phase_ == FarmPhase::TowerDeaggro ? 270.0f : 120.0f);
         Render::ProgressRing(ind_center, FarmTuning::kHudRingRadius, me.HealthPct(), col);
-        Render::Arc2D(ind_center, FarmTuning::kHudArcRadius, -90.0f, danger_sweep, col, 2.0f);
+        Render::Arc2D(ind_center, FarmTuning::kHudArcRadius, FarmTuning::kArcStartDeg,
+                        danger_sweep, col, ui::Dp(FarmTuning::kHudLineThickDp));
 
         fn::StrBuf<128> hud;
         hud << "SafeFarm [" << PhaseLabel(phase_) << "]"
@@ -651,7 +657,8 @@ public:
             << " | Camp#" << active_camp_id_
             << " | Dens:" << last_nearby_density_
             << " | Ord:" << session_stats_->orders_issued;
-        Draw::Text(FarmTuning::kHudLabelPos, hud.View(), col, 16.0f);
+        Draw::Text(FarmTuning::kHudLabelPos, hud.View(), col,
+                   ui::Dp(FarmTuning::kHudLabelSizeDp));
     }
 };
 
