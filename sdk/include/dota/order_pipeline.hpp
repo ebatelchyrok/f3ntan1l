@@ -376,8 +376,9 @@ enum class LinkOp : uint8_t {
 
 // What: разрешена ли операция звену (M-12/M-13): наблюдение — всегда, даже
 // глобальное не-хосту; защита движка — только хосту; глобальная область
-// не-хосту — только с kCapIntercept; чужие ордера — с kCapOverride;
-// ордера игрока — с kCapUserOrders.
+// не-хосту — только с kCapIntercept (M-13: глобальное звено с правом видит
+// все ордера, отдельный kCapOverride для чужих не нужен); вне глобальной
+// области чужие ордера — с kCapOverride; ордера игрока — с kCapUserOrders.
 // Low-level: проверка битов caps, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
@@ -395,8 +396,13 @@ inline bool LinkAllowed(uint64_t caps, LinkScope scope, LinkOp op, bool own,
     return false;
   if (user_order && (caps & kCapUserOrders) == 0u)
     return false;
-  if (!own && !user_order && (caps & kCapOverride) == 0u)
+  if (!own && !user_order && (caps & kCapOverride) == 0u) {
+    // M-13: глобальное звено с kCapIntercept уже прошло проверку области
+    // выше и видит чужие ордера без отдельного kCapOverride.
+    if (scope == LinkScope::Global && (caps & kCapIntercept) != 0u)
+      return true;
     return false;
+  }
   return true;
 }
 
