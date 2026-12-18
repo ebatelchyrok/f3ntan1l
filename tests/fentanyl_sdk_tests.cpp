@@ -27499,7 +27499,16 @@ bool RunSuiteSam207(const HostBindings &host,
                       static_cast<uint32_t>(dota::HeroId::Lion));
     CHECK(pn > 0 && static_cast<size_t>(pn) < sizeof(pname));
     CHECK(reg.StoreProfile({pname, static_cast<size_t>(pn)}));
-    CHECK(reg.Load("{\"values\":{\"radius\":100}}").ok);
+    // Профили живут в секции profiles файла: Load — полная замена состояния
+    // (ResetToDefaults сбрасывает слоты), поэтому второй Load несёт и базу,
+    // и снимок героя, а не только values.
+    char combo[192]{};
+    const int cn = std::snprintf(
+        combo, sizeof(combo),
+        "{\"values\":{\"radius\":100},\"profiles\":{\"%s\":{\"radius\":777}}}",
+        pname);
+    CHECK(cn > 0 && static_cast<size_t>(cn) < sizeof(combo));
+    CHECK(reg.Load({combo, static_cast<size_t>(cn)}).ok);
     const Cfg snap_enum = reg.For(dota::HeroId::Lion);
     const Cfg snap_tag = reg.For<dota::heroes::Lion>();
     CHECK(snap_enum.radius.value == 777);
