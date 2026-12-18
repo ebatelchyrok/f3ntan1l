@@ -42,7 +42,10 @@ cxx_binary(
     compiler_flags = DOTA_DLL_COMPILER_FLAGS + ["/bigobj"],
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS,
     linker_flags = DOTA_DLL_LINKER_FLAGS,
-    deps = ["//sdk:fentanyl_sdk"],
+    # SAM-214: RunSuiteSam214 исполняет fentanyl::replay::Recorder из
+    # ../host/include/replay.hpp; его TU (host/src/replay.cpp, std-only)
+    # линкуется отдельной статикой, а не всем хостом.
+    deps = ["//sdk:fentanyl_sdk", "//host:replay_recorder"],
     visibility = ["PUBLIC"],
 )
 
