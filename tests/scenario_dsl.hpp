@@ -16,7 +16,9 @@
 // SAM-221: delays (Wait/Advance), confirmations (Drained/ExpectOrderCount/
 // ExpectNoOrderAfter), golden journals (ExpectGoldenOrders over the drained
 // buffer or a .fdrp recording via f3n replay), property seeds (ForSeeds).
-// Y-24 paradigm mapping — every row is one Scenario plus asserts:
+// Y-24 paradigm mapping — the Scenario methods below ARE the per-paradigm
+// helpers, no separate adapter layer; every row is one Scenario plus asserts
+// (rows pinned by RunSuiteSam221 blocks 1-3 in fentanyl_sdk_tests.cpp):
 //   Script -> Run(...).ExpectOrders(want); Chart -> Wait + ExpectNoOrderAfter
 //   (state settled); Tree -> Run(...).ExpectOrder(...) (leaf emits the order);
 //   Rules -> the test publishes the hook, then Poll().ExpectOrder(...);
@@ -209,9 +211,12 @@ public:
     return false;
   }
 
-  // Delays: Wait advances wall-clock seconds, Advance an exact tick count.
+  // Delays: Wait advances wall-clock seconds (rounds down to whole ticks,
+  // at least one), Advance an exact tick count.
   Scenario &Wait(float secs, float dt = 0.033f) {
-    const uint32_t n = static_cast<uint32_t>(secs / dt) + 1;
+    uint32_t n = static_cast<uint32_t>(secs / dt);
+    if (n == 0)
+      n = 1;
     return Run(Ticks(n, dt));
   }
 

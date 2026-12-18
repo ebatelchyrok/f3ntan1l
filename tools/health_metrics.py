@@ -214,16 +214,17 @@ def build_metrics() -> dict:
     except OSError:
         release = "dev"
     broken = broken_corpus_plugins()
+    edit_cycle = edit_cycle_minutes()
     return {
         "generated_at": datetime.date.today().isoformat(),
         "release": release or "dev",
         "generated_share": generated_share(),
         "codegen_manual_overrides": codegen_manual_overrides(),
         "catalog_coverage": catalog_coverage(),
-        "edit_cycle_minutes": edit_cycle_minutes(),
+        "edit_cycle_minutes": edit_cycle,
         "edit_cycle_note": ("median of bench/edit_cycle.json probes "
                             "(f3n watch --cycle-out)"
-                            if edit_cycle_minutes() is not None else
+                            if edit_cycle is not None else
                             "needs CI timing data (plan U-07), "
                             "no bench/edit_cycle.json probes"),
         "patch_to_host_hours": None,

@@ -216,12 +216,12 @@ def verb_cost(text: str) -> tuple[int, dict[str, int]]:
     return total, parts
 
 
-def lint_file(path: Path, fmt: str) -> tuple[list[str], int, dict[str, int]]:
+def lint_file(path: Path, fmt: str) -> tuple[list[str] | None, int, dict[str, int]]:
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as e:
         print(f"f3n lint: cannot read {path}: {e}", file=sys.stderr)
-        return [], -1, {}
+        return None, -1, {}
     rel = path.as_posix()
     findings = lint_text(rel, text)
     total, parts = verb_cost(text)
@@ -294,6 +294,8 @@ def self_test() -> int:
     check("cost-sums-table",
           total == sum(VERB_COST[k] * v for k, v in parts.items())
           and parts.get("EmitOrder") == 2, str((total, parts)))
+    check("missing-file-none", lint_file(Path("/nonexistent-xyz.cpp"), "text")[0] is None)
+    check("missing-file-rc2", main(["/nonexistent-xyz.cpp"]) == 2)
     check("explain-known", "тик" in explain_text("L101"))
     check("explain-unknown", explain_text("L999") == "unknown code L999")
     print("f3n lint --self-test: " + ("OK" if failures == 0 else "FAILED"))

@@ -36095,6 +36095,12 @@ bool RunSuiteSam221(const HostBindings &host) {
     CHECK(sc.ExpectNoOrder());
     CHECK(sc.Drained() == 0);
     CHECK(sc.ExpectNoOrderAfter(dota::scenario::Ticks(3)));
+    // Delay helpers settle the same silence: Wait by seconds, Advance by
+    // ticks, ExpectOrders over the (empty) journal.
+    CHECK(sc.Wait(0.1f).ExpectNoOrder());
+    CHECK(sc.Advance(2).ExpectNoOrder());
+    const std::array<Enum::UnitOrder, 0> kNoOrders{};
+    CHECK(sc.ExpectOrders(kNoOrders));
   }
 
   // 2. Подтверждения: ровно два MoveToPosition, журнал совпал с golden.
@@ -36118,6 +36124,9 @@ bool RunSuiteSam221(const HostBindings &host) {
     sc.Poll();
     CHECK(sc.ExpectOrderCount(Enum::UnitOrder::MoveToPosition, 2));
     CHECK(!sc.ExpectOrderCount(Enum::UnitOrder::MoveToPosition, 3));
+    CHECK(sc.ExpectOrder(Enum::UnitOrder::MoveToPosition));
+    CHECK(sc.Drained() == 2 &&
+          sc.Orders()[0].order == Enum::UnitOrder::MoveToPosition);
     const Sc::GoldenOrder want[] = {
         {Enum::UnitOrder::MoveToPosition, Handle{}},
         {Enum::UnitOrder::MoveToPosition, Handle{}},

@@ -14,9 +14,11 @@ Usage:
   python3 tools/f3n_watch.py --self-test   # synthetic cases, no artifacts
 
 SAM-221 (plan_v3 U-07): --run CMD reruns tests on every synced change and
---cycle-out FILE records the measured edit cycle (sync + run, seconds), the
-number health metrics (B7-3) and the PR report. The rerun failure never kills
-the loop: it prints a warning and keeps watching (--once exits 1 then).
+--cycle-out FILE records the measured edit cycle in seconds: the poll wait
+that preceded detection plus sync + rerun (loop mode; --once has no wait, so
+it records sync + rerun). The number feeds health metrics (B7-3) and the PR
+report. The rerun failure never kills the loop: it prints a warning and keeps
+watching (--once exits 1 then).
 
 Exit codes: 0 synced (or 0 on --once sync), 1 usage/IO error (or --once with
 a failing --run), 2 a change was seen but the copy failed.
@@ -78,10 +80,12 @@ def sync_once(src: Path, dest: Path, known: str | None) -> tuple[str | None, boo
 
 def run_rerun(cmd: str) -> tuple[int, float]:
     """What: rerun CMD after a synced change, return (exit code, seconds).
-    Low-level: subprocess.run with shlex.split, output inherited.
+    Low-level: subprocess.run with shlex.split, output inherited. POSIX
+    quote-stripping stays on except on Windows, where backslash paths in
+    --run would otherwise lose their separators (main platform of the repo).
     Cost: one child process per synced change.
     Thread: calling thread (watch loop)."""
-    argv = shlex.split(cmd)
+    argv = shlex.split(cmd, posix=(os.name != "nt"))
     start = time.perf_counter()
     try:
         proc = subprocess.run(argv)
@@ -114,9 +118,10 @@ def watch(src: Path, dest: Path, poll: float, once: bool,
         print("f3n watch: --poll must be positive", file=sys.stderr)
         return 1
     known: str | None = None
+    prev_scan: float | None = None
     try:
         while True:
-            cycle_start = time.perf_counter()
+            scan_start = time.perf_counter()
             known, changed, note = sync_once(src, dest, known)
             if note != "unchanged":
                 print(f"f3n watch: {note} ({src} -> {dest})", flush=True)
@@ -127,13 +132,18 @@ def watch(src: Path, dest: Path, poll: float, once: bool,
                     print(f"f3n watch: rerun exited {rerun_code}, "
                           f"keeping watch", flush=True)
             if changed:
-                secs = time.perf_counter() - cycle_start
+                # From the previous scan: the experienced cycle includes the
+                # poll wait that preceded detection, not just sync + rerun
+                # (--once has no preceding wait, so it stays sync + rerun).
+                base = prev_scan if prev_scan is not None else scan_start
+                secs = time.perf_counter() - base
                 print(f"f3n watch: edit-cycle {secs:.2f}s", flush=True)
                 record_cycle(cycle_out, secs, note)
             if once:
                 if known is None:
                     return 1
                 return 1 if rerun_code != 0 else 0
+            prev_scan = scan_start
             time.sleep(poll)
     except KeyboardInterrupt:
         return 0
@@ -187,6 +197,9 @@ def self_test() -> int:
         check("rerun-ok-timed", secs >= 0.0)
         code_bad, _ = run_rerun(sys.executable + " -c 'raise SystemExit(3)'")
         check("rerun-fail-code", code_bad == 3)
+        # Windows --run paths keep their backslashes (posix off on nt).
+        check("win-backslash-survives",
+              shlex.split("game\\watch.obj", posix=False) == ["game\\watch.obj"])
 
         # Cycle file: one JSON line per synced change, nothing on --once miss.
         cycle = root / "cycle.jsonl"
