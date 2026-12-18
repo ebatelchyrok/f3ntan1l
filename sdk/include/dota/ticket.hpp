@@ -12,7 +12,9 @@
 // V1 без новых ABI-вербов (таблица не тронута, версия не бампится):
 // отправка идёт через Orders_SubmitTagged, Acked означает следующий паблиш
 // (тот же смысл, что у WaitAck), Started/Done движутся хуками Note* — шов,
-// куда встанут персональные ack-вербы, когда появятся в таблице.
+// куда встанут персональные ack-вербы, когда появятся в таблице. Транспорт V1
+// подтверждает только паблиш, поэтому ожидание стадии ограничено: без прогресса
+// за kMaxStageWaitTicks тиков оно завершается Err(Timeout), а не висит вечно.
 
 #include "dota/ability_traits.hpp"
 #include "dota/entities.hpp"
@@ -80,7 +82,9 @@ constexpr int StateRank(TicketState s) noexcept {
 } // namespace detail_ticket
 
 // Designated-init данные приказа (третий слой): те же поля, что у
-// orders::OrderBuilder, плюс ключ идемпотентности и origin (M-02/M-04).
+// orders::OrderBuilder, плюс ключ идемпотентности (key уходит в транспорт
+// как tag_hash) и локальные метки origin/channel (M-02/M-04: в транспорт V1
+// не уходят, см. ToBuilder — только диагностика и подсказки планировщику).
 struct OrderSpec {
   Enum::UnitOrder kind = Enum::UnitOrder::None;
   CEntity issuer{};
@@ -96,6 +100,8 @@ struct OrderSpec {
   Hash32 origin = 0;
 
   // What: проверка спеки и сборка orders::OrderBuilder для отправки.
+  // Локальные метки origin/channel в билдер не переносятся (у транспорта V1
+  // нет их полей) — молча, но задокументировано в Ticket::Origin/Channel.
   // Low-level: та же таблица RequiredArgs, что у orders::SubmitWithTag.
   // Cost: сканы дескрипторов, без аллокаций и локов.
   // Thread: any.
@@ -135,10 +141,18 @@ struct OrderSpec {
 class Ticket;
 
 // What: ожидание стадии тикета (возврат Acked/Started/Done/Until).
-// Low-level: GameTick-перепроверка до стадии или терминального состояния.
+// Low-level: GameTick-перепроверка до стадии, терминального состояния или
+// капа kMaxStageWaitTicks (дальше — Err(Timeout), вечного ожидания нет).
 // Cost: ноль до постановки; диспетч на тик до готовности.
-// Thread: ожидание — игровой тик; тикет живёт дольше ожидания.
+// Thread: ожидание — игровой тик; тикет живёт дольше ожидания (borrow: тикет
+// обязан пережить все свои ожидания; ожидание по moved-from тикету — сразу
+// Err(Internal), а не мнимое Ok(Done)).
 struct TicketStage : fn::exec::detail::SenderTag {
+  // What: кап ожидания стадии в тиках (дальше — Err(Timeout), см. Op::Dispatch).
+  // Low-level: константа; ~20 секунд при 30 Гц — с запасом дольше любого ченнелинга.
+  // Cost: ноль.
+  // Thread: any.
+  static constexpr uint32_t kMaxStageWaitTicks = 600;
   using value_type = fn::Result<TicketState, orders::OrderError>;
   using error_type = fn::exec::ExecError;
   static constexpr bool kNeedsMainTick = true;
@@ -160,6 +174,7 @@ struct TicketStage : fn::exec::detail::SenderTag {
   template <typename Rcvr> struct Op {
     Ticket *ticket = nullptr;
     TicketState want = TicketState::Done;
+    uint32_t spins = 0;
     Rcvr rcvr;
 
     // What: построить операцию ожидания стадии.
@@ -180,9 +195,10 @@ struct TicketStage : fn::exec::detail::SenderTag {
     // Thread: игровой.
     void Start() noexcept;
 
-    // What: GameTick-диспетч: готовность, провал или перепроверка на тик.
+    // What: GameTick-диспетч: готовность, провал, кап или перепроверка на тик.
     // Low-level: чтение TicketState; Acked на первом диспетче после Sent
-    // (семантика V1 как у WaitAck: паблиш = движок применил).
+    // (семантика V1 как у WaitAck: паблиш = движок применил) при любом want
+    // не ниже Acked; без прогресса за kMaxStageWaitTicks — Err(Timeout).
     // Cost: O(1) на диспетч.
     // Thread: игровой тик.
     static void Dispatch(void *ctx) noexcept;
@@ -208,7 +224,8 @@ struct TicketStage : fn::exec::detail::SenderTag {
 // (ордер уйдёт без ожидания: уничтожение в Queued отправляет), настроить до
 // отправки (.Priority/.Key/.Queue/.Origin/.Channel) и ждать
 // (co_await t.Acked()/Started()/Done()/Until(s), co_await t == Done).
-// Move-only: владение намерением единолично; moved-from читается как Done.
+// Move-only: владение намерением единолично; moved-from читается как Done,
+// но ждать по нему уже нельзя (IsDisarmed → Err(Internal), см. TicketStage).
 class Ticket : public fn::exec::detail::SenderTag {
 public:
   using value_type = fn::Result<TicketState, orders::OrderError>;
@@ -225,13 +242,15 @@ public:
   Ticket(const Ticket &) = delete;
   Ticket &operator=(const Ticket &) = delete;
   // What: передать владение намерением (источник разоружается).
-  // Low-level: перенос полей; источник читается как Done, не отправляет.
+  // Low-level: перенос полей; источник читается как Done, не отправляет,
+  // а его ожидания завершаются Err(Internal) через IsDisarmed.
   // Cost: копия спеки.
   // Thread: игровой.
   Ticket(Ticket &&o) noexcept
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
-        channel_(o.channel_) {
+        channel_(o.channel_), disarmed_(o.disarmed_) {
     o.state_ = TicketState::Done;
+    o.disarmed_ = true;
   }
   // What: передать владение намерением (текущий Queued сначала уходит).
   // Low-level: EnsureSent + перенос полей; источник разоружается.
@@ -245,7 +264,9 @@ public:
       state_ = o.state_;
       fail_ = o.fail_;
       channel_ = o.channel_;
+      disarmed_ = o.disarmed_;
       o.state_ = TicketState::Done;
+      o.disarmed_ = true;
     }
     return *this;
   }
@@ -287,7 +308,9 @@ public:
     return *this;
   }
   // What: источник ордера (M-04: User/Plugin/Intent/Plan/Host как хэш).
-  // Low-level: поле спеки (в V1 без поля транспорта), без вербов.
+  // Локальная метка: в транспорт V1 не уходит (у TaggedOrderAbi нет поля),
+  // видна только в Spec() для диагностики; не влияет на отправку.
+  // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
   Ticket &Origin(Hash32 origin) noexcept {
@@ -298,7 +321,8 @@ public:
     }
     return *this;
   }
-  // What: ожидаемая длина ченнелинга (подсказка планировщику, без транспорта).
+  // What: ожидаемая длина ченнелинга (подсказка планировщику).
+  // Локальная метка: в транспорт не уходит (см. Origin), видна в ChannelHint().
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: игровой.
@@ -448,6 +472,11 @@ public:
   // Cost: ноль.
   // Thread: any.
   orders::OrderError Fail() const noexcept { return fail_; }
+  // What: разоружён ли тикет move-ом (ожидания по нему — Err(Internal)).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool IsDisarmed() const noexcept { return disarmed_; }
 
 private:
   OrderSpec spec_{};
@@ -455,6 +484,7 @@ private:
   TicketState state_ = TicketState::Queued;
   orders::OrderError fail_ = orders::OrderError::NoBridge;
   Duration channel_ = Duration{0.0f};
+  bool disarmed_ = false;
 };
 
 // What: отправить тикет при нужде и встать на GameTick (реализация Op).
@@ -474,7 +504,8 @@ template <typename Rcvr> void TicketStage::Op<Rcvr>::Start() noexcept {
 }
 
 // What: GameTick-диспетч ожидания стадии (реализация Op).
-// Low-level: чтение TicketState; Acked на первом диспетче после Sent.
+// Low-level: чтение TicketState; Acked на первом диспетче после Sent при
+// любом want не ниже Acked; без прогресса за kMaxStageWaitTicks — Timeout.
 // Cost: O(1) на диспетч.
 // Thread: игровой тик.
 template <typename Rcvr> void TicketStage::Op<Rcvr>::Dispatch(void *ctx) noexcept {
@@ -486,9 +517,15 @@ template <typename Rcvr> void TicketStage::Op<Rcvr>::Dispatch(void *ctx) noexcep
     }
   }
   using R = fn::Result<TicketState, orders::OrderError>;
-  if (self->ticket == nullptr) {
+  if (self->ticket == nullptr || self->ticket->IsDisarmed()) {
     self->rcvr.SetValue(R::MakeErr(orders::OrderError::Internal));
     return;
+  }
+  // V1: первый диспетч после Sent — паблиш, движок применил (как WaitAck).
+  if (self->ticket->State() == TicketState::Sent &&
+      detail_ticket::StateRank(self->want) >=
+          detail_ticket::StateRank(TicketState::Acked)) {
+    self->ticket->NoteAcked();
   }
   const TicketState st = self->ticket->State();
   if (st == TicketState::Failed) {
@@ -503,10 +540,8 @@ template <typename Rcvr> void TicketStage::Op<Rcvr>::Dispatch(void *ctx) noexcep
     self->rcvr.SetValue(R::MakeOk(st));
     return;
   }
-  // V1: первый диспетч после Sent — паблиш, движок применил (как WaitAck).
-  if (st == TicketState::Sent && self->want == TicketState::Acked) {
-    self->ticket->NoteAcked();
-    self->rcvr.SetValue(R::MakeOk(TicketState::Acked));
+  if (++self->spins >= TicketStage::kMaxStageWaitTicks) {
+    self->rcvr.SetValue(R::MakeErr(orders::OrderError::Timeout));
     return;
   }
   fn::exec::GameTick().Enqueue(&Dispatch, self);
@@ -539,7 +574,11 @@ concept ItemClass = requires {
 // ошибка компиляции [SAM201-E01], Build без обязательного параметра —
 // Result::Err. Живёт на стеке, ни одной аллокации.
 template <Target K> class CastDraft {
-public:
+  // What: черновик каста строит только OrderRoot::Cast/Use (вид цели K
+  // выведен из traits::TargetOfAbility/TargetOfItem там же): конструктор
+  // закрыт, мимо OrderRoot traits-проверки не обойти.
+  friend class OrderRoot;
+
   // What: начать черновик каста (только из OrderRoot::Cast/Use).
   // Low-level: поля спеки, без вербов.
   // Cost: ноль.
@@ -550,6 +589,7 @@ public:
     spec_.kind = kind;
   }
 
+public:
   // What: цель-юнит (только для видов с целью-юнитом).
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
@@ -600,7 +640,7 @@ public:
     spec_.key = key;
     return *this;
   }
-  // What: источник ордера (M-04 как хэш).
+  // What: источник ордера (M-04 как хэш; локальная метка, см. Ticket::Origin).
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.

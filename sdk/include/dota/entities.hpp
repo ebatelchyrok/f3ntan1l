@@ -1082,10 +1082,12 @@ public:
     return detail::g_Api ? detail::g_Api->Ability_IsReady(h_) : false;
   }
   // What: canonical A-25 spelling of IsReady() (adjective, not Is-prefix).
-  // Low-level: same Ability_IsReady verb; no extra cost.
-  // Cost: no allocation, no extra verbs, no locks.
+  // Low-level: State() == Ready by construction, never diverges from State()
+  // (the raw Ability_IsReady host flag may stay true while silenced,
+  // chargeless or short on mana, so Ready() does not read it).
+  // Cost: same verbs as State(), no allocation, no locks.
   // Thread: game thread, tick phase that may read entities.
-  bool Ready() const noexcept { return IsReady(); }
+  bool Ready() const noexcept { return State() == AbilityState::Ready; }
   // What: one-call cast verdict for this ability (plan_v3 A-06).
   // Low-level: owner + self reads only (no host order verbs); same fields
   // as Judge, minus the target-dependent fails.
@@ -3366,9 +3368,10 @@ inline CNPC CModifier::AuraOwner() const noexcept {
 inline CNPC CAbility::GetOwnerNPC() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Ability_GetOwnerNPC(h_)) : CNPC{};
 }
-// What: one-call cast verdict for this ability (plan_v3 A-06); Ready() is
-// State() == Ready. Mirrors Judge minus target checks (NeedTarget, range,
-// Linken, immunity need a target and stay in JudgeOn/CheckCast).
+// What: one-call cast verdict for this ability (plan_v3 A-06). Mirrors Judge
+// minus target checks (NeedTarget, range, Linken, immunity need a target and
+// stay in JudgeOn/CheckCast): same order (cooldown, mana, health, channeling)
+// and same verdicts, so State() and Judge() never disagree target-free.
 // Low-level: owner + self reads only (no host order verbs).
 // Cost: a few verbs, no allocation, no locks.
 // Thread: game thread, tick phase that may read entities.
@@ -3390,19 +3393,17 @@ inline AbilityState CAbility::State() const noexcept {
     return AbilityState::Stunned;
   if (IsItemAbility() ? !caster.CanUseItems() : caster.IsSilenced())
     return IsItemAbility() ? AbilityState::Muted : AbilityState::Silenced;
-  if (IsChannelling() || caster.IsChannellingAbility())
-    return AbilityState::Channeling;
   if (Cooldown() > 0.05f)
     return AbilityState::Cooldown;
   if (!HasCharge())
     return AbilityState::NoCharges;
   if (ManaCost() > caster.Mana().ValueOr(0.0f) + 0.01f)
     return AbilityState::NoMana;
-  // shortcut: no HealthCost variant in AbilityState (three hp-cost spells in
-  // the game); unaffordable hp reads as Broken, upgrade when requested.
-  if (HealthCost() >= static_cast<float>(caster.Health().ValueOr(0)) &&
-      HealthCost() > 0.0f)
-    return AbilityState::Broken;
+  if (HealthCost() > 0.0f &&
+      HealthCost() >= static_cast<float>(caster.Health().ValueOr(0)))
+    return AbilityState::NoHealth;
+  if (caster.IsChannellingAbility() && !IsChannelling())
+    return AbilityState::Channeling;
   return AbilityState::Ready;
 }
 inline void CItem::GiveTo(const CNPC &ally, bool queue) const noexcept {

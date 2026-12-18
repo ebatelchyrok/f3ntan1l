@@ -33789,6 +33789,39 @@ bool SameSpec(const dota::OrderSpec &a, const dota::OrderSpec &b) {
   return true;
 }
 
+// Независимая ожидаемая спека глагола: маппинг Target→UnitOrder записан
+// здесь заново (а не через OrderRoot::Cast), иначе общая ошибка маппинга
+// kind/target обоих слоёв тестом не ловилась бы (глагол целиком делегирует
+// билдеру). Расхождение независимого маппинга с глаголом роняет тест.
+dota::Enum::UnitOrder ExpectedVerbKind(dota::Target k, bool point) {
+  using dota::Enum::UnitOrder;
+  using dota::Target;
+  if (k == Target::Unit)
+    return UnitOrder::CastTarget;
+  if (k == Target::Point)
+    return UnitOrder::CastPosition;
+  if (k == Target::PointOrUnit)
+    return point ? UnitOrder::CastPosition : UnitOrder::CastTarget;
+  if (k == Target::Toggle)
+    return UnitOrder::CastToggle;
+  return UnitOrder::CastNoTarget;
+}
+
+bool CheckVerbSpec(const dota::OrderSpec &got, const dota::CNPC &me,
+                   dota::Enum::UnitOrder kind, const dota::CNPC &foe,
+                   const dota::WorldPos *pos, const dota::CAbility &ability,
+                   bool has_target) {
+  dota::OrderSpec want{};
+  want.kind = kind;
+  want.issuer = me;
+  want.ability = ability;
+  if (has_target)
+    want.target = foe;
+  if (pos != nullptr)
+    want.pos = fn::Option<dota::WorldPos>{*pos};
+  return SameSpec(got, want);
+}
+
 template <typename A>
 bool ParityAbility(const dota::CNPC &me, const dota::CNPC &foe,
                    const dota::WorldPos &pos, int &n) {
@@ -33799,22 +33832,30 @@ bool ParityAbility(const dota::CNPC &me, const dota::CNPC &foe,
     auto b = dota::Order(me).template Cast<A>().Target(foe).Build();
     CHECK(b.IsOk());
     CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Ability(A::kId), true));
     ++n;
   } else if constexpr (k == dota::Target::Point) {
     dota::Ticket v = live_me.template Cast<A>(pos);
     auto b = dota::Order(me).template Cast<A>().Target(pos).Build();
     CHECK(b.IsOk());
     CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, true), foe, &pos,
+                        me.Ability(A::kId), false));
     ++n;
   } else if constexpr (k == dota::Target::PointOrUnit) {
     dota::Ticket v1 = live_me.template Cast<A>(foe);
     auto b1 = dota::Order(me).template Cast<A>().Target(foe).Build();
     CHECK(b1.IsOk());
     CHECK(SameSpec(v1.Spec(), b1.Value()));
+    CHECK(CheckVerbSpec(v1.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Ability(A::kId), true));
     dota::Ticket v2 = live_me.template Cast<A>(pos);
     auto b2 = dota::Order(me).template Cast<A>().Target(pos).Build();
     CHECK(b2.IsOk());
     CHECK(SameSpec(v2.Spec(), b2.Value()));
+    CHECK(CheckVerbSpec(v2.Spec(), me, ExpectedVerbKind(k, true), foe, &pos,
+                        me.Ability(A::kId), false));
     n += 2;
   } else if constexpr (k == dota::Target::NoTarget ||
                        k == dota::Target::Toggle ||
@@ -33823,6 +33864,8 @@ bool ParityAbility(const dota::CNPC &me, const dota::CNPC &foe,
     auto b = dota::Order(me).template Cast<A>().Build();
     CHECK(b.IsOk());
     CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Ability(A::kId), false));
     ++n;
   }
   // Passive: глагол не компилируется по построению — нечего сравнивать.
@@ -33839,18 +33882,24 @@ bool ParityItem(const dota::CNPC &me, const dota::CNPC &foe,
     auto b = dota::Order(me).template Use<I>().Target(foe).Build();
     CHECK(b.IsOk());
     CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Item(I::kId, true), true));
     ++n;
   } else if constexpr (k == dota::Target::Point) {
     dota::Ticket v = live_me.template Use<I>(pos);
     auto b = dota::Order(me).template Use<I>().Target(pos).Build();
     CHECK(b.IsOk());
     CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, true), foe, &pos,
+                        me.Item(I::kId, true), false));
     ++n;
   } else if constexpr (k == dota::Target::NoTarget) {
     dota::Ticket v = live_me.template Use<I>();
     auto b = dota::Order(me).template Use<I>().Build();
     CHECK(b.IsOk());
     CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Item(I::kId, true), false));
     ++n;
   }
   return true;

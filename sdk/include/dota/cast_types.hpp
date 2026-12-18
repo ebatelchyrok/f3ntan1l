@@ -153,6 +153,7 @@ enum class AbilityState : uint8_t {
   NotLearned,
   Hidden,
   Broken,
+  NoHealth,
 };
 
 // What: human-readable text for the verdict value (static string, never null).
@@ -173,6 +174,7 @@ constexpr const char *Describe(AbilityState s) noexcept {
   case AbilityState::NotLearned: return "ability not learned";
   case AbilityState::Hidden: return "ability hidden";
   case AbilityState::Broken: return "ability unavailable";
+  case AbilityState::NoHealth: return "not enough health";
   }
   return "unknown AbilityState";
 }
