@@ -171,14 +171,27 @@ struct WorkerPoolScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
-        // Verb-only: one Exec_EnqueuePool verb (Requires floor Jobs>=30.3,
-        // gate keeps old hosts OOB-safe). No host runs inline — never drops.
+        // New host: one Exec_EnqueuePool verb (Spawn-Inherit + Async
+        // fallback live inside the host). Old host (same-major legacy load
+        // without a manifest): the version gate keeps the Exec_* tail
+        // OOB-safe, then fall back to the legacy Jobs_* chain so the task
+        // keeps the pool lane (SAM-163 Inherit); inline only when the host
+        // offers no delivery verb at all.
         if (ExecHostDetail::PoolReady(api)) {
             void (*raw_fn)(void*) = fn;
             api->Exec_EnqueuePool(raw_fn, ctx, owner);
             return;
         }
-        fn(ctx);
+        if (api && api->Jobs_Spawn) {
+            ::dota::JobsTaskDesc desc{};
+            void (*raw_fn)(void*) = fn;
+            desc.fn = raw_fn;
+            desc.ctx = ctx;
+            desc.owner_token = owner;
+            desc.lane = ::dota::kInheritLane;
+            if (api->Jobs_Spawn(&desc) != 0) return;
+        }
+        ExecFallbackDetail::EnqueueAsyncOrInline(fn, ctx, owner);
     }
 
     constexpr bool operator==(const WorkerPoolScheduler&) const noexcept = default;
@@ -197,15 +210,24 @@ struct GameTickScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
-        // Verb-only: one Exec_EnqueueGame verb (Requires floor Jobs>=30.3,
-        // gate keeps old hosts OOB-safe). No host runs inline — never drops.
+        // New host: one Exec_EnqueueGame verb. Old host (same-major legacy
+        // load without a manifest): the version gate keeps the Exec_* tail
+        // OOB-safe, then fall back to legacy Jobs_EnqueueMainTick so the
+        // continuation still lands on the game thread (kCanEmitOrders=true
+        // stays valid, TickDeliveryAvailable agrees); inline only when the
+        // host offers no delivery verb at all.
         const auto* api = ::dota::detail::g_Api;
         if (ExecHostDetail::GameReady(api)) {
             void (*raw_fn)(void*) = fn;
             api->Exec_EnqueueGame(raw_fn, ctx, owner);
             return;
         }
-        fn(ctx);
+        if (api && api->Jobs_EnqueueMainTick) {
+            void (*raw_fn)(void*) = fn;
+            api->Jobs_EnqueueMainTick(raw_fn, ctx, owner);
+        } else {
+            fn(ctx);
+        }
     }
 
     constexpr bool operator==(const GameTickScheduler&) const noexcept = default;
@@ -228,30 +250,31 @@ struct LaneScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
+        // New host: Background lane rides one Exec_EnqueueIdle verb; the
+        // version gate keeps the tail OOB-safe on old hosts, which fall
+        // through to the LaneSubmit chain below and keep the Background
+        // lane (never default async). SAM-163 (R-02): L rides its explicit
+        // lane; admission refusal falls back to Async/inline (never drops).
         if constexpr (L == Lane::Background) {
-            // Verb-only: one Exec_EnqueueIdle verb (Requires floor
-            // Jobs>=30.4, gate keeps old hosts OOB-safe). No host inlines.
             if (ExecHostDetail::IdleReady(api)) {
                 void (*raw_fn)(void*) = fn;
                 api->Exec_EnqueueIdle(raw_fn, ctx, owner);
                 return;
             }
-            fn(ctx);
-        } else {
-            // No host verb for other lanes (wave 3, ABI bump): LaneSubmit
-            // stays primary (SAM-163: lane L, never default async).
-            if (api && api->Jobs_LaneSubmit) {
-                ::dota::JobsTaskDesc desc{};
-                void (*raw_fn)(void*) = fn;
-                desc.fn = raw_fn;
-                desc.ctx = ctx;
-                desc.owner_token = owner;
-                desc.lane = static_cast<uint8_t>(L);
-                if (api->Jobs_LaneSubmit(static_cast<uint8_t>(L), &desc) != 0)
-                    return;
-            }
-            ExecFallbackDetail::EnqueueAsyncOrInline(fn, ctx, owner);
         }
+        // Old host, or a lane with no Exec_* verb yet (wave 3, ABI bump):
+        // LaneSubmit stays primary (SAM-163: lane L, never default async).
+        if (api && api->Jobs_LaneSubmit) {
+            ::dota::JobsTaskDesc desc{};
+            void (*raw_fn)(void*) = fn;
+            desc.fn = raw_fn;
+            desc.ctx = ctx;
+            desc.owner_token = owner;
+            desc.lane = static_cast<uint8_t>(L);
+            if (api->Jobs_LaneSubmit(static_cast<uint8_t>(L), &desc) != 0)
+                return;
+        }
+        ExecFallbackDetail::EnqueueAsyncOrInline(fn, ctx, owner);
     }
 
     constexpr bool operator==(const LaneScheduler&) const noexcept = default;
@@ -290,8 +313,10 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 // Game/Pool/Idle are aliases, so existing code keeps compiling; Inline and
 // Replay are stateless/queue-backed executors for tests and branches. Heavy
 // dispatch (pools, lanes, timers) lives in the host behind the Exec_* verbs;
-// Game/Pool/Idle dispatch verb-only, snapshot/non-Background lanes keep
-// their Jobs_* primary path (no host verb exists yet — wave 3, ABI bump).
+// Game/Pool/Idle try the verb first and fall back to their legacy Jobs_*
+// chain on old hosts (same-major load without a manifest); snapshot and
+// non-Background lanes keep their Jobs_* primary path (no host verb exists
+// yet — wave 3, ABI bump).
 
 // Game thread, Decide phase: continuations may emit orders.
 using GameExec = GameTickScheduler;

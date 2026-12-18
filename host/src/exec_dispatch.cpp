@@ -1,9 +1,10 @@
 // SAM-195 (plan_v3 R-21/F-24/B2-9): host-owned executor dispatch.
 //
 // New-host hot path per executor is one verb call here (Game/Pool/Idle);
-// InlineExec/ReplayExec never leave the plugin. Old-host legacy chains
-// (Spawn-Inherit, LaneSubmit, MainTick) intentionally stay in the plugin
-// image for same-major compat; sender combinators stay header-side for
+// InlineExec/ReplayExec never leave the plugin. Old-host fallback chains
+// (Game->MainTick, Pool->Spawn-Inherit, Background-Idle->LaneSubmit) live
+// in the plugin schedulers behind per-verb version gates for same-major
+// loads without a manifest; sender combinators stay header-side for
 // SAM-58/59 compat. Split byte-verbatim out of
 // schema_bridge_abi_services.cpp: zero behavior change. Declarations live
 // in schema_bridge_internal.hpp; the table binds them in the generated
