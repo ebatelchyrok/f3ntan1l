@@ -36074,6 +36074,312 @@ fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param) {
 
 } // namespace suite_sam214
 
+namespace sam203 {
+
+struct Counter {
+  int n = 0;
+  constexpr bool operator==(const Counter &) const noexcept = default;
+};
+struct Delta {
+  int d = 0;
+};
+struct Emit {
+  int v = 0;
+  constexpr bool operator==(const Emit &) const noexcept = default;
+};
+
+Counter CounterUpdate(const Counter &s, const Delta &m, Emit *out,
+                      size_t cap, size_t *n) noexcept {
+  const Counter next{s.n + m.d};
+  size_t w = 0;
+  if (m.d != 0 && out != nullptr && cap > 0) {
+    out[0] = Emit{next.n};
+    w = 1;
+  }
+  if (n != nullptr)
+    *n = w;
+  return next;
+}
+
+struct LaneMsg {
+  int lane = -1;
+  int seq = -1;
+};
+
+int g_add_calls = 0;
+int g_dbl_calls = 0;
+int g_mul_calls = 0;
+
+float AddEv(const float *in, size_t n) noexcept {
+  ++g_add_calls;
+  return (in != nullptr && n >= 2) ? in[0] + in[1] : 0.0f;
+}
+
+float DblEv(const float *in, size_t n) noexcept {
+  ++g_dbl_calls;
+  return (in != nullptr && n >= 1) ? in[0] * 2.0f : 0.0f;
+}
+
+float MulEv(const float *in, size_t n) noexcept {
+  ++g_mul_calls;
+  return (in != nullptr && n >= 2) ? in[0] * in[1] : 0.0f;
+}
+
+} // namespace sam203
+
+// SAM-203 [plan v3 B3-15]: реактивность, ECS-фильтры, Elm, акторы, графы —
+// всё поверх кирпичей с общей трассой (B3-13).
+bool RunSuiteSam203() {
+  std::printf("[Suite SAM-203] reactive forms over bricks...\n");
+
+  // 1. Реактивность: граф пересчитывает ровно изменившееся (Y-07).
+  {
+    dota::rx::Signal<int> a(2), b(3);
+    int cevals = 0;
+    dota::rx::Computed<int> sum([&]() -> int {
+      ++cevals;
+      return a.Get() + b.Get();
+    });
+    int last = 0, eruns = 0;
+    dota::forms::Effect fx(
+        [&]() {
+          last = sum.Get();
+          ++eruns;
+        },
+        dota::Hash64Str("sam203-effect"));
+    CHECK(fx.Poll()); // первый Poll всегда бежит
+    CHECK(eruns == 1 && last == 5 && cevals == 1);
+    CHECK(sum.Get() == 5 && cevals == 1); // чисто — кэш без переоценки
+    CHECK(!fx.Poll());
+    CHECK(eruns == 1);
+    a.Set(2); // равная запись — не изменение (тики версий)
+    CHECK(!fx.Poll());
+    CHECK(eruns == 1 && cevals == 1);
+    dota::rx::Signal<int> unrelated(100);
+    unrelated.Set(101); // чужая ветвь — граф молчит
+    CHECK(!fx.Poll());
+    CHECK(eruns == 1 && cevals == 1);
+    a.Set(10); // грязно: пересчёт только зависимого
+    CHECK(fx.Poll());
+    CHECK(eruns == 2 && last == 13 && cevals == 2);
+    CHECK(!fx.Poll());
+    b.Set(1);
+    CHECK(fx.Poll());
+    CHECK(last == 11 && eruns == 3);
+    CHECK(fx.TraceTotal() == 3u && fx.TraceSize() == 3u);
+  }
+
+  // 2. ECS: система с Changed<Hp> — только при изменении колонки (Y-16).
+  {
+    using HpCol = Column<&Unit::Hp>;
+    using ManaCol = Column<&Unit::Mana>;
+    static_assert(HpCol::kColumn == ColumnId::Healths);
+    Handle h[3]{{11}, {22}, {33}};
+    Vec3 p[3]{{0, 0, 0}, {10, 0, 0}, {20, 0, 0}};
+    float hp[3]{100.0f, 200.0f, 300.0f};
+    float mhp[3]{100.0f, 200.0f, 300.0f};
+    float mp[3]{50.0f, 75.0f, 100.0f};
+    uint8_t tm[3]{2, 2, 3};
+    uint32_t fl[3]{1, 1, 1};
+    float hp11[3]{100.0f, 150.0f, 300.0f};
+    SoAEntityView prev{};
+    prev.count = 3;
+    prev.handles = h;
+    prev.positions = p;
+    prev.healths = hp;
+    prev.max_healths = mhp;
+    prev.manas = mp;
+    prev.teams = tm;
+    prev.flags = fl;
+    SoAEntityView cur = prev;
+    cur.healths = hp11;
+    uint32_t tick9[3 * kColumnCount]{};
+    uint32_t tick10[3 * kColumnCount]{};
+    uint32_t cells[3 * kColumnCount]{};
+    uint32_t colt[kColumnCount]{};
+    CHECK(UpdateColumnTicks(prev, prev, kAllSnapshotColumns, 10,
+                            std::span<const uint32_t>(tick9, 21),
+                            std::span<uint32_t>(tick10, 21), colt) == 0);
+    CHECK(!dota::Changed<HpCol>::Any(
+        10, std::span<const uint32_t>(tick10, 21), 3));
+    CHECK(UpdateColumnTicks(prev, cur, kAllSnapshotColumns, 11,
+                            std::span<const uint32_t>(tick10, 21),
+                            std::span<uint32_t>(cells, 21), colt) == 1);
+    CHECK(dota::Changed<HpCol>::Any(
+        10, std::span<const uint32_t>(cells, 21), 3));
+    CHECK(!dota::Changed<HpCol>::Any(
+        11, std::span<const uint32_t>(cells, 21), 3));
+    CHECK(!dota::Changed<ManaCol>::Any(
+        10, std::span<const uint32_t>(cells, 21), 3)); // мана тихая
+    uint32_t rows[3]{};
+    CHECK(dota::Changed<HpCol>::Rows(10,
+                                     std::span<const uint32_t>(cells, 21), 3,
+                                     std::span<uint32_t>(rows, 3)) == 1 &&
+          rows[0] == 1);
+    // Система-сторож: ранний выход, когда колонка не двигалась.
+    int threat_runs = 0;
+    auto threat_system = [&](uint32_t since,
+                             std::span<const uint32_t> ticks) {
+      uint32_t r[3]{};
+      if (dota::Changed<HpCol>::Rows(since, ticks, 3,
+                                     std::span<uint32_t>(r, 3)) == 0)
+        return;
+      ++threat_runs;
+    };
+    threat_system(10, std::span<const uint32_t>(cells, 21));
+    CHECK(threat_runs == 1);
+    threat_system(11, std::span<const uint32_t>(cells, 21));
+    CHECK(threat_runs == 1); // тихо — система не вызвалась
+    // Added/Removed по handle-идентичности.
+    Handle h4[4]{{11}, {22}, {33}, {44}};
+    SoAEntityView grown = cur;
+    grown.count = 4;
+    grown.handles = h4;
+    CHECK(dota::Added<HpCol>::Rows(prev, grown,
+                                   std::span<uint32_t>(rows, 3)) == 1 &&
+          rows[0] == 3);
+    SoAEntityView shrunk = prev;
+    shrunk.count = 2;
+    CHECK(dota::Removed<HpCol>::Rows(prev, shrunk,
+                                     std::span<uint32_t>(rows, 3)) == 1 &&
+          rows[0] == 2);
+  }
+
+  // 3. Elm: цикл детерминирован на записи (Y-13).
+  {
+    using sam203::Counter;
+    using sam203::Delta;
+    using sam203::Emit;
+    const Delta log[4]{{5}, {0}, {-2}, {0}};
+    const Counter want_state[4]{{5}, {5}, {3}, {3}};
+    const bool want_cmd[4]{true, false, true, false};
+    const Emit want_emit[4]{{5}, {0}, {3}, {0}};
+    Counter got_state[2][4]{};
+    Emit got_emit[2][4]{};
+    bool got_cmd[2][4]{};
+    for (int pass = 0; pass < 2; ++pass) {
+      dota::forms::Elm<Counter, Delta, Emit> e(
+          Counter{0}, sam203::CounterUpdate,
+          dota::Hash64Str("sam203-elm"));
+      for (int i = 0; i < 4; ++i) {
+        CHECK(e.Dispatch(log[i]));
+        CHECK(e.Get() == want_state[i]);
+        CHECK(e.Cmds().size() == (want_cmd[i] ? 1u : 0u));
+        if (want_cmd[i])
+          CHECK(e.Cmds()[0] == want_emit[i]);
+        got_state[pass][i] = e.Get();
+        got_cmd[pass][i] = !e.Cmds().empty();
+        if (!e.Cmds().empty())
+          got_emit[pass][i] = e.Cmds()[0];
+        // Исполнение команд — на игровом потоке (здесь тот же поток теста).
+        Emit out[4]{};
+        size_t nout = 0;
+        const size_t n = e.Execute([&](const Emit &c) {
+          if (nout < 4)
+            out[nout++] = c;
+        });
+        CHECK(n == (want_cmd[i] ? 1u : 0u));
+        if (want_cmd[i])
+          CHECK(out[0] == want_emit[i]);
+        CHECK(e.Cmds().empty()); // команды сброшены после исполнения
+      }
+      CHECK(e.Seq() == 4u);
+      CHECK(e.TraceTotal() == 4u);
+    }
+    for (int i = 0; i < 4; ++i) {
+      CHECK(got_state[0][i] == got_state[1][i]); // детерминизм на записи
+      CHECK(got_cmd[0][i] == got_cmd[1][i]);
+      CHECK(got_emit[0][i] == got_emit[1][i]);
+    }
+  }
+
+  // 4. Акторы: по одному сообщению, виртуалы по первому (Y-14, стресс).
+  {
+    using sam203::LaneMsg;
+    int per_key_n[4]{};
+    int per_key_seq[4][50]{};
+    bool in_handler = false;
+    bool reentered = false;
+    auto handler = [&](const int &key, const LaneMsg &m) {
+      if (in_handler)
+        reentered = true;
+      in_handler = true;
+      if (key >= 0 && key < 4 && per_key_n[key] < 50)
+        per_key_seq[key][per_key_n[key]++] = m.seq;
+      in_handler = false;
+    };
+    dota::forms::ActorTable<int, LaneMsg, decltype(handler), 8, 64> actors(
+        handler, dota::Hash64Str("sam203-actors"));
+    for (int i = 0; i < 200; ++i) {
+      const int key = i % 4;
+      CHECK(actors.Send(key, LaneMsg{key, i / 4}));
+    }
+    CHECK(actors.Pending() == 200u);
+    CHECK(actors.Pump(1000) == 200u); // строго по одному, без пересечений
+    CHECK(!reentered);
+    CHECK(actors.Handled() == 200u && actors.Dropped() == 0u);
+    CHECK(actors.Pending() == 0u && !actors.Busy());
+    for (int k = 0; k < 4; ++k) {
+      CHECK(per_key_n[k] == 50); // FIFO на ключ: seq строго по порядку
+      for (int i = 0; i < 50; ++i)
+        CHECK(per_key_seq[k][i] == i);
+    }
+    CHECK(actors.TraceTotal() == 200u);
+    CHECK(actors.Release(0));  // слот освобождён
+    CHECK(!actors.Release(0)); // повторно — уже нет
+    CHECK(actors.Send(0, LaneMsg{0, 50})); // виртуал создан заново
+    CHECK(actors.Pump(10) == 1u);
+    CHECK(actors.Handled() == 201u);
+  }
+
+  // 5. Графы данных: только грязные узлы, уровни — ветви (Y-15).
+  {
+    sam203::g_add_calls = 0;
+    sam203::g_dbl_calls = 0;
+    sam203::g_mul_calls = 0;
+    dota::forms::DataGraph<float, 8, 4> g(
+        dota::Hash64Str("sam203-graph"));
+    const size_t s0 = g.AddSource(2.0f);
+    const size_t s1 = g.AddSource(3.0f);
+    const size_t ab[2] = {s0, s1};
+    const size_t n_add = g.AddNode(sam203::AddEv, ab, 2);
+    const size_t ia[1] = {s0};
+    const size_t n_dbl = g.AddNode(sam203::DblEv, ia, 1);
+    const size_t md[2] = {n_add, n_dbl};
+    const size_t n_mul = g.AddNode(sam203::MulEv, md, 2);
+    CHECK(s0 == 0u && s1 == 1u && n_add == 2u && n_dbl == 3u &&
+          n_mul == 4u);
+    CHECK(g.LevelOf(s0) == 0 && g.LevelOf(s1) == 0);
+    CHECK(g.LevelOf(n_add) == 1 && g.LevelOf(n_dbl) == 1); // одна ветвь —
+    CHECK(g.LevelOf(n_mul) == 2);                         // параллелится
+    CHECK(g.MaxLevel() == 2);
+    CHECK(g.Run() == 3u); // первый проход считает всё
+    CHECK(g.Value(n_add) == 5.0f && g.Value(n_dbl) == 4.0f);
+    CHECK(g.Value(n_mul) == 20.0f);
+    CHECK(sam203::g_add_calls == 1 && sam203::g_dbl_calls == 1 &&
+          sam203::g_mul_calls == 1);
+    CHECK(g.Run() == 0u); // тихо — пересчёта нет
+    CHECK(!g.SetSource(s0, 2.0f)); // равная запись — не грязь
+    CHECK(g.Run() == 0u);
+    CHECK(g.SetSource(s1, 4.0f)); // тронули b: add и mul грязные, dbl чист
+    CHECK(g.Run() == 2u);
+    CHECK(g.Value(n_add) == 6.0f && g.Value(n_dbl) == 4.0f);
+    CHECK(g.Value(n_mul) == 24.0f);
+    CHECK(sam203::g_add_calls == 2 && sam203::g_dbl_calls == 1 &&
+          sam203::g_mul_calls == 2);
+    CHECK(g.Recomputed() == 5u);
+    CHECK(g.TraceTotal() == 5u); // каждый пересчёт — запись трассы
+    CHECK(!g.SetSource(n_add, 0.0f)); // не источник — отказ
+    const size_t fwd[1] = {g.Size()}; // ребро в будущее — отказ
+    CHECK(g.AddNode(sam203::DblEv, fwd, 1) ==
+          static_cast<size_t>(-1));
+    CHECK(g.Size() == 5u);
+  }
+
+  std::printf("[Suite SAM-203] PASSED\n");
+  return true;
+}
+
 // SAM-214 [В4-2]: записи матчей — §12 решений, time-travel, diff прогонов,
 // приватность (запись только явным действием, по умолчанию выкл).
 bool RunSuiteSam214() {
@@ -36436,6 +36742,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam208(host, api);
   ok = ok && RunSuiteSam231(host);
   ok = ok && RunSuiteSam214();
+  ok = ok && RunSuiteSam203();
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
