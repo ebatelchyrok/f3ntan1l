@@ -35973,6 +35973,49 @@ bool RunSuiteSam214() {
     CHECK(eb == "unsupported replay version 3 (expected 2)");
   }
 
+  // 6. Кросс-языковой golden с tools/f3n_replay.py self-test 4b/4c: ability
+  // сортируется раньше target_pos; равные (tick, chain, tag) — по actor.
+  {
+    ReplayTick t{};
+    t.tick_no = 10;
+    ReplayOrder hi{};
+    hi.order = 4;
+    hi.issuer = 3;
+    hi.target_unit = 9;
+    hi.target_pos[0] = 0.0f;
+    hi.ability = 30;
+    ReplayOrder lo{};
+    lo.order = 4;
+    lo.issuer = 3;
+    lo.target_unit = 9;
+    lo.target_pos[0] = 100.0f;
+    lo.ability = 20;
+    t.orders.push_back(hi);
+    t.orders.push_back(lo);
+    ReplayDecision d9{};
+    d9.tick = 10;
+    d9.tag_hash = 7;
+    d9.priority = 100;
+    d9.actor = 9;
+    d9.chain_id = 1;
+    ReplayDecision d3 = d9;
+    d3.actor = 3;
+    t.decisions.push_back(d9);
+    t.decisions.push_back(d3);
+    SortReplayTick(t);
+    CHECK(t.orders.size() == 2 && t.orders[0].ability == 20 &&
+          t.orders[1].ability == 30);
+    CHECK(t.decisions.size() == 2 && t.decisions[0].actor == 3 &&
+          t.decisions[1].actor == 9);
+    const std::vector<uint8_t> bytes = EncodeFile("lion", {t});
+    ReplayFile f{};
+    std::string err;
+    CHECK(DecodeFile(bytes, f, err));
+    CHECK(f.ticks.size() == 1 && f.ticks[0].orders[0].ability == 20 &&
+          f.ticks[0].decisions[0].actor == 3);
+    CHECK(EncodeFile(f.plugin_name, f.ticks) == bytes);
+  }
+
   std::printf("[Suite SAM-214] PASSED\n");
   return true;
 }

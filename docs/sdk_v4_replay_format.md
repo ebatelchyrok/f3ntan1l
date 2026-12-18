@@ -114,15 +114,21 @@ Chunk payload (порядок секций фиксирован):
 11. Выходы: orders `vec` (OrderEvent: `order u32`, `issuer/target u64`,
     `target_pos 3×f32`, `ability u64`, `queue/shown/fast/from_script 4×u8`,
     `vector_direction 3×f32`, `int_param i32`), затем `render_delta u64`.
+    Канонический порядок ордеров — `(order, issuer, target_unit, ability,
+    target_pos, int_param, queue, show_effects, execute_fast,
+    is_from_script, vector_direction)` (тот же в `tools/f3n_replay.py`).
 12. Решения (только v2, SAM-214): decisions `vec` (зеркало
     `dota::FlightRecordEntry`: `tick u32`, `game_time f32`, `category u8`,
     `channel_mask u8`, `priority u16`, `tag_hash u32`, `actor u64`,
     `pos 3×f32`, `chain_id u64`). Только новые с прошлого тика,
-    на проводе oldest-first, канонический порядок — по
-    `(tick, chain_id, tag_hash)`; `chain_id` связывает
+    oldest-first только на проводе; канонический порядок — полный ключ
+    `(tick, chain_id, tag_hash, priority, category, channel_mask, actor,
+    game_time, pos)` (тот же в `tools/f3n_replay.py`); `chain_id` связывает
     «событие → решение → ордер» (0 = вне цепочки, конвенция A-19).
-    Кап рекордера — 256 записей на тик (старейшие), переполнение молча
-    режет хвост: файл остаётся валидным, полнота журнала — нет.
+    Кап — 256 записей на тик (старейшие); переполнение spillover-буфером
+    переносится в следующий тик (свои `tick` записи сохраняют), потерь нет.
+    Кольцо хоста глобальное (все плагины — поля plugin в записи нет):
+    §12 в файле host-wide, без разбивки по плагинам.
 
 ## История версий
 

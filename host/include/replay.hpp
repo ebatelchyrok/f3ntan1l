@@ -55,8 +55,9 @@ struct ReplayOrder {
 };
 
 // ---- §12 (v2): журнал решений тика (зеркало dota::FlightRecordEntry).
-// Только новые с прошлого тика, oldest-first на проводе; канонический
-// порядок — по (tick, chain_id, tag_hash) (см. SortReplayTick).
+// Только новые с прошлого тика, oldest-first только на проводе; в памяти и
+// в каноне — полный порядок по (tick, chain_id, tag_hash, priority,
+// category, channel_mask, actor, game_time, pos) (см. SortReplayTick).
 // chain_id связывает «событие → решение → ордер» (0 = вне цепочки).
 struct ReplayDecision {
   uint32_t tick = 0;
@@ -71,8 +72,9 @@ struct ReplayDecision {
 };
 
 // ---- §4–§10: живой снапшот/события/omni (зеркала ABI, только POD+std) ----
-// Канонический порядок vec — по handle/ключу (см. SortReplayTick); события —
-// строго oldest-first, не сортируются (важен порядок прихода).
+// Канонический порядок vec — по handle/ключу (см. SortReplayTick); события
+// §9 — строго oldest-first, не сортируются (важен порядок прихода);
+// решения §12 — полный канонический порядок, не oldest-first.
 struct ReplayUnit {
   uint64_t handle = 0;
   uint8_t is_local = 0;
@@ -481,8 +483,11 @@ inline uint32_t FloatOrderKey(float v) {
   return (u & 0x80000000u) != 0u ? ~u : (u ^ 0x80000000u);
 }
 inline void SortOrders(std::vector<ReplayOrder> &orders) {
-  std::sort(orders.begin(), orders.end(), [](const ReplayOrder &a,
-                                             const ReplayOrder &b) {
+  // Полный ключ (зеркало canonical_tick в tools/f3n_replay.py) + stable:
+  // равные по старому ключу ордера (флаги, vector_direction) не
+  // переставляются между C++ и Python decode→encode.
+  std::stable_sort(orders.begin(), orders.end(), [](const ReplayOrder &a,
+                                                    const ReplayOrder &b) {
     if (a.order != b.order)
       return a.order < b.order;
     if (a.issuer != b.issuer)
@@ -497,13 +502,30 @@ inline void SortOrders(std::vector<ReplayOrder> &orders) {
       if (ka != kb)
         return ka < kb;
     }
-    return a.int_param < b.int_param;
+    if (a.int_param != b.int_param)
+      return a.int_param < b.int_param;
+    if (a.queue != b.queue)
+      return a.queue < b.queue;
+    if (a.show_effects != b.show_effects)
+      return a.show_effects < b.show_effects;
+    if (a.execute_fast != b.execute_fast)
+      return a.execute_fast < b.execute_fast;
+    if (a.is_from_script != b.is_from_script)
+      return a.is_from_script < b.is_from_script;
+    for (int i = 0; i < 3; ++i) {
+      const uint32_t ka = FloatOrderKey(a.vector_direction[i]);
+      const uint32_t kb = FloatOrderKey(b.vector_direction[i]);
+      if (ka != kb)
+        return ka < kb;
+    }
+    return false;
   });
 }
 
-// Канонический порядок мировых секций тика (по handle/ключу; события —
-// oldest-first и не трогаются). Вызывается перед encode (рекордер, тесты)
-// и после decode (толерантность к неупорядоченным файлам): decode→encode
+// Канонический порядок секций тика: миры — по handle/ключу, ордера и
+// решения §12 — полный ключ (см. SortOrders); события §9 — oldest-first
+// и не трогаются. Вызывается перед encode (рекордер, тесты) и после
+// decode (толерантность к неупорядоченным файлам): decode→encode
 // байт-стабилен, воркеры дают одинаковые байты при 1 и 6.
 inline void SortReplayTick(ReplayTick &t) {
   std::sort(t.units.begin(), t.units.end(),
@@ -597,14 +619,37 @@ inline void SortReplayTick(ReplayTick &t) {
             });
   std::sort(t.camps.begin(), t.camps.end(),
             [](const ReplayCamp &a, const ReplayCamp &b) { return a.id < b.id; });
-  std::sort(t.decisions.begin(), t.decisions.end(),
-            [](const ReplayDecision &a, const ReplayDecision &b) {
-              if (a.tick != b.tick)
-                return a.tick < b.tick;
-              if (a.chain_id != b.chain_id)
-                return a.chain_id < b.chain_id;
-              return a.tag_hash < b.tag_hash;
-            });
+  // Полный ключ (зеркало canonical_tick в tools/f3n_replay.py) + stable:
+  // равные по (tick, chain_id, tag_hash) записи упорядочены остальными
+  // полями, а не переставляются между C++ и Python decode→encode.
+  std::stable_sort(t.decisions.begin(), t.decisions.end(),
+                   [](const ReplayDecision &a, const ReplayDecision &b) {
+                     if (a.tick != b.tick)
+                       return a.tick < b.tick;
+                     if (a.chain_id != b.chain_id)
+                       return a.chain_id < b.chain_id;
+                     if (a.tag_hash != b.tag_hash)
+                       return a.tag_hash < b.tag_hash;
+                     if (a.priority != b.priority)
+                       return a.priority < b.priority;
+                     if (a.category != b.category)
+                       return a.category < b.category;
+                     if (a.channel_mask != b.channel_mask)
+                       return a.channel_mask < b.channel_mask;
+                     if (a.actor != b.actor)
+                       return a.actor < b.actor;
+                     const uint32_t ga = FloatOrderKey(a.game_time);
+                     const uint32_t gb = FloatOrderKey(b.game_time);
+                     if (ga != gb)
+                       return ga < gb;
+                     for (int i = 0; i < 3; ++i) {
+                       const uint32_t ka = FloatOrderKey(a.pos[i]);
+                       const uint32_t kb = FloatOrderKey(b.pos[i]);
+                       if (ka != kb)
+                         return ka < kb;
+                     }
+                     return false;
+                   });
   SortOrders(t.orders);
 }
 
@@ -2041,7 +2086,8 @@ public:
     return out;
   }
 
-  // Решения текущего тика с этим chain_id (копии, oldest-first).
+  // Решения текущего тика с этим chain_id (копии, в каноническом порядке
+  // тика — см. SortReplayTick, не oldest-first).
   std::vector<ReplayDecision> CurrentDecisions(uint64_t chain_id) const {
     std::vector<ReplayDecision> out;
     const ReplayTick *t = Current();

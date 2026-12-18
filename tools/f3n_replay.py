@@ -106,7 +106,10 @@ class Reader:
         if n > cap:
             raise ReplayError("string too long")
         self.need(n)
-        v = self.d[self.p:self.p + n].decode("utf-8", errors="strict")
+        try:
+            v = self.d[self.p:self.p + n].decode("utf-8", errors="strict")
+        except UnicodeDecodeError:
+            raise ReplayError("bad utf-8")
         self.p += n
         return v
 
@@ -164,8 +167,11 @@ def decode_header(data: bytes):
     if version != 1 and version != K_VERSION:
         raise ReplayError(
             f"unsupported replay version {version} (expected {K_VERSION})")
-    plugin = data[16:16 + MAX_PLUGIN_NAME].split(b"\x00")[0].decode(
-        "utf-8", errors="strict")
+    try:
+        plugin = data[16:16 + MAX_PLUGIN_NAME].split(b"\x00")[0].decode(
+            "utf-8", errors="strict")
+    except UnicodeDecodeError:
+        raise ReplayError("bad utf-8")
     return {"version": version, "tick_count": tick_count, "rate": rate,
             "plugin": plugin}
 
@@ -261,7 +267,10 @@ def decode_chat(r: Reader):
     r.need(96)
     raw = r.d[r.p:r.p + 96]
     r.p += 96
-    text = raw.split(b"\x00")[0].decode("utf-8", errors="strict")
+    try:
+        text = raw.split(b"\x00")[0].decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        raise ReplayError("bad utf-8")
     return {"channel": channel, "sender": sender, "text": text}
 
 
@@ -448,11 +457,19 @@ def canonical_tick(t) -> None:
     t["panel_visible"].sort(key=lambda e: e["hash"])
     t["camps"].sort(key=lambda e: e["id"])
     t["decisions"].sort(
-        key=lambda d: (d["tick"], d["chain_id"], d["tag_hash"]))
+        key=lambda d: (d["tick"], d["chain_id"], d["tag_hash"],
+                       d["priority"], d["category"], d["channel_mask"],
+                       d["actor"], _fkey(d["game_time"]),
+                       _fkey(d["pos"][0]), _fkey(d["pos"][1]),
+                       _fkey(d["pos"][2])))
     t["orders"].sort(key=lambda o: (
-        o["order"], o["issuer"], o["target_unit"],
+        o["order"], o["issuer"], o["target_unit"], o["ability"],
         _fkey(o["target_pos"][0]), _fkey(o["target_pos"][1]),
-        _fkey(o["target_pos"][2]), o["int_param"]))
+        _fkey(o["target_pos"][2]), o["int_param"], o["queue"],
+        o["show_effects"], o["execute_fast"], o["is_from_script"],
+        _fkey(o["vector_direction"][0]),
+        _fkey(o["vector_direction"][1]),
+        _fkey(o["vector_direction"][2])))
 
 
 def _fkey(v: float) -> int:
@@ -824,10 +841,17 @@ def encode_file(plugin: str, ticks, version: int = K_VERSION) -> bytes:
     return bytes(out)
 
 
-def cmd_info(path: str) -> int:
-    with open(path, "rb") as f:
-        data = f.read()
+def _read_bytes(path: str) -> bytes:
     try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError as e:
+        raise ReplayError(f"cannot read file: {e}")
+
+
+def cmd_info(path: str) -> int:
+    try:
+        data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
         print(f"{path}: INVALID: {e}")
@@ -849,9 +873,8 @@ def cmd_info(path: str) -> int:
 
 
 def cmd_verify(path: str) -> int:
-    with open(path, "rb") as f:
-        data = f.read()
     try:
+        data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
         print(f"{path}: INVALID: {e}")
@@ -878,9 +901,8 @@ def tick_summary(t) -> str:
 
 
 def cmd_show(path: str, tick_no: int | None, chain: int) -> int:
-    with open(path, "rb") as f:
-        data = f.read()
     try:
+        data = _read_bytes(path)
         _, ticks = decode_file(data)
     except ReplayError as e:
         print(f"{path}: INVALID: {e}")
@@ -918,10 +940,8 @@ def cmd_show(path: str, tick_no: int | None, chain: int) -> int:
 
 def cmd_diff(left: str, right: str) -> int:
     try:
-        with open(left, "rb") as f:
-            _, a = decode_file(f.read())
-        with open(right, "rb") as f:
-            _, b = decode_file(f.read())
+        _, a = decode_file(_read_bytes(left))
+        _, b = decode_file(_read_bytes(right))
     except ReplayError as e:
         print(f"INVALID: {e}")
         return 1
@@ -988,12 +1008,11 @@ def cmd_prune(directory: str, max_bytes: int, max_age_days: float,
 
 def cmd_run(path: str) -> int:
     # Deterministic verification run without the game: decode, re-encode
-    # every tick byte-exactly, re-check order outputs, verify chain
-    # integrity (every nonzero chain has a decision; decisions reference
+    # every tick byte-exactly (orders included), verify chain integrity
+    # (every nonzero chain has a decision; decisions reference
     # recorded ticks).
-    with open(path, "rb") as f:
-        data = f.read()
     try:
+        data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
         print(f"{path}: INVALID: {e}")
@@ -1008,10 +1027,6 @@ def cmd_run(path: str) -> int:
             print(f"{path}: FAIL: tick {t['tick_no']} not canonical "
                   "(decode->encode differs)")
             return 1
-    diff = compare_outputs(ticks, ticks)
-    if diff:
-        print(f"{path}: FAIL: self-diff: {diff}")
-        return 1
     tick_nos = {t["tick_no"] for t in ticks}
     chains: dict[int, int] = {}
     orphan = 0
@@ -1249,6 +1264,48 @@ def self_test() -> int:
     d = compare_outputs(got, mutated)
     check("diff names tick/order/field",
           d == "tick 11 order 0 field 'int_param' differs")
+
+    # 4b. Cross-language golden (mirrors C++ SortOrders in
+    # host/include/replay.hpp): ability sorts before target_pos.
+    def _order(ability: int, x: float) -> dict:
+        return {"order": 4, "issuer": 3, "target_unit": 9,
+                "target_pos": (x, 0.0, 0.0), "ability": ability,
+                "queue": 0, "show_effects": 0, "execute_fast": 0,
+                "is_from_script": 0,
+                "vector_direction": (0.0, 0.0, 0.0), "int_param": 0}
+
+    t_ab = _blank_tick(10)
+    t_ab["orders"] = [_order(30, 0.0), _order(20, 100.0)]
+    canonical_tick(t_ab)
+    check("orders sort ability before pos",
+          [o["ability"] for o in t_ab["orders"]] == [20, 30])
+    data_ab = encode_file("lion", [t_ab])
+    _, got_ab = decode_file(data_ab)
+    check("orders ability-pos round-trip",
+          [o["ability"] for o in got_ab[0]["orders"]] == [20, 30]
+          and encode_file("lion", got_ab) == data_ab)
+
+    # 4c. Decisions sort is total: equal (tick, chain, tag) still orders
+    # by the remaining fields instead of keeping wire order.
+    t_dd = _blank_tick(10)
+    t_dd["decisions"] = [
+        {"tick": 10, "game_time": 1.0, "category": 0, "channel_mask": 0,
+         "priority": 100, "tag_hash": 7, "actor": 9,
+         "pos": (0.0, 0.0, 0.0), "chain_id": 1},
+        {"tick": 10, "game_time": 1.0, "category": 0, "channel_mask": 0,
+         "priority": 100, "tag_hash": 7, "actor": 3,
+         "pos": (0.0, 0.0, 0.0), "chain_id": 1}]
+    canonical_tick(t_dd)
+    check("decisions tie broken by actor",
+          [d["actor"] for d in t_dd["decisions"]] == [3, 9])
+
+    # 4d. Broken bytes and missing files are INVALID, not tracebacks.
+    try:
+        Reader(struct.pack("<I", 1) + b"\xff").string()
+        check("bad utf-8 rejected", False)
+    except ReplayError:
+        check("bad utf-8 rejected", True)
+    check("missing file INVALID", cmd_info("/nonexistent-xyz.fdrp") == 1)
 
     # 5. Prune: age + size budgets, sidecars follow, dry-run keeps.
     with tempfile.TemporaryDirectory() as tmp:
