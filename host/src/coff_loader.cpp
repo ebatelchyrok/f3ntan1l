@@ -2674,6 +2674,11 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
 // OnUnload (OnUnload сам спавнит задачу owner'а или гонка спавна между
 // дренированием и free) возвращается с уже вызванным OnUnload — повторная
 // попытка пропускает OnUnload и только добирает дренирование.
+//
+// SAM-196: forward declaration — определение ниже (перед ReloadCoffAt),
+// использование — в MarkTicked выше по файлу. Без него MSVC падает с C3861.
+static void RecordReloadStep(uint64_t module_id, dota::reload::ReloadStep step,
+                             uint64_t duration_us);
 bool ModuleManager::UnloadCoffAt(size_t index) {
   if (index >= coff_modules_.size())
     return true;
