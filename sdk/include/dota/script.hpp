@@ -222,6 +222,7 @@
 
 #include "dota/human_errors.hpp"
 #include "dota/omni.hpp"
+#include "dota/ticket.hpp"
 #include "dota/zone.hpp"
 
 namespace dota::script {

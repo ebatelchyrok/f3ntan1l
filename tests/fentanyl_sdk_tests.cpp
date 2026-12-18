@@ -34197,6 +34197,412 @@ bool RunSuiteQ197(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-201: orders as verbs ====================
+namespace sam201 {
+struct FakeSub {
+  static inline dota::TaggedOrderAbi last{};
+  static inline int n = 0;
+  static bool Submit(const dota::TaggedOrderAbi &o) noexcept {
+    last = o;
+    ++n;
+    return true;
+  }
+};
+
+bool SameSpec(const dota::OrderSpec &a, const dota::OrderSpec &b) {
+  if (a.kind != b.kind || a.queue != b.queue || a.priority != b.priority ||
+      a.num != b.num)
+    return false;
+  if (a.issuer.Id() != b.issuer.Id() || a.target.Id() != b.target.Id())
+    return false;
+  if (a.ability.Id() != b.ability.Id())
+    return false;
+  if (a.pos.HasValue() != b.pos.HasValue() ||
+      a.direction.HasValue() != b.direction.HasValue())
+    return false;
+  if (a.pos.HasValue() && !((*a.pos) == (*b.pos)))
+    return false;
+  return true;
+}
+
+// Независимая ожидаемая спека глагола: маппинг Target→UnitOrder записан
+// здесь заново (а не через OrderRoot::Cast), иначе общая ошибка маппинга
+// kind/target обоих слоёв тестом не ловилась бы (глагол целиком делегирует
+// билдеру). Расхождение независимого маппинга с глаголом роняет тест.
+dota::Enum::UnitOrder ExpectedVerbKind(dota::Target k, bool point) {
+  using dota::Enum::UnitOrder;
+  using dota::Target;
+  if (k == Target::Unit)
+    return UnitOrder::CastTarget;
+  if (k == Target::Point)
+    return UnitOrder::CastPosition;
+  if (k == Target::PointOrUnit)
+    return point ? UnitOrder::CastPosition : UnitOrder::CastTarget;
+  if (k == Target::Toggle)
+    return UnitOrder::CastToggle;
+  return UnitOrder::CastNoTarget;
+}
+
+bool CheckVerbSpec(const dota::OrderSpec &got, const dota::CNPC &me,
+                   dota::Enum::UnitOrder kind, const dota::CNPC &foe,
+                   const dota::WorldPos *pos, const dota::CAbility &ability,
+                   bool has_target) {
+  dota::OrderSpec want{};
+  want.kind = kind;
+  want.issuer = me;
+  want.ability = ability;
+  if (has_target)
+    want.target = foe;
+  if (pos != nullptr)
+    want.pos = fn::Option<dota::WorldPos>{*pos};
+  return SameSpec(got, want);
+}
+
+template <typename A>
+bool ParityAbility(const dota::CNPC &me, const dota::CNPC &foe,
+                   const dota::WorldPos &pos, int &n) {
+  constexpr dota::Target k = dota::traits::TargetOfAbility(A::kId);
+  dota::Live<dota::CNPC> live_me(me.Id());
+  if constexpr (k == dota::Target::Unit) {
+    dota::Ticket v = live_me.template Cast<A>(foe);
+    auto b = dota::Order(me).template Cast<A>().Target(foe).Build();
+    CHECK(b.IsOk());
+    CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Ability(A::kId), true));
+    ++n;
+  } else if constexpr (k == dota::Target::Point) {
+    dota::Ticket v = live_me.template Cast<A>(pos);
+    auto b = dota::Order(me).template Cast<A>().Target(pos).Build();
+    CHECK(b.IsOk());
+    CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, true), foe, &pos,
+                        me.Ability(A::kId), false));
+    ++n;
+  } else if constexpr (k == dota::Target::PointOrUnit) {
+    dota::Ticket v1 = live_me.template Cast<A>(foe);
+    auto b1 = dota::Order(me).template Cast<A>().Target(foe).Build();
+    CHECK(b1.IsOk());
+    CHECK(SameSpec(v1.Spec(), b1.Value()));
+    CHECK(CheckVerbSpec(v1.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Ability(A::kId), true));
+    dota::Ticket v2 = live_me.template Cast<A>(pos);
+    auto b2 = dota::Order(me).template Cast<A>().Target(pos).Build();
+    CHECK(b2.IsOk());
+    CHECK(SameSpec(v2.Spec(), b2.Value()));
+    CHECK(CheckVerbSpec(v2.Spec(), me, ExpectedVerbKind(k, true), foe, &pos,
+                        me.Ability(A::kId), false));
+    n += 2;
+  } else if constexpr (k == dota::Target::NoTarget ||
+                       k == dota::Target::Toggle ||
+                       k == dota::Target::Channel) {
+    dota::Ticket v = live_me.template Cast<A>();
+    auto b = dota::Order(me).template Cast<A>().Build();
+    CHECK(b.IsOk());
+    CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Ability(A::kId), false));
+    ++n;
+  }
+  // Passive: глагол не компилируется по построению — нечего сравнивать.
+  return true;
+}
+
+template <typename I>
+bool ParityItem(const dota::CNPC &me, const dota::CNPC &foe,
+                const dota::WorldPos &pos, int &n) {
+  constexpr dota::Target k = dota::traits::TargetOfItem(I::kId);
+  dota::Live<dota::CNPC> live_me(me.Id());
+  if constexpr (k == dota::Target::Unit) {
+    dota::Ticket v = live_me.template Use<I>(foe);
+    auto b = dota::Order(me).template Use<I>().Target(foe).Build();
+    CHECK(b.IsOk());
+    CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Item(I::kId, true), true));
+    ++n;
+  } else if constexpr (k == dota::Target::Point) {
+    dota::Ticket v = live_me.template Use<I>(pos);
+    auto b = dota::Order(me).template Use<I>().Target(pos).Build();
+    CHECK(b.IsOk());
+    CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, true), foe, &pos,
+                        me.Item(I::kId, true), false));
+    ++n;
+  } else if constexpr (k == dota::Target::NoTarget) {
+    dota::Ticket v = live_me.template Use<I>();
+    auto b = dota::Order(me).template Use<I>().Build();
+    CHECK(b.IsOk());
+    CHECK(SameSpec(v.Spec(), b.Value()));
+    CHECK(CheckVerbSpec(v.Spec(), me, ExpectedVerbKind(k, false), foe, nullptr,
+                        me.Item(I::kId, true), false));
+    ++n;
+  }
+  return true;
+}
+
+dota::Task<bool> WaitStage(dota::TicketStage w, dota::TicketState *out) noexcept {
+  auto r = co_await std::move(w);
+  if (r.IsOk()) {
+    if (out != nullptr)
+      *out = r.Value();
+    co_return true;
+  }
+  co_return false;
+}
+
+dota::Task<bool> WaitTicket(dota::Ticket t, dota::TicketState *out) noexcept {
+  auto r = co_await std::move(t);
+  if (r.IsOk()) {
+    if (out != nullptr)
+      *out = r.Value();
+    co_return true;
+  }
+  co_return false;
+}
+} // namespace sam201
+
+bool RunSuiteSam201(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  using namespace dota;
+  std::printf("[Suite SAM-201] verbs, Ticket, builders, AbilityState...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CNPC me(Handle{s.hero});
+  const CNPC foe(Handle{s.enemy_hero});
+  const WorldPos pos{100.0f, 200.0f, 128.0f};
+
+  // 1. Состояния способности на MockWorld.
+  {
+    ActionInfo ready_info{};
+    ready_info.level = 1;
+    ready_info.is_learned = true;
+    ready_info.is_ready = true;
+    ready_info.mana_cost = 250.0f;
+    ready_info.behavior = Enum::AbilityBehavior::UnitTarget;
+    const uint64_t ready_raw =
+        host.MockAddAction(s.hero, &ready_info, "sam201_ready", 0, 0);
+    CHECK(CAbility(Handle{ready_raw}).State() == AbilityState::Ready);
+    CHECK(CAbility(Handle{ready_raw}).Ready());
+
+    ActionInfo cd_info = ready_info;
+    cd_info.cd_rem = 5.0f;
+    const uint64_t cd_raw =
+        host.MockAddAction(s.hero, &cd_info, "sam201_cd", 0, 0);
+    CHECK(CAbility(Handle{cd_raw}).State() == AbilityState::Cooldown);
+
+    ActionInfo mana_info = ready_info;
+    mana_info.mana_cost = 900.0f;
+    const uint64_t mana_raw =
+        host.MockAddAction(s.hero, &mana_info, "sam201_mana", 0, 0);
+    CHECK(CAbility(Handle{mana_raw}).State() == AbilityState::NoMana);
+
+    ActionInfo lvl_info = ready_info;
+    lvl_info.level = 0;
+    lvl_info.is_learned = false;
+    const uint64_t lvl_raw =
+        host.MockAddAction(s.hero, &lvl_info, "sam201_lvl", 0, 0);
+    CHECK(CAbility(Handle{lvl_raw}).State() == AbilityState::NotLearned);
+
+    ActionInfo hid_info = ready_info;
+    hid_info.is_hidden = true;
+    const uint64_t hid_raw =
+        host.MockAddAction(s.hero, &hid_info, "sam201_hid", 0, 0);
+    CHECK(CAbility(Handle{hid_raw}).State() == AbilityState::Hidden);
+
+    ActionInfo ch_info = ready_info;
+    const uint64_t ch_raw =
+        host.MockAddAction(s.hero, &ch_info, "sam201_charges", 0, 0);
+    host.MockSetSpecialValue(
+        ch_raw, static_cast<uint32_t>(SpecialKey::AbilityCharges), 3.0f);
+    SetSchema(host, ch_raw, "m_nAbilityCurrentCharges", int32_t{0});
+    CHECK(CAbility(Handle{ch_raw}).State() == AbilityState::NoCharges);
+
+    ActionInfo pas_info = ready_info;
+    pas_info.behavior = Enum::AbilityBehavior::Passive;
+    const uint64_t pas_raw =
+        host.MockAddAction(s.hero, &pas_info, "sam201_pas", 0, 0);
+    CHECK(CAbility(Handle{pas_raw}).State() == AbilityState::Broken);
+    CHECK(CAbility{}.State() == AbilityState::Broken);
+  }
+
+  // 2. Тикет по сценарию подтверждений (подменённый SubmitTagged).
+  {
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::CoreApiTable fake = *api;
+    fake.Orders_SubmitTagged = &sam201::FakeSub::Submit;
+    dota::detail::g_Api = &fake;
+    sam201::FakeSub::n = 0;
+
+    Ticket t = Order(me).MoveTo(pos);
+    CHECK(t.Is(TicketState::Queued));
+    t.Priority(Enum::OrderPriority::ComboCast)
+        .Key(Hash("sam201-kill"))
+        .Queue(true)
+        .Origin(Hash("sam201-plan"))
+        .Channel(Duration{2.0f});
+    CHECK(t.Spec().priority == Enum::OrderPriority::ComboCast);
+    CHECK(t.Spec().key == Hash("sam201-kill"));
+    CHECK(t.Spec().queue);
+    CHECK(t.ChannelHint() == Duration{2.0f});
+    t.EnsureSent();
+    CHECK(t.Is(TicketState::Sent));
+    CHECK(sam201::FakeSub::n == 1);
+    CHECK(sam201::FakeSub::last.order.order == Enum::UnitOrder::MoveToPosition);
+    CHECK(sam201::FakeSub::last.order.queue);
+    t.NoteAcked();
+    CHECK(t.Is(TicketState::Acked));
+    t.NoteStarted();
+    CHECK(t.Is(TicketState::Started));
+    t.NoteDone();
+    CHECK(t.Is(TicketState::Done) && t.Ok());
+
+    Ticket rej = Order(me).Stop();
+    rej.NoteReplaced();
+    CHECK(rej.Is(TicketState::Replaced));
+    CHECK(rej.Reason() != nullptr);
+
+    Ticket bad = Send(OrderSpec{});
+    CHECK(bad.Is(TicketState::Failed));
+    CHECK(bad.Fail() == orders::OrderError::BadOrder);
+
+    {
+      Ticket tmp = Order(me).Hold();
+      (void)tmp;
+    }
+    CHECK(sam201::FakeSub::n == 2);
+    dota::detail::g_Api = saved;
+  }
+
+  // 3. Эквивалентность глагола и билдера на 20 способностях/предметах.
+  {
+    // Мок знает только blink/bottle/LSA/Laguna: дорегистрируем остальные
+    // способности/предметы героя, иначе Ability()/Item() вернёт пустую ручку
+    // и Build() даст Err (поиск — по Hash(имя) == AbilityId/ItemId).
+    // Eul's регистрируем как "item_cyclone": Hash("item_cyclone") ==
+    // ItemId::EulsScepter, а "item_euls_scepter" — другой хэш.
+    {
+      ActionInfo reg{};
+      reg.level = 1;
+      reg.is_learned = true;
+      reg.is_ready = true;
+      using AB = Enum::AbilityBehavior;
+      const std::pair<const char *, AB> abs[] = {
+          {"lion_voodoo", AB::UnitTarget},
+          {"lion_finger_of_death", AB::UnitTarget},
+          {"lion_impale", AB::Point | AB::UnitTarget},
+          {"lion_mana_drain", AB::UnitTarget | AB::Channelled},
+          {"lina_dragon_slave", AB::UnitTarget | AB::Point},
+          {"crystal_maiden_crystal_nova", AB::Point},
+          {"crystal_maiden_frostbite", AB::UnitTarget},
+          {"crystal_maiden_freezing_field", AB::NoTarget | AB::Channelled},
+          {"crystal_maiden_crystal_clone", AB::Point},
+          {"crystal_maiden_let_it_go", AB::Point},
+          {"crystal_maiden_freezing_field_stop", AB::NoTarget},
+          {"shadow_shaman_ether_shock", AB::UnitTarget},
+      };
+      for (const auto &a : abs) {
+        ActionInfo ai = reg;
+        ai.behavior = a.second;
+        host.MockAddAction(s.hero, &ai, a.first, 0, 0);
+      }
+      const std::pair<const char *, AB> items[] = {
+          {"item_sheepstick", AB::UnitTarget},
+          {"item_force_staff", AB::UnitTarget},
+          {"item_cyclone", AB::UnitTarget},
+          {"item_black_king_bar", AB::NoTarget},
+      };
+      int slot = 2; // 0: blink, 1: bottle — уже есть у героя мока.
+      for (const auto &it : items) {
+        ActionInfo ii = reg;
+        ii.slot = static_cast<uint8_t>(slot++);
+        ii.behavior = it.second | AB::Item;
+        host.MockAddAction(s.hero, &ii, it.first, 0, 0);
+      }
+    }
+    int n = 0;
+    CHECK(sam201::ParityAbility<abilities::LionVoodoo>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LionFingerOfDeath>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LionImpale>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LionManaDrain>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LinaLagunaBlade>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LinaLightStrikeArray>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::LinaDragonSlave>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenCrystalNova>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenFrostbite>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenFreezingField>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenCrystalClone>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenLetItGo>(me, foe, pos, n));
+    CHECK(sam201::ParityAbility<abilities::CrystalMaidenFreezingFieldStop>(me, foe, pos,
+                                                                          n));
+    CHECK(sam201::ParityAbility<abilities::ShadowShamanEtherShock>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::BlinkDagger>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::Sheepstick>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::ForceStaff>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::EulsScepter>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::BlackKingBar>(me, foe, pos, n));
+    CHECK(sam201::ParityItem<items::Bottle>(me, foe, pos, n));
+    CHECK(n == 22); // 14 способностей (Impale/DragonSlave — по 2 формы) + 6
+                    // предметов + FreezingFieldStop
+  }
+
+  // 4. co_await стадий через Task и GameTick (подменённый SubmitTagged).
+  {
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::CoreApiTable fake = *api;
+    fake.Orders_SubmitTagged = &sam201::FakeSub::Submit;
+    dota::detail::g_Api = &fake;
+    uint32_t tick_no = 9000;
+    auto pump = [&](auto &task, int k) {
+      for (int i = 0; i < k && task.IsRunning(); ++i) {
+        task.Step();
+        host.Tick(++tick_no, 0.033f);
+      }
+    };
+
+    Ticket t = Order(me).MoveTo(pos);
+    TicketState got = TicketState::Queued;
+    auto task = sam201::WaitStage(t.Done(), &got);
+    pump(task, 1);
+    task.Step();
+    host.Tick(++tick_no, 0.033f);
+    t.NoteStarted();
+    host.Tick(++tick_no, 0.033f);
+    task.Step();
+    CHECK(!task.IsDone());
+    t.NoteDone();
+    host.Tick(++tick_no, 0.033f);
+    task.Step();
+    CHECK(task.IsDone() && got == TicketState::Done);
+
+    Ticket t2 = Order(me).Stop();
+    TicketState got2 = TicketState::Queued;
+    auto task2 = sam201::WaitStage(t2.Acked(), &got2);
+    pump(task2, 2);
+    CHECK(task2.IsDone() && got2 == TicketState::Acked);
+
+    TicketState got3 = TicketState::Queued;
+    auto task3 = sam201::WaitTicket(Order(me).Hold(), &got3);
+    task3.Step();
+    host.Tick(++tick_no, 0.033f);
+    CHECK(!task3.IsDone());
+    // Билет task3 ещё Queued внутри кадра: отправка произойдёт на диспетче.
+    host.Tick(++tick_no, 0.033f);
+    task3.Step();
+    CHECK(!task3.IsDone());
+    dota::detail::g_Api = saved;
+    (void)got3;
+  }
+
+  // Дренаж припаркованного task3 (§4): уничтожение Task помечает ожидание
+  // abandoned, а queued GameTick-диспетч освобождает quota-блок только на
+  // следующем тике (то же правило, что SAM-198 §4 и async.hpp: after abandon,
+  // pump ticks). Без прогона следующий сьют (SAM-167) видит quota != 0.
+  for (uint32_t i = 0; i < 32; ++i) host.Tick(9200u + i, 0.033f);
+
+  std::printf("[Suite SAM-201] PASSED\\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -34386,6 +34792,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam182(host, api);
   ok = ok && RunSuiteSam192(host, api);
   ok = ok && RunSuiteSam198(host, api);
+  ok = ok && RunSuiteSam201(host, api);
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
   ok = ok && RunSuiteSam219(host);
   ok = ok && RunSuiteSam227();
