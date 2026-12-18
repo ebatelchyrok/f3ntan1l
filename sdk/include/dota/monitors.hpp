@@ -168,7 +168,6 @@ using monitors::LinearProjectileEvent;
 // Значения сверены с путями, которые уже использует репозиторий.
 namespace dota {
 namespace particles {
-inline constexpr Hash32 kTestRing = Hash("particles/test_ring.vpcf");
 inline constexpr Hash32 kDragSelectedRing =
     Hash("particles/ui_mouseactions/drag_selected_ring.vpcf");
 } // namespace particles
@@ -283,10 +282,10 @@ inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi>
 // Low-level: FindByNameHashInto в caller-owned Vec, без вербов сверх чтения.
 // Cost: одна копия на частицу, без блокировок.
 // Thread: игровой поток.
-inline fn::Vec<TrackedParticleAbi, 64> FindByNameHashStream(Hash32 name_hash) noexcept {
-  fn::Vec<TrackedParticleAbi, 64> s;
-  TrackedParticleAbi buf[64]{};
-  const size_t n = FindByNameHashInto(name_hash, std::span<TrackedParticleAbi>(buf, 64));
+inline fn::Vec<TrackedParticleAbi, 128> FindByNameHashStream(Hash32 name_hash) noexcept {
+  fn::Vec<TrackedParticleAbi, 128> s;
+  TrackedParticleAbi buf[128]{};
+  const size_t n = FindByNameHashInto(name_hash, std::span<TrackedParticleAbi>(buf, 128));
   for (size_t i = 0; i < n; ++i) s.Push(buf[i]);
   return s;
 }

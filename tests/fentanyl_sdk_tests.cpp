@@ -34407,6 +34407,15 @@ struct Sam208ThreatsNew {
   uint32_t count = 0;
   float x = 0.0f;
 };
+struct Sam208FlakySvc {
+  static constexpr dota::Hash64 kServiceId =
+      dota::Hash64Str("Sam208/Flaky");
+  static constexpr dota::SemVer kMinVersion{1, 0, 0};
+};
+struct Sam208Particles {
+  static constexpr dota::Hash32 kTestRing =
+      dota::Hash("particles/test_ring.vpcf");
+};
 
 // ==================== SUITE SAM-208: services/contracts/recorder/fx ====================
 // plan_v3 B3-12 (A-17/A-18/A-19/A-20 + M-14 + B2-5): версии сервисов с кодом,
@@ -34464,46 +34473,136 @@ bool RunSuiteSam208(const HostBindings &host,
     pub.Write(Sam208Threats{5, 2.5f});
     CHECK(sub.Read(got) && got.count == 5u);
     CHECK(sub.Seen() == 2);
+    // Конкурентно: один писатель публикует согласованные версии
+    // (x == count * 0.5), читатели на воркерах видят только целые
+    // поколения, seen каждого читателя монотонен.
+    static dota::svc::Publish<Sam208Threats> conc_pub{};
+    std::atomic<bool> conc_stop{false};
+    std::atomic<uint64_t> conc_bad{0};
+    std::thread conc_writer([&] {
+      for (uint32_t i = 1; i <= 500; ++i)
+        conc_pub.Write(Sam208Threats{i, i * 0.5f});
+      conc_stop.store(true, std::memory_order_release);
+    });
+    auto conc_reader = [&] {
+      Sam208Threats v{};
+      uint64_t seen = 0;
+      uint64_t last_seen = 0;
+      while (!conc_stop.load(std::memory_order_acquire)) {
+        if (conc_pub.cell.Snapshot(v, seen)) {
+          if (v.x != v.count * 0.5f || seen < last_seen)
+            conc_bad.fetch_add(1, std::memory_order_relaxed);
+          last_seen = seen;
+        }
+      }
+    };
+    std::thread conc_r1(conc_reader);
+    std::thread conc_r2(conc_reader);
+    conc_writer.join();
+    conc_r1.join();
+    conc_r2.join();
+    CHECK(conc_bad.load(std::memory_order_relaxed) == 0);
+    Sam208Threats conc_fin{};
+    uint64_t conc_fseen = 0;
+    CHECK(conc_pub.cell.Snapshot(conc_fin, conc_fseen) &&
+          conc_fin.count == 500u && conc_fseen == 500u);
   }
 
-  // 3. Мидлвари: retry-подсчёт, circuit breaker, метрики (M-14).
-  // Retry/timeout уровня вызовов — fn::exec::Retry/Timeout (покрыты Suite 6b);
-  // здесь политика вызывающего вокруг сервиса: breaker + счётчики.
+  // 3. Мидлвари M-14: breaker (порог, одна проба, сброс) и GuardedCall
+  // (breaker + метрики + retry с backoff + бюджет времени) вокруг сервиса.
   {
-    dota::svc::SvcMetrics m{};
     dota::svc::CircuitBreaker br(2, 10.0f);
-    auto call = [&](bool ok, float now) {
-      ++m.calls;
-      if (!br.Allow(now)) {
-        ++m.breaks;
-        return false;
-      }
-      if (ok) {
-        br.ReportOk();
-        ++m.ok;
-        return true;
-      }
-      ++m.fails;
-      br.ReportFail(now);
-      return false;
-    };
-    CHECK(!call(false, 0.0f));
-    CHECK(!call(false, 0.0f));
-    CHECK(br.IsOpen()); // два подряд — разомкнут
-    CHECK(!call(true, 0.0f)); // отклонён без обращения к провайдеру
-    CHECK(br.Allow(11.0f)); // cooldown вышел — полуоткрыт
-    CHECK(call(true, 11.0f));
+    br.ReportFail(0.0f);
     CHECK(!br.IsOpen());
-    CHECK(m.calls == 4 && m.ok == 1 && m.fails == 2 && m.breaks == 1);
-    // Retry с backoff: три попытки, успех на третьей.
-    int tries = 0;
-    bool done = false;
-    for (int i = 0; i < 3 && !done; ++i) {
-      ++tries;
-      ++m.retries;
-      done = (i == 2);
-    }
-    CHECK(done && tries == 3);
+    br.ReportFail(0.0f);
+    CHECK(br.IsOpen()); // два подряд — разомкнут
+    CHECK(!br.Allow(0.0f)); // отклонён без обращения к провайдеру
+    CHECK(br.Allow(11.0f)); // cooldown вышел — полуоткрыт: одна проба
+    CHECK(br.IsProbing());
+    CHECK(!br.Allow(11.0f)); // вторая попытка во время пробы — отклонена
+    br.ReportOk(); // проба успешна — закрыт
+    CHECK(!br.IsOpen() && !br.IsProbing());
+    // Упавшая проба размыкает сразу на полный cooldown.
+    br.ReportFail(20.0f);
+    br.ReportFail(20.0f);
+    CHECK(br.Allow(30.0f));
+    br.ReportFail(30.0f);
+    CHECK(br.IsOpen() && !br.IsProbing());
+    CHECK(!br.Allow(31.0f)); // полный cooldown заново, не порог
+    CHECK(br.Allow(40.0f));
+    br.ReportOk();
+    CHECK(!br.IsOpen());
+    // Рестарт матча: залипать открытым нельзя (явный и автоматический сброс).
+    br.ReportFail(50.0f);
+    br.ReportFail(50.0f);
+    CHECK(br.IsOpen());
+    br.BeginMatch();
+    CHECK(!br.IsOpen());
+    br.ReportFail(60.0f);
+    br.ReportFail(60.0f);
+    CHECK(br.IsOpen());
+    CHECK(br.Allow(0.5f)); // время пошло назад — автосброс
+    CHECK(!br.IsOpen());
+
+    // GuardedCall: успех на третьей попытке, задержки backoff записаны.
+    dota::svc::SvcMetrics m{};
+    dota::svc::CircuitBreaker gbr(2, 100.0f);
+    float delays[8]{};
+    size_t ndelays = 0;
+    auto sleep = [&](float d) {
+      if (ndelays < 8) delays[ndelays++] = d;
+    };
+    const dota::svc::RetryBackoff cfg{static_cast<uint8_t>(5), 0.05f, 2.0f,
+                                          0.0f};
+    int attempt_no = 0;
+    auto flaky = [&] {
+      ++attempt_no;
+      return attempt_no >= 3;
+    };
+    CHECK(dota::svc::GuardedCall(m, gbr, 0.0f, flaky, cfg, sleep));
+    CHECK(m.calls == 1 && m.ok == 1 && m.fails == 2 && m.retries == 2 &&
+          m.breaks == 0);
+    CHECK(ndelays == 2);
+    CHECK_NEAR(delays[0], 0.05f, 1e-6f);
+    CHECK_NEAR(delays[1], 0.10f, 1e-6f); // backoff растёт: base * factor
+    // GuardedCall: бюджет времени режет повторы (вторая задержка не влезла).
+    dota::svc::SvcMetrics mt{};
+    const dota::svc::RetryBackoff tcfg{static_cast<uint8_t>(10), 0.05f, 2.0f,
+                                           0.12f};
+    auto always_fail = [] { return false; };
+    ndelays = 0;
+    CHECK(!dota::svc::GuardedCall(mt, gbr, 0.0f, always_fail, tcfg, sleep));
+    CHECK(mt.calls == 1 && mt.ok == 0 && mt.fails == 2 && mt.retries == 1);
+    CHECK(ndelays == 1 && delays[0] == 0.05f);
+    // GuardedCall вокруг настоящего сервиса: первые две попытки падают
+    // до готовности провайдера, третья идёт в зарегистрированный сервис.
+    static const uint32_t kSam208FlakyTable = 0x2081;
+    CHECK(api->Service_RegisterVersioned(Sam208FlakySvc::kServiceId,
+                                         dota::SemVer{1, 0, 0},
+                                         &kSam208FlakyTable));
+    dota::svc::SvcMetrics ms{};
+    dota::svc::CircuitBreaker sbr(5, 100.0f);
+    int warm = 0;
+    auto svc_attempt = [&] {
+      if (++warm <= 2) return false;
+      return dota::svc::Handle<Sam208FlakySvc>::Open().Get().IsOk();
+    };
+    ndelays = 0;
+    CHECK(dota::svc::GuardedCall(ms, sbr, 0.0f, svc_attempt, cfg, sleep));
+    CHECK(ms.calls == 1 && ms.ok == 1 && ms.fails == 2 && ms.retries == 2);
+    CHECK(warm == 3);
+    // Разомкнутый breaker: попытка не вызывается, учёт в breaks.
+    dota::svc::SvcMetrics mb{};
+    dota::svc::CircuitBreaker obr(1, 100.0f);
+    obr.ReportFail(0.0f);
+    CHECK(obr.IsOpen());
+    int fired = 0;
+    auto counted = [&] {
+      ++fired;
+      return true;
+    };
+    CHECK(!dota::svc::GuardedCall(mb, obr, 0.0f, counted, cfg, sleep));
+    CHECK(fired == 0 && mb.calls == 1 && mb.breaks == 1 && mb.ok == 0);
   }
 
   // 4. Рекордер: цепочка «событие → решение → ордер» по одному chain_id (A-19).
@@ -34517,9 +34616,16 @@ bool RunSuiteSam208(const HostBindings &host,
     dota::g.Rec().Decision<"sam208_decide">(me, pos, 0, 100, chain);
     dota::FlightRecorder::RecordOrder("sam208_order", me, pos, chain);
     dota::g.Rec().Mark<"sam208_mark">(chain);
-    FlightRecordEntry found[8]{};
+    // Цепочка обязана находиться и глубже свежего хвоста: 200 записей
+    // поверх неё выводят её за пределы окна 128 — буфер кольца её видит.
+    for (int i = 0; i < 200; ++i)
+      dota::FlightRecorder::RecordDecision("sam208_fill", me, pos, 0, 1);
+    // Две цепочки в одном тике не склеиваются (соль уникальности).
+    const auto chain2 = dota::FlightRecorder::OpenChain("sam208_evt", me);
+    CHECK(chain2 != 0 && chain2 != chain);
+    static FlightRecordEntry found[512]{};
     const size_t n = dota::FlightRecorder::ChainInto(
-        chain, std::span<FlightRecordEntry>(found, 8));
+        chain, std::span<FlightRecordEntry>(found, 512));
     CHECK(n == 4);
     CHECK(found[0].category ==
               static_cast<uint8_t>(dota::FlightRecorder::Category::Anomaly) &&
@@ -34553,16 +34659,34 @@ bool RunSuiteSam208(const HostBindings &host,
     TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
     CNPC me(Handle{s.hero});
     CParticle p = CParticle::CreateByHash(
-        dota::particles::kTestRing, Enum::ParticleAttachment::AbsOrigin, me);
+        Sam208Particles::kTestRing, Enum::ParticleAttachment::AbsOrigin, me);
     CHECK(static_cast<bool>(p));
     TrackedParticleAbi fbuf[8]{};
     const size_t n = trackers::FindByNameHashInto(
-        dota::particles::kTestRing, std::span<TrackedParticleAbi>(fbuf, 8));
-    CHECK(n >= 1 && fbuf[0].name_hash == dota::particles::kTestRing);
-    CHECK(trackers::FindByNameHashStream(dota::particles::kTestRing).Size() == n);
+        Sam208Particles::kTestRing, std::span<TrackedParticleAbi>(fbuf, 8));
+    CHECK(n >= 1 && fbuf[0].name_hash == Sam208Particles::kTestRing);
+    CHECK(trackers::FindByNameHashStream(Sam208Particles::kTestRing).Size() == n);
     CHECK(trackers::FindByNameHashInto(dota::Hash("sam208_nope"),
                                        std::span<TrackedParticleAbi>(fbuf, 8)) == 0);
     p.Destroy();
+    // Окно Stream — 128, а не 64: 70 частиц видны обеими формами одинаково.
+    TrackedParticleAbi bbuf[128]{};
+    const size_t base = trackers::FindByNameHashInto(
+        Sam208Particles::kTestRing, std::span<TrackedParticleAbi>(bbuf, 128));
+    constexpr size_t kSam208Bulk = 70;
+    CParticle bulk[kSam208Bulk]{};
+    size_t created = 0;
+    for (size_t i = 0; i < kSam208Bulk; ++i) {
+      bulk[i] = CParticle::CreateByHash(
+          Sam208Particles::kTestRing, Enum::ParticleAttachment::AbsOrigin, me);
+      if (static_cast<bool>(bulk[i])) ++created;
+    }
+    CHECK(created == kSam208Bulk);
+    const size_t bn = trackers::FindByNameHashInto(
+        Sam208Particles::kTestRing, std::span<TrackedParticleAbi>(bbuf, 128));
+    CHECK(bn == base + kSam208Bulk);
+    CHECK(trackers::FindByNameHashStream(Sam208Particles::kTestRing).Size() == bn);
+    for (size_t i = 0; i < kSam208Bulk; ++i) bulk[i].Destroy();
   }
 
   // 6. Звуки — наблюдаемые факты: предикат слышимости по живому событию (A-20).

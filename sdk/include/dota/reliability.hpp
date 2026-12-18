@@ -27,6 +27,15 @@ inline const void* ServiceQueryRaw(Hash64 id) noexcept {
                : nullptr;
 }
 
+// Monotonic chain-uniqueness salt (same idiom as NextOrderSeq in orders.hpp).
+// Game thread only (the game loop is single-threaded); a hot reload restarts
+// the sequence, which is safe because chain ids are resolved against the
+// live recorder ring only.
+inline uint32_t NextChainSalt() noexcept {
+    static uint32_t s_salt = 0;
+    return ++s_salt;
+}
+
 // What: единственный сырой versioned-запрос для всех svc-обёрток
 // (svc::Need/Want/Handle и SDK::UseVersioned ниже): одна семантика,
 // без template-id в точке вызова (MSVC C3878 на SDK::UseVersioned<T>).
@@ -120,7 +129,9 @@ public:
     }
 
     // What: открыть цепочку для связки «событие → решение → ордер».
-    // Low-level: MakeChainId от тега, актёра и текущего тика (верб тика).
+    // Low-level: MakeChainId от тега, актёра, текущего тика (верб тика)
+    // и монотонной соли: два вызова с тем же тегом/актёром в пределах
+    // одного тика дают разные id, чужие цепочки не склеиваются.
     // Cost: один верб тика, без аллокаций.
     // Thread: игровой поток.
     static ChainId OpenChain(std::string_view tag, const CNPC& actor) noexcept {
@@ -128,7 +139,8 @@ public:
             detail::g_Api && detail::g_Api->GameRules_GetTick
                 ? detail::g_Api->GameRules_GetTick()
                 : 0u;
-        return MakeChainId(Hash(tag), actor.Id(), tick);
+        const uint32_t salt = detail::NextChainSalt();
+        return MakeChainId(Hash(tag) ^ (salt * 0x9E3779B9u), actor.Id(), tick);
     }
 
     // What: открыть цепочку с именем, захэшированным при компиляции.
@@ -286,18 +298,22 @@ public:
                    : false;
     }
 
-    // What: найти все записи цепочки в caller-буфере (восстановление
-    // «событие → решение → ордер» по id для replay/отладки).
-    // Low-level: линейный проход по RecentEntriesInto, без аллокаций.
-    // Cost: O(недавних записей), без блокировок сверх верба чтения.
+    // What: найти записи цепочки в буфере вызывающего (восстановление
+    // «событие → решение → ордер» по id для replay/отладки). Читает
+    // последние min(buf, кольцо хоста) записей прямо в buf и уплотняет
+    // совпадения к началу (порядок хронологический); возвращает их число.
+    // Окно = размер buf: под всю глубину кольца (~2048) нужен буфер кольца,
+    // маленький буфер видит только свежий хвост — цепочки старше окна нет.
+    // Low-level: один верб Recorder_GetRecent + линейный проход in-place,
+    // без аллокаций и без внутренних статических буферов.
+    // Cost: O(buf.size()), без блокировок сверх верба чтения.
     // Thread: игровой поток.
-    static size_t ChainInto(ChainId chain, std::span<FlightRecordEntry> out) noexcept {
-        if (chain == 0 || out.empty()) return 0;
-        FlightRecordEntry buf[128]{};
-        const size_t n = RecentEntriesInto(std::span<FlightRecordEntry>(buf, 128));
+    static size_t ChainInto(ChainId chain, std::span<FlightRecordEntry> buf) noexcept {
+        if (chain == 0 || buf.empty()) return 0;
+        const size_t n = RecentEntriesInto(buf);
         size_t count = 0;
-        for (size_t i = 0; i < n && count < out.size(); ++i) {
-            if (buf[i].chain_id == chain) out[count++] = buf[i];
+        for (size_t i = 0; i < n; ++i) {
+            if (buf[i].chain_id == chain) buf[count++] = buf[i];
         }
         return count;
     }

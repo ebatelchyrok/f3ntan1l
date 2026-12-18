@@ -1,7 +1,11 @@
 #pragma once
 
+#include "dota/monitors.hpp"
 #include "dota/query.hpp"
 #include "dota/reliability.hpp"
+
+#include "fn/defer.hpp"
+#include "fn/sync.hpp"
 
 namespace dota {
 
@@ -726,8 +730,8 @@ class RangeRingParticle {
 
 public:
     void Create(CEntity owner, Distance radius, Color col) noexcept {
-        raw_ = CParticle::Create("particles/ui_mouseactions/drag_selected_ring.vpcf",
-                                 Enum::ParticleAttachment::AbsOriginFollow, owner);
+        raw_ = CParticle::CreateByHash(particles::kDragSelectedRing,
+                                       Enum::ParticleAttachment::AbsOriginFollow, owner);
         SetRadius(radius);
         SetColor(col);
     }
@@ -938,26 +942,33 @@ private:
 // What: общие данные K-11 на стороне поставщика: писатель публикует версии,
 // читатели забирают неизменяемый снимок; копия читателя переживает выгрузку
 // писателя (память читателя, не ядра).
-// Low-level: чистый value-тип поверх копии, без вербов хоста.
+// Low-level: копия + поколение под fn::SpinLock (атомарный флаг, без вербов
+// в быстром пути; COFF-safe), без вербов хоста.
 // Cost: одна копия T на Publish/Snapshot, без аллокаций.
-// Thread: один поток (порядок — ответственностью поставщика).
+// Thread: один писатель (игровой поток); читателей много, с любых потоков
+// (игрок и воркеры): рваных чтений нет, каждое наблюдение — целое поколение.
 template <typename T>
 class Shared {
 // What: опубликовать новую версию снимка.
-// Low-level: копия в ячейку + инкремент поколения, без вербов хоста.
+// Low-level: копия в ячейку + инкремент поколения под спинлоком.
 // Cost: одна копия T, без аллокаций.
-// Thread: см. класс: порядок — ответственностью поставщика.
+// Thread: единственный писатель (игровой поток).
 public:
     void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        mu_.lock();
+        fn::Defer unlock([this] noexcept { mu_.unlock(); });
         snapshot_ = v;
         ++gen_;
     }
 // What: забрать снимок, если поколение новее seen; seen обновляется.
-// Low-level: сравнение поколений + копия, без вербов хоста.
+// Low-level: сравнение поколений + копия под спинлоком.
 // Cost: ноль копий без изменений, одна копия T на новую версию.
-// Thread: см. класс: порядок — ответственностью поставщика.
+// Thread: любой поток; конкурентный Publish даёт целое (старое или новое)
+// поколение, но никогда рваную середину записи.
     bool Snapshot(T& out, uint64_t& seen) const
         noexcept(std::is_nothrow_copy_assignable_v<T>) {
+        mu_.lock();
+        fn::Defer unlock([this] noexcept { mu_.unlock(); });
         if (seen == gen_)
             return false;
         out = snapshot_;
@@ -965,12 +976,17 @@ public:
         return true;
     }
 // What: текущее поколение (для диагностики журнала).
-// Low-level: чтение счётчика, без вербов хоста.
+// Low-level: чтение счётчика под спинлоком, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
-// Thread: см. класс: порядок — ответственностью поставщика.
-    uint64_t Generation() const noexcept { return gen_; }
+// Thread: любой поток.
+    uint64_t Generation() const noexcept {
+        mu_.lock();
+        fn::Defer unlock([this] noexcept { mu_.unlock(); });
+        return gen_;
+    }
 
 private:
+    mutable fn::SpinLock mu_{};
     T snapshot_{};
     uint64_t gen_ = 0;
 };
@@ -1030,15 +1046,15 @@ private:
 // kMinVersion (несовместимая версия — null вместо данных, как у Need).
 // Изменения схемы — по правилам fn::ser: новые поля в конец, старые не
 // удаляются в пределах мажорной версии (см. план v3 A-18).
-// Thread: публикация — игровой поток; чтение снимка — любой поток, пока
-// писатель не публикует конкурентно (порядок — ответственностью поставщика,
-// как у Shared).
+// Thread: публикация — игровой поток (единственный писатель); чтение
+// снимка — любой поток (Shared сериализован спинлоком, см. класс).
 template <typename T>
 struct Contract {
     // What: открыть ячейку контракта (null — нет провайдера или версия старше).
     // Low-level: один верб Service_QueryVersioned, без копирования.
     // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
-    // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+    // Thread: Init (OnLoad), Game и Worker (верб под мьютексом хоста;
+    // указатель валиден, пока провайдер загружен — выгрузка только на Game).
     static const Shared<T>* Open() noexcept {
         SemVer actual{};
         return static_cast<const Shared<T>*>(detail::ServiceQueryVersionedRaw(
@@ -1085,7 +1101,7 @@ struct Subscribe {
     // What: забрать снимок, если поколение новее seen (seen обновляется).
     // Low-level: Contract<T>::Open + Shared::Snapshot, одна копия новой версии.
     // Cost: ноль копий без изменений, одна копия T на новую версию.
-    // Thread: любой поток, пока писатель не публикует конкурентно.
+    // Thread: любой поток (конкурентный Publish безопасен, см. Shared).
     bool Read(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         const Shared<T>* cell = Contract<T>::Open();
         if (!cell) return false;
@@ -1101,9 +1117,11 @@ private:
     uint64_t seen_ = 0;
 };
 
-// SAM-208 (plan_v3 M-14): метрики вызовов сервисов (retry/timeout — через
-// fn::exec::Retry/fn::exec::Timeout вокруг вызова, см. тест SAM-208).
-// Чистый value-тип, без вербов: инкремент — ответственностью вызывающего.
+// SAM-208 (plan_v3 M-14): метрики вызовов сервисов. Инкремент — внутри
+// GuardedCall (ручной — только для кастомных обёрток вокруг тех же полей).
+// calls — входов в GuardedCall; ok/fails — исходы попыток; retries —
+// выполненные задержки backoff; breaks — отклонения разомкнутым breaker.
+// Чистый value-тип, без вербов.
 struct SvcMetrics {
     uint64_t calls = 0;
     uint64_t ok = 0;
@@ -1113,10 +1131,12 @@ struct SvcMetrics {
 };
 
 // SAM-208 (plan_v3 M-14): circuit breaker вокруг вызовов сервисов.
-// Закрыт — вызовы идут; после fail_threshold подряд — разомкнут на cooldown
-// секунд игрового времени (вызовы отклоняются без обращения к провайдеру);
-// по истечении cooldown — полуоткрыт (одна проба). Состояние видно через
-// IsOpen() для инспектора. Чистый value-тип, без вербов и аллокаций.
+// Закрыт — вызовы идут; после fail_threshold подряд идущих сбоев — разомкнут
+// на cooldown секунд игрового времени (вызовы отклоняются без обращения
+// к провайдеру); по истечении cooldown — полуоткрыт: ровно одна проба
+// (повторный Allow, пока проба летит, отклоняется). Успех пробы закрывает,
+// провал — снова размыкает на полный cooldown. Состояние видно через
+// IsOpen()/IsProbing() для инспектора. Чистый value-тип, без вербов.
 class CircuitBreaker {
 public:
     // What: создать breaker (порог подряд идущих сбоев + cooldown в секундах).
@@ -1131,23 +1151,37 @@ public:
     // Thread: см. класс.
     bool Allow(float now_game_time) noexcept {
         if (!open_) return true;
-        if (now_game_time - opened_at_ >= cooldown_) {
-            open_ = false;
-            consecutive_ = 0;
+        if (now_game_time < opened_at_) {
+            // Время пошло назад (рестарт матча, счётчик сброшен): залипать
+            // открытым на весь следующий матч нельзя — сброс и пропуск.
+            Reset();
             return true;
         }
-        return false;
+        if (now_game_time - opened_at_ < cooldown_) return false;
+        if (probing_) return false; // проба уже летит: одна, не все
+        probing_ = true;
+        return true;
     }
-    // What: зафиксировать успех (сброс счётчика подряд идущих сбоев).
-    // Low-level: обнуление счётчика, без вербов хоста.
+    // What: зафиксировать успех (закрытие; сброс счётчика подряд идущих сбоев).
+    // Low-level: обнуление счётчика и флагов, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
-    void ReportOk() noexcept { consecutive_ = 0; }
-    // What: зафиксировать сбой (размыкание по достижении порога).
+    void ReportOk() noexcept {
+        consecutive_ = 0;
+        open_ = false;
+        probing_ = false;
+    }
+    // What: зафиксировать сбой (размыкание по достижении порога; упавшая
+    // проба размыкает сразу на полный cooldown).
     // Low-level: инкремент счётчика, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
     void ReportFail(float now_game_time) noexcept {
+        if (probing_) {
+            probing_ = false;
+            opened_at_ = now_game_time;
+            return;
+        }
         if (++consecutive_ >= threshold_) {
             open_ = true;
             opened_at_ = now_game_time;
@@ -1158,14 +1192,91 @@ public:
     // Cost: ноль.
     // Thread: см. класс.
     bool IsOpen() const noexcept { return open_; }
+    // What: летит ли единственная полуоткрытая проба (для инспектора).
+    // Low-level: чтение флага, без вербов хоста.
+    // Cost: ноль.
+    // Thread: см. класс.
+    bool IsProbing() const noexcept { return probing_; }
+    // What: сбросить в закрытое (звать при старте матча / выгрузке).
+    // Low-level: обнуление полей, без вербов хоста.
+    // Cost: ноль.
+    // Thread: см. класс.
+    void Reset() noexcept {
+        open_ = false;
+        probing_ = false;
+        consecutive_ = 0;
+        opened_at_ = 0.0f;
+    }
+    // What: начало матча — то же, что Reset (игровое время сброшено в 0).
+    // Low-level: см. Reset.
+    // Cost: ноль.
+    // Thread: игровой поток (старт матча).
+    void BeginMatch() noexcept { Reset(); }
 
 private:
     uint32_t threshold_ = 3;
     float cooldown_ = 5.0f;
     uint32_t consecutive_ = 0;
     bool open_ = false;
+    bool probing_ = false;
     float opened_at_ = 0.0f;
 };
+
+// SAM-208 (plan_v3 M-14): политика повторов вызова сервиса.
+// max_attempts — всего попыток (>= 1); задержка перед n-й повторной
+// попыткой: base_sec * factor^(n-1); timeout_sec — бюджет на суммарные
+// задержки (0 = без лимита). Чистый value-тип, без вербов.
+struct RetryBackoff {
+    uint8_t max_attempts = 3;
+    float base_sec = 0.05f;
+    float factor = 2.0f;
+    float timeout_sec = 0.0f;
+};
+
+// SAM-208 (plan_v3 M-14): мидлварь M-14 в одной функции — breaker + метрики
+// + retry с backoff + бюджет времени.
+// What: выполнить синхронный вызов сервиса (attempt возвращает bool):
+// отказ breaker без вызова, иначе попытки с backoff-задержками (sleep)
+// в пределах бюджета timeout_sec. Вся учётность внутри: вызывающий метрики
+// руками не трогает. Возврат: true — попытка успешна (ReportOk).
+// Low-level: Allow/Report* breaker, счётчики, вызовы attempt/sleep; вербы —
+// только внутри attempt (запрос сервиса), своих нет.
+// Cost: ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток
+// и <= max_attempts - 1 задержек, без аллокаций.
+// Thread: вызывающий поток (попытки синхронны; на игровом потоке sleep
+// обязан быть неблокирующим — отложка, иначе срыв бюджета кадра).
+template <typename AttemptFn, typename SleepFn>
+bool GuardedCall(SvcMetrics& m, CircuitBreaker& br, float now_game_time,
+                 AttemptFn&& attempt, const RetryBackoff& cfg,
+                 SleepFn&& sleep) noexcept(noexcept(static_cast<bool>(attempt())) &&
+                                           noexcept(sleep(0.0f))) {
+    ++m.calls;
+    if (!br.Allow(now_game_time)) {
+        ++m.breaks;
+        return false;
+    }
+    const uint8_t max_tries = cfg.max_attempts < 1u ? 1u : cfg.max_attempts;
+    const float factor = cfg.factor > 0.0f ? cfg.factor : 1.0f;
+    const float base = cfg.base_sec > 0.0f ? cfg.base_sec : 0.0f;
+    float delay = base;
+    float spent = 0.0f;
+    for (uint8_t i = 0;; ++i) {
+        if (static_cast<bool>(attempt())) {
+            ++m.ok;
+            br.ReportOk();
+            return true;
+        }
+        ++m.fails;
+        if (i + 1u >= max_tries) break;
+        if (cfg.timeout_sec > 0.0f && spent + delay > cfg.timeout_sec) break;
+        ++m.retries;
+        spent += delay;
+        sleep(delay);
+        delay *= factor;
+    }
+    br.ReportFail(now_game_time);
+    return false;
+}
 
 } // namespace svc
 
