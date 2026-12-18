@@ -1545,6 +1545,11 @@ struct FlightRecordEntry {
   uint32_t tag_hash = 0;
   Handle actor{};
   Vec3 pos{};
+  // SAM-208 (plan_v3 A-19): цепочка «событие → решение → ордер».
+  // 0 = вне цепочки (старые записи); ненулевой id связывает записи одного
+  // решения. Поле в конце: смещения старых полей не меняются, старые плагины
+  // отсекаются бампом версии таблицы (abi_autogen).
+  uint64_t chain_id = 0;
 };
 
 // Provenance bits for PlayerEconomyAbi::valid_mask. A bit is set only when the

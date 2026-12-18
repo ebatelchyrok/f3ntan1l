@@ -104,11 +104,20 @@ namespace dota::detail {
 // отличается от ОБЕИХ родительских -> 0x001E'0009 (тройки ret|name|args,
 // порядок и пин 0x324EB8C6 при 598 — как в dev; от HEAD взяты только
 // метаданные-уровни 3 Jobs-вербов).
+// SAM-208 (plan_v3 A-19): +uint64_t chain_id в хвост FlightRecordEntry
+// (цепочка «событие → решение → ордер»); сигнатуры вербов те же, поэтому
+// пин/счётчик не меняются — только ревизия таблицы 0x001E'000A -> 0x001E'000B.
 // SAM-195 (plan_v3 R-21/F-24/B2-9): +2 верба Appendix [Group:Jobs]
 // (Exec_EnqueueGame/Exec_EnqueuePool, группа Jobs 30.3) -> 0x001E'000B.
 // SAM-195 round 2: +1 верб Appendix [Group:Jobs] (Exec_EnqueueIdle,
 // группа Jobs 30.3 -> 30.4) -> 0x001E'000C.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Cu;
+// Merge SAM-208 + dev SAM-195 (this merge, union): HEAD chain_id —
+// метаданные записи (троек ret|name|args не касается, пин/счётчик те же)
+// + dev 3 Exec-верба Appendix [Group:Jobs] (пин 0x768DEC4A при 602 —
+// как в dev); состав дерева отличается от ОБЕИХ родительских
+// 0x001E'000B/0x001E'000C -> 0x001E'000D; группы Jobs 30.4 +
+// Memory 30.2 + Runtime 30.1.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Du;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
