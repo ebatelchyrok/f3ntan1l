@@ -91,7 +91,9 @@ inline uint32_t LastElapsedUs() noexcept {
 
 class FlightRecorder {
 public:
-    enum Category : uint8_t {
+    // Scoped (MSVC C2365/C2904): неконтролируемое перечисление вносило
+    // Decision в область класса и конфликтовало с шаблоном Decision<Name>.
+    enum class Category : uint8_t {
         Decision = 0,
         Cast     = 1,
         Preempt  = 2,
@@ -150,7 +152,7 @@ public:
         WorldPos pos,
         uint8_t channel_mask = 0,
         uint16_t priority = 100,
-        Category cat = Decision,
+        Category cat = Category::Decision,
         ChainId chain_id = 0) noexcept {
         FlightRecordEntry e{};
         e.tick         = detail::g_Api && detail::g_Api->GameRules_GetTick ? detail::g_Api->GameRules_GetTick() : 0u;
@@ -193,7 +195,7 @@ public:
         WorldPos pos,
         ChainId chain_id,
         uint8_t channel_mask = 0) noexcept {
-        RecordDecision(tag, actor, pos, channel_mask, 100, Anomaly, chain_id);
+        RecordDecision(tag, actor, pos, channel_mask, 100, Category::Anomaly, chain_id);
     }
 
     // What: записать исходящий ордер (выход плагина) в той же цепочке.
@@ -208,7 +210,7 @@ public:
         WorldPos pos,
         ChainId chain_id,
         uint16_t priority = 100) noexcept {
-        RecordDecision(tag, actor, pos, 0, priority, Cast, chain_id);
+        RecordDecision(tag, actor, pos, 0, priority, Category::Cast, chain_id);
     }
 
     // What: точка графика из рекордера в оверлей/профайлер (plan_v3 A-19:
@@ -244,7 +246,7 @@ public:
         e.game_time = detail::g_Api && detail::g_Api->GameRules_GetGameTime
                           ? detail::g_Api->GameRules_GetGameTime()
                           : 0.0f;
-        e.category  = static_cast<uint8_t>(Preempt);
+        e.category  = static_cast<uint8_t>(Category::Preempt);
         e.tag_hash  = Hash(std::string_view(Name.data(), Name.size()));
         e.chain_id  = chain_id;
         Record(e);

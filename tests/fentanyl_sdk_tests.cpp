@@ -33929,16 +33929,16 @@ bool RunSuiteSam208(const HostBindings &host,
         chain, std::span<FlightRecordEntry>(found, 8));
     CHECK(n == 4);
     CHECK(found[0].category ==
-              static_cast<uint8_t>(dota::FlightRecorder::Anomaly) &&
+              static_cast<uint8_t>(dota::FlightRecorder::Category::Anomaly) &&
           found[0].chain_id == chain);
     CHECK(found[1].category ==
-              static_cast<uint8_t>(dota::FlightRecorder::Decision) &&
+              static_cast<uint8_t>(dota::FlightRecorder::Category::Decision) &&
           found[1].tag_hash == dota::Hash("sam208_decide"));
     CHECK(found[2].category ==
-              static_cast<uint8_t>(dota::FlightRecorder::Cast) &&
+              static_cast<uint8_t>(dota::FlightRecorder::Category::Cast) &&
           found[2].chain_id == chain);
     CHECK(found[3].category ==
-              static_cast<uint8_t>(dota::FlightRecorder::Preempt));
+              static_cast<uint8_t>(dota::FlightRecorder::Category::Preempt));
     CHECK(dota::FlightRecorder::ChainInto(0, std::span<FlightRecordEntry>(found, 8)) == 0);
     // Графики из рекордера в оверлей (A-19): smoke, верб есть в мок-таблице.
     const float vals[2]{1.0f, 2.0f};
