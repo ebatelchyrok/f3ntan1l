@@ -294,7 +294,7 @@ struct NodeDone : exec::detail::SenderTag {
 // Cost: ноль.
 // Thread: owning thread узла.
 inline NodeDone Node::Done(uint32_t timeout_ticks) noexcept {
-  return NodeDone{this, timeout_ticks};
+  return NodeDone{{}, this, timeout_ticks};
 }
 
 } // namespace fn

@@ -295,7 +295,7 @@ struct MailboxReceive : fn::exec::detail::SenderTag {
 // Thread: owning thread ящика.
 template <typename T, size_t N>
 MailboxReceive<T, N> Mailbox<T, N>::Receive(uint32_t timeout_ticks) noexcept {
-  return MailboxReceive<T, N>{this, timeout_ticks};
+  return MailboxReceive<T, N>{{}, this, timeout_ticks};
 }
 
 } // namespace svc
