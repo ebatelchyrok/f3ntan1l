@@ -1300,21 +1300,6 @@ fn-budget-check:
     # move ops + 60 reflect ProbeArg comments + 494 round-1 docs) measured on
     # the merged tree (exact; T0 lean 88354 / T1 294374 carry union exact,
     # tier/dota edges unchanged); re-pinned to fact.
-    # SAM-195 (this branch): all 1324452 = 1319952 (base pin) + 4500
-    # (fn::Executor concept + GameExec/PoolExec/IdleExec aliases and
-    # InlineExec/ReplayExec in exec_sched.hpp, T2-only; T0 lean/T1 untouched);
-    # re-pinned to fact.
-    # SAM-195 round 2 (Exec_* verbs): all 1325739 = 1324452 + 1287
-    # (Exec_EnqueueGame/Pool routing in exec_sched schedulers, T2-only;
-    # dota/ table + host impl outside the fn/ budget); re-pinned to fact.
-    # SAM-195 review round 1: all 1327287 = 1325739 + 1548 (version-gated
-    # ExecHostDetail + canonical Executor concept + co_await tests; Spawn
-    # chain deleted from the plugin image, dispatch in host/exec_dispatch).
-    # Still above base 1319952: full ~204KB exec move needs exec_core/algo
-    # redistribution (later rounds); preprocessed .obj numbers via CI
-    # gen-budget (no toolchain on this box).
-    # SAM-195 CI fix 2: all 1327293 = 1327287 + 6 (const on the Executor
-    # kAffinity trait check: static constexpr data members are const).
     # SAM-196 (dev): all 1321963 = 1319952 (dev pin) + 2011
     # (new fn/migrate.hpp: K-10 versioned state migration, includes only
     # <cstdint>; T0 lean 88354 / T1 294374 unchanged, exactly at max);
@@ -1324,20 +1309,6 @@ fn-budget-check:
     # SAM-193 round-1 review (dev): all 1323963 + 866 (fault.hpp 10630 -> 11496:
     # dropped counter + truncation mark in author report + Because carry-over);
     # struct size unchanged (dropped reuses _pad), re-pinned to fact.
-    # Merge SAM-195 + dev SAM-193 (this merge, union): all 1332170 = 1327293
-    # (SAM-195 pin) + 4877 (dev-only fault.hpp 6619 -> 11496, disjoint files;
-    # exec_sched/exec_core carry SAM-195 exact); measured on the merged tree
-    # (fn_tier_size.py --check carries the same total); re-pinned to fact.
-    # SAM-195 review round 2: all 1334394 = 1332170 + 2224 (exec_sched
-    # 16638 -> 18862 only: IdleExec via Exec_EnqueueIdle + Pool Spawn-Inherit
-    # legacy restore + Drain reentrancy guard + per-verb version floors;
-    # exec_core/exec_algo untouched — header-only P2300 templates, thin
-    # dispatch is the movable part; T0 lean/T1 untouched); re-pinned to fact.
-    # QA note: fn_tiers `all` counts header SOURCE bytes, so the 5 new
-    # executors (required API surface) grow it by definition; the QA shrink
-    # is the COMPILED plugin image — new-host hot path per executor is one
-    # Exec_* verb call (Pool/Game/Idle; legacy chains stay for old hosts),
-    # measured by CI gen-budget (ref-plugin preprocessed pin) + bench obj.
     # Merge SAM-196 + dev SAM-193 (this merge, union): all 1324829 (dev pin:
     # SAM-193 fault.hpp 11496) + 2902 (SAM-196-side fn/migrate.hpp K-10 at
     # merged size; review fix 1 grew it past the 2011 branch pin) = 1327731
@@ -1348,53 +1319,29 @@ fn-budget-check:
     # SAM-200 (dev): all 1324829 + 7876 (new fn/signal.hpp 7876:
     # fn::Signal<T> + fn::rx::Computed<T>, plan_v3 A-08; T0 lean/T1 untouched,
     # tier/dota edges unchanged); re-pinned to fact.
-    # Merge SAM-195 + dev SAM-200 (this merge, union): all 1342270 = 1334394
-    # (HEAD: SAM-195 exec growth + round 2, exec_sched carries HEAD exact
-    # 18862) + 7876 (dev-only fn/signal.hpp, disjoint file); measured on the
-    # merged tree (exact; T0 lean 88354 / T1 294374 carry exact, tier/dota
-    # edges unchanged); re-pinned to fact.
-    # SAM-195 review round 3: all 1341498 = 1341979 - 481
-    # (exec_sched 18629 -> 18148: Game/Pool/Background-Idle dispatch was
-    # made verb-only — Spawn/MainTick/LaneSubmit legacy branches deleted
-    # from the plugin image; ReplayExec guard moved into the shared queue
-    # word (kDraining top bit): sizeof back to 24, nested Drain through a
-    # copy returns 0 (test covers the copy case). Pin moved DOWN vs HEAD.
-    # SAM-195 review round 4: all 1342831 = 1341498 + 1333
-    # (exec_sched 18148 -> 19481: legacy Jobs_* fallbacks restored behind
-    # the per-verb version gates — Game->MainTick, Pool->Spawn-Inherit,
-    # Background-Idle->LaneSubmit. Reason: same-major load without a
-    # manifest reaches the !Ready path, and verb-only inlined there —
-    # wrong thread for Game (kCanEmitOrders=true) while
-    # TickDeliveryAvailable still counted the legacy verb, plus lost
-    # pool/Background lanes. Inline now only when the host offers no
-    # delivery verb at all. Snapshot/non-Background lanes keep their
-    # Jobs_* primary path: no host verb exists yet (wave 3, ABI bump).
-    # Residual vs dev (1332705): +10126, all of it the required API
-    # surface (concept + 5 executors + gates in exec_sched/exec_core)
-    # plus the old-host Jobs_* fallback chains.
-    # Below-dev source is unreachable without deleting that surface or
-    # gaming the budget by moving it to another folder (rejected:
-    # zero compiled-image effect); the QA shrink is compiled, measured
-    # below. Thinness (measured here, no toolchain on box): including
-    # only fn/exec_sched.hpp pulls an 18-header / 610394-byte closure
-    # vs 39 headers / 1121087 bytes for the full fn/exec.hpp P2300
-    # stack: executor-only TUs never instantiate exec_core/exec_algo.
-    # Compiled .obj before/after: captured by Windows CI — bench-sdk
-    # --quick writes test_omni_plugin_obj bytes to sdk_current.json
-    # obj.bytes (bench_sdk_check warns past +20% vs baseline) + the
-    # gen-budget ref-plugin preprocessed pin; no MSVC/buck2 on this
-    # box, so numbers land from that CI run, not from this diff.
     # Merge SAM-196 + dev SAM-200 (this merge, union): all 1332705 (dev pin:
     # SAM-200 signal.hpp 7876) + 3001 (SAM-196-side fn/migrate.hpp K-10) =
     # 1335706 measured on the merged tree (exact; T0 lean 88354 / T1 294374
     # unchanged, tier/dota edges unchanged); re-pinned to fact.
-    # Merge SAM-195 + dev SAM-196/SAM-200 (this merge, union): all 1345832 =
-    # 1342831 (HEAD: SAM-195 exec growth through round 4) + 3001 (dev-only
-    # fn/migrate.hpp K-10, disjoint file) = 1335706 (dev pin) + 10126
-    # (SAM-195-only: exec_core 110072 -> 110182 (+110), exec_sched 9465 ->
-    # 19481 (+10016)); measured on the merged tree (exact; T0 lean 88354 /
-    # T1 294374 carry exact, tier/dota edges unchanged); re-pinned to fact.
-    $allmax = 1345832
+    # SAM-195 (plan v3 R-21/B2-9: fn::Executor + Exec_* host dispatch; full
+    # per-round history: git log --oneline origin/dev..HEAD -- justfile):
+    # required fn/ API surface — concept + Game/Pool/Idle aliases +
+    # Inline/Replay + per-verb version gates (P2300 combinators stay
+    # header-side as templates, SAM-58/59 compat; legacy Jobs_* chains are
+    # deleted — hot path is one Exec_* verb, old hosts reject manifest
+    # plugins at load): exec_sched 9465 -> 19236, exec_core 110072 -> 110152
+    # (docs/fn_tiers.json carries the same fact). Thinness, measured on this
+    # tree (sum of on-disk bytes of the #include-closure from sdk/include):
+    # fn/exec_sched.hpp — 18 headers / 611482 bytes vs full fn/exec.hpp
+    # P2300 stack — 39 headers / 1122145 bytes (executor-only TUs skip
+    # exec_core/algo; code-only bytes round-over-round and the manifest gate
+    # in docs/fn_runtime.md §7.7). Compiled .obj before/after lands from
+    # Windows CI gen-budget/bench (no MSVC here).
+    # Merge SAM-195 + dev SAM-196/SAM-200 (this merge, union): all 1345557 =
+    # 1335706 (dev pin: SAM-193 fault 11496 + SAM-196 migrate 3001 + SAM-200
+    # signal 7876) + 9851 (SAM-195-only); T0 lean 88354 / T1 294374 exact,
+    # tier/dota edges unchanged; re-pinned to fact.
+    $allmax = 1345557
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

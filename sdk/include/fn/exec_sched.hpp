@@ -102,7 +102,8 @@ namespace fn::exec {
 enum class Affinity : uint8_t { Any = 0, MainTick = 1, Pool = 2 };
 
 // Pool priority lanes (design M4); LaneScheduler<L> submits via Jobs_LaneSubmit,
-// WorkerPoolScheduler inherits (Jobs_Spawn with Inherit); the lane also rides in Env.
+// PoolExec rides Exec_EnqueuePool (Spawn-Inherit + Async fallback live in the
+// host); the lane also rides in Env.
 enum class Lane : uint8_t { Critical = 0, Default = 1, Background = 2 };
 
 // SAM-195: version gate for the Exec_* tail verbs. `version` rides at
@@ -142,10 +143,11 @@ struct ExecHostDetail {
 // mid-file bare `}` namespace close as balanced and would swallow the next
 // struct, while a `};`-closed struct keeps the doc parser in sync.
 struct ExecFallbackDetail {
-    // Primary tail for dispatch paths with no host verb (snapshot reads,
-    // non-Background lanes): one async verb, inline when the host offers
-    // nothing. SAM-163 lane semantics live in each caller's branch, not in
-    // this tail.
+    // Tail for the two paths with no host verb (SnapshotScheduler reads,
+    // non-Background LaneScheduler lanes): one async verb, inline when the
+    // host offers nothing. SAM-163 lane semantics live in each caller's
+    // branch, not in this tail. Game/Pool/Idle no longer use it: their hot
+    // path is a single Exec_* verb call (see above).
     static inline void EnqueueAsyncOrInline(void (*fn)(void*) noexcept,
                                             void* ctx, uint64_t owner) noexcept {
         const auto* api = ::dota::detail::g_Api;
@@ -170,28 +172,18 @@ struct WorkerPoolScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
-        const auto* api = ::dota::detail::g_Api;
         // New host: one Exec_EnqueuePool verb (Spawn-Inherit + Async
-        // fallback live inside the host). Old host (same-major legacy load
-        // without a manifest): the version gate keeps the Exec_* tail
-        // OOB-safe, then fall back to the legacy Jobs_* chain so the task
-        // keeps the pool lane (SAM-163 Inherit); inline only when the host
-        // offers no delivery verb at all.
+        // fallback live inside the host). Old hosts have no Exec_* tail
+        // (the gate keeps the read OOB-safe); manifest-carrying plugins are
+        // rejected there at load, so inline means a manifest-less plugin on
+        // an old host: degraded placement, never a drop, never a hop.
+        const auto* api = ::dota::detail::g_Api;
         if (ExecHostDetail::PoolReady(api)) {
             void (*raw_fn)(void*) = fn;
             api->Exec_EnqueuePool(raw_fn, ctx, owner);
             return;
         }
-        if (api && api->Jobs_Spawn) {
-            ::dota::JobsTaskDesc desc{};
-            void (*raw_fn)(void*) = fn;
-            desc.fn = raw_fn;
-            desc.ctx = ctx;
-            desc.owner_token = owner;
-            desc.lane = ::dota::kInheritLane;
-            if (api->Jobs_Spawn(&desc) != 0) return;
-        }
-        ExecFallbackDetail::EnqueueAsyncOrInline(fn, ctx, owner);
+        fn(ctx);
     }
 
     constexpr bool operator==(const WorkerPoolScheduler&) const noexcept = default;
@@ -210,24 +202,17 @@ struct GameTickScheduler {
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
-        // New host: one Exec_EnqueueGame verb. Old host (same-major legacy
-        // load without a manifest): the version gate keeps the Exec_* tail
-        // OOB-safe, then fall back to legacy Jobs_EnqueueMainTick so the
-        // continuation still lands on the game thread (kCanEmitOrders=true
-        // stays valid, TickDeliveryAvailable agrees); inline only when the
-        // host offers no delivery verb at all.
+        // New host: one Exec_EnqueueGame verb. Old hosts have no Exec_*
+        // tail (see PoolExec); the manifest-less corner runs inline, and
+        // sender paths refuse off-thread hops with WrongThread instead
+        // (TickDeliveryAvailable is verb-only now).
         const auto* api = ::dota::detail::g_Api;
         if (ExecHostDetail::GameReady(api)) {
             void (*raw_fn)(void*) = fn;
             api->Exec_EnqueueGame(raw_fn, ctx, owner);
             return;
         }
-        if (api && api->Jobs_EnqueueMainTick) {
-            void (*raw_fn)(void*) = fn;
-            api->Jobs_EnqueueMainTick(raw_fn, ctx, owner);
-        } else {
-            fn(ctx);
-        }
+        fn(ctx);
     }
 
     constexpr bool operator==(const GameTickScheduler&) const noexcept = default;
@@ -250,20 +235,19 @@ struct LaneScheduler {
                              uint64_t owner) noexcept {
         if (!fn) return;
         const auto* api = ::dota::detail::g_Api;
-        // New host: Background lane rides one Exec_EnqueueIdle verb; the
-        // version gate keeps the tail OOB-safe on old hosts, which fall
-        // through to the LaneSubmit chain below and keep the Background
-        // lane (never default async). SAM-163 (R-02): L rides its explicit
-        // lane; admission refusal falls back to Async/inline (never drops).
+        // Background lane: one Exec_EnqueueIdle verb on new hosts
+        // (LaneSubmit-Background + Async fallback live inside). Old hosts:
+        // inline (manifest-less corner, see PoolExec). Other lanes have no
+        // Exec_* verb yet (wave 3): LaneSubmit stays primary (SAM-163).
         if constexpr (L == Lane::Background) {
             if (ExecHostDetail::IdleReady(api)) {
                 void (*raw_fn)(void*) = fn;
                 api->Exec_EnqueueIdle(raw_fn, ctx, owner);
                 return;
             }
+            fn(ctx);
+            return;
         }
-        // Old host, or a lane with no Exec_* verb yet (wave 3, ABI bump):
-        // LaneSubmit stays primary (SAM-163: lane L, never default async).
         if (api && api->Jobs_LaneSubmit) {
             ::dota::JobsTaskDesc desc{};
             void (*raw_fn)(void*) = fn;
@@ -311,12 +295,15 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Executors (plan v3 R-21/B2-9): thin names over the schedulers above.
 // Game/Pool/Idle are aliases, so existing code keeps compiling; Inline and
-// Replay are stateless/queue-backed executors for tests and branches. Heavy
-// dispatch (pools, lanes, timers) lives in the host behind the Exec_* verbs;
-// Game/Pool/Idle try the verb first and fall back to their legacy Jobs_*
-// chain on old hosts (same-major load without a manifest); snapshot and
-// non-Background lanes keep their Jobs_* primary path (no host verb exists
-// yet — wave 3, ABI bump).
+// Replay are stateless/queue-backed executors for tests and branches. The
+// per-executor dispatch moved to the host: Exec_EnqueueGame/Pool/Idle
+// (host/src/exec_dispatch.cpp) — the new-host hot path of each scheduler is
+// one verb call, no Jobs_* chain left in the plugin image. Header-side stay
+// the P2300 sender combinators (exec_core/exec_algo templates, SAM-58/59).
+// Old hosts reject manifest-carrying plugins at load (DotaPluginAbiRequires,
+// auto-exported by DOTA_SCRIPT); the version gates below fire only for
+// manifest-less plugins on old hosts (inline tail). Snapshot and
+// non-Background lanes keep Jobs_* (no host verb yet — wave 3).
 
 // Game thread, Decide phase: continuations may emit orders.
 using GameExec = GameTickScheduler;
@@ -353,6 +340,9 @@ struct InlineExec {
 // Deterministic FIFO over caller-owned storage (replay, tests): Enqueue
 // appends, Drain runs in submission order on the draining thread. Copies
 // share the backing store, so ContinuesOn(replay) still drains centrally.
+// Single-producer: Enqueue has exactly one enqueuer thread and never runs
+// concurrently with another Enqueue or with Drain (plain-word RMW, no
+// atomics — concurrent use loses tasks). Drain has a single drainer thread.
 struct ReplayExec {
     struct Item {
         void (*fn)(void*) noexcept = nullptr;
@@ -373,7 +363,8 @@ struct ReplayExec {
     // missing or full, so a task is never dropped.
     // Low-level: masked-index stores on the shared word, no host verb.
     // Cost: O(1), no allocations, no locks.
-    // Thread: any enqueuer; Drain runs on a single thread.
+    // Thread: the single enqueuer thread; never concurrent with another
+    // Enqueue or with Drain.
     void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn == nullptr) return;
         if (buf == nullptr || size == nullptr) {
@@ -400,7 +391,7 @@ struct ReplayExec {
     // context are still drained by the outer pass and counted in its result.
     // Low-level: plain loads/stores on the shared word, no host verb.
     // Cost: O(n) in queued tasks, no allocations, no locks.
-    // Thread: draining thread (single).
+    // Thread: the single drainer thread; never concurrent with Enqueue.
     uint32_t Drain() noexcept {
         if (buf == nullptr || size == nullptr) return 0;
         if ((*size & kDraining) != 0u) return 0;

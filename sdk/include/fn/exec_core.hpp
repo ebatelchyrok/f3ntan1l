@@ -254,10 +254,9 @@ template <typename Sched>
 inline bool TickDeliveryAvailable() noexcept {
     if constexpr (!Sched::kIsMainTick) return true;
     const auto* api = ::dota::detail::g_Api;
-    // Exec_EnqueueGame when the host has it (version-gated, no OOB read);
-    // the legacy verb stays a valid delivery path.
-    if (exec::ExecHostDetail::GameReady(api)) return true;
-    return api && api->Jobs_EnqueueMainTick;
+    // Verb-only: the legacy MainTick verb proves nothing now. Old hosts
+    // (manifest-less corner) report unavailable; the hop refuses WrongThread.
+    return exec::ExecHostDetail::GameReady(api);
 }
 
 inline bool OnMainThread() noexcept {
