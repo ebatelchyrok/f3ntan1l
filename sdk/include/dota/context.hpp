@@ -12,6 +12,7 @@
 #include "dota/prediction.hpp"
 #include "dota/q.hpp"
 #include "dota/query.hpp"
+#include "dota/reliability.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/timers.hpp"
 #include "dota/world_objects.hpp"
@@ -400,6 +401,12 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Cost: no allocation, no locks; one verb batch per call at most.
     // Thread: game thread only.
     GameOrders Orders() const noexcept;
+    // What: рекордер решений этого контекста (plan_v3 A-19):
+    // g.Rec().Decision<"name">(me, pos, ..., chain).
+    // Low-level: stateless RecRef над FlightRecorder, без вербов при создании.
+    // Cost: ноль.
+    // Thread: game thread only.
+    RecRef Rec() const noexcept { return RecRef{}; }
 };
 
 inline constexpr GameCtx g{};

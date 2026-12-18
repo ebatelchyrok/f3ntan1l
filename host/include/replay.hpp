@@ -4,8 +4,9 @@
 // включается и хостом, и тест-бинарником. Без WinAPI, без dota-заголовков —
 // glue с ABI-структурами живёт в вызывающих TU (replay_host.cpp, тесты).
 //
-// Профиль R11: тик-мета (§1) + входы (§2) + камера (§3) + живой снапшот
-// (§4–§8) + события (§9) + omni (§10) + выходы (§11). Пустые секции валидны
+// Профиль R11 + §12 (v2, SAM-214): тик-мета (§1) + входы (§2) + камера
+// (§3) + живой снапшот (§4–§8) + события (§9) + omni (§10) + выходы (§11)
+// + журнал решений (§12, только v2). Пустые секции валидны
 // (счётчик 0 — тик без юнитов/событий); ненулевые читаются полностью.
 // Значения, которые возвращают вербы чтения (specials, schema-поля, convars,
 // цены/стоки, экономики), — это и есть секции §5/§7/§8: проигрыватель
@@ -28,9 +29,13 @@ namespace fentanyl::replay {
 
 // ---- Формат ----------------------------------------------------------------
 inline constexpr char kMagic[4] = {'F', 'D', 'R', 'P'};
-inline constexpr uint16_t kVersion = 1;
+inline constexpr uint16_t kVersion = 2;
 inline constexpr uint32_t kTickRateHz = 30;
-inline constexpr size_t kHeaderSize = 40;
+// SAM-214: заголовок реально занимает 36 байт (4+2+2+4+4+16+4); старое
+// значение 40 не совпадало с писателем (EncodeHeader) и сдвигало чанки
+// на 4 байта. Файлов с 40-байтным заголовком существовать не может —
+// писатель всегда отдавал 36, — поэтому константа просто исправлена.
+inline constexpr size_t kHeaderSize = 36;
 inline constexpr size_t kMaxPluginName = 16;
 // Лимит записи по умолчанию: 256 МБ (рекордер останавливается сам).
 inline constexpr uint64_t kDefaultMaxBytes = 256ull << 20;
@@ -49,9 +54,27 @@ struct ReplayOrder {
   int32_t int_param = 0;
 };
 
+// ---- §12 (v2): журнал решений тика (зеркало dota::FlightRecordEntry).
+// Только новые с прошлого тика, oldest-first только на проводе; в памяти и
+// в каноне — полный порядок по (tick, chain_id, tag_hash, priority,
+// category, channel_mask, actor, game_time, pos) (см. SortReplayTick).
+// chain_id связывает «событие → решение → ордер» (0 = вне цепочки).
+struct ReplayDecision {
+  uint32_t tick = 0;
+  float game_time = 0.0f;
+  uint8_t category = 0;
+  uint8_t channel_mask = 0;
+  uint16_t priority = 0;
+  uint32_t tag_hash = 0;
+  uint64_t actor = 0;
+  float pos[3] = {0, 0, 0};
+  uint64_t chain_id = 0;
+};
+
 // ---- §4–§10: живой снапшот/события/omni (зеркала ABI, только POD+std) ----
-// Канонический порядок vec — по handle/ключу (см. SortReplayTick); события —
-// строго oldest-first, не сортируются (важен порядок прихода).
+// Канонический порядок vec — по handle/ключу (см. SortReplayTick); события
+// §9 — строго oldest-first, не сортируются (важен порядок прихода);
+// решения §12 — полный канонический порядок, не oldest-first.
 struct ReplayUnit {
   uint64_t handle = 0;
   uint8_t is_local = 0;
@@ -439,6 +462,8 @@ struct ReplayTick {
   std::vector<ReplayCamp> camps;
   std::vector<ReplayOrder> orders; // канонический порядок (см. SortOrders)
   uint64_t render_delta = 0;
+  // §12 (v2): решения тика с цепочками; в файлах v1 пусто.
+  std::vector<ReplayDecision> decisions;
 };
 
 struct ReplayFile {
@@ -458,8 +483,11 @@ inline uint32_t FloatOrderKey(float v) {
   return (u & 0x80000000u) != 0u ? ~u : (u ^ 0x80000000u);
 }
 inline void SortOrders(std::vector<ReplayOrder> &orders) {
-  std::sort(orders.begin(), orders.end(), [](const ReplayOrder &a,
-                                             const ReplayOrder &b) {
+  // Полный ключ (зеркало canonical_tick в tools/f3n_replay.py) + stable:
+  // равные по старому ключу ордера (флаги, vector_direction) не
+  // переставляются между C++ и Python decode→encode.
+  std::stable_sort(orders.begin(), orders.end(), [](const ReplayOrder &a,
+                                                    const ReplayOrder &b) {
     if (a.order != b.order)
       return a.order < b.order;
     if (a.issuer != b.issuer)
@@ -474,13 +502,30 @@ inline void SortOrders(std::vector<ReplayOrder> &orders) {
       if (ka != kb)
         return ka < kb;
     }
-    return a.int_param < b.int_param;
+    if (a.int_param != b.int_param)
+      return a.int_param < b.int_param;
+    if (a.queue != b.queue)
+      return a.queue < b.queue;
+    if (a.show_effects != b.show_effects)
+      return a.show_effects < b.show_effects;
+    if (a.execute_fast != b.execute_fast)
+      return a.execute_fast < b.execute_fast;
+    if (a.is_from_script != b.is_from_script)
+      return a.is_from_script < b.is_from_script;
+    for (int i = 0; i < 3; ++i) {
+      const uint32_t ka = FloatOrderKey(a.vector_direction[i]);
+      const uint32_t kb = FloatOrderKey(b.vector_direction[i]);
+      if (ka != kb)
+        return ka < kb;
+    }
+    return false;
   });
 }
 
-// Канонический порядок мировых секций тика (по handle/ключу; события —
-// oldest-first и не трогаются). Вызывается перед encode (рекордер, тесты)
-// и после decode (толерантность к неупорядоченным файлам): decode→encode
+// Канонический порядок секций тика: миры — по handle/ключу, ордера и
+// решения §12 — полный ключ (см. SortOrders); события §9 — oldest-first
+// и не трогаются. Вызывается перед encode (рекордер, тесты) и после
+// decode (толерантность к неупорядоченным файлам): decode→encode
 // байт-стабилен, воркеры дают одинаковые байты при 1 и 6.
 inline void SortReplayTick(ReplayTick &t) {
   std::sort(t.units.begin(), t.units.end(),
@@ -574,6 +619,37 @@ inline void SortReplayTick(ReplayTick &t) {
             });
   std::sort(t.camps.begin(), t.camps.end(),
             [](const ReplayCamp &a, const ReplayCamp &b) { return a.id < b.id; });
+  // Полный ключ (зеркало canonical_tick в tools/f3n_replay.py) + stable:
+  // равные по (tick, chain_id, tag_hash) записи упорядочены остальными
+  // полями, а не переставляются между C++ и Python decode→encode.
+  std::stable_sort(t.decisions.begin(), t.decisions.end(),
+                   [](const ReplayDecision &a, const ReplayDecision &b) {
+                     if (a.tick != b.tick)
+                       return a.tick < b.tick;
+                     if (a.chain_id != b.chain_id)
+                       return a.chain_id < b.chain_id;
+                     if (a.tag_hash != b.tag_hash)
+                       return a.tag_hash < b.tag_hash;
+                     if (a.priority != b.priority)
+                       return a.priority < b.priority;
+                     if (a.category != b.category)
+                       return a.category < b.category;
+                     if (a.channel_mask != b.channel_mask)
+                       return a.channel_mask < b.channel_mask;
+                     if (a.actor != b.actor)
+                       return a.actor < b.actor;
+                     const uint32_t ga = FloatOrderKey(a.game_time);
+                     const uint32_t gb = FloatOrderKey(b.game_time);
+                     if (ga != gb)
+                       return ga < gb;
+                     for (int i = 0; i < 3; ++i) {
+                       const uint32_t ka = FloatOrderKey(a.pos[i]);
+                       const uint32_t kb = FloatOrderKey(b.pos[i]);
+                       if (ka != kb)
+                         return ka < kb;
+                     }
+                     return false;
+                   });
   SortOrders(t.orders);
 }
 
@@ -875,6 +951,19 @@ inline void EncodeChat(std::vector<uint8_t> &o, const ReplayChat &c) {
   o.insert(o.end(), c.text.begin(), c.text.begin() + n);
   for (size_t i = n; i < 96; ++i)
     o.push_back(0);
+}
+
+inline void EncodeDecision(std::vector<uint8_t> &o, const ReplayDecision &d) {
+  using namespace detail;
+  PutU32(o, d.tick);
+  PutF32(o, d.game_time);
+  PutU8(o, d.category);
+  PutU8(o, d.channel_mask);
+  PutU16(o, d.priority);
+  PutU32(o, d.tag_hash);
+  PutU64(o, d.actor);
+  PutF32x3(o, d.pos);
+  PutU64(o, d.chain_id);
 }
 
 inline void EncodeGameEx(std::vector<uint8_t> &o, const ReplayGameEx &e) {
@@ -1184,6 +1273,10 @@ inline void EncodeTickPayload(std::vector<uint8_t> &o, const ReplayTick &t) {
     PutI32(o, e.int_param);
   }
   PutU64(o, t.render_delta);
+  // §12 (v2): журнал решений тика; файлы v1 заканчиваются на render_delta.
+  PutU32(o, static_cast<uint32_t>(t.decisions.size()));
+  for (const ReplayDecision &e : t.decisions)
+    EncodeDecision(o, e);
 }
 
 inline void EncodeHeader(std::vector<uint8_t> &o, const std::string &plugin,
@@ -1381,11 +1474,14 @@ inline bool DecodeGameEx(detail::Reader &r, ReplayGameEx &e) {
   return r.ok;
 }
 // Декод одного чанка (payload без u32 len-префикса). Общая для
-// DecodeFile и проигрывателя (ReplayApplyChunk): один код — один
+// DecodeFile и проигрывателя (ReplayPlayer): один код — один
 // контракт, расхождений толкований формата быть не может.
+// file_version — версия из заголовка файла (1: чанк кончается на
+// render_delta; 2: дальше идёт §12 решений).
 inline bool DecodeTickPayload(const uint8_t *payload, size_t len,
                               ReplayTick &t, uint32_t tick_idx,
-                              size_t have, std::string &err) {
+                              size_t have, std::string &err,
+                              uint16_t file_version = kVersion) {
   detail::Reader r(payload, len);
   t.tick_no = r.U32();
   t.game_time = r.F32();
@@ -1771,6 +1867,24 @@ inline bool DecodeTickPayload(const uint8_t *payload, size_t len,
     t.orders.push_back(e);
   }
   t.render_delta = r.U64();
+  // §12 (v2): журнал решений; в v1 чанк здесь заканчивается.
+  t.decisions.clear();
+  if (file_version >= 2) {
+    if (!GetCount(r, n))
+      return false;
+    t.decisions.resize(n);
+    for (uint32_t i = 0; i < n && r.ok; ++i) {
+      t.decisions[i].tick = r.U32();
+      t.decisions[i].game_time = r.F32();
+      t.decisions[i].category = r.U8();
+      t.decisions[i].channel_mask = r.U8();
+      t.decisions[i].priority = r.U16();
+      t.decisions[i].tag_hash = r.U32();
+      t.decisions[i].actor = r.U64();
+      r.F32x3(t.decisions[i].pos);
+      t.decisions[i].chain_id = r.U64();
+    }
+  }
   if (!r.ok) {
     err = "truncated at tick " + std::to_string(t.tick_no) + " (need " +
           std::to_string(len) + " bytes, have " +
@@ -1801,7 +1915,7 @@ inline bool DecodeFile(const std::vector<uint8_t> &bytes, ReplayFile &out,
     return false;
   }
   const uint16_t version = h.U16();
-  if (version != kVersion) {
+  if (version != 1 && version != kVersion) {
     err = "unsupported replay version " + std::to_string(version) +
           " (expected " + std::to_string(kVersion) + ")";
     return false;
@@ -1838,7 +1952,7 @@ inline bool DecodeFile(const std::vector<uint8_t> &bytes, ReplayFile &out,
     }
     ReplayTick t;
     if (!DecodeTickPayload(bytes.data() + off, len, t, tick_idx,
-                           bytes.size() - off, err))
+                           bytes.size() - off, err, version))
       return false;
     out.ticks.push_back(std::move(t));
     off += len;
@@ -1905,6 +2019,134 @@ inline std::string CompareOutputs(const std::vector<ReplayTick> &want,
   }
   return "";
 }
+
+// ---- Проигрыватель / time-travel -------------------------------------------
+// SAM-214 [В4-2]: перемотка к тику N, шаг назад/вперёд, состояние мира тика,
+// «почему принято решение» (цепочки §12) и diff прогонов. Только std, без
+// диска и хоста: вход — байты файла. Инвариант: Load сбрасывает позицию
+// на первый тик; Seek/Step за границами позицию не меняют.
+class ReplayPlayer {
+public:
+  ReplayPlayer() = default;
+
+  bool Load(const std::vector<uint8_t> &bytes, std::string &err) {
+    ReplayFile f;
+    if (!DecodeFile(bytes, f, err))
+      return false;
+    file_ = std::move(f);
+    idx_ = 0;
+    return true;
+  }
+
+  size_t TickCount() const { return file_.ticks.size(); }
+  size_t Index() const { return idx_; }
+  const std::string &PluginName() const { return file_.plugin_name; }
+
+  const ReplayTick *Current() const {
+    return idx_ < file_.ticks.size() ? &file_.ticks[idx_] : nullptr;
+  }
+
+  // Перемотка к первому тику с номером tick_no; false — такого тика нет.
+  bool SeekToTick(uint32_t tick_no) {
+    for (size_t i = 0; i < file_.ticks.size(); ++i) {
+      if (file_.ticks[i].tick_no == tick_no) {
+        idx_ = i;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool StepForward() {
+    if (idx_ + 1 >= file_.ticks.size())
+      return false;
+    ++idx_;
+    return true;
+  }
+
+  bool StepBack() {
+    if (idx_ == 0)
+      return false;
+    --idx_;
+    return true;
+  }
+
+  // Ненулевые chain_id решений текущего тика, по возрастанию.
+  std::vector<uint64_t> CurrentChains() const {
+    std::vector<uint64_t> out;
+    const ReplayTick *t = Current();
+    if (t == nullptr)
+      return out;
+    for (const ReplayDecision &d : t->decisions) {
+      if (d.chain_id != 0)
+        out.push_back(d.chain_id);
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+  }
+
+  // Решения текущего тика с этим chain_id (копии, в каноническом порядке
+  // тика — см. SortReplayTick, не oldest-first).
+  std::vector<ReplayDecision> CurrentDecisions(uint64_t chain_id) const {
+    std::vector<ReplayDecision> out;
+    const ReplayTick *t = Current();
+    if (t == nullptr || chain_id == 0)
+      return out;
+    for (const ReplayDecision &d : t->decisions) {
+      if (d.chain_id == chain_id)
+        out.push_back(d);
+    }
+    return out;
+  }
+
+  // «Почему принято решение»: записи цепочки + ордера того же тика
+  // (ордера chain_id не несут — связка идёт через журнал решений,
+  // конвенция A-19; пустая строка — цепочки нет в текущем тике).
+  std::string Explain(uint64_t chain_id) const {
+    const ReplayTick *t = Current();
+    if (t == nullptr || chain_id == 0)
+      return "";
+    const std::vector<ReplayDecision> ds = CurrentDecisions(chain_id);
+    if (ds.empty())
+      return "";
+    std::string s = "tick " + std::to_string(t->tick_no) + " chain " +
+                    std::to_string(chain_id) + ": " +
+                    std::to_string(ds.size()) + " decision(s)";
+    for (const ReplayDecision &d : ds) {
+      s += " [cat=" + std::to_string(d.category) +
+           " tag=" + std::to_string(d.tag_hash) +
+           " prio=" + std::to_string(d.priority) +
+           " actor=" + std::to_string(d.actor) + "]";
+    }
+    s += " -> " + std::to_string(t->orders.size()) + " order(s)";
+    for (const ReplayOrder &o : t->orders) {
+      s += " [order=" + std::to_string(o.order) +
+           " issuer=" + std::to_string(o.issuer) +
+           " target=" + std::to_string(o.target_unit) + "]";
+    }
+    return s;
+  }
+
+  // Diff двух прогонов по тикам (до/после правки): пусто — ордера совпали,
+  // иначе первый расходящийся тик/ордер/поле; err — ошибка чтения файлов.
+  static std::string DiffRuns(const std::vector<uint8_t> &a_bytes,
+                              const std::vector<uint8_t> &b_bytes,
+                              std::string &err) {
+    ReplayFile a;
+    if (!DecodeFile(a_bytes, a, err))
+      return "left: " + err;
+    ReplayFile b;
+    if (!DecodeFile(b_bytes, b, err))
+      return "right: " + err;
+    err.clear();
+    return CompareOutputs(a.ticks, b.ticks);
+  }
+
+private:
+  ReplayFile file_;
+  size_t idx_ = 0;
+};
 
 // ---- Рекордер ---------------------------------------------------------------
 class Recorder {
