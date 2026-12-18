@@ -30334,10 +30334,13 @@ bool RunSuiteSam234() {
   }
 
   // 2. Точность на эталонной записи: тот же прогон модели — ноль расхождений.
+  // actual — форк, а не копия: Hash включает поток Rng (W-05: Fork делит
+  // генератор), поэтому битовая детерминированность проверяется в одной
+  // линии наследования — Predict внутри тоже форкает основу.
   {
     sim::World base = Sam228NukeDuel();
     CHECK(base.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
-    sim::World actual = base;
+    sim::World actual = base.Fork();
     actual.Advance(Duration{1.0f});
     const sim::World predicted =
         sim::Predict(base, sim::Fidelity::Normal, Duration{1.0f});
