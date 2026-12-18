@@ -11,7 +11,7 @@
 // телепорт) — identity seen-set (герой + точка выхода), сдвиг индексов
 // хвоста его не обманывает. Тяжёлых аллокаций нет, решение — сендером
 // выдача — low::EmitOrder напрямую с игрового потока (affinity-закон:
-// CanEmitOrders<WorkerPoolScheduler> == false; Just|Then-театр прошлого
+// CanEmitOrders<PoolExec> == false; Just|Then-театр прошлого
 // варианта убран, scope не нужен — незавершённых работ между тиками нет).
 
 #include <dota/omni.hpp>
