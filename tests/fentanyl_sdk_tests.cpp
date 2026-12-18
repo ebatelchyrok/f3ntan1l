@@ -33837,6 +33837,12 @@ bool RunSuiteSam201(const HostBindings &host,
     (void)got3;
   }
 
+  // Дренаж припаркованного task3 (§4): уничтожение Task помечает ожидание
+  // abandoned, а queued GameTick-диспетч освобождает quota-блок только на
+  // следующем тике (то же правило, что SAM-198 §4 и async.hpp: after abandon,
+  // pump ticks). Без прогона следующий сьют (SAM-167) видит quota != 0.
+  for (uint32_t i = 0; i < 32; ++i) host.Tick(9200u + i, 0.033f);
+
   std::printf("[Suite SAM-201] PASSED\\n");
   return true;
 }
