@@ -35175,7 +35175,7 @@ bool RunSuiteSam204() {
     CHECK(w.SeenOrAdd(k, 102u, 6u));
     CHECK(!w.SeenOrAdd(k, 200u, 6u));
     CHECK(w.Size() == 2u);
-    op::OrderSpec other = c[0u].spec;
+    dota::OrderSpec other = c[0u].spec;
     other.pos =
         fn::Option<dota::WorldPos>{dota::WorldPos{1.0f, 0.0f, 128.0f}};
     CHECK(op::IdempotencyKey(other) != k);
