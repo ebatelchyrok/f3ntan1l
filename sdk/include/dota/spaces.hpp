@@ -103,11 +103,20 @@ struct WorldVec {
     constexpr float Dot(WorldVec o) const noexcept {
         return x * o.x + y * o.y + z * o.z;
     }
-    // What: квадрат длины (для сравнений без корня).
+    // What: квадрат плоской 2D-длины (для сравнений без корня;
+    // LengthSqr == Length()² при любом z; 3D-квадрат — LengthSqr3D).
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
-    constexpr float LengthSqr() const noexcept { return x * x + y * y + z * z; }
+    constexpr float LengthSqr() const noexcept { return x * x + y * y; }
+    // What: квадрат полной 3D-длины (с учётом высоты; LengthSqr3D ==
+    // Length3D()²; для игровых дистанций используйте LengthSqr).
+    // Low-level: чистое чтение полей, ни во что не lowers.
+    // Cost: без аллокаций; регистры.
+    // Thread: any.
+    constexpr float LengthSqr3D() const noexcept {
+        return x * x + y * y + z * z;
+    }
     // What: длина смещения в юнитах карты (плоская 2D: игровые дистанции
     // плоские, как Dist; Delta(a, b).Length() == Dist(a, b) при любом z).
     // Low-level: std::hypot, ни во что не lowers.
@@ -146,7 +155,7 @@ inline WorldPos ClosestOnSegment(WorldPos p, WorldPos a,
         return a;
     float t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
     t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-    return {a.x + dx * t, a.y + dy * t, a.z};
+    return {a.x + dx * t, a.y + dy * t, a.z + (b.z - a.z) * t};
 }
 
 } // namespace detail_geom
@@ -187,13 +196,14 @@ inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
     return Dist(p, detail_geom::ClosestOnSegment(p, a, b));
 }
 // What: дистанция от точки до ломаного пути в юнитах (минимум по сегментам;
-// пустой путь — Distance{0}, одна точка — Dist до неё).
+// пустой путь — Distance{-1} «неизвестно/недостижимо», как
+// CalcDistanceBetweenEntityOBB без геометрии; одна точка — Dist до неё).
 // Low-level: цикл по сегментам поверх DistToSegment, ни во что не lowers.
 // Cost: без аллокаций; O(n) корней по числу сегментов.
 // Thread: any.
 inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept {
     if (path.empty())
-        return Distance{};
+        return Distance{-1.0f};
     if (path.size() == 1)
         return Dist(p, path[0]);
     Distance best{DistToSegment(p, path[0], path[1]).units};

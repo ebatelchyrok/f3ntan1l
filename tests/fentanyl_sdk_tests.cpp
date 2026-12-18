@@ -35372,6 +35372,11 @@ bool RunSuiteSam205(const HostBindings &host) {
     CHECK(t.Next<timers::Roshan>().seconds == 0.0f);
     CHECK(t.Next<timers::Outpost>().seconds == -1.0f);
     CHECK(t.Next<timers::Tormentor>().seconds == -1.0f);
+    // День/ночь — по часам суток: ровно один из счётчиков ноль
+    // (Night Stalker не ломает инвариант — TimeOfDay не меняется).
+    const bool night_now = t.Next<timers::Night>().seconds == 0.0f;
+    const bool day_now = t.Next<timers::Day>().seconds == 0.0f;
+    CHECK(night_now != day_now);
   }
 
   // 6. Geometry: point vs vector, distances, path distance, format.
@@ -35390,6 +35395,20 @@ bool RunSuiteSam205(const HostBindings &host) {
     CHECK(Delta(WorldPos{0.0f, 0.0f, 0.0f}, WorldPos{3.0f, 4.0f, 5.0f})
               .Length() == Dist(WorldPos{0.0f, 0.0f, 0.0f},
                                 WorldPos{3.0f, 4.0f, 5.0f}));
+    // LengthSqr — квадрат плоской Length (синхронизированы при любом z).
+    const WorldVec v3 = Delta(WorldPos{0.0f, 0.0f, 0.0f},
+                              WorldPos{3.0f, 4.0f, 5.0f});
+    CHECK_NEAR(v3.LengthSqr(), v3.Length().units * v3.Length().units, 1e-4f);
+    CHECK_NEAR(v3.LengthSqr(), 25.0f, 1e-4f);
+    CHECK_NEAR(v3.LengthSqr3D(), 50.0f, 1e-4f);
+    // ClosestOnSegment интерполирует высоту по t (2D-проекция + z).
+    const WorldPos seg_a{0.0f, 0.0f, 0.0f};
+    const WorldPos seg_b{4.0f, 0.0f, 8.0f};
+    const WorldPos proj =
+        detail_geom::ClosestOnSegment(WorldPos{2.0f, 0.0f, 0.0f}, seg_a, seg_b);
+    CHECK_NEAR(proj.z, 4.0f, 1e-4f);
+    // Пустой путь — недостижимо (Distance{-1}), а не ноль.
+    CHECK(DistToPath(a, {}).units == -1.0f);
     CHECK_NEAR(DistToSegment(WorldPos{1.0f, 1.0f, 0.0f}, a, b).units,
                0.2f, 1e-4f);
     const WorldPos path[3] = {a, b, WorldPos{3.0f, 8.0f, 0.0f}};

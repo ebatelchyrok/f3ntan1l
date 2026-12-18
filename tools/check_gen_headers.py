@@ -499,7 +499,15 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-205 CI fix 3 (Velocity reads m_vecAbsVelocity): 11862034 -> 11862141
 # (+107: entities.hpp gains the canonical-field comment + multiline return,
 # nothing enters or leaves the closure); re-measured via this tool's output.
-CLOSURE_BYTES_PIN = 11862141
+# SAM-205 review-fix 1 (round-1 findings: planar WorldVec::Length +
+# Length3D + docs, damage/forecast/timer fixes, e60): 11862141 -> 11862539
+# (+398, 88 files: only closure members changed — damage.hpp, forecast.hpp,
+# detail/spaces_types.hpp, enum tables; spaces.hpp/timers.hpp are NOT in the
+# lion closure, verified by re-resolving the closure with this tool's own
+# resolve_include roots). Round-2 edits keep the closure at 88 files /
+# 11862539 bytes (two identical runs of this tool + independent recount);
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 11862539
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

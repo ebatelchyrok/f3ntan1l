@@ -34,28 +34,46 @@ namespace detail_timers {
 template <typename>
 struct UnsupportedTimerTag : std::false_type {};
 
-// What: доля суток до ближайшей границы ночи (TimeOfDay 0.25..0.75 — день).
-// Low-level: GameRules_GetTimeOfDay + арифметика 600-секундного цикла.
+// Границы суток и длина цикла в секундах: день — TimeOfDay
+// [kDayStartFrac, kDayEndFrac), полный цикл — kDayCycleSec. Имена вместо
+// голых литералов (zero-magic: как kPowerPeriodSec в query.hpp).
+inline constexpr float kDayStartFrac = 0.25f;
+inline constexpr float kDayEndFrac = 0.75f;
+inline constexpr float kDayCycleSec = 600.0f;
+
+// What: день ли сейчас по часам суток (TimeOfDay, а не IsDaytime: ульт
+// Night Stalker зажигает IsNighttime днём, TimeOfDay не меняется, и
+// UntilNight/UntilDay никогда не ноль одновременно).
+// Low-level: сравнение с kDayStartFrac/kDayEndFrac, ни во что не lowers.
+// Cost: без аллокаций; регистры.
+// Thread: any.
+inline bool IsDayByClock(float tod) noexcept {
+  return tod >= kDayStartFrac && tod < kDayEndFrac;
+}
+
+// What: время до ближайшей границы ночи (0 — ночь уже идёт по часам суток).
+// Low-level: GameRules_GetTimeOfDay + арифметика kDayCycleSec-цикла.
 // Cost: один верб; без аллокаций.
 // Thread: game thread.
 inline Duration UntilNight() noexcept {
-  if (GameRules::IsNighttime())
-    return Duration{0.0f};
   const float tod = GameRules::TimeOfDay();
-  const float frac = 0.75f - tod;
-  return Duration{frac > 0.0f ? frac * 600.0f : 0.0f};
+  if (!IsDayByClock(tod))
+    return Duration{0.0f};
+  const float frac = kDayEndFrac - tod;
+  return Duration{frac > 0.0f ? frac * kDayCycleSec : 0.0f};
 }
 
-// What: доля суток до ближайшей границы дня.
-// Low-level: GameRules_GetTimeOfDay + арифметика 600-секундного цикла.
+// What: время до ближайшей границы дня (0 — день уже идёт по часам суток).
+// Low-level: GameRules_GetTimeOfDay + арифметика kDayCycleSec-цикла.
 // Cost: один верб; без аллокаций.
 // Thread: game thread.
 inline Duration UntilDay() noexcept {
-  if (GameRules::IsDaytime())
-    return Duration{0.0f};
   const float tod = GameRules::TimeOfDay();
-  const float frac = tod < 0.25f ? (0.25f - tod) : (1.25f - tod);
-  return Duration{frac > 0.0f ? frac * 600.0f : 0.0f};
+  if (IsDayByClock(tod))
+    return Duration{0.0f};
+  const float frac = tod < kDayStartFrac ? (kDayStartFrac - tod)
+                                         : (1.0f + kDayStartFrac - tod);
+  return Duration{frac > 0.0f ? frac * kDayCycleSec : 0.0f};
 }
 
 // What: время до возрождения Рошана (0 — жив сейчас).
@@ -104,7 +122,7 @@ struct Timers {
       return Duration{-1.0f};
     else {
       static_assert(detail_timers::UnsupportedTimerTag<Tag>::value,
-                    "dota::timers::Timers::Next: unsupported tag");
+                    "[SAM205-E03] dota::timers::Timers::Next: unsupported tag");
       return Duration{-1.0f};
     }
   }
