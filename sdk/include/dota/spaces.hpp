@@ -2,8 +2,12 @@
 
 #include "dota/detail/spaces_types.hpp"
 #include "dota/detail/abi_autogen.hpp"
+#include "dota/units.hpp"
+#include "fn/strbuf.hpp"
 
+#include <cmath>
 #include <optional>
+#include <span>
 
 // WAVE3-REMOVE (plan_v3 B2-1): static clock surface stays for this wave;
 // level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
@@ -60,3 +64,160 @@ inline MinimapPos ToMinimap(WorldPos wp) noexcept {
 }
 
 } // namespace dota::Project
+
+namespace dota {
+
+// SAM-205 (plan_v3 A-10): точка и вектор — разные типы. WorldPos — точка
+// (где), WorldVec — смещение (куда и насколько). Путь точка->вектор идёт
+// через именованные операции ниже; legacy точечная арифметика WorldPos
+// оставлена нетронутой ради совместимости плагинов.
+struct WorldVec {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+
+    constexpr WorldVec() noexcept = default;
+    constexpr WorldVec(float x_, float y_, float z_ = 0.0f) noexcept
+        : x(x_), y(y_), z(z_) {}
+    constexpr explicit WorldVec(WorldPos p) noexcept : x(p.x), y(p.y), z(p.z) {}
+
+    constexpr WorldVec operator+(WorldVec o) const noexcept {
+        return {x + o.x, y + o.y, z + o.z};
+    }
+    constexpr WorldVec operator-(WorldVec o) const noexcept {
+        return {x - o.x, y - o.y, z - o.z};
+    }
+    constexpr WorldVec operator-() const noexcept { return {-x, -y, -z}; }
+    constexpr WorldVec operator*(float s) const noexcept {
+        return {x * s, y * s, z * s};
+    }
+    constexpr WorldVec operator/(float s) const noexcept {
+        return s != 0.0f ? WorldVec{x / s, y / s, z / s} : WorldVec{};
+    }
+    constexpr bool operator==(const WorldVec&) const noexcept = default;
+
+    // What: скалярное произведение.
+    // Low-level: чистое чтение полей, ни во что не lowers.
+    // Cost: без аллокаций; регистры.
+    // Thread: any.
+    constexpr float Dot(WorldVec o) const noexcept {
+        return x * o.x + y * o.y + z * o.z;
+    }
+    // What: квадрат длины (для сравнений без корня).
+    // Low-level: чистое чтение полей, ни во что не lowers.
+    // Cost: без аллокаций; регистры.
+    // Thread: any.
+    constexpr float LengthSqr() const noexcept { return x * x + y * y + z * z; }
+    // What: длина смещения в юнитах карты.
+    // Low-level: std::hypot, ни во что не lowers.
+    // Cost: без аллокаций; один корень.
+    // Thread: any.
+    Distance Length() const noexcept {
+        return Distance{std::hypot(x, y, z)};
+    }
+    // What: 2D-длина смещения в юнитах карты (игровые дистанции плоские).
+    // Low-level: std::hypot, ни во что не lowers.
+    // Cost: без аллокаций; один корень.
+    // Thread: any.
+    Distance Length2D() const noexcept { return Distance{std::hypot(x, y)}; }
+};
+
+namespace detail_geom {
+
+// What: проекция p на отрезок [a, b] (2D), зажатая концами отрезка.
+// Low-level: чистая арифметика, ни во что не lowers.
+// Cost: без аллокаций; регистры.
+// Thread: any.
+inline WorldPos ClosestOnSegment(WorldPos p, WorldPos a,
+                                 WorldPos b) noexcept {
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float len2 = dx * dx + dy * dy;
+    if (!(len2 > 0.0f))
+        return a;
+    float t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    return {a.x + dx * t, a.y + dy * t, a.z};
+}
+
+} // namespace detail_geom
+
+// What: смещение от a к b (точка минус точка даёт вектор).
+// Low-level: чистая арифметика, ни во что не lowers.
+// Cost: без аллокаций; регистры.
+// Thread: any.
+inline WorldVec Delta(WorldPos a, WorldPos b) noexcept {
+    return WorldVec{b.x - a.x, b.y - a.y, b.z - a.z};
+}
+// What: точка плюс смещение.
+// Low-level: чистая арифметика, ни во что не lowers.
+// Cost: без аллокаций; регистры.
+// Thread: any.
+inline WorldPos operator+(WorldPos p, WorldVec v) noexcept {
+    return {p.x + v.x, p.y + v.y, p.z + v.z};
+}
+// What: точка минус смещение.
+// Low-level: чистая арифметика, ни во что не lowers.
+// Cost: без аллокаций; регистры.
+// Thread: any.
+inline WorldPos operator-(WorldPos p, WorldVec v) noexcept {
+    return {p.x - v.x, p.y - v.y, p.z - v.z};
+}
+// What: игровая дистанция между точками в юнитах (2D, как Dist2D).
+// Low-level: std::hypot, ни во что не lowers.
+// Cost: без аллокаций; один корень.
+// Thread: any.
+inline Distance Dist(WorldPos a, WorldPos b) noexcept {
+    return Distance{std::hypot(a.x - b.x, a.y - b.y)};
+}
+// What: дистанция от точки до отрезка [a, b] в юнитах (2D).
+// Low-level: проекция detail_geom::ClosestOnSegment + Dist, ни во что не lowers.
+// Cost: без аллокаций; арифметика и один корень.
+// Thread: any.
+inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
+    return Dist(p, detail_geom::ClosestOnSegment(p, a, b));
+}
+// What: дистанция от точки до ломаного пути в юнитах (минимум по сегментам;
+// пустой путь — Distance{0}, одна точка — Dist до неё).
+// Low-level: цикл по сегментам поверх DistToSegment, ни во что не lowers.
+// Cost: без аллокаций; O(n) корней по числу сегментов.
+// Thread: any.
+inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept {
+    if (path.empty())
+        return Distance{};
+    if (path.size() == 1)
+        return Dist(p, path[0]);
+    Distance best{DistToSegment(p, path[0], path[1]).units};
+    for (size_t i = 1; i + 1 < path.size(); ++i) {
+        const Distance d = DistToSegment(p, path[i], path[i + 1]);
+        if (d.units < best.units)
+            best = d;
+    }
+    return best;
+}
+
+// Checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int, const WorldPos &p) {
+    sb.Append("(");
+    sb.AppendFloatFmt(p.x, 1);
+    sb.Append(", ");
+    sb.AppendFloatFmt(p.y, 1);
+    sb.Append(", ");
+    sb.AppendFloatFmt(p.z, 1);
+    sb.Append(")");
+}
+template <typename S>
+requires ::fn::FmtSink<S>
+void FnFormat(S &sb, int, const WorldVec &v) {
+    sb.Append("(");
+    sb.AppendFloatFmt(v.x, 1);
+    sb.Append(", ");
+    sb.AppendFloatFmt(v.y, 1);
+    sb.Append(", ");
+    sb.AppendFloatFmt(v.z, 1);
+    sb.Append(")");
+}
+
+} // namespace dota

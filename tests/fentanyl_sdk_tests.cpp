@@ -34362,6 +34362,209 @@ dota::Task<bool> WaitTicket(dota::Ticket t, dota::TicketState *out) noexcept {
 }
 } // namespace sam201
 
+bool RunSuiteSam205(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-205] B3-9: hero/items, timers, geom, predict, dmg...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 125.0f);
+  const CNPC me(Handle{s.hero});
+  const CNPC enemy(Handle{s.enemy_hero});
+  const CNPC creep(Handle{s.enemy_creep});
+  CAbility laguna(Handle{s.laguna});
+
+  // 1. Damage table: 18 formula etalons (armor/resist math, no verbs).
+  {
+    const float kArmor[10] = {-10.0f, -5.0f, 0.0f, 2.0f, 5.0f,
+                              10.0f, 20.0f, 30.0f, 50.0f, 100.0f};
+    const float kMult[10] = {1.375f, 1.23077f, 1.0f, 0.892857f, 0.769231f,
+                             0.625f, 0.454545f, 0.357143f, 0.25f, 0.142857f};
+    for (int i = 0; i < 10; ++i)
+      CHECK_NEAR(low::PhysicalDamageMultiplier(kArmor[i]), kMult[i], 1e-3f);
+    const float kRes[8] = {0.0f, 0.1f, 0.25f, 0.4f, 0.5f, 0.6f, 0.75f, 0.9f};
+    const float kMlt[8] = {1.0f, 0.9f, 0.75f, 0.6f, 0.5f, 0.4f, 0.25f, 0.1f};
+    for (int i = 0; i < 8; ++i)
+      CHECK_NEAR(low::MagicalDamageMultiplier(kRes[i]), kMlt[i], 1e-5f);
+  }
+
+  // 2. Damage table: 12 integration rows on MockWorld (armor/resist/buffs).
+  HeroInfo a10 = HeroInfo{};
+  a10.kind = EntityKind::Creep;
+  a10.team = Enum::TeamNum::Dire;
+  a10.is_alive = true;
+  a10.pos = {900.0f, 0.0f, 128.0f};
+  a10.hp = 2000.0f;
+  a10.max_hp = 2000.0f;
+  a10.armor = 10.0f;
+  a10.magic_resist = 0.25f;
+  a10.move_speed = 325.0f;
+  const CNPC v10(Handle{host.MockSpawnUnit(&a10, "C_DOTA_BaseNPC_Creep_Lane",
+                                          "C_DOTA_BaseNPC_Creep_Lane", false)});
+  HeroInfo a30 = a10;
+  a30.pos = {950.0f, 0.0f, 128.0f};
+  a30.armor = 30.0f;
+  const CNPC v30(Handle{host.MockSpawnUnit(&a30, "C_DOTA_BaseNPC_Creep_Lane",
+                                          "C_DOTA_BaseNPC_Creep_Lane", false)});
+  HeroInfo inv = a10;
+  inv.pos = {1000.0f, 0.0f, 128.0f};
+  inv.armor = 0.0f;
+  inv.states = UnitState::Invulnerable;
+  const CNPC v_inv(Handle{host.MockSpawnUnit(&inv, "C_DOTA_BaseNPC_Creep_Lane",
+                                            "C_DOTA_BaseNPC_Creep_Lane", false)});
+  HeroInfo dead = a10;
+  dead.pos = {1050.0f, 0.0f, 128.0f};
+  dead.armor = 0.0f;
+  dead.is_alive = false;
+  dead.hp = 0.0f;
+  const CNPC v_dead(Handle{host.MockSpawnUnit(&dead, "C_DOTA_BaseNPC_Creep_Lane",
+                                              "C_DOTA_BaseNPC_Creep_Lane", false)});
+  {
+    using Di = damage::DamageInstance;
+    const Di phys{Damage{100.0f}, Enum::DamageType::Physical,
+                  DamageFlags::None, me, enemy, CAbility{}};
+    CHECK_NEAR(damage::EvalDamageInstance(phys).dealt.value, 89.2857f, 0.5f);
+    const Di p10{Damage{100.0f}, Enum::DamageType::Physical,
+                 DamageFlags::None, me, v10, CAbility{}};
+    CHECK_NEAR(damage::EvalDamageInstance(p10).dealt.value, 62.5f, 0.5f);
+    const Di p30{Damage{100.0f}, Enum::DamageType::Physical,
+                 DamageFlags::None, me, v30, CAbility{}};
+    CHECK_NEAR(damage::EvalDamageInstance(p30).dealt.value, 35.7143f, 0.5f);
+    const Di mag{Damage{200.0f}, Enum::DamageType::Magical,
+                 DamageFlags::None, me, enemy, CAbility{}};
+    CHECK_NEAR(damage::EvalDamageInstance(mag).dealt.value, 150.0f, 1.0f);
+    const Di pur{Damage{150.0f}, Enum::DamageType::Pure, DamageFlags::None,
+                 me, v30, CAbility{}};
+    CHECK_NEAR(damage::EvalDamageInstance(pur).dealt.value, 150.0f, 0.5f);
+    const Di hpr{Damage{80.0f}, Enum::DamageType::HPRemoval,
+                 DamageFlags::None, me, v30, CAbility{}};
+    CHECK_NEAR(damage::EvalDamageInstance(hpr).dealt.value, 80.0f, 0.5f);
+    const Di blk{Damage{100.0f}, Enum::DamageType::Physical,
+                 DamageFlags::None, me, v_inv, CAbility{}};
+    const auto blocked = damage::EvalDamageInstance(blk);
+    CHECK(!blocked.valid && blocked.blocked_by_immunity);
+    const Di ded{Damage{100.0f}, Enum::DamageType::Physical,
+                 DamageFlags::None, me, v_dead, CAbility{}};
+    CHECK(!damage::EvalDamageInstance(ded).valid);
+    Di byp = blk;
+    byp.flags = DamageFlags::BypassesInvulnerability;
+    CHECK(damage::EvalDamageInstance(byp).valid);
+    const auto rep = damage::EvalDamage(me, laguna, enemy);
+    CHECK(rep.valid && rep.raw == Damage{500.0f});
+    CHECK_NEAR(rep.dealt.value, 375.0f, 1.0f);
+    const auto est = dmg::Predict(me, laguna, enemy);
+    CHECK(est.Confidence() == 1.0f);
+    CHECK_NEAR(est.Raw().value, 375.0f, 1.0f);
+    CHECK(!dmg::Kills(me, laguna, enemy));
+    CHECK(dmg::Kills(me, laguna, creep));
+  }
+
+  // 3. Items: template lookup, neutral slot, backpack flags, Ready.
+  {
+    auto blink = me.Item<items::Blink>();
+    CHECK(blink.HasValue() && blink->Ready());
+    auto blink_all = me.Item<items::Blink>(true);
+    CHECK(blink_all.HasValue());
+    ActionInfo treads{};
+    treads.slot = static_cast<uint8_t>(Enum::InventorySlot::NeutralItem);
+    treads.level = 1;
+    treads.behavior = Enum::AbilityBehavior::Item;
+    const uint64_t tr = host.MockAddAction(s.hero, &treads, "item_power_treads",
+                                           0, 1400);
+    const CItem neutral(Handle{tr});
+    CHECK(neutral.IsNeutralSlot() && !neutral.InActiveSlot());
+    ActionInfo pack{};
+    pack.slot = static_cast<uint8_t>(Enum::InventorySlot::Backpack1);
+    pack.level = 1;
+    pack.is_in_backpack = true;
+    pack.behavior = Enum::AbilityBehavior::Item;
+    const uint64_t pk = host.MockAddAction(s.hero, &pack, "item_tango", 0, 0);
+    const CItem backpacked(Handle{pk});
+    CHECK(backpacked.InBackpack() && !backpacked.InActiveSlot());
+    CItem buf[32]{};
+    const size_t n = me.ItemsInto(std::span<CItem>(buf, 32));
+    size_t active = 0, neutral_n = 0, pack_n = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (!buf[i])
+        continue;
+      active += buf[i].InActiveSlot() ? 1u : 0u;
+      neutral_n += buf[i].IsNeutralSlot() ? 1u : 0u;
+      pack_n += buf[i].InBackpack() ? 1u : 0u;
+    }
+    CHECK(active >= 2u && neutral_n == 1u && pack_n == 1u);
+  }
+
+  // 4. Talents/facets/Aghs smoke.
+  {
+    CHECK(!me.Talents().empty());
+    auto lina = me.As<heroes::Lina>();
+    CHECK(lina.HasValue() && lina->Facet().HasValue());
+    CHECK(!me.HasScepter() && !me.HasShard());
+    ActionInfo scep{};
+    scep.slot = 2;
+    scep.level = 1;
+    scep.behavior = Enum::AbilityBehavior::Item;
+    host.MockAddAction(s.hero, &scep, "item_ultimate_scepter", 0, 4700);
+    CHECK(me.HasScepter());
+    host.MockAddBuff(s.hero, "modifier_item_aghanims_shard", 60.0f, 185.0f, 1,
+                     false, s.hero, 0);
+    CHECK(me.HasShard());
+  }
+
+  // 5. Time: GameCtx clock + generated match timers.
+  {
+    const dota::ctx::GameCtx g{};
+    CHECK_NEAR(g.Now().value, 125.0f, 1e-3f);
+    const timers::Timers t = g.Timers();
+    CHECK(t.Next<timers::PowerRune>() == GameRules::NextPowerRuneIn());
+    CHECK(t.Next<timers::Lotus>() == GameRules::NextLotusIn());
+    CHECK(t.Next<timers::Roshan>().seconds == 0.0f);
+    CHECK(t.Next<timers::Outpost>().seconds == -1.0f);
+    CHECK(t.Next<timers::Tormentor>().seconds == -1.0f);
+  }
+
+  // 6. Geometry: point vs vector, distances, path distance, format.
+  {
+    static_assert(!std::is_same_v<WorldPos, WorldVec>);
+    static_assert(!std::is_convertible_v<WorldPos, WorldVec>);
+    const WorldPos a{0.0f, 0.0f, 0.0f};
+    const WorldPos b{3.0f, 4.0f, 0.0f};
+    const WorldVec v = Delta(a, b);
+    CHECK(v.x == 3.0f && v.y == 4.0f);
+    CHECK((a + v) == b);
+    CHECK(Dist(a, b) == Distance{5.0f});
+    CHECK(DistToSegment(WorldPos{1.0f, 1.0f, 0.0f}, a, b) ==
+          Distance{0.2f});
+    const WorldPos path[3] = {a, b, WorldPos{3.0f, 8.0f, 0.0f}};
+    CHECK(DistToPath(WorldPos{0.0f, 4.0f, 0.0f}, path) == Distance{1.8f});
+    CHECK(!fn::Format("{}", a).View().empty());
+    CHECK(!fn::Format("{}", v).View().empty());
+  }
+
+  // 7. Predict on MockWorld: linear target, point + confidence, intercept.
+  {
+    SetSchema(host, s.enemy_hero, "m_vecAbsVelocity",
+              WorldPos{300.0f, 0.0f, 0.0f});
+    const fn::Estimate<WorldPos> where = enemy.PosIn(Duration{1.0f});
+    CHECK_NEAR(where.Raw().x, 720.0f, 1.0f);
+    CHECK(where.Confidence() == 0.9f);
+    const auto hit = predict::Intercept(me, enemy, Speed{1000.0f},
+                                        Duration{0.0f});
+    CHECK(hit.Raw().x > 420.0f && hit.Confidence() == 0.9f);
+    CHECK(predict::kModelLinear == where.Model());
+  }
+
+  // 8. Enum print/parse from IR (incl. fresh HPRemoval fallback).
+  {
+    CHECK(EnumToString(Enum::TeamNum::Radiant).View() == "Radiant");
+    CHECK(EnumFromString<Enum::TeamNum>("Radiant").ValueOr(
+              Enum::TeamNum::None) == Enum::TeamNum::Radiant);
+    CHECK(EnumToString(Enum::DamageType::HPRemoval).View() ==
+          "DamageType(8)");
+    static_assert(static_cast<uint8_t>(Enum::DamageType::HPRemoval) == 8);
+  }
+
+  std::printf("[Suite SAM-205] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteSam201(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace dota;
@@ -34796,6 +34999,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam167(host, api, paths.sam98_obj);
   ok = ok && RunSuiteSam219(host);
   ok = ok && RunSuiteSam227();
+  ok = ok && RunSuiteSam205(host);
   ok = ok && RunSuiteQ197(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 

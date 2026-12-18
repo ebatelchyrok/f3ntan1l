@@ -26,6 +26,7 @@
 #include "dota/low.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/units.hpp"
+#include "fn/estimate.hpp"
 #include "fn/option.hpp"
 #include "fn/result.hpp"
 #include "fn/vec.hpp"
@@ -2218,6 +2219,27 @@ public:
                ? detail::g_Api->NPC_PredictPos(h_, time_ahead, clamp_path)
                : Pos().ValueOr(Vector{});
   }
+  // What: линейный прогноз позиции как значение с доверием (план v3 A-11).
+  // Доверие: 0.9 — движется и виден, 0.6 — стоит, 0.3 — дормант/невидим,
+  // 0 — цель невалидна. Модель — predict::kModelLinear.
+  // Low-level: NPC_PredictPos + Velocity/IsDormant/Pos, без новых вербов.
+  // Cost: до четырёх вербов; без аллокаций.
+  // Thread: game thread, любая фаза чтения сущностей.
+  fn::Estimate<WorldPos> PosIn(Duration ahead) const noexcept {
+    constexpr uint32_t kLinear = Hash("predict.linear");
+    const Vec3 cur = Pos().ValueOr(Vector{});
+    if (!h_.IsValid() || !IsAlive())
+      return fn::Estimate<WorldPos>{WorldPos{cur.x, cur.y, cur.z}, 0.0f,
+                                    kLinear};
+    const Vec3 raw = PredictPos(ahead.seconds, true);
+    const WorldPos p{raw.x, raw.y, raw.z};
+    if (IsDormant())
+      return fn::Estimate<WorldPos>{p, 0.3f, kLinear};
+    const Vec3 vel = Velocity();
+    const bool moving =
+        (vel.x * vel.x + vel.y * vel.y) > 25.0f * 25.0f;
+    return fn::Estimate<WorldPos>{p, moving ? 0.9f : 0.6f, kLinear};
+  }
   std::span<const ActionInfo> AllActions() const noexcept {
     return (detail::g_Api && detail::g_Api->NPC_GetAllActions)
                ? detail::g_Api->NPC_GetAllActions(h_)
@@ -3592,9 +3614,12 @@ inline DamagePacket CNPC::ApplyDamage(const CNPC &target, Damage raw,
     mult = target.MagicalDamageMultiplier();
   packet.resist_multiplier = mult;
   float after = amplified * mult;
-  float barrier = target.GetBarrier(type);
-  if (barrier > 0.0f)
-    after -= barrier;
+  // SAM-205: снятие здоровья игнорирует барьеры (не зовём верб).
+  if (type != Enum::DamageType::HPRemoval) {
+    float barrier = target.GetBarrier(type);
+    if (barrier > 0.0f)
+      after -= barrier;
+  }
   packet.dealt = Damage{after > 0.0f ? after : 0.0f};
   return packet;
 }

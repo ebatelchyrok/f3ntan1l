@@ -10,6 +10,9 @@
 
 #include "dota/data_host.hpp"
 #include "dota/entities.hpp"
+#include "dota/forecast.hpp"
+#include "dota/prediction.hpp"
+#include "fn/estimate.hpp"
 
 #include <span>
 
@@ -206,6 +209,57 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
 // (invulnerable / magic-immune, the latter bypassed only by the caller's
 // DamageFlags::BypassesInvulnerability trait) and the same CNPC::ApplyDamage
 // math. `ttk` is the {-1} single-cast sentinel (no cast point is known here).
+// What: прогноз урона как значение с доверием (план v3 O-07): итог
+// EvalDamageInstance плюс честность. Доверие 1.0 — детерминированный исход,
+// 0.0 — невалидный вход; модель — predict::kModelLinear.
+// Low-level: EvalDamageInstance, без новых вербов и формул.
+// Cost: как один EvalDamage; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
+                                    CNPC dst) noexcept {
+  const DamageReport rep = EvalDamage(src, spell, dst);
+  if (!rep.valid)
+    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelLinear};
+  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelLinear};
+}
+
+// What: то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
+// Low-level: EvalDamageInstance, без новых вербов и формул.
+// Cost: как один EvalDamageInstance; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
+                                    CNPC dst) noexcept {
+  DamageInstance full = in;
+  full.attacker = src;
+  full.victim = dst;
+  const DamageReport rep = EvalDamageInstance(full);
+  if (!rep.valid)
+    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelLinear};
+  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelLinear};
+}
+
+// What: убьёт ли каст с учётом регена цели до попадания
+// (план v3 A-06: finger.Kills(target)).
+// Low-level: EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
+// Cost: один EvalDamage плюс прогноз HP; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
+  if (!src || !spell || !dst || !dst.IsAlive() || dst.IsUnkillable() ||
+      dst.IsInvulnerable())
+    return false;
+  const DamageReport rep = EvalDamage(src, spell, dst);
+  if (!rep.valid)
+    return false;
+  const Duration delay =
+      spell.DeliveryDelay(src, dst.Pos()
+                                   .Map([](const Vector &v) noexcept {
+                                     return WorldPos{v.x, v.y, v.z};
+                                   })
+                                   .ValueOr(WorldPos{}));
+  const float hp_at_hit = HealthPrediction::PredictHP(dst, delay);
+  return rep.dealt.value + 0.5f >= hp_at_hit;
+}
+
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
   DamageReport rep{};
   if (!in.attacker || !in.victim)
@@ -242,3 +296,8 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
 }
 
 } // namespace dota::damage
+
+namespace dota {
+// Канонический короткий спеллинг из плана v3 (dmg.Predict / dmg::Kills).
+namespace dmg = damage;
+} // namespace dota

@@ -13,6 +13,7 @@
 #include "dota/q.hpp"
 #include "dota/query.hpp"
 #include "dota/tactical_intelligence.hpp"
+#include "dota/timers.hpp"
 #include "dota/world_objects.hpp"
 
 #include "fn/crt.hpp"
@@ -278,6 +279,37 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     Live<CHero> Me() const noexcept {
         if (!CheckLive()) return Live<CHero>{};
         return Live<CHero>(World::Me());
+    }
+    // What: игровое время кадра (стоит на паузе; не смешивать с wall-часами).
+    // Low-level: GameRules_GetGameTime.
+    // Cost: один верб; без аллокаций.
+    // Thread: game thread.
+    GameTime Now() const noexcept {
+        if (!CheckLive()) return GameTime{};
+        return GameTime(::dota::GameRules::GetGameTime());
+    }
+    // What: номер текущего серверного тика.
+    // Low-level: GameRules_GetTick.
+    // Cost: один верб; без аллокаций.
+    // Thread: game thread.
+    uint32_t TickNo() const noexcept {
+        if (!CheckLive()) return 0u;
+        return ::dota::GameRules::GetTick();
+    }
+    // What: true — ночь (включая ночь Night Stalker).
+    // Low-level: GameRules_IsDaytime / IsNightstalkerNight.
+    // Cost: до двух вербов; без аллокаций.
+    // Thread: game thread.
+    bool DayNight() const noexcept {
+        if (!CheckLive()) return false;
+        return ::dota::GameRules::IsNighttime();
+    }
+    // What: таймеры матча (руны, ночь, Рошан, аванпосты, лотосы, тормент).
+    // Low-level: чистый фасад без вербов; вербы — внутри Next<Tag>().
+    // Cost: нет; без аллокаций.
+    // Thread: game thread.
+    ::dota::timers::Timers Timers() const noexcept {
+        return ::dota::timers::Timers{};
     }
     // What: live heroes as Live<CHero> (SAM-197 single query engine).
     // Low-level: ::dota::q::Heroes, one fused pass, no allocation.
