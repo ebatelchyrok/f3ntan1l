@@ -16,6 +16,7 @@
 // unload drops all state with the plugin (no cross-module residue).
 
 #include "fn/crt.hpp"
+#include "fn/exec_core.hpp"
 #include "fn/fn.hpp"
 
 #include <cstdint>
@@ -23,6 +24,118 @@
 #include <type_traits>
 
 namespace fn {
+
+template <typename T> class Signal;
+
+// Wait for a Signal predicate as a GameTick sender (plan_v3 Y-06:
+// `co_await sig.Until([](const T& v) { return v > 3; })`). Polls the
+// predicate once per GameTick dispatch; completes with true on the first
+// hold, false when the tick budget runs out. No clock, no heap, no
+// observers: one re-enqueue per tick while parked.
+template <typename T, typename Pred>
+struct SignalUntil : exec::detail::SenderTag {
+  using value_type = bool;
+  using error_type = exec::ExecError;
+  static constexpr bool kNeedsMainTick = true;
+
+  const Signal<T> *sig = nullptr;
+  Pred pred{};
+  uint32_t timeout_ticks = 150;
+
+  // What: build the wait (only via Signal::Until).
+  // Low-level: fields, no verbs.
+  // Cost: none.
+  // Thread: any.
+  SignalUntil(const Signal<T> *s, Pred p, uint32_t budget) noexcept(
+      std::is_nothrow_move_constructible_v<Pred>)
+      : sig(s), pred(std::move(p)), timeout_ticks(budget) {}
+
+  template <typename Rcvr> struct Op {
+    const Signal<T> *sig = nullptr;
+    Pred pred{};
+    uint32_t left = 0;
+    Rcvr rcvr;
+
+    // What: build the poll op.
+    // Low-level: fields, no verbs.
+    // Cost: none.
+    // Thread: game.
+    Op(const Signal<T> *s, Pred p, uint32_t budget, Rcvr r) noexcept(
+        std::is_nothrow_move_constructible_v<Pred>)
+        : sig(s), pred(std::move(p)), left(budget), rcvr(std::move(r)) {}
+    Op(const Op &) = delete;
+    Op &operator=(const Op &) = delete;
+    Op(Op &&) = delete;
+    Op &operator=(Op &&) = delete;
+
+    // What: fast-path check, then park on GameTick.
+    // Low-level: one predicate call; GameTick().Enqueue on miss.
+    // Cost: O(1) + one dispatch per tick while parked.
+    // Thread: game tick.
+    void Start() noexcept {
+      if (sig == nullptr) {
+        rcvr.SetValue(false);
+        return;
+      }
+      if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
+        if (rcvr.Abandoned()) {
+          rcvr.SetStopped();
+          return;
+        }
+      }
+      if (pred(sig->Get())) {
+        rcvr.SetValue(true);
+        return;
+      }
+      if (left == 0) {
+        rcvr.SetValue(false);
+        return;
+      }
+      exec::GameTick().Enqueue(&Dispatch, this);
+    }
+
+    // What: GameTick re-poll: hold, budget out, or park for another tick.
+    // Low-level: predicate call + counter; re-enqueue while pending.
+    // Cost: O(1) per dispatch.
+    // Thread: game tick.
+    static void Dispatch(void *ctx) noexcept {
+      auto *self = static_cast<Op *>(ctx);
+      if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
+        if (self->rcvr.Abandoned()) {
+          self->rcvr.SetStopped();
+          return;
+        }
+      }
+      if (self->sig != nullptr && self->pred(self->sig->Get())) {
+        self->rcvr.SetValue(true);
+        return;
+      }
+      if (self->left <= 1) {
+        self->rcvr.SetValue(false);
+        return;
+      }
+      --self->left;
+      exec::GameTick().Enqueue(&Dispatch, self);
+    }
+  };
+
+  // What: bind the wait to a receiver (rvalue sender).
+  // Low-level: builds Op, no verbs.
+  // Cost: none (Start parks).
+  // Thread: game.
+  template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
+    return Op<Rcvr>{sig, std::move(pred), timeout_ticks, std::move(rcvr)};
+  }
+  // What: bind the wait to a receiver (const access).
+  // Low-level: builds Op, no verbs.
+  // Cost: none (Start parks).
+  // Thread: game.
+  template <typename Rcvr>
+    requires std::is_copy_constructible_v<Pred>
+  Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
+    return Op<Rcvr>{sig, pred, timeout_ticks, std::move(rcvr)};
+  }
+};
 
 // Observable value with a monotonic version counter (plan_v3 A-08: свои
 // сигналы fn::Signal<T>). Observers are plain inline callables; instances are
@@ -103,6 +216,21 @@ public:
     ::new (static_cast<void *>(&subs_[count_])) Slot(static_cast<F &&>(f));
     ++count_;
     return true;
+  }
+
+  // What: awaitable wait for the predicate on the value
+  // (`co_await sig.Until([](const T& v) { return v > 3; })` from a
+  // dota::Task; completes with true when the predicate holds, false on
+  // the tick budget). The predicate is polled on GameTick, not pushed:
+  // Set() wakes observers, Until() rechecks on the next tick. The signal
+  // must outlive the wait (borrow: no ownership taken).
+  // Low-level: GameTick re-enqueue per tick until ready or budget out.
+  // Cost: one dispatch per tick while parked; no allocation, no locks.
+  // Thread: постановка — игровой тик внутри Task; тик-бюджет 150 ≈ 5 с.
+  template <typename Pred> SignalUntil<T, Pred> Until(Pred pred,
+                                                      uint32_t timeout_ticks = 150) noexcept(
+      std::is_nothrow_move_constructible_v<Pred>) {
+    return SignalUntil<T, Pred>{this, std::move(pred), timeout_ticks};
   }
 
   // What: drop all observers (unload/mode-change path).
