@@ -47,7 +47,7 @@ auto AsTask(Fn &&fn) -> dota::Task<std::invoke_result_t<std::decay_t<Fn>>> {
 // Thread: создание — любое; Step — игровой тик.
 inline dota::Task<BrickStatus> AsTask(Node &node,
                                       uint32_t timeout_ticks = 150) {
-  ::fn::Defer guard([&] noexcept {
+  ::fn::Defer guard([&]() noexcept {
     if (!node.IsTerminal())
       node.Cancel(0, 0.0f);
   });

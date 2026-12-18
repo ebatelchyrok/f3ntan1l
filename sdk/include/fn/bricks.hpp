@@ -73,6 +73,7 @@ static_assert(std::is_trivially_copyable_v<NodeTrace>,
 // последних записей. Статус двигается только через SetStatus/Complete/
 // Fail/Cancel — каждая смена пишет NodeTrace. Done() — ожидание терминала
 // для co_await из dota::Task.
+struct NodeDone;
 class Node {
 public:
   // What: глубина кольца трассы (последние записи для инспектора U).
@@ -106,7 +107,7 @@ public:
   // Low-level: fn::IsTerminal над полем, без вербов.
   // Cost: нет.
   // Thread: owning thread.
-  bool IsTerminal() const noexcept { return IsTerminal(status_); }
+  bool IsTerminal() const noexcept { return ::fn::IsTerminal(status_); }
 
   // What: смена статуса + запись в кольцо трассы.
   // Low-level: запись полей и кольцевого слота, без вербов.
