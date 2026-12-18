@@ -3,7 +3,7 @@
 ## `dota::WorldView::LocalHero`
 
 ```cpp
-CHero LocalHero() const noexcept { return ::dota::Heroes::GetLocal(); }
+CHero LocalHero() const noexcept { return World::LocalHero(); }
 ```
 
 - **What:** TODO
@@ -14,7 +14,7 @@ CHero LocalHero() const noexcept { return ::dota::Heroes::GetLocal(); }
 ## `dota::WorldView::Heroes`
 
 ```cpp
-auto Heroes() const noexcept { return ::dota::Entities::Heroes(); }
+auto Heroes() const noexcept { return World::Heroes(); }
 ```
 
 - **What:** TODO
@@ -25,7 +25,7 @@ auto Heroes() const noexcept { return ::dota::Entities::Heroes(); }
 ## `dota::WorldView::Creeps`
 
 ```cpp
-auto Creeps() const noexcept { return ::dota::Entities::Creeps(); }
+auto Creeps() const noexcept { return World::Creeps(); }
 ```
 
 - **What:** TODO

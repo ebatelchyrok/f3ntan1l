@@ -33,17 +33,6 @@ constexpr const char *Describe(CastError e) noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Describe`
-
-```cpp
-constexpr const char *Describe(AbilityState s) noexcept {
-```
-
-- **What:** What: human-readable text for the verdict value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
-- **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase.
-
 ## `dota::SpellShield::BlocksSingleTarget`
 
 ```cpp

@@ -2251,12 +2251,16 @@ raw-report:
     python tools/raw_report.py --check
     exit $LASTEXITCODE
 
-# SAM-206 (plan_v3 B3-23): dota::raw -> dota::raw. Grep-гейт: старое имя
-# не встречается ни в коде, ни в активных доках; удалённые файлы отсутствуют.
-# Stdlib-only python, секунды. just raw-grep-check
+# SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw).
+# Grep-гейт: старое имя не встречается ни в коде, ни в активных доках;
+# удалённые файлы отсутствуют. Stdlib-only python, секунды. just raw-grep-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 raw-grep-check:
+    $ErrorActionPreference = 'Stop'
     python tools/codemod_unsafe_to_raw.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/codemod_unsafe_to_raw.py --check
+    exit $LASTEXITCODE
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
 # stdlib-only python over the hand-written surface + negative fixtures that

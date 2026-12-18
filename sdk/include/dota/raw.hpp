@@ -32,6 +32,7 @@
 
 #include "dota/coff_caps.hpp"
 #include "dota/detail/abi_autogen.hpp"
+#include "dota/field_traits.hpp"
 #include "dota/schema_proxy.hpp"
 #include "dota/types.hpp"
 #include "dota/raw_abi.hpp"
@@ -145,6 +146,46 @@ inline Fault Denied() noexcept {
 }
 
 template <typename T> using Res = ::fn::Result<T, Fault>;
+
+// Thunk-контексты для новых вербов A-23: причина едет в хост вместе с
+// вызовом через Unsafe_Guard (реестр, verb=Call), а не остаётся в типе R.
+// Всё тривиально копируемое, без захватов: COFF-safe.
+template <typename T> struct FieldReadCtx {
+  dota::Handle h;
+  dota::Hash32 mod;
+  dota::Hash32 field;
+  T value{};
+  bool ok = false;
+};
+
+template <typename T> void FieldReadThunk(void *p) noexcept {
+  auto *c = static_cast<FieldReadCtx<T> *>(p);
+  const dota::Hash32 path[1] = {c->field};
+  c->value = ::dota::detail::ReadSchemaFieldByChain<T>(
+      c->h, c->mod, std::span<const dota::Hash32>(path, 1), T{}, &c->ok);
+}
+
+template <typename Task> struct StepCtx {
+  Task *task;
+  bool done = false;
+};
+
+template <typename Task> void StepThunk(void *p) noexcept {
+  auto *c = static_cast<StepCtx<Task> *>(p);
+  c->done = c->task->Step();
+}
+
+template <typename Task> struct CancelCtx {
+  Task *task;
+};
+
+template <typename Task> void CancelThunk(void *p) noexcept {
+  static_cast<CancelCtx<Task> *>(p)->task->Cancel();
+}
+
+inline void TableThunk(void *p) noexcept {
+  *static_cast<const dota::detail::CoreApiTable **>(p) = Api();
+}
 
 } // namespace detail
 
@@ -594,66 +635,92 @@ private:
 // ---------------------------------------------------------------------------
 // Сырые поля схем, ручные шаги задач, прямые вызовы X-таблицы (план v3 §A-23).
 // Всё ниже требует kCapRaw: без выданного хостом И объявленного в манифесте
-// права возвращает пусто/ложь/nullptr. Причина why<"..."> попадает в отчёт
-// сборки (tools/raw_report.py); вызовы через Mem_*/Unsafe_Guard дополнительно
-// пишут строку в реестр хоста (raw::ledger, видит инспектор).
+// права возвращает пусто/ложь/nullptr. Причина why<"..."> едет в хост вместе
+// с вызовом через Unsafe_Guard: попадает в реестр причин (raw::ledger,
+// verb=Call — его видит инспектор), в лог хоста и в отчёт сборки
+// (tools/raw_report.py). Без верба Guard (нет kCapRaw в копии таблицы модуля)
+// всё ниже отказывает, а не выполняется напрямую.
 // ---------------------------------------------------------------------------
 
-// What: сырое поле схемы по хэндлу — то же, что хост и так наблюдает.
-// Low-level: верб Schema_ReadField 1:1 (+ Handle/WorldPos wire-конверсия).
-// Cost: один верб на вызов, без аллокаций.
+// What: сырое поле схемы по типизированному id — то же, что хост и так наблюдает.
+// Поле — compile-time FNV-enum dota::schema::FieldId (никаких строк и сырых
+// Hash32 в месте вызова); тип значения — FieldTrait<Id>::ValueType.
+// Low-level: Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos
+// wire-конверсия, как у low::GetField); причина — в реестре хоста.
+// Cost: один верб Guard + одно чтение поля, без аллокаций.
 // Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
-// MSVC 19.44 не разбирает requires-клаузу перед типом с ведущим `::`
-// (C2988): то же объявление, но без ведущих `::` (поиск имён тот же).
-template <typename T, ReasonTag R>
+template <schema::FieldId Id, ReasonTag R,
+          typename T = typename schema::FieldTrait<Id>::ValueType>
   requires std::is_trivially_copyable_v<T>
-fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod,
-                    dota::Hash32 field) noexcept {
-  ::fn::Option<T> empty{};
-  if (!Available())
-    return empty;
-  const ::dota::Hash32 path[1] = {field};
-  bool ok = false;
-  const T value = ::dota::detail::ReadSchemaFieldByChain<T>(
-      h, mod, std::span<const ::dota::Hash32>(path, 1), T{}, &ok);
-  if (!ok)
-    return empty;
-  return ::fn::Option<T>{value};
+fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod) noexcept {
+  const auto *api = detail::Api();
+  if (!Available() || !api->Schema_ReadField)
+    return fn::Option<T>{};
+  detail::FieldReadCtx<T> ctx{h, mod, static_cast<dota::Hash32>(Id), T{}, false};
+  Fault f{};
+  if (!api->Unsafe_Guard(&detail::FieldReadThunk<T>, &ctx, h.raw, R::text, &f))
+    return fn::Option<T>{};
+  if (!ctx.ok)
+    return fn::Option<T>{};
+  return fn::Option<T>{ctx.value};
 }
 
 // What: ручной шаг задачи — продвинуть фрейм до следующего ожидания.
-// Low-level: чистый вызов task.Step(), без вербов; гейт — kCapRaw.
-// Cost: ноль сверх стоимости самого шага.
+// Low-level: task.Step() внутри Unsafe_Guard-thunk (SEH-остров хоста +
+// причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
+// Cost: один верб Guard сверх стоимости самого шага.
 // Thread: любой, где законен task.Step().
 template <ReasonTag R, typename Task>
 bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
+  const auto *api = detail::Api();
   if (!Available())
     return false;
-  return task.Step();
+  detail::StepCtx<Task> ctx{&task, false};
+  Fault f{};
+  if (!api->Unsafe_Guard(&detail::StepThunk<Task>, &ctx,
+                          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&task)),
+                          R::text, &f))
+    return false;
+  return ctx.done;
 }
 
 // What: ручная отмена задачи с размоткой Defer-цепочки.
-// Low-level: чистый вызов task.Cancel(), без вербов; гейт — kCapRaw.
-// Cost: ноль сверх стоимости самой отмены.
+// Low-level: task.Cancel() внутри Unsafe_Guard-thunk (SEH-остров хоста +
+// причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
+// Cost: один верб Guard сверх стоимости самой отмены.
 // Thread: любой, где законен task.Cancel().
 template <ReasonTag R, typename Task>
 bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
+  const auto *api = detail::Api();
   if (!Available())
     return false;
-  task.Cancel();
+  detail::CancelCtx<Task> ctx{&task};
+  Fault f{};
+  if (!api->Unsafe_Guard(&detail::CancelThunk<Task>, &ctx,
+                          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&task)),
+                          R::text, &f))
+    return false;
   return true;
 }
 
 // What: прямой доступ к X-таблице вербов — единственный легальный путь
 // вызывать вербы напрямую из плагина (план v3 §A-23).
-// Low-level: сырой указатель CoreApiTable, без обёрток.
-// Cost: ноль; вызовы через таблицу — обычные вербы.
+// Low-level: указатель таблицы через Unsafe_Guard-thunk (причина в реестре,
+// verb=Call); вызовы через таблицу — обычные вербы со своими причинами.
+// Cost: один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 // Thread: как у вызываемого верба.
 template <ReasonTag R>
-const ::dota::detail::CoreApiTable *Table(R) noexcept {
+const dota::detail::CoreApiTable *Table(R) noexcept {
+  const auto *api = detail::Api();
   if (!Available())
     return nullptr;
-  return detail::Api();
+  const dota::detail::CoreApiTable *out = nullptr;
+  Fault f{};
+  if (!api->Unsafe_Guard(&detail::TableThunk, &out,
+                          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(api)),
+                          R::text, &f))
+    return nullptr;
+  return out;
 }
 
 // ---------------------------------------------------------------------------

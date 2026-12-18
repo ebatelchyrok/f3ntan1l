@@ -26214,18 +26214,18 @@ bool RunSuiteRaw(const HostBindings &host,
   }
 
   // 8. A-23: Field читает то же, что хост наблюдает; Step/Cancel/Table — только здесь.
+  // Поле — типизированный FNV-enum schema::FieldId, строк в месте вызова нет;
+  // причина каждого вызова едет в хост через Unsafe_Guard (реестр, verb=Call).
   {
     host.MockReset();
     const dota::Handle h{0x0B00B1E5ULL};
     const int32_t hp = 1337;
     SetSchema(host, h.raw, "m_iHealth", hp);
-    auto f = raw::Field<int32_t>(raw::why<"suite: field health">, h,
-                                 dota::Hash("server.dll"),
-                                 dota::Hash("m_iHealth"));
+    auto f = raw::Field<dota::schema::FieldId::m_iHealth>(
+        raw::why<"suite: field health">, h, dota::low::kClientMod());
     CHECK(f.HasValue() && f.Value() == hp);
-    auto miss = raw::Field<int32_t>(raw::why<"suite: field missing">, h,
-                                    dota::Hash("server.dll"),
-                                    dota::Hash("m_iMana"));
+    auto miss = raw::Field<dota::schema::FieldId::m_iHealthMax>(
+        raw::why<"suite: field missing">, h, dota::low::kClientMod());
     CHECK(!miss.HasValue());
     struct LocalTask {
       int steps = 0;
@@ -26239,6 +26239,40 @@ bool RunSuiteRaw(const HostBindings &host,
     CHECK(raw::Step(raw::why<"suite: step local">, t) && t.steps == 1);
     CHECK(raw::Cancel(raw::why<"suite: cancel local">, t));
     CHECK(raw::Table(raw::why<"suite: table direct">) == api);
+    // Причина дошла до реестра хоста (место вызова видно в инспекторе).
+    bool field_traced = false;
+    {
+      const size_t n = raw::ledger::Count();
+      for (size_t i = 0; i < n; ++i) {
+        auto e = raw::ledger::At(i);
+        if (e && std::string_view(e->reason) == "suite: field health") {
+          field_traced = true;
+          break;
+        }
+      }
+    }
+    CHECK(field_traced);
+    // Обрезанная копия таблицы (модуль без kCapRaw: верб Guard занулён
+    // фильтром хоста, как в секции 7): новые глаголы отказывают, задача
+    // не тронута, понятной причины достаточно (пусто/ложь/nullptr).
+    {
+      auto *mutable_api =
+          const_cast<dota::detail::CoreApiTable *>(api);
+      auto *saved_guard = mutable_api->Unsafe_Guard;
+      auto *saved_ledger_count = mutable_api->Unsafe_LedgerCount;
+      mutable_api->Unsafe_Guard = nullptr;
+      mutable_api->Unsafe_LedgerCount = nullptr;
+      LocalTask denied_task;
+      auto df = raw::Field<dota::schema::FieldId::m_iHealth>(
+          raw::why<"suite: field nocap">, h, dota::low::kClientMod());
+      CHECK(!df.HasValue());
+      CHECK(!raw::Step(raw::why<"suite: step nocap">, denied_task) &&
+            denied_task.steps == 0);
+      CHECK(!raw::Cancel(raw::why<"suite: cancel nocap">, denied_task));
+      CHECK(raw::Table(raw::why<"suite: table nocap">) == nullptr);
+      mutable_api->Unsafe_Guard = saved_guard;
+      mutable_api->Unsafe_LedgerCount = saved_ledger_count;
+    }
   }
 
   host.MockReset();

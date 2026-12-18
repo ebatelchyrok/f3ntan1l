@@ -201,12 +201,12 @@ void Remove() noexcept {
 ## `dota::raw::Field`
 
 ```cpp
-template <typename T, ReasonTag R> requires std::is_trivially_copyable_v<T> ::fn::Option<T> Field(R, ::dota::Handle h, ::dota::Hash32 mod, ::dota::Hash32 field) noexcept {
+template <schema::FieldId Id, ReasonTag R, typename T = typename schema::FieldTrait<Id>::ValueType> requires std::is_trivially_copyable_v<T> fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod) noexcept {
 ```
 
-- **What:** What: сырое поле схемы по хэндлу — то же, что хост и так наблюдает.
-- **Low-level:** Low-level: верб Schema_ReadField 1:1 (+ Handle/WorldPos wire-конверсия).
-- **Cost:** Cost: один верб на вызов, без аллокаций.
+- **What:** What: сырое поле схемы по типизированному id — то же, что хост и так наблюдает.
+- **Low-level:** Low-level: Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos wire-конверсия); причина — в реестре хоста.
+- **Cost:** Cost: один верб Guard + одно чтение поля, без аллокаций.
 - **Thread:** Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
 
 ## `dota::raw::Step`
@@ -216,8 +216,8 @@ template <ReasonTag R, typename Task> bool Step(R, Task &task) noexcept(noexcept
 ```
 
 - **What:** What: ручной шаг задачи — продвинуть фрейм до следующего ожидания.
-- **Low-level:** Low-level: чистый вызов task.Step(), без вербов; гейт — kCapRaw.
-- **Cost:** Cost: ноль сверх стоимости самого шага.
+- **Low-level:** Low-level: task.Step() внутри Unsafe_Guard-thunk; без верба Guard — отказ, не прямой вызов.
+- **Cost:** Cost: один верб Guard сверх стоимости самого шага.
 - **Thread:** Thread: любой, где законен task.Step().
 
 ## `dota::raw::Cancel`
@@ -227,19 +227,19 @@ template <ReasonTag R, typename Task> bool Cancel(R, Task &task) noexcept(noexce
 ```
 
 - **What:** What: ручная отмена задачи с размоткой Defer-цепочки.
-- **Low-level:** Low-level: чистый вызов task.Cancel(), без вербов; гейт — kCapRaw.
-- **Cost:** Cost: ноль сверх стоимости самой отмены.
+- **Low-level:** Low-level: task.Cancel() внутри Unsafe_Guard-thunk; без верба Guard — отказ, не прямой вызов.
+- **Cost:** Cost: один верб Guard сверх стоимости самой отмены.
 - **Thread:** Thread: любой, где законен task.Cancel().
 
 ## `dota::raw::Table`
 
 ```cpp
-template <ReasonTag R> const ::dota::detail::CoreApiTable *Table(R) noexcept {
+template <ReasonTag R> const dota::detail::CoreApiTable *Table(R) noexcept {
 ```
 
 - **What:** What: прямой доступ к X-таблице вербов — единственный легальный путь
-- **Low-level:** Low-level: сырой указатель CoreApiTable, без обёрток.
-- **Cost:** Cost: ноль; вызовы через таблицу — обычные вербы.
+- **Low-level:** Low-level: указатель таблицы через Unsafe_Guard-thunk (причина в реестре).
+- **Cost:** Cost: один верб Guard на вызов (таблицу обычно кэшируют).
 - **Thread:** Thread: как у вызываемого верба.
 
 ## `dota::raw::ledger::Count`

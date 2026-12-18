@@ -451,10 +451,10 @@ inline constexpr TopicId OnGameEventEx = Hash64Str();
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::ui::Icon::Topic::Hash64Str`
+## `dota::ui::Icon::Topic::CMenuWidget`
 
 ```cpp
-inline constexpr TopicId OnModeChanged = Hash64Str();
+public: constexpr CMenuWidget(uint64_t id = 0) noexcept : Base(id) {} ValT Get() const noexcept {
 ```
 
 - **What:** TODO
@@ -462,38 +462,16 @@ inline constexpr TopicId OnModeChanged = Hash64Str();
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::ui::Icon::Topic::Hash64Str`
-
-```cpp
-inline constexpr TopicId OnServiceLost = Hash64Str();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::ui::Icon::Topic::IsLifecycleTopic`
-
-```cpp
-constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
-```
-
-- **What:** What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
-- **Low-level:** exactly these). Receiving them is not middleware, so the host allows them Low-level: pure constexpr equality over the six lifecycle TopicIds, no host verbs.
-- **Cost:** Cost: O(1) compares; no allocation, no locks, constexpr-evaluable.
-- **Thread:** Thread: any thread, any tick phase; no shared state.
-
-## `dota::ui::Icon::CMenuWidget::Set`
+## `dota::ui::Icon::Topic::Set`
 
 ```cpp
 void Set(ValT v) noexcept {
 ```
 
-- **What:** What: writes the widget value into the host (switch/slider/picker).
-- **Low-level:** Low-level: Menu_SetBool/Int/Float/Color verb by widget_id, no-op without API.
-- **Cost:** Cost: one host verb per call; no allocations, no locks.
-- **Thread:** Thread: game tick; do not call from worker threads.
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
 
 ## `dota::ui::Icon::CMenuCombo::Set`
 
@@ -1023,10 +1001,10 @@ void OnUnload() {} };
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `DotaPluginEntry`
+## `dota::ui::Icon::DotaPluginEntry`
 
 ```cpp
-DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \
+} DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \ return ::dota::detail::RegisterPluginImpl<PluginClass>( \ api, out_cb, PluginNameStr, PriorityVal, \ [](PluginClass *
 ```
 
 - **What:** TODO
@@ -1034,10 +1012,10 @@ DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `DotaPluginEntry`
+## `dota::ui::Icon::DotaPluginEntry`
 
 ```cpp
-DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \
+} DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \ return ::dota::detail::RegisterPluginImpl<ScriptClass>( \ api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32
 ```
 
 - **What:** TODO

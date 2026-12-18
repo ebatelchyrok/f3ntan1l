@@ -55,16 +55,16 @@ const T* Ptr() const noexcept { return reinterpret_cast<const T*>(storage_); }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::Option::FromCoro`
+## `fn::Option::__declspec`
 
 ```cpp
-FN_NOINLINE static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+__declspec(noinline) static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 ```
 
-- **What:** What: drain an Option coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
-- **Cost:** Cost: zero (one resume + destroy, no allocation).
-- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
 
 ## `fn::Option::Reset`
 
@@ -241,58 +241,3 @@ template <typename FnT> Option&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invoc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `fn::Option::Inspect`
-
-```cpp
-template <typename FnT> const Option& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
-```
-
-- **What:** What: observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
-- **Cost:** Cost: zero.
-- **Thread:** Thread: any.
-
-## `fn::Option::Inspect`
-
-```cpp
-template <typename FnT> Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
-```
-
-- **What:** What: observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
-- **Cost:** Cost: zero.
-- **Thread:** Thread: any.
-
-## `fn::Option::Try`
-
-```cpp
-detail::OptTryConst<T> Try(std::source_location loc = std::source_location::current()) const& noexcept;
-```
-
-- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
-- **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
-
-## `fn::Option::Try`
-
-```cpp
-detail::OptTryMut<T> Try(std::source_location loc = std::source_location::current()) & noexcept;
-```
-
-- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
-- **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
-
-## `fn::Option::Try`
-
-```cpp
-detail::OptTryMove<T> Try(std::source_location loc = std::source_location::current()) && noexcept;
-```
-
-- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
-- **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.

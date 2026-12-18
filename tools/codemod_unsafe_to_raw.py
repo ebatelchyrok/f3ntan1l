@@ -16,10 +16,11 @@ TrackUnsafeHook и имя ABI-группы Unsafe остаются как ест
 self-test: строки с `Unsafe_` не переписываются).
 
 Scope: plugins/, tests/, sdk/include (кроме generated/ и detail/),
-tools/*.py, justfile и активные доки (docs/raw.md, docs/layers.md,
-docs/plugin-authoring.md, docs/errors/, docs/api/, api_docs_allowlist).
-Намеренно вне scope (история, не код): docs/plan_v3.md,
-docs/sdk_next_steps.md и другие исторические разборы цитируют старое имя.
+tools/*.py, justfile, .github/workflows/ci.yml, BUCK-файлы и активные доки
+(docs/raw.md, docs/layers.md, docs/plugin-authoring.md, docs/errors/,
+docs/api/, docs/sdk_next_steps.md, api_docs_allowlist).
+Намеренно вне scope (замороженная история, не код): docs/plan_v3.md
+и другие исторические разборы цитируют старое имя.
 
 Usage:
     python3 tools/codemod_unsafe_to_raw.py --check   # gate: exit 1, если старое имя осталось
@@ -42,11 +43,13 @@ HOST_ROOT = REPO / "host"
 HOST_SUFFIXES = {".hpp", ".cpp", ".inl"}
 TOOL_FILES = [REPO / "tools" / "check_layers.py"]
 JUSTFILE = REPO / "justfile"
+CI_WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 ALLOWLIST = REPO / "tools" / "api_docs_allowlist.txt"
 ACTIVE_DOCS = [
     REPO / "docs" / "raw.md",
     REPO / "docs" / "layers.md",
     REPO / "docs" / "plugin-authoring.md",
+    REPO / "docs" / "sdk_next_steps.md",
     REPO / "AGENTS.md",
 ]
 ACTIVE_DOC_DIRS = [REPO / "docs" / "errors", REPO / "docs" / "api"]
@@ -72,19 +75,32 @@ REPLACEMENTS = [
     (re.compile(r"(?<![A-Za-z_:])unsafe::"), "raw::"),
     (re.compile(r"tools/unsafe_report\.py"), "tools/raw_report.py"),
     (re.compile(r"docs/unsafe\.md"), "docs/raw.md"),
+    (re.compile(r"\bunsafe\.hpp\b"), "raw.hpp"),
     (re.compile(r"unsafe_header_test"), "raw_header_test"),
     (re.compile(r"unsafe_suite"), "raw_suite"),
     (re.compile(r"RunSuiteUnsafe"), "RunSuiteRaw"),
     (re.compile(r"SUITE UNSAFE"), "SUITE RAW"),
     (re.compile(r"\[Suite UNSAFE\]"), "[Suite RAW]"),
+    (re.compile(r"Suite UNSAFE"), "Suite RAW"),
     (re.compile(r"\bunsafe-report\b"), "raw-report"),
 ]
 
-# Gate-паттерны: остаток старого имени после миграции.
+# Gate-паттерны: остаток старого имени после миграции. Покрывает каждую
+# форму из REPLACEMENTS (включая пути удалённых файлов и старое имя
+# ABI-заголовка): всё, что переименовывается, тем же списком и ловится.
 GATE_RES = [
     re.compile(r"\bdota::unsafe\b"),
     re.compile(r"dota/unsafe\.hpp"),
+    re.compile(r"dota/unsafe_abi\.hpp"),
     re.compile(r"(?<![A-Za-z_:])unsafe::"),
+    re.compile(r"tools/unsafe_report\.py"),
+    re.compile(r"docs/unsafe\.md"),
+    re.compile(r"unsafe_header_test"),
+    re.compile(r"RunSuiteUnsafe"),
+    re.compile(r"SUITE UNSAFE"),
+    re.compile(r"\[Suite UNSAFE\]"),
+    re.compile(r"Suite UNSAFE"),
+    re.compile(r"\bunsafe-report\b"),
 ]
 
 
@@ -109,6 +125,12 @@ def iter_targets():
     files.extend(f for f in TOOL_FILES if f.is_file())
     if JUSTFILE.is_file():
         files.append(JUSTFILE)
+    if CI_WORKFLOW.is_file():
+        files.append(CI_WORKFLOW)
+    for buck_root in (REPO / "host", REPO / "plugins", REPO / "tests",
+                      REPO / "sdk", REPO / "bzl"):
+        if buck_root.is_dir():
+            files.extend(sorted(buck_root.rglob("BUCK")))
     if ALLOWLIST.is_file():
         files.append(ALLOWLIST)
     for doc in ACTIVE_DOCS:
@@ -201,6 +223,11 @@ def do_self_test() -> int:
           "abi header include rewritten")
     check("Unsafe_Guard" in new and "Unsafe_LedgerCount" in new, "ABI verbs kept")
     check("UnsafeFault" in new and "TrackUnsafeHook" in new, "ABI types kept")
+    check(rewrite("run tools/unsafe_report.py, see docs/unsafe.md\n") ==
+          "run tools/raw_report.py, see docs/raw.md\n",
+          "tool/doc paths rewritten")
+    check(rewrite('#include "unsafe.hpp"\n') == '#include "raw.hpp"\n',
+          "bare header name rewritten")
 
     # 2. --check на чистом дереве проходит, на грязном падает.
     with tempfile.TemporaryDirectory() as tmp:
@@ -208,10 +235,15 @@ def do_self_test() -> int:
         (t / "p.cpp").write_text('#include <dota/raw.hpp>\n', encoding="utf-8")
         (t / "q.cpp").write_text('auto x = dota::unsafe::Peek<int>(w, a);\n',
                                  encoding="utf-8")
+        (t / "r.cpp").write_text('#include "dota/unsafe_abi.hpp"\n',
+                                 encoding="utf-8")
         clean = [e for e in gate_errors_on([t / "p.cpp"], t)]
         dirty = [e for e in gate_errors_on([t / "q.cpp"], t)]
+        dirty_abi = [e for e in gate_errors_on([t / "r.cpp"], t)]
         check(not clean, "clean file passes")
         check(len(dirty) == 1 and "q.cpp" in dirty[0], "dirty file fails")
+        check(len(dirty_abi) == 1 and "r.cpp" in dirty_abi[0],
+              "abi include leftover fails")
 
     if failures:
         sys.stderr.write("codemod self-test FAILED:\n")

@@ -1,16 +1,5 @@
 # API: `sdk/include/fn/flat_map.hpp`
 
-## `fn::FlatMap::Bump`
-
-```cpp
-void Bump() noexcept { ++mut_; }
-```
-
-- **What:** What: bump the mutation generation after a mutating op.
-- **Low-level:** Low-level: counter increment, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only.
-
 ## `fn::FlatMap::HashKey`
 
 ```cpp
@@ -66,17 +55,6 @@ void SkipEmpty() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::FlatMap::BasicIterator::Check`
-
-```cpp
-void Check() const noexcept {
-```
-
-- **What:** What: trap on use after the map was mutated.
-- **Low-level:** Low-level: generation compare, no host verbs.
-- **Cost:** Cost: one branch, no locks.
-- **Thread:** Thread: owning thread only.
-
 ## `fn::FlatMap::Clear`
 
 ```cpp
@@ -113,7 +91,7 @@ V& GetOrInsert(const K& key, V default_val) {
 ## `fn::FlatMap::begin`
 
 ```cpp
-Iterator begin() noexcept { return Iterator(buckets_, cap_, 0, this); }
+Iterator begin() noexcept { return Iterator(buckets_, cap_, 0); }
 ```
 
 - **What:** TODO
@@ -124,7 +102,7 @@ Iterator begin() noexcept { return Iterator(buckets_, cap_, 0, this); }
 ## `fn::FlatMap::end`
 
 ```cpp
-Iterator end() noexcept { return Iterator(buckets_, cap_, cap_, this); }
+Iterator end() noexcept { return Iterator(buckets_, cap_, cap_); }
 ```
 
 - **What:** TODO
@@ -135,7 +113,7 @@ Iterator end() noexcept { return Iterator(buckets_, cap_, cap_, this); }
 ## `fn::FlatMap::begin`
 
 ```cpp
-ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0); }
 ```
 
 - **What:** TODO
@@ -146,7 +124,7 @@ ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0, t
 ## `fn::FlatMap::end`
 
 ```cpp
-ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
+ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_); }
 ```
 
 - **What:** TODO
@@ -157,7 +135,7 @@ ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_, 
 ## `fn::FlatMap::cbegin`
 
 ```cpp
-ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0); }
 ```
 
 - **What:** TODO
@@ -168,7 +146,7 @@ ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0, 
 ## `fn::FlatMap::cend`
 
 ```cpp
-ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
+ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_); }
 ```
 
 - **What:** TODO
@@ -274,50 +252,6 @@ uint32_t Size() const noexcept { return count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `fn::FlatMap::Len`
-
-```cpp
-uint32_t Len() const noexcept { return count_; }
-```
-
-- **What:** What: live entry count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
-
-## `fn::FlatMap::At`
-
-```cpp
-Option<V*> At(const K& key) noexcept {
-```
-
-- **What:** What: checked value access, empty Option when the key is missing.
-- **Low-level:** Low-level: open-addressing probe, no host verbs.
-- **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: owning thread only.
-
-## `fn::FlatMap::At`
-
-```cpp
-Option<const V*> At(const K& key) const noexcept {
-```
-
-- **What:** What: checked const value access, empty Option when the key is missing.
-- **Low-level:** Low-level: open-addressing probe, no host verbs.
-- **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: any thread while the map is not mutated.
-
-## `fn::FlatMap::Mutation`
-
-```cpp
-uint32_t Mutation() const noexcept { return mut_; }
-```
-
-- **What:** What: mutation generation, bumps on every mutating op.
-- **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
 
 ## `fn::FlatMap::Empty`
 

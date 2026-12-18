@@ -38,11 +38,11 @@
 | `fn/` | да | только allowlist ниже | нет (R1) | нет (R1) |
 | `sdk/` (остальной) | да | да | нет (R1) | нет (R1) |
 | `host/` | да | да | да (свой слой) | нет (R2) |
-| `plugins/` | да | да (кроме `unsafe.hpp`) | нет (R2) | да (свой слой) |
+| `plugins/` | да | да (кроме `raw.hpp`) | нет (R2) | да (свой слой) |
 
 - R1 (вверх): `sdk → host`, `fn → sdk` вне allowlist, и так далее.
 - R2 (вбок): `host ↔ plugins` — пиры, рёбра запрещены в обе стороны.
-- R3 (`unsafe`): `dota/raw.hpp` — только из `plugins/experimental/**`
+- R3 (`raw`): `dota/raw.hpp` — только из `plugins/experimental/**`
   и `plugins/unsafe/**`; хост реализует вербы, но заголовок не включает.
 
 ## Allowlist исключений

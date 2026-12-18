@@ -482,37 +482,10 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-201 review round 1: 11768611 + 197 (cast_types.hpp AbilityState::NoHealth
 # + Describe case; closure membership unchanged at 82 files) = 11768808,
 # re-measured via this tool's output; re-pinned to fact.
-# SAM-206 (plan_v3 B3-23): 11768808 + 137 (unsafe_abi.hpp 4607 -> raw_abi.hpp
-# 4748: переименование unsafe -> raw + строки про заморозку ABI; bridge_def.hpp
-# -4 за счёт тех же переименований в комментариях; состав closure не менялся,
-# 82 файла, omni 2.26x) = 11768945, перемерено этим инструментом на этом
-# дереве; re-pinned to fact.
-# Merge SAM-208 + dev SAM-201 (earlier attempt, union): 11765280 (base) + 801
-# (SAM-208) + 3528 (dev SAM-201 + review round 1, disjoint files) =
-# 11769609 at 82 files, re-measured via this tool's output on the merged
-# tree (file count unchanged, omni ratio steady at 2.27x); re-pinned to fact.
-# Merge SAM-195 + dev SAM-201 (union): 11768808 (dev: SAM-201
-# AbilityState/Describe/CAbility::State/Live verbs + round-1 NoHealth,
-# 82 files) + 2733 (SAM-195 Exec verbs: bridge_def +1013,
-# abi_autogen +538, CI fix 2 +234, round 2 +948, disjoint files:
-# cast_types.hpp/entities.hpp/live.hpp/script.hpp carry dev exact) =
-# 11771541 at 82 files, re-measured via this tool's output on the merged
-# tree (per-side deltas add exactly, no member left the closure, omni ratio
-# steady at ~2.27x); re-pinned to fact.
-# Merge SAM-208 + dev SAM-195/SAM-201 (union): 11771541 (dev: SAM-201 +
-# SAM-195 Exec verbs) + 801 (SAM-208: reliability.hpp FlightRecorder
-# chain_id + services.hpp Contract + particles/monitors/menu/context,
-# disjoint files) = 11772820 at 82 files (+1279 over the dev pin: +801
-# SAM-208 headers + 478 union history comments in abi_autogen.hpp, both in
-# the closure), re-measured via this tool's output on the merged tree;
-# re-pinned to fact.
-# Merge SAM-206 + dev SAM-195/SAM-201/SAM-208 (this merge, union):
-# 11772820 (dev: SAM-201 + SAM-195 Exec verbs + SAM-208 headers/history)
-# + 137 (HEAD-only SAM-206: unsafe_abi.hpp 4607 -> raw_abi.hpp 4748 rename +
-# ABI-freeze notes, bridge_def.hpp -4 comment renames, disjoint files) =
-# 11772957 at 82 files, re-measured via this tool's output on the merged
-# tree (per-side deltas add exactly: 11771541 + 1279 + 137, no member left
-# the closure, omni ratio steady at 2.27x); re-pinned to fact.
+# SAM-206 (plan_v3 B3-23): +137 over the merge pin below (unsafe_abi.hpp 4607
+# -> raw_abi.hpp 4748 rename + ABI-freeze notes, bridge_def.hpp -4 comment
+# renames; closure membership unchanged at 82 files) = 11772957, re-measured
+# via this tool's output on this tree; re-pinned to fact.
 CLOSURE_BYTES_PIN = 11772957
 
 # R2: frozen families without per-wrapper asserts. Value = migration that

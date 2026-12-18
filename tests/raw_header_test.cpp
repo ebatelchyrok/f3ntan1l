@@ -8,6 +8,10 @@
 
 #include <dota/raw.hpp>
 
+#include <dota/generated/schema_field_ids.gen.hpp>
+#include <dota/generated/schema_field_traits.gen.hpp>
+#include <dota/low.hpp>
+
 #include <cstdio>
 #include <cstring>
 #include <span>
@@ -93,11 +97,12 @@ int HookStub(int a, int b) { return a - b; }
 bool FakeSchemaRead(dota::Handle h, dota::Hash32 mod,
                     std::span<const dota::Hash32> chain, void *out, size_t n) {
   (void)mod;
-  if (!h.IsValid() || chain.empty() || n != sizeof(int))
+  if (!h.IsValid() || chain.empty() || n != sizeof(int32_t))
     return false;
-  if (chain[0] != dota::Hash("m_iHealth"))
+  if (chain[0] !=
+      static_cast<dota::Hash32>(dota::schema::FieldId::m_iHealth))
     return false;
-  *static_cast<int *>(out) = 1337;
+  *static_cast<int32_t *>(out) = 1337;
   return true;
 }
 
@@ -124,8 +129,8 @@ int main() {
     // Новые вербы A-23 без kCapRaw: пусто/ложь/nullptr, задача не тронута.
     dota::Handle h;
     h.raw = 1;
-    auto f = Field<int>(why<"header test: field denied">, h,
-                       dota::Hash("server.dll"), dota::Hash("m_iHealth"));
+    auto f = Field<dota::schema::FieldId::m_iHealth>(
+        why<"header test: field denied">, h, dota::low::kClientMod());
     CHECK(!f.HasValue());
     FakeTask t;
     CHECK(!Step(why<"header test: step denied">, t) && t.steps == 0);
@@ -221,23 +226,27 @@ int main() {
   }
 
   // Field/Step/Cancel/Table с kCapRaw: чтение поля, шаги, прямой доступ.
+  // Причина едет в хост через Unsafe_Guard: фейк пишет её в g_reasons.
   {
     dota::Handle h;
     h.raw = 1;
-    auto f = Field<int>(why<"header test: field ok">, h,
-                        dota::Hash("server.dll"), dota::Hash("m_iHealth"));
+    auto f = Field<dota::schema::FieldId::m_iHealth>(
+        why<"header test: field ok">, h, dota::low::kClientMod());
     CHECK(f.HasValue() && f.Value() == 1337);
-    auto miss = Field<int>(why<"header test: field unknown">, h,
-                           dota::Hash("server.dll"), dota::Hash("m_iMana"));
+    CHECK(!g_reasons.empty() &&
+          g_reasons.back() == "header test: field ok");
+    auto miss = Field<dota::schema::FieldId::m_iHealthMax>(
+        why<"header test: field unknown">, h, dota::low::kClientMod());
     CHECK(!miss.HasValue());
     dota::Handle dead;
-    auto gone = Field<int>(why<"header test: field dead handle">, dead,
-                           dota::Hash("server.dll"), dota::Hash("m_iHealth"));
+    auto gone = Field<dota::schema::FieldId::m_iHealth>(
+        why<"header test: field dead handle">, dead, dota::low::kClientMod());
     CHECK(!gone.HasValue());
     FakeTask t;
     CHECK(Step(why<"header test: step ok">, t) && t.steps == 1);
     CHECK(Cancel(why<"header test: cancel ok">, t) && t.cancels == 1);
     CHECK(Table(why<"header test: table ok">) == &table);
+    CHECK(!g_reasons.empty() && g_reasons.back() == "header test: table ok");
   }
 
   // Addr: арифметика и приведение.

@@ -77,39 +77,6 @@ bool InActiveSlot() const noexcept { return CItem(this->h_).InActiveSlot(); }
 - **Cost:** Cost: no allocation; one schema read.
 - **Thread:** Thread: game thread, tick phase that may read entities.
 
-## `dota::ItemOf::InBackpack`
-
-```cpp
-bool InBackpack() const noexcept { return CItem(this->h_).InBackpack(); }
-```
-
-- **What:** What: True when the item sits in one of the three backpack slots.
-- **Low-level:** Low-level: CItem::InBackpack (slot index check).
-- **Cost:** Cost: no allocation; one schema read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
-
-## `dota::ItemOf::InStash`
-
-```cpp
-bool InStash() const noexcept { return CItem(this->h_).InStash(); }
-```
-
-- **What:** What: True when the item sits in one of the six stash slots.
-- **Low-level:** Low-level: CItem::InStash (slot index check).
-- **Cost:** Cost: no allocation; one schema read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
-
-## `dota::ItemOf::Ready`
-
-```cpp
-bool Ready() const noexcept { return CItem(this->h_).IsReady(); }
-```
-
-- **What:** What: Typed readiness (cooldown elapsed, no post-damage block).
-- **Low-level:** Low-level: CItem::IsReady.
-- **Cost:** Cost: no allocation; one verb read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
-
 ## `dota::ItemOf::GetCost`
 
 ```cpp

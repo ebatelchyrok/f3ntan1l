@@ -157,8 +157,9 @@ jobs:
       - name: layer dependency gate
         if: ${{ !cancelled() }}
         run: just check-layers
-      # SAM-206 (plan_v3 B3-23): dota::unsafe -> dota::raw, старого имени нет.
-      - name: no dota::unsafe mentions (raw rename gate)
+      # SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw),
+      # старого имени нет.
+      - name: raw rename gate (no legacy unsafe-layer mentions)
         if: ${{ !cancelled() }}
         run: just raw-grep-check
       # SAM-193 (plan_v3 R-15/U-05): единый индекс ошибок E-xxxx.

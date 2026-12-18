@@ -11,17 +11,6 @@ constexpr size_t size() const noexcept { return n_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::ArrayView::Len`
-
-```cpp
-constexpr size_t Len() const noexcept { return n_; }
-```
-
-- **What:** What: live element count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
-
 ## `fn::ArrayView::empty`
 
 ```cpp
@@ -32,17 +21,6 @@ constexpr bool empty() const noexcept { return n_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `fn::ArrayView::At`
-
-```cpp
-Option<const T*> At(size_t i) const noexcept {
-```
-
-- **What:** What: checked element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
 
 ## `fn::ArrayView::front`
 
@@ -121,17 +99,6 @@ constexpr size_t size() const noexcept { return n_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::Span::Len`
-
-```cpp
-constexpr size_t Len() const noexcept { return n_; }
-```
-
-- **What:** What: live element count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
-
 ## `fn::Span::empty`
 
 ```cpp
@@ -142,17 +109,6 @@ constexpr bool empty() const noexcept { return n_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `fn::Span::At`
-
-```cpp
-Option<T*> At(size_t i) const noexcept {
-```
-
-- **What:** What: checked element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
 
 ## `fn::Span::front`
 
@@ -264,17 +220,6 @@ static constexpr size_t size() noexcept { return N; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::Array::Len`
-
-```cpp
-static constexpr size_t Len() noexcept { return N; }
-```
-
-- **What:** What: slot count, fn spelling of size().
-- **Low-level:** Low-level: constant, no host verbs.
-- **Cost:** Cost: free.
-- **Thread:** Thread: any thread.
-
 ## `fn::Array::empty`
 
 ```cpp
@@ -285,28 +230,6 @@ static constexpr bool empty() noexcept { return false; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `fn::Array::At`
-
-```cpp
-Option<T*> At(size_t i) noexcept {
-```
-
-- **What:** What: checked element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
-
-## `fn::Array::At`
-
-```cpp
-Option<const T*> At(size_t i) const noexcept {
-```
-
-- **What:** What: checked const element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
 
 ## `fn::Array::front`
 

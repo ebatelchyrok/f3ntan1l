@@ -39,32 +39,10 @@ fn::Option<AbilityId> TalentAt(int level) const noexcept {
 template <typename Talent> bool Talent() const noexcept {
 ```
 
-- **What:** What: Same typed check under the historical name.
-- **Low-level:** Low-level: Has<Talent> after the same [SAM181-E01] guards, so a
+- **What:** What: Typed check: is the talent type T (talents::X) learned on this hero.
+- **Low-level:** Low-level: TalentIsLearned(T::kId).
 - **Cost:** Cost: no allocation; one level read.
 - **Thread:** Thread: game thread, tick phase that may read entities.
-
-## `dota::HeroOf::TalentTierOf`
-
-```cpp
-static constexpr int TalentTierOf(AbilityId talent) noexcept {
-```
-
-- **What:** What: Unlock level of a talent id for this hero (10/15/20/25, else 0).
-- **Low-level:** Low-level: constexpr scan of at most 8 table entries; no verbs.
-- **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread; static table data.
-
-## `dota::HeroOf::TalentTier`
-
-```cpp
-template <typename Talent> static constexpr int TalentTier() noexcept {
-```
-
-- **What:** What: Unlock level of the talent type T for this hero (10/15/20/25).
-- **Low-level:** Low-level: TalentTierOf(T::kId).
-- **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread; static table data.
 
 ## `dota::HeroOf::Facets`
 

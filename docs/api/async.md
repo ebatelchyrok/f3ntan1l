@@ -132,28 +132,6 @@ void SetStopToken(fn::StopToken t) noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Task::SetStopReason`
-
-```cpp
-void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
-```
-
-- **What:** What: inject the owner's reason slot so a parked frame carries it.
-- **Low-level:** Low-level: pointer store into the promise, no verbs.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
-
-## `dota::Task::StopReasonCode`
-
-```cpp
-uint8_t StopReasonCode(uint8_t dflt) const noexcept {
-```
-
-- **What:** What: raw cancellation-reason code from the owner's cancel source
-- **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
-
 ## `dota::Task::Step`
 
 ```cpp
@@ -220,28 +198,6 @@ HandleType Release() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Task::ChildAwaiter::SiteFile`
-
-```cpp
-const char* SiteFile() const noexcept { return site_file_; }
-```
-
-- **What:** What: файл пользовательского co_await (заголовок при прямом пути).
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
-
-## `dota::Task::ChildAwaiter::SiteLine`
-
-```cpp
-uint32_t SiteLine() const noexcept { return site_line_; }
-```
-
-- **What:** What: строка пользовательского co_await.
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
-
 ## `dota::Task::ChildAwaiter::await_ready`
 
 ```cpp
@@ -256,7 +212,7 @@ bool await_ready() noexcept {
 ## `dota::Task::ChildAwaiter::await_suspend`
 
 ```cpp
-template <typename Promise> std::coroutine_handle<> await_suspend( std::coroutine_handle<Promise> h) noexcept {
+template <typename Promise> void await_suspend(std::coroutine_handle<Promise> h) noexcept {
 ```
 
 - **What:** TODO
@@ -296,28 +252,6 @@ void SetStopToken(fn::StopToken t) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `dota::Task::SetStopReason`
-
-```cpp
-void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
-```
-
-- **What:** What: inject the owner's reason slot so a parked frame carries it.
-- **Low-level:** Low-level: pointer store into the promise, no verbs.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
-
-## `dota::Task::StopReasonCode`
-
-```cpp
-uint8_t StopReasonCode(uint8_t dflt) const noexcept {
-```
-
-- **What:** What: raw cancellation-reason code from the owner's cancel source
-- **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
 
 ## `dota::Task::Step`
 
@@ -374,28 +308,6 @@ HandleType Release() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Task::ChildAwaiter::SiteFile`
-
-```cpp
-const char* SiteFile() const noexcept { return site_file_; }
-```
-
-- **What:** What: файл пользовательского co_await (заголовок при прямом пути).
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
-
-## `dota::Task::ChildAwaiter::SiteLine`
-
-```cpp
-uint32_t SiteLine() const noexcept { return site_line_; }
-```
-
-- **What:** What: строка пользовательского co_await.
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
-
 ## `dota::Task::ChildAwaiter::await_ready`
 
 ```cpp
@@ -410,7 +322,7 @@ bool await_ready() noexcept {
 ## `dota::Task::ChildAwaiter::await_suspend`
 
 ```cpp
-template <typename Promise> std::coroutine_handle<> await_suspend( std::coroutine_handle<Promise> h) noexcept {
+template <typename Promise> void await_suspend(std::coroutine_handle<Promise> h) noexcept {
 ```
 
 - **What:** TODO
@@ -421,7 +333,7 @@ template <typename Promise> std::coroutine_handle<> await_suspend( std::coroutin
 ## `dota::Task::ChildAwaiter::await_resume`
 
 ```cpp
-void await_resume() noexcept {
+void await_resume() noexcept {} };
 ```
 
 - **What:** TODO
@@ -439,14 +351,3 @@ static Task Completed() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `dota::Await`
-
-```cpp
-template <typename T> typename Task<T>::ChildAwaiter Await( Task<T> &&t, std::source_location loc = std::source_location::current()) noexcept {
-```
-
-- **What:** What: co_await-адаптер с точкой вызова (точный AsyncFrame, R-16).
-- **Low-level:** Low-level: ChildAwaiter с source_location вызывающего, ни во что не lowers.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: owning thread.
