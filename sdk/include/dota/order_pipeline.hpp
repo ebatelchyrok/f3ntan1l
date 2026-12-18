@@ -539,6 +539,119 @@ LinkAuth<Ctx> AuthorizeOrderLinks(const LinkDecl<Ctx> *decls, uint32_t n,
   return out;
 }
 
+// Контекст ордера в конвейере: спека + выведенные тир/слот + жизнь +
+// цепочка для рекордера + версии мира для оптимистической проверки.
+struct OrderCtx {
+  OrderSpec spec{};
+  OrderSlot slot = OrderSlot::Other;
+  OrderTier tier = OrderTier::Action;
+  OrderLife life = OrderLife::Intent;
+  OrderChain chain{};
+  uint32_t plugin = 0; // стабильный ID: индекс в списке плагинов пользователя
+  uint64_t tick = 0;
+  bool started = false; // Ticket уже Started (инкумбент арбитража M-05 п.2)
+  uint32_t target_version = 0; // тик изменения цели на момент решения (M-07)
+  uint32_t unit_version = 0;   // тик изменения юнита на момент решения
+  const char *note = nullptr;  // статическая причина Stop/Failed/Replaced
+  orders::OrderError error = orders::OrderError::Internal; // тип Failed
+  bool own = true;         // ордер свой для владельца цепочки (M-12)
+  bool user_order = false; // origin == User (M-04): только с kCapUserOrders
+  bool coalesced = false;      // Replaced коалесценцией (уплотнить), не боем
+  uint32_t replaced_by = 0;    // победитель при Replaced (kNoPlugin = нет)
+  Ticket *ticket = nullptr;    // опциональный borrow: исход зеркалится в него
+
+  // What: монотонно двинуть жизнь вперёд (назад — no-op, терминал — липкий).
+  // Low-level: сравнение рангов, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void Advance(OrderLife l) noexcept {
+    if (life == OrderLife::Failed || life == OrderLife::Replaced)
+      return;
+    if (detail_pipe::LifeRank(l) > detail_pipe::LifeRank(life))
+      life = l;
+  }
+
+  // What: перевести в Failed с типизированной причиной M-07: строка — для
+  // журнала, error — для потребителя (Ticket::Fail(), матчинг без парсинга
+  // строк). Терминалы липкие: повторный Fail после Failed/Replaced/Done —
+  // no-op, первая причина не затирается. Исход зеркалится в привязанный
+  // Ticket через NoteFailed (контракт BindTicket).
+  // Low-level: поля + Ticket::NoteFailed при bound-тикете, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void Fail(const char *why, orders::OrderError e) noexcept {
+    if (life == OrderLife::Done || life == OrderLife::Failed ||
+        life == OrderLife::Replaced)
+      return;
+    life = OrderLife::Failed;
+    note = why;
+    error = e;
+    if (ticket != nullptr)
+      ticket->NoteFailed(e);
+  }
+
+  // What: остановить звеном (M-01 Stop) со статической причиной.
+  // Low-level: Fail с Vetoed (снят до движка), без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void Stop(const char *why,
+            orders::OrderError e = orders::OrderError::Vetoed) noexcept {
+    Fail(why, e);
+  }
+
+  // What: отметить перебитие победителем (M-05): жизнь Replaced, победитель
+  // и причина — в контекст; зеркалится в привязанный Ticket (запись в общий
+  // журнал конфликтов делает Arbitrate). Терминал липкий: повторное
+  // перебитие или Fail после Replaced — no-op, первый победитель
+  // сохраняется.
+  // Low-level: поля + Ticket::NoteReplaced при bound-тикете, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteReplacedBy(uint32_t winner, const char *why) noexcept {
+    if (life == OrderLife::Done || life == OrderLife::Failed ||
+        life == OrderLife::Replaced)
+      return;
+    life = OrderLife::Replaced;
+    replaced_by = winner;
+    note = why;
+    if (ticket != nullptr)
+      ticket->NoteReplaced();
+  }
+
+  // What: привязать Ticket для зеркалирования исхода (borrow, не владеет).
+  // После привязки конвейер владеет приказом: NormalizeOrder и звенья правят
+  // ctx.spec, а тикет получает копию через SyncSpec (успех — ещё и
+  // NotePipePassed); отказ (Fail/Replaced) зеркалится в тикет и EnsureSent
+  // уже не отправляет.
+  // Low-level: указатель, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void BindTicket(Ticket *t) noexcept { ticket = t; }
+
+  // What: запомнить версии мира на момент решения (M-07).
+  // Low-level: поля, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void RememberVersions(uint32_t target_ver, uint32_t unit_ver) noexcept {
+    target_version = target_ver;
+    unit_version = unit_ver;
+  }
+
+  // What: оптимистическая проверка M-07: версии сошлись — true; цель/юнит
+  // изменились — Failed со Stale (типизировано: error + зеркало в Ticket)
+  // и false (каст в труп не уходит в движок).
+  // Low-level: сравнение полей + Fail, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой (между решением и отправкой).
+  bool CheckFresh(uint32_t cur_target_ver, uint32_t cur_unit_ver) noexcept {
+    if (cur_target_ver != target_version || cur_unit_ver != unit_version) {
+      Fail("stale world version", orders::OrderError::Stale);
+      return false;
+    }
+    return true;
+  }
+};
+
 // Итог разбора экспорта DotaPluginOrderLinks в декларации.
 struct OrderLinksParse {
   const char *error = nullptr; // nullptr = ok, иначе статический текст
@@ -882,119 +995,6 @@ OrderResolution<Ctx, Max> ResolveOrder(const LinkDecl<Ctx> *decls,
   out.count = n;
   return out;
 }
-
-// Контекст ордера в конвейере: спека + выведенные тир/слот + жизнь +
-// цепочка для рекордера + версии мира для оптимистической проверки.
-struct OrderCtx {
-  OrderSpec spec{};
-  OrderSlot slot = OrderSlot::Other;
-  OrderTier tier = OrderTier::Action;
-  OrderLife life = OrderLife::Intent;
-  OrderChain chain{};
-  uint32_t plugin = 0; // стабильный ID: индекс в списке плагинов пользователя
-  uint64_t tick = 0;
-  bool started = false; // Ticket уже Started (инкумбент арбитража M-05 п.2)
-  uint32_t target_version = 0; // тик изменения цели на момент решения (M-07)
-  uint32_t unit_version = 0;   // тик изменения юнита на момент решения
-  const char *note = nullptr;  // статическая причина Stop/Failed/Replaced
-  orders::OrderError error = orders::OrderError::Internal; // тип Failed
-  bool own = true;         // ордер свой для владельца цепочки (M-12)
-  bool user_order = false; // origin == User (M-04): только с kCapUserOrders
-  bool coalesced = false;      // Replaced коалесценцией (уплотнить), не боем
-  uint32_t replaced_by = 0;    // победитель при Replaced (kNoPlugin = нет)
-  Ticket *ticket = nullptr;    // опциональный borrow: исход зеркалится в него
-
-  // What: монотонно двинуть жизнь вперёд (назад — no-op, терминал — липкий).
-  // Low-level: сравнение рангов, без вербов хоста.
-  // Cost: ноль.
-  // Thread: игровой.
-  void Advance(OrderLife l) noexcept {
-    if (life == OrderLife::Failed || life == OrderLife::Replaced)
-      return;
-    if (detail_pipe::LifeRank(l) > detail_pipe::LifeRank(life))
-      life = l;
-  }
-
-  // What: перевести в Failed с типизированной причиной M-07: строка — для
-  // журнала, error — для потребителя (Ticket::Fail(), матчинг без парсинга
-  // строк). Терминалы липкие: повторный Fail после Failed/Replaced/Done —
-  // no-op, первая причина не затирается. Исход зеркалится в привязанный
-  // Ticket через NoteFailed (контракт BindTicket).
-  // Low-level: поля + Ticket::NoteFailed при bound-тикете, без вербов.
-  // Cost: ноль.
-  // Thread: игровой.
-  void Fail(const char *why, orders::OrderError e) noexcept {
-    if (life == OrderLife::Done || life == OrderLife::Failed ||
-        life == OrderLife::Replaced)
-      return;
-    life = OrderLife::Failed;
-    note = why;
-    error = e;
-    if (ticket != nullptr)
-      ticket->NoteFailed(e);
-  }
-
-  // What: остановить звеном (M-01 Stop) со статической причиной.
-  // Low-level: Fail с Vetoed (снят до движка), без вербов хоста.
-  // Cost: ноль.
-  // Thread: игровой.
-  void Stop(const char *why,
-            orders::OrderError e = orders::OrderError::Vetoed) noexcept {
-    Fail(why, e);
-  }
-
-  // What: отметить перебитие победителем (M-05): жизнь Replaced, победитель
-  // и причина — в контекст; зеркалится в привязанный Ticket (запись в общий
-  // журнал конфликтов делает Arbitrate). Терминал липкий: повторное
-  // перебитие или Fail после Replaced — no-op, первый победитель
-  // сохраняется.
-  // Low-level: поля + Ticket::NoteReplaced при bound-тикете, без вербов.
-  // Cost: ноль.
-  // Thread: игровой.
-  void NoteReplacedBy(uint32_t winner, const char *why) noexcept {
-    if (life == OrderLife::Done || life == OrderLife::Failed ||
-        life == OrderLife::Replaced)
-      return;
-    life = OrderLife::Replaced;
-    replaced_by = winner;
-    note = why;
-    if (ticket != nullptr)
-      ticket->NoteReplaced();
-  }
-
-  // What: привязать Ticket для зеркалирования исхода (borrow, не владеет).
-  // После привязки конвейер владеет приказом: NormalizeOrder и звенья правят
-  // ctx.spec, а тикет получает копию через SyncSpec (успех — ещё и
-  // NotePipePassed); отказ (Fail/Replaced) зеркалится в тикет и EnsureSent
-  // уже не отправляет.
-  // Low-level: указатель, без вербов хоста.
-  // Cost: ноль.
-  // Thread: игровой.
-  void BindTicket(Ticket *t) noexcept { ticket = t; }
-
-  // What: запомнить версии мира на момент решения (M-07).
-  // Low-level: поля, без вербов хоста.
-  // Cost: ноль.
-  // Thread: игровой.
-  void RememberVersions(uint32_t target_ver, uint32_t unit_ver) noexcept {
-    target_version = target_ver;
-    unit_version = unit_ver;
-  }
-
-  // What: оптимистическая проверка M-07: версии сошлись — true; цель/юнит
-  // изменились — Failed со Stale (типизировано: error + зеркало в Ticket)
-  // и false (каст в труп не уходит в движок).
-  // Low-level: сравнение полей + Fail, без вербов хоста.
-  // Cost: ноль.
-  // Thread: игровой (между решением и отправкой).
-  bool CheckFresh(uint32_t cur_target_ver, uint32_t cur_unit_ver) noexcept {
-    if (cur_target_ver != target_version || cur_unit_ver != unit_version) {
-      Fail("stale world version", orders::OrderError::Stale);
-      return false;
-    }
-    return true;
-  }
-};
 
 inline constexpr uint32_t kNoPlugin = 0xFFFFFFFFu;
 
