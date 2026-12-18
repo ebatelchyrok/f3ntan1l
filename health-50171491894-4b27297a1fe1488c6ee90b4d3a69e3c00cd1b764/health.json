@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-17",
+  "release": "11300839",
+  "generated_share": {
+    "value": 0.7318,
+    "generated_lines": 287099,
+    "total_lines": 392331
+  },
+  "codegen_manual_overrides": 0,
+  "catalog_coverage": {
+    "value": 0.4634,
+    "components": {
+      "abilities": 0.6927,
+      "heroes": 1.0,
+      "items": 1.0,
+      "specials": 0.4043,
+      "hero_abilities": 0.0735,
+      "active_items": 0.0,
+      "buffs": 0.0,
+      "talents": 0.0,
+      "events": 1.0
+    },
+    "source": "tools/coverage/baseline.json"
+  },
+  "edit_cycle_minutes": null,
+  "edit_cycle_note": "needs CI timing data (plan U-07), not measurable hermetically",
+  "patch_to_host_hours": null,
+  "patch_to_host_note": "needs a release log with game-patch dates",
+  "broken_corpus_plugins": 0,
+  "broken_corpus_note": "corpus plugins mentioning removed verbs",
+  "expired_flags": 0
+}
