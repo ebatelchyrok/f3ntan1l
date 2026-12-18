@@ -14,11 +14,15 @@
   python3 tools/f3n.py ps --input <снимок.json>
   python3 tools/f3n.py watch --src <obj> --dest <obj> [--once]
 
-Глобальный флаг --json даёт машинный вывод для CI. Коды выхода: 0 успех,
-1 провал проверки, 2 ошибка использования. `f3n build` настоящего
-компилятора не заменяет: в дереве репозитория он зовёт buck2
-(DLL + CRT-free COFF), вне дерева делает предпроверку исходников и
-печатает COFF-заглушку с теми же правами (честно помечена как stub).
+Глобальный флаг --json (до или после подкоманды) даёт машинный вывод
+для CI. Коды выхода: 0 успех, 1 провал проверки, 2 ошибка использования.
+`f3n build` настоящего компилятора не заменяет: в дереве репозитория он
+зовёт buck2 (DLL + CRT-free COFF) и гоняет аудит образа над реальным
+артефактом, вне дерева — префлайт, синтаксис-компиляция при наличии
+тулчейна на PATH и COFF-заглушка с теми же правами (честно помечена
+как stub). Каждый образ проверяется по U-02: запретные секции/импорты,
+счётчики hostile-cap, размер по тирам, DotaPluginEntry, связь
+манифест-образ; коды и страницы — через `f3n explain`.
 """
 
 from __future__ import annotations
@@ -54,12 +58,69 @@ STYLES = (
 )
 NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,30}")
 
+
+def _strip_code(text: str) -> str:
+    """Source without comments and string/char literals (preflight input).
+
+    Naive but sufficient for a linter: line/block comments, quoted
+    literals (with escapes) and raw strings are blanked, so a word like
+    `throw` inside a comment no longer fails the build.
+    """
+    out = list(text)
+    n = len(text)
+    i = 0
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, min(b, n)):
+            if out[k] != "\n":
+                out[k] = " "
+
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":
+            j = text.find("\n", i)
+            blank(i, n if j < 0 else j)
+            i = n if j < 0 else j
+        elif c == "/" and nxt == "*":
+            j = text.find("*/", i + 2)
+            blank(i, n if j < 0 else j + 2)
+            i = n if j < 0 else j + 2
+        elif c == "R" and nxt == '"':
+            m = re.match(r'R"([^()\s\\]{0,16})\(', text[i:])
+            if m:
+                term = ")" + m.group(1) + '"'
+                j = text.find(term, i + m.end())
+                blank(i, n if j < 0 else j + len(term))
+                i = n if j < 0 else j + len(term)
+            else:
+                i += 2
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            blank(i, min(j + 1, n))
+            i = min(j + 1, n)
+        elif c == "'":
+            j = i + 1
+            while j < n and text[j] != "'":
+                j += 2 if text[j] == "\\" else 1
+            blank(i, min(j + 1, n))
+            i = min(j + 1, n)
+        else:
+            i += 1
+    return "".join(out)
+
+
 # Предпроверка исходника (AGENTS.md §2/§3): исключения, RTTI,
 # std-контейнеры с дефолтным аллокатором, строковые доменные вызовы.
+# Гоняется по коду без комментариев и литералов (_strip_code выше).
 _PREFLIGHT = [
     (re.compile(r"\b(throw|try|catch)\b"), "исключения запрещены (AGENTS.md §3)"),
     (re.compile(r"\b(dynamic_cast|typeid)\b"), "RTTI запрещён (AGENTS.md §3)"),
-    (re.compile(r"\bstd::(vector|string|unordered_map|function|map|set)\b"),
+    (re.compile(r"\bstd\s*::\s*(vector|string|deque|list|forward_list|map|set|multimap|"
+                r"multiset|unordered_map|unordered_set|unordered_multimap|"
+                r"unordered_multiset|stack|queue|priority_queue|function)\b"),
      "std-контейнеры запрещены, используйте fn:: (AGENTS.md §3)"),
     (re.compile(r'\b(GetItem|GetAbility|GetModifier|Special)\s*\(\s*"'),
      "строковые доменные вызовы запрещены, используйте FNV-1a enum-id (AGENTS.md §2)"),
@@ -78,7 +139,8 @@ def _fail(code: str, text: str, as_json: bool, hint: str = "") -> int:
         print(f"f3n FAIL [{code}]: {text}")
         if hint:
             print(f"  = помощь: {hint}")
-    return 1
+    # Docstring contract: 0 ok, 1 check failure, 2 usage error.
+    return 2 if code == "F3N_USAGE" else 1
 
 
 _STYLE_SNIPPETS = {
@@ -91,17 +153,17 @@ _STYLE_SNIPPETS = {
       (void)foe;
     }
   }""",
-    "script": """  fn::Task<> Combo(dota::GameCtx g, dota::Hero t) {
-    co_await g.Me().Cast<abilities::lion::Voodoo>(t).Started();
-    co_await g.Sleep(150_ms);
+    "script": """  dota::Task<void> Combo(dota::GameCtx g, dota::Hero t) {
+    (void)t;
+    co_await g.Next<ev::Death>();
   }""",
-    "on": """  dota::On<ev::AbilityPhase, &BODY::OnPhase, dota::Latest> onPhase_{};
-  void OnPhase(dota::HookCtx h, const ev::AbilityPhase &e) {
-    (void)h; (void)e;
+    "on": """  dota::On<ev::AbilityCast, &BODY::StyleOnCast, dota::policy::Latest> style_on_cast_{};
+  void StyleOnCast(const ev::AbilityCast &e) {
+    (void)e;
   }""",
-    "rx": """  auto killable_ = fn::Computed([&] { return cfg.enabled.Get(); });
-  // fn::Effect([&] { if (killable_()) { /* ... */ } });""",
-    "systems": """  void PickTargets(fn::Query<dota::Hero> q) { (void)q; }""",
+    "rx": """  fn::rx::Computed<bool> killable_{[&] { return cfg.enabled.Get(); }};
+  bool Killable() const { return killable_.Get(); }""",
+    "systems": """  void PickTargets(dota::q::Query<dota::Live<dota::CHero>, 8> q) { (void)q; }""",
     "chart": """  // Chart: Laning -> Combat -> Retreat (переходы по ev::, см. Y-08).
   using Chart = fn::Chart<struct Laning, struct Combat, struct Retreat>;""",
     "tree": """  // Tree: Selector(Fallback(Sequence(...))) — см. Y-03, цена: обход ветви.
@@ -123,32 +185,138 @@ _STYLE_SNIPPETS = {
 }
 
 _FORM_NOTES = {
-    "plugin": "класс fn::Plugin<T> с полями-подписками (основная форма)",
+    "plugin": "класс dota::Plugin<T> с полями-подписками (основная форма)",
     "free": "свободные функции Think/OnInit/OnShutdown + манифест",
-    "coroutine": "плагин-корутина fn::Task<> Main(InitCtx) на всю жизнь",
+    "coroutine": "плагин-корутина dota::Task<void> Main() на всю жизнь",
     "systems": "набор fn::Systems<...> с порядком и RunIf",
     "reactive": "только сигналы и эффекты (индикаторы, панели)",
-    "brain": "fn::ai::Brain с моделью Chart/Tree/Utility/GOAP/HTN",
-    "data": "KV/JSON с правилами и порогами, без кода",
-    "features": "плагин из независимых частей fn::Features<...>",
-    "extension": "точки расширения fn::Extension<Name> для других",
-    "service": "интерфейс через Publish, другие берут Need/Want",
-    "middleware": "встраивание в конвейер ордеров/событий (M)",
+    "brain": "dota::prediction::SmoothedVelocity + aim-прогноз (умные плагины, I)",
+    "data": "rules.json с правилами и порогами + загрузчик без кода поведения",
+    "features": "плагин из независимых частей-фич",
+    "extension": "точка расширения dota::svc::Extension<Fn, N> для других",
+    "service": "интерфейс через dota::svc::Publish, другие берут Need/Want",
+    "middleware": "фильтр в конвейере ордеров/событий (M)",
 }
 
 
-def _render_plugin(name: str, form: str, style: str) -> str:
+def _form_body(struct: str, form: str) -> str:
+    """Per-form scaffold chunk: extra members + FormInit/FormShutdown.
+
+    Every form shares one shell (cfg, pending_, Think, OnLoad/OnUnload,
+    manifest, entry, tests — Y-04: identical manifest/rights/COFF mapping),
+    but each form wires a DIFFERENT member on verified SDK names only.
+    """
+    if form == "plugin":
+        return f"""  dota::On<ev::Killed, &{struct}::FormOnKill, dota::policy::Latest> form_on_kill_{{}};
+  void FormOnKill(const ev::Killed &e) {{
+    (void)e;
+  }}
+  bool FormInit() {{ return true; }}
+  void FormShutdown() {{ }}"""
+    if form == "free":
+        return """  bool FormInit() { return FreeInit(); }
+  void FormShutdown() { FreeShutdown(); }"""
+    if form == "coroutine":
+        return """  dota::Task<void> FormMain();  // сценарий на всю жизнь плагина
+  bool FormInit() { return true; }
+  void FormShutdown() { }"""
+    if form == "systems":
+        return """  struct FormSysA {};
+  struct FormSysB {};
+  fn::Systems<FormSysA, FormSysB> form_systems_{};
+  static void FormSysATick() {}
+  static void FormSysBTick() {}
+  bool FormInit() { return true; }
+  void FormShutdown() { }"""
+    if form == "reactive":
+        return """  fn::rx::Computed<bool> form_live_{[] { return true; }};
+  bool FormLive() const { return form_live_.Get(); }
+  bool FormInit() { return FormLive(); }
+  void FormShutdown() { }"""
+    if form == "brain":
+        return """  dota::prediction::SmoothedVelocity form_vel_{};
+  bool FormInit() { return true; }
+  void FormShutdown() { }"""
+    if form == "data":
+        return """  static constexpr const char kFormRules[] =
+      R"({"max_range": 1000, "retreat_hp": 350})";
+  Distance form_max_range_{1500_u};
+  bool FormInit() {
+    if (const fn::KvNode *root = fn::ParseKvOrJson(kFormRules)) {
+      if (const fn::KvNode *r = root->Get("max_range"))
+        form_max_range_ = Distance{r->AsFloat(1000.0f)};
+    }
+    return true;
+  }
+  void FormShutdown() { }"""
+    if form == "features":
+        return """  struct FormFeatA {
+    bool Init() { return true; }
+    void Stop() {}
+  };
+  struct FormFeatB {
+    bool Init() { return true; }
+    void Stop() {}
+  };
+  FormFeatA form_a_{};
+  FormFeatB form_b_{};
+  bool FormInit() { return form_a_.Init() && form_b_.Init(); }
+  void FormShutdown() {
+    form_a_.Stop();
+    form_b_.Stop();
+  }"""
+    if form == "extension":
+        return """  dota::svc::Extension<void(), 4> form_ext_{};
+  bool FormInit() { return true; }
+  void FormShutdown() { }"""
+    if form == "service":
+        return """  dota::svc::Publish<uint32_t> form_out_{};
+  bool FormInit() {
+    form_out_.Write(0);
+    return true;
+  }
+  void FormShutdown() { }"""
+    if form == "middleware":
+        return """  static bool FormAllowOrder(const OrderEvent &e) {
+    (void)e;
+    return true;  // M: здесь фильтры/логирование/арбитраж конвейера
+  }
+  bool FormInit() { return true; }
+  void FormShutdown() { }"""
+    return """  bool FormInit() { return true; }
+  void FormShutdown() { }"""
+
+
+_FORM_FREE_PREAMBLE = """namespace {
+// Y-04 free: поведение — свободные функции, класс ниже только проводка к хосту.
+bool FreeInit() { return true; }
+void FreeShutdown() {}
+}  // namespace
+
+"""
+
+
+def _caps_expr(caps: list[str]) -> str:
+    return " | ".join(f"fn::caps::{c}" for c in caps)
+
+
+def _render_plugin(name: str, form: str, style: str, caps: list[str]) -> str:
     struct = "".join(w[:1].upper() + w[1:] for w in name.split("_"))
     snippet = _STYLE_SNIPPETS[style].replace("BODY", struct)
+    body = _form_body(struct, form)
+    preamble = _FORM_FREE_PREAMBLE if form == "free" else ""
     return f"""// {name} (f3n new --form {form} --style {style}, SAM-213 / plan_v3 Y, U-01).
 // {_FORM_NOTES[form]}.
 // AGENTS.md: typed ids, typed units, no std containers, no exceptions/RTTI.
 #include <dota/omni.hpp>
 
+#include <dota/systems.hpp>
+#include <fn/test.hpp>
+
 using namespace dota;
 using namespace dota::literals;
 
-struct {struct} {{
+{preamble}struct {struct} {{
   struct Config {{
     Toggle enabled{{true}};
     Slider<Distance> search_radius{{900_u, 300_u, 1500_u}};
@@ -156,19 +324,62 @@ struct {struct} {{
 
   fn::Vec<OrderEvent, 4> pending_{{}};
 
+  size_t PendingSize() const noexcept {{ return pending_.Size(); }}
+
 {snippet}
 
-  bool OnLoad() {{ return true; }}
-  void OnUnload() {{ pending_.Clear(); }}
+{body}
+
+  void Orders(Tick<TickPhase::Orders>, WorldView &) {{
+    PhaseGate::FlushPhased(pending_);
+  }}
+
+  bool OnLoad() {{ return FormInit(); }}
+  void OnUnload() {{
+    FormShutdown();
+    pending_.Clear();
+  }}
 }};
 
+inline constexpr auto kPluginDesc = Plugin<{struct}>{{.name = "{name}", .lane_weight = 1}};
+
+// Манифест плагина (SAM-175, plan_v3 K-03/K-08): имя, версия, права.
+// Хост читает DotaPluginCaps/DotaPluginCapsOptional без выполнения кода;
+// caps_optional — права, без которых плагин работает в сокращённом режиме.
 inline constexpr fn::Manifest kPluginManifest{{
-    "{name}", {{{{1, 0, 0}}}}, fn::kModeAny, "", 0, 0, ""}};
+    .name = "{name}",
+    .version = {{0, 1, 0}},
+    .caps_required = {_caps_expr(caps)},
+    .caps_optional = 0,
+}};
 DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = kPluginManifest.caps_required;
 DOTA_EXPORT_ATTR const uint64_t DotaPluginCapsOptional =
     kPluginManifest.caps_optional;
+// Single-source (fn/manifest.hpp): сырые экспорты повторяют kPluginManifest.
+DOTA_EXPORT_ATTR const char DotaPluginName[] = "{name}";
+DOTA_EXPORT_ATTR const char DotaPluginDeps[] = "";
+static_assert(fn::ManifestExportsMatch("{name}", "", kPluginManifest),
+              "manifest/name drift: keep DotaPluginName/Deps in sync");
 
-inline constexpr fn::test::Suite kTests{{"{name}", nullptr, 0}};
+DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable *api,
+                                      dota::PluginCallbacks *out_cb) {{
+  return dota::PluginEntry(api, out_cb, kPluginDesc);
+}}
+
+// SAM-160: группы вербов образа (DOTA_SCRIPT* ставит то же самое макросом).
+DOTA_EXPORT_ATTR const char
+    DotaPluginAbiRequires[] = DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
+
+namespace {{
+void SmokeEnabled(fn::test::Ctx &ctx) {{
+  fn::test::Expect(ctx, true);
+}}
+inline constexpr fn::test::Case kPluginCases[] = {{
+    fn::test::MakeCase<SmokeEnabled>("smoke enabled"),
+}};
+}}  // namespace
+
+inline constexpr fn::test::Suite kTests{{"{name}", kPluginCases}};
 """
 
 
@@ -183,18 +394,33 @@ def cmd_new(args: argparse.Namespace) -> int:
     if args.style not in STYLES:
         return _fail("F3N_USAGE", f"unknown style {args.style!r}",
                      args.json, f"styles: {','.join(STYLES)}")
-    caps_req = [c.strip() for c in (args.caps or "kCapOrders").split(",") if c.strip()]
+    seen: set[str] = set()
+    caps_req: list[str] = []
+    for c in (args.caps or "kCapOrders").split(","):
+        c = c.strip()
+        if not c or c in seen:
+            continue
+        seen.add(c)
+        caps_req.append(c)
     for c in caps_req:
         if c not in f3p.CAP_NAMES:
             return _fail("F3N_USAGE", f"unknown capability {c!r}",
                          args.json, f"caps: {','.join(f3p.CAP_NAMES)}")
+    caps_req = sorted(caps_req)
     out = Path(args.dir or name)
-    if out.exists() and any(out.iterdir()):
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
         return _fail("F3N_EXISTS", f"{out} already exists and is not empty",
                      args.json, f"remove it or pass --dir <empty-dir>")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "plugin.cpp").write_text(_render_plugin(name, args.form, args.style),
-                                     encoding="utf-8")
+    (out / "plugin.cpp").write_text(
+        _render_plugin(name, args.form, args.style, caps_req),
+        encoding="utf-8")
+    if args.form == "data":
+        (out / "rules.json").write_text(json.dumps({
+            "rules": [{"when": "hp_below", "threshold": 350,
+                       "do": "retreat"}],
+            "thresholds": {"max_range": 1000},
+        }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out / ".f3n.manifest").write_text(json.dumps({
         "format_version": 1, "name": name, "version": "0.1.0",
         "caps_required": sorted(caps_req), "caps_optional": [],
@@ -231,34 +457,114 @@ def _preflight(src: Path) -> list[str]:
         text = src.read_text(encoding="utf-8")
     except OSError as e:
         return [f"cannot read {src}: {e}"]
+    stripped = _strip_code(text)
     for rx, msg in _PREFLIGHT:
-        for n, line in enumerate(text.splitlines(), 1):
+        for n, line in enumerate(stripped.splitlines(), 1):
             if rx.search(line):
                 findings.append(f"{src.name}:{n}: {msg}")
     return findings
 
 
-def _check_image(path: Path) -> list[tuple[str, str]]:
-    """COFF image audit -> [(code, text)]; empty = clean (E1000)."""
+# Капы враждебного объекта из host/src/coff_loader.cpp (single source —
+# точные числа там; здесь только зеркало для раннего отказа до загрузки).
+_MAX_OBJ_SECTIONS = 4096
+_MAX_OBJ_SYMBOLS = 131072
+_MAX_OBJ_FILE_BYTES = 32 * 1024 * 1024
+_MAX_IMAGE_BYTES = 64 * 1024 * 1024
+
+# Белый список внешних символов CoffLoader::LookupSafeCoffExternal
+# (+ __ImageBase); зеркало host/src/coff_loader.cpp, таблица COFF_EXT.
+_SAFE_EXTERNAL = frozenset({
+    "??2@YAPEAX_K@Z", "??2@YAPEAX_KW4align_val_t@std@@@Z",
+    "??3@YAXPEAX@Z", "??3@YAXPEAXW4align_val_t@std@@@Z",
+    "??3@YAXPEAX_K@Z", "??_U@YAPEAX_K@Z", "??_V@YAXPEAX@Z",
+    "??_V@YAXPEAX_K@Z", "?_Xlength_error@std@@YAXPEBD@Z",
+    "?_Xout_of_range@std@@YAXPEBD@Z", "__chkstk", "__std_min_1u",
+    "__std_min_element_1", "__std_terminate", "__stdio_common_vsprintf",
+    "_fltused", "_hypotf", "_invalid_parameter_noinfo_noreturn",
+    "_invoke_watson", "_vsnprintf", "acosf", "asinf", "atan2f", "atanf",
+    "atexit", "calloc", "ceilf", "cosf", "fabsf", "floorf", "fmodf", "free",
+    "hypotf", "malloc", "memcmp", "memcpy", "memmove", "memset", "realloc",
+    "roundf", "sinf", "snprintf", "sqrtf", "strcmp", "strlen", "strncmp",
+    "strnlen", "tanf", "vsnprintf", "__ImageBase",
+})
+
+
+def _tier_pins() -> tuple[int, int, int]:
+    """(T0, T1, T2) бюджеты размера из docs/fn_tiers.json (U-02)."""
+    try:
+        pins = json.loads((REPO / "docs" / "fn_tiers.json").read_text(encoding="utf-8"))
+        return (int(pins["t0_lean"]), int(pins["t1"]), int(pins["all"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return (88354, 294374, 1362239)
+
+
+def _image_tier(size: int) -> str:
+    """Класс размера образа по тирам fn (T0/T1/T2/over)."""
+    t0, t1, t2 = _tier_pins()
+    if size <= t0:
+        return "T0"
+    if size <= t1:
+        return "T1"
+    if size <= t2:
+        return "T2"
+    return "over"
+
+
+def _sym_name(data: bytes, raw8: bytes, strtab: int) -> str | None:
+    if raw8[:4] == b"\0\0\0\0":
+        (stro,) = struct.unpack("<I", raw8[4:])
+        end = data.find(b"\0", strtab + stro)
+        if end < 0 or strtab + stro >= len(data):
+            return None
+        return data[strtab + stro:end].decode("ascii", "replace")
+    return raw8.split(b"\0")[0].decode("ascii", "replace")
+
+
+def _check_image(path: Path, req: list | None = None,
+                 opt: list | None = None) -> list[tuple[str, str]]:
+    """COFF image audit -> [(code, text)]; empty = clean (E1000).
+
+    U-02: запретные секции/импорты, счётчики hostile-cap, размер по тирам,
+    наличие DotaPluginEntry (E1010), связь манифест-образ (E1019 — только
+    когда переданы req/opt из JSON-карточки).
+    """
     try:
         data = path.read_bytes()
     except OSError as e:
         return [("E1001", f"объект нечитаем: {e}")]
     if len(data) < 20:
         return [("E1001", "объект усечён (< 20 байт COFF-заголовка)")]
+    if len(data) > _MAX_OBJ_FILE_BYTES:
+        return [("E1012", f"объект {len(data)} байт > лимита загрузчика "
+                          f"({_MAX_OBJ_FILE_BYTES})")]
+    if _image_tier(len(data)) == "over":
+        t0, t1, t2 = _tier_pins()
+        return [("E1013", f"образ {len(data)} байт вне бюджетов тиров "
+                          f"(T0 {t0}/T1 {t1}/T2 {t2}; подробнее: f3n explain E1013)")]
     try:
-        machine, nsec = struct.unpack_from("<HH", data, 0)
+        machine, nsec, _, symptr, nsyms, _, _ = struct.unpack_from("<HHIIIHH", data, 0)
     except struct.error:
         return [("E1001", "объект усечён (не читается COFF-заголовок)")]
     if machine not in (0x14C, 0x8664, 0xAA64):
         return [("E1002", f"не AMD64/ARM64 COFF (machine={machine:#x})")]
+    if nsec > _MAX_OBJ_SECTIONS:
+        return [("E1011", f"секций {nsec} > hostile-cap {_MAX_OBJ_SECTIONS}")]
+    if nsyms > _MAX_OBJ_SYMBOLS:
+        return [("E1011", f"символов {nsyms} > hostile-cap {_MAX_OBJ_SYMBOLS}")]
+    if 20 + nsec * 40 > len(data):
+        return [("E1001", "объект усечён (таблица секций)")]
     findings: list[tuple[str, str]] = []
+    raw_total = 0
     for i in range(nsec):
         off = 20 + i * 40
         try:
-            name, chars = struct.unpack_from("<8s", data, off)[0], struct.unpack_from("<I", data, off + 36)[0]
+            name = struct.unpack_from("<8s", data, off)[0]
+            raw_size, _raw_ptr = struct.unpack_from("<II", data, off + 16)
+            chars = struct.unpack_from("<I", data, off + 36)[0]
         except struct.error:
             return [("E1001", "объект усечён (таблица секций)")] + findings
+        raw_total += raw_size
         sname = name.split(b"\0")[0]
         if chars & 0x80000000 and chars & 0x40000000:
             findings.append(("E1003", f"секция {sname!r} просит W+X"))
@@ -266,6 +572,8 @@ def _check_image(path: Path) -> list[tuple[str, str]]:
             findings.append(("E1004", "TLS-секция запрещена"))
         if sname.startswith(b".CRT$XCU") or sname == b".CRT":
             findings.append(("E1005", "ненулевой .CRT$XCU (глобальные конструкторы)"))
+    if raw_total > _MAX_IMAGE_BYTES:
+        findings.append(("E1013", f"образ {raw_total} байт > hostile-cap {_MAX_IMAGE_BYTES}"))
     low = data.lower()
     for marker, code, text in (
         (b"__cxxframehandler4", "E1006", "запрещённый импорт: исключения/RTTI"),
@@ -273,7 +581,104 @@ def _check_image(path: Path) -> list[tuple[str, str]]:
     ):
         if marker in low:
             findings.append((code, text))
+    # Символьная таблица: E1010 (точка входа) + E1007 (белый список).
+    if symptr == 0 or symptr + nsyms * 18 > len(data):
+        return [("E1001", "объект усечён (таблица символов)")] + findings
+    strtab = symptr + nsyms * 18
+    if not 0 < strtab <= len(data):
+        return [("E1001", "объект усечён (таблица строк)")] + findings
+    entry_found = False
+    undefined: list[str] = []
+    i = 0
+    sym_ok = True
+    while i < nsyms:
+        base = symptr + i * 18
+        if base + 18 > len(data):
+            sym_ok = False
+            break
+        raw8 = data[base:base + 8]
+        try:
+            _value, secnum, _typ, cls, aux = struct.unpack_from("<IHHBB", data, base + 8)
+        except struct.error:
+            sym_ok = False
+            break
+        sname = _sym_name(data, raw8, strtab)
+        if sname is None:
+            sym_ok = False
+            break
+        if cls == 2 and secnum == 0:
+            if sname not in _SAFE_EXTERNAL and "__CxxFrameHandler" not in sname:
+                undefined.append(sname)
+        if cls == 2 and secnum > 0 and sname == "DotaPluginEntry":
+            entry_found = True
+        i += 1 + aux
+    if not sym_ok:
+        return [("E1001", "объект усечён (запись символа)")] + findings
+    for sname in sorted(set(undefined)):
+        findings.append(("E1007", f"импорт {sname!r} вне белого списка "
+                                  f"LookupSafeCoffExternal (подробнее: f3n explain E1007)"))
+    if not entry_found:
+        findings.append(("E1010", "нет точки входа DotaPluginEntry "
+                                  "(подробнее: f3n explain E1010)"))
+    if req is not None or opt is not None:
+        try:
+            f3p._check_image_link(data, req or [], opt or [])
+        except f3p.F3PError as e:
+            findings.append(("E1019", f"{e.text} (подробнее: f3n explain E1019)"))
     return findings
+
+
+def _emit_image_findings(findings: list[tuple[str, str]], as_json: bool) -> int:
+    if not as_json:
+        for code, text in findings:
+            print(f"build image FAIL [{code}]: {text}")
+            print(f"  = подробнее: f3n explain {code}")
+    else:
+        _emit({"ok": False, "image": [{"code": c, "error": t}
+                                      for c, t in findings]}, True)
+    return 1
+
+
+def _try_syntax_compile(src: Path) -> tuple[bool | None, str]:
+    """Syntax-compile plugin.cpp when a host C++ toolchain exists.
+
+    Returns (True, log) on success, (False, log) on compile failure,
+    (None, reason) when no toolchain is on PATH (caller falls back to stub).
+    U-01: the scaffold template is really compiled, not just preflighted.
+    """
+    inc = str(REPO / "sdk" / "include")
+    if os.name == "nt":
+        cxx = shutil.which("cl") or shutil.which("clang-cl")
+        if not cxx:
+            return None, "no cl/clang-cl on PATH"
+        cmd = [cxx, "/nologo", "/std:c++20", "/Zs",
+               "/DDOTA_BACKEND_DIRECT", f"/I{inc}", str(src)]
+    else:
+        cxx = os.environ.get("CXX") or shutil.which("c++") or \
+            shutil.which("g++") or shutil.which("clang++")
+        if not cxx:
+            return None, "no C++ compiler on PATH"
+        cmd = [cxx, "-fsyntax-only", "-std=c++20", "-DDOTA_BACKEND_DIRECT",
+               f"-I{inc}", str(src)]
+    try:
+        proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True,
+                              timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, f"compiler failed to run: {e}"
+    log = (proc.stderr or proc.stdout)[-2000:]
+    return (True, log) if proc.returncode == 0 else (False, log)
+
+
+def _audit_paths(paths: list[str]) -> Path | None:
+    """First existing .obj path from buck2 --show-output tokens (or None)."""
+    for tok in paths:
+        if tok.endswith(".obj") and Path(tok).is_file():
+            return Path(tok)
+    for tok in paths:
+        p = REPO / tok
+        if tok.endswith(".obj") and p.is_file():
+            return p
+    return None
 
 
 def cmd_build(args: argparse.Namespace) -> int:
@@ -307,10 +712,31 @@ def cmd_build(args: argparse.Namespace) -> int:
         if proc.returncode != 0:
             return _fail("F3N_BUILD", (proc.stderr or proc.stdout)[-2000:],
                          args.json, "исправьте ошибки компилятора выше")
+        # U-02: образ проверяется после сборки — аудит реального артефакта.
+        tokens = proc.stdout.strip().split()
+        obj = _audit_paths(tokens)
+        if obj is None:
+            note = ("build ok, но .obj не найден в выводе buck2 "
+                    "(аудит образа пропущен)")
+            if not args.json:
+                print(proc.stdout.strip().splitlines()[-1]
+                      if proc.stdout.strip() else "build ok")
+                print(f"f3n build: {note}")
+            else:
+                _emit({"ok": True, "plugin": args.plugin,
+                       "output": proc.stdout.strip()[-500:],
+                       "image": "skipped"}, True)
+            return 0
+        img_findings = _check_image(obj)
+        if img_findings:
+            return _emit_image_findings(img_findings, args.json)
         if not args.json:
-            print(proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "build ok")
+            print(f"f3n build: {args.plugin} ok "
+                  f"(buck2 + image E1000, тир {_image_tier(obj.stat().st_size)})")
         else:
-            _emit({"ok": True, "plugin": args.plugin, "output": proc.stdout.strip()[-500:]}, True)
+            _emit({"ok": True, "plugin": args.plugin,
+                   "output": proc.stdout.strip()[-500:],
+                   "tier": _image_tier(obj.stat().st_size)}, True)
         return 0
     srcdir = Path(args.dir or ".")
     src = srcdir / "plugin.cpp"
@@ -325,6 +751,10 @@ def cmd_build(args: argparse.Namespace) -> int:
         else:
             _emit({"ok": False, "findings": findings}, True)
         return 1
+    compiled, log = _try_syntax_compile(src)
+    if compiled is False:
+        return _fail("F3N_BUILD", f"plugin.cpp не компилируется: {log}",
+                     args.json, "исправьте ошибки компилятора выше")
     try:
         man = json.loads((srcdir / ".f3n.manifest").read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -333,29 +763,37 @@ def cmd_build(args: argparse.Namespace) -> int:
     req = man.get("caps_required", [])
     opt = man.get("caps_optional", [])
     obj = srcdir / "plugin.obj"
-    # shortcut: dev-заглушка с теми же правами (честный stub, не сборка).
+    # Dev-заглушка с теми же правами (честный stub: pack/test цепочка едет
+    # на синтетическом COFF, настоящие DLL+COFF — через buck2/MSVC).
+    # Перед заглушкой исходник уже прошёл preflight, а при наличии тулчейна
+    # выше — настоящий синтаксис-компилятор (_try_syntax_compile).
     obj.write_bytes(f3p._synthetic_obj(f3p._caps_to_mask(req), f3p._caps_to_mask(opt)))
     meta = srcdir / "meta"
     meta.mkdir(exist_ok=True)
-    (meta / "stub.txt").write_text(
-        "STUB: preflight-only image (real DLL+COFF needs buck2/MSVC, see f3n doctor)\n",
-        encoding="utf-8")
-    img_findings = _check_image(obj)
-    if img_findings:
-        if not args.json:
-            for code, text in img_findings:
-                print(f"build image FAIL [{code}]: {text}")
-                print(f"  = подробнее: f3n explain {code}")
-        else:
-            _emit({"ok": False, "image": [{"code": c, "error": t}
-                                          for c, t in img_findings]}, True)
-        return 1
-    if not args.json:
-        print(f"f3n build: {obj} ok (preflight clean, image E1000; "
-              f"STUB — настоящая сборка: buck2 //plugins, см. f3n doctor)")
+    if compiled:
+        (meta / "stub.txt").write_text(
+            "STUB: syntax-compiled image "
+            "(real DLL+COFF needs buck2/MSVC, see f3n doctor)\n",
+            encoding="utf-8")
     else:
-        _emit({"ok": True, "obj": str(obj), "stub": True,
-               "caps": sorted(req)}, True)
+        (meta / "stub.txt").write_text(
+            f"STUB: preflight-only image ({log}; "
+            "real DLL+COFF needs buck2/MSVC, see f3n doctor)\n",
+            encoding="utf-8")
+    tier = _image_tier(obj.stat().st_size) if obj.is_file() else "T0"
+    img_findings = _check_image(obj, req, opt)
+    if img_findings:
+        return _emit_image_findings(img_findings, args.json)
+    if not args.json:
+        if compiled:
+            print(f"f3n build: {obj} ok (syntax compile + preflight clean, "
+                  f"image E1000, тир {tier})")
+        else:
+            print(f"f3n build: {obj} ok (preflight clean, image E1000, тир {tier}; "
+                  f"STUB — настоящая сборка: buck2 //plugins, см. f3n doctor)")
+    else:
+        _emit({"ok": True, "obj": str(obj), "stub": compiled is None,
+               "tier": tier, "caps": sorted(req)}, True)
     return 0
 
 
@@ -418,7 +856,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
             f3p.pack(stage, out)
     except f3p.F3PError as e:
         return _fail(e.code, e.text, args.json,
-                     f"исправьте пакет и повторите; детали: f3n explain — нет, коды F3P_* в tools/f3p.py")
+                     "исправьте пакет и повторите; права/манифест образа: f3n explain E1019")
     try:
         report = f3p.verify(out)
     except f3p.F3PError as e:
@@ -446,11 +884,39 @@ def _doctor_checks() -> list[dict]:
         "fix": "" if buck else "установите buck2 или добавьте в PATH (Windows: tools/buck2.exe, $env:BUCK2)",
     })
     cl = shutil.which("cl.exe") or shutil.which("clang-cl")
+    cxx_ver = ""
+    if cl is not None:
+        try:
+            proc = subprocess.run([cl], capture_output=True, text=True, timeout=30)
+            out = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            cxx_ver = next((ln.strip() for ln in out.splitlines() if ln.strip()), "")
+        except (OSError, subprocess.TimeoutExpired):
+            cxx_ver = ""
+    elif os.name != "nt":
+        host_cxx = shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")
+        if host_cxx is not None:
+            try:
+                proc = subprocess.run([host_cxx, "--version"], capture_output=True,
+                                      text=True, timeout=30)
+                cxx_ver = (proc.stdout or "").splitlines()[0].strip() if proc.stdout else ""
+            except (OSError, subprocess.TimeoutExpired, IndexError):
+                cxx_ver = ""
     checks.append({
         "name": "msvc", "ok": cl is not None or os.name != "nt",
-        "detail": cl or ("not needed on non-Windows (сборка COFF — в CI/Windows)" if os.name != "nt" else "нет cl.exe/clang-cl"),
+        "detail": (cl + (f" ({cxx_ver})" if cxx_ver else "")) if cl else (
+            (f"not needed on non-Windows (сборка COFF — в CI/Windows)"
+             + (f"; host syntax check: {cxx_ver}" if cxx_ver else ""))
+            if os.name != "nt" else "нет cl.exe/clang-cl"),
         "fix": "" if (cl or os.name != "nt") else "запустите из Developer PowerShell (vcvars64) или choco install llvm",
     })
+    try:
+        with tempfile.NamedTemporaryFile(prefix="f3n-doc-", delete=True) as tmp:
+            tmp.write(b"w")
+        writable_ok, writable_detail = True, "временный файл создаётся"
+    except OSError as e:
+        writable_ok, writable_detail = False, f"нет доступа на запись: {e}"
+    checks.append({"name": "writable", "ok": writable_ok, "detail": writable_detail,
+                   "fix": "" if writable_ok else "проверьте права на каталог/диск"})
     reg = REPO / "docs" / "errors" / "registry.json"
     try:
         codes = json.loads(reg.read_text(encoding="utf-8")).get("codes", [])
@@ -474,7 +940,7 @@ def _doctor_checks() -> list[dict]:
         cands = [Path.home() / ".steam" / "steam" / "steamapps" / "common" / "dota 2 beta",
                  Path("C:/Program Files (x86)/Steam/steamapps/common/dota 2 beta")]
         game = next((str(p) for p in cands if p.is_dir()), "")
-    checks.append({"name": "game-path", "ok": bool(game),
+    checks.append({"name": "game-path", "ok": bool(game), "optional": True,
                    "detail": game or "FENTANYL_DOTA_DIR не задан, каталог Steam не найден",
                    "fix": "" if game else "set FENTANYL_DOTA_DIR=<путь к 'dota 2 beta'> (путь игры нужен только для запуска, не для сборки)"})
     return checks
@@ -482,17 +948,20 @@ def _doctor_checks() -> list[dict]:
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     checks = _doctor_checks()
-    bad = [c for c in checks if not c["ok"]]
+    bad = [c for c in checks if not c["ok"] and not c.get("optional")]
+    warns = [c for c in checks if not c["ok"] and c.get("optional")]
     if args.json:
         _emit({"ok": not bad, "checks": checks}, True)
     else:
         for c in checks:
-            mark = "ok" if c["ok"] else "FAIL"
+            mark = "ok" if c["ok"] else ("warn" if c.get("optional") else "FAIL")
             print(f"doctor [{mark}] {c['name']}: {c['detail']}")
             if not c["ok"] and c["fix"]:
                 print(f"  = чинится: {c['fix']}")
-        if not bad:
+        if not bad and not warns:
             print("doctor: окружение в порядке")
+        elif not bad:
+            print("doctor: только предупреждения (сборке не мешают)")
     return 0 if not bad else 1
 
 
@@ -554,7 +1023,27 @@ def cmd_watch(args: argparse.Namespace) -> int:
             print("usage: f3n watch --src <fresh .obj> --dest <watch path> [--once]",
                   file=sys.stderr)
         return 2
-    return f3n_watch.watch(Path(args.src), Path(args.dest), args.poll, args.once)
+    if not args.json:
+        return f3n_watch.watch(Path(args.src), Path(args.dest), args.poll, args.once)
+    # --json: one JSON object per sync event (CI-readable hot-reload log).
+    import time as _time
+    src, dest = Path(args.src), Path(args.dest)
+    if args.poll <= 0:
+        _emit({"ok": False, "code": "F3N_USAGE",
+               "error": "--poll must be positive"}, True)
+        return 2
+    known: str | None = None
+    try:
+        while True:
+            known, changed, note = f3n_watch.sync_once(src, dest, known)
+            if note != "unchanged":
+                _emit({"ok": True, "synced": changed, "src": str(src),
+                       "dest": str(dest), "note": note}, True)
+            if args.once:
+                return 0 if known is not None else 1
+            _time.sleep(args.poll)
+    except KeyboardInterrupt:
+        return 0
 
 
 def _ns(**kw) -> argparse.Namespace:
@@ -586,15 +1075,73 @@ def self_test() -> int:
         check("new-bad-form", cmd_new(_ns(name="demo_x", dir=d + "3", form="nope")) != 0)
         check("new-bad-style", cmd_new(_ns(name="demo_x", dir=d + "4", style="nope")) != 0)
         check("new-bad-cap", cmd_new(_ns(name="demo_x", dir=d + "5", caps="kCapNope")) != 0)
-        # every form/style pair renders a scaffold.
+        # every form/style pair renders a scaffold that passes the same
+        # gates as examples (U-01): preflight + macro gate, Suite arity from
+        # the header, entry point, manifest caps == requested caps.
+        try:
+            sys.path.insert(0, str(REPO / "tools" / "check"))
+            import macro_gate as _mg
+        except ImportError:
+            _mg = None  # type: ignore[assignment]
+        try:
+            _suite_src = (REPO / "sdk" / "include" / "fn" / "test.hpp").read_text(
+                encoding="utf-8")
+            _m = re.search(r"struct Suite \{(.*?)\n\};", _suite_src, re.S)
+            suite_fields = len([ln for ln in _m.group(1).splitlines()
+                                if ln.strip().endswith(";")]) if _m else 2
+        except OSError:
+            suite_fields = 2
         ok = True
+        worst: list[str] = []
         for form in FORMS:
             for style in STYLES:
                 dd = str(Path(td) / f"t_{form}_{style}")
                 if cmd_new(_ns(name="t", dir=dd, form=form, style=style,
                                caps="kCapOrders,kCapDraw")) != 0:
                     ok = False
-        check("new-all-forms-styles", ok)
+                    worst.append(f"{form}/{style}: new failed")
+                    continue
+                src = (Path(dd) / "plugin.cpp").read_text(encoding="utf-8")
+                if _preflight(Path(dd) / "plugin.cpp"):
+                    ok = False
+                    worst.append(f"{form}/{style}: preflight hit own template")
+                if _mg is not None and _mg.scan(
+                        f"f3n-template/{form}-{style}.cpp", src, set()):
+                    ok = False
+                    worst.append(f"{form}/{style}: macro gate hit own template")
+                inits = re.findall(r"kTests\s*\{([^}]*)\}", src)
+                if not inits or inits[0].count(",") != suite_fields - 1:
+                    ok = False
+                    worst.append(f"{form}/{style}: Suite init arity drift")
+                if "DotaPluginEntry" not in src:
+                    ok = False
+                    worst.append(f"{form}/{style}: no entry point")
+                for cap in ("kCapOrders", "kCapDraw"):
+                    if cap not in src:
+                        ok = False
+                        worst.append(f"{form}/{style}: caps not in manifest")
+        check("new-all-forms-styles", ok, "; ".join(worst[:3]))
+        if _mg is not None:
+            sys.path.remove(str(REPO / "tools" / "check"))
+        # data form ships a rules file; free form wires free functions.
+        check("new-data-rules",
+              (Path(td) / "t_data_think" / "rules.json").is_file())
+        check("new-free-fns",
+              "FreeInit" in (Path(td) / "t_free_think" / "plugin.cpp").read_text(
+                  encoding="utf-8"))
+        # --caps dedupes: repeats pass new/build/pack (F3P_05 otherwise).
+        dup = str(Path(td) / "dupcaps")
+        check("new-dup-caps", cmd_new(_ns(name="dup", dir=dup,
+                                          caps="kCapOrders,kCapOrders")) == 0)
+        man_dup = json.loads((Path(dup) / ".f3n.manifest").read_text(encoding="utf-8"))
+        check("new-dup-caps-once", man_dup.get("caps_required") == ["kCapOrders"])
+        check("build-dup-caps", cmd_build(_ns(dir=dup)) == 0)
+        check("pack-dup-caps",
+              cmd_pack(_ns(src=dup, out=str(Path(td) / "dup.f3p"))) == 0)
+        # --dir over an existing file fails closed (no traceback).
+        fpath = Path(td) / "afile"
+        fpath.write_text("x", encoding="utf-8")
+        check("new-over-file", cmd_new(_ns(name="t", dir=str(fpath))) == 1)
         # full chain: new -> build -> test -> pack -> verify.
         c = str(Path(td) / "chain")
         check("chain-new", cmd_new(_ns(name="chain", dir=c)) == 0)
@@ -630,12 +1177,52 @@ def self_test() -> int:
         good = Path(td) / "good.obj"
         good.write_bytes(f3p._synthetic_obj(8, 0))
         check("image-clean", _check_image(good) == [])
+        check("image-tier", _image_tier(good.stat().st_size) == "T0")
+        bad_req = Path(td) / "badreq.obj"
+        bad_req.write_bytes(f3p._synthetic_obj(8, 0))
+        check("image-E1019",
+              any(c == "E1019" for c, _ in _check_image(bad_req, ["kCapDraw"], [])))
         tiny = Path(td) / "tiny.obj"
         tiny.write_bytes(b"\x00" * 10)
         check("image-E1001", any(c == "E1001" for c, _ in _check_image(tiny)))
         badm = Path(td) / "badm.obj"
         badm.write_bytes(struct.pack("<HHIIIHH", 0xFFFF, 0, 0, 0, 0, 0, 0))
         check("image-E1002", any(c == "E1002" for c, _ in _check_image(badm)))
+        # synthetic without the entry export fails E1010 (loader needs it).
+        noentry = Path(td) / "noentry.obj"
+        raw = bytearray(f3p._synthetic_obj(8, 0))
+        raw = raw.replace(b"DotaPluginEntry\0", b"DotaPluginX....\0")
+        noentry.write_bytes(bytes(raw))
+        check("image-E1010", any(c == "E1010" for c, _ in _check_image(noentry)))
+
+    # preflight sees through comments/strings, catches spaced std:: uses.
+    with tempfile.TemporaryDirectory() as td:
+        def _noisy(text: str) -> Path:
+            p = Path(td) / f"n{abs(hash(text)) % 99991}.cpp"
+            p.write_text(text, encoding="utf-8")
+            return p
+
+        noisy = ("void f() { /* throw */ }\n// std::vector<int> x;\n"
+                 "const char *s = \"catch\";\n")
+        check("preflight-quiet", _preflight(_noisy(noisy)) == [])
+        check("preflight-spaced-std",
+              any("std-контейнеры" in f for f in _preflight(
+                  _noisy("std :: unordered_set<int> *p;\n"))))
+        check("preflight-real-throw",
+              any("исключения" in f for f in _preflight(
+                  _noisy("void f() { throw 1; }\n"))))
+
+    # CLI surface: --json after the subcommand, usage codes, watch --json.
+    check("json-after-subcommand",
+          build_parser().parse_args(["new", "demo", "--json"]).json is True)
+    check("explain-no-code-is-usage", main(["explain"]) == 2)
+    with tempfile.TemporaryDirectory() as td:
+        wsrc = Path(td) / "in.obj"
+        wdst = Path(td) / "out.obj"
+        wsrc.write_bytes(b"v1")
+        check("watch-json-once",
+              cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True,
+                             json=True)) == 0 and wdst.read_bytes() == b"v1")
 
     # doctor names a cause + fix on a toolchain-less PATH.
     checks = _doctor_checks()
@@ -656,6 +1243,11 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
+def _add_json(p: argparse.ArgumentParser) -> None:
+    # --json works both before and after the subcommand (CI ergonomics).
+    p.add_argument("--json", action="store_true", help="machine-readable output for CI")
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="f3n", description="Fentanyl plugin CLI (SAM-213)")
     ap.add_argument("--json", action="store_true", help="machine-readable output for CI")
@@ -663,6 +1255,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd")
 
     p = sub.add_parser("new", help="scaffold a plugin (U-01)")
+    _add_json(p)
     p.add_argument("name")
     p.add_argument("--form", default="plugin")
     p.add_argument("--style", default="think")
@@ -670,27 +1263,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--caps", default=None, help="comma-separated kCap* (default kCapOrders)")
 
     p = sub.add_parser("build", help="buck2 DLL+COFF or scaffold preflight+stub (U-02)")
+    _add_json(p)
     p.add_argument("--dir", default=None)
     p.add_argument("--plugin", default=None, help="in-repo plugins/<name>.cpp via buck2")
     p.add_argument("--stub-ok", action="store_true", help="emit stub even with preflight findings")
 
     p = sub.add_parser("test", help="find kTests + validate scaffold (U-08)")
+    _add_json(p)
     p.add_argument("--dir", default=None)
 
     p = sub.add_parser("pack", help="build a .f3p package (K-03)")
+    _add_json(p)
     p.add_argument("src")
     p.add_argument("out")
 
     p = sub.add_parser("explain", help="error-code page from the registry (U-05)")
+    _add_json(p)
     p.add_argument("code", nargs="?", default=None)
     p.add_argument("--all", action="store_true", help="render every registry code")
 
     p = sub.add_parser("doctor", help="environment diagnostics (U-14)")
+    _add_json(p)
 
     p = sub.add_parser("ps", help="plugin processes from a host snapshot (U-15)")
+    _add_json(p)
     p.add_argument("--input", default=None)
 
     p = sub.add_parser("watch", help="hot-reload file sync (U-07)")
+    _add_json(p)
     p.add_argument("--src", default=None)
     p.add_argument("--dest", default=None)
     p.add_argument("--poll", type=float, default=0.5)
@@ -713,7 +1313,11 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_pack(args)
     if args.cmd == "explain":
         if not args.code and not args.all:
-            ap.parse_args(["explain", "--help"])
+            if args.json:
+                _emit({"ok": False, "code": "F3N_USAGE",
+                       "error": "explain needs a code or --all"}, True)
+            else:
+                print("usage: f3n explain <КОД> | --all", file=sys.stderr)
             return 2
         return cmd_explain(args)
     if args.cmd == "doctor":
