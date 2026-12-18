@@ -851,6 +851,7 @@ enum class CoreEvent : uint8_t {
   LongTick = 6,   // tick over the watchdog threshold (пишет сторож K-09)
   Override = 7,   // чужое действие перебито (пишет конвейер ордеров M)
   Service = 8,    // service registered/lost (code = 0 register, 1 lost)
+  Reload = 9,     // K-10 reload-transaction step (code = dota::ReloadStep)
 };
 
 inline const char *CoreEventName(CoreEvent e) noexcept {
@@ -873,6 +874,8 @@ inline const char *CoreEventName(CoreEvent e) noexcept {
     return "override";
   case CoreEvent::Service:
     return "service";
+  case CoreEvent::Reload:
+    return "reload";
   }
   return "?";
 }

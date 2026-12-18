@@ -1300,15 +1300,30 @@ fn-budget-check:
     # move ops + 60 reflect ProbeArg comments + 494 round-1 docs) measured on
     # the merged tree (exact; T0 lean 88354 / T1 294374 carry union exact,
     # tier/dota edges unchanged); re-pinned to fact.
-    # SAM-193 (this branch): all 1319952 + 4011 (fault.hpp 6619 -> 10630:
+    # SAM-196 (this branch): all 1321963 = 1319952 (dev pin) + 2011
+    # (new fn/migrate.hpp: K-10 versioned state migration, includes only
+    # <cstdint>; T0 lean 88354 / T1 294374 unchanged, exactly at max);
+    # docs/fn_tiers.json already carries the same fact; re-pinned to fact.
+    # SAM-193 (dev): all 1319952 + 4011 (fault.hpp 6619 -> 10630:
     # FaultECode E2001-E2010 + user/author report sinks + docs); re-pinned to fact.
-    # SAM-193 round-1 review: all 1323963 + 866 (fault.hpp 10630 -> 11496:
+    # SAM-193 round-1 review (dev): all 1323963 + 866 (fault.hpp 10630 -> 11496:
     # dropped counter + truncation mark in author report + Because carry-over);
     # struct size unchanged (dropped reuses _pad), re-pinned to fact.
-    # SAM-200 (this branch): all 1324829 + 7876 (new fn/signal.hpp 7876:
+    # Merge SAM-196 + dev SAM-193 (this merge, union): all 1324829 (dev pin:
+    # SAM-193 fault.hpp 11496) + 2902 (SAM-196-side fn/migrate.hpp K-10 at
+    # merged size; review fix 1 grew it past the 2011 branch pin) = 1327731
+    # measured on the merged tree (exact; T0 lean 88354 / T1 294374 unchanged,
+    # exactly at max, tier/dota edges unchanged); re-pinned to fact.
+    # SAM-196 review fix 2 follow-up: all 1327731 + 99 (fn/migrate.hpp 2902 ->
+    # 3001: kDeclared same-layout opt-in + docs; T0 lean/T1 unchanged).
+    # SAM-200 (dev): all 1324829 + 7876 (new fn/signal.hpp 7876:
     # fn::Signal<T> + fn::rx::Computed<T>, plan_v3 A-08; T0 lean/T1 untouched,
     # tier/dota edges unchanged); re-pinned to fact.
-    $allmax = 1332705
+    # Merge SAM-196 + dev SAM-200 (this merge, union): all 1332705 (dev pin:
+    # SAM-200 signal.hpp 7876) + 3001 (SAM-196-side fn/migrate.hpp K-10) =
+    # 1335706 measured on the merged tree (exact; T0 lean 88354 / T1 294374
+    # unchanged, tier/dota edges unchanged); re-pinned to fact.
+    $allmax = 1335706
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

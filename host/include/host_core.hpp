@@ -459,6 +459,16 @@ struct CoffModule {
   CoffEnvironment env;
   CoffLoader::LoadedCoff image;
   bool loaded = false;
+  // SAM-196: raw bytes of the last successfully booted image. A failed
+  // reload reboots the old generation in place from these bytes (the file
+  // on disk already holds the broken new image, so re-reading is useless).
+  // Set on every successful load/reload, never on failure.
+  std::vector<uint8_t> last_good_image;
+  // SAM-196: armed by ReloadCoffAt on success, consumed by MarkTicked at the
+  // first promotion. While armed, the module's first Running tick is the
+  // order-free trial (order verbs stay nulled in its private table); Switch
+  // is journaled at promotion, Trial when the mute clears on the next tick.
+  bool reload_trial_armed = false;
   // SAM-159: PluginProcess state (K-02). Transitions run only in the kernel
   // (ModuleManager via PluginStateTryEnter); user code never writes this.
   PluginState state = PluginState::Loading;
