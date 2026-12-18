@@ -3,11 +3,12 @@
 // dota/order_pipeline.hpp — конвейер приказов (plan_v3 M-01/M-02/M-05…M-08,
 // M-12/M-13/M-18/M-19, задача SAM-204).
 //
-// Единственный путь ордера в игру: луковичные звенья (onion `Next`), стадии
-// Validate → Normalize → Policy → UserGuard → Dedupe → Arbitrate → Commit,
-// арбитраж по юниту и слоту, нормализация + дедуп + коалесценция, проверка
-// свежести мира, саги с компенсацией, права звеньев по caps и журнал
-// конфликтов как контракт данных для панели.
+// Единственный путь ордера в игру: батч тика идёт через ArbitrateBatch
+// (коалесценция + арбитраж M-05/M-06), каждый ордер — через RunOrderPipeline
+// (validate → normalize → dedupe → звенья Policy/UserGuard → commit);
+// луковичные звенья (onion `Next`), проверка свежести мира, саги
+// с компенсацией, права звеньев по caps и журнал конфликтов как контракт
+// данных для панели.
 //
 // Всё header-only и чистое: ни одного верба хоста, ни одной аллокации,
 // ноль макросов, только dota::/fn:: типы. Отправка остаётся за Ticket
@@ -16,7 +17,11 @@
 //
 // Декларация звеньев — `constexpr LinkDecl<OrderCtx> kOrderLinks[]` рядом с
 // `fn::kManifest` в файле плагина (порядок виден до загрузки, проверяется
-// `f3n doctor`); резолвится один раз при загрузке через ResolveOrder.
+// `f3n doctor`); при загрузке хост вызывает AuthorizeOrderLinks (права звена
+// по LinkAllowed: EngineGuard/Global — только хост или kCapIntercept) и
+// ResolveOrder (стадия → приоритет → ID плагина, before:/after:, циклы —
+// ошибка). В тике звенья крутит только RunPipeChecked — он же проверяет
+// права каждого звена, обход раннера обходит и caps-инвариант.
 
 #include "dota/detail/spaces_types.hpp"
 #include "dota/orders.hpp"
@@ -97,14 +102,18 @@ constexpr const char *Describe(OrderTier t) noexcept {
 }
 
 // Слот арбитража M-05: на каждый (юнит, слот) остаётся один победитель.
+// Четыре доменных слота M-05 (движение/атака/каст/предмет) плюс Other для
+// одиночных приказов без конкуренции (Buyback, Glyph, Taunt, Stop): бои в
+// Other идут только между одинаковыми видами, неконкурирующие не дерутся.
 enum class OrderSlot : uint8_t {
   Move = 0,
   Attack = 1,
   Cast = 2,
-  Other = 3,
+  Item = 3,
+  Other = 4,
 };
 
-// What: слот арбитража по виду ордера (движение/атака/каст/прочее).
+// What: слот арбитража по виду ордера (движение/атака/каст/предмет/прочее).
 // Low-level: чистый switch по UnitOrder, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
@@ -114,7 +123,6 @@ constexpr OrderSlot SlotOf(Enum::UnitOrder o) noexcept {
   case U::MoveToPosition:
   case U::MoveToTarget:
   case U::MoveToDirection:
-  case U::MoveRelative:
   case U::Patrol:
     return OrderSlot::Move;
   case U::AttackTarget:
@@ -126,9 +134,28 @@ constexpr OrderSlot SlotOf(Enum::UnitOrder o) noexcept {
   case U::CastNoTarget:
   case U::CastToggle:
   case U::CastToggleAuto:
+  case U::CastToggleAlt:
   case U::CastRune:
+  case U::CastRiverPaint:
   case U::VectorTargetPosition:
     return OrderSlot::Cast;
+  case U::DropItem:
+  case U::GiveItem:
+  case U::PickupItem:
+  case U::PickupRune:
+  case U::PurchaseItem:
+  case U::SellItem:
+  case U::DisassembleItem:
+  case U::MoveItem:
+  case U::EjectItemFromStash:
+  case U::DropItemAtFountain:
+  case U::TakeItemFromNeutralItemStash:
+  case U::MoveRelative:
+  case U::SetItemCombineLock:
+  case U::ConsumeItem:
+  case U::SetItemMarkForSell:
+  case U::PregameAdjustItemAssignment:
+    return OrderSlot::Item;
   default:
     return OrderSlot::Other;
   }
@@ -146,19 +173,23 @@ constexpr const char *Describe(OrderSlot s) noexcept {
     return "attack";
   case OrderSlot::Cast:
     return "cast";
+  case OrderSlot::Item:
+    return "item";
   case OrderSlot::Other:
     return "other";
   }
   return "unknown slot";
 }
 
-// Стадии конвейера M-02 (плагин-видимая часть; record/send — только хост).
+// Стадии конвейера M-02 (плагин-видимая часть; record/send — только хост):
+// validate → normalize → dedupe → policy → user guard → arbitrate → commit.
+// Арбитраж шагом раньше конвейера (M-02 п.3), дедуп — до звеньев политики.
 enum class PipeStage : uint8_t {
   Validate = 0,
   Normalize = 1,
-  Policy = 2,
-  UserGuard = 3,
-  Dedupe = 4,
+  Dedupe = 2,
+  Policy = 3,
+  UserGuard = 4,
   Arbitrate = 5,
   Commit = 6,
 };
@@ -173,12 +204,12 @@ constexpr const char *Describe(PipeStage s) noexcept {
     return "validate";
   case PipeStage::Normalize:
     return "normalize";
+  case PipeStage::Dedupe:
+    return "dedupe";
   case PipeStage::Policy:
     return "policy";
   case PipeStage::UserGuard:
     return "user-guard";
-  case PipeStage::Dedupe:
-    return "dedupe";
   case PipeStage::Arbitrate:
     return "arbitrate";
   case PipeStage::Commit:
@@ -187,8 +218,10 @@ constexpr const char *Describe(PipeStage s) noexcept {
   return "unknown stage";
 }
 
-// Жизнь ордера M-02: Intent → Normalize → Policy → Arbitrate → Commit →
-// Sent → Acked → Started → Done/Failed/Replaced.
+// Жизнь ордера M-02: Intent → Normalized → PolicyChecked → Arbitrated →
+// Committed → Sent → Acked → Started → Done/Failed/Replaced. Терминалы
+// (Done/Failed/Replaced) липкие: после них жизнь не двигается и причина
+// (note + типизированный error) не перезаписывается.
 enum class OrderLife : uint8_t {
   Intent = 0,
   Normalized = 1,
@@ -323,6 +356,50 @@ enum class LinkFlow : uint8_t {
   Replace = 2,
 };
 
+// Область звена M-13: глобальное (хост и правообладатели), плагина (только
+// свои ордера и события) и локальное для одного вызова (.With).
+enum class LinkScope : uint8_t {
+  Global = 0,
+  Plugin = 1,
+  Unit = 2,
+};
+
+// Операция звена M-12: наблюдение, фильтр/отмена, правка, замена, защита
+// и лимит движка (только хост).
+enum class LinkOp : uint8_t {
+  Observe = 0,
+  Filter = 1,
+  Mutate = 2,
+  Replace = 3,
+  EngineGuard = 4,
+};
+
+// What: разрешена ли операция звену (M-12/M-13): наблюдение — всегда, даже
+// глобальное не-хосту; защита движка — только хосту; глобальная область
+// не-хосту — только с kCapIntercept; чужие ордера — с kCapOverride;
+// ордера игрока — с kCapUserOrders.
+// Low-level: проверка битов caps, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+inline bool LinkAllowed(uint64_t caps, LinkScope scope, LinkOp op, bool own,
+                        bool user_order, bool is_host) noexcept {
+  using fn::caps::kCapIntercept;
+  using fn::caps::kCapOverride;
+  using fn::caps::kCapUserOrders;
+  if (op == LinkOp::Observe)
+    return true;
+  if (op == LinkOp::EngineGuard)
+    return is_host;
+  if (scope == LinkScope::Global && !is_host &&
+      (caps & kCapIntercept) == 0u)
+    return false;
+  if (user_order && (caps & kCapUserOrders) == 0u)
+    return false;
+  if (!own && !user_order && (caps & kCapOverride) == 0u)
+    return false;
+  return true;
+}
+
 template <class Ctx> struct PipeRunner;
 template <class Ctx> struct LinkDecl;
 
@@ -375,7 +452,71 @@ template <class Ctx> struct LinkDecl {
   LinkFlow (*fn)(Ctx &ctx, Next<Ctx> next) = nullptr;
   std::string_view after{};
   std::string_view before{};
+  // Права звена M-12/M-13 (видны до загрузки рядом с именем): область и
+  // операция. Проверяет AuthorizeOrderLinks при загрузке (по выданным хостом
+  // caps) и RunPipeChecked в каждом тике. Дефолт — звено плагина, фильтр
+  // своих ордеров (свои — всегда можно, чужие — по caps, см. LinkAllowed).
+  LinkScope scope = LinkScope::Plugin;
+  LinkOp op = LinkOp::Filter;
 };
+
+// Права запуска цепочки: caps, выданные хостом владельцу цепочки, и флаг
+// хоста. Звено несёт только статичное (scope/op из декларации), caps даёт
+// хост здесь — плагин не может повысить себе права декларацией.
+struct PipeAuth {
+  uint64_t caps = 0;
+  bool is_host = false;
+};
+
+// Исход проверки прав звеньев при загрузке.
+enum class LinkAuthError : uint8_t {
+  Ok = 0,
+  NeedHost = 1, // EngineGuard/Global без хоста или kCapIntercept
+};
+
+// What: человекочитаемый текст исхода проверки прав (статическая строка).
+// Low-level: чистый switch, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток.
+constexpr const char *Describe(LinkAuthError e) noexcept {
+  switch (e) {
+  case LinkAuthError::Ok:
+    return "ok";
+  case LinkAuthError::NeedHost:
+    return "link needs host or kCapIntercept";
+  }
+  return "unknown link auth error";
+}
+
+// Исход AuthorizeOrderLinks: первое звено без прав и его индекс.
+template <class Ctx> struct LinkAuth {
+  LinkAuthError error = LinkAuthError::Ok;
+  uint32_t bad = 0;
+};
+
+// What: проверка прав звеньев при загрузке (M-12/M-13): каждое звено должно
+// проходить LinkAllowed по выданным хостом caps (свои ордера, не игрок).
+// EngineGuard и Global без хоста/kCapIntercept — NeedHost, а не тихий пропуск.
+// Low-level: линейный скан, без вербов хоста.
+// Cost: O(n), без аллокаций.
+// Thread: любой поток (вызывается один раз при загрузке плагина).
+template <class Ctx>
+LinkAuth<Ctx> AuthorizeOrderLinks(const LinkDecl<Ctx> *decls, uint32_t n,
+                                 uint64_t granted_caps,
+                                 bool is_host) noexcept {
+  LinkAuth<Ctx> out{};
+  if (decls == nullptr)
+    return out;
+  for (uint32_t i = 0; i < n; ++i) {
+    if (!LinkAllowed(granted_caps, decls[i].scope, decls[i].op,
+                     /*own=*/true, /*user_order=*/false, is_host)) {
+      out.error = LinkAuthError::NeedHost;
+      out.bad = i;
+      return out;
+    }
+  }
+  return out;
+}
 
 // What: связать next с бегущей цепочкой (определение конструктора).
 // Low-level: два поля, без вербов хоста.
@@ -420,6 +561,29 @@ LinkFlow RunPipe(PipeRunner<Ctx> &r, Ctx &ctx) noexcept {
   const LinkDecl<Ctx> *d = r.chain[r.at++];
   FN_ASSERT(d != nullptr && d->fn != nullptr, "RunPipe hit null link");
   return d->fn(ctx, nx);
+}
+
+// What: прогнать контекст через цепочку с проверкой прав каждого звена
+// (M-12/M-13): caps берёт из PipeAuth хоста, own/user_order — из контекста.
+// Первое звено без прав останавливает весь ордер (Failed(Denied), Stop) до
+// любого вызова — частично выполненной луковицы не бывает. Единственный
+// раннер продакшена; прямой RunPipe — только для тестов.
+// Low-level: предскан цепочки + RunPipe, без вербов хоста.
+// Cost: O(число звеньев), без аллокаций.
+// Thread: игровой поток, фаза Commit.
+template <class Ctx>
+LinkFlow RunPipeChecked(PipeRunner<Ctx> &r, Ctx &ctx,
+                       const PipeAuth &auth) noexcept {
+  for (uint32_t k = 0; k < r.n; ++k) {
+    const LinkDecl<Ctx> *d = (r.chain != nullptr) ? r.chain[k] : nullptr;
+    if (d == nullptr || d->fn == nullptr ||
+        !LinkAllowed(auth.caps, d->scope, d->op, ctx.own, ctx.user_order,
+                     auth.is_host)) {
+      ctx.Fail("link not allowed", orders::OrderError::Denied);
+      return LinkFlow::Stop;
+    }
+  }
+  return RunPipe(r, ctx);
 }
 
 // Исход резолва порядка M-18.
@@ -596,6 +760,9 @@ struct OrderCtx {
   uint32_t target_version = 0; // тик изменения цели на момент решения (M-07)
   uint32_t unit_version = 0;   // тик изменения юнита на момент решения
   const char *note = nullptr;  // статическая причина Stop/Failed/Replaced
+  orders::OrderError error = orders::OrderError::Internal; // тип Failed
+  bool own = true;         // ордер свой для владельца цепочки (M-12)
+  bool user_order = false; // origin == User (M-04): только с kCapUserOrders
   bool coalesced = false;      // Replaced коалесценцией (уплотнить), не боем
   uint32_t replaced_by = 0;    // победитель при Replaced (kNoPlugin = нет)
   Ticket *ticket = nullptr;    // опциональный borrow: исход зеркалится в него
@@ -611,33 +778,45 @@ struct OrderCtx {
       life = l;
   }
 
-  // What: перевести в Failed со статической причиной.
-  // Low-level: поля, без вербов хоста.
+  // What: перевести в Failed с типизированной причиной M-07: строка — для
+  // журнала, error — для потребителя (Ticket::Fail(), матчинг без парсинга
+  // строк). Терминалы липкие: повторный Fail после Failed/Replaced/Done —
+  // no-op, первая причина не затирается. Исход зеркалится в привязанный
+  // Ticket через NoteFailed (контракт BindTicket).
+  // Low-level: поля + Ticket::NoteFailed при bound-тикете, без вербов.
   // Cost: ноль.
   // Thread: игровой.
-  void Fail(const char *why) noexcept {
-    if (life == OrderLife::Done)
+  void Fail(const char *why, orders::OrderError e) noexcept {
+    if (life == OrderLife::Done || life == OrderLife::Failed ||
+        life == OrderLife::Replaced)
       return;
     life = OrderLife::Failed;
     note = why;
+    error = e;
+    if (ticket != nullptr)
+      ticket->NoteFailed(e);
   }
 
   // What: остановить звеном (M-01 Stop) со статической причиной.
-  // Low-level: поля, без вербов хоста.
+  // Low-level: Fail с Vetoed (снят до движка), без вербов хоста.
   // Cost: ноль.
   // Thread: игровой.
-  void Stop(const char *why) noexcept {
-    Fail(why);
+  void Stop(const char *why,
+            orders::OrderError e = orders::OrderError::Vetoed) noexcept {
+    Fail(why, e);
   }
 
   // What: отметить перебитие победителем (M-05): жизнь Replaced, победитель
   // и причина — в контекст; зеркалится в привязанный Ticket (запись в общий
-  // журнал конфликтов делает Arbitrate).
+  // журнал конфликтов делает Arbitrate). Терминал липкий: повторное
+  // перебитие или Fail после Replaced — no-op, первый победитель
+  // сохраняется.
   // Low-level: поля + Ticket::NoteReplaced при bound-тикете, без вербов.
   // Cost: ноль.
   // Thread: игровой.
   void NoteReplacedBy(uint32_t winner, const char *why) noexcept {
-    if (life == OrderLife::Done || life == OrderLife::Failed)
+    if (life == OrderLife::Done || life == OrderLife::Failed ||
+        life == OrderLife::Replaced)
       return;
     life = OrderLife::Replaced;
     replaced_by = winner;
@@ -662,13 +841,14 @@ struct OrderCtx {
   }
 
   // What: оптимистическая проверка M-07: версии сошлись — true; цель/юнит
-  // изменились — Failed(Stale) и false (каст в труп не уходит в движок).
-  // Low-level: сравнение полей, без вербов хоста.
+  // изменились — Failed со Stale (типизировано: error + зеркало в Ticket)
+  // и false (каст в труп не уходит в движок).
+  // Low-level: сравнение полей + Fail, без вербов хоста.
   // Cost: ноль.
   // Thread: игровой (между решением и отправкой).
   bool CheckFresh(uint32_t cur_target_ver, uint32_t cur_unit_ver) noexcept {
     if (cur_target_ver != target_version || cur_unit_ver != unit_version) {
-      Fail("stale world version");
+      Fail("stale world version", orders::OrderError::Stale);
       return false;
     }
     return true;
@@ -693,6 +873,44 @@ inline OrderCtx MakeCtx(const OrderSpec &spec, uint32_t plugin, uint64_t tick,
   return c;
 }
 
+// What: проверка присутствия полей спеки (M-02 validate): тот же
+// fail-closed набор, что у OrderSpec::ToBuilder, но без отправки — отказ
+// типизирован (BadOrder/BadIssuer/...) и зеркалится в Ticket через Fail.
+// Low-level: таблица дескрипторов, без вербов хоста.
+// Cost: O(число дескрипторов), без аллокаций.
+// Thread: игровой.
+inline bool ValidateOrder(OrderCtx &c) noexcept {
+  const auto built = c.spec.ToBuilder();
+  if (built.IsOk())
+    return true;
+  const orders::OrderError e = *built.Err();
+  const char *why = "invalid order";
+  switch (e) {
+  case orders::OrderError::BadOrder:
+    why = "unknown order";
+    break;
+  case orders::OrderError::BadIssuer:
+    why = "invalid issuer";
+    break;
+  case orders::OrderError::BadTarget:
+    why = "target required";
+    break;
+  case orders::OrderError::BadAbility:
+    why = "ability required";
+    break;
+  case orders::OrderError::BadPosition:
+    why = "ground position required";
+    break;
+  case orders::OrderError::BadDirection:
+    why = "direction required";
+    break;
+  default:
+    break;
+  }
+  c.Fail(why, e);
+  return false;
+}
+
 // Пробы мира для нормализации M-06: каждый null — пропуск соответствующей
 // проверки (мир недоступен — звено не гадает, а пропускает).
 struct NormProbes {
@@ -709,38 +927,43 @@ struct NormProbes {
 // Cost: O(1), без аллокаций.
 // Thread: игровой.
 inline bool NormalizeOrder(OrderCtx &c, const NormProbes &p) noexcept {
+  using orders::OrderError;
   const uint8_t args = orders::RequiredArgs(c.spec.kind);
   if (args == 0xFFu) {
-    c.Fail("unknown order");
+    c.Fail("unknown order", OrderError::BadOrder);
     return false;
   }
   if (orders::detail_orders::PublishesPosition(args)) {
     if (!c.spec.pos.HasValue()) {
-      c.Fail("ground position required");
+      c.Fail("ground position required", OrderError::BadPosition);
       return false;
     }
     const WorldPos pos = *c.spec.pos;
     if (!(pos.x == pos.x && pos.y == pos.y && pos.z == pos.z)) {
-      c.Fail("non-finite position");
+      c.Fail("non-finite position", OrderError::BadPosition);
       return false;
     }
     if (p.clamp_to_walkable != nullptr) {
       bool ok = false;
       const WorldPos fixed = p.clamp_to_walkable(pos, &ok);
       if (!ok) {
-        c.Fail("no walkable point");
+        c.Fail("no walkable point", OrderError::BadPosition);
         return false;
       }
       c.spec.pos = fn::Option<WorldPos>{fixed};
     } else if (p.is_walkable != nullptr && !p.is_walkable(pos)) {
-      c.Fail("unwalkable point");
+      c.Fail("unwalkable point", OrderError::BadPosition);
       return false;
     }
   }
-  if (orders::detail_orders::PublishesDirection(args) && c.spec.direction.HasValue()) {
+  if (orders::detail_orders::PublishesDirection(args)) {
+    if (!c.spec.direction.HasValue()) {
+      c.Fail("direction required", OrderError::BadDirection);
+      return false;
+    }
     const WorldPos d = *c.spec.direction;
     if (!(d.x == d.x && d.y == d.y && d.z == d.z)) {
-      c.Fail("non-finite direction");
+      c.Fail("non-finite direction", OrderError::BadDirection);
       return false;
     }
   }
@@ -749,30 +972,36 @@ inline bool NormalizeOrder(OrderCtx &c, const NormProbes &p) noexcept {
     if (p.resolve_target != nullptr)
       t = p.resolve_target(t);
     if (!t.IsValid()) {
-      c.Fail("stale target handle");
+      c.Fail("stale target handle", OrderError::BadTarget);
       return false;
     }
     c.spec.target = t;
     if (c.spec.kind == Enum::UnitOrder::AttackTarget && p.is_ally != nullptr &&
         p.is_ally(c.spec.issuer, t)) {
-      c.Fail("attack on ally refused");
+      c.Fail("attack on ally refused", OrderError::Denied);
       return false;
     }
     if (p.is_attackable != nullptr && !p.is_attackable(t)) {
-      c.Fail("target not attackable");
+      c.Fail("target not attackable", OrderError::Denied);
       return false;
     }
   }
   if (orders::detail_orders::PublishesAbility(args) && !c.spec.ability.IsValid()) {
-    c.Fail("ability required");
+    c.Fail("ability required", OrderError::BadAbility);
     return false;
   }
   c.Advance(OrderLife::Normalized);
   return true;
 }
 
-// What: ключ идемпотентности M-06 (юнит, вид, цель, параметры).
-// Low-level: FNV-1a поверх полей спеки (позиция — по битам), без вербов.
+// Порог дедупликации движений M-06: точки ближе 8 юнитов считаются одной
+// (ключ квантуется к ячейкам этого размера от нуля карты).
+inline constexpr float kMoveDedupeCell = 8.0f;
+
+// What: ключ идемпотентности M-06 (юнит, вид, цель, параметры, очередь).
+// Позиция и направление микшируются целиком (x/y/z по битам); движения —
+// по ячейкам kMoveDedupeCell (M-06: порог расстоянием вместо точных точек).
+// Low-level: FNV-1a поверх полей спеки, без вербов.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток.
 inline uint64_t IdempotencyKey(const OrderSpec &s) noexcept {
@@ -783,20 +1012,30 @@ inline uint64_t IdempotencyKey(const OrderSpec &s) noexcept {
       h *= 1099511628211ULL;
     }
   };
+  const bool grid = (SlotOf(s.kind) == OrderSlot::Move);
+  auto mix_coord = [&](float v) noexcept {
+    if (grid)
+      mix(static_cast<uint64_t>(static_cast<int64_t>(v / kMoveDedupeCell)));
+    else
+      mix(static_cast<uint64_t>(std::bit_cast<uint32_t>(v)));
+  };
   mix(s.issuer.Id().raw);
   mix(static_cast<uint64_t>(s.kind));
   mix(s.target.Id().raw);
   mix(s.ability.Id().raw);
   mix(static_cast<uint64_t>(s.num));
+  mix(s.queue ? 1u : 0u);
   if (s.pos.HasValue()) {
     const WorldPos p = *s.pos;
-    mix(static_cast<uint64_t>(std::bit_cast<uint32_t>(p.x)));
-    mix(static_cast<uint64_t>(std::bit_cast<uint32_t>(p.y)));
+    mix_coord(p.x);
+    mix_coord(p.y);
+    mix_coord(p.z);
   }
   if (s.direction.HasValue()) {
     const WorldPos d = *s.direction;
-    mix(static_cast<uint64_t>(std::bit_cast<uint32_t>(d.x)));
-    mix(static_cast<uint64_t>(std::bit_cast<uint32_t>(d.y)));
+    mix_coord(d.x);
+    mix_coord(d.y);
+    mix_coord(d.z);
   }
   return h != 0u ? h : 1u;
 }
@@ -844,9 +1083,25 @@ template <size_t Cap = 64> struct DedupeWindow {
   uint32_t Size() const noexcept { return n_; }
 };
 
-// What: коалесценция движений M-06: приказы движения одного юнита за тик
-// дают один, последний; остальные — Replaced("coalesced"); порядок прочих
-// ордеров сохраняется. Уплотняет массив на месте, возвращает новую длину.
+// What: дедупликация M-06: одинаковый ключ внутри окна — повтор, ордер
+// уходит в Failed(Denied) и не отправляется; новый ключ запоминается.
+// Low-level: IdempotencyKey + DedupeWindow, без вербов хоста.
+// Cost: O(Cap), без аллокаций.
+// Thread: игровой.
+template <size_t Cap>
+bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w,
+                 uint64_t window_ticks) noexcept {
+  if (w.SeenOrAdd(IdempotencyKey(c.spec), c.tick, window_ticks)) {
+    c.Fail("duplicate order", orders::OrderError::Denied);
+    return false;
+  }
+  return true;
+}
+
+// What: коалесценция движений M-06: приказы движения одного юнита за один
+// тик дают один, последний; остальные — Replaced("coalesced"); порядок прочих
+// ордеров сохраняется. Движения разных тиков не смешиваются (поле tick).
+// Уплотняет массив на месте, возвращает новую длину.
 // Low-level: один проход с метками, без вербов хоста.
 // Cost: O(n^2) при малых n, без аллокаций.
 // Thread: игровой.
@@ -860,6 +1115,8 @@ inline uint32_t CoalesceMoves(OrderCtx *ctxs, uint32_t n) noexcept {
       continue;
     for (uint32_t j = i + 1; j < n; ++j) {
       if (ctxs[j].slot != OrderSlot::Move)
+        continue;
+      if (ctxs[j].tick != ctxs[i].tick)
         continue;
       if (ctxs[j].spec.issuer.Id() == ctxs[i].spec.issuer.Id() &&
           ctxs[j].life != OrderLife::Failed &&
@@ -882,12 +1139,16 @@ inline uint32_t CoalesceMoves(OrderCtx *ctxs, uint32_t n) noexcept {
   return w;
 }
 
-// Пользовательский фикс победителя для пары (M-05 п.3): настройка хоста
-// «этот плагин главнее того на этом юните и слоте» — сильнее списка.
+// Пользовательский фикс победителя для пары плагинов (M-05 п.3): настройка
+// хоста «этот плагин главнее того на этом юните и слоте» — сильнее списка.
+// Пина строго парная: срабатывает только когда бой идёт ровно между
+// winner_plugin и loser_plugin; на третьего плагина не распространяется.
+// loser_plugin == kNoPlugin — пина недооформлена и игнорируется (fail-closed).
 struct Pin {
   uint64_t unit_raw = 0;
   OrderSlot slot = OrderSlot::Other;
   uint32_t winner_plugin = 0;
+  uint32_t loser_plugin = kNoPlugin;
 };
 
 // Запись журнала конфликтов M-05/M-21: каждое перебивание — сюда (и в Ticket
@@ -905,10 +1166,12 @@ struct Conflict {
 };
 
 // What: арбитраж M-05 по (юнит, слот): выше тир побеждает; при равном —
-// уже Started; затем Pin пользователя; затем порядок списка плагинов
-// (меньший ранг сильнее, новый плагин — в конце). Проигравшие — Replaced
-// с победителем, каждый бой — запись в журнал. Детерминирован: равный вход
-// даёт равный исход (порядок входа — последний тай-брейк).
+// уже Started; затем парный Pin пользователя (только для своей пары);
+// затем порядок списка плагинов (меньший ранг сильнее, новый плагин —
+// в конце). Other-ордера дерутся только внутри одного вида (Buyback не
+// гасит Glyph). Проигравшие — Replaced с победителем, каждый бой — запись
+// в журнал. Детерминирован: равный вход даёт равный исход (порядок входа —
+// последний тай-брейк).
 // Low-level: O(n^2) сравнений + RingBuffer журнала, без вербов хоста.
 // Cost: без аллокаций; журнал — кольцо (старые бои вытесняются).
 // Thread: игровой поток, фаза Commit.
@@ -935,6 +1198,9 @@ uint32_t Arbitrate(OrderCtx *ctxs, uint32_t n, const uint32_t *plugin_rank,
       if (ctxs[j].spec.issuer.Id().raw != ctxs[i].spec.issuer.Id().raw ||
           ctxs[j].slot != ctxs[i].slot)
         continue;
+      if (ctxs[i].slot == OrderSlot::Other &&
+          ctxs[j].spec.kind != ctxs[i].spec.kind)
+        continue; // Buyback не гасит Glyph: Other дерутся внутри вида
       // Бой за (юнит, слот): выбираем победителя из пары детерминированно.
       const OrderCtx &a = ctxs[i];
       const OrderCtx &b = ctxs[j];
@@ -951,10 +1217,17 @@ uint32_t Arbitrate(OrderCtx *ctxs, uint32_t n, const uint32_t *plugin_rank,
         bool pinned = false;
         if (pins != nullptr) {
           for (uint32_t k = 0; k < n_pins; ++k) {
-            if (pins[k].unit_raw == a.spec.issuer.Id().raw &&
-                pins[k].slot == a.slot &&
-                (pins[k].winner_plugin == a.plugin ||
-                 pins[k].winner_plugin == b.plugin)) {
+            if (pins[k].unit_raw != a.spec.issuer.Id().raw ||
+                pins[k].slot != a.slot ||
+                pins[k].winner_plugin == kNoPlugin ||
+                pins[k].loser_plugin == kNoPlugin)
+              continue;
+            const bool is_pair =
+                (pins[k].winner_plugin == a.plugin &&
+                 pins[k].loser_plugin == b.plugin) ||
+                (pins[k].winner_plugin == b.plugin &&
+                 pins[k].loser_plugin == a.plugin);
+            if (is_pair) {
               win = (pins[k].winner_plugin == b.plugin) ? j : i;
               why = "user pin";
               pinned = true;
@@ -997,17 +1270,84 @@ uint32_t Arbitrate(OrderCtx *ctxs, uint32_t n, const uint32_t *plugin_rank,
   return conflicts;
 }
 
+// Итог батча тика: уплотнённая длина (валидны ctxs[0, kept)) и число боёв.
+struct BatchResult {
+  uint32_t kept = 0;
+  uint32_t conflicts = 0;
+};
+
+// What: батч тика M-02 п.3 + M-06: сначала коалесценция движений за тик,
+// затем арбитраж по (юнит, слот).
+// Low-level: CoalesceMoves + Arbitrate, без вербов хоста.
+// Cost: без аллокаций; журнал — кольцо (старые бои вытесняются).
+// Thread: игровой поток, фаза Commit.
+template <size_t Cap>
+BatchResult ArbitrateBatch(OrderCtx *ctxs, uint32_t n,
+                           const uint32_t *plugin_rank, uint32_t n_ranks,
+                           const Pin *pins, uint32_t n_pins,
+                           fn::RingBuffer<Conflict, Cap> &journal,
+                           uint64_t tick) noexcept {
+  if (ctxs == nullptr)
+    return BatchResult{};
+  const uint32_t kept = CoalesceMoves(ctxs, n);
+  const uint32_t conflicts = Arbitrate<Cap>(ctxs, kept, plugin_rank, n_ranks,
+                                            pins, n_pins, journal, tick);
+  return BatchResult{kept, conflicts};
+}
+
+// What: единственный путь ордера в игру (M-02 п.2–4): validate → normalize →
+// dedupe → звенья Policy/UserGuard (проверенные RunPipeChecked) → commit.
+// Любой отказ типизирован (error + зеркало в Ticket), звено без прав
+// останавливает ордер до вызова. Хост крутит это в фазе Commit; арбитраж
+// батча — раньше через ArbitrateBatch, отправка — позже через Ticket.
+// Low-level: ValidateOrder + NormalizeOrder + DedupeOrder + RunPipeChecked.
+// Cost: O(звенья + окно дедупа), без аллокаций.
+// Thread: игровой поток, фаза Commit.
+template <size_t Cap>
+LinkFlow RunOrderPipeline(OrderCtx &ctx, PipeRunner<OrderCtx> &links,
+                         const PipeAuth &auth, const NormProbes &probes,
+                         DedupeWindow<Cap> *dedupe,
+                         uint64_t dedupe_window_ticks) noexcept {
+  if (!ValidateOrder(ctx))
+    return LinkFlow::Stop;
+  if (!NormalizeOrder(ctx, probes))
+    return LinkFlow::Stop;
+  if (dedupe != nullptr &&
+      !DedupeOrder(ctx, *dedupe, dedupe_window_ticks))
+    return LinkFlow::Stop;
+  const LinkFlow f = RunPipeChecked(links, ctx, auth);
+  if (f != LinkFlow::Continue)
+    return f;
+  if (ctx.life == OrderLife::Failed || ctx.life == OrderLife::Replaced)
+    return LinkFlow::Stop;
+  ctx.Advance(OrderLife::PolicyChecked);
+  ctx.Advance(OrderLife::Committed);
+  return LinkFlow::Continue;
+}
+
 // Шаг саги M-08: run — глагол (true = шаг прошёл), comp — компенсация.
 // Оба — noexcept без захватов крупнее кадра: сага исполняется синхронно.
+// status — итог шага после Saga::Run (Intent до прогона, Done/Failed после);
+// ордерные шаги должны возвращать Ticket.Ok() (или жизнь == Done): true
+// означает «шаг выполнен», и компенсация считает выполненными ровно их.
 template <class RunFn, class CompFn> struct SagaStep {
   RunFn run;
   CompFn comp;
+  OrderLife status = OrderLife::Intent;
+};
+
+// Узел саги для инспектора M-08/M-21: один узел на всю последовательность
+// (total шагов, done выполненных, индекс провала, итог).
+struct SagaNode {
+  uint32_t total = 0;
+  uint32_t done = 0;
+  uint32_t failed_at = 0;
+  bool ok = false;
 };
 
 // Последовательность шагов M-08 с компенсацией: провал шага i запускает
 // comp завершённых шагов в обратном порядке. Исполняется через обычные
-// ордера конвейера; прогресс виден в инспекторе как один узел (жизнь
-// контекстов caller продвигает сам).
+// ордера конвейера; прогресс виден в инспекторе как один узел (см. Node).
 template <class... Steps> class Saga {
 public:
   // What: итог прогона (ok, индекс провала, число компенсаций).
@@ -1027,16 +1367,52 @@ public:
   constexpr explicit Saga(Steps... steps) noexcept;
 
   // What: прогнать шаги; при провале — компенсации завершённых в обратном
-  // порядке и Result{false, i, i}.
+  // порядке и Result{false, i, i}. Статусы шагов и узел обновляются.
   // Low-level: развёртка tuple по индексу, без вербов сверх шагов.
   // Cost: O(число шагов), без аллокаций.
   // Thread: игровой.
   Result Run() noexcept {
-    return RunAt<0>();
+    ResetSteps<0>();
+    const Result r = RunAt<0>();
+    last_ = r;
+    return r;
+  }
+
+  // What: узел саги для инспектора (M-08: «один узел»): сколько шагов всего
+  // и выполнено, где провал, итог. До первого Run — total с ok=false.
+  // Low-level: поля, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  SagaNode Node() const noexcept {
+    const uint32_t total = static_cast<uint32_t>(sizeof...(Steps));
+    const uint32_t done = last_.ok ? total : last_.failed_at;
+    return SagaNode{total, done, last_.failed_at, last_.ok};
+  }
+
+  // What: статус шага I после Run (Intent/Done/Failed) — точечный readout
+  // узла для инспектора.
+  // Low-level: поле tuple, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  template <size_t I> OrderLife StatusAt() const noexcept {
+    static_assert(I < sizeof...(Steps), "Saga step index out of range");
+    return std::get<I>(steps_).status;
   }
 
 private:
   std::tuple<Steps...> steps_;
+  Result last_{false, 0, 0};
+
+  // What: сброс статусов шагов в Intent перед прогоном (внутреннее для Run).
+  // Low-level: развёртка tuple, без вербов.
+  // Cost: O(число шагов).
+  // Thread: игровой.
+  template <size_t I> void ResetSteps() noexcept {
+    if constexpr (I < sizeof...(Steps)) {
+      std::get<I>(steps_).status = OrderLife::Intent;
+      ResetSteps<I + 1>();
+    }
+  }
 
   // What: рекурсивный прогон шагов начиная с I (внутреннее для Run).
   // Low-level: развёртка tuple, без вербов сверх шагов.
@@ -1046,9 +1422,12 @@ private:
     if constexpr (I >= sizeof...(Steps)) {
       return Result{true, static_cast<uint32_t>(sizeof...(Steps)), 0};
     } else {
-      if (!std::get<I>(steps_).run())
+      if (!std::get<I>(steps_).run()) {
+        std::get<I>(steps_).status = OrderLife::Failed;
         return Result{false, static_cast<uint32_t>(I),
                       CompensateDown<I>()};
+      }
+      std::get<I>(steps_).status = OrderLife::Done;
       return RunAt<I + 1>();
     }
   }
@@ -1074,46 +1453,5 @@ private:
 template <class... Steps>
 constexpr Saga<Steps...>::Saga(Steps... steps) noexcept
     : steps_(steps...) {}
-
-// Область звена M-13: глобальное (хост и правообладатели), плагина (только
-// свои ордера и события) и локальное для одного вызова (.With).
-enum class LinkScope : uint8_t {
-  Global = 0,
-  Plugin = 1,
-  Unit = 2,
-};
-
-// Операция звена M-12: наблюдение, фильтр/отмена, правка, замена, защита
-// и лимит движка (только хост).
-enum class LinkOp : uint8_t {
-  Observe = 0,
-  Filter = 1,
-  Mutate = 2,
-  Replace = 3,
-  EngineGuard = 4,
-};
-
-// What: разрешена ли операция звену (M-12/M-13): наблюдение — всегда;
-// защита движка и глобальная область — только хосту; чужие ордера —
-// с kCapOverride по арбитражу; ордера игрока — с kCapUserOrders.
-// Low-level: проверка битов caps, без вербов хоста.
-// Cost: нет аллокаций, нет блокировок.
-// Thread: любой поток, любая фаза тика.
-inline bool LinkAllowed(uint64_t caps, LinkScope scope, LinkOp op, bool own,
-                        bool user_order, bool is_host) noexcept {
-  using fn::caps::kCapOverride;
-  using fn::caps::kCapUserOrders;
-  if (op == LinkOp::EngineGuard)
-    return is_host;
-  if (scope == LinkScope::Global && !is_host)
-    return false;
-  if (op == LinkOp::Observe)
-    return true;
-  if (user_order && (caps & kCapUserOrders) == 0u)
-    return false;
-  if (!own && !user_order && (caps & kCapOverride) == 0u)
-    return false;
-  return true;
-}
 
 } // namespace dota::order_pipe
