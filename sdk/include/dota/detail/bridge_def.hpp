@@ -1113,7 +1113,29 @@ enum class GlobalKind : std::uint8_t;
    * (caller env), so an ungated import cannot escalate. */                   \
   X(bool, Supervision_ReportComponentFault,                                    \
     (uint32_t failed, uint32_t total, uint32_t *out_begin,                     \
-     uint32_t *out_count)) DOTA_VERB(Any, None, Normal)
+     uint32_t *out_count)) DOTA_VERB(Any, None, Normal)                        \
+                                                                              \
+  /* Appendix [Group:Jobs] SAM-195 (plan_v3 R-21/F-24/B2-9): executor          \
+   * dispatch moved to the host. GameExec/PoolExec/IdleExec route through     \
+   * these verbs (InlineExec/ReplayExec stay host-free). Physical end of       \
+   * the table (append-only): base indices stay stable for legacy             \
+   * same-major plugins. All Exec_* verbs are Any: the hop is *initiated*     \
+   * from pool threads (worker->game via ContinuesOn for Game, worker may     \
+   * resubmit pool/background work for Pool/Idle), so a Game level would     \
+   * forbid the primary scenario in static gates; the legacy                  \
+   * Jobs_EnqueueMainTick/Jobs_LaneSubmit they front stay Unmarked.           \
+   * Cap None on all. */                                                      \
+  X(void, Exec_EnqueueGame,                                                    \
+    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token)) DOTA_VERB(Any, None, Normal) \
+  X(void, Exec_EnqueuePool,                                                    \
+    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token)) DOTA_VERB(Any, None, Normal) \
+                                                                              \
+  /* Appendix [Group:Jobs] SAM-195 round 2: IdleExec dispatch moved to the    \
+   * host (Background-lane LaneSubmit + EnqueueAsync fallback inside;         \
+   * plugin keeps one verb call + the old-host legacy chain). Same            \
+   * Any/None/Normal rationale as the Game/Pool verbs above. */               \
+  X(void, Exec_EnqueueIdle,                                                    \
+    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token)) DOTA_VERB(Any, None, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1171,7 +1193,7 @@ enum class GlobalKind : std::uint8_t;
   G(Runtime, 30, 2, 0)                                                         \
   G(Umbrella, 30, 0, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
-  G(Jobs, 30, 2, 0)                                                            \
+  G(Jobs, 30, 4, 0)                                                            \
   G(Reload, 30, 0, 0)                                                          \
   G(Inspector, 30, 0, 0)                                                       \
   G(Snapshot, 30, 0, 0)                                                        \

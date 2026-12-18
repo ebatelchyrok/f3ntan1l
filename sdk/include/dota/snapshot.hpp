@@ -15,6 +15,7 @@
 #include "dota/detail/abi_autogen.hpp"
 #include "dota/types.hpp"
 #include "fn/crt.hpp"
+#include "fn/exec_sched.hpp"
 #include "fn/parallel.hpp"
 
 #include <atomic>
@@ -347,6 +348,12 @@ inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes,
 // debug-assert'ом хоста (FN_ASSERT).
 struct SnapshotScheduler {
     static constexpr bool kIsMainTick = false;
+    // SAM-195: pool affinity + no order emission, so this scheduler keeps
+    // satisfying fn::Executor (ContinuesOn/Schedule) next to its
+    // fn::exec::SnapshotScheduler twin; dispatch stays Jobs_EnqueueAsync.
+    static constexpr ::fn::exec::Affinity kAffinity =
+        ::fn::exec::Affinity::Pool;
+    static constexpr bool kCanEmitOrders = false;
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (!fn)
             return;
