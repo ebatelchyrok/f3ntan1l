@@ -1,6 +1,6 @@
-# dota::unsafe — слой для экспертов (SAM-U)
+# dota::raw — слой для экспертов (SAM-U)
 
-Заголовок: `#include <dota/unsafe.hpp>` (в `<dota/dota.hpp>` не входит, подключение видно гейту).
+Заголовок: `#include <dota/raw.hpp>` (в `<dota/dota.hpp>` не входит, подключение видно гейту).
 Реализует раздел 10 `docs/sdk_next_steps.md` (U-01..U-07). Пример: `plugins/experimental/expert_probe.cpp`.
 
 Правило слоя: любое «нельзя» в `core` превращается в «можно в `unsafe` с причиной и отчётом».
@@ -16,14 +16,14 @@
 | U-04 | `Detour_*`, `VmtHook_*` | `Detour<Sig>`, `VmtHook<Sig>` | safetyhook хоста, RAII, трамплин до оригинала |
 | U-05 | (`Schema_ResolveRawPtr`) | `RawOf(Handle)`, `HandleOf(Addr)` | хэндл ↔ сырой адрес; `Follow` идёт по цепочкам указателей |
 | U-06 | `Module_Info` | `ModuleInfo`, `ModuleView::Section` | база, размер и секции модуля |
-| U-07 | — | `<dota/unsafe.hpp>` | единая точка входа; `unsafe::ledger` читает реестр причин |
+| U-07 | — | `<dota/raw.hpp>` | единая точка входа; `raw::ledger` читает реестр причин |
 
 `UtlVector`/`GlobalRef<T>` из U-05 (view по `Addr`) не входят в этот PR: они зависят от N-04 (`schema::UtlVector`).
-`unsafe::Lease<T>` (копия с тиком жизни) тоже отложен; `Peek<T>` даёт копию без висячей ссылки.
+`raw::Lease<T>` (копия с тиком жизни) тоже отложен; `Peek<T>` даёт копию без висячей ссылки.
 
 ## Контракт
 
-1. **Причина обязательна.** Первый аргумент каждой операции — `unsafe::why<"текст">` (строка как NTTP, без макросов).
+1. **Причина обязательна.** Первый аргумент каждой операции — `raw::why<"текст">` (строка как NTTP, без макросов).
    Текст попадает в реестр хоста (`Unsafe_LedgerAt`, лог `[Fentanyl][unsafe]`) и в отчёт сборки.
 2. **Ошибка — значение.** Все операции возвращают `fn::Result<T, Fault>` или `fn::Option<T>`.
    `Fault{kind, addr, code}`: `Access`, `Guard`, `Misaligned`, `Illegal`, `Arith`, `Other` (SEH), `BadArgs`, `NotFound`,
@@ -33,7 +33,7 @@
      `kCapAll` бит не содержит: старые вызовы `LoadPluginEx(path, kCapAll, ..)` сырых вербов молча не получают;
      `kCapAllRaw` включает его явно (локальная разработка, плагины, подписанные владельцем);
    - плагин объявил потребность в манифесте — одна строка в `.cpp`:
-     `DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = dota::unsafe::kManifestCaps;`
+     `DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = dota::raw::kManifestCaps;`
    Без любого из условий указатели вербов в таблице модуля равны `nullptr`, а обёртки возвращают `Err(Denied)`.
    Объявленный, но не выданный бит пишется в отладочный вывод загрузчика. Выдать бит вербом нельзя.
 4. **Хуки RAII и sweep.** `Detour`/`VmtHook` снимаются в деструкторе; хост дополнительно снимает хуки модуля в
@@ -45,11 +45,11 @@
 
 ## Отчёт и гейт
 
-`just unsafe-report` (или `python tools/unsafe_report.py --check`) печатает таблицу «файл:строка | причина» и падает, если:
+`just raw-report` (или `python tools/raw_report.py --check`) печатает таблицу «файл:строка | причина» и падает, если:
 подключён `unsafe.hpp` без `DotaPluginCaps`; вызов без `why<"..">`; причина короче 8 символов;
 подключение вне `plugins/experimental/` и `plugins/unsafe/`.
 
-Рантайм-часть (то, что видит инспектор): `unsafe::ledger::Count()/At(i)` — причина, владелец-модуль, последний адрес,
+Рантайм-часть (то, что видит инспектор): `raw::ledger::Count()/At(i)` — причина, владелец-модуль, последний адрес,
 число вызовов и сбоев.
 
 ## ABI
@@ -60,7 +60,7 @@
 
 ## Проверка
 
-- `tests/unsafe_header_test.cpp` — логика заголовка на фейковой таблице (без хоста): `Reason`, `Err` вместо падения,
+- `tests/raw_header_test.cpp` — логика заголовка на фейковой таблице (без хоста): `Reason`, `Err` вместо падения,
   `Denied`, маршалинг `VCall`/`CallAt` (float, void, `this`), RAII `Detour`.
 - Suite UNSAFE в `tests/fentanyl_sdk_tests.cpp` — реальный хост: SEH на нулевой странице и при падении цели,
   `FindPattern` по якорю в образе теста (exactly-once, Ambiguous, NotFound, кэш), `Detour` на RWX-заглушке,
@@ -71,5 +71,5 @@
 - Колбэк `Detour` в COFF вызывается напрямую из трамплина safetyhook (thunk хоста не вставлен): сбой внутри колбэка
   не ловится SEH хоста так, как ловится вызов через `Unsafe_Guard`.
 - В инспекторе (overlay) причины пока доступны через `Unsafe_LedgerAt`, отдельной вкладки нет.
-- Собрано и проверено только синтаксически на Linux (`tests/unsafe_header_test` запускался; `host/unsafe/unsafe_ops.cpp`
+- Собрано и проверено только синтаксически на Linux (`tests/raw_header_test` запускался; `host/unsafe/unsafe_ops.cpp`
   разобран gcc с заглушками Windows API); сборка MSVC/Buck и запуск Suite UNSAFE остаются за CI на Windows.

@@ -231,10 +231,32 @@ inline bool HasIncomingDisableOrNuke(CEntity target) noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Projectiles::AttackRecord`
+## `dota::Projectiles::CProjectile`
 
 ```cpp
-constexpr AttackRecord(const AttackEventAbi &abi) noexcept : raw_(abi) {} constexpr const AttackEventAbi &Raw() const noexcept { return raw_; }
+public: constexpr explicit CProjectile(Handle h) noexcept : h_(h) {} constexpr explicit CProjectile(const TrackingProjectile &p) noexcept : h_{static_cast<uint64_t>(p.Id())} {} constexpr explicit CProjectile(const LinearProjectile &p) noexc
+```
+
+- **What:** What: оборачивает host handle_id снаряда в ручку для Live<T>/Now<T>.
+- **Low-level:** Low-level: хранит Handle как есть; живость проверяется IsLive.
+- **Cost:** Cost: нет вербов при конструировании; тривиальное копирование.
+- **Thread:** Thread: любой; IsLive вызывать в игровом потоке в фазе чтения тика.
+
+## `dota::Projectiles::HandleId`
+
+```cpp
+constexpr uint32_t HandleId() const noexcept {
+```
+
+- **What:** What: сырой host handle_id, лежащий в основе ручки.
+- **Low-level:** Low-level: реинтерпретация бит stored Handle; совпадает с TrackingProjectile::Id.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+
+## `dota::Projectiles::IsValid`
+
+```cpp
+constexpr bool IsValid() const noexcept { return h_.IsValid(); }
 ```
 
 - **What:** TODO
@@ -242,126 +264,137 @@ constexpr AttackRecord(const AttackEventAbi &abi) noexcept : raw_(abi) {} conste
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Projectiles::IsValid`
+## `dota::Projectiles::IsLive`
+
+```cpp
+bool IsLive() const noexcept {
+```
+
+- **What:** What: жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек).
+- **Low-level:** Low-level: presence-скан Projectiles::TrackingInto/LinearInto по
+- **Cost:** Cost: до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
+- **Thread:** Thread: игровой поток в фазе чтения тика.
+
+## `dota::AttackRecord::IsValid`
 
 ```cpp
 constexpr bool IsValid() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: есть ли у записи реальный атакующий или цель.
+- **Low-level:** Low-level: Handle::IsValid по raw_.source/raw_.target.
+- **Cost:** Cost: нет; чистое чтение полей.
+- **Thread:** Thread: любой.
 
-## `dota::Projectiles::Source`
+## `dota::AttackRecord::Source`
 
 ```cpp
 CNPC Source() const noexcept { return CNPC(raw_.source); }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: атакующий юнит как ручка CNPC.
+- **Low-level:** Low-level: обёртка над stored Handle; вербов нет.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
 
-## `dota::Projectiles::Target`
+## `dota::AttackRecord::Target`
 
 ```cpp
 CNPC Target() const noexcept { return CNPC(raw_.target); }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: цель атаки как ручка CNPC.
+- **Low-level:** Low-level: обёртка над stored Handle; вербов нет.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
 
-## `dota::Projectiles::StartTime`
+## `dota::AttackRecord::StartTime`
 
 ```cpp
 constexpr float StartTime() const noexcept { return raw_.start_time; }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: игровое время начала замаха.
+- **Low-level:** Low-level: поле raw_.start_time из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
 
-## `dota::Projectiles::AttackPoint`
+## `dota::AttackRecord::AttackPoint`
 
 ```cpp
 constexpr Duration AttackPoint() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: длительность точки атаки до урона/вылета снаряда.
+- **Low-level:** Low-level: поле raw_.attack_point из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
 
-## `dota::Projectiles::IsRanged`
+## `dota::AttackRecord::IsRanged`
 
 ```cpp
 constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: дальняя ли это атака (есть летящий снаряд).
+- **Low-level:** Low-level: флаг raw_.is_ranged из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
 
-## `dota::Projectiles::IsCrit`
+## `dota::AttackRecord::IsCrit`
 
 ```cpp
 constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: крит ли этот удар (для оценки урона).
+- **Low-level:** Low-level: флаг raw_.is_crit из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
 
-## `dota::Projectiles::ProjectileSpeed`
+## `dota::AttackRecord::ProjectileSpeed`
 
 ```cpp
 float ProjectileSpeed() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: скорость снаряда атаки; 0 для ближнего боя.
+- **Low-level:** Low-level: dist/flight по позициям Abi либо ProjectileSpeed источника, иначе kDefaultRangedSpeed.
+- **Cost:** Cost: до одного чтения CNPC-полей; без вербов.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
 
-## `dota::Projectiles::EstimatedDamage`
+## `dota::AttackRecord::EstimatedDamage`
 
 ```cpp
 Damage EstimatedDamage() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: оценка урона этого удара с учётом крита.
+- **Low-level:** Low-level: поле raw_.damage либо EstimatedAttackDamageTo источника по цели.
+- **Cost:** Cost: чтение CNPC-полей/трейтов; без вербов.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
 
-## `dota::Projectiles::LandingTime`
+## `dota::AttackRecord::LandingTime`
 
 ```cpp
 float LandingTime() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: игровое время попадания удара/прилёта снаряда.
+- **Low-level:** Low-level: raw_.impact_time либо start + point + dist/speed.
+- **Cost:** Cost: чтение CNPC-полей при фолбэке дистанции; без вербов.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
 
-## `dota::Projectiles::RemainingTime`
+## `dota::AttackRecord::RemainingTime`
 
 ```cpp
 Duration RemainingTime() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: остаток времени до попадания; 0 если уже прилетело.
+- **Low-level:** Low-level: LandingTime минус NowGameTime, кламп снизу нулём.
+- **Cost:** Cost: один верб GameRules_GetGameTime; без аллокаций.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
 
 ## `dota::AttackTracker::ActiveAttacksInto`
 

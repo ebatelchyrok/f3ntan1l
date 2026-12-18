@@ -1,9 +1,9 @@
 # API: `sdk/include/dota/spaces.hpp`
 
-## `dota::Clocks::Game`
+## `dota::Clocks::deprecated`
 
 ```cpp
-inline GameTime Game() noexcept {
+[[deprecated( )]] inline GameTime Game() noexcept {
 ```
 
 - **What:** TODO
@@ -11,10 +11,10 @@ inline GameTime Game() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Clocks::Engine`
+## `dota::Clocks::deprecated`
 
 ```cpp
-inline EngineTime Engine() noexcept {
+[[deprecated( )]] inline EngineTime Engine() noexcept {
 ```
 
 - **What:** TODO
@@ -22,10 +22,10 @@ inline EngineTime Engine() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::Clocks::Real`
+## `dota::Clocks::deprecated`
 
 ```cpp
-inline RealTime Real() noexcept {
+[[deprecated( )]] inline RealTime Real() noexcept {
 ```
 
 - **What:** TODO

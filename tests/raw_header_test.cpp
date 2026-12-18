@@ -1,14 +1,16 @@
-// SAM-U: логика <dota/unsafe.hpp> без хоста и без игры (фейковая таблица вербов).
+// SAM-206: логика <dota/raw.hpp> без хоста и без игры (фейковая таблица вербов).
 //
 // Проверяет то, что принадлежит заголовку, а не хосту: Reason как NTTP,
 // Err вместо падения, Denied без вербов, маршалинг VCall/CallAt (float, void,
-// this), RAII Detour/VmtHook (снятие в деструкторе, move), Follow, Addr.
-// SEH, libhat и safetyhook проверяет Suite UNSAFE в fentanyl_sdk_tests.cpp.
+// this), RAII Detour/VmtHook (снятие в деструкторе, move), Follow, Addr,
+// Field/Step/Cancel/Table под гейтом kCapRaw (Denied без вербов, Ok с вербами).
+// SEH, libhat и safetyhook проверяет Suite RAW в fentanyl_sdk_tests.cpp.
 
-#include <dota/unsafe.hpp>
+#include <dota/raw.hpp>
 
 #include <cstdio>
 #include <cstring>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -23,7 +25,7 @@ int g_failures = 0;
     }                                                                          \
   } while (0)
 
-using namespace dota::unsafe;
+using namespace dota::raw;
 
 // ---- фейковый хост -------------------------------------------------------
 std::vector<std::string> g_reasons;
@@ -88,6 +90,27 @@ void VVoid(void *, int n) { g_void_hits += n; }
 int Plain(int a, int b) { return a * b; }
 int HookStub(int a, int b) { return a - b; }
 
+bool FakeSchemaRead(dota::Handle h, dota::Hash32 mod,
+                    std::span<const dota::Hash32> chain, void *out, size_t n) {
+  (void)mod;
+  if (!h.IsValid() || chain.empty() || n != sizeof(int))
+    return false;
+  if (chain[0] != dota::Hash("m_iHealth"))
+    return false;
+  *static_cast<int *>(out) = 1337;
+  return true;
+}
+
+struct FakeTask {
+  int steps = 0;
+  int cancels = 0;
+  bool Step() noexcept {
+    ++steps;
+    return true;
+  }
+  void Cancel() noexcept { ++cancels; }
+};
+
 } // namespace
 
 int main() {
@@ -98,12 +121,23 @@ int main() {
     CHECK(r.IsErr() && r.Error().kind == FaultKind::Denied);
     CHECK(!Available());
     CHECK(ledger::Count() == 0);
+    // Новые вербы A-23 без kCapRaw: пусто/ложь/nullptr, задача не тронута.
+    dota::Handle h;
+    h.raw = 1;
+    auto f = Field<int>(why<"header test: field denied">, h,
+                       dota::Hash("server.dll"), dota::Hash("m_iHealth"));
+    CHECK(!f.HasValue());
+    FakeTask t;
+    CHECK(!Step(why<"header test: step denied">, t) && t.steps == 0);
+    CHECK(!Cancel(why<"header test: cancel denied">, t) && t.cancels == 0);
+    CHECK(Table(why<"header test: table denied">) == nullptr);
   }
 
   dota::detail::CoreApiTable table{};
   table.Mem_ReadGuarded = &FakeRead;
   table.Mem_WriteGuarded = &FakeWrite;
   table.Unsafe_Guard = &FakeGuard;
+  table.Schema_ReadField = &FakeSchemaRead;
   table.Detour_Install = &FakeDetour;
   table.Detour_Remove = &FakeRemove;
   dota::detail::g_Api = &table;
@@ -186,6 +220,26 @@ int main() {
     table.Detour_Install = &FakeDetour;
   }
 
+  // Field/Step/Cancel/Table с kCapRaw: чтение поля, шаги, прямой доступ.
+  {
+    dota::Handle h;
+    h.raw = 1;
+    auto f = Field<int>(why<"header test: field ok">, h,
+                        dota::Hash("server.dll"), dota::Hash("m_iHealth"));
+    CHECK(f.HasValue() && f.Value() == 1337);
+    auto miss = Field<int>(why<"header test: field unknown">, h,
+                           dota::Hash("server.dll"), dota::Hash("m_iMana"));
+    CHECK(!miss.HasValue());
+    dota::Handle dead;
+    auto gone = Field<int>(why<"header test: field dead handle">, dead,
+                           dota::Hash("server.dll"), dota::Hash("m_iHealth"));
+    CHECK(!gone.HasValue());
+    FakeTask t;
+    CHECK(Step(why<"header test: step ok">, t) && t.steps == 1);
+    CHECK(Cancel(why<"header test: cancel ok">, t) && t.cancels == 1);
+    CHECK(Table(why<"header test: table ok">) == &table);
+  }
+
   // Addr: арифметика и приведение.
   {
     constexpr Addr a{uint64_t{100}};
@@ -204,6 +258,6 @@ int main() {
 
   dota::detail::g_Api = nullptr;
   if (g_failures == 0)
-    std::printf("unsafe_header_test: PASSED\n");
+    std::printf("raw_header_test: PASSED\n");
   return g_failures == 0 ? 0 : 1;
 }

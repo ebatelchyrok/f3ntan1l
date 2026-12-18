@@ -1,4 +1,4 @@
-// SAM-U: реализация вербов dota::unsafe (kCapRaw), только хост.
+// SAM-206: реализация вербов dota::raw (kCapRaw), только хост.
 //
 // Собирается как отдельная библиотека с /std:c++latest (safetyhook и libhat
 // требуют std::expected), см. host/BUCK :host_unsafe. Типы safetyhook/libhat

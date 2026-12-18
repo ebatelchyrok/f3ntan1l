@@ -58,7 +58,7 @@ fn::FrameSpan<uint32_t> FilterSnapshot(const SnapshotView &snap, std::span<uint3
 ## `dota::UnitStream::MinOptionBy`
 
 ```cpp
-template <typename ScoreFn> nx::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+template <typename ScoreFn> fn::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
 ```
 
 - **What:** TODO
@@ -300,7 +300,7 @@ template <typename Pred> UnitStream &Where(Pred &&pred) noexcept {
 ## `dota::UnitStream::First`
 
 ```cpp
-nx::Option<TUnit> First() const noexcept {
+fn::Option<TUnit> First() const noexcept {
 ```
 
 - **What:** TODO
@@ -311,7 +311,7 @@ nx::Option<TUnit> First() const noexcept {
 ## `dota::UnitStream::ClosestTo`
 
 ```cpp
-nx::Option<TUnit> ClosestTo(Vector pt) const noexcept {
+fn::Option<TUnit> ClosestTo(Vector pt) const noexcept {
 ```
 
 - **What:** TODO
@@ -322,7 +322,7 @@ nx::Option<TUnit> ClosestTo(Vector pt) const noexcept {
 ## `dota::UnitStream::ClosestTo`
 
 ```cpp
-nx::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
+fn::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
 ```
 
 - **What:** TODO
@@ -333,7 +333,7 @@ nx::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
 ## `dota::UnitStream::LowestHP`
 
 ```cpp
-nx::Option<TUnit> LowestHP() const noexcept {
+fn::Option<TUnit> LowestHP() const noexcept {
 ```
 
 - **What:** TODO
@@ -344,7 +344,7 @@ nx::Option<TUnit> LowestHP() const noexcept {
 ## `dota::UnitStream::LowestEffectiveHP`
 
 ```cpp
-nx::Option<TUnit> LowestEffectiveHP( Enum::DamageType dmg_type = Enum::DamageType::Magical) const noexcept {
+fn::Option<TUnit> LowestEffectiveHP( Enum::DamageType dmg_type = Enum::DamageType::Magical) const noexcept {
 ```
 
 - **What:** TODO
@@ -355,7 +355,7 @@ nx::Option<TUnit> LowestEffectiveHP( Enum::DamageType dmg_type = Enum::DamageTyp
 ## `dota::UnitStream::HighestBounty`
 
 ```cpp
-nx::Option<TUnit> HighestBounty() const noexcept {
+fn::Option<TUnit> HighestBounty() const noexcept {
 ```
 
 - **What:** TODO
@@ -388,7 +388,7 @@ template <typename ScoreFn> TUnit MinBy(ScoreFn &&score_fn) const noexcept {
 ## `dota::UnitStream::ToVec`
 
 ```cpp
-nx::TempVec<TUnit> ToVec() const {
+fn::TempVec<TUnit> ToVec() const {
 ```
 
 - **What:** TODO
@@ -520,7 +520,7 @@ static Vector ExtractPos(const T &obj) noexcept {
 ## `dota::ObjectStream::MinOptionBy`
 
 ```cpp
-template <typename ScoreFn> nx::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+template <typename ScoreFn> fn::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
 ```
 
 - **What:** TODO
@@ -597,7 +597,7 @@ ObjectStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
 ## `dota::ObjectStream::ClosestTo`
 
 ```cpp
-nx::Option<T> ClosestTo(Vector pt) const noexcept {
+fn::Option<T> ClosestTo(Vector pt) const noexcept {
 ```
 
 - **What:** TODO
@@ -608,7 +608,7 @@ nx::Option<T> ClosestTo(Vector pt) const noexcept {
 ## `dota::ObjectStream::ClosestTo`
 
 ```cpp
-nx::Option<T> ClosestTo(CEntity ref) const noexcept {
+fn::Option<T> ClosestTo(CEntity ref) const noexcept {
 ```
 
 - **What:** TODO
@@ -619,7 +619,7 @@ nx::Option<T> ClosestTo(CEntity ref) const noexcept {
 ## `dota::ObjectStream::First`
 
 ```cpp
-nx::Option<T> First() const noexcept {
+fn::Option<T> First() const noexcept {
 ```
 
 - **What:** TODO

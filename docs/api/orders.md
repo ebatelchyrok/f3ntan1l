@@ -242,16 +242,16 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::orders::SubmitAsync`
+## `dota::orders::deprecated`
 
 ```cpp
-inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+[[deprecated( )]] inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: fire-and-forget sender over Submit (receipt следующим тиком).
+- **Low-level:** Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
+- **Cost:** Cost: один верб; no allocation, no locks.
+- **Thread:** Thread: game thread only.
 
 ## `dota::orders::draft_detail::ArgsOf`
 

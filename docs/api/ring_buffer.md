@@ -1,5 +1,16 @@
 # API: `sdk/include/fn/ring_buffer.hpp`
 
+## `fn::RingBuffer::Bump`
+
+```cpp
+void Bump() noexcept { ++mut_; }
+```
+
+- **What:** What: bump the mutation generation after a mutating op.
+- **Low-level:** Low-level: counter increment, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: owning thread only.
+
 ## `fn::RingBuffer::SlotAt`
 
 ```cpp
@@ -121,6 +132,50 @@ size_t Size() const noexcept { return count_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `fn::RingBuffer::Len`
+
+```cpp
+size_t Len() const noexcept { return count_; }
+```
+
+- **What:** What: live element count, fn spelling.
+- **Low-level:** Low-level: header load, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+
+## `fn::RingBuffer::At`
+
+```cpp
+Option<T*> At(size_t idx) noexcept {
+```
+
+- **What:** What: checked element access, empty Option when out of range.
+- **Low-level:** Low-level: bounds compare, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: owning thread only.
+
+## `fn::RingBuffer::At`
+
+```cpp
+Option<const T*> At(size_t idx) const noexcept {
+```
+
+- **What:** What: checked const element access, empty Option when out of range.
+- **Low-level:** Low-level: bounds compare, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread while the buffer is not mutated.
+
+## `fn::RingBuffer::Mutation`
+
+```cpp
+uint32_t Mutation() const noexcept { return mut_; }
+```
+
+- **What:** What: mutation generation, bumps on every mutating op.
+- **Low-level:** Low-level: header load, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+
 ## `fn::RingBuffer::MaxCapacity`
 
 ```cpp
@@ -157,13 +212,13 @@ bool Full() const noexcept { return count_ == Capacity; }
 ## `fn::RingBuffer::Clear`
 
 ```cpp
-void Clear() noexcept { DestroyAll(); head_ = 0; count_ = 0; }
+void Clear() noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: destroy all elements, keep capacity.
+- **Low-level:** Low-level: T dtors only, no host verbs.
+- **Cost:** Cost: O(count) destructor calls, no locks.
+- **Thread:** Thread: owning thread only.
 
 ## `fn::RingBuffer::Latest`
 

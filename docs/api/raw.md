@@ -1,6 +1,6 @@
-# API: `sdk/include/dota/unsafe.hpp`
+# API: `sdk/include/dota/raw.hpp`
 
-## `dota::unsafe::FaultName`
+## `dota::raw::FaultName`
 
 ```cpp
 constexpr std::string_view FaultName(FaultKind k) noexcept {
@@ -11,7 +11,7 @@ constexpr std::string_view FaultName(FaultKind k) noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::Addr::As`
+## `dota::raw::Addr::As`
 
 ```cpp
 template <typename P> P As() const noexcept {
@@ -22,7 +22,7 @@ template <typename P> P As() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::Module`
+## `dota::raw::Module`
 
 ```cpp
 constexpr ModuleId Module(std::string_view lower_case_name) noexcept {
@@ -33,7 +33,7 @@ constexpr ModuleId Module(std::string_view lower_case_name) noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ModuleView::Base`
+## `dota::raw::ModuleView::Base`
 
 ```cpp
 Addr Base() const noexcept { return Addr{info.base}; }
@@ -44,7 +44,7 @@ Addr Base() const noexcept { return Addr{info.base}; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ModuleView::Size`
+## `dota::raw::ModuleView::Size`
 
 ```cpp
 uint32_t Size() const noexcept { return info.size; }
@@ -55,7 +55,7 @@ uint32_t Size() const noexcept { return info.size; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ModuleView::Contains`
+## `dota::raw::ModuleView::Contains`
 
 ```cpp
 bool Contains(Addr a) const noexcept {
@@ -66,7 +66,7 @@ bool Contains(Addr a) const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ModuleView::SectionCount`
+## `dota::raw::ModuleView::SectionCount`
 
 ```cpp
 uint32_t SectionCount() const noexcept { return info.section_count; }
@@ -77,7 +77,7 @@ uint32_t SectionCount() const noexcept { return info.section_count; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ModuleView::Section`
+## `dota::raw::ModuleView::Section`
 
 ```cpp
 ::fn::Option<std::pair<Addr, uint32_t>> Section(std::string_view name) const noexcept {
@@ -88,7 +88,7 @@ uint32_t SectionCount() const noexcept { return info.section_count; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ModuleInfo`
+## `dota::raw::ModuleInfo`
 
 ```cpp
 template <ReasonTag R> ::fn::Option<ModuleView> ModuleInfo(R, ModuleId module) noexcept {
@@ -99,7 +99,7 @@ template <ReasonTag R> ::fn::Option<ModuleView> ModuleInfo(R, ModuleId module) n
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ResolveRel32`
+## `dota::raw::ResolveRel32`
 
 ```cpp
 template <ReasonTag R> detail::Res<Addr> ResolveRel32(R reason, Addr at) noexcept {
@@ -110,7 +110,7 @@ template <ReasonTag R> detail::Res<Addr> ResolveRel32(R reason, Addr at) noexcep
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::Detour::Install`
+## `dota::raw::Detour::Install`
 
 ```cpp
 template <ReasonTag Why> [[nodiscard]] static detail::Res<Detour> Install(Why, Addr target, Fn hook) noexcept {
@@ -121,7 +121,7 @@ template <ReasonTag Why> [[nodiscard]] static detail::Res<Detour> Install(Why, A
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::Detour::Original`
+## `dota::raw::Detour::Original`
 
 ```cpp
 Fn Original() const noexcept { return orig_; }
@@ -132,7 +132,7 @@ Fn Original() const noexcept { return orig_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::Detour::Call`
+## `dota::raw::Detour::Call`
 
 ```cpp
 R Call(Args... a) const { return orig_(std::forward<Args>(a)...); }
@@ -143,7 +143,7 @@ R Call(Args... a) const { return orig_(std::forward<Args>(a)...); }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::Detour::Remove`
+## `dota::raw::Detour::Remove`
 
 ```cpp
 void Remove() noexcept {
@@ -154,7 +154,7 @@ void Remove() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::VmtHook::Install`
+## `dota::raw::VmtHook::Install`
 
 ```cpp
 template <ReasonTag Why> [[nodiscard]] static detail::Res<VmtHook> Install(Why, Addr object, uint32_t slot, Fn hook) noexcept {
@@ -165,7 +165,7 @@ template <ReasonTag Why> [[nodiscard]] static detail::Res<VmtHook> Install(Why, 
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::VmtHook::Original`
+## `dota::raw::VmtHook::Original`
 
 ```cpp
 Fn Original() const noexcept { return orig_; }
@@ -176,7 +176,7 @@ Fn Original() const noexcept { return orig_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::VmtHook::Call`
+## `dota::raw::VmtHook::Call`
 
 ```cpp
 R Call(void *self, Args... a) const {
@@ -187,7 +187,7 @@ R Call(void *self, Args... a) const {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::VmtHook::Remove`
+## `dota::raw::VmtHook::Remove`
 
 ```cpp
 void Remove() noexcept {
@@ -198,7 +198,51 @@ void Remove() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ledger::Count`
+## `dota::raw::Field`
+
+```cpp
+template <typename T, ReasonTag R> requires std::is_trivially_copyable_v<T> ::fn::Option<T> Field(R, ::dota::Handle h, ::dota::Hash32 mod, ::dota::Hash32 field) noexcept {
+```
+
+- **What:** What: сырое поле схемы по хэндлу — то же, что хост и так наблюдает.
+- **Low-level:** Low-level: верб Schema_ReadField 1:1 (+ Handle/WorldPos wire-конверсия).
+- **Cost:** Cost: один верб на вызов, без аллокаций.
+- **Thread:** Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
+
+## `dota::raw::Step`
+
+```cpp
+template <ReasonTag R, typename Task> bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
+```
+
+- **What:** What: ручной шаг задачи — продвинуть фрейм до следующего ожидания.
+- **Low-level:** Low-level: чистый вызов task.Step(), без вербов; гейт — kCapRaw.
+- **Cost:** Cost: ноль сверх стоимости самого шага.
+- **Thread:** Thread: любой, где законен task.Step().
+
+## `dota::raw::Cancel`
+
+```cpp
+template <ReasonTag R, typename Task> bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
+```
+
+- **What:** What: ручная отмена задачи с размоткой Defer-цепочки.
+- **Low-level:** Low-level: чистый вызов task.Cancel(), без вербов; гейт — kCapRaw.
+- **Cost:** Cost: ноль сверх стоимости самой отмены.
+- **Thread:** Thread: любой, где законен task.Cancel().
+
+## `dota::raw::Table`
+
+```cpp
+template <ReasonTag R> const ::dota::detail::CoreApiTable *Table(R) noexcept {
+```
+
+- **What:** What: прямой доступ к X-таблице вербов — единственный легальный путь
+- **Low-level:** Low-level: сырой указатель CoreApiTable, без обёрток.
+- **Cost:** Cost: ноль; вызовы через таблицу — обычные вербы.
+- **Thread:** Thread: как у вызываемого верба.
+
+## `dota::raw::ledger::Count`
 
 ```cpp
 inline size_t Count() noexcept {
@@ -209,7 +253,7 @@ inline size_t Count() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::unsafe::ledger::At`
+## `dota::raw::ledger::At`
 
 ```cpp
 inline ::fn::Option<LedgerEntry> At(size_t index) noexcept {

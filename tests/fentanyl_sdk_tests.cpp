@@ -23,7 +23,7 @@
 #include <dota/systems.hpp>
 #include <dota/units.hpp>
 #include <dota/settings_registry.hpp>
-#include <dota/unsafe.hpp>
+#include <dota/raw.hpp>
 #include <fn/bench.hpp>
 #include <fn/clock.hpp>
 #include <fn/compat.hpp>
@@ -25982,11 +25982,11 @@ bool RunSuite127Sam127(const HostBindings &host,
 }
 
 
-// ==================== SUITE UNSAFE (SAM-U, dota::unsafe / kCapRaw) ====================
-// Вербы сырого доступа хоста через <dota/unsafe.hpp>: чтение/запись под SEH,
+// ==================== SUITE RAW (SAM-206, dota::raw / kCapRaw) ====================
+// Вербы сырого доступа хоста через <dota/raw.hpp>: чтение/запись под SEH,
 // вызов и виртуальный вызов под SEH, сигнатуры (libhat), модуль, Detour и
 // VmtHook (safetyhook), реестр причин и манифест kCapRaw в COFF-загрузчике.
-namespace unsafe_suite {
+namespace raw_suite {
 
 alignas(16) const unsigned char kAnchor[16] = {
     0x5A, 0xC3, 0x71, 0x2E, 0x9B, 0x40, 0xD8, 0x13,
@@ -26002,10 +26002,10 @@ int CrashCall(void *, int) {
   return *p;
 }
 
-dota::unsafe::Detour<int(int, int)> g_detour;
+dota::raw::Detour<int(int, int)> g_detour;
 int HookAdd(int a, int b) { return g_detour.Call(a, b) * 10; }
 
-dota::unsafe::VmtHook<int(int)> g_vmt_hook;
+dota::raw::VmtHook<int(int)> g_vmt_hook;
 int HookVirtual(void *self, int x) { return g_vmt_hook.Call(self, x) + 1000; }
 
 std::string AnchorSignature() {
@@ -26028,17 +26028,17 @@ dota::Hash32 OwnModuleHash() {
   std::string name;
   for (const wchar_t *q = base; *q; ++q)
     name += static_cast<char>((*q >= L'A' && *q <= L'Z') ? *q - L'A' + L'a' : *q);
-  return dota::unsafe::Module(name);
+  return dota::raw::Module(name);
 }
 
-} // namespace unsafe_suite
+} // namespace raw_suite
 
-bool RunSuiteUnsafe(const HostBindings &host,
-                    const dota::detail::CoreApiTable *api,
-                    const TestPaths &paths) {
-  using namespace dota::unsafe;
-  using namespace unsafe_suite;
-  std::printf("[Suite UNSAFE] dota::unsafe (kCapRaw)...\n");
+bool RunSuiteRaw(const HostBindings &host,
+                 const dota::detail::CoreApiTable *api,
+                 const TestPaths &paths) {
+  using namespace dota::raw;
+  using namespace raw_suite;
+  std::printf("[Suite RAW] dota::raw (kCapRaw)...\n");
   CHECK(api->Mem_ReadGuarded && api->Mem_WriteGuarded && api->Unsafe_Guard &&
         api->Pattern_Resolve && api->Module_Info && api->Detour_Install &&
         api->Detour_Remove && api->VmtHook_Install && api->VmtHook_Remove &&
@@ -26208,8 +26208,36 @@ bool RunSuiteUnsafe(const HostBindings &host,
     static_assert((dota::coff::kCapAllRaw & dota::coff::kCapRaw) != 0);
   }
 
+  // 8. A-23: Field читает то же, что хост наблюдает; Step/Cancel/Table — только здесь.
+  {
+    host.MockReset();
+    const dota::Handle h{0x0B00B1E5ULL};
+    const int32_t hp = 1337;
+    SetSchema(host, h.raw, "m_iHealth", hp);
+    auto f = raw::Field<int32_t>(raw::why<"suite: field health">, h,
+                                 dota::Hash("server.dll"),
+                                 dota::Hash("m_iHealth"));
+    CHECK(f.HasValue() && f.Value() == hp);
+    auto miss = raw::Field<int32_t>(raw::why<"suite: field missing">, h,
+                                    dota::Hash("server.dll"),
+                                    dota::Hash("m_iMana"));
+    CHECK(!miss.HasValue());
+    struct LocalTask {
+      int steps = 0;
+      bool Step() noexcept {
+        ++steps;
+        return true;
+      }
+      void Cancel() noexcept {}
+    };
+    LocalTask t;
+    CHECK(raw::Step(raw::why<"suite: step local">, t) && t.steps == 1);
+    CHECK(raw::Cancel(raw::why<"suite: cancel local">, t));
+    CHECK(raw::Table(raw::why<"suite: table direct">) == api);
+  }
+
   host.MockReset();
-  std::printf("[Suite UNSAFE] PASSED\n");
+  std::printf("[Suite RAW] PASSED\n");
   return true;
 }
 
@@ -34744,7 +34772,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuite40Sam62(host, api);
   ok = ok && RunSuite42(host, api);
   ok = ok && RunSuite43Sam126(host, api);
-  ok = ok && RunSuiteUnsafe(host, api, paths);
+  ok = ok && RunSuiteRaw(host, api, paths);
   ok = ok && RunSuiteSam129(host, api);
   ok = ok && RunSuite40Sam63(host, api);
   // RunSuite40Sam65 — переименованный RunSuite40 из dev (тот же сьют

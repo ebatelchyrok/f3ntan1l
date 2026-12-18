@@ -66,6 +66,17 @@ void Cancel(TimerNode* n) noexcept { Unlink(n); }
 - **Cost:** Cost: O(1).
 - **Thread:** Thread: game thread.
 
+## `fn::TimerWheel::Rebase`
+
+```cpp
+void Rebase(uint64_t now) noexcept {
+```
+
+- **What:** What: moves the wheel clock back, keeping remaining waits.
+- **Low-level:** Low-level: detach all slots + overflow, recompute at_, re-place.
+- **Cost:** Cost: O(pending).
+- **Thread:** Thread: game thread.
+
 ## `fn::TimerWheel::Advance`
 
 ```cpp
@@ -108,6 +119,17 @@ static TimerNode* Detach(TimerNode*& slot) noexcept {
 - **What:** What: takes a slot ring, returns it as a linear chain.
 - **Low-level:** Low-level: clears the slot, breaks the ring.
 - **Cost:** Cost: O(1).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::GrabAll`
+
+```cpp
+TimerNode* GrabAll() noexcept {
+```
+
+- **What:** What: detaches every slot + overflow into one linear chain (no Place).
+- **Low-level:** What: detaches every slot + overflow into one linear chain (no Place). Low-level: per-slot splice via the ring tail (h->prev_), O(slots).
+- **Cost:** Cost: O(slots); no node visits.
 - **Thread:** Thread: game thread; wheel-internal.
 
 ## `fn::TimerWheel::Unlink`
@@ -174,6 +196,17 @@ void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
 - **What:** What: drains level-0 slots covering (from, now] into due.
 - **Low-level:** Low-level: Detach plus DrainChain per slot.
 - **Cost:** Cost: O(fired slots).
+- **Thread:** Thread: game thread; wheel-internal.
+
+## `fn::TimerWheel::RebaseChain`
+
+```cpp
+void RebaseChain(TimerNode* h, uint64_t old, uint64_t now) noexcept {
+```
+
+- **What:** What: recomputes deadlines of a detached chain and re-places it.
+- **Low-level:** Low-level: per-node at_ shift plus Place; pending_ untouched.
+- **Cost:** Cost: O(chain length).
 - **Thread:** Thread: game thread; wheel-internal.
 
 ## `fn::TimerWheel::FireDue`

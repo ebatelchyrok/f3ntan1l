@@ -473,6 +473,28 @@ int32_t MissingHealth() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::CEntity::Hp`
+
+```cpp
+fn::Option<int32_t> Hp() const noexcept { return Health(); }
+```
+
+- **What:** What: canonical short spellings of Health()/MaxHealth() (D-14: one name
+- **Low-level:** Low-level: same verbs as Health()/MaxHealth(); no extra cost.
+- **Cost:** Low-level: same verbs as Health()/MaxHealth(); no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
+## `dota::CEntity::MaxHp`
+
+```cpp
+fn::Option<int32_t> MaxHp() const noexcept { return MaxHealth(); }
+```
+
+- **What:** What: canonical short spelling of MaxHealth() (see Hp()).
+- **Low-level:** Low-level: same verb as MaxHealth(); no extra cost.
+- **Cost:** Low-level: same verb as MaxHealth(); no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
 ## `dota::CEntity::Pos`
 
 ```cpp
@@ -571,6 +593,17 @@ CEntity GetOwner() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::CEntity::Owner`
+
+```cpp
+CEntity Owner() const noexcept { return GetOwner(); }
+```
+
+- **What:** What: canonical short spelling of GetOwner() (A-25: getters without Get).
+- **Low-level:** Low-level: same Entity_GetOwner verb; no extra cost.
+- **Cost:** Low-level: same Entity_GetOwner verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
 
 ## `dota::CEntity::SetModel`
 
@@ -693,6 +726,17 @@ template <schema::FieldId Id> typename schema::FieldTrait<Id>::ValueType Field()
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::FnFormat`
+
+```cpp
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const CEntity &e) {
+```
+
+- **What:** What: human-readable entity print for Format (A-25): Lion#3 (Radiant).
+- **Low-level:** Low-level: Entity_GetUnitName + Entity_GetIndex + Team() verbs.
+- **Cost:** Cost: no allocation, no locks; bounded stack sink writes.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
 ## `dota::CModifier::h_`
 
 ```cpp
@@ -725,6 +769,17 @@ std::string_view GetName() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::CModifier::Name`
+
+```cpp
+std::string_view Name() const noexcept { return GetName(); }
+```
+
+- **What:** What: canonical short spelling of GetName() (A-25: getters without Get).
+- **Low-level:** Low-level: same Modifier_GetName verb; no extra cost.
+- **Cost:** Low-level: same Modifier_GetName verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
 
 ## `dota::CModifier::NameHash`
 
@@ -762,7 +817,7 @@ bool Is(BuffId id) const noexcept {
 ## `dota::CModifier::As`
 
 ```cpp
-template <typename BuffT> nx::Option<BuffT> As() const noexcept {
+template <typename BuffT> fn::Option<BuffT> As() const noexcept {
 ```
 
 - **What:** TODO
@@ -945,6 +1000,61 @@ inline CNPC GetParent() const noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::CModifier::Ability`
+
+```cpp
+inline CAbility Ability() const noexcept;
+```
+
+- **What:** What: canonical short spelling of GetAbility() (A-25: getters without Get).
+- **Low-level:** Low-level: same Entity_GetAbility verb; no extra cost.
+- **Cost:** Low-level: same Entity_GetAbility verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
+## `dota::CModifier::Caster`
+
+```cpp
+inline CNPC Caster() const noexcept;
+```
+
+- **What:** What: canonical short spelling of GetCaster() (A-25: getters without Get).
+- **Low-level:** Low-level: same Entity_GetCaster verb; no extra cost.
+- **Cost:** Low-level: same Entity_GetCaster verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
+## `dota::CModifier::Parent`
+
+```cpp
+inline CNPC Parent() const noexcept;
+```
+
+- **What:** What: canonical short spelling of GetParent() (A-25: getters without Get).
+- **Low-level:** Low-level: same Entity_GetParent verb; no extra cost.
+- **Cost:** Low-level: same Entity_GetParent verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
+## `dota::BuffOf::States`
+
+```cpp
+StateSet States() const noexcept {
+```
+
+- **What:** What: category mask from the generated kStates fact for this buff.
+- **Low-level:** Low-level: reads Derived::kStates; no verbs.
+- **Cost:** Cost: O(1), no allocation.
+- **Thread:** Thread: any thread.
+
+## `dota::BuffOf::DispelLevel`
+
+```cpp
+::dota::Dispel DispelLevel() const noexcept {
+```
+
+- **What:** What: dispel level from the generated kDispel fact for this buff.
+- **Low-level:** Low-level: reads Derived::kDispel; no verbs.
+- **Cost:** Cost: O(1), no allocation.
+- **Thread:** Thread: any thread.
 
 ## `dota::CItem::SubmitItemOrder`
 
@@ -1617,6 +1727,17 @@ AngleDeg Yaw() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::CNPC::Facing`
+
+```cpp
+AngleDeg Facing() const noexcept { return Yaw(); }
+```
+
+- **What:** What: canonical short spelling of Yaw() (D-14: Facing, not Yaw/Rotation).
+- **Low-level:** Low-level: same read as Yaw(); no extra cost.
+- **Cost:** Low-level: same read as Yaw(); no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
 ## `dota::CNPC::Forward2D`
 
 ```cpp
@@ -2082,7 +2203,7 @@ template <AbilityWithApplies A> bool Has() const noexcept {
 ## `dota::CNPC::GetBuff`
 
 ```cpp
-template <Buff B> nx::Option<B> GetBuff() const noexcept {
+template <Buff B> fn::Option<B> GetBuff() const noexcept {
 ```
 
 - **What:** TODO
@@ -2093,7 +2214,7 @@ template <Buff B> nx::Option<B> GetBuff() const noexcept {
 ## `dota::CNPC::Get`
 
 ```cpp
-template <Buff B> nx::Option<B> Get() const noexcept { return GetBuff<B>(); }
+template <Buff B> fn::Option<B> Get() const noexcept { return GetBuff<B>(); }
 ```
 
 - **What:** TODO
@@ -2123,6 +2244,28 @@ template <Buff B> ::dota::Stacks Stacks() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::CNPC::Has`
+
+```cpp
+bool Has(State s) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `dota::CNPC::Disables`
+
+```cpp
+DisableSet Disables() const noexcept {
+```
+
+- **What:** What: disable mask aggregated from the live state verbs.
+- **Low-level:** Low-level: Has(State) over NPC_HasState verbs.
+- **Cost:** Cost: up to six verbs, no allocation.
+- **Thread:** Thread: any tick phase that may read entities.
+
 ## `dota::CNPC::States`
 
 ```cpp
@@ -2134,10 +2277,32 @@ StateSet States() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::CNPC::Has`
+
+```cpp
+bool Has(Tag t) const noexcept {
+```
+
+- **What:** What: true when any state in the tag holds on this unit (plan_v3 A-07:
+- **Low-level:** Low-level: live NPC_HasState verbs first; on a miss, when the tag
+- **Cost:** Cost: up to nine verbs on the fast path; the table path adds one
+- **Thread:** Thread: game thread, any tick phase that may read entities.
+
+## `dota::CNPC::Sources`
+
+```cpp
+template <Buff B> fn::Option<CNPC> Sources() const noexcept {
+```
+
+- **What:** What: who applied buff B on this unit (plan_v3 A-07: t.Sources<X>).
+- **Low-level:** Low-level: one NPC_GetModifierById verb plus one Modifier_GetCaster verb.
+- **Cost:** Cost: up to two verbs; no allocation, no locks.
+- **Thread:** Thread: game thread, any tick phase that may read entities.
+
 ## `dota::CNPC::Item`
 
 ```cpp
-template <typename ItemT> nx::Option<ItemT> Item(bool include_backpack = false) const noexcept {
+template <typename ItemT> fn::Option<ItemT> Item(bool include_backpack = false) const noexcept {
 ```
 
 - **What:** TODO
@@ -2181,7 +2346,7 @@ template <typename AbilityT> AbilityT GetAbility() const noexcept {
 ## `dota::CNPC::As`
 
 ```cpp
-template <typename TargetT> nx::Option<TargetT> As() const noexcept {
+template <typename TargetT> fn::Option<TargetT> As() const noexcept {
 ```
 
 - **What:** TODO
@@ -4730,6 +4895,39 @@ inline CNPC CModifier::GetParent() const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::Ability`
+
+```cpp
+inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
+```
+
+- **What:** What: short-spelling body, see CModifier::Ability() declaration.
+- **Low-level:** Low-level: same verb as GetAbility(); no extra cost.
+- **Cost:** Low-level: same verb as GetAbility(); no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
+## `dota::Caster`
+
+```cpp
+inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
+```
+
+- **What:** What: short-spelling body, see CModifier::Caster() declaration.
+- **Low-level:** Low-level: same verb as GetCaster(); no extra cost.
+- **Cost:** Low-level: same verb as GetCaster(); no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
+## `dota::Parent`
+
+```cpp
+inline CNPC CModifier::Parent() const noexcept { return GetParent(); }
+```
+
+- **What:** What: short-spelling body, see CModifier::Parent() declaration.
+- **Low-level:** Low-level: same verb as GetParent(); no extra cost.
+- **Cost:** Low-level: same verb as GetParent(); no extra cost. Cost: no allocation, no extra verbs, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
+
 ## `dota::AuraOwner`
 
 ```cpp
@@ -4751,6 +4949,17 @@ inline CNPC CAbility::GetOwnerNPC() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::State`
+
+```cpp
+inline AbilityState CAbility::State() const noexcept {
+```
+
+- **What:** What: one-call cast verdict for this ability (plan_v3 A-06). Mirrors Judge
+- **Low-level:** Low-level: owner + self reads only (no host order verbs).
+- **Cost:** Cost: a few verbs, no allocation, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
 
 ## `dota::GiveTo`
 

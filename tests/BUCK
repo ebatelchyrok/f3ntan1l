@@ -46,12 +46,13 @@ cxx_binary(
     visibility = ["PUBLIC"],
 )
 
-# SAM-U: логика <dota/unsafe.hpp> на фейковой таблице вербов (без хоста и
+# SAM-206: логика <dota/raw.hpp> на фейковой таблице вербов (без хоста и
 # игры): Reason, Err вместо падения, Denied, маршалинг VCall/CallAt, RAII
-# Detour/VmtHook. SEH/libhat/safetyhook проверяет Suite UNSAFE хост-тестов.
+# Detour/VmtHook, Field/Step/Cancel/Table под гейтом kCapRaw.
+# SEH/libhat/safetyhook проверяет Suite RAW хост-тестов.
 cxx_binary(
-    name = "unsafe_header_test",
-    srcs = ["unsafe_header_test.cpp"],
+    name = "raw_header_test",
+    srcs = ["raw_header_test.cpp"],
     compiler_flags = DOTA_DLL_COMPILER_FLAGS,
     preprocessor_flags = DOTA_WINDOWS_PREPROCESSOR_FLAGS + [
         "-DDOTA_BACKEND_DIRECT=1",  # std-контейнеры теста: глобальный new хоста не нужен

@@ -25,7 +25,7 @@ template <typename... Fs> Overloaded(Fs...) -> Overloaded<Fs...>;
 ## `fn::Match`
 
 ```cpp
-template <typename VarT, typename... Fs> auto Match(VarT&& v, Fs&&... fns) {
+auto Match(VarT&& v, Fs&&... fns) {
 ```
 
 - **What:** TODO

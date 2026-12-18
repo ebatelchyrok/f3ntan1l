@@ -1,9 +1,9 @@
 # API: `sdk/include/dota/arena_soa.hpp`
 
-## `dota::FrameArena::AllocSpan`
+## `dota::FrameArena::deprecated`
 
 ```cpp
-public: template <typename T> static std::span<T> AllocSpan(size_t count) noexcept {
+public: template <typename T> [[deprecated( )]] static std::span<T> AllocSpan(size_t count) noexcept {
 ```
 
 - **What:** TODO
@@ -11,10 +11,10 @@ public: template <typename T> static std::span<T> AllocSpan(size_t count) noexce
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::FrameArena::Reset`
+## `dota::FrameArena::deprecated`
 
 ```cpp
-static void Reset() noexcept {
+[[deprecated( )]] static void Reset() noexcept {
 ```
 
 - **What:** TODO
@@ -22,10 +22,10 @@ static void Reset() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::FrameArena::UsedBytes`
+## `dota::FrameArena::deprecated`
 
 ```cpp
-static size_t UsedBytes() noexcept {
+[[deprecated( )]] static size_t UsedBytes() noexcept {
 ```
 
 - **What:** TODO
@@ -77,10 +77,10 @@ bool IsActive() const noexcept { return active_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::World::SoA`
+## `dota::World::deprecated`
 
 ```cpp
-inline SoAEntityView SoA() noexcept {
+[[deprecated( )]] inline SoAEntityView SoA() noexcept {
 ```
 
 - **What:** TODO
@@ -88,10 +88,10 @@ inline SoAEntityView SoA() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::World::EnemyHeroes`
+## `dota::World::deprecated`
 
 ```cpp
-inline nx::TempVec<CHero, 16> EnemyHeroes() noexcept {
+[[deprecated( )]] inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
 ```
 
 - **What:** TODO

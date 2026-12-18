@@ -28,8 +28,8 @@
 `CEntity`/`CHero`/`CAbility`/…) → `high` (opt-in помощники:
 `combo`, `dx_combo`, `map_aware`, `threat`, `dx`, `human*`,
 `tactical_intelligence`). Правило то же: high включает core/low, не наоборот;
-`dota/unsafe.hpp` в core/high нет (только `plugins/experimental/`,
-`plugins/unsafe/`, см. `docs/unsafe.md`).
+`dota/raw.hpp` в core/high нет (только `plugins/experimental/`,
+`plugins/unsafe/`, см. `docs/raw.md`).
 
 ## Кто что может включать
 
@@ -42,7 +42,7 @@
 
 - R1 (вверх): `sdk → host`, `fn → sdk` вне allowlist, и так далее.
 - R2 (вбок): `host ↔ plugins` — пиры, рёбра запрещены в обе стороны.
-- R3 (`unsafe`): `dota/unsafe.hpp` — только из `plugins/experimental/**`
+- R3 (`unsafe`): `dota/raw.hpp` — только из `plugins/experimental/**`
   и `plugins/unsafe/**`; хост реализует вербы, но заголовок не включает.
 
 ## Allowlist исключений

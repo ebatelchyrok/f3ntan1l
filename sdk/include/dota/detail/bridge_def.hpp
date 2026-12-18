@@ -4,7 +4,7 @@
 #include "dota/jobs_abi.hpp"
 #include "dota/mem_abi.hpp"
 #include "dota/player_resource_abi.hpp"
-#include "dota/unsafe_abi.hpp"
+#include "dota/raw_abi.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -986,8 +986,8 @@ enum class GlobalKind : std::uint8_t;
     (dota::HeroId hero, uint32_t name_hash)) DOTA_VERB(Any, None, Normal)                                    \
   X(size_t, Data_GlobalCount, ()) DOTA_VERB(Any, None, Normal)                                               \
                                                                                 \
-  /* [Group:Unsafe] SAM-U (dota::unsafe, capability kCapRaw): сырой доступ эксперта.          \
-   * Каждый верб принимает `reason` (текст unsafe::Reason<"...">): хост пишет  \
+  /* [Group:Unsafe] SAM-206 (dota::raw, capability kCapRaw): сырой доступ эксперта.          \
+   * Каждый верб принимает `reason` (текст raw::Reason<"...">): хост пишет     \
    * его в реестр причин (Unsafe_LedgerAt) и в лог; ошибка возвращается как    \
    * UnsafeFault, а не как падение. Вызов функции/виртуального метода идёт     \
    * через Unsafe_Guard (SEH-остров хоста + типизированный thunk плагина).     \

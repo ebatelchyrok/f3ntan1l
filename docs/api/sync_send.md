@@ -66,6 +66,17 @@ WaiterLink* StealAll() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `fn::Channel::RecvOp::Undonate`
+
+```cpp
+static void Undonate(uint64_t holder) noexcept {
+```
+
+- **What:** What: снять одну донацию с продюсера (один эпизод ожидания).
+- **Low-level:** Low-level: один верб Jobs_UnboostTask по handle; 0 — no-op.
+- **Cost:** Cost: один предикат + верб, без локов и аллокаций.
+- **Thread:** Thread: воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch).
+
 ## `fn::Channel::RecvOp::Dispatch`
 
 ```cpp
@@ -208,6 +219,17 @@ template <typename U> bool PushImpl(U&& u) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `fn::Channel::CurrentTask`
+
+```cpp
+static uint64_t CurrentTask() noexcept {
+```
+
+- **What:** What: handle текущей задачи пула (0 вне пула/без верба) для producer_task_.
+- **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих externals нет.
+- **Cost:** Cost: один предикат + верб на успешный push, без локов и аллокаций.
+- **Thread:** Thread: задача пула внутри TrySend; вне пула возвращает 0 (не затирает).
 
 ## `fn::Event::WaitSenderT::Connect`
 
