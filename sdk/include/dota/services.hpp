@@ -879,6 +879,8 @@ struct Want {
 // вызывающий: обычно только игровой поток, как прямой вызов сервиса).
 // Thread: один поток; межпоточный порядок — ответственностью поставщика.
 template <typename T, size_t N>
+struct MailboxReceive; // GameTick-сендер приёма; определён в dota/bricks.hpp
+template <typename T, size_t N>
 class Mailbox {
     static_assert(N > 0, "svc::Mailbox capacity must be > 0");
 // What: положить сообщение; false — очередь полна (сообщение отброшено).
@@ -915,6 +917,14 @@ public:
 // Cost: нет аллокаций, нет блокировок.
 // Thread: см. класс: порядок — ответственностью поставщика.
     void Clear() noexcept { head_ = 0; count_ = 0; }
+// What: ожидание сообщения (`co_await mailbox.Receive()` из dota::Task:
+// Option<T> — значение при доставке, пусто при капе тик-бюджета).
+// Ящик обязан пережить ожидание (borrow). Сендер определён в
+// dota/bricks.hpp (там же GameTick-диспетч).
+// Low-level: объявление; тело строит сендер, без вербов.
+// Cost: ноль до постановки; диспетч на тик пока пусто.
+// Thread: owning thread ящика; постановка — игровой тик внутри Task.
+    MailboxReceive<T, N> Receive(uint32_t timeout_ticks = 150) noexcept;
 
 private:
     T buf_[N]{};
