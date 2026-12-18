@@ -462,6 +462,11 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # disjoint) = 11765280 at 82 files, re-measured via this tool's output on
 # the merged tree (per-side deltas sum exactly: 11759456 + 5147 + 677, no
 # member left the closure, omni ratio steady at 2.25x); re-pinned to fact.
+# SAM-208: 11765280 + 801 (reliability.hpp FlightRecorder chain_id/Chain/
+# Decision<>/Plot/Mark/ChainInto + RecRef, services.hpp svc::Contract/Publish/
+# Subscribe/CircuitBreaker/SvcMetrics + CParticle::CreateByHash,
+# monitors.hpp trackers FindByNameHash + particles::k*, menu_and_callbacks.hpp
+# SoundHeardNear, context.hpp GameCtx::Rec; no new includes); re-pinned to fact.
 # Merge SAM-195 + dev SAM-200 (this merge, union): 11765280 (dev:
 # SAM-198 getters/aliases + SAM-193 fault E-codes + round-1 + SAM-200
 # Has(Tag)/Sources + review remarks) + 2733 (HEAD-only SAM-195 Exec verbs:
@@ -477,15 +482,26 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-201 review round 1: 11768611 + 197 (cast_types.hpp AbilityState::NoHealth
 # + Describe case; closure membership unchanged at 82 files) = 11768808,
 # re-measured via this tool's output; re-pinned to fact.
-# Merge SAM-195 + dev SAM-201 (this merge, union): 11768808 (dev: SAM-201
-# AbilityState/Describe/CAbility::State/Live verbs + round-1 NoHealth,
+# Merge SAM-208 + dev SAM-201 (earlier attempt, union): 11765280 (base) + 801
+# (HEAD SAM-208) + 3528 (dev SAM-201 + review round 1, disjoint files) =
+# 11769609 at 82 files, re-measured via this tool's output on the merged
+# tree (file count unchanged, omni ratio steady at 2.27x); re-pinned to fact.
+# Merge SAM-195 + dev SAM-201 (dev side of this merge, union): 11768808 (dev:
+# SAM-201 AbilityState/Describe/CAbility::State/Live verbs + round-1 NoHealth,
 # 82 files) + 2733 (HEAD-only SAM-195 Exec verbs: bridge_def +1013,
 # abi_autogen +538, CI fix 2 +234, round 2 +948, disjoint files:
 # cast_types.hpp/entities.hpp/live.hpp/script.hpp carry dev exact) =
 # 11771541 at 82 files, re-measured via this tool's output on the merged
 # tree (per-side deltas add exactly, no member left the closure, omni ratio
 # steady at ~2.27x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11771541
+# Merge SAM-208 + dev SAM-195/SAM-201 (this merge, union of both sides above):
+# 11771541 (dev: SAM-201 + SAM-195 Exec verbs) + 801 (HEAD-only SAM-208:
+# reliability.hpp FlightRecorder chain_id + services.hpp Contract +
+# particles/monitors/menu/context, disjoint files) = 11772820 at 82 files
+# (+1279 over the dev pin: +801 SAM-208 headers + 478 union history
+# comments in abi_autogen.hpp, both in the closure),
+# re-measured via this tool's output on the merged tree; re-pinned to fact.
+CLOSURE_BYTES_PIN = 11772820
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
