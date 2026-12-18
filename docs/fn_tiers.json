@@ -1,7 +1,7 @@
 {
   "t0_lean": 88354,
-  "t1": 294374,
-  "all": 1345557,
+  "t1": 294371,
+  "all": 1345551,
   "files": {
     "algo": 30914,
     "bench": 8342,
@@ -24,7 +24,7 @@
     "exec_sched": 19236,
     "fault": 11496,
     "fixed": 14909,
-    "fixed_string": 4088,
+    "fixed_string": 4085,
     "flags": 3507,
     "flat_map": 14138,
     "fn": 2946,
@@ -41,7 +41,7 @@
     "kv": 15702,
     "log": 11743,
     "lru_cache": 8145,
-    "manifest": 17496,
+    "manifest": 17493,
     "match": 4614,
     "math": 11453,
     "mem": 10488,
