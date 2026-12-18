@@ -77,6 +77,10 @@ inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
   return in;
 }
 
+// Forward declaration (MSVC C3861): Predict() below calls it before its
+// definition; the single definition stays at the end of this header.
+inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept;
+
 inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   DamageReport rep{};
   if (!src || !spell || !dst) {

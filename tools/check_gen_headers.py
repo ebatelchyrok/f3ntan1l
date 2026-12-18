@@ -433,7 +433,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-201 review round 1: 11768611 + 197 (cast_types.hpp AbilityState::NoHealth
 # + Describe case; closure membership unchanged at 82 files) = 11768808,
 # re-measured via this tool's output; re-pinned to fact.
-CLOSURE_BYTES_PIN = 11768808
+# SAM-205 (plan_v3 B3-9): 11768808 -> 11859301 (+90493): entities.hpp gains
+# CNPC::PosIn returning fn::Estimate, so fn/estimate.hpp + its transitives
+# (fn/hash, fn/rand, fn/refined, fn/str, fn/units: +88804) enter the lion
+# closure, plus entities.hpp +1435 and types.hpp HPRemoval +254; nothing
+# leaves the closure. Re-pinned to fact via this tool's output.
+CLOSURE_BYTES_PIN = 11859301
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

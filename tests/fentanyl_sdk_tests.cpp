@@ -34493,7 +34493,7 @@ bool RunSuiteSam205(const HostBindings &host) {
 
   // 4. Talents/facets/Aghs smoke.
   {
-    CHECK(!me.Talents().empty());
+    CHECK(!CHero(me.Id()).Talents().empty());
     auto lina = me.As<heroes::Lina>();
     CHECK(lina.HasValue() && lina->Facet().HasValue());
     CHECK(!me.HasScepter() && !me.HasShard());
@@ -34534,8 +34534,8 @@ bool RunSuiteSam205(const HostBindings &host) {
           Distance{0.2f});
     const WorldPos path[3] = {a, b, WorldPos{3.0f, 8.0f, 0.0f}};
     CHECK(DistToPath(WorldPos{0.0f, 4.0f, 0.0f}, path) == Distance{1.8f});
-    CHECK(!fn::Format("{}", a).View().empty());
-    CHECK(!fn::Format("{}", v).View().empty());
+    CHECK(!fn::Format<64>("{}", a).View().empty());
+    CHECK(!fn::Format<64>("{}", v).View().empty());
   }
 
   // 7. Predict on MockWorld: linear target, point + confidence, intercept.
