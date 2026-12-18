@@ -96,11 +96,19 @@ struct WorldVec {
     }
     constexpr bool operator==(const WorldVec&) const noexcept = default;
 
-    // What: скалярное произведение.
+    // What: скалярное произведение в плоскости карты (2D: Dot(v,v) ==
+    // LengthSqr(v); 3D — Dot3D).
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
     constexpr float Dot(WorldVec o) const noexcept {
+        return x * o.x + y * o.y;
+    }
+    // What: полное 3D скалярное произведение (с учётом высоты).
+    // Low-level: чистое чтение полей, ни во что не lowers.
+    // Cost: без аллокаций; регистры.
+    // Thread: any.
+    constexpr float Dot3D(WorldVec o) const noexcept {
         return x * o.x + y * o.y + z * o.z;
     }
     // What: квадрат плоской 2D-длины (для сравнений без корня;

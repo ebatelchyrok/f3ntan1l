@@ -298,7 +298,8 @@ struct GameCtx : detail::CtxCore<GameCtx> {
         return ::dota::GameRules::GetTick();
     }
     // What: true — ночь (включая ночь Night Stalker).
-    // Low-level: GameRules_IsDaytime / IsNightstalkerNight.
+    // Low-level: GameRules::IsNighttime (внутри — IsDaytime +
+    // IsNightstalkerNight).
     // Cost: до двух вербов; без аллокаций.
     // Thread: game thread.
     bool DayNight() const noexcept {
