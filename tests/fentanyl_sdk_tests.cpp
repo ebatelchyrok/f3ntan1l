@@ -27,6 +27,8 @@
 #include <dota/settings_registry.hpp>
 #include <dota/unsafe.hpp>
 #include <fn/bench.hpp>
+#include <fn/bt.hpp>
+#include <fn/chart.hpp>
 #include <fn/clock.hpp>
 #include <fn/compat.hpp>
 #include <fn/deque.hpp>
@@ -61,6 +63,7 @@
 #include <fn/sync_send.hpp>
 #include <fn/test.hpp>
 #include <fn/timers.hpp>
+#include <fn/type_hash.hpp>
 #include <fn/units.hpp>
 #include <fn/views.hpp>
 #include "scenario_dsl.hpp"
@@ -35213,6 +35216,1024 @@ bool RunSuiteSam199(const HostBindings &host,
   return true;
 }
 
+namespace sam202 {
+
+// Теги вместо строк: тип состояния/узла/события — имя в трассе (Y-08/Y-09).
+struct ChartA {};
+struct Root {};
+struct A {};
+struct A1 {};
+struct A2 {};
+struct B {};
+struct Ev1 {};
+struct Ev2 {};
+struct ChartP {};
+struct P {};
+struct R1 {};
+struct A1p {};
+struct A2p {};
+struct R2 {};
+struct B1 {};
+struct ChartH {};
+struct H {};
+struct H1 {};
+struct H2 {};
+struct X {};
+struct ChartT {};
+struct T {};
+struct U {};
+struct ChartD {};
+struct Work {};
+struct Done {};
+struct ChartK {};
+struct W1 {};
+struct W2 {};
+struct Retreat {};
+struct EvRetreat {};
+struct TreeE {};
+struct LeafOk {};
+struct LeafFail {};
+struct LeafRun {};
+struct LeafCount {};
+struct LeafFlaky {};
+struct CondFlag {};
+struct BoardTag {};
+struct ChartC {};
+struct CWork {};
+struct CDone {};
+struct EvC {};
+struct EvG {};
+struct BenchTag {};
+struct BenchLeaf {};
+
+struct ChartLog {
+  bool allow = true;
+  uint64_t enter[16] = {};
+  uint8_t n_enter = 0;
+  uint64_t exit[16] = {};
+  uint8_t n_exit = 0;
+  void Enter(uint64_t t) noexcept {
+    if (n_enter < 16)
+      enter[n_enter++] = t;
+  }
+  void Exit(uint64_t t) noexcept {
+    if (n_exit < 16)
+      exit[n_exit++] = t;
+  }
+};
+
+bool AllowGuard(const void *ctx) noexcept {
+  return static_cast<const ChartLog *>(ctx)->allow;
+}
+
+void LogEnterA(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<A>());
+}
+void LogExitA(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Exit(fn::TypeId<A>());
+}
+void LogEnterA1(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<A1>());
+}
+void LogExitA1(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Exit(fn::TypeId<A1>());
+}
+void LogEnterA2(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<A2>());
+}
+void LogExitA2(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Exit(fn::TypeId<A2>());
+}
+void LogEnterB(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<B>());
+}
+
+struct LeafCtx {
+  int calls = 0;
+  int fails_left = 0;
+  int running_left = 0;
+  bool cond = true;
+  fn::chart::Chart *chart = nullptr;
+  uint64_t chart_event = 0;
+};
+
+fn::BrickStatus OkLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Success;
+}
+fn::BrickStatus FailLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Failure;
+}
+fn::BrickStatus RunLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Running;
+}
+fn::BrickStatus RunThenOkLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  auto *c = static_cast<LeafCtx *>(ctx);
+  ++c->calls;
+  if (c->running_left > 0) {
+    --c->running_left;
+    return fn::BrickStatus::Running;
+  }
+  return fn::BrickStatus::Success;
+}
+fn::BrickStatus FlakyLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  auto *c = static_cast<LeafCtx *>(ctx);
+  ++c->calls;
+  if (c->fails_left > 0) {
+    --c->fails_left;
+    return fn::BrickStatus::Failure;
+  }
+  return fn::BrickStatus::Success;
+}
+fn::BrickStatus ChartLeaf(void *ctx, float now, float dt) noexcept {
+  (void)dt;
+  auto *c = static_cast<LeafCtx *>(ctx);
+  return c->chart->Tick(c->chart_event, ctx, now);
+}
+bool CondLeaf(const void *ctx) noexcept {
+  return static_cast<const LeafCtx *>(ctx)->cond;
+}
+
+struct GuardTreeCtx {
+  fn::bt::Tree *tree = nullptr;
+  void *tctx = nullptr;
+  float now = 0.0f;
+  float dt = 0.0f;
+};
+bool TreeGuard(const void *ctx) noexcept {
+  auto *g = static_cast<const GuardTreeCtx *>(ctx);
+  return g->tree->Tick(0, g->tctx, g->now, g->dt) ==
+         fn::BrickStatus::Success;
+}
+
+// Фикстура A: вложенность + события + guard (A1->A2 на Ev1, A->B на Ev2).
+static constexpr fn::chart::StateDesc kChartAStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<A>(),
+     .parent = 0,
+     .initial = 2,
+     .on_enter = LogEnterA,
+     .on_exit = LogExitA},
+    {.type = fn::TypeId<A1>(),
+     .parent = 1,
+     .on_enter = LogEnterA1,
+     .on_exit = LogExitA1},
+    {.type = fn::TypeId<A2>(),
+     .parent = 1,
+     .on_enter = LogEnterA2,
+     .on_exit = LogExitA2},
+    {.type = fn::TypeId<B>(), .parent = 0, .on_enter = LogEnterB},
+};
+static constexpr fn::chart::TransDesc kChartATrans[] = {
+    {.from = 2,
+     .to = 3,
+     .event = fn::TypeId<Ev1>(),
+     .guard = AllowGuard},
+    {.from = 1, .to = 4, .event = fn::TypeId<Ev2>()},
+};
+
+// Фикстура P: параллельные регионы R1{a1,a2} + R2{b1}.
+static constexpr fn::chart::StateDesc kChartPStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<P>(), .parent = 0, .flags = fn::chart::kChartParallel},
+    {.type = fn::TypeId<R1>(), .parent = 1, .initial = 3},
+    {.type = fn::TypeId<A1p>(), .parent = 2},
+    {.type = fn::TypeId<A2p>(), .parent = 2},
+    {.type = fn::TypeId<R2>(), .parent = 1, .initial = 6},
+    {.type = fn::TypeId<B1>(), .parent = 5},
+};
+static constexpr fn::chart::TransDesc kChartPTrans[] = {
+    {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура H: history (вход в H — запомненный ребёнок, иначе initial h2).
+static constexpr fn::chart::StateDesc kChartHStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<H>(),
+     .parent = 0,
+     .initial = 3,
+     .flags = fn::chart::kChartHistory},
+    {.type = fn::TypeId<H1>(), .parent = 1},
+    {.type = fn::TypeId<H2>(), .parent = 1},
+    {.type = fn::TypeId<X>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kChartHTrans[] = {
+    {.from = 3, .to = 2, .event = fn::TypeId<Ev1>()},
+    {.from = 1, .to = 4, .event = fn::TypeId<Ev2>()},
+    {.from = 4, .to = 1, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура T: таймаут After (T->U через 1.0 c).
+static constexpr fn::chart::StateDesc kChartTStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<T>(), .parent = 0},
+    {.type = fn::TypeId<U>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kChartTTrans[] = {
+    {.from = 1, .to = 2, .timeout_sec = 1.0f},
+};
+
+// Фикстура D: терминал (Work->Done на Ev; Done — Success, липкий).
+static constexpr fn::chart::StateDesc kChartDStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<Work>(), .parent = 0},
+    {.type = fn::TypeId<Done>(),
+     .parent = 0,
+     .flags = fn::chart::kChartTerminal | fn::chart::kChartTerminalOk},
+};
+static constexpr fn::chart::TransDesc kChartDTrans[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура K: kAny (из любого состояния — в Retreat).
+static constexpr fn::chart::StateDesc kChartKStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<W1>(), .parent = 0},
+    {.type = fn::TypeId<W2>(), .parent = 0},
+    {.type = fn::TypeId<Retreat>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kChartKTrans[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<Ev1>()},
+    {.from = fn::chart::kChartAny,
+     .to = 3,
+     .event = fn::TypeId<EvRetreat>()},
+};
+
+// Плохие спеки: два корня / from вне диапазона / параллель без детей /
+// таймаут с kAny.
+static constexpr fn::chart::StateDesc kBadTwoRoots[] = {
+    {.type = 1, .parent = -1}, {.type = 2, .parent = -1},
+};
+static constexpr fn::chart::TransDesc kBadFrom[] = {
+    {.from = 9, .to = 0, .event = 1},
+};
+static constexpr fn::chart::StateDesc kBadParStates[] = {
+    {.type = 1, .parent = -1, .initial = 1},
+    {.type = 2, .parent = 0, .flags = fn::chart::kChartParallel},
+};
+static constexpr fn::chart::TransDesc kBadAnyTimeout[] = {
+    {.from = fn::chart::kChartAny, .to = 0, .timeout_sec = 1.0f},
+};
+
+// Фикстура C: вложенный автомат для композиции (Work->Done на EvC).
+static constexpr fn::chart::StateDesc kChartCStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<CWork>(), .parent = 0},
+    {.type = fn::TypeId<CDone>(),
+     .parent = 0,
+     .flags = fn::chart::kChartTerminal | fn::chart::kChartTerminalOk},
+};
+static constexpr fn::chart::TransDesc kChartCTrans[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<EvC>()},
+};
+
+// BT-фикстуры: композиты.
+static constexpr fn::bt::NodeDesc kSeqOk[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+};
+static constexpr fn::bt::NodeDesc kSeqFail[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+};
+static constexpr fn::bt::NodeDesc kSelOk[] = {
+    {.kind = fn::bt::Kind::Selector,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+};
+static constexpr fn::bt::NodeDesc kParAll[] = {
+    {.kind = fn::bt::Kind::Parallel,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafRun>(),
+     .leaf = RunThenOkLeaf},
+};
+static constexpr fn::bt::NodeDesc kParFail[] = {
+    {.kind = fn::bt::Kind::Parallel,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+};
+static constexpr fn::bt::NodeDesc kParOne[] = {
+    {.kind = fn::bt::Kind::Parallel,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .param = 1},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+};
+
+// BT-фикстура R: реактивный Sequence [cond, run] + memory-вариант.
+static constexpr fn::bt::NodeDesc kSeqReactive[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Condition,
+     .key = fn::TypeId<CondFlag>(),
+     .cond = CondLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafRun>(),
+     .leaf = RunThenOkLeaf},
+};
+static constexpr fn::bt::NodeDesc kSeqMemory[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Condition,
+     .key = fn::TypeId<CondFlag>(),
+     .cond = CondLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafRun>(),
+     .leaf = RunThenOkLeaf},
+};
+
+bool HasTraceReason(const fn::Node &n, uint64_t reason) noexcept {
+  for (uint8_t i = 0; i < n.TraceSize(); ++i)
+    if (n.TraceAt(i).reason == reason)
+      return true;
+  return false;
+}
+
+} // namespace sam202
+
+bool RunSuiteSam202(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-202] statecharts + behavior trees in host (Y-08/Y-09)...\n");
+  using fn::BrickStatus;
+
+  // 1. TypeId: имя типа без строк — стабильно и различно.
+  {
+    CHECK(fn::TypeId<sam202::A1>() == fn::TypeId<sam202::A1>());
+    CHECK(fn::TypeId<sam202::A1>() != fn::TypeId<sam202::A2>());
+    CHECK(fn::TypeId<sam202::Ev1>() != fn::TypeId<sam202::Ev2>());
+    static_assert(fn::TypeId<sam202::A1>() != fn::TypeId<sam202::A2>());
+  }
+
+  // 2. Chart: вложенность, событие, guard, пузырь к родителю, порядок хуков.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                        fn::TypeId<sam202::ChartA>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.Status() == BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1>()));
+    CHECK(ch.IsActive(fn::TypeId<sam202::A>())); // предок активен
+    CHECK(!ch.IsActive(fn::TypeId<sam202::B>()));
+    // Guard держит переход.
+    cx.allow = false;
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1>()));
+    cx.allow = true;
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A2>()));
+    CHECK(!ch.IsActive(fn::TypeId<sam202::A1>()));
+    // Трасса: вход/выход/причина — ид типов, строк нет.
+    CHECK(ch.Trace().TraceSize() >= 1);
+    const fn::NodeTrace &t =
+        ch.Trace().TraceAt(ch.Trace().TraceSize() - 1);
+    CHECK(t.input == fn::TypeId<sam202::A1>());
+    CHECK(t.output == fn::TypeId<sam202::A2>());
+    CHECK(t.reason == fn::TypeId<sam202::Ev1>());
+    // Пузырь: из A2 событие Ev2 ловит переход A->B.
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev2>(), &cx, 0.3f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::B>()));
+    CHECK(!ch.IsActive(fn::TypeId<sam202::A>()));
+    // Порядок: выход A1 (первый переход), выход A2, выход A, вход B.
+    CHECK(cx.n_exit == 3);
+    CHECK(cx.exit[0] == fn::TypeId<sam202::A1>());
+    CHECK(cx.exit[1] == fn::TypeId<sam202::A2>());
+    CHECK(cx.exit[2] == fn::TypeId<sam202::A>());
+    CHECK(cx.n_enter >= 1 &&
+          cx.enter[cx.n_enter - 1] == fn::TypeId<sam202::B>());
+  }
+
+  // 3. Chart: параллельные регионы двигаются за один Tick независимо.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartPStates, 7, sam202::kChartPTrans, 1,
+                        fn::TypeId<sam202::ChartP>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1p>()));
+    CHECK(ch.IsActive(fn::TypeId<sam202::B1>()));
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A2p>())); // регион R1 продвинулся
+    CHECK(ch.IsActive(fn::TypeId<sam202::B1>()));  // регион R2 не тронут
+  }
+
+  // 4. Chart: history возвращает запомненного ребёнка, а не initial.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartHStates, 5, sam202::kChartHTrans, 3,
+                        fn::TypeId<sam202::ChartH>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.IsActive(fn::TypeId<sam202::H2>())); // initial
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::H1>()));
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev2>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::X>()));
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.3f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::H1>())); // history, не initial H2
+    CHECK(!ch.IsActive(fn::TypeId<sam202::H2>()));
+  }
+
+  // 5. Chart: таймаут After срабатывает по часам вызывающего.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartTStates, 3, sam202::kChartTTrans, 1,
+                        fn::TypeId<sam202::ChartT>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.IsActive(fn::TypeId<sam202::T>()));
+    CHECK(ch.Tick(fn::chart::kNoEvent, &cx, 0.5f) == BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::T>()));
+    CHECK(ch.Tick(fn::chart::kNoEvent, &cx, 1.5f) == BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::U>()));
+    CHECK(sam202::HasTraceReason(ch.Trace(), fn::chart::detail::kReasonTimeout));
+  }
+
+  // 6. Chart: терминал липкий, событие после терминала игнорируется.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartDStates, 3, sam202::kChartDTrans, 1,
+                        fn::TypeId<sam202::ChartD>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    const uint32_t total0 = ch.Trace().TraceTotal();
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Success);
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.2f) ==
+          BrickStatus::Success); // залип, новых записей нет
+    CHECK(ch.Trace().TraceTotal() == total0 + 2); // переход + Complete
+    const fn::NodeTrace &t =
+        ch.Trace().TraceAt(ch.Trace().TraceSize() - 1);
+    CHECK(t.status == BrickStatus::Success);
+  }
+
+  // 7. Chart: kAny работает из любого листа.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartKStates, 4, sam202::kChartKTrans, 2,
+                        fn::TypeId<sam202::ChartK>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.Tick(fn::TypeId<sam202::EvRetreat>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::Retreat>()));
+    fn::chart::Chart ch2(sam202::kChartKStates, 4, sam202::kChartKTrans, 2,
+                         fn::TypeId<sam202::ChartK>());
+    ch2.Reset(&cx, 0.0f);
+    CHECK(ch2.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::W2>()));
+    CHECK(ch2.Tick(fn::TypeId<sam202::EvRetreat>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::Retreat>()));
+  }
+
+  // 8. Chart: плохие спеки отвергаются, хорошие принимаются.
+  {
+    fn::chart::Chart bad_roots(sam202::kBadTwoRoots, 2, nullptr, 0, 1);
+    CHECK(!bad_roots.Validate());
+    fn::chart::Chart bad_from(sam202::kChartAStates, 5, sam202::kBadFrom, 1, 1);
+    CHECK(!bad_from.Validate());
+    fn::chart::Chart bad_par(sam202::kBadParStates, 2, nullptr, 0, 1);
+    CHECK(!bad_par.Validate());
+    fn::chart::Chart bad_any(sam202::kChartTStates, 3, sam202::kBadAnyTimeout,
+                             1, 1);
+    CHECK(!bad_any.Validate());
+    fn::chart::Chart good(sam202::kChartAStates, 5, sam202::kChartATrans, 2, 1);
+    CHECK(good.Validate());
+  }
+
+  // 9. Chart: Save/Restore — продолжение с того же состояния; чужой снимок
+  // и обрезок отвергаются.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                        fn::TypeId<sam202::ChartA>());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    uint8_t buf[256] = {};
+    size_t n = 0;
+    CHECK(ch.Save(buf, sizeof(buf), n) && n > 0 && n <= sizeof(buf));
+    size_t counted = 0;
+    CHECK(ch.Save(nullptr, 0, counted) && counted == n);
+    fn::chart::Chart ch2(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                         fn::TypeId<sam202::ChartA>());
+    ch2.Reset(&cx, 9.0f);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::A1>()));
+    CHECK(ch2.Restore(buf, n, 0.2f));
+    CHECK(ch2.IsActive(fn::TypeId<sam202::A2>())); // продолжили с A2
+    CHECK(ch2.Tick(fn::TypeId<sam202::Ev2>(), &cx, 0.3f) ==
+          BrickStatus::Running);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::B>()));
+    // Чужой снимок и обрезок — false, конфиг цел.
+    fn::chart::Chart other(sam202::kChartPStates, 7, sam202::kChartPTrans, 1,
+                           fn::TypeId<sam202::ChartP>());
+    other.Reset(&cx, 0.0f);
+    CHECK(!other.Restore(buf, n, 0.0f));
+    CHECK(other.IsActive(fn::TypeId<sam202::A1p>()));
+    CHECK(!ch2.Restore(buf, n - 1, 0.0f));
+    CHECK(ch2.IsActive(fn::TypeId<sam202::B>()));
+  }
+
+  // 10. BT: Sequence/Selector/Parallel incl. порог.
+  {
+    sam202::LeafCtx cx{};
+    fn::bt::Tree seq(sam202::kSeqOk, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(seq.Validate());
+    CHECK(seq.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cx.calls == 2);
+    sam202::LeafCtx cx2{};
+    fn::bt::Tree seqf(sam202::kSeqFail, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(seqf.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(cx2.calls == 2); // ok отработал, fail завершил
+    sam202::LeafCtx cx3{};
+    fn::bt::Tree sel(sam202::kSelOk, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(sel.Tick(0, &cx3, 0.0f, 0.016f) == BrickStatus::Success);
+    sam202::LeafCtx cx4{};
+    fn::bt::Tree par(sam202::kParAll, 3, fn::TypeId<sam202::TreeE>());
+    cx4.running_left = 1;
+    CHECK(par.Tick(0, &cx4, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(par.Tick(0, &cx4, 0.016f, 0.016f) == BrickStatus::Success);
+    CHECK(cx4.calls == 4); // два тика x (ok + run)
+    sam202::LeafCtx cx5{};
+    fn::bt::Tree parf(sam202::kParFail, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(parf.Tick(0, &cx5, 0.0f, 0.016f) == BrickStatus::Failure);
+    sam202::LeafCtx cx6{};
+    fn::bt::Tree par1(sam202::kParOne, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(par1.Tick(0, &cx6, 0.0f, 0.016f) == BrickStatus::Success);
+  }
+
+  // 11. BT: реактивное условие прерывает Running-ветвь; memory — нет.
+  {
+    sam202::LeafCtx cx{};
+    cx.running_left = 5;
+    fn::bt::Tree t(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Validate());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(t.NodeStatus(2) == BrickStatus::Running);
+    cx.cond = false;
+    CHECK(t.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Failure);
+    CHECK(t.NodeStatus(2) == BrickStatus::Cancelled); // ветвь прервана
+    CHECK(sam202::HasTraceReason(t.Trace(), fn::bt::detail::kReasonPreempt));
+    sam202::LeafCtx cx2{};
+    cx2.running_left = 5;
+    fn::bt::Tree tm(sam202::kSeqMemory, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(tm.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Running);
+    cx2.cond = false;
+    CHECK(tm.Tick(0, &cx2, 0.016f, 0.016f) ==
+          BrickStatus::Running); // условие не перепроверено
+    CHECK(tm.NodeStatus(2) == BrickStatus::Running);
+  }
+
+  // 12. BT: декораторы Repeat/Retry/Timeout/Cooldown/Invert/Guard.
+  {
+    // Repeat(3): два Running, третий — Success; затем рестарт.
+    static constexpr fn::bt::NodeDesc kRepeat[] = {
+        {.kind = fn::bt::Kind::Repeat,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .param = 3},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx{};
+    fn::bt::Tree rep(kRepeat, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(rep.Validate());
+    CHECK(rep.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(rep.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Running);
+    CHECK(rep.Tick(0, &cx, 0.032f, 0.016f) == BrickStatus::Success);
+    CHECK(cx.calls == 3);
+    CHECK(rep.Tick(0, &cx, 0.048f, 0.016f) == BrickStatus::Running);
+    // Retry(2): два провала, затем успех.
+    static constexpr fn::bt::NodeDesc kRetry[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .param = 2},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::FlakyLeaf},
+    };
+    sam202::LeafCtx cx2{};
+    cx2.fails_left = 2;
+    fn::bt::Tree ret(kRetry, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(ret.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(ret.Tick(0, &cx2, 0.016f, 0.016f) == BrickStatus::Running);
+    CHECK(ret.Tick(0, &cx2, 0.032f, 0.016f) == BrickStatus::Success);
+    CHECK(cx2.calls == 3);
+    // Retry(1) над вечным провалом: провал после исчерпания.
+    sam202::LeafCtx cx2b{};
+    cx2b.fails_left = 100;
+    static constexpr fn::bt::NodeDesc kRetry1[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .param = 1},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::FlakyLeaf},
+    };
+    fn::bt::Tree ret1(kRetry1, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(ret1.Tick(0, &cx2b, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(ret1.Tick(0, &cx2b, 0.016f, 0.016f) == BrickStatus::Failure);
+    // Timeout(1.0): висящий лист сбрасывается по сроку.
+    static constexpr fn::bt::NodeDesc kTimeout[] = {
+        {.kind = fn::bt::Kind::Timeout,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .budget_sec = 1.0f},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafRun>(),
+         .leaf = sam202::RunLeaf},
+    };
+    sam202::LeafCtx cx3{};
+    fn::bt::Tree tmo(kTimeout, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(tmo.Tick(0, &cx3, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(tmo.Tick(0, &cx3, 0.5f, 0.016f) == BrickStatus::Running);
+    CHECK(tmo.Tick(0, &cx3, 2.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(tmo.NodeStatus(1) == BrickStatus::Cancelled);
+    // Cooldown(10.0): повтор раньше срока не тикает ребёнка.
+    static constexpr fn::bt::NodeDesc kCooldown[] = {
+        {.kind = fn::bt::Kind::Cooldown,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .budget_sec = 10.0f},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx4{};
+    fn::bt::Tree cdn(kCooldown, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(cdn.Tick(0, &cx4, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cx4.calls == 1);
+    CHECK(cdn.Tick(0, &cx4, 1.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(cx4.calls == 1);
+    CHECK(cdn.Tick(0, &cx4, 11.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cx4.calls == 2);
+    // Invert: обмен Success/Failure.
+    static constexpr fn::bt::NodeDesc kInvert[] = {
+        {.kind = fn::bt::Kind::Invert,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafFail>(),
+         .leaf = sam202::FailLeaf},
+    };
+    sam202::LeafCtx cx5{};
+    fn::bt::Tree inv(kInvert, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(inv.Tick(0, &cx5, 0.0f, 0.016f) == BrickStatus::Success);
+    // Guard: ложь — Failure без тика; сброс Running-ребёнка при падении.
+    static constexpr fn::bt::NodeDesc kGuard[] = {
+        {.kind = fn::bt::Kind::Guard,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .cond = sam202::CondLeaf},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafRun>(),
+         .leaf = sam202::RunLeaf},
+    };
+    sam202::LeafCtx cx6{};
+    cx6.cond = false;
+    fn::bt::Tree grd(kGuard, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(grd.Tick(0, &cx6, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(cx6.calls == 0);
+    cx6.cond = true;
+    CHECK(grd.Tick(0, &cx6, 0.016f, 0.016f) == BrickStatus::Running);
+    CHECK(cx6.calls == 1);
+    cx6.cond = false;
+    CHECK(grd.Tick(0, &cx6, 0.032f, 0.016f) == BrickStatus::Failure);
+    CHECK(grd.NodeStatus(1) == BrickStatus::Cancelled);
+  }
+
+  // 13. BT: доска — типизированные ключи, отсутствие, перезапись, переполнение.
+  {
+    fn::bt::Board b{};
+    const fn::bt::Key<int64_t> ki = fn::bt::TypeKey<sam202::BoardTag, int64_t>();
+    const fn::bt::Key<double> kd = fn::bt::TypeKey<sam202::BoardTag, double>();
+    const fn::bt::Key<bool> kb = fn::bt::TypeKey<sam202::BoardTag, bool>();
+    CHECK(!b.Get(ki).HasValue());
+    CHECK(b.Set(ki, int64_t{41}));
+    CHECK(b.Get(ki).HasValue() && b.Get(ki).Value() == 41);
+    CHECK(b.Set(ki, int64_t{42})); // перезапись
+    CHECK(b.Get(ki).Value() == 42);
+    CHECK(b.Set(kd, 0.5));
+    CHECK(b.Get(kd).Value() == 0.5);
+    CHECK(b.Set(kb, true));
+    CHECK(b.Get(kb).Value());
+    CHECK(b.Size() == 3);
+    for (int i = 0; i < 15; ++i) {
+      const fn::bt::Key<int64_t> k{2000 + i};
+      CHECK(b.Set(k, int64_t{i}));
+    }
+    const fn::bt::Key<int64_t> kfull{1000};
+    CHECK(!b.Set(kfull, int64_t{1})); // 16 слотов занято
+    CHECK(!b.Get(kfull).HasValue());
+  }
+
+  // 14. BT: плохие спеки отвергаются (счётчик, DAG, null-лист).
+  {
+    static constexpr fn::bt::NodeDesc kBadRepeat[] = {
+        {.kind = fn::bt::Kind::Repeat,
+         .key = 1,
+         .first_child = 1,
+         .child_count = 1,
+         .param = 0},
+        {.kind = fn::bt::Kind::Leaf, .key = 2, .leaf = sam202::OkLeaf},
+    };
+    fn::bt::Tree bad_rep(kBadRepeat, 2, 1);
+    CHECK(!bad_rep.Validate());
+    static constexpr fn::bt::NodeDesc kDag[] = {
+        {.kind = fn::bt::Kind::Sequence,
+         .key = 1,
+         .first_child = 1,
+         .child_count = 2,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Invert, .key = 2, .first_child = 3, .child_count = 1},
+        {.kind = fn::bt::Kind::Sequence,
+         .key = 3,
+         .first_child = 3,
+         .child_count = 1,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Leaf, .key = 4, .leaf = sam202::OkLeaf},
+    };
+    fn::bt::Tree dag(kDag, 4, 1);
+    CHECK(!dag.Validate()); // узел 3 — ребёнок дважды
+    static constexpr fn::bt::NodeDesc kNullLeaf[] = {
+        {.kind = fn::bt::Kind::Leaf, .key = 1},
+    };
+    fn::bt::Tree null_leaf(kNullLeaf, 1, 1);
+    CHECK(!null_leaf.Validate());
+    fn::bt::Tree good(sam202::kSeqOk, 3, 1);
+    CHECK(good.Validate());
+  }
+
+  // 15. BT: снимок — статусы, курсоры и доска переживают перезагрузку.
+  {
+    sam202::LeafCtx cx{};
+    cx.running_left = 5;
+    fn::bt::Tree t(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    const fn::bt::Key<int64_t> ki = fn::bt::TypeKey<sam202::BoardTag, int64_t>();
+    CHECK(t.BoardRef().Set(ki, int64_t{7}));
+    uint8_t buf[1024] = {};
+    size_t n = 0;
+    CHECK(t.Save(buf, sizeof(buf), n) && n > 0);
+    fn::bt::Tree t2(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t2.Restore(buf, n, 0, 0.016f));
+    CHECK(t2.NodeStatus(0) == BrickStatus::Running);
+    CHECK(t2.NodeStatus(2) == BrickStatus::Running);
+    CHECK(t2.BoardRef().Get(ki).Value() == 7);
+    // Чужой снимок и обрезок — false.
+    fn::bt::Tree other(sam202::kSeqOk, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(!other.Restore(buf, n, 0, 0.0f));
+    CHECK(!t2.Restore(buf, n - 1, 0, 0.0f));
+  }
+
+  // 16. Композиция Y-19: BT-лист тикает автомат; guard автомата тикает дерево.
+  {
+    // Лист = автомат: дерево ждёт завершения чарта.
+    sam202::ChartLog ccx{};
+    fn::chart::Chart ch(sam202::kChartCStates, 3, sam202::kChartCTrans, 1,
+                        fn::TypeId<sam202::ChartC>());
+    ch.Reset(&ccx, 0.0f);
+    static constexpr fn::bt::NodeDesc kChartLeafTree[] = {
+        {.kind = fn::bt::Kind::Sequence,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 2,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::ChartC>(),
+         .leaf = sam202::ChartLeaf},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx{};
+    cx.chart = &ch;
+    cx.chart_event = fn::chart::kNoEvent;
+    fn::bt::Tree t(kChartLeafTree, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    cx.chart_event = fn::TypeId<sam202::EvC>();
+    CHECK(t.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Success);
+    CHECK(ch.Status() == BrickStatus::Success);
+    // Guard = дерево: переход разрешён, когда поддерево успешно.
+    static constexpr fn::bt::NodeDesc kSub[] = {
+        {.kind = fn::bt::Kind::Sequence,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Condition,
+         .key = fn::TypeId<sam202::CondFlag>(),
+         .cond = sam202::CondLeaf},
+    };
+    static constexpr fn::chart::StateDesc kGuardStates[] = {
+        {.type = fn::TypeId<sam202::Root>(), .parent = -1, .initial = 1},
+        {.type = fn::TypeId<sam202::A1>(), .parent = 0},
+        {.type = fn::TypeId<sam202::A2>(), .parent = 0},
+    };
+    static constexpr fn::chart::TransDesc kGuardTrans[] = {
+        {.from = 1,
+         .to = 2,
+         .event = fn::TypeId<sam202::EvG>(),
+         .guard = sam202::TreeGuard},
+    };
+    sam202::LeafCtx scx{};
+    scx.cond = false;
+    fn::bt::Tree sub(kSub, 2, fn::TypeId<sam202::TreeE>());
+    sam202::GuardTreeCtx gtx{&sub, &scx, 0.0f, 0.016f};
+    fn::chart::Chart gch(kGuardStates, 3, kGuardTrans, 1,
+                         fn::TypeId<sam202::ChartA>());
+    CHECK(gch.Validate());
+    gch.Reset(&gtx, 0.0f);
+    CHECK(gch.Tick(fn::TypeId<sam202::EvG>(), &gtx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(gch.IsActive(fn::TypeId<sam202::A1>())); // поддерево ложно
+    scx.cond = true;
+    gtx.now = 0.1f;
+    CHECK(gch.Tick(fn::TypeId<sam202::EvG>(), &gtx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(gch.IsActive(fn::TypeId<sam202::A2>()));
+  }
+
+  // 17. Композиция Y-02: Task ждёт Chart через fn::AsTask(Trace) + GameTick.
+  {
+    host.MockReset();
+    host.MockSetTime(500.0f, 470.0f,
+                     static_cast<int32_t>(dota::Enum::GameState::GameInProgress),
+                     true);
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartDStates, 3, sam202::kChartDTrans, 1,
+                        fn::TypeId<sam202::ChartD>());
+    ch.Reset(&cx, 500.0f);
+    auto wrap = fn::AsTask(ch.Trace());
+    wrap.Step();
+    CHECK(wrap.IsRunning());
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 500.5f) ==
+          BrickStatus::Success);
+    uint32_t tick_no = 1;
+    for (int i = 0; i < 3 && wrap.IsRunning(); ++i) {
+      wrap.Step();
+      host.Tick(++tick_no, 0.033f);
+    }
+    CHECK(!wrap.IsRunning());
+    CHECK(wrap.Result().HasValue() &&
+          wrap.Result().Value() == BrickStatus::Success);
+  }
+
+  // 18. Детерминизм ветвей W: два дерева на тех же входах — те же статусы.
+  {
+    sam202::LeafCtx a{};
+    a.running_left = 2;
+    sam202::LeafCtx b{};
+    b.running_left = 2;
+    fn::bt::Tree ta(sam202::kParAll, 3, fn::TypeId<sam202::TreeE>());
+    fn::bt::Tree tb(sam202::kParAll, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(ta.SpecId() == tb.SpecId());
+    for (int k = 0; k < 3; ++k) {
+      const float now = static_cast<float>(k) * 0.016f;
+      CHECK(ta.Tick(0, &a, now, 0.016f) == tb.Tick(0, &b, now, 0.016f));
+      for (uint16_t i = 0; i < 3; ++i)
+        CHECK(ta.NodeStatus(i) == tb.NodeStatus(i));
+      CHECK(a.calls == b.calls);
+    }
+  }
+
+  // 19. Бенч приёмки: тик дерева из 100 узлов без аллокаций (квота CRT стоит).
+  {
+    static fn::bt::NodeDesc bench_nodes[101] = {};
+    bench_nodes[0].kind = fn::bt::Kind::Sequence;
+    bench_nodes[0].key = fn::TypeId<sam202::BenchTag>();
+    bench_nodes[0].first_child = 1;
+    bench_nodes[0].child_count = 100;
+    bench_nodes[0].flags = fn::bt::kBtReactive;
+    for (uint16_t i = 1; i <= 100; ++i) {
+      bench_nodes[i].kind = fn::bt::Kind::Leaf;
+      bench_nodes[i].key = fn::TypeId<sam202::BenchLeaf>();
+      bench_nodes[i].leaf = sam202::OkLeaf;
+    }
+    fn::bt::Tree bt(bench_nodes, 101, fn::TypeId<sam202::BenchTag>());
+    CHECK(bt.Validate());
+    sam202::LeafCtx cx{};
+    const uint64_t q0 = api->Crt_GetQuotaUsedBytes();
+    auto t0 = std::chrono::steady_clock::now();
+    for (int k = 0; k < 2000; ++k)
+      CHECK(bt.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Success);
+    auto t1 = std::chrono::steady_clock::now();
+    const double ns =
+        static_cast<double>((t1 - t0).count()) / 2000.0;
+    std::printf("[Suite SAM-202] bench 100-node tree tick: %.2f ns/op\n", ns);
+    CHECK(cx.calls == 200000);
+    CHECK(api->Crt_GetQuotaUsedBytes() == q0);
+  }
+
+  // 20. Выгрузка схемы: dot и JSON без строковых имён (только ид).
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                        fn::TypeId<sam202::ChartA>());
+    ch.Reset(&cx, 0.0f);
+    fn::StrBuf<1024> dot{};
+    ch.WriteDot(dot);
+    CHECK(dot.View().find("digraph chart") != std::string_view::npos);
+    CHECK(dot.View().find("->") != std::string_view::npos);
+    fn::StrBuf<4096> jb{};
+    fn::JsonWriter<fn::StrBuf<4096>> jw(jb);
+    ch.WriteJson(jw);
+    CHECK(!jw.Overflowed());
+    CHECK(jb.View().find("\"spec\"") != std::string_view::npos);
+    CHECK(jb.View().find("\"trans\"") != std::string_view::npos);
+    fn::bt::Tree t(sam202::kSeqOk, 3, fn::TypeId<sam202::TreeE>());
+    sam202::LeafCtx tx{};
+    CHECK(t.Tick(0, &tx, 0.0f, 0.016f) == BrickStatus::Success);
+    fn::StrBuf<1024> tdot{};
+    t.WriteDot(tdot);
+    CHECK(tdot.View().find("digraph bt") != std::string_view::npos);
+    fn::StrBuf<4096> tjb{};
+    fn::JsonWriter<fn::StrBuf<4096>> tjw(tjb);
+    t.WriteJson(tjw);
+    CHECK(!tjw.Overflowed());
+    CHECK(tjb.View().find("\"board\"") != std::string_view::npos);
+  }
+
+  std::printf("[Suite SAM-202] PASSED\n");
+  return true;
+}
+
 bool RunSuiteQ197(const HostBindings &host,
                  const dota::detail::CoreApiTable *api) {
   std::printf("[Suite Q197] dota::q single query engine...\n");
@@ -36438,6 +37459,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
+  ok = ok && RunSuiteSam202(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();
