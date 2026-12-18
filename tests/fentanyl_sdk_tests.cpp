@@ -36128,14 +36128,14 @@ bool RunSuiteSam204() {
     dota::OrderSpec q = base;
     q.queue = true;
     CHECK(op::IdempotencyKey(q) != k);
-    dota::OrderSpec near = base;
-    near.pos =
+    dota::OrderSpec nearby = base;
+    nearby.pos =
         fn::Option<dota::WorldPos>{dota::WorldPos{103.0f, 1.0f, 128.0f}};
-    CHECK(op::IdempotencyKey(near) == k);
-    dota::OrderSpec far = base;
-    far.pos =
+    CHECK(op::IdempotencyKey(nearby) == k);
+    dota::OrderSpec distant = base;
+    distant.pos =
         fn::Option<dota::WorldPos>{dota::WorldPos{900.0f, 0.0f, 128.0f}};
-    CHECK(op::IdempotencyKey(far) != k);
+    CHECK(op::IdempotencyKey(distant) != k);
   }
 
   // 16. Путь продакшена: AuthorizeOrderLinks ловит Global/EngineGuard без
