@@ -46,6 +46,10 @@ struct GameCtx;
 // и в проверке живости не нуждаются.
 template <typename T> class Live;
 
+// Order verbs (plan_v3 A-04) return dota::Ticket; bodies live in
+// dota/ticket.hpp, one line over the OrderDraft builder each.
+class Ticket;
+
 template <typename T>
 concept HandleEntity =
     !std::is_same_v<std::remove_cvref_t<T>, Live<std::remove_cvref_t<T>>> &&
@@ -280,6 +284,47 @@ public:
   // Cost: ноль; без аллокаций и локов.
   // Thread: любой поток.
   constexpr Handle Id() const noexcept { return h_; }
+
+  // What: приказ движения (одна строка поверх OrderDraft, см. ticket.hpp).
+  // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  template <typename P> Ticket MoveTo(const P &pos) const noexcept;
+  // What: приказ атаки цели (одна строка поверх OrderDraft, см. ticket.hpp).
+  // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  template <typename U> Ticket Attack(const U &target) const noexcept;
+  // What: приказ остановки (одна строка поверх OrderDraft, см. ticket.hpp).
+  // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  Ticket Stop() const noexcept;
+  // What: приказ удержания позиции (одна строка поверх OrderDraft).
+  // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  Ticket Hold() const noexcept;
+  // What: каст способности типа A без цели (только NoTarget/Toggle/Channel).
+  // Low-level: OrderDraft<A> + Ticket, вид цели проверен при компиляции.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  template <typename A> Ticket Cast() const noexcept;
+  // What: каст способности типа A в цель (вид цели проверен при компиляции).
+  // Low-level: OrderDraft<A> + Ticket, без вербов сверх Orders_SubmitTagged.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  template <typename A, typename U> Ticket Cast(const U &target) const noexcept;
+  // What: применение предмета типа I без цели (только NoTarget).
+  // Low-level: OrderDraft<I> + Ticket, вид цели проверен при компиляции.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  template <typename I> Ticket Use() const noexcept;
+  // What: применение предмета типа I в цель (вид цели проверен при компиляции).
+  // Low-level: OrderDraft<I> + Ticket, без вербов сверх Orders_SubmitTagged.
+  // Cost: один ордер; без аллокаций и локов.
+  // Thread: только игровой поток.
+  template <typename I, typename U> Ticket Use(const U &target) const noexcept;
 };
 
 // Размер и тривиальная копируемость Live проверяются на сущностях в

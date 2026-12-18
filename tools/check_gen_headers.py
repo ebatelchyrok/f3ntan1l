@@ -430,7 +430,19 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Subscribe/CircuitBreaker/SvcMetrics + CParticle::CreateByHash,
 # monitors.hpp trackers FindByNameHash + particles::k*, menu_and_callbacks.hpp
 # SoundHeardNear, context.hpp GameCtx::Rec; no new includes); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11766081
+# SAM-201 (plan_v3 B3-3): 11765280 + 3331 (cast_types.hpp AbilityState +
+# Describe, entities.hpp CAbility::State decl+body, live.hpp Live verb decls
+# + fwd Ticket, script.hpp ticket.hpp umbrella line; ticket.hpp itself is
+# outside the lion closure) = 11768611 at 82 files, re-measured via this
+# tool's output; re-pinned to fact.
+# SAM-201 review round 1: 11768611 + 197 (cast_types.hpp AbilityState::NoHealth
+# + Describe case; closure membership unchanged at 82 files) = 11768808,
+# re-measured via this tool's output; re-pinned to fact.
+# Merge SAM-208 + dev SAM-201 (this merge, union): 11765280 (base) + 801
+# (HEAD SAM-208) + 3528 (dev SAM-201 + review round 1, disjoint files) =
+# 11769609 at 82 files, re-measured via this tool's output on the merged
+# tree (file count unchanged, omni ratio steady at 2.27x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11769609
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

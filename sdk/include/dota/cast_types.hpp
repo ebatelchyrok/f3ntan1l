@@ -137,6 +137,48 @@ constexpr CastError ToCastError(CastFail fail) noexcept {
   }
 };
 
+// One-call ability verdict (plan_v3 A-06): single snapshot of why a spell
+// cannot go off right now. Target-free (unlike CastFail): Linken, range and
+// immunity need a target and are not represented here.
+enum class AbilityState : uint8_t {
+  Ready = 0,
+  Cooldown,
+  NoMana,
+  NoCharges,
+  Silenced,
+  Muted,
+  Hexed,
+  Stunned,
+  Channeling,
+  NotLearned,
+  Hidden,
+  Broken,
+  NoHealth,
+};
+
+// What: human-readable text for the verdict value (static string, never null).
+// Low-level: pure switch, no host verbs.
+// Cost: no allocations, no locks, constexpr.
+// Thread: any thread, any tick phase.
+constexpr const char *Describe(AbilityState s) noexcept {
+  switch (s) {
+  case AbilityState::Ready: return "ready";
+  case AbilityState::Cooldown: return "on cooldown";
+  case AbilityState::NoMana: return "not enough mana";
+  case AbilityState::NoCharges: return "no charges";
+  case AbilityState::Silenced: return "caster silenced";
+  case AbilityState::Muted: return "caster muted";
+  case AbilityState::Hexed: return "caster hexed";
+  case AbilityState::Stunned: return "caster stunned";
+  case AbilityState::Channeling: return "caster channeling";
+  case AbilityState::NotLearned: return "ability not learned";
+  case AbilityState::Hidden: return "ability hidden";
+  case AbilityState::Broken: return "ability unavailable";
+  case AbilityState::NoHealth: return "not enough health";
+  }
+  return "unknown AbilityState";
+}
+
 struct SpellShield {
   bool linken = false;
   bool lotus = false;
