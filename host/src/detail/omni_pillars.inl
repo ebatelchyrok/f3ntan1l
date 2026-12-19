@@ -1030,9 +1030,204 @@ uint64_t Profiler_BeginZone(std::string_view zone_name) {
 }
 
 void Profiler_EndZone(uint64_t zone_token) {
+    LARGE_INTEGER qpc_end{};
+    QueryPerformanceCounter(&qpc_end);
+    LARGE_INTEGER freq{};
+    QueryPerformanceFrequency(&freq);
     std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
-    host::g_Omni.active_zones.erase(zone_token);
+    auto it = host::g_Omni.active_zones.find(zone_token);
+    if (it != host::g_Omni.active_zones.end()) {
+        // SAM-217: completed-zone record for the profile bands (per tick
+        // phase / plugin): duration + 250ms over-budget mark. Bounded ring,
+        // oldest dropped first; counters survive the ring.
+        const uint64_t qpc_begin = it->second.second;
+        uint64_t dur_ns = 0;
+        if (freq.QuadPart != 0 &&
+            static_cast<uint64_t>(qpc_end.QuadPart) >= qpc_begin) {
+            const uint64_t delta =
+                static_cast<uint64_t>(qpc_end.QuadPart) - qpc_begin;
+            dur_ns = delta * 1000000000ULL /
+                     static_cast<uint64_t>(freq.QuadPart);
+        }
+        host::OmniRuntimeState::ProfilerCompletedZone cz{};
+        const std::string &nm = it->second.first;
+        const size_t n = nm.size() < sizeof(cz.name) - 1
+                             ? nm.size()
+                             : sizeof(cz.name) - 1;
+        std::memcpy(cz.name, nm.data(), n);
+        cz.name[n] = '\0';
+        cz.dur_ns = dur_ns;
+        cz.qpc_end = static_cast<uint64_t>(qpc_end.QuadPart);
+        cz.qpc_freq = static_cast<uint64_t>(freq.QuadPart);
+        cz.depth = static_cast<uint8_t>(
+            host::g_Omni.zone_depth > 255 ? 255 : host::g_Omni.zone_depth);
+        cz.over_budget =
+            dur_ns >= host::OmniRuntimeState::kProfilerOverBudgetNs;
+        if (host::g_Omni.completed_zones.size() >=
+            host::OmniRuntimeState::kProfilerCompletedCap)
+            host::g_Omni.completed_zones.pop_front();
+        host::g_Omni.completed_zones.push_back(cz);
+        ++host::g_Omni.profiler_zones_total;
+        if (cz.over_budget)
+            ++host::g_Omni.profiler_zones_over_budget;
+        if (dur_ns > host::g_Omni.profiler_max_dur_ns) {
+            host::g_Omni.profiler_max_dur_ns = dur_ns;
+            std::memcpy(host::g_Omni.profiler_max_name, cz.name,
+                        sizeof(host::g_Omni.profiler_max_name));
+        }
+        host::g_Omni.active_zones.erase(it);
+    }
     if (host::g_Omni.zone_depth > 0) --host::g_Omni.zone_depth;
+}
+
+// SAM-217: counters snapshot for tests and the headless JSON export.
+ProfilerSnapshot Profiler_SnapshotForTest() {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    ProfilerSnapshot s{};
+    s.total = host::g_Omni.profiler_zones_total;
+    s.over_budget = host::g_Omni.profiler_zones_over_budget;
+    s.max_dur_ns = host::g_Omni.profiler_max_dur_ns;
+    s.stored = host::g_Omni.completed_zones.size();
+    std::memcpy(s.max_name, host::g_Omni.profiler_max_name,
+                sizeof(s.max_name));
+    return s;
+}
+
+void Profiler_ResetForTest() {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    host::g_Omni.completed_zones.clear();
+    host::g_Omni.profiler_zones_total = 0;
+    host::g_Omni.profiler_zones_over_budget = 0;
+    host::g_Omni.profiler_max_dur_ns = 0;
+    host::g_Omni.profiler_max_name[0] = '\0';
+}
+
+// SAM-217: headless Chrome-trace-compatible export of completed profiler
+// bands: {"profile":{counters},"traceEvents":[{X events with ts/dur in us,
+// args.over250ms mark}]}. Opens in ui.perfetto.dev. Truncation-safe: events
+// that do not fit whole are dropped, the document stays valid JSON.
+size_t Profiler_ExportJson(char *out, size_t cap) {
+    struct Ev {
+        char name[48]{};
+        double ts_us = 0.0;
+        double dur_us = 0.0;
+        uint32_t tid = 0;
+        bool over = false;
+    };
+    std::vector<Ev> evs;
+    ProfilerSnapshot snap{};
+    {
+        std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+        snap.total = host::g_Omni.profiler_zones_total;
+        snap.over_budget = host::g_Omni.profiler_zones_over_budget;
+        snap.max_dur_ns = host::g_Omni.profiler_max_dur_ns;
+        std::memcpy(snap.max_name, host::g_Omni.profiler_max_name,
+                    sizeof(snap.max_name));
+        const auto &ring = host::g_Omni.completed_zones;
+        if (!ring.empty()) {
+            uint64_t base = ring.front().qpc_end;
+            for (const auto &cz : ring) {
+                // Double math: dur_ns * freq overflows u64 for hour-long
+                // zones; precision loss (~ticks) is invisible in us.
+                const uint64_t sub = static_cast<uint64_t>(
+                    static_cast<double>(cz.dur_ns) *
+                    (static_cast<double>(cz.qpc_freq) / 1000000000.0));
+                const uint64_t begin =
+                    cz.qpc_end > sub ? cz.qpc_end - sub : 0;
+                if (begin < base)
+                    base = begin;
+            }
+            evs.reserve(ring.size());
+            for (const auto &cz : ring) {
+                Ev e{};
+                std::memcpy(e.name, cz.name, sizeof(e.name));
+                if (cz.qpc_freq != 0) {
+                    const double to_us =
+                        1000000.0 / static_cast<double>(cz.qpc_freq);
+                    e.ts_us = (static_cast<double>(cz.qpc_end) -
+                               static_cast<double>(base)) *
+                              to_us;
+                    e.dur_us = static_cast<double>(cz.dur_ns) / 1000.0;
+                    if (e.ts_us < 0.0)
+                        e.ts_us = 0.0;
+                }
+                e.tid = cz.depth;
+                e.over = cz.over_budget;
+                evs.push_back(e);
+            }
+        }
+    }
+    // Manual JSON writer (host has no JSON dep on this path): every event
+    // commits whole or not at all (valid JSON always); the return is the
+    // full length (snprintf semantics), counting dropped events too.
+    std::string head("{\"profile\":{\"total\":");
+    head += std::to_string(snap.total);
+    head += ",\"over250\":";
+    head += std::to_string(snap.over_budget);
+    head += ",\"max_ns\":";
+    head += std::to_string(snap.max_dur_ns);
+    head += ",\"max_name\":\"";
+    for (const char *p = snap.max_name; *p; ++p) {
+        if (*p == '\"' || *p == '\\')
+            head += '\\';
+        head += *p;
+    }
+    head += "\"},\"traceEvents\":[";
+    const std::string tail("]}");
+    std::string doc = head;
+    size_t full = head.size() + tail.size();
+    const bool measuring = (out == nullptr || cap == 0);
+    bool first_doc = true, first_full = true;
+    for (const Ev &e : evs) {
+        std::string esc;
+        for (const char *p = e.name; *p; ++p) {
+            if (*p == '\"' || *p == '\\')
+                esc += '\\';
+            esc += *p;
+        }
+        // Size the event exactly first: a truncated snprintf buffer is
+        // dropped whole below, never pasted as a prefix.
+        const int n = std::snprintf(
+            nullptr, 0,
+            "{\"name\":\"%s\",\"cat\":\"profile\",\"ph\":\"X\",\"pid\":1,"
+            "\"tid\":%u,\"ts\":%.3f,\"dur\":%.3f,\"args\":{\"over250ms\":%s}}",
+            esc.c_str(), e.tid, e.ts_us, e.dur_us,
+            e.over ? "true" : "false");
+        if (n <= 0)
+            continue;
+        std::string body(static_cast<size_t>(n) + 1, '\0');
+        const int m = std::snprintf(
+            body.data(), body.size(),
+            "{\"name\":\"%s\",\"cat\":\"profile\",\"ph\":\"X\",\"pid\":1,"
+            "\"tid\":%u,\"ts\":%.3f,\"dur\":%.3f,\"args\":{\"over250ms\":%s}}",
+            esc.c_str(), e.tid, e.ts_us, e.dur_us,
+            e.over ? "true" : "false");
+        if (m != n)
+            continue;
+        body.resize(static_cast<size_t>(n));
+        full += body.size() + (first_full ? 0 : 1);
+        first_full = false;
+        const size_t need = body.size() + (first_doc ? 0 : 1);
+        if (measuring || doc.size() + need + tail.size() + 1 <= cap) {
+            if (!first_doc)
+                doc += ',';
+            doc += body;
+            first_doc = false;
+        }
+        // Else: drop the whole event; full still counts it.
+    }
+    doc += tail;
+    if (out && cap > 0) {
+        // Rows reserve tail + NUL on commit, so a short doc only means the
+        // bare skeleton itself does not fit: emit empty, never a prefix.
+        if (doc.size() + 1 > cap) {
+            out[0] = '\0';
+        } else {
+            std::memcpy(out, doc.data(), doc.size());
+            out[doc.size()] = '\0';
+        }
+    }
+    return full;
 }
 
 bool DevTools_IsInspectorOpen() {
@@ -1043,4 +1238,17 @@ bool DevTools_IsInspectorOpen() {
 void DevTools_SetInspectorOpen(bool open) {
     std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
     host::g_Omni.inspector_open = open;
+}
+
+// SAM-217: debug-overlay enable flag (menu command; see overlay checkbox in
+// RenderEntityAndPluginInspectors). Render_* verbs gate on it in
+// RenderTelemetryState::Record; default on.
+bool DebugOverlays_IsEnabled() {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    return host::g_Omni.debug_overlays_enabled;
+}
+
+void DebugOverlays_SetEnabled(bool on) {
+    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+    host::g_Omni.debug_overlays_enabled = on;
 }

@@ -696,6 +696,10 @@ public:
   // modules (WritePluginPsJson schema). Always NUL-terminated; returns the
   // needed length like snprintf.
   size_t WritePsJson(char *out, size_t cap);
+  // SAM-217 (plan_v3 U-03): COFF-section map for the debugger
+  // ({"modules":[{kind,name,base,size,pdb}]}). Host-only, no CoreApiTable
+  // change. Always NUL-terminated; returns the needed length like snprintf.
+  size_t WriteDebugModulesJson(char *out, size_t cap);
 
   // Re-assert the emulated implicit-TLS block of manually mapped modules for
   // the calling thread (see manual_map.hpp: ntdll can reassign our TlsAlloc
@@ -982,6 +986,15 @@ FENTANYL_HOST_API bool FentanylLoadPluginsOrdered(const wchar_t *const *paths,
 // SAM-178 (plan_v3 K-16/K-19): `f3n ps` snapshot (WritePluginPsJson schema).
 // Always NUL-terminated; returns the needed length like snprintf.
 FENTANYL_HOST_API size_t FentanylPluginsPsJson(char *out, size_t cap);
+// SAM-217 (plan_v3 U-03): debugger section map (WriteDebugModulesJson
+// schema). Host-only, no CoreApiTable change. Always NUL-terminated;
+// returns the needed length like snprintf.
+FENTANYL_HOST_API size_t FentanylDebugModulesJson(char *out, size_t cap);
+// SAM-217 (plan_v3 B4-3): headless inspector + profiler snapshots (no UI).
+// Host-only, no CoreApiTable change. Always NUL-terminated; returns the
+// needed length like snprintf.
+FENTANYL_HOST_API size_t FentanylInspectorSnapshotJson(char *out, size_t cap);
+FENTANYL_HOST_API size_t FentanylProfilerSnapshotJson(char *out, size_t cap);
 FENTANYL_HOST_API bool FentanylCoffCheckExternal(const char *name,
                                                  uint32_t *out_category);
 FENTANYL_HOST_API int FentanylCoffAuditBuffer(const void *data, size_t size,

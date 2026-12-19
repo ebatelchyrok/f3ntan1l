@@ -29,6 +29,7 @@
 #include <fn/bench.hpp>
 #include <fn/clock.hpp>
 #include <fn/compat.hpp>
+#include <fn/coro.hpp>
 #include <fn/deque.hpp>
 #include <fn/enum_map.hpp>
 #include <fn/estimate.hpp>
@@ -298,6 +299,10 @@ struct HostBindings {
   bool (*LoadPluginsOrdered)(const wchar_t *const *paths, size_t count) =
       nullptr;
   size_t (*PluginsPsJson)(char *out, size_t cap) = nullptr;
+  // SAM-217: headless inspector / profiler / debugger-section snapshots.
+  size_t (*InspectorSnapshotJson)(char *out, size_t cap) = nullptr;
+  size_t (*ProfilerSnapshotJson)(char *out, size_t cap) = nullptr;
+  size_t (*DebugModulesJson)(char *out, size_t cap) = nullptr;
   // Suite 34: engine interface resolver (host-only additive exports).
   int (*EngineInterfaceResolve)(uint32_t interface_id, void **out_ptr,
                                 const char **out_version) = nullptr;
@@ -471,6 +476,12 @@ bool LoadHostBindings(const std::filesystem::path &host_dll_path,
          BindProc(h.module, "FentanylLoadPluginsOrdered",
                   h.LoadPluginsOrdered) &&
          BindProc(h.module, "FentanylPluginsPsJson", h.PluginsPsJson) &&
+         BindProc(h.module, "FentanylInspectorSnapshotJson",
+                  h.InspectorSnapshotJson) &&
+         BindProc(h.module, "FentanylProfilerSnapshotJson",
+                  h.ProfilerSnapshotJson) &&
+         BindProc(h.module, "FentanylDebugModulesJson",
+                  h.DebugModulesJson) &&
          BindProc(h.module, "FentanylMockReset", h.MockReset) &&
          BindProc(h.module, "FentanylMockSetTime", h.MockSetTime) &&
          BindProc(h.module, "FentanylMockSpawnUnit", h.MockSpawnUnit) &&
@@ -37001,6 +37012,256 @@ bool RunSuiteSam214() {
   return true;
 }
 
+// SAM-217 (plan_v3 B4-3/U-03, QA step 5): headless snapshots without UI —
+// inspector JSON on MockWorld, 300 ms over-budget profile mark, debugger
+// section map, and the async-stack walk. All exporters obey snprintf
+// semantics (return = full length) and emit valid JSON at any cap.
+namespace sam217_detail {
+// String-aware brace scan: true when s is structurally complete JSON
+// (no unterminated string, balanced {}[] outside strings).
+bool BalancedJson(const char *s) {
+  int brace = 0, bracket = 0;
+  bool in_str = false, esc = false;
+  for (const char *p = s; *p; ++p) {
+    const char c = *p;
+    if (in_str) {
+      if (esc)
+        esc = false;
+      else if (c == '\\')
+        esc = true;
+      else if (c == '"')
+        in_str = false;
+      continue;
+    }
+    if (c == '"')
+      in_str = true;
+    else if (c == '{')
+      ++brace;
+    else if (c == '}')
+      --brace;
+    else if (c == '[')
+      ++bracket;
+    else if (c == ']')
+      --bracket;
+    if (brace < 0 || bracket < 0)
+      return false;
+  }
+  return !in_str && brace == 0 && bracket == 0;
+}
+// Crude `"key":<uint>` extractor for flat snapshot counters.
+bool JsonU64After(const char *s, const char *key, uint64_t &out) {
+  const char *p = std::strstr(s, key);
+  if (!p)
+    return false;
+  p += std::strlen(key);
+  while (*p == ' ' || *p == '\t')
+    ++p;
+  if (*p < '0' || *p > '9')
+    return false;
+  uint64_t v = 0;
+  while (*p >= '0' && *p <= '9')
+    v = v * 10 + static_cast<uint64_t>(*p++ - '0');
+  out = v;
+  return true;
+}
+// Every "base":"..." in a debug-modules doc must be 0x + 16 lowercase hex.
+bool AllBasesHex18(const char *s) {
+  const char *k = "\"base\":\"";
+  for (const char *p = std::strstr(s, k); p; p = std::strstr(p + 1, k)) {
+    p += std::strlen(k);
+    if (std::strncmp(p, "0x", 2) != 0)
+      return false;
+    for (int i = 2; i < 18; ++i) {
+      const char c = p[i];
+      const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+      if (!hex)
+        return false;
+    }
+    if (p[18] != '"')
+      return false;
+  }
+  return true;
+}
+} // namespace sam217_detail
+
+bool RunSuiteSam217(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-217] inspector snapshot, 300ms profile, modules, "
+              "async stack...\\n");
+  CHECK(host.InspectorSnapshotJson && host.ProfilerSnapshotJson &&
+        host.DebugModulesJson);
+  CHECK(api->Inspector_RegisterPlugin && api->Inspector_RegisterPluginField &&
+        api->Inspector_UnregisterPlugin && api->Orders_SubmitTagged &&
+        api->Profiler_BeginZone && api->Profiler_EndZone);
+
+  // 1. Async-stack walk (fn::AsyncStackTrace over co_await-site chains, the
+  // shape TaskPromiseBase::frame builds in dota/async.hpp): innermost
+  // first, cap-truncated, null-safe. This is what the debugger Tasks
+  // window / `f3n debug` instructions read through.
+  {
+    CHECK(fn::AsyncDepth(nullptr) == 0);
+    CHECK(fn::AsyncStackTrace(nullptr, nullptr, nullptr, 0) == 0);
+    fn::AsyncFrame outer{}, mid{}, inner{};
+    outer.file = "outer.cpp";
+    outer.line = 11;
+    mid.file = "mid.cpp";
+    mid.line = 22;
+    mid.parent = &outer;
+    inner.file = "inner.cpp";
+    inner.line = 33;
+    inner.parent = &mid;
+    CHECK(fn::AsyncDepth(&inner) == 3);
+    CHECK(fn::AsyncDepth(&mid) == 2);
+    const char *files[4]{};
+    uint32_t lines[4]{};
+    CHECK(fn::AsyncStackTrace(&inner, files, lines, 4) == 3);
+    CHECK(files[0] == inner.file && lines[0] == 33);
+    CHECK(files[1] == mid.file && lines[1] == 22);
+    CHECK(files[2] == outer.file && lines[2] == 11);
+    CHECK(fn::AsyncStackTrace(&inner, files, lines, 2) == 2);
+    CHECK(files[0] == inner.file && lines[0] == 33);
+    CHECK(files[1] == mid.file && lines[1] == 22);
+    CHECK(fn::AsyncStackTrace(&inner, nullptr, nullptr, 8) == 3);
+    CHECK(fn::AsyncStackTrace(&inner, files, nullptr, 1) == 1);
+    CHECK(files[0] == inner.file);
+    CHECK(std::string_view(fn::AsyncFile(inner)) == "inner.cpp");
+    CHECK(fn::AsyncLine(inner) == 33);
+  }
+
+  // 2. Inspector snapshot on MockWorld: registered plugin fields + one
+  // live tagged order land in the JSON; snprintf semantics hold.
+  host.MockReset();
+  {
+    struct Cfg {
+      bool overlay = true;
+      int32_t period = 3;
+    } cfg;
+    api->Inspector_RegisterPlugin("sam217_inspector", &cfg);
+    const dota::Hash32 ph = dota::Hash("sam217_inspector");
+    dota::InspectorFieldDesc fd{};
+    std::memset(&fd, 0, sizeof(fd));
+    std::strncpy(fd.name, "overlay", sizeof(fd.name) - 1);
+    fd.kind = dota::InspectorFieldKind::Bool;
+    fd.size = 1;
+    fd.offset = static_cast<uint32_t>(offsetof(Cfg, overlay));
+    api->Inspector_RegisterPluginField(ph, &fd);
+    std::memset(&fd, 0, sizeof(fd));
+    std::strncpy(fd.name, "period", sizeof(fd.name) - 1);
+    fd.kind = dota::InspectorFieldKind::Int;
+    fd.size = 4;
+    fd.offset = static_cast<uint32_t>(offsetof(Cfg, period));
+    api->Inspector_RegisterPluginField(ph, &fd);
+
+    dota::HeroInfo hi{};
+    hi.kind = dota::EntityKind::Hero;
+    hi.team = dota::Enum::TeamNum::Radiant;
+    hi.is_alive = true;
+    const uint64_t hero_raw =
+        host.MockSpawnUnit(&hi, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero",
+                           true);
+    CHECK(hero_raw != 0);
+    dota::TaggedOrderAbi tord{};
+    tord.order.order = dota::Enum::UnitOrder::MoveToPosition;
+    tord.order.issuer = dota::Handle{hero_raw};
+    tord.order.target_pos = {1500.0f, 2500.0f, 128.0f};
+    tord.tag_hash = dota::Hash32{0xA217BEEFu};
+    tord.priority = 85;
+    tord.ttl_ms = 250;
+    tord.dedup_window_sec = 0.0f;
+    CHECK(api->Orders_SubmitTagged(tord));
+
+    const size_t full = host.InspectorSnapshotJson(nullptr, 0);
+    CHECK(full > 64);
+    std::string doc(full + 1, '\0');
+    const size_t n = host.InspectorSnapshotJson(doc.data(), doc.size());
+    CHECK(n == full);
+    doc.resize(std::strlen(doc.data()));
+    CHECK(doc.size() == full);
+    CHECK(doc.compare(0, 12, "{\"plugins\":[") == 0);
+    CHECK(sam217_detail::BalancedJson(doc.c_str()));
+    CHECK(doc.find("\"name\":\"sam217_inspector\"") != std::string::npos);
+    CHECK(doc.find("\"name\":\"period\"") != std::string::npos);
+    CHECK(doc.find("\"orders\":[{") != std::string::npos);
+    CHECK(doc.find("\"unit\":" + std::to_string(hero_raw)) !=
+          std::string::npos);
+    CHECK(doc.find("\"tag\":2719465199") != std::string::npos); // 0xA217BEEF
+    CHECK(doc.find("\"x\":1500.000") != std::string::npos);
+    CHECK(doc.find("\"overlays\":{\"enabled\":") != std::string::npos);
+    CHECK(doc.find("\"profile\":{\"total\":") != std::string::npos);
+
+    // Tight buffer: whole rows drop, the document stays valid JSON and
+    // the return still reports the full length.
+    const size_t tight_cap = 256;
+    if (full > tight_cap) {
+      std::string small(tight_cap, '\0');
+      const size_t m =
+          host.InspectorSnapshotJson(small.data(), small.size());
+      CHECK(m == full);
+      small.resize(std::strlen(small.data()));
+      CHECK(sam217_detail::BalancedJson(small.c_str()));
+      CHECK(small.compare(0, 12, "{\"plugins\":[") == 0);
+    }
+    api->Inspector_UnregisterPlugin(ph);
+    dota::OrderEvent popped[8]{};
+    host.MockPopOrders(popped, 8);
+  }
+
+  // 3. Profile: a synthetic 300 ms zone trips the 250 ms over-budget mark
+  // in both counters and the Chrome-trace export.
+  {
+    const size_t bfull = host.ProfilerSnapshotJson(nullptr, 0);
+    std::string before(bfull + 1, '\0');
+    CHECK(host.ProfilerSnapshotJson(before.data(), before.size()) == bfull);
+    before.resize(std::strlen(before.data()));
+    uint64_t total0 = 0, over0 = 0;
+    CHECK(sam217_detail::JsonU64After(before.c_str(), "\"total\":",
+                                      total0));
+    CHECK(sam217_detail::JsonU64After(before.c_str(), "\"over250\":",
+                                      over0));
+    const uint64_t tok = api->Profiler_BeginZone("sam217_over250");
+    CHECK(tok != 0);
+    Sleep(300);
+    api->Profiler_EndZone(tok);
+    const size_t full = host.ProfilerSnapshotJson(nullptr, 0);
+    CHECK(full > 64);
+    std::string doc(full + 1, '\0');
+    CHECK(host.ProfilerSnapshotJson(doc.data(), doc.size()) == full);
+    doc.resize(std::strlen(doc.data()));
+    CHECK(doc.size() == full);
+    CHECK(sam217_detail::BalancedJson(doc.c_str()));
+    uint64_t total1 = 0, over1 = 0;
+    CHECK(sam217_detail::JsonU64After(doc.c_str(), "\"total\":", total1));
+    CHECK(sam217_detail::JsonU64After(doc.c_str(), "\"over250\":", over1));
+    CHECK(total1 == total0 + 1);
+    CHECK(over1 == over0 + 1);
+    CHECK(doc.find("\"name\":\"sam217_over250\"") != std::string::npos);
+    CHECK(doc.find("\"over250ms\":true") != std::string::npos);
+    CHECK(doc.find("\"traceEvents\":[") != std::string::npos);
+  }
+
+  // 4. Debugger section map: valid JSON, exact hex bases, snprintf length.
+  {
+    const size_t full = host.DebugModulesJson(nullptr, 0);
+    CHECK(full >= 14); // at least {"modules":[]} + NUL
+    std::string doc(full + 1, '\0');
+    CHECK(host.DebugModulesJson(doc.data(), doc.size()) == full);
+    doc.resize(std::strlen(doc.data()));
+    CHECK(doc.size() == full);
+    CHECK(doc.compare(0, 12, "{\"modules\":[") == 0);
+    CHECK(sam217_detail::BalancedJson(doc.c_str()));
+    CHECK(sam217_detail::AllBasesHex18(doc.c_str()));
+    if (full > 32) {
+      std::string small(32, '\0');
+      CHECK(host.DebugModulesJson(small.data(), small.size()) == full);
+      small.resize(std::strlen(small.data()));
+      CHECK(sam217_detail::BalancedJson(small.c_str()));
+    }
+  }
+
+  std::printf("[Suite SAM-217] PASSED\\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -37204,6 +37465,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
+  ok = ok && RunSuiteSam217(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();
