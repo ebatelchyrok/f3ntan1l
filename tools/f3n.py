@@ -59,12 +59,16 @@ STYLES = (
 NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,30}")
 
 
-def _strip_code(text: str) -> str:
-    """Source without comments and string/char literals (preflight input).
+def _strip_code(text: str, keep_strings: bool = False) -> str:
+    """Source without comments (and, by default, string/char literals).
 
     Naive but sufficient for a linter: line/block comments, quoted
     literals (with escapes) and raw strings are blanked, so a word like
-    `throw` inside a comment no longer fails the build.
+    `throw` inside a comment no longer fails the build. With
+    keep_strings=True literals survive (comments still die) — that pass
+    feeds only the string-domain-call pattern, so `GetItem("blink")`
+    in real code trips AGENTS.md §2 while the same text in a comment
+    stays quiet.
     """
     out = list(text)
     n = len(text)
@@ -91,7 +95,8 @@ def _strip_code(text: str) -> str:
             if m:
                 term = ")" + m.group(1) + '"'
                 j = text.find(term, i + m.end())
-                blank(i, n if j < 0 else j + len(term))
+                if not keep_strings:
+                    blank(i, n if j < 0 else j + len(term))
                 i = n if j < 0 else j + len(term)
             else:
                 i += 2
@@ -99,13 +104,15 @@ def _strip_code(text: str) -> str:
             j = i + 1
             while j < n and text[j] != '"':
                 j += 2 if text[j] == "\\" else 1
-            blank(i, min(j + 1, n))
+            if not keep_strings:
+                blank(i, min(j + 1, n))
             i = min(j + 1, n)
         elif c == "'":
             j = i + 1
             while j < n and text[j] != "'":
                 j += 2 if text[j] == "\\" else 1
-            blank(i, min(j + 1, n))
+            if not keep_strings:
+                blank(i, min(j + 1, n))
             i = min(j + 1, n)
         else:
             i += 1
@@ -114,7 +121,9 @@ def _strip_code(text: str) -> str:
 
 # Предпроверка исходника (AGENTS.md §2/§3): исключения, RTTI,
 # std-контейнеры с дефолтным аллокатором, строковые доменные вызовы.
-# Гоняется по коду без комментариев и литералов (_strip_code выше).
+# Первые три гоняются по коду без комментариев и литералов, последний —
+# по коду без комментариев, но С литералами (иначе кавычка в паттерне
+# никогда не встретится: _strip_code зануляет литералы вместе с кавычками).
 _PREFLIGHT = [
     (re.compile(r"\b(throw|try|catch)\b"), "исключения запрещены (AGENTS.md §3)"),
     (re.compile(r"\b(dynamic_cast|typeid)\b"), "RTTI запрещён (AGENTS.md §3)"),
@@ -122,9 +131,11 @@ _PREFLIGHT = [
                 r"multiset|unordered_map|unordered_set|unordered_multimap|"
                 r"unordered_multiset|stack|queue|priority_queue|function)\b"),
      "std-контейнеры запрещены, используйте fn:: (AGENTS.md §3)"),
-    (re.compile(r'\b(GetItem|GetAbility|GetModifier|Special)\s*\(\s*"'),
-     "строковые доменные вызовы запрещены, используйте FNV-1a enum-id (AGENTS.md §2)"),
 ]
+_STR_CALL = (
+    re.compile(r'\b(GetItem|GetAbility|GetModifier|Special)\s*\(\s*"'),
+    "строковые доменные вызовы запрещены, используйте FNV-1a enum-id (AGENTS.md §2)",
+)
 
 
 def _emit(payload: dict, as_json: bool) -> None:
@@ -165,9 +176,13 @@ _STYLE_SNIPPETS = {
   bool Killable() const { return killable_.Get(); }""",
     "systems": """  void PickTargets(dota::q::Query<dota::Live<dota::CHero>, 8> q) { (void)q; }""",
     "chart": """  // Chart: Laning -> Combat -> Retreat (переходы по ev::, см. Y-08).
-  using Chart = fn::Chart<struct Laning, struct Combat, struct Retreat>;""",
+  // Состояние автомата — поле ниже; переходы двигайте в Think.
+  // (Y-08: fn::bt/fn::chart из plan_v3 Q-08 в SDK пока нет — только это поле.)
+  bool chart_in_combat_ = false;""",
     "tree": """  // Tree: Selector(Fallback(Sequence(...))) — см. Y-03, цена: обход ветви.
-  using Tree = fn::bt::Selector<fn::bt::Sequence<struct Combo, struct Retreat>>>;""",
+  // Обход фиксирован кодом Think (слева направо, первый успех ветви).
+  // (Y-03: fn::bt из plan_v3 Q-08 в SDK пока нет — только это поле.)
+  bool tree_fallback_armed_ = false;""",
     "utility": """  // Utility: варианты с весами, выбор argmax — см. Y-03.
   float Score(dota::Hero t) { (void)t; return 0.0f; }""",
     "rules": """  // Rules: «когда X, то Y», только изменившиеся факты (Rete) — см. Y-03.
@@ -297,7 +312,7 @@ void FreeShutdown() {}
 
 
 def _caps_expr(caps: list[str]) -> str:
-    return " | ".join(f"fn::caps::{c}" for c in caps)
+    return " | ".join(f"fn::caps::{c}" for c in caps) or "0"
 
 
 def _render_plugin(name: str, form: str, style: str, caps: list[str]) -> str:
@@ -402,6 +417,10 @@ def cmd_new(args: argparse.Namespace) -> int:
             continue
         seen.add(c)
         caps_req.append(c)
+    if not caps_req:
+        return _fail("F3N_USAGE", f"empty capability list {args.caps!r} "
+                     "(want comma-separated kCap*, default kCapOrders)",
+                     args.json, f"caps: {','.join(f3p.CAP_NAMES)}")
     for c in caps_req:
         if c not in f3p.CAP_NAMES:
             return _fail("F3N_USAGE", f"unknown capability {c!r}",
@@ -462,6 +481,10 @@ def _preflight(src: Path) -> list[str]:
         for n, line in enumerate(stripped.splitlines(), 1):
             if rx.search(line):
                 findings.append(f"{src.name}:{n}: {msg}")
+    rx, msg = _STR_CALL
+    for n, line in enumerate(_strip_code(text, keep_strings=True).splitlines(), 1):
+        if rx.search(line):
+            findings.append(f"{src.name}:{n}: {msg}")
     return findings
 
 
@@ -681,6 +704,34 @@ def _audit_paths(paths: list[str]) -> Path | None:
     return None
 
 
+_CAP_TOK = re.compile(r"kCap[A-Za-z0-9]+")
+# Initializers end with `,` (braced manifest) or `;` — capture up to either.
+_MANIFEST_REQ = re.compile(r"caps_required\s*=\s*([^;,]+)")
+_MANIFEST_OPT = re.compile(r"caps_optional\s*=\s*([^;,]+)")
+
+
+def _source_caps(src: str) -> tuple[list[str] | None, list[str] | None]:
+    """Caps declared in a plugin.cpp manifest expression (or (None, None)).
+
+    U-02 needs the manifest↔image link (E1019) also for `build --plugin`,
+    but in-repo plugins have no JSON card — the only manifest side is the
+    `caps_required`/`caps_optional` initializer in the source itself
+    (f3n scaffolds emit it; hand-written plugins may not). Unknown tokens
+    are dropped: the image side of the link still reports the mismatch.
+    """
+    m_req = _MANIFEST_REQ.search(src)
+    m_opt = _MANIFEST_OPT.search(src)
+    if not m_req and not m_opt:
+        return None, None
+
+    def _toks(m: re.Match | None) -> list[str]:
+        if not m:
+            return []
+        return sorted({t for t in _CAP_TOK.findall(m.group(1)) if t in f3p.CAP_NAMES})
+
+    return _toks(m_req), _toks(m_opt)
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     if args.plugin:
         plug = REPO / "plugins" / f"{args.plugin}.cpp"
@@ -713,21 +764,20 @@ def cmd_build(args: argparse.Namespace) -> int:
             return _fail("F3N_BUILD", (proc.stderr or proc.stdout)[-2000:],
                          args.json, "исправьте ошибки компилятора выше")
         # U-02: образ проверяется после сборки — аудит реального артефакта.
+        # Fail closed: buck2 ok без .obj в --show-output означает, что
+        # проверить нечего, а не что проверять не нужно.
         tokens = proc.stdout.strip().split()
         obj = _audit_paths(tokens)
         if obj is None:
-            note = ("build ok, но .obj не найден в выводе buck2 "
-                    "(аудит образа пропущен)")
-            if not args.json:
-                print(proc.stdout.strip().splitlines()[-1]
-                      if proc.stdout.strip() else "build ok")
-                print(f"f3n build: {note}")
-            else:
-                _emit({"ok": True, "plugin": args.plugin,
-                       "output": proc.stdout.strip()[-500:],
-                       "image": "skipped"}, True)
-            return 0
-        img_findings = _check_image(obj)
+            return _fail("F3N_BUILD", "buck2 ok, но .obj не найден в выводе "
+                         "--show-output (аудит образа невозможен)",
+                         args.json, "проверьте цель //plugins:<имя>_obj в plugins/BUCK")
+        try:
+            src_text = plug.read_text(encoding="utf-8")
+        except OSError:
+            src_text = ""
+        req, opt = _source_caps(src_text)
+        img_findings = _check_image(obj, req, opt)
         if img_findings:
             return _emit_image_findings(img_findings, args.json)
         if not args.json:
@@ -870,6 +920,48 @@ def cmd_pack(args: argparse.Namespace) -> int:
     return 0
 
 
+# Минимумы для C++20-синтаксиса, которым f3n проверяет шаблоны
+# (_try_syntax_compile) и который требует SDK (AGENTS.md §4).
+_CXX_FLOORS = {
+    "msvc": (19, 28),  # VS 2019 16.8 — первый с достаточным C++20
+    "gcc": (10, 0),
+    "clang": (12, 0),
+    "appleclang": (13, 0),
+}
+_CXX_FLOOR_HINT = ("обновите компилятор (нужен C++20: "
+                   "MSVC 19.28+, GCC 10+, Clang 12+)")
+
+
+def _cxx_floor_status(detail: str) -> bool | None:
+    """Parsed compiler version vs the C++20 floor: True/False, None if unknown.
+
+    Unknown (empty/unparsable) stays None — doctor must not fail on a
+    version string it cannot read, only on one it reads as too old.
+    """
+    low = detail.lower()
+    ver: tuple[int, int] | None = None
+    floor: tuple[int, int] | None = None
+    if "microsoft" in low:
+        m = re.search(r"Version (\d+)\.(\d+)", detail)
+        if m:
+            ver, floor = (int(m.group(1)), int(m.group(2))), _CXX_FLOORS["msvc"]
+    elif "apple clang" in low:
+        m = re.search(r"clang version (\d+)\.(\d+)", detail, re.IGNORECASE)
+        if m:
+            ver, floor = (int(m.group(1)), int(m.group(2))), _CXX_FLOORS["appleclang"]
+    elif "clang" in low:
+        m = re.search(r"clang version (\d+)\.(\d+)", detail, re.IGNORECASE)
+        if m:
+            ver, floor = (int(m.group(1)), int(m.group(2))), _CXX_FLOORS["clang"]
+    elif "g++" in low or "gcc" in low:
+        m = re.search(r"(\d+)\.(\d+)(?:\.\d+)?\s*$", detail.splitlines()[0] if detail else "")
+        if m:
+            ver, floor = (int(m.group(1)), int(m.group(2))), _CXX_FLOORS["gcc"]
+    if ver is None or floor is None:
+        return None
+    return ver >= floor
+
+
 def _doctor_checks() -> list[dict]:
     checks: list[dict] = []
     checks.append({
@@ -901,14 +993,29 @@ def _doctor_checks() -> list[dict]:
                 cxx_ver = (proc.stdout or "").splitlines()[0].strip() if proc.stdout else ""
             except (OSError, subprocess.TimeoutExpired, IndexError):
                 cxx_ver = ""
-    checks.append({
-        "name": "msvc", "ok": cl is not None or os.name != "nt",
-        "detail": (cl + (f" ({cxx_ver})" if cxx_ver else "")) if cl else (
-            (f"not needed on non-Windows (сборка COFF — в CI/Windows)"
-             + (f"; host syntax check: {cxx_ver}" if cxx_ver else ""))
-            if os.name != "nt" else "нет cl.exe/clang-cl"),
-        "fix": "" if (cl or os.name != "nt") else "запустите из Developer PowerShell (vcvars64) или choco install llvm",
-    })
+    floor_ok = _cxx_floor_status(cxx_ver)
+    if cl is not None:
+        detail = cl + (f" ({cxx_ver})" if cxx_ver else "")
+        if floor_ok is False:
+            detail += " (ниже минимума C++20)"
+        checks.append({
+            "name": "msvc", "ok": floor_ok is not False, "detail": detail,
+            "fix": _CXX_FLOOR_HINT if floor_ok is False else "",
+        })
+    elif os.name != "nt":
+        detail = ("not needed on non-Windows (сборка COFF — в CI/Windows)"
+                  + (f"; host syntax check: {cxx_ver}" if cxx_ver else ""))
+        if floor_ok is False:
+            detail += " (ниже минимума C++20 для syntax check)"
+        checks.append({
+            "name": "msvc", "ok": floor_ok is not False, "detail": detail,
+            "fix": _CXX_FLOOR_HINT if floor_ok is False else "",
+        })
+    else:
+        checks.append({
+            "name": "msvc", "ok": False, "detail": "нет cl.exe/clang-cl",
+            "fix": "запустите из Developer PowerShell (vcvars64) или choco install llvm",
+        })
     try:
         with tempfile.NamedTemporaryFile(prefix="f3n-doc-", delete=True) as tmp:
             tmp.write(b"w")
@@ -1120,6 +1227,9 @@ def self_test() -> int:
                     if cap not in src:
                         ok = False
                         worst.append(f"{form}/{style}: caps not in manifest")
+                if "fn::Chart" in src or "fn::bt::" in src:
+                    ok = False
+                    worst.append(f"{form}/{style}: phantom SDK type (not in sdk/include)")
         check("new-all-forms-styles", ok, "; ".join(worst[:3]))
         if _mg is not None:
             sys.path.remove(str(REPO / "tools" / "check"))
@@ -1142,6 +1252,18 @@ def self_test() -> int:
         fpath = Path(td) / "afile"
         fpath.write_text("x", encoding="utf-8")
         check("new-over-file", cmd_new(_ns(name="t", dir=str(fpath))) == 1)
+        # Empty rights list is a usage error, never a compilable template.
+        check("new-empty-caps",
+              cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps"), caps=",")) == 2)
+        check("new-empty-caps-blanks",
+              cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps2"), caps=" , ,")) == 2)
+        check("caps-expr-empty", _caps_expr([]) == "0")
+        # Declared caps parse out of the scaffold for the --plugin E1019 link.
+        req, opt = _source_caps(_render_plugin("t", "plugin", "think",
+                                              ["kCapOrders", "kCapDraw"]))
+        check("source-caps", req == ["kCapDraw", "kCapOrders"] and opt == [])
+        check("source-caps-absent", _source_caps("int f();\n") == (None, None))
+        check("audit-paths-none", _audit_paths(["x.dll", "show/output"]) is None)
         # full chain: new -> build -> test -> pack -> verify.
         c = str(Path(td) / "chain")
         check("chain-new", cmd_new(_ns(name="chain", dir=c)) == 0)
@@ -1211,6 +1333,16 @@ def self_test() -> int:
         check("preflight-real-throw",
               any("исключения" in f for f in _preflight(
                   _noisy("void f() { throw 1; }\n"))))
+        # Stringly domain calls trip §2 in code, stay quiet in comments,
+        # and typed enum-ids (the §2-compliant form) stay quiet too.
+        check("preflight-str-call",
+              any("строковые доменные" in f for f in _preflight(
+                  _noisy('void f() { GetItem("blink"); }\n'))))
+        check("preflight-str-call-quiet",
+              _preflight(_noisy('// GetItem("blink")\n'
+                                '/* Special("x") */\n')) == [])
+        check("preflight-typed-id-quiet",
+              _preflight(_noisy("void f() { GetItem(ItemId::Blink); }\n")) == [])
 
     # CLI surface: --json after the subcommand, usage codes, watch --json.
     check("json-after-subcommand",
@@ -1229,6 +1361,20 @@ def self_test() -> int:
     check("doctor-shape", all({"name", "ok", "detail", "fix"} <= set(c) for c in checks))
     check("doctor-causes-have-fixes",
           all(c["fix"] for c in checks if not c["ok"]))
+    # Compiler floor: too old fails, fresh passes, unknown stays silent-ok.
+    check("cxx-floor-msvc-new",
+          _cxx_floor_status("Microsoft (R) C/C++ Optimizing Compiler "
+                            "Version 19.38.33134 for x64") is True)
+    check("cxx-floor-msvc-old",
+          _cxx_floor_status("Microsoft (R) C/C++ Optimizing Compiler "
+                            "Version 19.20.27508 for x64") is False)
+    check("cxx-floor-gcc",
+          _cxx_floor_status("g++ (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0") is True)
+    check("cxx-floor-gcc-old",
+          _cxx_floor_status("g++ (GCC) 7.5.0") is False)
+    check("cxx-floor-clang",
+          _cxx_floor_status("clang version 14.0.0") is True)
+    check("cxx-floor-unknown", _cxx_floor_status("") is None)
 
     # ps parses and renders a host snapshot.
     snap = json.dumps({"plugins": [{"name": "demo", "state": "running", "loaded": True,
