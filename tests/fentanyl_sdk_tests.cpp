@@ -36074,6 +36074,110 @@ fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param) {
 
 } // namespace suite_sam214
 
+// SAM-221 [В4-4]: тесты без игры поверх MockWorld DSL — задержки и
+// подтверждения сцены, свойства на семенах, golden-журнал на codec-записи
+// B4-2 (те же helpers suite_sam214: MakeTick/EncodeFile/DecodeFile/).
+bool RunSuiteSam221(const HostBindings &host) {
+  using Sc = dota::scenario::Scenario<HostBindings>;
+  std::printf("[Suite SAM-221] MockWorld DSL: delays, confirms, golden...\\n");
+  host.UnloadAll();
+  (void)PopAllOrders(host);
+
+  // 1. Сцена с задержками: тишина и после прогона, и после ожидания.
+  {
+    Sc sc(host);
+    sc.Hero(dota::HeroId::Lion)
+        .At(0.0f, 0.0f)
+        .Mana(600.0f)
+        .Enemy(dota::HeroId::Axe)
+        .EnemyAt(420.0f, 0.0f)
+        .Run(dota::scenario::Ticks(2));
+    CHECK(sc.ExpectNoOrder());
+    CHECK(sc.Drained() == 0);
+    CHECK(sc.ExpectNoOrderAfter(dota::scenario::Ticks(3)));
+    // Delay helpers settle the same silence: Wait by seconds, Advance by
+    // ticks, ExpectOrders over the (empty) journal.
+    CHECK(sc.Wait(0.1f).ExpectNoOrder());
+    CHECK(sc.Advance(2).ExpectNoOrder());
+    const std::array<Enum::UnitOrder, 0> kNoOrders{};
+    CHECK(sc.ExpectOrders(kNoOrders));
+  }
+
+  // 2. Подтверждения: ровно два MoveToPosition, журнал совпал с golden.
+  {
+    Sc sc(host);
+    sc.Hero(dota::HeroId::Lion)
+        .At(0.0f, 0.0f)
+        .Mana(600.0f)
+        .Enemy(dota::HeroId::Axe)
+        .EnemyAt(420.0f, 0.0f)
+        .Run(dota::scenario::Ticks(1));
+    CHero me = World::LocalHero();
+    CHECK(static_cast<bool>(me));
+    for (int i = 0; i < 2; ++i) {
+      orders::OrderBuilder b{};
+      b.order = Enum::UnitOrder::MoveToPosition;
+      b.issuer = me;
+      b.pos = WorldPos{100.0f * (i + 1), 0.0f, 128.0f};
+      CHECK(orders::Submit(b).IsOk());
+    }
+    sc.Poll();
+    CHECK(sc.ExpectOrderCount(Enum::UnitOrder::MoveToPosition, 2));
+    CHECK(!sc.ExpectOrderCount(Enum::UnitOrder::MoveToPosition, 3));
+    CHECK(sc.ExpectOrder(Enum::UnitOrder::MoveToPosition));
+    CHECK(sc.Drained() == 2 &&
+          sc.Orders()[0].order == Enum::UnitOrder::MoveToPosition);
+    const Sc::GoldenOrder want[] = {
+        {Enum::UnitOrder::MoveToPosition, Handle{}},
+        {Enum::UnitOrder::MoveToPosition, Handle{}},
+    };
+    CHECK(sc.ExpectGoldenOrders(want));
+    const Sc::GoldenOrder short_journal[] = {
+        {Enum::UnitOrder::MoveToPosition, Handle{}},
+    };
+    CHECK(!sc.ExpectGoldenOrders(short_journal));
+  }
+
+  // 3. Свойства: тишина мира держится на каждом семени (детерминированный
+  // ресет: то же время + seed, те же юниты).
+  {
+    Sc sc(host);
+    CHECK(sc.ForSeeds(4, [](Sc &s, uint32_t seed) {
+      (void)seed;
+      s.Hero(dota::HeroId::Lion)
+          .At(0.0f, 0.0f)
+          .Mana(600.0f)
+          .Enemy(dota::HeroId::Axe)
+          .EnemyAt(420.0f, 0.0f)
+          .Run(dota::scenario::Ticks(1));
+      return s.ExpectNoOrder() && s.Drained() == 0;
+    }));
+  }
+
+  // 4. Golden на записи B4-2: мутация одного поля тика 10 видна как
+  // pinned-строка diff; перекодировка побайтно совпадает с записью.
+  {
+    using namespace fentanyl::replay;
+    ReplayTick t10 = suite_sam214::MakeTick(10, 0);
+    ReplayTick t11 = suite_sam214::MakeTick(11, 0);
+    const std::vector<ReplayTick> ticks{t10, t11};
+    const std::vector<uint8_t> bytes = EncodeFile("lion", ticks);
+    ReplayFile file{};
+    std::string err;
+    CHECK(DecodeFile(bytes, file, err));
+    CHECK(err.empty());
+    CHECK(file.ticks.size() == 2);
+    std::vector<ReplayTick> bad = file.ticks;
+    bad[0].orders[0].int_param = 7;
+    CHECK(CompareOutputs(file.ticks, bad) ==
+          "tick 10 order 0 field 'int_param' differs");
+    CHECK(EncodeFile(file.plugin_name, file.ticks) == bytes);
+  }
+
+  std::printf("[Suite SAM-221] PASSED\\n");
+  return true;
+}
+
 // SAM-214 [В4-2]: записи матчей — §12 решений, time-travel, diff прогонов,
 // приватность (запись только явным действием, по умолчанию выкл).
 bool RunSuiteSam214() {
@@ -36436,6 +36540,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam208(host, api);
   ok = ok && RunSuiteSam231(host);
   ok = ok && RunSuiteSam214();
+  ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.

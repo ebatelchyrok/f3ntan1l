@@ -440,6 +440,18 @@ fenv-schema-dump *args="":
 replay *args="":
     python tools/f3n_replay.py {{args}}
 
+# SAM-221: static lint of script flaws (plan_v3 U-06).
+lint *args="":
+    python tools/f3n_lint.py {{args}}
+
+# SAM-221: fast edit loop (plan_v3 U-07).
+watch *args="":
+    python tools/f3n_watch.py {{args}}
+
+# SAM-221: golden test of the B4-2 recording.
+replay-golden:
+    python tools/f3n_replay.py golden tests/data/replay_golden_min.fdrp tests/data/replay_golden_min.expected
+
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 test:
     . ./tools/dev.ps1
