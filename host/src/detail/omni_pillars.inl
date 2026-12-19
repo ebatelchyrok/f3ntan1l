@@ -50,6 +50,10 @@ float NPC_GetBarrier(dota::Handle npc, dota::Enum::DamageType dmg_type) {
     if (dmg_type == dota::Enum::DamageType::Magical) {
         return NPC_GetModifierProperty(npc, dota::Enum::ModifierFunction::MagicalConstantBlock);
     }
+    // SAM-205: снятие здоровья игнорирует барьеры всех типов.
+    if (dmg_type == dota::Enum::DamageType::HPRemoval) {
+        return 0.0f;
+    }
     return NPC_GetModifierProperty(npc, dota::Enum::ModifierFunction::TotalConstantBlock);
 }
 
