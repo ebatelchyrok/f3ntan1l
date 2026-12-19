@@ -2223,7 +2223,7 @@ kv-schema-check:
 
 # SAM-160 (plan_v3 V-01): слои и правила зависимостей (docs/layers.md).
 # Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
-# рёбра fn->sdk, sdk->host, host<->plugins и unsafe вне experimental/unsafe.
+# рёбра fn->sdk, sdk->host, host<->plugins и raw вне experimental/unsafe.
 # just check-layers
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 check-layers:
@@ -2262,14 +2262,25 @@ migrate-pending-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
-# SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
+# SAM-206: отчёт причин dota::raw («кто, что и зачем») + гейт: манифест
 # DotaPluginCaps, причина у каждого вызова, подключение только из
 # plugins/experimental и plugins/unsafe. Stdlib-only python.
-# just unsafe-report
+# just raw-report
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
-unsafe-report:
+raw-report:
     $ErrorActionPreference = 'Stop'
-    python tools/unsafe_report.py --check
+    python tools/raw_report.py --check
+    exit $LASTEXITCODE
+
+# SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw).
+# Grep-гейт: старое имя не встречается ни в коде, ни в активных доках;
+# удалённые файлы отсутствуют. Stdlib-only python, секунды. just raw-grep-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+raw-grep-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codemod_unsafe_to_raw.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/codemod_unsafe_to_raw.py --check
     exit $LASTEXITCODE
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
