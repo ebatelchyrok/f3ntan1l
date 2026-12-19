@@ -10,6 +10,9 @@
 
 #include "dota/data_host.hpp"
 #include "dota/entities.hpp"
+#include "dota/forecast.hpp"
+#include "dota/prediction.hpp"
+#include "fn/estimate.hpp"
 
 #include <span>
 
@@ -73,6 +76,10 @@ inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
   in.type = ability.DamageTypeOf();
   return in;
 }
+
+// Forward declaration (MSVC C3861): Predict() below calls it before its
+// definition; the single definition stays at the end of this header.
+inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept;
 
 inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   DamageReport rep{};
@@ -206,6 +213,97 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
 // (invulnerable / magic-immune, the latter bypassed only by the caller's
 // DamageFlags::BypassesInvulnerability trait) and the same CNPC::ApplyDamage
 // math. `ttk` is the {-1} single-cast sentinel (no cast point is known here).
+// What: прогноз урона как значение с доверием (план v3 O-07): итог
+// EvalDamageInstance плюс честность. Доверие 1.0 — детерминированный исход,
+// 0.0 — невалидный вход; модель — predict::kModelFormula (статика формул,
+// не позиционный трекинг).
+// Low-level: EvalDamageInstance, без новых вербов и формул.
+// Cost: как один EvalDamage; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
+                                    CNPC dst) noexcept {
+  const DamageReport rep = EvalDamage(src, spell, dst);
+  if (!rep.valid)
+    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelFormula};
+  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelFormula};
+}
+
+// What: то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
+// Low-level: EvalDamageInstance, без новых вербов и формул.
+// Cost: как один EvalDamageInstance; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
+                                    CNPC dst) noexcept {
+  DamageInstance full = in;
+  full.attacker = src;
+  full.victim = dst;
+  const DamageReport rep = EvalDamageInstance(full);
+  if (!rep.valid)
+    return fn::Estimate<Damage>{Damage{0.0f}, 0.0f, predict::kModelFormula};
+  return fn::Estimate<Damage>{rep.dealt, 1.0f, predict::kModelFormula};
+}
+
+// What: плоская величина лечения способности (план v3 A-06, heal-сторона
+// Predict): первый положительный спец-ключ из Heal/HealAmount/HealthRestore.
+// Процентные ключи (HealPct и подобные) — другая семантика, не читаются.
+// Low-level: CAbility::Special, без новых вербов и формул.
+// Cost: до трёх чтений спецов; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline Health RawHealAmount(CAbility spell) noexcept {
+  if (!spell)
+    return Health{0};
+  float amount = spell.Special(SpecialKey::Heal);
+  if (!(amount > 0.0f))
+    amount = spell.Special(SpecialKey::HealAmount);
+  if (!(amount > 0.0f))
+    amount = spell.Special(SpecialKey::HealthRestore);
+  return Health{amount > 0.0f ? static_cast<int32_t>(amount) : 0};
+}
+
+// What: прогноз лечения как значение с доверием — симметрия Predict
+// для урона: оценка восстановленного HP. Перегрев (цель почти полна)
+// не вычитается, как Predict не вычитает избыток урона из dealt.
+// Доверие 1.0 — валидный вход, 0.0 — невалидный; модель —
+// predict::kModelFormula.
+// Low-level: RawHealAmount, без новых вербов и формул.
+// Cost: как RawHealAmount; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell,
+                                        CNPC dst) noexcept {
+  if (!src || !spell || !dst || !dst.IsAlive())
+    return fn::Estimate<Health>{Health{0}, 0.0f, predict::kModelFormula};
+  const Health amount = RawHealAmount(spell);
+  if (!(amount.value > 0))
+    return fn::Estimate<Health>{Health{0}, 0.0f, predict::kModelFormula};
+  return fn::Estimate<Health>{amount, 1.0f, predict::kModelFormula};
+}
+
+// Допуск границы убийства: HP целые, урон дробный — добивание в пределах
+// пол-единицы HP считается убийством (округление дробного урона в int-HP).
+inline constexpr float kKillHpTolerance = 0.5f;
+
+// What: убьёт ли каст с учётом регена цели до попадания
+// (план v3 A-06: finger.Kills(target)).
+// Low-level: EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
+// Cost: один EvalDamage плюс прогноз HP; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
+  if (!src || !spell || !dst || !dst.IsAlive() || dst.IsUnkillable() ||
+      dst.IsInvulnerable())
+    return false;
+  const DamageReport rep = EvalDamage(src, spell, dst);
+  if (!rep.valid)
+    return false;
+  const Duration delay =
+      spell.DeliveryDelay(src, dst.Pos()
+                                   .Map([](const Vector &v) noexcept {
+                                     return WorldPos{v.x, v.y, v.z};
+                                   })
+                                   .ValueOr(WorldPos{}));
+  const float hp_at_hit = HealthPrediction::PredictHP(dst, delay);
+  return rep.dealt.value + kKillHpTolerance >= hp_at_hit;
+}
+
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
   DamageReport rep{};
   if (!in.attacker || !in.victim)
@@ -242,3 +340,8 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
 }
 
 } // namespace dota::damage
+
+namespace dota {
+// Канонический короткий спеллинг из плана v3 (dmg.Predict / dmg::Kills).
+namespace dmg = damage;
+} // namespace dota

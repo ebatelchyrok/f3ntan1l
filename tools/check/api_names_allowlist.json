@@ -86,7 +86,6 @@
     "sdk/include/dota/entities.hpp:dota::GetHeroesInRadiusInto",
     "sdk/include/dota/entities.hpp:dota::GetOwnerNPC",
     "sdk/include/dota/entities.hpp:dota::GetParent",
-    "sdk/include/dota/entities.hpp:dota::Log::GetBarrier",
     "sdk/include/dota/entities.hpp:dota::Storage::GetRoot",
     "sdk/include/dota/entities.hpp:dota::Storage::GetT",
     "sdk/include/dota/events.hpp:dota::events::GetFloat",

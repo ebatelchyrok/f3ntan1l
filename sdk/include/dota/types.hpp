@@ -851,7 +851,14 @@ enum class Attribute : int32_t {
   Intellect = Intelligence,
 };
 
-enum class DamageType : uint8_t { Physical = 1, Magical = 2, Pure = 4 };
+enum class DamageType : uint8_t {
+  Physical = 1,
+  Magical = 2,
+  Pure = 4,
+  // SAM-205 (plan_v3 O-07): снятие здоровья — без усиления, сопротивления
+  // и барьеров; останавливают только неуязвимость, смерть и Linken.
+  HPRemoval = 8
+};
 
 enum class HumanizerMode : uint8_t {
   StrictLegit = 0,

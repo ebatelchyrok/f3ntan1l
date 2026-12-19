@@ -904,7 +904,6 @@ sdk/include/dota/entities.hpp:dota::Log::Err
 sdk/include/dota/entities.hpp:dota::Log::Error
 sdk/include/dota/entities.hpp:dota::Log::Fatal
 sdk/include/dota/entities.hpp:dota::Log::GameRules_GetPing
-sdk/include/dota/entities.hpp:dota::Log::GetBarrier
 sdk/include/dota/entities.hpp:dota::Log::HealthCost
 sdk/include/dota/entities.hpp:dota::Log::Info
 sdk/include/dota/entities.hpp:dota::Log::Judge
