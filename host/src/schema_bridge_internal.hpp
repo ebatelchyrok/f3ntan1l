@@ -6574,7 +6574,7 @@ void Inspector_FlushPendingEdits();
 // Truncation-safe: whole rows only, valid JSON always.
 size_t Inspector_ExportSnapshotJson(char *out, size_t cap);
 
-// SAM-U: dota::unsafe (kCapRaw), реализация — schema_bridge_unsafe.cpp.
+// SAM-206: dota::raw (kCapRaw), реализация — schema_bridge_unsafe.cpp.
 bool Mem_ReadGuarded(uint64_t addr, void *out, size_t n,
                      std::string_view reason, dota::UnsafeFault *fault);
 bool Mem_WriteGuarded(uint64_t addr, const void *in, size_t n,

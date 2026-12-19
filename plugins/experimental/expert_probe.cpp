@@ -1,4 +1,4 @@
-// expert_probe — рабочий стенд эксперта на dota::unsafe (SAM-U, kCapRaw).
+// expert_probe — рабочий стенд эксперта на dota::raw (SAM-206, kCapRaw).
 //
 // Что показывает (одна кнопка «Run expert probe», всё под причиной why<"..">
 // и в реестре причин хоста/инспектора; любая ошибка — Err(Fault) в лог,
@@ -21,11 +21,11 @@
 // Исследовательский код живёт в plugins/experimental/: здесь допустимы
 // литералы сигнатур и номера слотов, но каждый вызов обязан нести why<"..">.
 
+#include <dota/raw.hpp>
 #include <dota/script.hpp>
-#include <dota/unsafe.hpp>
 
 using namespace dota;
-namespace us = dota::unsafe;
+namespace us = dota::raw;
 
 // Манифест: плагин просит сырые вербы (kCapRaw). Одна строка, без макросов.
 DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = us::kManifestCaps;
@@ -60,7 +60,7 @@ uint32_t g_game_calls = 0;
 
 class ExpertProbe {
   CMenuTab tab_ = Menu::Create("General", "ExpertProbe", "Expert Probe");
-  CMenuGroup grp_ = tab_.Create("Probe").CreateGroup("dota::unsafe");
+  CMenuGroup grp_ = tab_.Create("Probe").CreateGroup("dota::raw");
   CMenuButton run_btn_ = grp_.Button("Run expert probe");
   CMenuButton unhook_btn_ = grp_.Button("Remove hook");
 
