@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -694,6 +695,219 @@ void Inspector_QueuePluginEdit(dota::Hash32 plugin_hash,
   (void)src_bytes;
   (void)size;
 #endif
+}
+
+// SAM-217: headless JSON snapshot of inspector state (no UI).
+// {"plugins":[{name,hash,fields:[{name,kind,size}]}],"orders":[{unit,order,
+// target,x,y,z,tag,game_time}],"overlays":{enabled},"profile":{counters}}.
+// Paradigm node/status state rides on plugin fields (registered via
+// Inspector_RegisterPluginField); live orders come from recent_tagged_orders.
+size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
+  struct PlugRow {
+    std::string name;
+    uint32_t hash = 0;
+    std::vector<dota::InspectorFieldDesc> fields;
+  };
+  struct OrdRow {
+    uint64_t unit = 0;
+    uint32_t order = 0;
+    uint64_t target = 0;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    uint32_t tag = 0;
+    float game_time = 0.0f;
+  };
+  std::vector<PlugRow> plugs;
+  std::vector<OrdRow> ords;
+  bool overlays = true;
+  ProfilerSnapshot prof{};
+  {
+    // One lock at a time (no g_InspectorMtx -> g_Runtime nesting anywhere).
+    std::lock_guard<std::mutex> lock(g_InspectorMtx);
+    auto &reg = InspectorRegistry();
+    plugs.reserve(reg.size());
+    for (const auto &[h, e] : reg) {
+      PlugRow r{};
+      r.name = e.name;
+      r.hash = h;
+      r.fields.reserve(e.fields.size());
+      for (const auto &[fh, d] : e.fields)
+        r.fields.push_back(d);
+      std::sort(r.fields.begin(), r.fields.end(), [](const auto &a,
+                                                     const auto &b) {
+        const size_t na = BoundedStrLen(a.name, sizeof(a.name));
+        const size_t nb = BoundedStrLen(b.name, sizeof(b.name));
+        return std::string_view(a.name, na) < std::string_view(b.name, nb);
+      });
+      plugs.push_back(std::move(r));
+    }
+  }
+  std::sort(plugs.begin(), plugs.end(),
+            [](const PlugRow &a, const PlugRow &b) { return a.name < b.name; });
+  {
+    std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+    ords.reserve(host::g_Runtime.recent_tagged_orders.size());
+    for (const auto &o : host::g_Runtime.recent_tagged_orders) {
+      OrdRow r{};
+      r.unit = o.unit.raw;
+      r.order = static_cast<uint32_t>(o.order);
+      r.target = o.target.raw;
+      r.x = o.pos.x;
+      r.y = o.pos.y;
+      r.z = o.pos.z;
+      r.tag = o.tag_hash;
+      r.game_time = o.game_time;
+      ords.push_back(r);
+    }
+  }
+  {
+    std::lock_guard<std::mutex> olock(host::g_Omni.mtx);
+    overlays = host::g_Omni.debug_overlays_enabled;
+    prof.total = host::g_Omni.profiler_zones_total;
+    prof.over_budget = host::g_Omni.profiler_zones_over_budget;
+    prof.max_dur_ns = host::g_Omni.profiler_max_dur_ns;
+  }
+  // Row builder: every row commits whole or not at all (valid JSON always);
+  // the return is the full length (snprintf semantics). Section heads and
+  // the tail commit only with room for everything that must still close
+  // the document after them, so a tight buffer still yields a complete,
+  // parseable document (heads/tail are never left half-written).
+  auto append_esc = [](std::string &s, const char *p, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+      const char c = p[i];
+      if (c == '\0')
+        break;
+      if (c == '"' || c == '\\')
+        s += '\\';
+      s += c;
+    }
+  };
+  auto append_u64 = [](std::string &s, uint64_t v) {
+    char b[20]{};
+    size_t n = 0;
+    if (v == 0) {
+      b[0] = '0';
+      n = 1;
+    } else {
+      char rev[20]{};
+      while (v > 0 && n < sizeof(rev)) {
+        rev[n++] = static_cast<char>('0' + (v % 10));
+        v /= 10;
+      }
+      for (size_t i = 0; i < n; ++i)
+        b[i] = rev[n - 1 - i];
+    }
+    s.append(b, n);
+  };
+  auto append_flt = [](std::string &s, float v) {
+    // Sized formatting: %.3f of a large-magnitude float exceeds any small
+    // fixed buffer, so measure first instead of risking an over-read.
+    const int n = std::snprintf(nullptr, 0, "%.3f", static_cast<double>(v));
+    if (n <= 0) {
+      s += "0.000";
+      return;
+    }
+    const size_t base = s.size();
+    s.resize(base + static_cast<size_t>(n) + 1, '\0');
+    std::snprintf(s.data() + base, static_cast<size_t>(n) + 1, "%.3f",
+                  static_cast<double>(v));
+    s.resize(base + static_cast<size_t>(n));
+  };
+  std::string tail("],\"overlays\":{\"enabled\":");
+  tail += (overlays ? "true}" : "false}");
+  tail += ",\"profile\":{\"total\":";
+  append_u64(tail, prof.total);
+  tail += ",\"over250\":";
+  append_u64(tail, prof.over_budget);
+  tail += ",\"max_ns\":";
+  append_u64(tail, prof.max_dur_ns);
+  tail += "}}";
+  const std::string orders_head("],\"orders\":[");
+  const bool measuring = (out == nullptr || cap == 0);
+  std::string doc("{\"plugins\":[");
+  size_t full = doc.size() + orders_head.size() + tail.size();
+  bool first_plug_doc = true, first_plug_full = true;
+  for (const PlugRow &p : plugs) {
+    // Measure-then-commit per plugin row so a tight buffer drops whole
+    // plugins, never half rows. The leading comma lives in neither body
+    // nor need: doc/full comma flags account it exactly once each.
+    std::string body("{\"name\":\"");
+    append_esc(body, p.name.data(), p.name.size());
+    body += "\",\"hash\":";
+    append_u64(body, p.hash);
+    body += ",\"fields\":[";
+    bool ff = true;
+    for (const auto &f : p.fields) {
+      if (!ff)
+        body += ',';
+      body += "{\"name\":\"";
+      append_esc(body, f.name, BoundedStrLen(f.name, sizeof(f.name)));
+      body += "\",\"kind\":";
+      append_u64(body, static_cast<uint64_t>(f.kind));
+      body += ",\"size\":";
+      append_u64(body, f.size);
+      body += "}";
+      ff = false;
+    }
+    body += "]}";
+    full += body.size() + (first_plug_full ? 0 : 1);
+    first_plug_full = false;
+    const size_t need = body.size() + (first_plug_doc ? 0 : 1);
+    // A plugin row may commit only with room for the sections that must
+    // still close the document after it.
+    if (measuring ||
+        doc.size() + need + orders_head.size() + tail.size() + 1 <= cap) {
+      if (!first_plug_doc)
+        doc += ',';
+      doc += body;
+      first_plug_doc = false;
+    }
+    // Else: drop the whole plugin; full still counts it.
+  }
+  doc += orders_head;
+  bool first_ord_doc = true, first_ord_full = true;
+  for (const OrdRow &o : ords) {
+    std::string body("{\"unit\":");
+    append_u64(body, o.unit);
+    body += ",\"order\":";
+    append_u64(body, o.order);
+    body += ",\"target\":";
+    append_u64(body, o.target);
+    body += ",\"x\":";
+    append_flt(body, o.x);
+    body += ",\"y\":";
+    append_flt(body, o.y);
+    body += ",\"z\":";
+    append_flt(body, o.z);
+    body += ",\"tag\":";
+    append_u64(body, o.tag);
+    body += ",\"game_time\":";
+    append_flt(body, o.game_time);
+    body += "}";
+    full += body.size() + (first_ord_full ? 0 : 1);
+    first_ord_full = false;
+    const size_t need = body.size() + (first_ord_doc ? 0 : 1);
+    // An order row may commit only with room for the tail that must close
+    // the document after it.
+    if (measuring || doc.size() + need + tail.size() + 1 <= cap) {
+      if (!first_ord_doc)
+        doc += ',';
+      doc += body;
+      first_ord_doc = false;
+    }
+    // Else: drop the whole order; full still counts it.
+  }
+  doc += tail;
+  if (out && cap > 0) {
+    // Rows reserve tail + NUL on commit, so a short doc only means the
+    // bare skeleton itself does not fit: emit empty, never a prefix.
+    if (doc.size() + 1 > cap) {
+      out[0] = '\0';
+    } else {
+      std::memcpy(out, doc.data(), doc.size());
+      out[doc.size()] = '\0';
+    }
+  }
+  return full;
 }
 
 // Called from FrameTickArm (tick thread, between ticks): queued overlay edits

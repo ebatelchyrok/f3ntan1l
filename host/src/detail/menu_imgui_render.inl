@@ -1313,6 +1313,11 @@ void InspectorHexDump(char *dst, size_t cap, const uint8_t *bytes, size_t n) {
 inline void RenderEntityAndPluginInspectors() {
   if (!host_impl::DevTools_IsInspectorOpen())
     return;
+  // SAM-217: debug-overlay switch (plan_v3 U-11) — plugin Render_* verbs
+  // draw only while on; headless/tests read it from the snapshot JSON.
+  bool overlays = host_impl::DebugOverlays_IsEnabled();
+  if (ImGui::Checkbox("Debug overlays", &overlays))
+    host_impl::DebugOverlays_SetEnabled(overlays);
   static char s_entity_filter[64] = {};
   if (ImGui::Begin("Entity Inspector")) {
     const dota::Handle picked = host_impl::Inspector_PickUnitUnderCursor();
