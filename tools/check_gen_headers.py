@@ -530,7 +530,16 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # disjoint from SAM-205's files) = 11863818 at 88 files, re-measured via
 # this tool's output on the merged tree (per-side deltas add exactly,
 # file count unchanged); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11863818
+# SAM-206 (plan_v3 B3-23, dev side of this merge): +137 (unsafe_abi.hpp 4607
+# -> raw_abi.hpp 4748 rename + ABI-freeze notes, bridge_def.hpp -4 comment
+# renames; closure membership unchanged, disjoint files).
+# Merge SAM-205 + dev SAM-206 (this merge, union): 11863818 (HEAD: SAM-205 +
+# SAM-195/SAM-201 + SAM-208, 88 files) + 137 (dev-only SAM-206 raw rename,
+# raw_abi.hpp 4748 in the closure via bridge_def.hpp, disjoint files) =
+# 11863955 at 88 files, re-measured via this tool's output on the merged
+# tree (per-side deltas add exactly, file count unchanged, omni ratio steady
+# at ~2.26x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11863955
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

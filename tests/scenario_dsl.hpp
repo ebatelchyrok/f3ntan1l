@@ -12,9 +12,22 @@
 // imperative tests use), Run() advances ticks and drains emitted orders,
 // ExpectOrder/ExpectNoOrder check the drained buffer. Templated on the host
 // bindings type so this header stays independent of the test TU.
+//
+// SAM-221: delays (Wait/Advance), confirmations (Drained/ExpectOrderCount/
+// ExpectNoOrderAfter), golden journals (ExpectGoldenOrders over the drained
+// buffer or a .fdrp recording via f3n replay), property seeds (ForSeeds).
+// Y-24 paradigm mapping — the Scenario methods below ARE the per-paradigm
+// helpers, no separate adapter layer; every row is one Scenario plus asserts
+// (rows pinned by RunSuiteSam221 blocks 1-3 in fentanyl_sdk_tests.cpp):
+//   Script -> Run(...).ExpectOrders(want); Chart -> Wait + ExpectNoOrderAfter
+//   (state settled); Tree -> Run(...).ExpectOrder(...) (leaf emits the order);
+//   Rules -> the test publishes the hook, then Poll().ExpectOrder(...);
+//   Elm -> ForSeeds(...) table-driven; Actor -> ExpectOrder(...) (Send/Expect);
+//   Systems -> Orders()/Drained() diff over the drained journal.
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include <dota/types.hpp>
 
@@ -196,6 +209,95 @@ public:
         return true;
     }
     return false;
+  }
+
+  // Delays: Wait advances wall-clock seconds (rounds down to whole ticks,
+  // at least one), Advance an exact tick count.
+  Scenario &Wait(float secs, float dt = 0.033f) {
+    uint32_t n = static_cast<uint32_t>(secs / dt);
+    if (n == 0)
+      n = 1;
+    return Run(Ticks(n, dt));
+  }
+
+  Scenario &Advance(uint32_t n, float dt = 0.033f) {
+    return Run(Ticks(n, dt));
+  }
+
+  // Confirmations over the drained journal (no spam, no late orders).
+  size_t Drained() const noexcept { return drained_; }
+
+  const OrderEvent *Orders() const noexcept { return orders_; }
+
+  bool ExpectOrders(std::span<const Enum::UnitOrder> want) const noexcept {
+    if (drained_ != want.size())
+      return false;
+    for (size_t i = 0; i < drained_; ++i) {
+      if (!(orders_[i].order == want[i]))
+        return false;
+    }
+    return true;
+  }
+
+  bool ExpectOrderCount(Enum::UnitOrder order, size_t n) const noexcept {
+    size_t found = 0;
+    for (size_t i = 0; i < drained_; ++i) {
+      if (orders_[i].order == order)
+        ++found;
+    }
+    return found == n;
+  }
+
+  // Still silent after extra ticks: confirms no duplicate or late orders.
+  bool ExpectNoOrderAfter(Ticks ticks) {
+    Run(ticks);
+    return drained_ == 0;
+  }
+
+  struct GoldenOrder {
+    Enum::UnitOrder order = Enum::UnitOrder::None;
+    Handle target{};
+  };
+
+  // Golden journal: exact order sequence; a default target matches anything.
+  bool ExpectGoldenOrders(
+      std::span<const GoldenOrder> want) const noexcept {
+    if (drained_ != want.size())
+      return false;
+    for (size_t i = 0; i < drained_; ++i) {
+      if (!(orders_[i].order == want[i].order))
+        return false;
+      if (!(want[i].target == Handle{}) &&
+          !(orders_[i].target_unit == want[i].target))
+        return false;
+    }
+    return true;
+  }
+
+  // Property seeds: deterministic reset per seed, body returns pass/fail.
+  Scenario &Reseed(uint32_t seed) {
+    host_.MockReset();
+    const float t = 300.0f + static_cast<float>(seed);
+    host_.MockSetTime(t, t - 30.0f,
+                      static_cast<int32_t>(Enum::GameState::GameInProgress),
+                      true);
+    hero_raw_ = 0;
+    enemy_raw_ = 0;
+    creep_raw_ = 0;
+    last_ = 0;
+    last_ability_ = 0;
+    info_of_last_ = HeroInfo{};
+    drained_ = 0;
+    return *this;
+  }
+
+  template <typename F> bool ForSeeds(uint32_t n, F &&f) {
+    for (uint32_t s = 0; s < n; ++s) {
+      Reseed(s);
+      if (!f(*this, s))
+        return false;
+    }
+    return true;
   }
 
   uint64_t HeroRaw() const noexcept { return hero_raw_; }

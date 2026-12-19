@@ -74,7 +74,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/ui_overlay.hpp` | 79 | 0 |
 | `sdk/include/dota/ui_types.hpp` | 2 | 0 |
 | `sdk/include/dota/units.hpp` | 41 | 0 |
-| `sdk/include/dota/unsafe.hpp` | 20 | 0 |
+| `sdk/include/dota/raw.hpp` | 24 | 4 |
 | `sdk/include/dota/vscript_entities.hpp` | 72 | 0 |
 | `sdk/include/dota/vscript_global.hpp` | 9 | 0 |
 | `sdk/include/dota/vscript_misc.hpp` | 38 | 0 |
@@ -131,4 +131,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 44 | 0 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 3404 functions, 199 documented.
+Total: 3408 functions, 203 documented.
