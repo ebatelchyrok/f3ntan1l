@@ -22,6 +22,7 @@
 #include "dota/low.hpp"
 #include "dota/value_kinds.hpp"
 #include "dota/farm.hpp"
+#include "dota/forms.hpp"
 #include "dota/generated/abilities.gen.hpp"
 #include "dota/generated/buffs.gen.hpp"
 #include "dota/generated/engine_interfaces.gen.hpp"
