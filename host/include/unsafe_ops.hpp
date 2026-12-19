@@ -1,14 +1,14 @@
 #pragma once
 
-// SAM-U: хост-реализация вербов dota::unsafe (kCapRaw). Это тонкий мост
+// SAM-206: хост-реализация вербов dota::raw (kCapRaw). Это тонкий мост
 // между host_impl::* (C++20, schema_bridge_unsafe.cpp) и host/unsafe/
 // unsafe_ops.cpp (C++23: safetyhook и libhat требуют std::expected).
 //
-// Заголовок самодостаточен: <cstdint>, <string_view> и POD из unsafe_abi.hpp,
+// Заголовок самодостаточен: <cstdint>, <string_view> и POD из raw_abi.hpp,
 // без типов safetyhook/libhat — иначе C++20-единицы хоста потащили бы C++23.
 // Только хост; в COFF-плагины не подключается.
 
-#include "dota/unsafe_abi.hpp"
+#include "dota/raw_abi.hpp"
 
 #include <cstddef>
 #include <cstdint>
