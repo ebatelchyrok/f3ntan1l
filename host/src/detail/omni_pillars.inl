@@ -1153,22 +1153,27 @@ size_t Profiler_ExportJson(char *out, size_t cap) {
             }
         }
     }
-    // Manual JSON writer (host has no JSON dep on this path): measure each
-    // event, commit only whole ones (snprintf semantics on return length).
-    std::string doc("{\"profile\":{\"total\":");
-    doc += std::to_string(snap.total);
-    doc += ",\"over250\":";
-    doc += std::to_string(snap.over_budget);
-    doc += ",\"max_ns\":";
-    doc += std::to_string(snap.max_dur_ns);
-    doc += ",\"max_name\":\"";
+    // Manual JSON writer (host has no JSON dep on this path): every event
+    // commits whole or not at all (valid JSON always); the return is the
+    // full length (snprintf semantics), counting dropped events too.
+    std::string head("{\"profile\":{\"total\":");
+    head += std::to_string(snap.total);
+    head += ",\"over250\":";
+    head += std::to_string(snap.over_budget);
+    head += ",\"max_ns\":";
+    head += std::to_string(snap.max_dur_ns);
+    head += ",\"max_name\":\"";
     for (const char *p = snap.max_name; *p; ++p) {
         if (*p == '\"' || *p == '\\')
-            doc += '\\';
-        doc += *p;
+            head += '\\';
+        head += *p;
     }
-    doc += "\"},\"traceEvents\":[";
-    bool first = true;
+    head += "\"},\"traceEvents\":[";
+    const std::string tail("]}");
+    std::string doc = head;
+    size_t full = head.size() + tail.size();
+    const bool measuring = (out == nullptr || cap == 0);
+    bool first_doc = true, first_full = true;
     for (const Ev &e : evs) {
         std::string esc;
         for (const char *p = e.name; *p; ++p) {
@@ -1176,25 +1181,49 @@ size_t Profiler_ExportJson(char *out, size_t cap) {
                 esc += '\\';
             esc += *p;
         }
-        char eb[256]{};
-        int n = std::snprintf(
-            eb, sizeof(eb),
-            "%s{\"name\":\"%s\",\"cat\":\"profile\",\"ph\":\"X\",\"pid\":1,"
+        // Size the event exactly first: a truncated snprintf buffer is
+        // dropped whole below, never pasted as a prefix.
+        const int n = std::snprintf(
+            nullptr, 0,
+            "{\"name\":\"%s\",\"cat\":\"profile\",\"ph\":\"X\",\"pid\":1,"
             "\"tid\":%u,\"ts\":%.3f,\"dur\":%.3f,\"args\":{\"over250ms\":%s}}",
-            first ? "" : ",", esc.c_str(), e.tid, e.ts_us, e.dur_us,
+            esc.c_str(), e.tid, e.ts_us, e.dur_us,
             e.over ? "true" : "false");
         if (n <= 0)
             continue;
-        doc += eb;
-        first = false;
+        std::string body(static_cast<size_t>(n) + 1, '\0');
+        const int m = std::snprintf(
+            body.data(), body.size(),
+            "{\"name\":\"%s\",\"cat\":\"profile\",\"ph\":\"X\",\"pid\":1,"
+            "\"tid\":%u,\"ts\":%.3f,\"dur\":%.3f,\"args\":{\"over250ms\":%s}}",
+            esc.c_str(), e.tid, e.ts_us, e.dur_us,
+            e.over ? "true" : "false");
+        if (m != n)
+            continue;
+        body.resize(static_cast<size_t>(n));
+        full += body.size() + (first_full ? 0 : 1);
+        first_full = false;
+        const size_t need = body.size() + (first_doc ? 0 : 1);
+        if (measuring || doc.size() + need + tail.size() + 1 <= cap) {
+            if (!first_doc)
+                doc += ',';
+            doc += body;
+            first_doc = false;
+        }
+        // Else: drop the whole event; full still counts it.
     }
-    doc += "]}";
+    doc += tail;
     if (out && cap > 0) {
-        const size_t n = doc.size() < cap - 1 ? doc.size() : cap - 1;
-        std::memcpy(out, doc.data(), n);
-        out[n] = '\0';
+        // Rows reserve tail + NUL on commit, so a short doc only means the
+        // bare skeleton itself does not fit: emit empty, never a prefix.
+        if (doc.size() + 1 > cap) {
+            out[0] = '\0';
+        } else {
+            std::memcpy(out, doc.data(), doc.size());
+            out[doc.size()] = '\0';
+        }
     }
-    return doc.size();
+    return full;
 }
 
 bool DevTools_IsInspectorOpen() {

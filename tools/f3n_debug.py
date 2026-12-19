@@ -24,6 +24,22 @@ def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _is_hex_base(v):
+    # Contract of the host COFF-section exporter: lowercase 0x + 16 hex
+    # digits, no embedded NULs or short prefixes.
+    if not isinstance(v, str) or len(v) != 18 or not v.startswith("0x"):
+        return False
+    try:
+        int(v, 16)
+    except ValueError:
+        return False
+    return all(c in "0123456789abcdef" for c in v[2:])
+
+
 def parse_inspector(text):
     """Validate an inspector snapshot; returns the document."""
     doc = json.loads(text)
@@ -68,6 +84,12 @@ def parse_inspector(text):
                   "game_time"):
             if k not in o:
                 raise ValueError(f"orders[{i}] missing {k!r}")
+        for k in ("unit", "order", "target", "tag"):
+            if not _is_int(o[k]):
+                raise ValueError(f"orders[{i}].{k} must be an int")
+        for k in ("x", "y", "z", "game_time"):
+            if not _is_num(o[k]):
+                raise ValueError(f"orders[{i}].{k} must be a number")
     if not isinstance(doc["overlays"], dict) or \
             not isinstance(doc["overlays"].get("enabled"), bool):
         raise ValueError("overlays.enabled must be a bool")
@@ -88,6 +110,14 @@ def parse_profiler(text):
         raise ValueError("profiler snapshot missing profile/traceEvents")
     if [k for k in doc if k not in ("profile", "traceEvents")]:
         raise ValueError("profiler snapshot carries extra keys")
+    if not isinstance(doc["profile"], dict):
+        raise ValueError("profile must be an object")
+    for k in ("total", "over250", "max_ns"):
+        if not _is_int(doc["profile"].get(k, None)):
+            raise ValueError(f"profile.{k} must be an int")
+    if "max_name" in doc["profile"] and \
+            not isinstance(doc["profile"]["max_name"], str):
+        raise ValueError("profile.max_name must be a string")
     if not isinstance(doc["traceEvents"], list):
         raise ValueError("traceEvents must be a list")
     for i, e in enumerate(doc["traceEvents"]):
@@ -98,8 +128,17 @@ def parse_profiler(text):
                 raise ValueError(f"traceEvents[{i}] missing {k!r}")
         if not isinstance(e["name"], str):
             raise ValueError(f"traceEvents[{i}].name must be a string")
+        if not isinstance(e["ph"], str):
+            raise ValueError(f"traceEvents[{i}].ph must be a string")
+        if not _is_int(e["pid"]) or not _is_int(e["tid"]):
+            raise ValueError(f"traceEvents[{i}].pid/tid must be ints")
+        if not _is_num(e["ts"]) or not _is_num(e["dur"]):
+            raise ValueError(f"traceEvents[{i}].ts/dur must be numbers")
         if not isinstance(e.get("args", {}), dict):
             raise ValueError(f"traceEvents[{i}].args must be an object")
+        if "over250ms" in e["args"] and \
+                not isinstance(e["args"]["over250ms"], bool):
+            raise ValueError(f"traceEvents[{i}].args.over250ms must be a bool")
     return doc
 
 
@@ -120,8 +159,8 @@ def parse_modules(text):
         if not isinstance(m["kind"], str) or \
                 not isinstance(m["name"], str):
             raise ValueError(f"modules[{i}].kind/name must be strings")
-        if not isinstance(m["base"], str):
-            raise ValueError(f"modules[{i}].base must be a hex string")
+        if not _is_hex_base(m["base"]):
+            raise ValueError(f"modules[{i}].base must be 0x + 16 hex digits")
         if not _is_int(m["size"]):
             raise ValueError(f"modules[{i}].size must be an int")
         if not isinstance(m["pdb"], str):
@@ -248,6 +287,45 @@ def self_test():
                 parse_profiler(bad) if "traceEvents" in bad else
                 parse_modules(bad))
             check(False, f"reject {bad!r}")
+        except (ValueError, json.JSONDecodeError):
+            pass
+    # Regression vectors for the SAM-217 exporter fixes: corrupt shapes the
+    # old writers could emit must fail closed with ValueError (never reach
+    # render arithmetic as TypeError/KeyError).
+    for bad, kind in (
+        # NUL-padded base (old EmitHex), short base, uppercase base.
+        ('{"modules":[{"kind":"coff","name":"m","base":"0x00000000000000'
+         '\x00","size":1,"pdb":""}]}', "modules"),
+        ('{"modules":[{"kind":"coff","name":"m","base":"0x123","size":1,'
+         '"pdb":""}]}', "modules"),
+        ('{"modules":[{"kind":"coff","name":"m","base":"0x00000000000000AB",'
+         '"size":1,"pdb":""}]}', "modules"),
+        # Non-int counters, non-numeric event fields.
+        ('{"profile":{"total":"2","over250":0,"max_ns":1},"traceEvents":[]}',
+         "profiler"),
+        ('{"profile":{"total":1,"over250":true,"max_ns":1},"traceEvents":[]}',
+         "profiler"),
+        ('{"profile":{"total":1,"over250":0,"max_ns":1},"traceEvents":'
+         '[{"name":"z","ph":"X","pid":1,"tid":2,"ts":"0.0","dur":1.0,'
+         '"args":{}}]}', "profiler"),
+        ('{"profile":{"total":1,"over250":0,"max_ns":1},"traceEvents":'
+         '[{"name":"z","ph":"X","pid":1,"tid":2,"ts":0.0,"dur":1.0,'
+         '"args":{"over250ms":1}}]}', "profiler"),
+        # Non-int order ids, non-numeric order coords.
+        ('{"plugins":[],"orders":[{"unit":"7","order":9,"target":8,"x":1.0,'
+         '"y":2.0,"z":128.0,"tag":5,"game_time":12.5}],'
+         '"overlays":{"enabled":true},'
+         '"profile":{"total":0,"over250":0,"max_ns":0}}', "inspector"),
+        ('{"plugins":[],"orders":[{"unit":7,"order":9,"target":8,"x":1.0,'
+         '"y":2.0,"z":128.0,"tag":true,"game_time":12.5}],'
+         '"overlays":{"enabled":true},'
+         '"profile":{"total":0,"over250":0,"max_ns":0}}', "inspector"),
+    ):
+        try:
+            (parse_modules if kind == "modules" else
+             parse_profiler if kind == "profiler" else
+             parse_inspector)(bad)
+            check(False, f"reject corrupt {kind}: {bad[:60]!r}")
         except (ValueError, json.JSONDecodeError):
             pass
     print("self-test: OK" if failures == 0 else

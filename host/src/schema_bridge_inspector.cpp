@@ -766,175 +766,148 @@ size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
     prof.over_budget = host::g_Omni.profiler_zones_over_budget;
     prof.max_dur_ns = host::g_Omni.profiler_max_dur_ns;
   }
-  // Counting emitter: rows commit whole or not at all (valid JSON always);
-  // the return is the full length (snprintf semantics).
-  struct Emitter {
-    char *out = nullptr;
-    size_t cap = 0;
-    size_t pos = 0;
-    size_t dropped = 0;
-    void Raw(const char *s, size_t n) {
-      if (!out || cap == 0 || pos + n + 2 < cap) {
-        if (out && cap > 0 && pos + n + 2 < cap) {
-          std::memcpy(out + pos, s, n);
-          pos += n;
-          out[pos] = '\0';
-        } else if (!out || cap == 0) {
-          pos += n; // measuring pass (cap == 0): count only
-        } else {
-          dropped += n;
-        }
-      } else {
-        dropped += n;
-      }
-    }
-    void Lit(const char *s) { Raw(s, std::strlen(s)); }
-    void Esc(const char *s, size_t n) {
-      for (size_t i = 0; i < n; ++i) {
-        const char c = s[i];
-        if (c == '\0')
-          break;
-        if (c == '"' || c == '\\') {
-          const char bs = '\\';
-          Raw(&bs, 1);
-        }
-        Raw(&c, 1);
-      }
-    }
-    void U64(uint64_t v) {
-      char b[20]{};
-      size_t n = 0;
-      if (v == 0) {
-        b[0] = '0';
-        n = 1;
-      } else {
-        char rev[20]{};
-        while (v > 0 && n < sizeof(rev)) {
-          rev[n++] = static_cast<char>('0' + (v % 10));
-          v /= 10;
-        }
-        for (size_t i = 0; i < n; ++i)
-          b[i] = rev[n - 1 - i];
-      }
-      Raw(b, n);
-    }
-    void Flt(float v) {
-      char b[32]{};
-      const int n = std::snprintf(b, sizeof(b), "%.3f", static_cast<double>(v));
-      if (n > 0)
-        Raw(b, static_cast<size_t>(n));
+  // Row builder: every row commits whole or not at all (valid JSON always);
+  // the return is the full length (snprintf semantics). Section heads and
+  // the tail commit only with room for everything that must still close
+  // the document after them, so a tight buffer still yields a complete,
+  // parseable document (heads/tail are never left half-written).
+  auto append_esc = [](std::string &s, const char *p, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+      const char c = p[i];
+      if (c == '\0')
+        break;
+      if (c == '"' || c == '\\')
+        s += '\\';
+      s += c;
     }
   };
-  Emitter e{out, cap, 0, 0};
-  if (out && cap > 0)
-    out[0] = '\0';
-  e.Lit("{\"plugins\":[");
-  bool first_plug = true;
+  auto append_u64 = [](std::string &s, uint64_t v) {
+    char b[20]{};
+    size_t n = 0;
+    if (v == 0) {
+      b[0] = '0';
+      n = 1;
+    } else {
+      char rev[20]{};
+      while (v > 0 && n < sizeof(rev)) {
+        rev[n++] = static_cast<char>('0' + (v % 10));
+        v /= 10;
+      }
+      for (size_t i = 0; i < n; ++i)
+        b[i] = rev[n - 1 - i];
+    }
+    s.append(b, n);
+  };
+  auto append_flt = [](std::string &s, float v) {
+    // Sized formatting: %.3f of a large-magnitude float exceeds any small
+    // fixed buffer, so measure first instead of risking an over-read.
+    const int n = std::snprintf(nullptr, 0, "%.3f", static_cast<double>(v));
+    if (n <= 0) {
+      s += "0.000";
+      return;
+    }
+    const size_t base = s.size();
+    s.resize(base + static_cast<size_t>(n) + 1, '\0');
+    std::snprintf(s.data() + base, static_cast<size_t>(n) + 1, "%.3f",
+                  static_cast<double>(v));
+    s.resize(base + static_cast<size_t>(n));
+  };
+  std::string tail("],\"overlays\":{\"enabled\":");
+  tail += (overlays ? "true}" : "false}");
+  tail += ",\"profile\":{\"total\":";
+  append_u64(tail, prof.total);
+  tail += ",\"over250\":";
+  append_u64(tail, prof.over_budget);
+  tail += ",\"max_ns\":";
+  append_u64(tail, prof.max_dur_ns);
+  tail += "}}";
+  const std::string orders_head("],\"orders\":[");
+  const bool measuring = (out == nullptr || cap == 0);
+  std::string doc("{\"plugins\":[");
+  size_t full = doc.size() + orders_head.size() + tail.size();
+  bool first_plug_doc = true, first_plug_full = true;
   for (const PlugRow &p : plugs) {
     // Measure-then-commit per plugin row so a tight buffer drops whole
-    // plugins, never half rows.
-    Emitter m{nullptr, 0, 0, 0};
-    m.Lit(first_plug ? "{\"name\":\"" : ",{\"name\":\"");
-    m.Esc(p.name.data(), p.name.size());
-    m.Lit("\",\"hash\":");
-    m.U64(p.hash);
-    m.Lit(",\"fields\":[");
-    bool first_f = true;
+    // plugins, never half rows. The leading comma lives in neither body
+    // nor need: doc/full comma flags account it exactly once each.
+    std::string body("{\"name\":\"");
+    append_esc(body, p.name.data(), p.name.size());
+    body += "\",\"hash\":";
+    append_u64(body, p.hash);
+    body += ",\"fields\":[";
+    bool ff = true;
     for (const auto &f : p.fields) {
-      const size_t nl = BoundedStrLen(f.name, sizeof(f.name));
-      m.Lit(first_f ? "{\"name\":\"" : ",{\"name\":\"");
-      m.Esc(f.name, nl);
-      m.Lit("\",\"kind\":");
-      m.U64(static_cast<uint64_t>(f.kind));
-      m.Lit(",\"size\":");
-      m.U64(f.size);
-      m.Lit("}");
-      first_f = false;
+      if (!ff)
+        body += ',';
+      body += "{\"name\":\"";
+      append_esc(body, f.name, BoundedStrLen(f.name, sizeof(f.name)));
+      body += "\",\"kind\":";
+      append_u64(body, static_cast<uint64_t>(f.kind));
+      body += ",\"size\":";
+      append_u64(body, f.size);
+      body += "}";
+      ff = false;
     }
-    m.Lit("]}");
-    const size_t need = m.pos;
-    const bool fits = !out || cap == 0 || e.pos + need + 2 < cap;
-    if (fits) {
-      // Re-emit for real (small rows: rebuild cost is negligible cold-path).
-      e.Lit(first_plug ? "{\"name\":\"" : ",{\"name\":\"");
-      e.Esc(p.name.data(), p.name.size());
-      e.Lit("\",\"hash\":");
-      e.U64(p.hash);
-      e.Lit(",\"fields\":[");
-      bool ff = true;
-      for (const auto &f : p.fields) {
-        const size_t nl = BoundedStrLen(f.name, sizeof(f.name));
-        e.Lit(ff ? "{\"name\":\"" : ",{\"name\":\"");
-        e.Esc(f.name, nl);
-        e.Lit("\",\"kind\":");
-        e.U64(static_cast<uint64_t>(f.kind));
-        e.Lit(",\"size\":");
-        e.U64(f.size);
-        e.Lit("}");
-        ff = false;
-      }
-      e.Lit("]}");
-      first_plug = false;
-    } else {
-      e.dropped += need + (first_plug ? 0 : 1);
+    body += "]}";
+    full += body.size() + (first_plug_full ? 0 : 1);
+    first_plug_full = false;
+    const size_t need = body.size() + (first_plug_doc ? 0 : 1);
+    // A plugin row may commit only with room for the sections that must
+    // still close the document after it.
+    if (measuring ||
+        doc.size() + need + orders_head.size() + tail.size() + 1 <= cap) {
+      if (!first_plug_doc)
+        doc += ',';
+      doc += body;
+      first_plug_doc = false;
     }
+    // Else: drop the whole plugin; full still counts it.
   }
-  e.Lit("],\"orders\":[");
-  bool first_o = true;
+  doc += orders_head;
+  bool first_ord_doc = true, first_ord_full = true;
   for (const OrdRow &o : ords) {
-    Emitter m{nullptr, 0, 0, 0};
-    m.Lit(first_o ? "{\"unit\":" : ",{\"unit\":");
-    m.U64(o.unit);
-    m.Lit(",\"order\":");
-    m.U64(o.order);
-    m.Lit(",\"target\":");
-    m.U64(o.target);
-    m.Lit(",\"x\":");
-    m.Flt(o.x);
-    m.Lit(",\"y\":");
-    m.Flt(o.y);
-    m.Lit(",\"z\":");
-    m.Flt(o.z);
-    m.Lit(",\"tag\":");
-    m.U64(o.tag);
-    m.Lit(",\"game_time\":");
-    m.Flt(o.game_time);
-    m.Lit("}");
-    const size_t need = m.pos;
-    const bool fits = !out || cap == 0 || e.pos + need + 2 < cap;
-    if (fits) {
-      e.Lit(first_o ? "{\"unit\":" : ",{\"unit\":");
-      e.U64(o.unit);
-      e.Lit(",\"order\":");
-      e.U64(o.order);
-      e.Lit(",\"target\":");
-      e.U64(o.target);
-      e.Lit(",\"x\":");
-      e.Flt(o.x);
-      e.Lit(",\"y\":");
-      e.Flt(o.y);
-      e.Lit(",\"z\":");
-      e.Flt(o.z);
-      e.Lit(",\"tag\":");
-      e.U64(o.tag);
-      e.Lit(",\"game_time\":");
-      e.Flt(o.game_time);
-      e.Lit("}");
-      first_o = false;
+    std::string body("{\"unit\":");
+    append_u64(body, o.unit);
+    body += ",\"order\":";
+    append_u64(body, o.order);
+    body += ",\"target\":";
+    append_u64(body, o.target);
+    body += ",\"x\":";
+    append_flt(body, o.x);
+    body += ",\"y\":";
+    append_flt(body, o.y);
+    body += ",\"z\":";
+    append_flt(body, o.z);
+    body += ",\"tag\":";
+    append_u64(body, o.tag);
+    body += ",\"game_time\":";
+    append_flt(body, o.game_time);
+    body += "}";
+    full += body.size() + (first_ord_full ? 0 : 1);
+    first_ord_full = false;
+    const size_t need = body.size() + (first_ord_doc ? 0 : 1);
+    // An order row may commit only with room for the tail that must close
+    // the document after it.
+    if (measuring || doc.size() + need + tail.size() + 1 <= cap) {
+      if (!first_ord_doc)
+        doc += ',';
+      doc += body;
+      first_ord_doc = false;
+    }
+    // Else: drop the whole order; full still counts it.
+  }
+  doc += tail;
+  if (out && cap > 0) {
+    // Rows reserve tail + NUL on commit, so a short doc only means the
+    // bare skeleton itself does not fit: emit empty, never a prefix.
+    if (doc.size() + 1 > cap) {
+      out[0] = '\0';
     } else {
-      e.dropped += need + (first_o ? 0 : 1);
+      std::memcpy(out, doc.data(), doc.size());
+      out[doc.size()] = '\0';
     }
   }
-  e.Lit("],\"overlays\":{\"enabled\":");
-  e.Lit(overlays ? "true}" : "false}");
-  e.Lit(",\"profile\":{\"total\":");
-  e.U64(prof.total);
-  e.Lit(",\"over250\":");
-  e.U64(prof.over_budget);
-  e.Lit(",\"max_ns\":");
-  e.U64(prof.max_dur_ns);
-  e.Lit("}}");
-  return e.pos + e.dropped;
+  return full;
 }
 
 // Called from FrameTickArm (tick thread, between ticks): queued overlay edits

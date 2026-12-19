@@ -3044,7 +3044,7 @@ std::string NarrowLossy(const std::wstring &w) {
   return out;
 }
 void EmitHex(std::string &doc, uintptr_t v) {
-  char b[19]{};
+  char b[18]{};
   b[0] = '0';
   b[1] = 'x';
   for (int i = 0; i < 16; ++i)
@@ -3129,7 +3129,7 @@ size_t ModuleManager::WriteDebugModulesJson(char *out, size_t cap) {
   }
   doc += "]}";
   // Full length (snprintf semantics): rebuild cost is one cold-path pass.
-  size_t full = 9; // {"modules":[
+  size_t full = 12; // {"modules":[
   bool f2 = true;
   for (const Row &r : rows) {
     std::string row(f2 ? "{" : ",{");
@@ -3149,9 +3149,15 @@ size_t ModuleManager::WriteDebugModulesJson(char *out, size_t cap) {
   }
   full += 2; // ]}
   if (out && cap > 0) {
-    const size_t n = doc.size() < cap - 1 ? doc.size() : cap - 1;
-    std::memcpy(out, doc.data(), n);
-    out[n] = '\0';
+    // Rows are committed whole with the 2-byte tail + NUL reserved, so a
+    // short doc only means the bare skeleton itself does not fit: emit
+    // empty (never a truncated prefix) and still report the full length.
+    if (doc.size() + 1 > cap) {
+      out[0] = '\0';
+    } else {
+      std::memcpy(out, doc.data(), doc.size());
+      out[doc.size()] = '\0';
+    }
   }
   return full;
 }

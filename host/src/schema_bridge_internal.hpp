@@ -464,7 +464,9 @@ struct OmniRuntimeState {
   uint64_t profiler_max_dur_ns = 0;
   char profiler_max_name[48]{};
   // SAM-217: debug overlays (plugin Render_* verbs) enabled by menu command.
-  bool debug_overlays_enabled = true;
+  // Atomic: Record() on the tick path reads it lock-free while SetEnabled
+  // writes it under g_Omni.mtx.
+  std::atomic<bool> debug_overlays_enabled{true};
 };
 
 // moved verbatim: schema_bridge.cpp:775-787
@@ -1568,9 +1570,9 @@ extern OmniRuntimeState g_Omni;
 // SAM-217: overlay gate (complete OmniRuntimeState + g_Omni visible here).
 // Off = no queued draw commands; per-verb call counters still count attempts.
 inline void RenderTelemetryState::Record(const RenderCommandRecord &rec) {
-  if (!g_Omni.debug_overlays_enabled)
-    return;
   total_calls.fetch_add(1, std::memory_order_relaxed);
+  if (!g_Omni.debug_overlays_enabled.load(std::memory_order_relaxed))
+    return;
   std::lock_guard<std::mutex> lock(mtx);
   if (commands.size() >= kMaxRecorded) {
     commands.pop_front();
