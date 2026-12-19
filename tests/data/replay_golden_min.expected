@@ -1,0 +1,12 @@
+tick 10 game_time=0.33 units=2 actions=1 orders=1 decisions=2
+  unit 3 'npc_dota_hero_pudge' hp=800 pos=(0,0,0)
+  unit 9 'npc_dota_hero_lion' hp=500 pos=(100,-200,128)
+  order=4 issuer=3 target=9 int=0
+  decision tick=10 chain=777 cat=0 tag=4242 prio=100 actor=3
+  decision tick=10 chain=777 cat=1 tag=4243 prio=50 actor=3
+tick 11 game_time=0.37 units=2 actions=1 orders=1 decisions=2
+  unit 3 'npc_dota_hero_pudge' hp=800 pos=(0,0,0)
+  unit 9 'npc_dota_hero_lion' hp=500 pos=(100,-200,128)
+  order=4 issuer=3 target=9 int=0
+  decision tick=11 chain=777 cat=0 tag=4242 prio=100 actor=3
+  decision tick=11 chain=777 cat=1 tag=4243 prio=50 actor=3
