@@ -35389,6 +35389,12 @@ bool RunSuiteSam215(const HostBindings &host) {
     CHECK(w.HasValue() && w->held && !w->modifier);
   }
 
+  // Publish the mock scene to the SoA ring before any dota::q read:
+  // spawns/updates only rebuild staging, while World_GetSoAView serves the
+  // published head (Q197 pattern). Mock time is frozen across Tick, so the
+  // Why() remaining-time checks above keep their t = 200.0f reference.
+  host.Tick(1, 0.033f);
+
   // 2. Graph traversal from a dota::q query equals the snapshot verb lists.
   {
     auto heroes = dota::q::Heroes().Alive();
