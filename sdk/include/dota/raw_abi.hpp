@@ -1,11 +1,12 @@
 #pragma once
 
-// dota::unsafe ABI (SAM-U): POD-типы вербов сырого доступа эксперта.
+// dota::raw ABI (SAM-206, план v3 §A-23): POD-типы вербов сырого доступа.
+// Имена POD (UnsafeFault, UnsafeModuleInfo, ...) и вербов (Mem_ReadGuarded ..
+// Unsafe_LedgerAt) заморожены ABI: таблица и пин не меняются.
 //
 // Чистый POD, только <cstddef>/<cstdint>: безопасно для Direct DLL, COFF .obj
-// и хоста. Вербы (Mem_ReadGuarded .. Unsafe_LedgerAt) живут в CoreApiTable
-// под capability kCapRaw (dota/coff_caps.hpp); пользовательский слой —
-// <dota/unsafe.hpp>.
+// и хоста. Вербы живут в CoreApiTable под capability kCapRaw
+// (dota/coff_caps.hpp); пользовательский слой — <dota/raw.hpp>.
 
 #include <cstddef>
 #include <cstdint>
@@ -88,7 +89,7 @@ enum class UnsafeVerb : uint8_t {
 };
 
 struct UnsafeLedgerEntry {
-  char reason[96] = {};  // текст unsafe::Reason<"...">, усечён хостом
+  char reason[96] = {};  // текст raw::Reason<"...">, усечён хостом
   uint64_t module_id = 0; // владелец-плагин (0 — хост/тест)
   uint64_t addr = 0;      // последний адрес операции
   uint32_t hits = 0;      // сколько раз вызвана с этой причиной

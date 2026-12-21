@@ -25,7 +25,7 @@ namespace fn::caps {
 // право открывает свою группу. Остальные права реализуются группами
 // (см. RightsToGroups в dota/coff_caps.hpp) или согласием пользователя.
 inline constexpr uint64_t kCapNet = 1ULL << 3; // сеть (уже в kCapAll)
-inline constexpr uint64_t kCapRaw = 1ULL << 7; // сырые вербы unsafe (вне kCapAll)
+inline constexpr uint64_t kCapRaw = 1ULL << 7; // сырые вербы raw (вне kCapAll)
 inline constexpr uint64_t kCapOrders = 1ULL << 8; // ордеры своему герою/юнитам
 inline constexpr uint64_t kCapUserOrders = 1ULL << 9; // видеть/менять ордеры пользователя
 inline constexpr uint64_t kCapIntercept = 1ULL << 10; // мидлвари на глаголы/события

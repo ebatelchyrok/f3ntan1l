@@ -1,4 +1,4 @@
-// SAM-U: реализация вербов dota::unsafe (kCapRaw), только хост.
+// SAM-206: реализация вербов dota::raw (kCapRaw), только хост.
 //
 // Собирается как отдельная библиотека с /std:c++latest (safetyhook и libhat
 // требуют std::expected), см. host/BUCK :host_unsafe. Типы safetyhook/libhat
@@ -150,7 +150,7 @@ void Note(uint64_t owner, UnsafeVerb verb, uint64_t addr,
   if (first) {
     char line[256]{};
     std::snprintf(line, sizeof(line),
-                  "[Fentanyl][unsafe] module=%016llx verb=%s reason=\"%.*s\"\n",
+                  "[Fentanyl][raw] module=%016llx verb=%s reason=\"%.*s\"\n",
                   static_cast<unsigned long long>(owner), VerbName(verb),
                   static_cast<int>(std::min<size_t>(reason.size(), 120)),
                   reason.data());

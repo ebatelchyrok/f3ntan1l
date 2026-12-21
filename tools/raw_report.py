@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""SAM-U: отчёт сборки по dota::unsafe — «кто, что и зачем».
+"""SAM-206: отчёт сборки по dota::raw — «кто, что и зачем».
 
-Каждый вызов unsafe-слоя несёт `unsafe::why<"текст">`; текст попадает в
+Каждый вызов raw-слоя несёт `raw::why<"текст">`; текст попадает в
 реестр хоста (инспектор) и сюда. Скрипт сканирует плагины и выдаёт таблицу
 «файл:строка | причина», а с --check падает, если:
-  * файл подключает <dota/unsafe.hpp>, но не объявляет манифест
+  * файл подключает <dota/raw.hpp>, но не объявляет манифест
     `DotaPluginCaps` (без объявления хост не даст вербов — плагин мёртв);
-  * вызов unsafe-операции без why<"..."> (причину нельзя пропустить);
+  * вызов raw-операции без why<"..."> (причину нельзя пропустить);
   * причина пустая или короче 8 символов («why<"x">» не объяснение);
-  * unsafe.hpp подключён вне plugins/experimental, plugins/unsafe и sdk/.
+  * raw.hpp подключён вне plugins/experimental, plugins/unsafe и sdk/.
 
 Использование:
-  python tools/unsafe_report.py                 # таблица в stdout
-  python tools/unsafe_report.py --check         # то же + гейт (код 1 при нарушении)
-  python tools/unsafe_report.py --out report.md # сохранить Markdown
+  python tools/raw_report.py                 # таблица в stdout
+  python tools/raw_report.py --check         # то же + гейт (код 1 при нарушении)
+  python tools/raw_report.py --out report.md # сохранить Markdown
 """
 from __future__ import annotations
 
@@ -25,13 +25,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 SCAN = [REPO / "plugins"]
 ALLOWED_DIRS = ("plugins/experimental/", "plugins/unsafe/")
-INCLUDE = re.compile(r'#\s*include\s*[<"]dota/unsafe\.hpp[>"]')
+INCLUDE = re.compile(r'#\s*include\s*[<"]dota/raw\.hpp[>"]')
 MANIFEST = re.compile(r"\bDotaPluginCaps\b")
 WHY = re.compile(r'why\s*<\s*"((?:\\.|[^"\\])*)"\s*>')
-# Вызовы unsafe-операций: us::Peek<..>( / unsafe::Detour<..>::Install( и т.п.
+# Вызовы raw-операций: us::Peek<..>( / raw::Detour<..>::Install( и т.п.
 OPS = re.compile(
-    r"\b(?:unsafe|us)::(Peek|Poke|Read|Write|Follow|CallAt|VCall|VSlot|"
-    r"ModuleInfo|FindPattern|ResolveRel32|Detour<[^;]*?>::Install|"
+    r"\b(?:raw|us)::(Peek|Poke|Read|Write|Follow|CallAt|VCall|VSlot|"
+    r"ModuleInfo|FindPattern|ResolveRel32|Field|Step|Cancel|Table|"
+    r"Detour<[^;]*?>::Install|"
     r"VmtHook<[^;]*?>::Install)\b"
 )
 MIN_REASON = 8
@@ -55,7 +56,7 @@ def scan_file(path: Path):
     missing = []
     for m in OPS.finditer(text):
         end = text.find(";", m.end())
-        stmt = text[m.start(): end if end != -1 else m.end() + 400]
+        stmt = text[m.end(): end if end != -1 else m.end() + 400]
         if not WHY.search(stmt):
             missing.append(text.count("\n", 0, m.start()) + 1)
     return rel, uses, bool(MANIFEST.search(text)), reasons, missing
@@ -81,25 +82,25 @@ def main() -> int:
                     errors.append(f"{rel}:{line}: причина слишком короткая: '{text}'")
             if uses:
                 if not manifest:
-                    errors.append(f"{rel}: подключён <dota/unsafe.hpp>, но нет манифеста DotaPluginCaps")
+                    errors.append(f"{rel}: подключён <dota/raw.hpp>, но нет манифеста DotaPluginCaps")
                 if not rel.startswith(ALLOWED_DIRS):
-                    errors.append(f"{rel}: <dota/unsafe.hpp> вне plugins/experimental и plugins/unsafe")
+                    errors.append(f"{rel}: <dota/raw.hpp> вне plugins/experimental и plugins/unsafe")
             for line in missing:
-                errors.append(f"{rel}:{line}: unsafe-вызов без why<\"...\">")
+                errors.append(f"{rel}:{line}: raw-вызов без why<\"...\">")
 
-    lines = ["# dota::unsafe — отчёт причин", "",
+    lines = ["# dota::raw — отчёт причин", "",
              "| Файл:строка | Причина |", "|---|---|"]
     for rel, line, text in rows:
         lines.append(f"| {rel}:{line} | {text} |")
     if not rows:
-        lines.append("| — | нет unsafe-вызовов |")
+        lines.append("| — | нет raw-вызовов |")
     report = "\n".join(lines) + "\n"
     if args.out:
         Path(args.out).write_text(report, encoding="utf-8")
     else:
         sys.stdout.write(report)
     if args.check and errors:
-        sys.stderr.write("unsafe-report FAILED:\n" + "\n".join("  - " + e for e in errors) + "\n")
+        sys.stderr.write("raw-report FAILED:\n" + "\n".join("  - " + e for e in errors) + "\n")
         return 1
     return 0
 

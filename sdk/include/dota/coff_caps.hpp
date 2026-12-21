@@ -28,11 +28,11 @@ inline constexpr uint64_t kCapConfig = 1ULL << 5;   // Config_*, Storage_*
 inline constexpr uint64_t kCapDebug =
     1ULL << 6; // Profiler_*, DevTools_*, Watchdog_*, Recorder_*, Log_Write
 
-// SAM-U: сырой доступ эксперта (dota::unsafe, <dota/unsafe.hpp>): Mem_*Guarded,
+// SAM-206: сырой доступ эксперта (dota::raw, <dota/raw.hpp>): Mem_*Guarded,
 // Unsafe_Guard, Pattern_Resolve, Module_Info, Detour_*, VmtHook_*,
 // Unsafe_Ledger*. Модуль получает вербы, только если (1) хост выдал бит
 // (политика: kCapDefault) И (2) плагин объявил потребность в манифесте —
-// экспортируемой константой DotaPluginCaps (см. dota::unsafe::kManifestCaps).
+// экспортируемой константой DotaPluginCaps (см. dota::raw::kManifestCaps).
 // Самоповышение невозможно: бит нельзя запросить вербом, только объявить.
 inline constexpr uint64_t kCapRaw = 1ULL << 7;
 
