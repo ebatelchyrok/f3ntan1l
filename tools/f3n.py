@@ -677,6 +677,12 @@ def _try_syntax_compile(src: Path) -> tuple[bool | None, str]:
     Returns (True, log) on success, (False, log) on compile failure,
     (None, reason) when no toolchain is on PATH (caller falls back to stub).
     U-01: the scaffold template is really compiled, not just preflighted.
+
+    Compiles as a COFF hot-reload plugin (mirrors
+    DOTA_COFF_PREPROCESSOR_FLAGS in bzl/dota_rules.bzl): that mode needs
+    only sdk/include, while DOTA_BACKEND_DIRECT pulls the host-only
+    dota/detail/direct_resolve.hpp -> internal-sdk headers (<Windows.h>,
+    SEH), which cannot compile on Linux by design.
     """
     inc = str(REPO / "sdk" / "include")
     if os.name == "nt":
@@ -684,14 +690,15 @@ def _try_syntax_compile(src: Path) -> tuple[bool | None, str]:
         if not cxx:
             return None, "no cl/clang-cl on PATH"
         cmd = [cxx, "/nologo", "/std:c++20", "/Zs",
-               "/DDOTA_BACKEND_DIRECT", f"/I{inc}", str(src)]
+               "/DDOTA_BUILD_COFF", "/DDOTA_BACKEND_BRIDGE",
+               f"/I{inc}", str(src)]
     else:
         cxx = os.environ.get("CXX") or shutil.which("c++") or \
             shutil.which("g++") or shutil.which("clang++")
         if not cxx:
             return None, "no C++ compiler on PATH"
-        cmd = [cxx, "-fsyntax-only", "-std=c++20", "-DDOTA_BACKEND_DIRECT",
-               f"-I{inc}", str(src)]
+        cmd = [cxx, "-fsyntax-only", "-std=c++20", "-DDOTA_BUILD_COFF",
+               "-DDOTA_BACKEND_BRIDGE", f"-I{inc}", str(src)]
     try:
         proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True,
                               timeout=300)
