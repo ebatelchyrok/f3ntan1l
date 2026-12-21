@@ -1354,7 +1354,12 @@ fn-budget-check:
     # + 631 (manifest.hpp 17496 -> 18127: order_links field + BadOrderLinks;
     # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
     # re-pinned to fact.
-    $allmax = 1362870
+    # SAM-204 review fix 3: all 1366389 = 1362870 + 3519 (manifest.hpp 18127
+    # -> 21646: CheckManifest BadOrderLinks + IsOrderLinkEntry/IsOrderLinksList
+    # + ManifestOrderLinksMatch; docs/fn_tiers.json carries the same fact;
+    # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    $allmax = 1366389
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
