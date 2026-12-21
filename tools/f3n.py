@@ -12,7 +12,7 @@
   python3 tools/f3n.py explain <КОД>
   python3 tools/f3n.py doctor
   python3 tools/f3n.py ps --input <снимок.json>
-  python3 tools/f3n.py watch --src <obj> --dest <obj> [--once]
+  python3 tools/f3n.py watch --src <obj> --dest <obj> [--once] [--run CMD --cycle-out FILE]
 
 Глобальный флаг --json (до или после подкоманды) даёт машинный вывод
 для CI. Коды выхода: 0 успех, 1 провал проверки, 2 ошибка использования.
@@ -206,7 +206,7 @@ _FORM_NOTES = {
     "systems": "набор fn::Systems<...> с порядком и RunIf",
     "reactive": "только сигналы и эффекты (индикаторы, панели)",
     "brain": "dota::prediction::SmoothedVelocity + aim-прогноз (умные плагины, I)",
-    "data": "rules.json с правилами и порогами + загрузчик без кода поведения",
+    "data": "встроенные правила kFormRules с порогами + загрузчик без кода поведения",
     "features": "плагин из независимых частей-фич",
     "extension": "точка расширения dota::svc::Extension<Fn, N> для других",
     "service": "интерфейс через dota::svc::Publish, другие берут Need/Want",
@@ -434,12 +434,6 @@ def cmd_new(args: argparse.Namespace) -> int:
     (out / "plugin.cpp").write_text(
         _render_plugin(name, args.form, args.style, caps_req),
         encoding="utf-8")
-    if args.form == "data":
-        (out / "rules.json").write_text(json.dumps({
-            "rules": [{"when": "hp_below", "threshold": 350,
-                       "do": "retreat"}],
-            "thresholds": {"max_range": 1000},
-        }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out / ".f3n.manifest").write_text(json.dumps({
         "format_version": 1, "name": name, "version": "0.1.0",
         "caps_required": sorted(caps_req), "caps_optional": [],
@@ -519,7 +513,7 @@ def _tier_pins() -> tuple[int, int, int]:
         pins = json.loads((REPO / "docs" / "fn_tiers.json").read_text(encoding="utf-8"))
         return (int(pins["t0_lean"]), int(pins["t1"]), int(pins["all"]))
     except (OSError, ValueError, KeyError, TypeError):
-        return (88354, 294374, 1362239)
+        return (88354, 294371, 1362233)
 
 
 def _image_tier(size: int) -> str:
@@ -569,8 +563,9 @@ def _check_image(path: Path, req: list | None = None,
         machine, nsec, _, symptr, nsyms, _, _ = struct.unpack_from("<HHIIIHH", data, 0)
     except struct.error:
         return [("E1001", "объект усечён (не читается COFF-заголовок)")]
-    if machine not in (0x14C, 0x8664, 0xAA64):
-        return [("E1002", f"не AMD64/ARM64 COFF (machine={machine:#x})")]
+    if machine != 0x8664:
+        return [("E1002", f"не AMD64 COFF (machine={machine:#x}; "
+                          f"загрузчик требует AMD64)")]
     if nsec > _MAX_OBJ_SECTIONS:
         return [("E1011", f"секций {nsec} > hostile-cap {_MAX_OBJ_SECTIONS}")]
     if nsyms > _MAX_OBJ_SYMBOLS:
@@ -583,18 +578,32 @@ def _check_image(path: Path, req: list | None = None,
         off = 20 + i * 40
         try:
             name = struct.unpack_from("<8s", data, off)[0]
-            raw_size, _raw_ptr = struct.unpack_from("<II", data, off + 16)
+            raw_size, raw_ptr = struct.unpack_from("<II", data, off + 16)
             chars = struct.unpack_from("<I", data, off + 36)[0]
         except struct.error:
             return [("E1001", "объект усечён (таблица секций)")] + findings
         raw_total += raw_size
         sname = name.split(b"\0")[0]
-        if chars & 0x80000000 and chars & 0x40000000:
+        # Зеркало host/src/coff_loader.cpp: W^X — WRITE(0x80000000) +
+        # EXECUTE(0x20000000); сброшенные секции не маппятся и exempt.
+        # MEM_READ — 0x40000000, путать с EXECUTE нельзя (.data — WRITE|READ).
+        if not (chars & (0x800 | 0x2000000)) and \
+                chars & 0x80000000 and chars & 0x20000000:
             findings.append(("E1003", f"секция {sname!r} просит W+X"))
-        if sname in (b".tls", b".tls$"):
+        if sname == b".tls" or sname.startswith(b".tls$") or \
+                sname in (b"$TSS", b".tdata", b".tbss"):
             findings.append(("E1004", "TLS-секция запрещена"))
-        if sname.startswith(b".CRT$XCU") or sname == b".CRT":
-            findings.append(("E1005", "ненулевой .CRT$XCU (глобальные конструкторы)"))
+        if sname.startswith(b".CRT$XCU"):
+            # Загрузчик терпит нулевой payload (мёртвый слот без CRT-инита)
+            # и режет только ненулевой.
+            nonzero = False
+            if raw_ptr != 0 and raw_ptr + raw_size <= len(data) and \
+                    not (chars & 0x80):
+                seg = data[raw_ptr:raw_ptr + raw_size]
+                nonzero = any(c != 0 for c in seg)
+            if nonzero:
+                findings.append(("E1005", "ненулевой .CRT$XCU "
+                                          "(глобальные конструкторы)"))
     if raw_total > _MAX_IMAGE_BYTES:
         findings.append(("E1013", f"образ {raw_total} байт > hostile-cap {_MAX_IMAGE_BYTES}"))
     low = data.lower()
@@ -842,7 +851,8 @@ def cmd_build(args: argparse.Namespace) -> int:
             print(f"f3n build: {obj} ok (preflight clean, image E1000, тир {tier}; "
                   f"STUB — настоящая сборка: buck2 //plugins, см. f3n doctor)")
     else:
-        _emit({"ok": True, "obj": str(obj), "stub": compiled is None,
+        _emit({"ok": True, "obj": str(obj), "stub": True,
+               "compiled": compiled,
                "tier": tier, "caps": sorted(req)}, True)
     return 0
 
@@ -1130,8 +1140,10 @@ def cmd_watch(args: argparse.Namespace) -> int:
             print("usage: f3n watch --src <fresh .obj> --dest <watch path> [--once]",
                   file=sys.stderr)
         return 2
+    cycle = Path(args.cycle_out) if args.cycle_out else None
     if not args.json:
-        return f3n_watch.watch(Path(args.src), Path(args.dest), args.poll, args.once)
+        return f3n_watch.watch(Path(args.src), Path(args.dest), args.poll,
+                               args.once, args.run, cycle)
     # --json: one JSON object per sync event (CI-readable hot-reload log).
     import time as _time
     src, dest = Path(args.src), Path(args.dest)
@@ -1140,14 +1152,24 @@ def cmd_watch(args: argparse.Namespace) -> int:
                "error": "--poll must be positive"}, True)
         return 2
     known: str | None = None
+    rerun_code = 0
     try:
         while True:
             known, changed, note = f3n_watch.sync_once(src, dest, known)
             if note != "unchanged":
                 _emit({"ok": True, "synced": changed, "src": str(src),
                        "dest": str(dest), "note": note}, True)
+            if changed and args.run:
+                rerun_code, _secs = f3n_watch.run_rerun(args.run)
+                if rerun_code != 0:
+                    _emit({"ok": False, "code": "F3N_BUILD",
+                           "error": f"rerun exited {rerun_code}, keeping watch"},
+                          True)
+                f3n_watch.record_cycle(cycle, _secs, note)
             if args.once:
-                return 0 if known is not None else 1
+                if known is None:
+                    return 1
+                return 1 if rerun_code != 0 else 0
             _time.sleep(args.poll)
     except KeyboardInterrupt:
         return 0
@@ -1157,7 +1179,8 @@ def _ns(**kw) -> argparse.Namespace:
     base = {"json": False, "form": "plugin", "style": "think", "caps": None,
             "dir": None, "plugin": None, "stub_ok": False, "src": None,
             "out": None, "input": None, "code": None, "all": False,
-            "dest": None, "poll": 0.5, "once": False}
+            "dest": None, "poll": 0.5, "once": False, "run": None,
+            "cycle_out": None}
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -1233,9 +1256,12 @@ def self_test() -> int:
         check("new-all-forms-styles", ok, "; ".join(worst[:3]))
         if _mg is not None:
             sys.path.remove(str(REPO / "tools" / "check"))
-        # data form ships a rules file; free form wires free functions.
+        # data form embeds its rules (kFormRules): no sidecar file that
+        # pack would reject and no silent divergence from the template.
         check("new-data-rules",
-              (Path(td) / "t_data_think" / "rules.json").is_file())
+              "kFormRules" in (Path(td) / "t_data_think" / "plugin.cpp").read_text(
+                  encoding="utf-8") and
+              not (Path(td) / "t_data_think" / "rules.json").exists())
         check("new-free-fns",
               "FreeInit" in (Path(td) / "t_free_think" / "plugin.cpp").read_text(
                   encoding="utf-8"))
@@ -1317,6 +1343,45 @@ def self_test() -> int:
         noentry.write_bytes(bytes(raw))
         check("image-E1010", any(c == "E1010" for c, _ in _check_image(noentry)))
 
+        # W^X / TLS / XCU mirror host/src/coff_loader.cpp bit-for-bit.
+        def _patched(caps: tuple[int, int], sec: int,
+                     name: bytes | None = None, chars: int | None = None,
+                     machine: int | None = None) -> Path:
+            raw = bytearray(f3p._synthetic_obj(*caps))
+            if machine is not None:
+                struct.pack_into("<H", raw, 0, machine)
+            if name is not None:
+                raw[20 + sec * 40:20 + sec * 40 + 8] = name
+            if chars is not None:
+                struct.pack_into("<I", raw, 20 + sec * 40 + 36, chars)
+            p = Path(td) / f"p{sec}_{abs(hash((name, chars, machine))) % 99991}.obj"
+            p.write_bytes(bytes(raw))
+            return p
+
+        wx = _patched((8, 0), 1, chars=0xA0000020)  # WRITE|EXECUTE .text
+        check("image-E1003", any(c == "E1003" for c, _ in _check_image(wx)))
+        wr = _patched((8, 0), 1, chars=0xC0000040)  # WRITE|READ .text: clean
+        check("image-E1003-read-clean",
+              not any(c == "E1003" for c, _ in _check_image(wr)))
+        tls = _patched((8, 0), 1, name=b".tls$AA\0")
+        check("image-E1004-tls-sub",
+              any(c == "E1004" for c, _ in _check_image(tls)))
+        tss = _patched((8, 0), 1, name=b"$TSS\0\0\0\0")
+        check("image-E1004-tss",
+              any(c == "E1004" for c, _ in _check_image(tss)))
+        xcu_zero = _patched((0, 0), 0, name=b".CRT$XCU")
+        check("image-E1005-zero-clean",
+              not any(c == "E1005" for c, _ in _check_image(xcu_zero)))
+        xcu_nonzero = _patched((8, 0), 0, name=b".CRT$XCU")
+        check("image-E1005-nonzero",
+              any(c == "E1005" for c, _ in _check_image(xcu_nonzero)))
+        i386 = _patched((8, 0), 0, machine=0x14C)
+        check("image-E1002-i386",
+              any(c == "E1002" for c, _ in _check_image(i386)))
+        arm64 = _patched((8, 0), 0, machine=0xAA64)
+        check("image-E1002-arm64",
+              any(c == "E1002" for c, _ in _check_image(arm64)))
+
     # preflight sees through comments/strings, catches spaced std:: uses.
     with tempfile.TemporaryDirectory() as td:
         def _noisy(text: str) -> Path:
@@ -1347,6 +1412,27 @@ def self_test() -> int:
     # CLI surface: --json after the subcommand, usage codes, watch --json.
     check("json-after-subcommand",
           build_parser().parse_args(["new", "demo", "--json"]).json is True)
+    check("json-before-subcommand",
+          build_parser().parse_args(["--json", "new", "demo"]).json is True)
+    check("json-before-doctor",
+          build_parser().parse_args(["--json", "doctor"]).json is True)
+    check("json-either-position-agree",
+          build_parser().parse_args(["--json", "watch", "--src", "a",
+                                     "--dest", "b"]).json is True and
+          build_parser().parse_args(["watch", "--src", "a", "--dest", "b",
+                                     "--json"]).json is True)
+    # End-to-end: global --json reaches the command (was silently dropped).
+    import io as _io
+    import contextlib as _ctxlib
+    _buf = _io.StringIO()
+    with _ctxlib.redirect_stdout(_buf):
+        _drc = main(["--json", "doctor"])
+    try:
+        _ddoc = json.loads(_buf.getvalue())
+    except ValueError:
+        _ddoc = None
+    check("json-before-doctor-emits-json",
+          _drc in (0, 1) and isinstance(_ddoc, dict) and "checks" in _ddoc)
     check("explain-no-code-is-usage", main(["explain"]) == 2)
     with tempfile.TemporaryDirectory() as td:
         wsrc = Path(td) / "in.obj"
@@ -1355,6 +1441,12 @@ def self_test() -> int:
         check("watch-json-once",
               cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True,
                              json=True)) == 0 and wdst.read_bytes() == b"v1")
+        cyc = Path(td) / "cycle.jsonl"
+        check("watch-run-cycle-out",
+              cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True,
+                             run=sys.executable + " -c 'pass'",
+                             cycle_out=str(cyc))) == 0 and
+              len(cyc.read_text(encoding="utf-8").splitlines()) == 1)
 
     # doctor names a cause + fix on a toolchain-less PATH.
     checks = _doctor_checks()
@@ -1390,8 +1482,11 @@ def self_test() -> int:
 
 
 def _add_json(p: argparse.ArgumentParser) -> None:
-    # --json works both before and after the subcommand (CI ergonomics).
-    p.add_argument("--json", action="store_true", help="machine-readable output for CI")
+    # --json works both before and after the subcommand (CI ergonomics):
+    # SUPPRESS keeps the subparser from overwriting a global --json with
+    # its own default (argparse would otherwise reset it to False).
+    p.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                   help="machine-readable output for CI")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1441,6 +1536,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dest", default=None)
     p.add_argument("--poll", type=float, default=0.5)
     p.add_argument("--once", action="store_true")
+    p.add_argument("--run", default=None,
+                   help="rerun this shell-split command on every change (SAM-221)")
+    p.add_argument("--cycle-out", default=None,
+                   help="append one {seconds} JSON line per synced change")
     return ap
 
 

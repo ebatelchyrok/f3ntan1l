@@ -166,6 +166,11 @@ jobs:
       - name: error index gate
         if: ${{ !cancelled() }}
         run: just errors-check
+      # SAM-213 (plan_v3 U): единый CLI f3n — цепочка new->build->test->pack
+      # и explain-all покрыты f3n --self-test.
+      - name: f3n CLI self-test
+        if: ${{ !cancelled() }}
+        run: just f3n-check
       # SAM-188 (plan_v3 F-21): новые fn/-заголовки собираются каждый
       # отдельно, без исключений и RTTI, под Clang и GCC (требование
       # CRT-free COFF из AGENTS.md §3; MSVC-сторону покрывает build-test).
