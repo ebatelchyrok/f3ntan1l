@@ -482,8 +482,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # SAM-201 review round 1: 11768611 + 197 (cast_types.hpp AbilityState::NoHealth
 # + Describe case; closure membership unchanged at 82 files) = 11768808,
 # re-measured via this tool's output; re-pinned to fact.
+# SAM-205 (plan_v3 B3-9): 11768808 -> 11859301 (+90493): entities.hpp gains
+# CNPC::PosIn returning fn::Estimate, so fn/estimate.hpp + its transitives
+# (fn/hash, fn/rand, fn/refined, fn/str, fn/units: +88804) enter the lion
+# closure, plus entities.hpp +1435 and types.hpp HPRemoval +254; nothing
+# leaves the closure. Re-pinned to fact via this tool's output.
 # Merge SAM-208 + dev SAM-201 (earlier attempt, union): 11765280 (base) + 801
-# (HEAD SAM-208) + 3528 (dev SAM-201 + review round 1, disjoint files) =
+# (SAM-208) + 3528 (dev SAM-201 + review round 1, disjoint files) =
 # 11769609 at 82 files, re-measured via this tool's output on the merged
 # tree (file count unchanged, omni ratio steady at 2.27x); re-pinned to fact.
 # Merge SAM-195 + dev SAM-201 (dev side of this merge, union): 11768808 (dev:
@@ -494,14 +499,47 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 11771541 at 82 files, re-measured via this tool's output on the merged
 # tree (per-side deltas add exactly, no member left the closure, omni ratio
 # steady at ~2.27x); re-pinned to fact.
-# Merge SAM-208 + dev SAM-195/SAM-201 (this merge, union of both sides above):
-# 11771541 (dev: SAM-201 + SAM-195 Exec verbs) + 801 (HEAD-only SAM-208:
+# Merge SAM-205 + dev SAM-195/SAM-201 (this merge, union): 11859301 (HEAD
+# SAM-205: estimate.hpp transitives + entities.hpp + types.hpp, 88 files) +
+# 2733 (dev-only SAM-195 Exec verbs: bridge_def +1013, abi_autogen +538,
+# CI fix 2 +234, round 2 +948, disjoint files) = 11862034 at 88 files,
+# re-measured via this tool's output on the merged tree (per-side deltas add
+# exactly, omni ratio steady at 2.25x); re-pinned to fact.
+# SAM-205 CI fix 3 (Velocity reads m_vecAbsVelocity): 11862034 -> 11862141
+# (+107: entities.hpp gains the canonical-field comment + multiline return,
+# nothing enters or leaves the closure); re-measured via this tool's output.
+# SAM-205 review-fix 1 (round-1 findings: planar WorldVec::Length +
+# Length3D + docs, damage/forecast/timer fixes, e60): 11862141 -> 11862539
+# (+398, 88 files: only closure members changed — damage.hpp, forecast.hpp,
+# detail/spaces_types.hpp, enum tables; spaces.hpp/timers.hpp are NOT in the
+# lion closure, verified by re-resolving the closure with this tool's own
+# resolve_include roots). Round-2 edits keep the closure at 88 files /
+# 11862539 bytes (two identical runs of this tool + independent recount);
+# re-pinned to fact.
+# Merge SAM-208 + dev SAM-195/SAM-201 (dev side of this merge, union of both
+# sides above): 11771541 (dev: SAM-201 + SAM-195 Exec verbs) + 801 (SAM-208:
 # reliability.hpp FlightRecorder chain_id + services.hpp Contract +
 # particles/monitors/menu/context, disjoint files) = 11772820 at 82 files
 # (+1279 over the dev pin: +801 SAM-208 headers + 478 union history
 # comments in abi_autogen.hpp, both in the closure),
 # re-measured via this tool's output on the merged tree; re-pinned to fact.
-CLOSURE_BYTES_PIN = 11772820
+# Merge SAM-205 + dev SAM-208/SAM-195/SAM-201 (this merge, union):
+# 11862539 (HEAD: SAM-205 + SAM-195/SAM-201) + 1279 (dev-only SAM-208:
+# +801 reliability.hpp/services.hpp/monitors/menu/context headers + 478
+# union history comments in abi_autogen.hpp, both in the closure,
+# disjoint from SAM-205's files) = 11863818 at 88 files, re-measured via
+# this tool's output on the merged tree (per-side deltas add exactly,
+# file count unchanged); re-pinned to fact.
+# SAM-206 (plan_v3 B3-23, dev side of this merge): +137 (unsafe_abi.hpp 4607
+# -> raw_abi.hpp 4748 rename + ABI-freeze notes, bridge_def.hpp -4 comment
+# renames; closure membership unchanged, disjoint files).
+# Merge SAM-205 + dev SAM-206 (this merge, union): 11863818 (HEAD: SAM-205 +
+# SAM-195/SAM-201 + SAM-208, 88 files) + 137 (dev-only SAM-206 raw rename,
+# raw_abi.hpp 4748 in the closure via bridge_def.hpp, disjoint files) =
+# 11863955 at 88 files, re-measured via this tool's output on the merged
+# tree (per-side deltas add exactly, file count unchanged, omni ratio steady
+# at ~2.26x); re-pinned to fact.
+CLOSURE_BYTES_PIN = 11863955
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

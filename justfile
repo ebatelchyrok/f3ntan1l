@@ -440,6 +440,18 @@ fenv-schema-dump *args="":
 replay *args="":
     python tools/f3n_replay.py {{args}}
 
+# SAM-221: static lint of script flaws (plan_v3 U-06).
+lint *args="":
+    python tools/f3n_lint.py {{args}}
+
+# SAM-221: fast edit loop (plan_v3 U-07).
+watch *args="":
+    python tools/f3n_watch.py {{args}}
+
+# SAM-221: golden test of the B4-2 recording.
+replay-golden:
+    python tools/f3n_replay.py golden tests/data/replay_golden_min.fdrp tests/data/replay_golden_min.expected
+
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 test:
     . ./tools/dev.ps1
@@ -1501,7 +1513,11 @@ gen-budget:
     # (new generated heroes/facets.gen.hpp, 35115 B, generator-faithful via
     # tools/gen_facet_enums.py --check clean, 339 facets; sole generated/ delta
     # since the pin) -> 24891990 re-pinned to fact.
-    $genMax = 24891990
+    # SAM-205 (plan_v3 B3-9): +16 B re-measured on the merged tree (DamageType
+    # gains HPRemoval in types.hpp, generator-faithful via
+    # tools/gen_enum_strings.py --check clean; sole generated/ delta since
+    # the pin) -> 24892006 re-pinned to fact.
+    $genMax = 24892006
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
@@ -2222,7 +2238,7 @@ kv-schema-check:
 
 # SAM-160 (plan_v3 V-01): слои и правила зависимостей (docs/layers.md).
 # Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
-# рёбра fn->sdk, sdk->host, host<->plugins и unsafe вне experimental/unsafe.
+# рёбра fn->sdk, sdk->host, host<->plugins и raw вне experimental/unsafe.
 # just check-layers
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 check-layers:
@@ -2261,14 +2277,25 @@ migrate-pending-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
-# SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
+# SAM-206: отчёт причин dota::raw («кто, что и зачем») + гейт: манифест
 # DotaPluginCaps, причина у каждого вызова, подключение только из
 # plugins/experimental и plugins/unsafe. Stdlib-only python.
-# just unsafe-report
+# just raw-report
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
-unsafe-report:
+raw-report:
     $ErrorActionPreference = 'Stop'
-    python tools/unsafe_report.py --check
+    python tools/raw_report.py --check
+    exit $LASTEXITCODE
+
+# SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw).
+# Grep-гейт: старое имя не встречается ни в коде, ни в активных доках;
+# удалённые файлы отсутствуют. Stdlib-only python, секунды. just raw-grep-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+raw-grep-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codemod_unsafe_to_raw.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/codemod_unsafe_to_raw.py --check
     exit $LASTEXITCODE
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:

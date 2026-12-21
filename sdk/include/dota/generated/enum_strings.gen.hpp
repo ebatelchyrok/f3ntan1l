@@ -173,9 +173,9 @@ template <> struct ::fn::EnumInfo<::dota::Enum::Attribute> {
 };
 template <> struct ::fn::EnumInfo<::dota::Enum::DamageType> {
     static constexpr std::string_view kName = "DamageType";
-    static constexpr size_t kCount = 3;
-    static constexpr std::array<uint8_t, 3> kRaw = {1, 2, 4};
-    static constexpr std::array<std::string_view, 3> kNames = {"Physical", "Magical", "Pure"};
+    static constexpr size_t kCount = 4;
+    static constexpr std::array<uint8_t, 4> kRaw = {1, 2, 4, 8};
+    static constexpr std::array<std::string_view, 4> kNames = {"Physical", "Magical", "Pure", "HPRemoval"};
 };
 template <> struct ::fn::EnumInfo<::dota::Enum::HumanizerMode> {
     static constexpr std::string_view kName = "HumanizerMode";

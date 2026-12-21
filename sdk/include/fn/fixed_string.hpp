@@ -2,7 +2,7 @@
 
 // fn::FixedString<N>: compile-time string usable as a class-type NTTP (P0732).
 // Structural, constexpr, no allocation, no CRT. Used for names in templates
-// (unsafe::Field<"...">, EventOf<"...">, config keys).
+// (raw::Field<"...">, EventOf<"...">, config keys).
 
 #include <cstddef>
 #include <cstdint>
