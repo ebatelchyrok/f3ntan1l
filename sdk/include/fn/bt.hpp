@@ -484,12 +484,13 @@ public:
   // Low-level: ser::WriteMessage поверх reflect-агрегата, без вербов.
   // Cost: O(узлы + слоты), два прохода; без аллокаций.
   // Thread: owning thread.
-  bool Save(uint8_t *buf, size_t cap, size_t &out_n) const noexcept {
-    if (!Usable())
+  bool Save(uint8_t *buf, size_t cap, size_t &out_n,
+            uint16_t root = 0) const noexcept {
+    if (!Usable() || root >= n_)
       return false;
     TreeSnapshot snap{};
     snap.spec = spec_id_;
-    snap.root_status = status_[0];
+    snap.root_status = status_[root];
     for (uint16_t i = 0; i < n_; ++i) {
       if (snap.status.Push(status_[i]).IsErr())
         return false;
@@ -515,8 +516,9 @@ public:
     return true;
   }
 
-  // What: восстановить рантайм (чужой/битый снимок — false; зовёт Reset).
-  // Low-level: ser::ParseMessage + проверки, без вербов.
+  // What: восстановить рантайм (чужой/битый снимок — false, живой конфиг
+  // и доска не меняются).
+  // Low-level: ser::ParseMessage + полная проверка до мутации, без вербов.
   // Cost: O(узлы + слоты), без аллокаций.
   // Thread: owning thread.
   bool Restore(const uint8_t *buf, size_t n, uint16_t root,
@@ -537,9 +539,14 @@ public:
     if (snap.board.i64.Size() > 16 || snap.board.f64.Size() > 16 ||
         snap.board.b.Size() > 8)
       return false;
+    // Сначала валидируем весь снимок, только потом мутируем: иначе битый
+    // статус на i>0 возвращал бы false с уже заменёнными узлами 0..i-1
+    // (смешанное состояние вместо атомарного отказа).
     for (uint16_t i = 0; i < n_; ++i) {
       if (snap.status[i] > static_cast<uint8_t>(BrickStatus::Cancelled))
         return false;
+    }
+    for (uint16_t i = 0; i < n_; ++i) {
       status_[i] = snap.status[i];
       cursor_[i] = snap.cursor[i];
       stamp_[i] = snap.stamp[i];
@@ -734,8 +741,13 @@ private:
   // Thread: owning thread.
   BrickStatus TickNode(uint16_t i, void *ctx, float now_sec, float dt_sec,
                        uint16_t depth = 0) noexcept {
-    if (i >= n_ || depth > n_)
-      return BrickStatus::Failure; // битая спека без Validate
+    if (i >= n_ || depth > n_) {
+      // Битая спека без Validate (цикл/мусор) либо переполнение глубины:
+      // диагностируем в трассу, а не молчим.
+      if (i < n_)
+        Note(i, BrickStatus::Failure, now_sec, nodes_[i].key);
+      return BrickStatus::Failure;
+    }
     const NodeDesc &d = nodes_[i];
     switch (d.kind) {
     case Kind::Leaf: {
@@ -754,20 +766,22 @@ private:
       Note(i, s, now_sec, d.key);
       return s;
     }
+    // Хелперы получают тот же depth, детям отдают depth+1: +1 на уровень
+    // спеки (раньше было +2 — глубокие валидные спеки упирались в гард).
     case Kind::Sequence:
-      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/false, depth + 1);
+      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/false, depth);
     case Kind::Selector:
-      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/true, depth + 1);
+      return TickSequence(i, ctx, now_sec, dt_sec, /*select=*/true, depth);
     case Kind::Parallel:
-      return TickParallel(i, ctx, now_sec, dt_sec, depth + 1);
+      return TickParallel(i, ctx, now_sec, dt_sec, depth);
     case Kind::Repeat:
-      return TickRepeat(i, ctx, now_sec, dt_sec, depth + 1);
+      return TickRepeat(i, ctx, now_sec, dt_sec, depth);
     case Kind::Retry:
-      return TickRetry(i, ctx, now_sec, dt_sec, depth + 1);
+      return TickRetry(i, ctx, now_sec, dt_sec, depth);
     case Kind::Timeout:
-      return TickTimeout(i, ctx, now_sec, dt_sec, depth + 1);
+      return TickTimeout(i, ctx, now_sec, dt_sec, depth);
     case Kind::Cooldown:
-      return TickCooldown(i, ctx, now_sec, dt_sec, depth + 1);
+      return TickCooldown(i, ctx, now_sec, dt_sec, depth);
     case Kind::Invert: {
       const BrickStatus s = TickNode(static_cast<uint16_t>(d.first_child), ctx,
                                      now_sec, dt_sec, depth + 1);
@@ -787,8 +801,9 @@ private:
       }
       const bool ok = d.cond != nullptr && d.cond(ctx);
       if (!ok) {
-        if (static_cast<BrickStatus>(status_[c]) == BrickStatus::Running)
-          ResetSubtree(c, now_sec, detail::kReasonPreempt);
+        // Сброс всегда, а не только Running: иначе ранее успешный ребёнок
+        // остаётся Success в NodeStatus/инспекторе под упавшим Guard.
+        ResetSubtree(c, now_sec, detail::kReasonPreempt);
         Note(i, BrickStatus::Failure, now_sec, d.key);
         return BrickStatus::Failure;
       }
@@ -828,6 +843,15 @@ private:
         cursor_[i] = k;
         Note(i, BrickStatus::Running, now_sec, d.key);
         return BrickStatus::Running;
+      }
+      // Idle/Cancelled от листа — нарушение контракта (лист обязан вернуть
+      // Running/Success/Failure): это Failure с записью, а не молчаливый
+      // проход (Sequence) или тихий вклад в общий Failure (Selector).
+      if (s == BrickStatus::Idle || s == BrickStatus::Cancelled) {
+        AbortSiblings(i, k, now_sec);
+        cursor_[i] = -1;
+        Note(i, BrickStatus::Failure, now_sec, d.key);
+        return BrickStatus::Failure;
       }
       const bool terminal =
           select ? (s == BrickStatus::Success) : (s == BrickStatus::Failure);
