@@ -47,6 +47,8 @@
 #include "dota/ticket.hpp"
 #include "dota/types.hpp"
 #include "fn/crt.hpp"
+#include "fn/estimate.hpp"
+#include "fn/hash.hpp"
 #include "fn/manifest.hpp"
 #include "fn/ring_buffer.hpp"
 
@@ -551,6 +553,61 @@ LinkAuth<Ctx> AuthorizeOrderLinks(const LinkDecl<Ctx> *decls, uint32_t n,
   return out;
 }
 
+// Источник ордера M-04 (поле OrderSpec::origin как Hash32): приказы игрока,
+// плагина, намерения, плана и хоста различаются только меткой — транспорт V1
+// её не везёт, конвейер и подписчики фильтруют по ней. Значения —
+// compile-time FNV-1a, никаких строк в рантайме (инвариант Zero-Magic-Strings).
+inline constexpr Hash32 kOriginUser = 0x60785EF2u; // == fn::Fnv1a32("user")
+inline constexpr Hash32 kOriginHost = 0xAFFEA56Fu; // == fn::Fnv1a32("host")
+inline constexpr Hash32 kOriginPluginSalt = 0x13BA397Au; // == Fnv1a32("plugin")
+inline constexpr Hash32 kOriginIntentSalt = 0x0E27E4Bu; // == Fnv1a32("intent")
+inline constexpr Hash32 kOriginPlanSalt = 0xB7CBC712u; // == fn::Fnv1a32("plan")
+static_assert(kOriginUser == fn::Fnv1a32("user"), "kOriginUser digest drift");
+static_assert(kOriginHost == fn::Fnv1a32("host"), "kOriginHost digest drift");
+static_assert(kOriginPluginSalt == fn::Fnv1a32("plugin"),
+              "kOriginPluginSalt digest drift");
+static_assert(kOriginIntentSalt == fn::Fnv1a32("intent"),
+              "kOriginIntentSalt digest drift");
+static_assert(kOriginPlanSalt == fn::Fnv1a32("plan"), "kOriginPlanSalt drift");
+
+// What: источник ордера — приказ игрока (M-04: проходит конвейер наравне с
+// остальными, по умолчанию тир Override, правится только звеном с kCapUserOrders).
+// Low-level: сравнение хэша, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr bool IsUserOrigin(Hash32 origin) noexcept {
+  return origin == kOriginUser;
+}
+
+// What: метка ордера плагина по стабильному ID из списка пользователя.
+// Low-level: FNV-соль + умножение, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr Hash32 PluginOrigin(uint32_t plugin) noexcept {
+  return static_cast<Hash32>(kOriginPluginSalt ^
+                             (static_cast<Hash32>(plugin) * 16777619u));
+}
+
+// What: метка ордера намерения/плана по id цепочки (M-02: событие →
+// намерение → ордер; младшие 32 бита смешанного id достаточно уникальны для
+// локальной метки диагностики).
+// Low-level: FNV-микширование соли, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr Hash32 IntentOrigin(uint64_t intent_id) noexcept {
+  return static_cast<Hash32>(detail_pipe::MixId(intent_id, kOriginIntentSalt) &
+                             0xFFFFFFFFULL);
+}
+
+// What: метка ордера плана по id плана (см. IntentOrigin).
+// Low-level: FNV-микширование соли, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr Hash32 PlanOrigin(uint64_t plan_id) noexcept {
+  return static_cast<Hash32>(detail_pipe::MixId(plan_id, kOriginPlanSalt) &
+                             0xFFFFFFFFULL);
+}
+
 // Контекст ордера в конвейере: спека + выведенные тир/слот + жизнь +
 // цепочка для рекордера + версии мира для оптимистической проверки.
 struct OrderCtx {
@@ -568,6 +625,9 @@ struct OrderCtx {
   orders::OrderError error = orders::OrderError::Internal; // тип Failed
   bool own = true;         // ордер свой для владельца цепочки (M-12)
   bool user_order = false; // origin == User (M-04): только с kCapUserOrders
+  Duration expected_ack{}; // ожидаемое время Sent→Acked (M-03): ставит
+                           // ApplyExpectedAck из оценки задержки; дедуп держит
+                           // повтор, пока оно не истекло (Ticket::Overdue)
   bool coalesced = false;      // Replaced коалесценцией (уплотнить), не боем
   uint32_t replaced_by = 0;    // победитель при Replaced (kNoPlugin = нет)
   Ticket *ticket = nullptr;    // опциональный borrow: исход зеркалится в него
@@ -1202,7 +1262,22 @@ inline OrderCtx MakeCtx(const OrderSpec &spec, uint32_t plugin, uint64_t tick,
   c.plugin = plugin;
   c.tick = tick;
   c.chain = chain;
+  c.user_order = IsUserOrigin(spec.origin);
   return c;
+}
+
+// What: собрать контекст приказа игрока (M-04): origin=User, тир Override
+// по умолчанию (никем не перебивается). Явно выбранный автором приоритет
+// не трогает: правит только дефолтный StandardCast → PanicInterrupt.
+// Low-level: MakeCtx поверх помеченной спеки, без вербов хоста.
+// Cost: копия спеки, без аллокаций.
+// Thread: игровой.
+inline OrderCtx MakeUserCtx(OrderSpec spec, uint32_t plugin, uint64_t tick,
+                            OrderChain chain) noexcept {
+  spec.origin = kOriginUser;
+  if (spec.priority == Enum::OrderPriority::StandardCast)
+    spec.priority = Enum::OrderPriority::PanicInterrupt;
+  return MakeCtx(spec, plugin, tick, chain);
 }
 
 // What: проверка присутствия полей спеки (M-02 validate): тот же
@@ -1423,9 +1498,22 @@ template <size_t Cap = 64> struct DedupeWindow {
   // Cost: O(Cap), без аллокаций.
   // Thread: игровой.
   bool SeenOrAdd(uint64_t key, uint64_t tick, uint64_t window_ticks) noexcept {
+    return SeenOrAddGrace(key, tick, window_ticks, window_ticks);
+  }
+
+  // What: проверить ключ с окном ожидаемого подтверждения (M-03): повтор
+  // внутри max(window_ticks, expected_ticks) — дроп; просроченный ключ
+  // обновляется и пропускается (намерение повторяют сверщики, Y-12).
+  // Low-level: линейный скан кольца, без вербов хоста.
+  // Cost: O(Cap), без аллокаций.
+  // Thread: игровой.
+  bool SeenOrAddGrace(uint64_t key, uint64_t tick, uint64_t window_ticks,
+                      uint64_t expected_ticks) noexcept {
+    const uint64_t hold =
+        window_ticks > expected_ticks ? window_ticks : expected_ticks;
     for (uint32_t i = 0; i < n_; ++i) {
       const Entry &e = entries_[i];
-      if (e.key == key && tick >= e.tick && tick - e.tick <= window_ticks)
+      if (e.key == key && tick >= e.tick && tick - e.tick <= hold)
         return true;
     }
     entries_[head_] = Entry{key, tick};
@@ -1460,6 +1548,31 @@ template <size_t Cap>
 bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w,
                  uint64_t window_ticks) noexcept {
   if (w.SeenOrAdd(IdempotencyKey(c.spec), c.tick, window_ticks)) {
+    c.Fail("duplicate order", orders::OrderError::Denied);
+    return false;
+  }
+  return true;
+}
+
+// What: дедупликация с окном ожидаемого подтверждения (M-03): повтор
+// держится, пока не истёк max(window_ticks, expected_ack * фактор просрочки
+// в тиках); просроченный ключ обновляется и пропускается. Без оценки
+// (expected_ack == 0) — как обычная DedupeOrder.
+// Low-level: IdempotencyKey + DedupeWindow::SeenOrAddGrace, без вербов.
+// Cost: O(Cap), без аллокаций.
+// Thread: игровой.
+template <size_t Cap>
+bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w, uint64_t window_ticks,
+                 float tick_dt) noexcept {
+  uint64_t expected_ticks = window_ticks;
+  if (c.expected_ack.seconds > 0.0f && tick_dt > 0.0f) {
+    const float t =
+        (c.expected_ack.seconds * kNoAckOverdueFactor) / tick_dt;
+    if (t > 0.0f && t < 9000000.0f)
+      expected_ticks = static_cast<uint64_t>(t + 0.5f);
+  }
+  if (w.SeenOrAddGrace(IdempotencyKey(c.spec), c.tick, window_ticks,
+                       expected_ticks)) {
     c.Fail("duplicate order", orders::OrderError::Denied);
     return false;
   }
@@ -1536,6 +1649,8 @@ struct Conflict {
   uint32_t loser = 0;
   OrderTier winner_tier = OrderTier::Action;
   OrderTier loser_tier = OrderTier::Action;
+  Hash32 winner_origin = 0; // M-04: чьё намерение победило (User/Plugin/...)
+  Hash32 loser_origin = 0;  // M-04: чьё намерение перебито
   const char *why = nullptr; // статическая причина ("higher tier", ...)
 };
 
@@ -1631,6 +1746,8 @@ uint32_t Arbitrate(OrderCtx *ctxs, uint32_t n, const uint32_t *plugin_rank,
       c.loser = ctxs[lose].plugin;
       c.winner_tier = ctxs[win].tier;
       c.loser_tier = ctxs[lose].tier;
+      c.winner_origin = ctxs[win].spec.origin;
+      c.loser_origin = ctxs[lose].spec.origin;
       c.why = why;
       journal.Push(c);
       ++conflicts;
@@ -1690,7 +1807,8 @@ template <size_t Cap>
 LinkFlow RunOrderPipeline(OrderCtx &ctx, PipeRunner<OrderCtx> &links,
                          const PipeAuth &auth, const NormProbes &probes,
                          DedupeWindow<Cap> *dedupe,
-                         uint64_t dedupe_window_ticks) noexcept {
+                         uint64_t dedupe_window_ticks,
+                         float tick_dt = 1.0f / 30.0f) noexcept {
   // Слайсы стадий на стеке тика: сохраняют резолвленный порядок внутри
   // стадии. Манифест — единственный источник звеньев продакшена
   // (kMaxManifestOrderLinks — предел и здесь: больше — отказ, не тихий срез).
@@ -1795,8 +1913,11 @@ LinkFlow RunOrderPipeline(OrderCtx &ctx, PipeRunner<OrderCtx> &links,
     return commit_replaced();
   if (f != LinkFlow::Continue)
     return stop_undecided();
+  // Дедуп с окном ожидаемого подтверждения (M-03): повтор внутри
+  // max(window_ticks, expected_ack * фактор просрочки) — дроп; просроченный
+  // ключ обновляется и пропускается. Без оценки — обычное окно.
   if (dedupe != nullptr &&
-      !DedupeOrder(ctx, *dedupe, dedupe_window_ticks))
+      !DedupeOrder(ctx, *dedupe, dedupe_window_ticks, tick_dt))
     return LinkFlow::Stop;
   f = RunStageSlice(slices[kRest], counts[kRest], ctx, auth);
   if (f == LinkFlow::Replace)
@@ -1944,5 +2065,292 @@ private:
 template <class... Steps>
 constexpr Saga<Steps...>::Saga(Steps... steps) noexcept
     : steps_(steps...) {}
+
+// Оценка задержки Sent→Acked по виду ордера (M-03/O-22): скользящие медиана
+// и квантиль по последним подтверждениям. Хост ведёт такую оценку на каждый
+// вид и отдаёт как g.Net().OrderLatency(); прогноз (A-11), антифейл (O) и
+// планировщики (I) считают по ней, «когда действие реально начнётся».
+
+// What: скользящая оценка задержки одного вида ордера: кольцо последних Cap
+// выборок, медиана и квантиль — в Estimate с доверием по заполненности.
+// Тикрейт учитывается квантованием медианы вверх до целого тика.
+// Low-level: fn::Distribution поверх Duration, без вербов хоста.
+// Cost: O(Cap^2) на чтение (сортировка вставками), O(1) на Observe.
+// Thread: любой (владелец синхронизирует сам).
+template <size_t Cap = 16> struct LatencyEstimator {
+  static_assert(Cap > 0, "LatencyEstimator needs Cap > 0");
+
+  // What: положить замер Sent→Acked (неположительный — игнор, не выборка).
+  // Low-level: одна копия в кольцо, без вербов хоста.
+  // Cost: O(1), без аллокаций.
+  // Thread: любой (владелец синхронизирует сам).
+  void Observe(Duration sample) noexcept {
+    if (sample.seconds > 0.0f)
+      samples_.Push(sample);
+  }
+
+  // What: число хранимых выборок (0..Cap).
+  // Low-level: поле кольца, без вербов хоста.
+  // Cost: O(1).
+  // Thread: любой.
+  uint32_t Size() const noexcept { return samples_.Size(); }
+
+  // What: медиана задержки (пусто — None).
+  // Low-level: квантиль 0.5 кольца, без вербов хоста.
+  // Cost: O(Cap^2), без аллокаций.
+  // Thread: любой.
+  fn::Option<Duration> Median() const noexcept {
+    return samples_.Quantile(0.5f);
+  }
+
+  // What: квантиль задержки q в [0, 1] (пусто — None).
+  // Low-level: квантиль кольца, без вербов хоста.
+  // Cost: O(Cap^2), без аллокаций.
+  // Thread: любой.
+  fn::Option<Duration> Tail(float q) const noexcept {
+    return samples_.Quantile(q);
+  }
+
+  // What: сбросить выборки (граница матча/записи).
+  // Low-level: присваивание пустого кольца, без вербов хоста.
+  // Cost: O(Cap).
+  // Thread: любой.
+  void Clear() noexcept { samples_ = fn::Distribution<Duration, Cap>{}; }
+
+  // What: оценка задержки как Estimate (M-03/O-22): значение — медиана,
+  // квантованная вверх до целого тика; доверие — заполненность кольца;
+  // пусто — нулевое значение с доверием 0. Модель — FNV("order-ack-latency").
+  // Low-level: медиана + целочисленная арифметика, без вербов хоста.
+  // Cost: O(Cap^2), без аллокаций.
+  // Thread: любой.
+  fn::Estimate<Duration> Estimate(float tick_hz = 30.0f) const noexcept {
+    constexpr uint32_t kModel = fn::Fnv1a32("order-ack-latency");
+    const fn::Option<Duration> med = Median();
+    if (!med.HasValue())
+      return fn::Estimate<Duration>{Duration{0.0f}, 0.0f, kModel};
+    float seconds = (*med).seconds;
+    if (tick_hz > 0.0f) {
+      const float tick_dt = 1.0f / tick_hz;
+      const float t = seconds / tick_dt;
+      if (t > 0.0f && t < 9000000.0f) {
+        int32_t q = static_cast<int32_t>(t);
+        if (static_cast<float>(q) < t)
+          ++q;
+        seconds = static_cast<float>(q) * tick_dt;
+      }
+    }
+    const float confidence =
+        static_cast<float>(samples_.Size()) / static_cast<float>(Cap);
+    return fn::Estimate<Duration>{
+        Duration{seconds}, confidence > 1.0f ? 1.0f : confidence, kModel};
+  }
+
+  fn::Distribution<Duration, Cap> samples_{};
+};
+
+// What: оценка задержки по видам ордера (M-03: хост ведёт её для каждого
+// вида): до Kinds слотов с вытеснением самого редкого; неизвестный вид —
+// пустая оценка с доверием 0, а не тихое значение чужого вида.
+// Low-level: линейный скан слотов, без вербов хоста.
+// Cost: O(Kinds) на обращение, без аллокаций.
+// Thread: любой (владелец синхронизирует сам).
+template <size_t Kinds = 8, size_t Cap = 16> struct LatencyTable {
+  static_assert(Kinds > 0, "LatencyTable needs Kinds > 0");
+  struct Slot {
+    Enum::UnitOrder kind = Enum::UnitOrder::None;
+    LatencyEstimator<Cap> est{};
+    uint32_t uses = 0;
+  };
+  Slot slots_[Kinds]{};
+
+  // What: положить замер Sent→Acked для вида ордера (см. Observe).
+  // Low-level: скан слотов + Observe, без вербов хоста.
+  // Cost: O(Kinds), без аллокаций.
+  // Thread: любой (владелец синхронизирует сам).
+  void Observe(Enum::UnitOrder kind, Duration sample) noexcept {
+    Slot *hit = nullptr;
+    Slot *free = nullptr;
+    Slot *rare = &slots_[0];
+    for (uint32_t i = 0; i < Kinds; ++i) {
+      if (slots_[i].kind == kind) {
+        hit = &slots_[i];
+        break;
+      }
+      if (free == nullptr && slots_[i].kind == Enum::UnitOrder::None)
+        free = &slots_[i];
+      if (slots_[i].uses < rare->uses)
+        rare = &slots_[i];
+    }
+    if (hit == nullptr) {
+      hit = (free != nullptr) ? free : rare;
+      hit->kind = kind;
+      hit->est.Clear();
+      hit->uses = 0;
+    }
+    ++hit->uses;
+    hit->est.Observe(sample);
+  }
+
+  // What: оценка задержки вида ордера (неизвестный вид — доверие 0).
+  // Low-level: скан слотов + LatencyEstimator::Estimate, без вербов.
+  // Cost: O(Kinds + Cap^2), без аллокаций.
+  // Thread: любой.
+  fn::Estimate<Duration> EstimateFor(Enum::UnitOrder kind,
+                                     float tick_hz = 30.0f) const noexcept {
+    for (uint32_t i = 0; i < Kinds; ++i) {
+      if (slots_[i].kind == kind)
+        return slots_[i].est.Estimate(tick_hz);
+    }
+    return fn::Estimate<Duration>{
+        Duration{0.0f}, 0.0f, fn::Fnv1a32("order-ack-latency")};
+  }
+};
+
+// What: поставить ордеру ожидаемое время подтверждения (M-03) из оценки
+// задержки вида: медиана оценки — в ctx.expected_ack и в привязанный тикет
+// (ExpectAck); пустая оценка (доверие 0) — no-op, старый срок не затирается.
+// Low-level: LatencyEstimator::Estimate + поля, без вербов хоста.
+// Cost: O(Cap^2), без аллокаций.
+// Thread: игровой.
+template <size_t Cap>
+void ApplyExpectedAck(OrderCtx &ctx, const LatencyEstimator<Cap> &est,
+                      float tick_hz = 30.0f) noexcept {
+  const fn::Estimate<Duration> e = est.Estimate(tick_hz);
+  if (e.Confidence() <= 0.0f)
+    return;
+  ctx.expected_ack = e.Raw();
+  if (ctx.ticket != nullptr)
+    ctx.ticket->ExpectAck(e.Raw());
+}
+
+// Исход звена UserGuard по приказу игрока (M-04): каждое вмешательство
+// (отмена или правка — блинк в пустоту, каст в неуязвимого) пишется сюда и
+// в привязанный тикет; это же — данные инспектора и уведомления на экране.
+enum class UserGuardVerdict : uint8_t {
+  Allowed = 0,  // звено пропустило приказ игрока без изменений
+  Cancelled = 1, // звено сняло приказ (ctx.Stop, зеркало в тикет)
+  Fixed = 2,     // звено поправило аргументы, приказ идёт дальше
+};
+
+// Запись журнала UserGuard M-04/M-21 (контракт данных для панели и инспектора:
+// тик, юнит, звено-плагин, решение, статическая причина).
+struct UserGuardDecision {
+  uint64_t tick = 0;
+  uint64_t unit_raw = 0;
+  uint32_t plugin = 0;
+  UserGuardVerdict verdict = UserGuardVerdict::Allowed;
+  const char *note = nullptr; // статическая причина решения
+};
+
+// What: зафиксировать решение UserGuard по приказу игрока (M-04): запись в
+// журнал (для панели и инспектора) + зеркало в тикет; Cancelled дополнительно
+// снимает ордер через Stop(Vetoed). Вызывается звеном UserGuard-стадии
+// (право kCapUserOrders уже проверено раннером) после его решения.
+// Low-level: поля + Ticket::NoteFailed при отмене, без вербов хоста.
+// Cost: O(1) + Push в кольцо, без аллокаций.
+// Thread: игровой поток, фаза Commit.
+template <size_t Cap>
+void NoteUserGuard(OrderCtx &ctx,
+                   fn::RingBuffer<UserGuardDecision, Cap> &journal,
+                   UserGuardVerdict verdict, const char *note) noexcept {
+  UserGuardDecision d{};
+  d.tick = ctx.tick;
+  d.unit_raw = ctx.spec.issuer.Id().raw;
+  d.plugin = ctx.plugin;
+  d.verdict = verdict;
+  d.note = note;
+  journal.Push(d);
+  if (verdict == UserGuardVerdict::Cancelled)
+    ctx.Stop(note != nullptr ? note : "user order cancelled");
+}
+
+// Звено EngineLimit (M-09): единственное ограничение частоты ордеров — то,
+// что требует сам клиент. Стоит последним перед record/send (стадия Commit,
+// максимальный приоритет), снять его не может ни один плагин: декларация
+// ниже — каноническая форма хоста (scope Global + op EngineGuard), в тике
+// её пропускает только PipeAuth хоста (см. LinkAllowed).
+inline constexpr std::string_view kEngineLimitLinkName = "engine-limit";
+
+// What: каноническая декларация звена лимита движка (M-09): хост кладёт её с
+// собственной fn последним в стадию Commit; не-хосту AuthorizeOrderLinks и
+// RunPipeChecked отказывают (NeedHost/Denied), снять звено нельзя.
+// Low-level: заполнение полей LinkDecl, без вербов хоста.
+// Cost: ноль.
+// Thread: любой (вызывается один раз при загрузке хоста).
+inline LinkDecl<OrderCtx> EngineLimitDecl(
+    LinkFlow (*fn)(OrderCtx &ctx, Next<OrderCtx> next) noexcept) noexcept {
+  LinkDecl<OrderCtx> d{};
+  d.name = kEngineLimitLinkName;
+  d.stage = PipeStage::Commit;
+  d.prio = 32767;
+  d.scope = LinkScope::Global;
+  d.op = LinkOp::EngineGuard;
+  d.fn = fn;
+  return d;
+}
+
+// What: имя звена конвейера запрещено (M-09/Q: хуманайзера нет) —
+// подстроки "humaniz"/"jitter" в любом регистре. Единственный лимит частоты —
+// EngineLimit хоста; случайных задержек, имитации человека и маскировки
+// ввода в конвейере нет, явный тест — CheckNoHumanizeLinks.
+// Low-level: посимвольный скан, без вербов хоста.
+// Cost: O(len), без аллокаций.
+// Thread: любой.
+constexpr bool HasBannedPipelineLinkName(std::string_view name) noexcept {
+  constexpr std::string_view kBanned[2] = {"humaniz", "jitter"};
+  for (uint32_t b = 0; b < 2; ++b) {
+    const std::string_view pat = kBanned[b];
+    if (name.size() < pat.size())
+      continue;
+    for (uint32_t i = 0; i + pat.size() <= name.size(); ++i) {
+      bool hit = true;
+      for (uint32_t j = 0; j < pat.size(); ++j) {
+        char c = name[i + j];
+        if (c >= 'A' && c <= 'Z')
+          c = static_cast<char>(c - 'A' + 'a');
+        if (c != pat[j]) {
+          hit = false;
+          break;
+        }
+      }
+      if (hit)
+        return true;
+    }
+  }
+  return false;
+}
+
+// Итог аудита звеньев конвейера на хуманайзер (M-09): ok — запрещённых имён
+// нет; иначе bad — индекс первой запрещённой декларации.
+struct HumanizeAudit {
+  bool ok = true;
+  uint32_t bad = 0;
+};
+
+// What: явная проверка отсутствия хуманайзера в конвейере (M-09): ни одно
+// звено из деклараций не несёт "humaniz"/"jitter" в имени (см.
+// HasBannedPipelineLinkName). Пустой набор — ok; null при n > 0 — отказ.
+// Low-level: линейный скан, без вербов хоста.
+// Cost: O(n * len), без аллокаций.
+// Thread: любой (гейт загрузки и тесты).
+inline HumanizeAudit
+CheckNoHumanizeLinks(const LinkDecl<OrderCtx> *decls, uint32_t n) noexcept {
+  HumanizeAudit out{};
+  if (decls == nullptr) {
+    if (n > 0) {
+      out.ok = false;
+      out.bad = 0;
+    }
+    return out;
+  }
+  for (uint32_t i = 0; i < n; ++i) {
+    if (HasBannedPipelineLinkName(decls[i].name)) {
+      out.ok = false;
+      out.bad = i;
+      return out;
+    }
+  }
+  return out;
+}
 
 } // namespace dota::order_pipe

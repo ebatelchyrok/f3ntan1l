@@ -3,6 +3,8 @@
 #include "dota/entities.hpp"
 #include "dota/async.hpp"
 #include "dota/proto_wire.hpp"
+#include "fn/estimate.hpp"
+#include "fn/hash.hpp"
 
 namespace dota::net {
 
@@ -215,6 +217,22 @@ inline NetChannelStatsAbi GetChannelStats() noexcept {
         detail::g_Api->Net_GetChannelStats(&out);
     }
     return out;
+}
+
+// What: оценка задержки приказа как Estimate (M-03/O-22): значение — средняя
+// задержка канала из Net_GetChannelStats; доверие 0.5 при валидном снимке и
+// 0 без сигнала хоста. По-видовой учёт с медианой/квантилем — LatencyTable
+// хоста (dota/order_pipeline.hpp); сюда она складывает свои подтверждения.
+// Low-level: один верб Net_GetChannelStats, без аллокаций.
+// Cost: O(1) на вызов.
+// Thread: любой поток, любая фаза тика.
+inline fn::Estimate<dota::Duration> OrderLatency() noexcept {
+    constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
+    const NetChannelStatsAbi st = GetChannelStats();
+    if (!st.valid || !(st.avg_latency_ms > 0.0f))
+        return fn::Estimate<dota::Duration>{dota::Duration{0.0f}, 0.0f, kModel};
+    return fn::Estimate<dota::Duration>{
+        dota::Duration{st.avg_latency_ms / 1000.0f}, 0.5f, kModel};
 }
 
 struct StructuredOrder {

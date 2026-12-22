@@ -81,6 +81,10 @@ constexpr int StateRank(TicketState s) noexcept {
 
 } // namespace detail_ticket
 
+// Порог просрочки подтверждения M-03: Acked ждут три медианы задержки
+// (оценка — LatencyEstimator в dota/order_pipeline.hpp), дальше — NoAck.
+inline constexpr float kNoAckOverdueFactor = 3.0f;
+
 // Designated-init данные приказа (третий слой): те же поля, что у
 // orders::OrderBuilder, плюс ключ идемпотентности (key уходит в транспорт
 // как tag_hash) и локальные метки origin/channel (M-02/M-04: в транспорт V1
@@ -264,8 +268,9 @@ public:
   // Thread: игровой.
   Ticket(Ticket &&o) noexcept
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
-        channel_(o.channel_), disarmed_(o.disarmed_),
-        pipe_passed_(o.pipe_passed_), bound_(o.bound_) {
+        channel_(o.channel_), expected_ack_(o.expected_ack_),
+        disarmed_(o.disarmed_), pipe_passed_(o.pipe_passed_),
+        bound_(o.bound_) {
     o.state_ = TicketState::Done;
     o.disarmed_ = true;
   }
@@ -281,6 +286,7 @@ public:
       state_ = o.state_;
       fail_ = o.fail_;
       channel_ = o.channel_;
+      expected_ack_ = o.expected_ack_;
       disarmed_ = o.disarmed_;
       pipe_passed_ = o.pipe_passed_;
       bound_ = o.bound_;
@@ -348,6 +354,38 @@ public:
   Ticket &Channel(Duration d) noexcept {
     channel_ = d;
     return *this;
+  }
+  // What: ожидаемое время подтверждения (M-03): сколько ждать Acked после
+  // Sent до NoAck. Ставит конвейер из оценки задержки (ApplyExpectedAck) или
+  // автор вручную; действует только до отправки, в транспорт не уходит.
+  // Low-level: поле, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  Ticket &ExpectAck(Duration d) noexcept {
+    if (state_ == TicketState::Queued) {
+      expected_ack_ = d;
+    } else {
+      FN_ASSERT(false, "Ticket::ExpectAck after send is ignored");
+    }
+    return *this;
+  }
+  // What: ожидаемое время подтверждения (см. ExpectAck): ноль — оценка ещё
+  // не ставилась; порог просрочки — три медианы (см. kNoAckOverdueFactor).
+  // Low-level: поле, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  Duration ExpectedAck() const noexcept { return expected_ack_; }
+  // What: истёк ли срок ожидания подтверждения (M-03): время с отправки
+  // больше ожидаемого, умноженного на kNoAckOverdueFactor. Ручного повтора
+  // нет: просрочку фиксирует NoteNoAck, повтор — за сверщиками (Y-12).
+  // Low-level: сравнение float, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool Overdue(Duration elapsed_since_sent) const noexcept {
+    if (expected_ack_.seconds <= 0.0f)
+      return false;
+    return elapsed_since_sent.seconds >
+           expected_ack_.seconds * kNoAckOverdueFactor;
   }
   // What: принять нормализованную спеку из конвейера (SAM-204 M-06):
   // конвейер владеет приказом после BindTicket, тикет везёт его копию.
@@ -491,6 +529,15 @@ public:
       fail_ = e;
     }
   }
+  // What: отметить просрочку подтверждения (M-03): Sent без Acked за
+  // kNoAckOverdueFactor от ожидаемого — Failed(NoAck). Терминалы не трогает.
+  // Low-level: поля, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteNoAck() noexcept {
+    if (state_ == TicketState::Sent)
+      NoteFailed(orders::OrderError::NoAck);
+  }
   // What: отметить перебитие приказом с большим приоритетом.
   // Low-level: поля, без вербов.
   // Cost: ноль.
@@ -547,6 +594,7 @@ private:
   TicketState state_ = TicketState::Queued;
   orders::OrderError fail_ = orders::OrderError::NoBridge;
   Duration channel_ = Duration{0.0f};
+  Duration expected_ack_ = Duration{0.0f};
   bool disarmed_ = false;
   bool pipe_passed_ = false;
   bool bound_ = false;

@@ -37760,6 +37760,348 @@ bool RunSuiteSam204() {
   return true;
 }
 
+namespace sam209 {
+namespace op = dota::order_pipe;
+
+inline fn::RingBuffer<op::UserGuardDecision, 8> *g_guard_journal = nullptr;
+inline int g_guard_calls = 0;
+inline bool g_guard_cancel = true;
+
+op::LinkFlow GuardLink(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  ++g_guard_calls;
+  if (g_guard_journal == nullptr)
+    return n.Invoke(c);
+  if (g_guard_cancel) {
+    op::NoteUserGuard<8>(c, *g_guard_journal,
+                         op::UserGuardVerdict::Cancelled,
+                         "blink into nothing");
+    return op::LinkFlow::Stop;
+  }
+  op::NoteUserGuard<8>(c, *g_guard_journal, op::UserGuardVerdict::Fixed,
+                       "clamped to walkable");
+  return n.Invoke(c);
+}
+
+op::OrderCtx UserAttack(uint32_t plugin) {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::AttackTarget;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.target = dota::CEntity(dota::Handle{201});
+  return op::MakeUserCtx(s, plugin, 500u, op::ChainFromEvent(9u));
+}
+
+} // namespace sam209
+
+bool RunSuiteSam209() {
+  std::printf("[Suite SAM-209] order latency, user guard, engine limit...\\n");
+  namespace op = dota::order_pipe;
+
+  // 1. Оценка задержки: синтетический поток сходится к эталону (медиана и
+  // квантиль 0.9), доверие растёт с заполнением, значение квантуется в тик.
+  {
+    op::LatencyEstimator<16> est{};
+    CHECK(est.Size() == 0u);
+    CHECK(!est.Median().HasValue());
+    CHECK(est.Estimate().Confidence() == 0.0f);
+    const float raw[16] = {0.10f, 0.11f, 0.09f, 0.12f, 0.10f, 0.13f,
+                           0.09f, 0.11f, 0.10f, 0.12f, 0.30f, 0.11f,
+                           0.10f, 0.09f, 0.12f, 0.11f};
+    for (float v : raw)
+      est.Observe(dota::Duration{v});
+    est.Observe(dota::Duration{0.0f}); // неположительный замер — не выборка
+    CHECK(est.Size() == 16u);
+    float sorted[16];
+    for (uint32_t i = 0; i < 16u; ++i)
+      sorted[i] = raw[i];
+    std::sort(sorted, sorted + 16u);
+    // Индекс — та же формула, что в fn::Distribution::Quantile
+    // (idx = q*(n-1) + 0.5): медиана sorted[8], хвост 0.9 — sorted[14].
+    const auto med = est.Median();
+    CHECK(med.HasValue());
+    CHECK_NEAR((*med).seconds, sorted[8], 1e-6);
+    const auto tail = est.Tail(0.9f);
+    CHECK(tail.HasValue());
+    CHECK_NEAR((*tail).seconds, sorted[14], 1e-6);
+    CHECK(est.Estimate().Confidence() == 1.0f);
+    // Медиана 0.11 с при 30 Гц — 4 тика вверх (0.11/DT = 3.3).
+    const auto e30 = est.Estimate(30.0f);
+    CHECK(e30.Raw().seconds == 4.0f * (1.0f / 30.0f));
+    CHECK(e30.Model() == fn::Fnv1a32("order-ack-latency"));
+    // Тот же поток при 60 Гц — 7 тиков вверх.
+    const auto e60 = est.Estimate(60.0f);
+    CHECK(e60.Raw().seconds == 7.0f * (1.0f / 60.0f));
+    // Частичное заполнение — пропорциональное доверие.
+    op::LatencyEstimator<16> half{};
+    for (uint32_t i = 0; i < 8u; ++i)
+      half.Observe(dota::Duration{0.10f});
+    CHECK(half.Estimate().Confidence() == 0.5f);
+  }
+
+  // 2. Таблица по видам: свой вид — своя оценка, чужой — доверие 0.
+  {
+    op::LatencyTable<4, 8> tab{};
+    using U = dota::Enum::UnitOrder;
+    for (uint32_t i = 0; i < 8u; ++i) {
+      tab.Observe(U::MoveToPosition, dota::Duration{0.09f});
+      tab.Observe(U::AttackTarget, dota::Duration{0.15f});
+    }
+    const auto mv = tab.EstimateFor(U::MoveToPosition);
+    const auto at = tab.EstimateFor(U::AttackTarget);
+    CHECK(mv.Confidence() == 1.0f);
+    CHECK(at.Confidence() == 1.0f);
+    CHECK(mv.Raw().seconds < at.Raw().seconds);
+    const auto unknown = tab.EstimateFor(U::CastPosition);
+    CHECK(unknown.Confidence() == 0.0f);
+  }
+
+  // 3. Ticket: ожидаемый срок, Overdue, NoAck (M-03).
+  {
+    dota::OrderSpec s{};
+    s.issuer = dota::CEntity(dota::Handle{101});
+    dota::Ticket t(s);
+    CHECK(!t.Overdue(dota::Duration{100.0f})); // срок не ставился — не истёк
+    t.ExpectAck(dota::Duration{0.10f});
+    CHECK(t.ExpectedAck().seconds == 0.10f);
+    CHECK(!t.Overdue(dota::Duration{0.29f}));
+    CHECK(t.Overdue(dota::Duration{0.31f})); // порог — три медианы
+    t.NoteNoAck();
+    CHECK(t.Is(dota::TicketState::Queued)); // Sent не было — no-op, не Failed
+    CHECK(dota::orders::Describe(dota::orders::OrderError::NoAck) != nullptr);
+  }
+
+  // 4. Приказ игрока: origin=User, Override по умолчанию, перебивает Combo;
+  // данные панели — origins победителя и проигравшего.
+  {
+    op::OrderCtx u = sam209::UserAttack(1u);
+    CHECK(u.user_order);
+    CHECK(u.spec.origin == op::kOriginUser);
+    CHECK(op::IsUserOrigin(u.spec.origin));
+    CHECK(u.tier == op::OrderTier::Override);
+    // Явно выбранный приоритет не переписывается.
+    dota::OrderSpec ms{};
+    ms.kind = dota::Enum::UnitOrder::MoveToPosition;
+    ms.issuer = dota::CEntity(dota::Handle{101});
+    ms.priority = dota::Enum::OrderPriority::Move;
+    ms.pos = fn::Option<dota::WorldPos>{dota::WorldPos{1.0f, 0.0f, 0.0f}};
+    op::OrderCtx um = op::MakeUserCtx(ms, 1u, 5u, op::ChainFromEvent(9u));
+    CHECK(um.user_order);
+    CHECK(um.tier == op::OrderTier::Move);
+    CHECK(um.spec.priority == dota::Enum::OrderPriority::Move);
+    // Арбитраж: приказ игрока бьёт Combo плагина вопреки списку.
+    op::OrderCtx c[2] = {sam204::Attack(0u,
+                                        dota::Enum::OrderPriority::ComboCast,
+                                        false),
+                         sam209::UserAttack(1u)};
+    const uint32_t ranks[2] = {0u, 1u}; // список за плагина 0
+    fn::RingBuffer<op::Conflict, 16> journal{};
+    CHECK(op::Arbitrate<16>(c, 2u, ranks, 2u, nullptr, 0u, journal, 7u) ==
+          1u);
+    CHECK(c[1].life == op::OrderLife::Arbitrated);
+    CHECK(c[0].life == op::OrderLife::Replaced);
+    auto e0 = journal.At(0);
+    CHECK(e0.HasValue());
+    CHECK((*e0)->winner == 1u);
+    CHECK((*e0)->winner_origin == op::kOriginUser);
+    CHECK((*e0)->loser_origin == 0u);
+  }
+
+  // 5. UserGuard: без kCapUserOrders звено не ставится (Denied до вызова),
+  // с правом — отмена/правка, решение в журнале и в тикете.
+  {
+    namespace C = fn::caps;
+    op::LinkDecl<op::OrderCtx> gd[1]{};
+    gd[0].name = "no-blink-into-nothing";
+    gd[0].fn = &sam209::GuardLink;
+    gd[0].stage = op::PipeStage::UserGuard;
+    gd[0].op = op::LinkOp::Filter;
+    const op::LinkDecl<op::OrderCtx> *chain[1] = {&gd[0]};
+    // Право: чужой фильтр — да, ордер игрока без kCapUserOrders — нет.
+    CHECK(op::LinkAllowed(C::kCapOverride, op::LinkScope::Plugin,
+                          op::LinkOp::Filter, false, false, false));
+    CHECK(!op::LinkAllowed(C::kCapOverride, op::LinkScope::Plugin,
+                           op::LinkOp::Filter, false, true, false));
+    CHECK(op::LinkAllowed(C::kCapUserOrders, op::LinkScope::Plugin,
+                          op::LinkOp::Filter, false, true, false));
+    // Без права: звено не вызывается, ордер снят Denied.
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 1u;
+      op::OrderCtx u = sam209::UserAttack(1u);
+      u.own = false;
+      sam209::g_guard_calls = 0;
+      CHECK(op::RunPipeChecked(r, u, op::PipeAuth{}) ==
+            op::LinkFlow::Stop);
+      CHECK(sam209::g_guard_calls == 0);
+      CHECK(u.life == op::OrderLife::Failed);
+      CHECK(u.error == dota::orders::OrderError::Denied);
+    }
+    // С правом: отмена блинка — запись Cancelled, тикет Failed(Vetoed).
+    {
+      fn::RingBuffer<op::UserGuardDecision, 8> journal{};
+      sam209::g_guard_journal = &journal;
+      sam209::g_guard_cancel = true;
+      sam209::g_guard_calls = 0;
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 1u;
+      dota::Ticket t(sam209::UserAttack(1u).spec);
+      op::OrderCtx u = sam209::UserAttack(1u);
+      u.BindTicket(&t);
+      op::PipeAuth auth{C::kCapUserOrders, false};
+      CHECK(op::RunPipeChecked(r, u, auth) == op::LinkFlow::Stop);
+      CHECK(sam209::g_guard_calls == 1);
+      CHECK(u.life == op::OrderLife::Failed);
+      CHECK(u.error == dota::orders::OrderError::Vetoed);
+      CHECK(t.Is(dota::TicketState::Failed));
+      CHECK(journal.Size() == 1u);
+      auto d0 = journal.At(0);
+      CHECK(d0.HasValue());
+      CHECK((*d0)->verdict == op::UserGuardVerdict::Cancelled);
+      CHECK((*d0)->tick == 500u);
+      CHECK((*d0)->unit_raw == 101u);
+      CHECK((*d0)->plugin == 1u);
+      CHECK((*d0)->note != nullptr);
+    }
+    // С правом: правка — приказ идёт дальше, запись Fixed.
+    {
+      fn::RingBuffer<op::UserGuardDecision, 8> journal{};
+      sam209::g_guard_journal = &journal;
+      sam209::g_guard_cancel = false;
+      sam209::g_guard_calls = 0;
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 1u;
+      op::OrderCtx u = sam209::UserAttack(1u);
+      op::PipeAuth auth{C::kCapUserOrders, false};
+      CHECK(op::RunPipeChecked(r, u, auth) == op::LinkFlow::Continue);
+      CHECK(sam209::g_guard_calls == 1);
+      CHECK(journal.Size() == 1u);
+      auto d0 = journal.At(0);
+      CHECK(d0.HasValue());
+      CHECK((*d0)->verdict == op::UserGuardVerdict::Fixed);
+      sam209::g_guard_journal = nullptr;
+    }
+  }
+
+  // 6. Дедуп держит повтор до истечения ожидаемого срока (M-03).
+  {
+    op::DedupeWindow<32> w{};
+    op::OrderCtx a = sam204::Move(0u, 7.0f);
+    a.tick = 100u;
+    a.expected_ack = dota::Duration{0.30f}; // просрочка — 27 тиков при 30 Гц
+    CHECK(op::DedupeOrder(a, w, 6u, 1.0f / 30.0f));
+    op::OrderCtx b = sam204::Move(0u, 7.0f);
+    b.tick = 110u;
+    b.expected_ack = dota::Duration{0.30f};
+    CHECK(!op::DedupeOrder(b, w, 6u, 1.0f / 30.0f)); // 10 < 27 — дроп
+    CHECK(b.life == op::OrderLife::Failed);
+    op::OrderCtx c = sam204::Move(0u, 7.0f);
+    c.tick = 200u;
+    c.expected_ack = dota::Duration{0.30f};
+    CHECK(op::DedupeOrder(c, w, 6u, 1.0f / 30.0f)); // 100 > 27 — пропуск
+    // Без оценки — старое окно в 6 тиков.
+    op::DedupeWindow<32> w2{};
+    op::OrderCtx d = sam204::Move(0u, 7.0f);
+    d.tick = 100u;
+    CHECK(op::DedupeOrder(d, w2, 6u, 1.0f / 30.0f));
+    op::OrderCtx e = sam204::Move(0u, 7.0f);
+    e.tick = 110u;
+    CHECK(op::DedupeOrder(e, w2, 6u, 1.0f / 30.0f));
+    // Сквозь конвейер: повтор внутри срока — Stop, после — Continue.
+    op::PipeRunner<op::OrderCtx> empty{};
+    op::PipeAuth pauth{};
+    op::NormProbes nprobes{};
+    op::DedupeWindow<32> w3{};
+    op::OrderCtx pa = sam204::Move(0u, 7.0f);
+    pa.tick = 100u;
+    pa.expected_ack = dota::Duration{0.30f};
+    CHECK(op::RunOrderPipeline(pa, empty, pauth, nprobes, &w3, 6u) ==
+          op::LinkFlow::Continue);
+    op::OrderCtx pb = sam204::Move(0u, 7.0f);
+    pb.tick = 110u;
+    pb.expected_ack = dota::Duration{0.30f};
+    CHECK(op::RunOrderPipeline(pb, empty, pauth, nprobes, &w3, 6u) ==
+          op::LinkFlow::Stop);
+    CHECK(pb.error == dota::orders::OrderError::Denied);
+    op::OrderCtx pc = sam204::Move(0u, 7.0f);
+    pc.tick = 200u;
+    pc.expected_ack = dota::Duration{0.30f};
+    CHECK(op::RunOrderPipeline(pc, empty, pauth, nprobes, &w3, 6u) ==
+          op::LinkFlow::Continue);
+  }
+
+  // 7. ApplyExpectedAck: медиана — в ордер и в тикет; пусто — no-op.
+  {
+    op::LatencyEstimator<8> est{};
+    for (uint32_t i = 0; i < 8u; ++i)
+      est.Observe(dota::Duration{0.12f});
+    op::OrderCtx c = sam204::Move(0u, 7.0f);
+    dota::Ticket t(c.spec);
+    c.BindTicket(&t);
+    op::ApplyExpectedAck(c, est);
+    CHECK(c.expected_ack.seconds == t.ExpectedAck().seconds);
+    CHECK(c.expected_ack.seconds == 4.0f * (1.0f / 30.0f)); // 0.12 → 4 тика
+    op::LatencyEstimator<8> empty{};
+    op::OrderCtx d = sam204::Move(0u, 7.0f);
+    op::ApplyExpectedAck(d, empty);
+    CHECK(d.expected_ack.seconds == 0.0f);
+  }
+
+  // 8. EngineLimit — единственное звено частоты (M-09): каноническая форма
+  // хоста, не-хосту закрыта; хуманайзера/jitter в именах нет — явный аудит.
+  {
+    op::LinkDecl<op::OrderCtx> el = op::EngineLimitDecl(&sam204::LinkA);
+    CHECK(el.name == op::kEngineLimitLinkName);
+    CHECK(el.stage == op::PipeStage::Commit);
+    CHECK(el.scope == op::LinkScope::Global);
+    CHECK(el.op == op::LinkOp::EngineGuard);
+    CHECK(!op::LinkAllowed(0u, op::LinkScope::Global, op::LinkOp::EngineGuard,
+                           true, false, false));
+    CHECK(op::LinkAllowed(0u, op::LinkScope::Global, op::LinkOp::EngineGuard,
+                          true, false, true));
+    CHECK(op::CheckNoHumanizeLinks(&el, 1u).ok);
+    op::LinkDecl<op::OrderCtx> good[2]{};
+    good[0].name = "validate-orders";
+    good[0].fn = &sam204::LinkA;
+    good[1].name = "engine-limit";
+    good[1].fn = &sam204::LinkA;
+    CHECK(op::CheckNoHumanizeLinks(good, 2u).ok);
+    CHECK(op::CheckNoHumanizeLinks(nullptr, 0u).ok);
+    CHECK(!op::CheckNoHumanizeLinks(nullptr, 1u).ok);
+    op::LinkDecl<op::OrderCtx> bad[4]{};
+    bad[0].name = "humanize-delay";
+    bad[1].name = "Humanizer";
+    bad[2].name = "output-jitter";
+    bad[3].name = "JITTer-guard";
+    for (uint32_t i = 0; i < 4u; ++i)
+      bad[i].fn = &sam204::LinkA;
+    for (uint32_t i = 0; i < 4u; ++i) {
+      const op::HumanizeAudit ad = op::CheckNoHumanizeLinks(bad + i, 1u);
+      CHECK(!ad.ok && ad.bad == 0u);
+    }
+    CHECK(!op::HasBannedPipelineLinkName("engine-limit"));
+    CHECK(op::HasBannedPipelineLinkName("humanize-delay"));
+    CHECK(op::HasBannedPipelineLinkName("JITTER"));
+  }
+
+  // 9. g.Net().OrderLatency(): честный фолбэк без сигнала хоста — доверие 0;
+  // при валидном снимке канала — значение снимка с доверием 0.5.
+  {
+    const dota::NetChannelStatsAbi ch = dota::net::GetChannelStats();
+    const auto lat = dota::net::OrderLatency();
+    if (!ch.valid) {
+      CHECK(lat.Confidence() == 0.0f);
+    } else {
+      CHECK(lat.Confidence() == 0.5f);
+      CHECK_NEAR(lat.Raw().seconds, ch.avg_latency_ms / 1000.0f, 1e-6);
+    }
+  }
+
+  std::printf("[Suite SAM-209] PASSED\\n");
+  return true;
+}
+
 namespace suite_sam214 {
 
 fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param) {
@@ -38596,6 +38938,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam204();
+  ok = ok && RunSuiteSam209();
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam207(host, api);
