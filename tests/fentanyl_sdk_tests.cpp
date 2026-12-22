@@ -36333,6 +36333,296 @@ bool RunSuiteSam205(const HostBindings &host) {
   return true;
 }
 
+bool RunSuiteSam225(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-225] B5-2: attack cycle, vision, map objects, clones...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CNPC me(Handle{s.hero});
+  const CNPC creep(Handle{s.enemy_creep});
+
+  // 1. Damage formulas: 30 armor etalons + 10 resist etalons + db sweep.
+  {
+    static constexpr struct {
+      float armor;
+      float mult;
+    } kArmor[30] = {
+        {-12.0f, 1.418605f}, {-10.0f, 1.375f},   {-8.0f, 1.324324f},
+        {-6.0f, 1.264706f},  {-5.0f, 1.230769f}, {-4.0f, 1.193548f},
+        {-3.0f, 1.152542f},  {-2.0f, 1.107143f}, {-1.0f, 1.056604f},
+        {0.0f, 1.0f},        {1.0f, 0.943396f},  {2.0f, 0.892857f},
+        {3.0f, 0.847458f},   {4.0f, 0.806452f},  {5.0f, 0.769231f},
+        {6.0f, 0.735294f},   {8.0f, 0.675676f},  {10.0f, 0.625f},
+        {12.0f, 0.581395f},  {15.0f, 0.526316f}, {20.0f, 0.454545f},
+        {25.0f, 0.4f},       {30.0f, 0.357143f}, {35.0f, 0.322581f},
+        {40.0f, 0.294118f},  {50.0f, 0.25f},     {60.0f, 0.217391f},
+        {80.0f, 0.172414f},  {100.0f, 0.142857f},
+        {150.0f, 0.1f},
+    };
+    for (const auto &row : kArmor)
+      CHECK_NEAR(low::PhysicalDamageMultiplier(row.armor), row.mult, 1e-4f);
+    static constexpr struct {
+      float resist;
+      float mult;
+    } kResist[10] = {
+        {0.0f, 1.0f},  {0.05f, 0.95f}, {0.1f, 0.9f},  {0.15f, 0.85f},
+        {0.2f, 0.8f},  {0.25f, 0.75f}, {0.3f, 0.7f},  {0.4f, 0.6f},
+        {0.5f, 0.5f},  {0.75f, 0.25f},
+    };
+    for (const auto &row : kResist)
+      CHECK_NEAR(low::MagicalDamageMultiplier(row.resist), row.mult, 1e-5f);
+    // Sweep over generated data: formula bounded, hero stats sane.
+    for (const db::HeroSpec &hs : db::kHeroes) {
+      const float m = low::PhysicalDamageMultiplier(hs.armor_base);
+      CHECK(m >= 0.05f && m < 1.5f);
+      CHECK(hs.vision_day >= 1 && hs.vision_day <= 1800);
+      CHECK(hs.vision_night >= 1 && hs.vision_night <= 1800);
+      CHECK(hs.attack_point >= 0.1f && hs.attack_point <= 0.7f);
+      CHECK(hs.attack_rate >= 1.4f && hs.attack_rate <= 2.0f);
+      CHECK(hs.turn_rate >= 0.6f && hs.turn_rate <= 1.0f);
+      CHECK(hs.projectile_speed == 0 ||
+            (hs.projectile_speed >= 500 && hs.projectile_speed <= 3000));
+      CHECK(hs.attack_min <= hs.attack_max);
+      CHECK(hs.move_speed >= 200 && hs.move_speed <= 400);
+      CHECK(hs.attack_range >= 100 && hs.attack_range <= 1000);
+    }
+    // Integration: same armor math through the live instance path.
+    using Di = damage::DamageInstance;
+    const Di phys{Damage{100.0f}, Enum::DamageType::Physical,
+                  DamageFlags::None, me, creep, CAbility{}};
+    CHECK(damage::EvalDamageInstance(phys).valid);
+  }
+
+  // 2. Attack: live cycle of a ranged hero + 30 landing etalons + melee.
+  {
+    const attack::Cycle c = attack::CycleOf(me);
+    CHECK(c.ranged);
+    CHECK_NEAR(c.point.seconds, 0.65f, 1e-3f);
+    CHECK_NEAR(c.interval.seconds, 1.7f, 1e-3f);
+    CHECK_NEAR(c.projectile_speed, 1000.0f, 1.0f);
+    const attack::Cycle k{Duration{0.45f}, Duration{1.7f}, 900.0f, true};
+    static constexpr struct {
+      float dist;
+      float speed;
+      float land;
+    } kLands[30] = {
+        {100.0f, 600.0f, 0.616667f},  {200.0f, 600.0f, 0.783333f},
+        {400.0f, 600.0f, 1.116667f},  {600.0f, 600.0f, 1.45f},
+        {900.0f, 600.0f, 1.95f},      {1200.0f, 600.0f, 2.45f},
+        {100.0f, 900.0f, 0.561111f},  {200.0f, 900.0f, 0.672222f},
+        {400.0f, 900.0f, 0.894444f},  {600.0f, 900.0f, 1.116667f},
+        {900.0f, 900.0f, 1.45f},      {1200.0f, 900.0f, 1.783333f},
+        {100.0f, 1200.0f, 0.533333f}, {200.0f, 1200.0f, 0.616667f},
+        {400.0f, 1200.0f, 0.783333f}, {600.0f, 1200.0f, 0.95f},
+        {900.0f, 1200.0f, 1.2f},      {1200.0f, 1200.0f, 1.45f},
+        {100.0f, 1500.0f, 0.516667f}, {200.0f, 1500.0f, 0.583333f},
+        {400.0f, 1500.0f, 0.716667f}, {600.0f, 1500.0f, 0.85f},
+        {900.0f, 1500.0f, 1.05f},     {1200.0f, 1500.0f, 1.25f},
+        {100.0f, 2000.0f, 0.5f},      {200.0f, 2000.0f, 0.55f},
+        {400.0f, 2000.0f, 0.65f},     {600.0f, 2000.0f, 0.75f},
+        {900.0f, 2000.0f, 0.9f},      {1200.0f, 2000.0f, 1.05f},
+    };
+    for (const auto &row : kLands) {
+      attack::Cycle v = k;
+      v.projectile_speed = row.speed;
+      CHECK_NEAR(attack::LandsAfter(v, Distance{row.dist}).seconds, row.land,
+                 1e-3f);
+    }
+    const attack::Cycle m{Duration{0.3f}, Duration{1.7f}, 0.0f, false};
+    CHECK_NEAR(attack::LandsAfter(m, Distance{0.0f}).seconds, 0.3f, 1e-5f);
+    CHECK_NEAR(attack::LandsAfter(m, Distance{500.0f}).seconds, 0.3f, 1e-5f);
+    CHECK_NEAR(attack::LandsAfter(m, Distance{2000.0f}).seconds, 0.3f, 1e-5f);
+    CHECK_NEAR(attack::LandsAfter(c, Distance{670.0f}).seconds,
+               0.65f + 670.0f / 1000.0f, 1e-3f);
+  }
+
+  // 3. Vision: 30 synthetic tree rows + ward math + live coverage + Ghost.
+  {
+    static constexpr struct {
+      float tx;
+      float ty;
+      float r;
+      bool blocked;
+    } kTrees[30] = {
+        {500.0f, 0.0f, 50.0f, true},    {500.0f, 60.0f, 50.0f, false},
+        {500.0f, 50.0f, 50.0f, true},   {0.0f, 0.0f, 10.0f, true},
+        {1000.0f, 0.0f, 10.0f, true},  {-100.0f, 0.0f, 50.0f, false},
+        {1100.0f, 0.0f, 150.0f, true}, {1100.0f, 0.0f, 50.0f, false},
+        {500.0f, 0.0f, 0.001f, true},  {250.0f, 30.0f, 40.0f, true},
+        {250.0f, 41.0f, 40.0f, false}, {0.0f, 100.0f, 50.0f, false},
+        {0.0f, 30.0f, 30.0f, true},    {1000.0f, 40.0f, 40.0f, true},
+        {1000.0f, 41.0f, 40.0f, false}, {2000.0f, 0.0f, 500.0f, false},
+        {2000.0f, 0.0f, 1000.0f, true}, {500.0f, 100.0f, 100.0f, true},
+        {500.0f, 101.0f, 100.0f, false}, {100.0f, 0.0f, 1.0f, true},
+        {100.0f, 2.0f, 1.0f, false},  {900.0f, -25.0f, 25.0f, true},
+        {900.0f, -26.0f, 25.0f, false}, {-50.0f, -50.0f, 100.0f, true},
+        {-50.0f, -50.0f, 70.0f, false}, {300.0f, 400.0f, 500.0f, true},
+        {300.0f, 400.0f, 399.0f, false}, {700.0f, -10.0f, 10.0f, true},
+        {700.0f, 10.5f, 10.0f, false}, {1050.0f, 0.0f, 50.0f, true},
+    };
+    for (const auto &row : kTrees)
+      CHECK(vision::SegmentBlockedByTree(Vector{0.0f, 0.0f, 0.0f},
+                                         Vector{1000.0f, 0.0f, 0.0f},
+                                         Vector{row.tx, row.ty, 0.0f},
+                                         row.r) == row.blocked);
+    CHECK(vision::CoveredByWard(Vector{0.0f, 0.0f, 0.0f},
+                                Vector{0.0f, 0.0f, 0.0f}, Distance{1600.0f}));
+    CHECK(!vision::CoveredByWard(Vector{1600.0f, 1.0f, 0.0f},
+                                 Vector{0.0f, 0.0f, 0.0f}, Distance{1600.0f}));
+    CHECK(vision::CoveredByWard(Vector{1600.0f, 0.0f, 0.0f},
+                                Vector{0.0f, 0.0f, 0.0f}, Distance{1600.0f}));
+    CHECK(!vision::CoveredByWard(Vector{0.0f, 0.0f, 0.0f},
+                                 Vector{0.0f, 0.0f, 0.0f}, Distance{0.0f}));
+    CHECK(vision::CoveredByWard(Vector{3.0f, 4.0f, 0.0f},
+                                Vector{0.0f, 0.0f, 0.0f}, Distance{5.0f}));
+    CHECK(!vision::CoveredByWard(Vector{3.0f, 4.1f, 0.0f},
+                                 Vector{0.0f, 0.0f, 0.0f}, Distance{5.0f}));
+    CHECK(vision::ObservedAt(Vector{-100.0f, 200.0f, 128.0f},
+                             Enum::TeamNum::Radiant));
+    CHECK(!vision::ObservedAt(Vector{5000.0f, 5000.0f, 128.0f},
+                              Enum::TeamNum::Neutral));
+    WardInfoAbi sentry{};
+    sentry.team = Enum::TeamNum::Radiant;
+    sentry.is_sentry = true;
+    sentry.pos = {1000.0f, 1000.0f, 128.0f};
+    host.MockAddWard(&sentry);
+    CHECK_NEAR(vision::TrueSightAt(Vector{1000.0f, 1000.0f, 128.0f},
+                                   Enum::TeamNum::Radiant)
+                   .units,
+               1000.0f, 1e-3f);
+    CHECK(vision::TrueSightAt(Vector{3000.0f, 3000.0f, 128.0f},
+                              Enum::TeamNum::Radiant)
+              .units == 0.0f);
+    CHECK(World::VisionRangeOf(me) == 1800);
+    const Live<CNPC> live_me(Handle{s.hero});
+    const Ghost<CNPC> g = Ghost<CNPC>::FromSeen(live_me, me, 0.8f, 42u);
+    CHECK(g.Last().Id() == me.Id());
+    CHECK(g.Confidence() == 0.8f);
+    CHECK(g.SeenTick() == 42u);
+    CHECK(g.Since(50u) == 8u);
+    CHECK(g.Since(10u) == 0u);
+    CHECK(g.Estimate().Confidence() == 0.8f);
+  }
+
+  // 4. Map objects: 30 window etalons + open/period math + live timers/camps.
+  {
+    static constexpr struct {
+      float now;
+      float phase;
+      float wait;
+    } kWin[30] = {
+        {0.0f, 0.0f, 0.0f},      {1.0f, 0.0f, 59.0f},
+        {59.5f, 0.0f, 0.5f},     {60.0f, 0.0f, 0.0f},
+        {61.0f, 0.0f, 59.0f},    {0.0f, 55.0f, 55.0f},
+        {54.0f, 55.0f, 1.0f},    {55.0f, 55.0f, 0.0f},
+        {56.0f, 55.0f, 59.0f},   {119.0f, 55.0f, 56.0f},
+        {120.0f, 55.0f, 55.0f},  {30.0f, 30.0f, 0.0f},
+        {31.0f, 30.0f, 59.0f},   {0.0f, 30.0f, 30.0f},
+        {45.5f, 50.0f, 4.5f},    {59.9f, 0.0f, 0.1f},
+        {0.1f, 0.0f, 59.9f},     {100.0f, 20.0f, 40.0f},
+        {100.0f, 40.0f, 0.0f},   {100.0f, 41.0f, 1.0f},
+        {200.0f, 0.0f, 40.0f},   {200.0f, 20.0f, 0.0f},
+        {200.0f, 21.0f, 1.0f},   {33.3f, 33.3f, 0.0f},
+        {33.4f, 33.3f, 59.9f},   {0.0f, 59.0f, 59.0f},
+        {59.0f, 59.0f, 0.0f},    {58.0f, 59.0f, 1.0f},
+        {125.25f, 5.25f, 0.0f},  {125.26f, 5.25f, 59.99f},
+    };
+    for (const auto &row : kWin)
+      CHECK_NEAR(mapobj::NextWindowIn(row.now, 60.0f, row.phase).seconds,
+                 row.wait, 1e-3f);
+    CHECK(mapobj::WindowOpen(55.0f, 60.0f, 55.0f, 3.0f));
+    CHECK(mapobj::WindowOpen(57.0f, 60.0f, 55.0f, 3.0f));
+    CHECK(!mapobj::WindowOpen(58.1f, 60.0f, 55.0f, 3.0f));
+    CHECK(!mapobj::WindowOpen(54.9f, 60.0f, 55.0f, 3.0f));
+    CHECK(!mapobj::WindowOpen(0.0f, 60.0f, 55.0f, 3.0f));
+    CHECK(mapobj::WindowOpen(59.0f, 60.0f, 55.0f, 5.0f));
+    CHECK(!mapobj::WindowOpen(55.0f, 0.0f, 55.0f, 3.0f));
+    CHECK(!mapobj::WindowOpen(55.0f, 60.0f, 55.0f, 0.0f));
+    CHECK_NEAR(mapobj::SecondsIntoPeriod(61.5f, 60.0f), 1.5f, 1e-4f);
+    CHECK_NEAR(mapobj::SecondsIntoPeriod(-1.0f, 60.0f), 59.0f, 1e-4f);
+    CHECK(mapobj::SecondsIntoPeriod(10.0f, 0.0f) == 0.0f);
+    CHECK_NEAR(mapobj::NextWindowIn(10.0f, 0.0f, 0.0f).seconds, 0.0f, 1e-6f);
+    CHECK(timers::Timers{}.Next<timers::BountyRune>() ==
+          GameRules::NextBountyRuneIn());
+    CHECK(monitors::GetRoshanStatus().is_alive);
+    CHECK(timers::Timers{}.Next<timers::Roshan>().seconds == 0.0f);
+    host.Tick(1, 0.033f);
+    monitors::CCamp camps[32]{};
+    const size_t n =
+        monitors::GetNeutralCampsInto(std::span<monitors::CCamp>(camps, 32));
+    const auto near = mapobj::NearestCamp(Vector{3220.0f, -4480.0f, 128.0f});
+    if (n == 0) {
+      CHECK(!near.HasValue());
+    } else {
+      CHECK(near.HasValue());
+      float best = camps[0].pos.Dist2D(Vector{3220.0f, -4480.0f, 128.0f});
+      for (size_t i = 1; i < n; ++i) {
+        const float d = camps[i].pos.Dist2D(Vector{3220.0f, -4480.0f, 128.0f});
+        if (d < best)
+          best = d;
+      }
+      CHECK_NEAR(near->pos.Dist2D(Vector{3220.0f, -4480.0f, 128.0f}), best,
+                 1e-3f);
+    }
+  }
+
+  // 5. Clones: hero vs illusion vs summoned vs clone vs creep on one scene.
+  {
+    HeroInfo ill{};
+    ill.kind = EntityKind::Hero;
+    ill.team = Enum::TeamNum::Dire;
+    ill.is_alive = true;
+    ill.is_illusion = true;
+    ill.pos = {1500.0f, 0.0f, 128.0f};
+    ill.hp = 500.0f;
+    ill.max_hp = 500.0f;
+    ill.armor = 4.0f;
+    ill.magic_resist = 0.25f;
+    const CNPC illusion(Handle{host.MockSpawnUnit(
+        &ill, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", false)});
+    HeroInfo sum = ill;
+    sum.is_illusion = false;
+    sum.pos = {1600.0f, 0.0f, 128.0f};
+    const uint64_t sum_raw = host.MockSpawnUnit(
+        &sum, "npc_dota_neutral_kobold", "C_DOTA_BaseNPC_Creep_Neutral", false);
+    const CNPC summoned(Handle{sum_raw});
+    SetSchema(host, sum_raw, "m_bIsSummoned", true);
+    HeroInfo clo = ill;
+    clo.is_illusion = false;
+    clo.is_clone = true;
+    clo.real_hero_id = Handle{s.hero};
+    clo.pos = {1700.0f, 0.0f, 128.0f};
+    const CNPC clone(Handle{host.MockSpawnUnit(
+        &clo, "npc_dota_hero_axe", "C_DOTA_BaseNPC_Hero", false)});
+    SetSchema(host, s.hero, "m_bIsRealHero", true);
+    CHECK(clones::KindOf(me) == clones::Kind::RealHero);
+    CHECK(clones::KindOf(illusion) == clones::Kind::Illusion);
+    CHECK(clones::KindOf(summoned) == clones::Kind::Summoned);
+    CHECK(clones::KindOf(clone) == clones::Kind::Clone);
+    CHECK(clones::KindOf(creep) == clones::Kind::Other);
+    CHECK(clones::KindOf(CNPC{}) == clones::Kind::Unknown);
+    const CNPC units[6] = {me, illusion, summoned, clone, creep, CNPC{}};
+    for (const CNPC &u : units) {
+      CHECK_NEAR(clones::OutgoingFactor(u), 1.0f, 1e-6f);
+      CHECK_NEAR(clones::IncomingFactor(u), 1.0f, 1e-6f);
+    }
+    // Same armor, same spell math: the record distinguishes by flags,
+    // not by damage — kind differs while dealt matches.
+    using Di = damage::DamageInstance;
+    const Di to_hero{Damage{100.0f}, Enum::DamageType::Physical,
+                     DamageFlags::None, me, me, CAbility{}};
+    const Di to_ill{Damage{100.0f}, Enum::DamageType::Physical,
+                    DamageFlags::None, me, illusion, CAbility{}};
+    const float dealt_hero = damage::EvalDamageInstance(to_hero).dealt.value;
+    const float dealt_ill = damage::EvalDamageInstance(to_ill).dealt.value;
+    CHECK(dealt_hero > 0.0f && dealt_ill > 0.0f);
+    CHECK_NEAR(dealt_hero, dealt_ill, 1e-3f);
+    CHECK(clones::KindOf(me) != clones::KindOf(illusion));
+  }
+
+  std::printf("[Suite SAM-225] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteSam201(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace dota;
@@ -37431,6 +37721,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteSam203();
   ok = ok && RunSuiteSam221(host);
+  ok = ok && RunSuiteSam225(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
