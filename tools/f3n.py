@@ -168,10 +168,10 @@ _STYLE_SNIPPETS = {
     (void)t;
     co_await g.Next<ev::Death>();
   }""",
-    "on": """  dota::On<ev::AbilityCast, &BODY::StyleOnCast, dota::policy::Latest> style_on_cast_{};
-  void StyleOnCast(const ev::AbilityCast &e) {
+    "on": """  void StyleOnCast(const ev::AbilityCast &e) {
     (void)e;
-  }""",
+  }
+  dota::On<ev::AbilityCast, &BODY::StyleOnCast, dota::policy::Latest> style_on_cast_{};""",
     "rx": """  fn::rx::Computed<bool> killable_{[&] { return cfg.enabled.Get(); }};
   bool Killable() const { return killable_.Get(); }""",
     "systems": """  void PickTargets(dota::q::Query<dota::Live<dota::CHero>, 8> q) { (void)q; }""",
@@ -222,10 +222,10 @@ def _form_body(struct: str, form: str) -> str:
     but each form wires a DIFFERENT member on verified SDK names only.
     """
     if form == "plugin":
-        return f"""  dota::On<ev::Killed, &{struct}::FormOnKill, dota::policy::Latest> form_on_kill_{{}};
-  void FormOnKill(const ev::Killed &e) {{
+        return f"""  void FormOnKill(const ev::Killed &e) {{
     (void)e;
   }}
+  dota::On<ev::Killed, &{struct}::FormOnKill, dota::policy::Latest> form_on_kill_{{}};
   bool FormInit() {{ return true; }}
   void FormShutdown() {{ }}"""
     if form == "free":
@@ -333,8 +333,8 @@ using namespace dota::literals;
 
 {preamble}struct {struct} {{
   struct Config {{
-    Toggle enabled{{true}};
-    Slider<Distance> search_radius{{900_u, 300_u, 1500_u}};
+    config::Toggle enabled{{true}};
+    config::Slider<Distance> search_radius{{900_u, 300_u, 1500_u}};
   }} cfg;
 
   // Отложенный ордер из Think: однослотный stash из тривиалов.
@@ -1493,7 +1493,8 @@ def self_test() -> int:
     # ps parses and renders a host snapshot.
     snap = json.dumps({"plugins": [{"name": "demo", "state": "running", "loaded": True,
                                     "faulted": False, "fault_code": 0, "widgets": 1,
-                                    "hooks": 2, "quota_used": 3, "quota_limit": 10}]})
+                                    "hooks": 2, "quota_used": 3, "quota_limit": 10,
+                                    "order_links": ""}]})
     try:
         check("ps-roundtrip", "demo" in f3n_ps.render(f3n_ps.parse(snap)))
     except ValueError as e:

@@ -88,8 +88,8 @@ fn::Option<schema::BlobBytes<Name>> ReadBlob(Handle h, Hash32 mod) noexcept {
     return empty;
   schema::BlobBytes<Name> out{};
   const Hash32 path[1] = {Name};
-  if (!detail::g_Api->Schema_ReadField(h, mod, std::span<const Hash32>(path, 1),
-                                       out.data, sizeof(out.data)))
+  if (!detail::g_Api->Schema_ReadField(h, mod, path, out.data,
+                                       sizeof(out.data)))
     return empty;
   return fn::Option<schema::BlobBytes<Name>>{out};
 }
