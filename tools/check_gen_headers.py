@@ -539,7 +539,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 11863955 at 88 files, re-measured via this tool's output on the merged
 # tree (per-side deltas add exactly, file count unchanged, omni ratio steady
 # at ~2.26x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11863955
+# SAM-215 (plan_v3 B5-1): 11863955 -> 11869307 (+5352 at 88 files, only
+# closure members changed: buff_types.hpp state-source table + entities.hpp
+# CNPC::Why/StateWhy; world_graph.hpp stays outside the lion closure, omni
+# ratio steady at ~2.26x); re-measured via this tool's output, re-pinned
+# to fact.
+CLOSURE_BYTES_PIN = 11869307
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
