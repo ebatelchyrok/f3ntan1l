@@ -1247,7 +1247,7 @@ vscript-coverage-check:
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 88354
-    $t1max = 294374
+    $t1max = 294371
     # SAM-192 review round 1 (this branch): stop_token move-guard asserts +
     # docs (+494: T0 lean 87860 -> 88354 exact, T1 unchanged); re-pinned to fact.
     # Merge SAM-192 + dev SAM-191 (this merge, union): T0 lean 88354 = 87447
@@ -1378,7 +1378,28 @@ fn-budget-check:
     # reachability; bt.hpp 42670 -> 44324: Save root-param;
     # T0 lean 88354 / T1 294374 unchanged, tier/dota edges unchanged);
     # re-pinned to fact.
-    $allmax = 1458799
+    # SAM-204 (plan v3 B3-4 order pipeline): all 1362870 = 1362239 (dev pin)
+    # + 631 (manifest.hpp 17496 -> 18127: order_links field + BadOrderLinks;
+    # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-204 review fix 3: all 1366389 = 1362870 + 3519 (manifest.hpp 18127
+    # -> 21646: CheckManifest BadOrderLinks + IsOrderLinkEntry/IsOrderLinksList
+    # + ManifestOrderLinksMatch; docs/fn_tiers.json carries the same fact;
+    # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-204 review fix 4: all 1369519 = 1366389 + 3130 (manifest.hpp
+    # 21643 -> 24779: order_links grammar stage/prio/before/after
+    # (IsOrderLinkStage/Prio/Name + StageFromText/PrioFromText +
+    # CheckManifestLinks gate); docs/fn_tiers.json regenerated -
+    # carries the same fact; T0 lean 88354 exact, T1 294371 re-pinned
+    # to fact (was headroom 294374), tier/dota edges unchanged).
+    # Merge SAM-202 + dev SAM-204 (this merge, union): all 1476357 =
+    # 1369519 (dev pin: SAM-204 manifest 24779) + 106838 (SAM-202-only
+    # disjoint files: chart 60011 + bt 45606 + type_hash 1221; SAM-202 pin
+    # 1458799 predates review-fix-2 file growth, union measured from disk)
+    # measured on the merged tree (exact; T0 lean 88354 / T1 294371 carry
+    # both sides exact, tier/dota edges unchanged); re-pinned to fact.
+    $allmax = 1476357
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

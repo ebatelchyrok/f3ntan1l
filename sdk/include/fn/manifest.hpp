@@ -181,6 +181,14 @@ struct Manifest {
   // NOTE: тип объявлен выше (до struct), т.к. MSVC отклоняет use-before-decl
   // в default member initializer (C3646/C2653).
   RestartStrategy restart = RestartStrategy::OneForOne;
+  // Звенья конвейера приказов (SAM-204 M-01/M-18): записи через запятую
+  // в порядке объявления; пусто — звеньев нет. Запись:
+  // `name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y]`
+  // (порядок атрибутов свободный, каждый ключ — не больше одного раза).
+  // Сырой экспорт DotaPluginOrderLinks обязан повторять поле И массив
+  // LinkDecl в коде (имя/область/операция/стадия/приоритет/рёбра — один
+  // к одному, в том же порядке); хост читает его без выполнения кода.
+  std::string_view order_links{};
 };
 
 // What: короткое имя стратегии перезапуска для журнала и ошибок.
@@ -211,6 +219,7 @@ enum class ManifestError : uint8_t {
   OptionalNotSubset, // optional вне required
   BadDeps,          // deps не в грамматике "имя[>=версия],..."
   BadModes,         // modes 0 (вечный Suspended) или чужой бит
+  BadOrderLinks,    // order_links не в грамматике записей звеньев (см. ниже)
 };
 
 // What: текст кода проверки манифеста для ошибок и журнала.
@@ -233,6 +242,9 @@ constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
     return "malformed deps entry (want name[>=major.minor[.patch]],...)";
   case ManifestError::BadModes:
     return "bad modes mask (0 suspends forever, unknown bits rejected)";
+  case ManifestError::BadOrderLinks:
+    return "bad order_links entry (want "
+           "name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y],...)";
   }
   return "unknown manifest error";
 }
@@ -291,6 +303,141 @@ constexpr std::string_view DepEntryTarget(std::string_view s) noexcept {
   return Trim(ge == std::string_view::npos ? s : s.substr(0, ge));
 }
 
+// Область звена SAM-204 M-01/M-13 в экспорте DotaPluginOrderLinks.
+constexpr bool IsOrderLinkScope(std::string_view s) noexcept {
+  return s == "global" || s == "plugin" || s == "unit";
+}
+
+// Операция звена SAM-204 M-12 в экспорте DotaPluginOrderLinks.
+constexpr bool IsOrderLinkOp(std::string_view s) noexcept {
+  return s == "observe" || s == "filter" || s == "mutate" ||
+         s == "replace" || s == "guard";
+}
+
+// Стадия звена SAM-204 M-01/M-18 в экспорте (имена — как в Describe(PipeStage);
+// дефолт при разборе — plugin/filter/validate-приоритет-0, см. ParseOrderLinks).
+constexpr bool IsOrderLinkStage(std::string_view s) noexcept {
+  return s == "validate" || s == "normalize" || s == "dedupe" ||
+         s == "policy" || s == "user-guard" || s == "arbitrate" ||
+         s == "commit";
+}
+
+// Приоритет звена: `-?digits` в диапазоне int16 (порядок — M-18).
+constexpr bool IsOrderLinkPrio(std::string_view s) noexcept {
+  if (s.empty())
+    return false;
+  size_t i = 0;
+  const bool neg = (s[0] == '-');
+  if (neg) {
+    i = 1;
+    if (s.size() == 1)
+      return false;
+  }
+  int v = 0;
+  for (; i < s.size(); ++i) {
+    if (s[i] < '0' || s[i] > '9')
+      return false;
+    v = v * 10 + (s[i] - '0');
+    if (v > 32768)
+      return false;
+  }
+  return neg ? true : v <= 32767;
+}
+
+// Имя звена в записи и в рёбрах before:/after:: непусто, символы dep-имени.
+constexpr bool IsOrderLinkName(std::string_view s) noexcept {
+  if (s.empty())
+    return false;
+  for (char c : s)
+    if (!IsDepNameChar(c))
+      return false;
+  return true;
+}
+
+// Одна запись звена
+// `name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y]`
+// (та же грамматика, что разбирает dota::order_pipe::ParseOrderLinks:
+// без trim внутри записи, пустые сегменты пропускает вызывающий список,
+// дубли имён и циклы ловит ResolveOrder при загрузке).
+// Порядок атрибутов свободный; scope[/op] и каждый ключ — не больше раза.
+constexpr bool IsOrderLinkEntry(std::string_view s) noexcept {
+  if (s.empty())
+    return false;
+  size_t pos = s.find(':');
+  if (!IsOrderLinkName(pos == std::string_view::npos
+                           ? s
+                           : s.substr(0, pos)))
+    return false;
+  bool seen_scope = false, seen_stage = false, seen_prio = false,
+       seen_before = false, seen_after = false;
+  while (pos != std::string_view::npos) {
+    const size_t beg = pos + 1;
+    pos = s.find(':', beg);
+    const std::string_view seg =
+        (pos == std::string_view::npos) ? s.substr(beg) : s.substr(beg, pos - beg);
+    if (seg.empty())
+      return false;
+    const size_t eq = seg.find('=');
+    if (eq == std::string_view::npos) {
+      // scope[/op] — только один раз; повтор или мусор — не грамматика.
+      if (seen_scope)
+        return false;
+      seen_scope = true;
+      const size_t slash = seg.find('/');
+      const std::string_view scope = (slash == std::string_view::npos)
+                                         ? seg
+                                         : seg.substr(0, slash);
+      if (!IsOrderLinkScope(scope))
+        return false;
+      if (slash != std::string_view::npos) {
+        const std::string_view op = seg.substr(slash + 1);
+        if (op.find('/') != std::string_view::npos || !IsOrderLinkOp(op))
+          return false;
+      }
+    } else {
+      const std::string_view key = seg.substr(0, eq);
+      const std::string_view val = seg.substr(eq + 1);
+      if (key == "stage") {
+        if (seen_stage || !IsOrderLinkStage(val))
+          return false;
+        seen_stage = true;
+      } else if (key == "prio") {
+        if (seen_prio || !IsOrderLinkPrio(val))
+          return false;
+        seen_prio = true;
+      } else if (key == "before") {
+        if (seen_before || !IsOrderLinkName(val))
+          return false;
+        seen_before = true;
+      } else if (key == "after") {
+        if (seen_after || !IsOrderLinkName(val))
+          return false;
+        seen_after = true;
+      } else {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// Весь экспорт DotaPluginOrderLinks: записи через запятую, пустые сегменты
+// пропускаются (висячая запятая — не ошибка, как в IsDepEntry выше).
+// Пустой текст — звеньев нет, это валидно.
+constexpr bool IsOrderLinksList(std::string_view text) noexcept {
+  size_t pos = 0;
+  while (pos <= text.size()) {
+    size_t comma = text.find(',', pos);
+    if (comma == std::string_view::npos)
+      comma = text.size();
+    const std::string_view seg = Trim(text.substr(pos, comma - pos));
+    if (!seg.empty() && !IsOrderLinkEntry(seg))
+      return false;
+    pos = comma + 1;
+  }
+  return true;
+}
+
 // Одна зависимость: имя[>=версия].
 constexpr bool IsDepEntry(std::string_view s) noexcept {
   s = Trim(s);
@@ -343,6 +490,10 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
       pos = comma + 1;
     }
   }
+  // SAM-204: звенья конвейера приказов — та же грамматика, что разбирает
+  // dota::order_pipe::ParseOrderLinks; пусто — звеньев нет (валидно).
+  if (!detail_manifest::IsOrderLinksList(m.order_links))
+    return ManifestError::BadOrderLinks;
   return ManifestError::Ok;
 }
 
@@ -358,6 +509,20 @@ constexpr bool ManifestExportsMatch(std::string_view name_export,
                                     std::string_view deps_export,
                                     const Manifest &m) noexcept {
   return name_export == m.name && deps_export == m.deps;
+}
+
+// What: tie the raw pre-load export (DotaPluginOrderLinks, read by the host
+// without executing code) to the single-source fn::Manifest: the export text
+// must equal kManifest.order_links, else the declared link order and the
+// executed chain silently diverge. Enforce with static_assert at the export
+// site, like ManifestExportsMatch for name/deps (a dllexport variable is not
+// a constant expression, so compare the initializer literal).
+// Low-level: чистое constexpr-сравнение строк, без вербов хоста.
+// Cost: compile time only.
+// Thread: compile time.
+constexpr bool ManifestOrderLinksMatch(std::string_view order_links_export,
+                                       const Manifest &m) noexcept {
+  return order_links_export == m.order_links;
 }
 
 } // namespace fn

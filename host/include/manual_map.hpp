@@ -80,6 +80,9 @@ struct ManualMapModule {
   // ManualMapLoad из таблицы экспорта образа и проверяются ДО OnLoad.
   uint32_t manifest_modes = ::fn::kModeAny;
   std::string manifest_name; // копия имени для `f3n ps`
+  // SAM-204: копия DotaPluginOrderLinks для `f3n ps` (поле order_links;
+  // при загрузке — единый гейт CheckManifestLinks, как в COFF/DLL).
+  std::string manifest_order_links;
 };
 
 // Maps `path` and runs TLS callbacks + `DllMain(DLL_PROCESS_ATTACH)`.
