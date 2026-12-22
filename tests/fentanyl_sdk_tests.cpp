@@ -38617,6 +38617,278 @@ float MulEv(const float *in, size_t n) noexcept {
 
 } // namespace sam203
 
+// SAM-211 [plan_v3 B3-16]: правила (Rete), намерения и сверка, anytime-
+// решатель и журнал — всё поверх кирпичей с общей трассой и HotState-POD.
+bool RunSuiteSam211() {
+  std::printf("[Suite SAM-211] mind forms over bricks...\n");
+
+  // 1. Rete: пересчёт только затронутых правил (счётчики вычислений).
+  {
+    dota::mind::RuleSet<8, 8, 4> rules(dota::Hash64Str("sam211-rules"));
+    CHECK(rules.DeclareFact("enemy_visible"));
+    CHECK(rules.DeclareFact("stunned"));
+    CHECK(rules.DeclareFact("bkb_ready"));
+    CHECK(rules.DeclareFact("enemy_visible")); // идемпотентно
+    CHECK(rules.FactCount() == 3);
+    const dota::mind::RuleCond hex_on[] = {
+        dota::mind::When(dota::Hash("enemy_visible")),
+        dota::mind::When(dota::Hash("stunned"))};
+    const dota::mind::RuleCond bkb[] = {
+        dota::mind::When(dota::Hash("bkb_ready"))};
+    CHECK(rules.AddRule("hex_combo", hex_on, 10, dota::Hash("disable")));
+    CHECK(rules.AddRule("keep_bkb", bkb, 5));
+    CHECK(rules.RuleCount() == 2);
+    CHECK(!rules.AddRule("hex_combo", bkb)); // дубликат id
+    uint64_t fired_id = 0;
+    int32_t fired_prio = 0;
+    int nfires = 0;
+    auto fire = [&](uint64_t id, int32_t prio) {
+      fired_id = id;
+      fired_prio = prio;
+      ++nfires;
+    };
+    CHECK(rules.Poll(fire) == 0 && nfires == 0); // всё ложно
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 1);
+    CHECK(rules.Evals(dota::Hash("keep_bkb")) == 1);
+    CHECK(rules.SetFact("enemy_visible", true));
+    CHECK(!rules.SetFact("enemy_visible", true)); // та же запись — не грязь
+    CHECK(rules.Poll(fire) == 0);                 // hex ждёт stunned
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 2);
+    CHECK(rules.Evals(dota::Hash("keep_bkb")) == 1); // чужое правило не трогали
+    CHECK(rules.SetFact("stunned", true));
+    CHECK(rules.Poll(fire) == 1 && nfires == 1);
+    CHECK(fired_id == dota::Hash("hex_combo") && fired_prio == 10);
+    CHECK(rules.Poll(fire) == 0 && nfires == 1); // фронт съеден, повтора нет
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 3);
+    CHECK(rules.IsTrue(dota::Hash("hex_combo")));
+    CHECK(rules.RemoveFact("stunned")); // ретракция: правило гаснет
+    CHECK(rules.Poll(fire) == 0 && nfires == 1);
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 4);
+    CHECK(!rules.IsTrue(dota::Hash("hex_combo")));
+    CHECK(rules.SetFact("stunned", true)); // фронт снова — огонь снова
+    CHECK(rules.Poll(fire) == 1 && nfires == 2);
+    CHECK(rules.TraceTotal() > 0);
+  }
+
+  // 1b. Приоритеты и взаимные исключения.
+  {
+    dota::mind::RuleSet<8, 8, 2> g;
+    CHECK(g.DeclareFact("f"));
+    CHECK(g.SetFact("f", true));
+    const dota::mind::RuleCond c[] = {dota::mind::When(dota::Hash("f"))};
+    CHECK(g.AddRule("lo", c, 1, dota::Hash("grp")));
+    CHECK(g.AddRule("hi", c, 9, dota::Hash("grp")));
+    uint64_t wid = 0;
+    int wins = 0;
+    CHECK(g.Poll([&](uint64_t id, int32_t) {
+            ++wins;
+            wid = id;
+          }) == 1);
+    CHECK(wins == 1 && wid == dota::Hash("hi")); // только победитель
+    uint64_t seq_ids[2]{};
+    int k = 0;
+    dota::mind::RuleSet<8, 8, 2> ord;
+    CHECK(ord.DeclareFact("a"));
+    CHECK(ord.DeclareFact("b"));
+    CHECK(ord.SetFact("a", true));
+    CHECK(ord.SetFact("b", true));
+    const dota::mind::RuleCond ca[] = {dota::mind::When(dota::Hash("a"))};
+    const dota::mind::RuleCond cb[] = {dota::mind::When(dota::Hash("b"))};
+    CHECK(ord.AddRule("low", ca, 1));
+    CHECK(ord.AddRule("high", cb, 9));
+    CHECK(ord.Poll([&](uint64_t id, int32_t) {
+            if (k < 2)
+              seq_ids[k++] = id;
+          }) == 2);
+    CHECK(k == 2 && seq_ids[0] == dota::Hash("high") &&
+          seq_ids[1] == dota::Hash("low"));
+  }
+
+  // 2. Намерения: нарушенное чинится ордерами, повтор не плодит дубли.
+  {
+    static_assert(std::is_same_v<decltype(dota::mind::IntentOrigin(1)),
+                                 dota::Hash32>,
+                  "IntentOrigin must fit Ticket::Origin");
+    CHECK(dota::mind::IntentOrigin(42) != dota::mind::IntentOrigin(43));
+    dota::mind::Intentions<8> board(dota::Hash64Str("sam211-intents"));
+    CHECK(board.Declare(dota::Hash("bkb_ready"), 10, 1));
+    CHECK(board.Declare(dota::Hash("behind_creeps"), 5, 1));
+    CHECK(!board.Declare(0, 1, 1));
+    CHECK(board.Count() == 2);
+    CHECK(board.At(0) != nullptr && board.At(1) != nullptr);
+    CHECK(board.At(2) == nullptr);
+    uint64_t world = 0; // всё нарушено
+    auto read = [&](uint64_t) -> uint64_t { return world; };
+    uint64_t emit_order[4]{};
+    int nemit = 0;
+    auto emit = [&](uint64_t id, uint64_t, uint32_t) -> bool {
+      if (nemit < 4)
+        emit_order[nemit] = id;
+      ++nemit;
+      return true;
+    };
+    CHECK(board.Reconcile(read, emit) == 2 && nemit == 2);
+    CHECK(emit_order[0] == dota::Hash("bkb_ready")); // приоритет первым
+    CHECK(board.Reconcile(read, emit) == 0 && nemit == 2); // дедуп
+    CHECK(board.MarkStale(dota::Hash("bkb_ready")));       // перебили — повтор
+    CHECK(board.Reconcile(read, emit) == 1 && nemit == 3);
+    CHECK(emit_order[2] == dota::Hash("bkb_ready"));
+    world = 1; // мир совпал — пометки сброшены
+    CHECK(board.Reconcile(read, emit) == 0 && nemit == 3);
+    world = 0; // нарушили заново — ордера заново
+    CHECK(board.Reconcile(read, emit) == 2 && nemit == 5);
+    CHECK(board.Drop(dota::Hash("behind_creeps")));
+    CHECK(board.Count() == 1);
+    CHECK(board.TraceTotal() > 0);
+  }
+
+  // 3. Решатель: лучшее найденное к дедлайну (anytime, с продолжением).
+  {
+    dota::mind::Solver<4> s;
+    const uint8_t doms[] = {4, 4, 4};
+    CHECK(!s.Configure(0, doms));
+    const uint8_t bad_dom[] = {0};
+    CHECK(!s.Configure(1, bad_dom));
+    CHECK(s.Configure(3, doms));
+    auto hard = [](const uint8_t *a, uint8_t) -> bool {
+      return a[0] != a[1] && a[0] != a[2] && a[1] != a[2];
+    };
+    auto score = [](const uint8_t *a, uint8_t) -> int32_t {
+      return static_cast<int32_t>(a[0] + a[1] + a[2]);
+    };
+    const fn::Estimate<int32_t> p1 = s.Solve(hard, score, 7);
+    CHECK(s.HasSolution() && p1.Raw() == 3); // первое допустимое (2,1,0)
+    CHECK(p1.Confidence() < 1.0f);
+    CHECK(s.EvalsUsed() == 7 && !s.Done());
+    const fn::Estimate<int32_t> p2 = s.Solve(hard, score, 7); // продолжение
+    CHECK(p2.Raw() >= p1.Raw());
+    CHECK(s.EvalsUsed() == 14);
+    const fn::Estimate<int32_t> full = s.Solve(hard, score, 1000);
+    CHECK(full.Raw() == 6 && full.Confidence() == 1.0f); // 3+2+1
+    CHECK(s.Done());
+    CHECK(s.Best(0) + s.Best(1) + s.Best(2) == 6);
+    uint8_t got[4]{};
+    CHECK(s.BestInto(got) == 3);
+    dota::mind::Solver<4> empty;
+    CHECK(empty.Configure(1, doms));
+    auto never = [](const uint8_t *, uint8_t) -> bool { return false; };
+    const fn::Estimate<int32_t> no = empty.Solve(never, score, 100);
+    CHECK(!empty.HasSolution() && no.Raw() == INT32_MIN);
+    CHECK(no.Confidence() == 0.0f);
+  }
+
+  // 4. JSON-форма: валидная загрузка, опечатка с подсказкой, триггеры по дампу.
+  {
+    dota::mind::RuleSet<8, 8, 4> rules;
+    CHECK(rules.DeclareFact("bottle_regen"));
+    CHECK(rules.DeclareFact("in_fountain"));
+    const std::string_view trigs[] = {"UseItem<Bottle>", "CastAt<point>"};
+    fn::StrBuf<256> err;
+    const char *text = R"JSON({"rules": [
+      {"id": "bottle.no_overlap", "on": "UseItem<Bottle>",
+       "block": ["bottle_regen"], "unless": "in_fountain", "priority": 10,
+       "exclusive": "consumable", "explain": "Bottle still ticking",
+       "insist_ms": 400},
+      {"id": "fountain.ok", "when": ["in_fountain"]}
+    ]})JSON";
+    CHECK(dota::mind::LoadRulesJson(text, rules, trigs, err));
+    CHECK(rules.RuleCount() == 2);
+    CHECK(rules.TriggerOf(dota::Hash("bottle.no_overlap")) ==
+          dota::Hash("UseItem<Bottle>"));
+    CHECK(rules.InsistMs(dota::Hash("bottle.no_overlap")) == 400);
+    CHECK(rules.ExplainOf(dota::Hash("bottle.no_overlap")) ==
+          "Bottle still ticking");
+    CHECK(rules.SetFact("bottle_regen", true));
+    int nf = 0;
+    CHECK(rules.Poll([&](uint64_t, int32_t) { ++nf; }) == 1 && nf == 1);
+    // O-12: ключ "rule" вместо "rules".
+    dota::mind::RuleSet<8, 8, 4> alt;
+    CHECK(alt.DeclareFact("in_fountain"));
+    fn::StrBuf<256> err_alt;
+    CHECK(dota::mind::LoadRulesJson(
+        R"JSON({"rule": [{"id": "a", "when": "in_fountain"}]})JSON", alt, {},
+        err_alt));
+    CHECK(alt.RuleCount() == 1);
+    // Опечатка в факте — ошибка с подсказкой ближайшего.
+    dota::mind::RuleSet<8, 8, 4> typo;
+    CHECK(typo.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_typo;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "when": "bttle_regen"}]})JSON", typo,
+        {}, err_typo));
+    CHECK(err_typo.View().find("bottle_regen") != std::string_view::npos);
+    // Неизвестный триггер — ошибка с подсказкой из таблицы дампа.
+    dota::mind::RuleSet<8, 8, 4> bad_trig;
+    CHECK(bad_trig.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_trig;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "on": "UseItem<Bottel",
+          "when": "bottle_regen"}]})JSON",
+        bad_trig, trigs, err_trig));
+    CHECK(err_trig.View().find("UseItem<Bottle>") != std::string_view::npos);
+    // Битый JSON и дубликат id — отказ без частичного мусора.
+    dota::mind::RuleSet<8, 8, 4> broken;
+    CHECK(broken.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_broken;
+    CHECK(!dota::mind::LoadRulesJson("{oops", broken, {}, err_broken));
+    CHECK(broken.RuleCount() == 0);
+    fn::StrBuf<256> err_dup;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "when": "bottle_regen"},
+          {"id": "x", "when": "bottle_regen"}]})JSON",
+        broken, {}, err_dup));
+    CHECK(broken.RuleCount() == 1);
+    // Переполнение капов — ошибка, не срез.
+    dota::mind::RuleSet<2, 1, 1> tiny;
+    CHECK(tiny.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_tiny;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "when": "bottle_regen"},
+          {"id": "y", "when": "bottle_regen"}]})JSON",
+        tiny, {}, err_tiny));
+    CHECK(tiny.RuleCount() == 1);
+  }
+
+  // 5. Журнал: входы/выходы с chain в локальном кольце (бэктест).
+  {
+    dota::mind::Journal<8> j(dota::Hash64Str("sam211-journal"));
+    const CNPC actor{Handle{7}};
+    const WorldPos pos{100.0f, 200.0f, 0.0f};
+    j.RecordInput("saw_enemy", actor, pos, 42);
+    j.RecordOutput("hex", actor, pos, 100, 42,
+                   static_cast<uint8_t>(TicketState::Done));
+    CHECK(j.Size() == 2 && j.Seq() == 2);
+    dota::mind::JournalRecord out[8]{};
+    CHECK(j.CopyTo(out) == 2);
+    CHECK(out[0].seq == 1 && out[0].kind == dota::mind::JournalKind::Input);
+    CHECK(out[1].seq == 2 && out[1].kind == dota::mind::JournalKind::Output);
+    CHECK(out[1].chain == 42 && out[1].priority == 100);
+    CHECK(out[1].ticket == static_cast<uint8_t>(TicketState::Done));
+    CHECK(out[0].tag == dota::Hash("saw_enemy"));
+    CHECK(j.TraceTotal() == 2);
+  }
+
+  // 6. Перезагрузка: копия состояния ведёт себя как оригинал (HotState-POD).
+  {
+    dota::mind::RuleSet<4, 4, 2> a(dota::Hash64Str("sam211"));
+    CHECK(a.DeclareFact("f"));
+    const dota::mind::RuleCond c[] = {dota::mind::When(dota::Hash("f"))};
+    CHECK(a.AddRule("r", c, 1));
+    CHECK(a.SetFact("f", true));
+    dota::mind::RuleSet<4, 4, 2> b = a; // состояние переживает перезагрузку
+    CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r"))); // копия хранит счётчики
+    int n = 0;
+    CHECK(b.Poll([&](uint64_t, int32_t) { ++n; }) == 1 && n == 1);
+    CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r")) + 1); // Poll оценил копию
+    dota::HotState<dota::mind::RuleSet<4, 4, 2>> cell(
+        "sam211.rules", dota::mind::RuleSet<4, 4, 2>{dota::Hash64Str("sam211.rules")});
+    CHECK(cell.Get().DeclareFact("hf"));
+    CHECK(cell.Get().FactCount() == 1);
+  }
+
+  return true;
+}
+
 // SAM-203 [plan v3 B3-15]: реактивность, ECS-фильтры, Elm, акторы, графы —
 // всё поверх кирпичей с общей трассой (B3-13).
 bool RunSuiteSam203() {
@@ -39376,6 +39648,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam231(host);
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteSam203();
+  ok = ok && RunSuiteSam211();
   ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteSam225(host);
   ok = ok && RunSuiteQ197(host, api);
