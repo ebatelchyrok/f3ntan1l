@@ -325,10 +325,10 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     }
     // What: сеть и задержки как данные (O-22/§24.36): g.Net().OrderLatency(),
     // g.Net().Ping(), g.Net().TickRate() — Estimate с доверием; глаголы
-    // ордеров в Demo/Spectate недоступны (см. coff::ModeAllowsOrders).
+    // ордеров вне Match/Test недоступны (см. coff::ModeAllowsOrders).
     // Low-level: stateless net::NetRef, вербы — внутри каждого замера.
     // Cost: ноль; без аллокаций.
-    // Thread: game thread.
+    // Thread: любой поток, любая фаза тика (как сам net::NetRef).
     ::dota::net::NetRef Net() const noexcept {
         return ::dota::net::NetRef{};
     }

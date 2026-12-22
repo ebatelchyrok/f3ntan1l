@@ -176,15 +176,18 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
 }
 
 // What: разрешены ли глаголы ордеров в режиме хоста (plan_v3 K-15, SAM-220):
-// Demo (реплей) и Spectate (наблюдатель) — мир есть, ордеров нет; хост
-// отказывает Orders_SubmitTagged кодом, void-вербы дропает молча. Единое
-// правило для хоста и плагинов (обработчик OnModeChanged гасит подачу сам);
-// Test собирает ордера, не отправляя, — правилу не противоречит.
-// Low-level: чистая битовая проверка, без вербов хоста.
+// allow-list Match|Test — только там ордера имеют смысл (Test собирает их,
+// не отправляя). Menu (мира нет) и Lobby (только выбор/бан через интерфейс,
+// не глаголы ордеров), Demo и Spectate — отказ: Orders_SubmitTagged кодом,
+// void-вербы дропаются молча. Ноль, kModeAny и мультибиты — тоже отказ
+// (fail closed: хост хранит один бит, SetHostMode мультибиты режет).
+// Единое правило для хоста и плагинов (обработчик OnModeChanged гасит
+// подачу сам).
+// Low-level: чистое сравнение битов, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
 constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
-  return (mode & (::fn::kModeDemo | ::fn::kModeSpectate)) == 0;
+  return mode == ::fn::kModeMatch || mode == ::fn::kModeTest;
 }
 
 // SAM-191 (plan_v3 K-09): `const uint32_t DotaPluginRestart` — сырое значение

@@ -332,14 +332,26 @@ inline fn::Estimate<float> Loss() noexcept {
 // What: тикрейт сервера как Estimate (Гц, O-22): номинал движка
 // kNominalTickHz — живого измерения хост не отдаёт, поэтому модель помечена
 // nominal; доверие 1 — значение фиксировано движком, а не измерено.
-// Интерполяция клиента выводится из него же: окно ≈ один тик (см.
-// docs/source2_systems.md; живых cvar cl_interp* в реестре ConVarId нет).
 // Low-level: константа, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
 inline fn::Estimate<float> TickRate() noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-nominal-tick");
     return fn::Estimate<float>{kNominalTickHz, 1.0f, kModel};
+}
+
+// What: окно интерполяции клиента как Estimate (O-22/§24.36): живых
+// cl_interp* в реестре ConVarId нет (добавление — через кодоген, не руками),
+// поэтому окно выводится из номинала тикрейта — один тик (1 / tick_hz).
+// Модель та же nominal, доверие 1: это константа движка, а не замер.
+// Low-level: константа, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+inline fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) noexcept {
+    constexpr uint32_t kModel = fn::Fnv1a32("net-nominal-tick");
+    if (!(tick_hz > 0.0f))
+        return fn::Estimate<dota::Duration>{dota::Duration{0.0f}, 0.0f, kModel};
+    return fn::Estimate<dota::Duration>{dota::Duration{1.0f / tick_hz}, 1.0f, kModel};
 }
 
 // What: фасад сети за g.Net() (O-22/§24.36): те же свободные функции выше,
@@ -380,6 +392,14 @@ struct NetRef {
     // Cost: ноль.
     // Thread: любой поток, любая фаза тика.
     fn::Estimate<float> TickRate() const noexcept { return net::TickRate(); }
+    // What: окно интерполяции клиента как Estimate (делегат
+    // net::InterpWindow).
+    // Low-level: делегат, без аллокаций.
+    // Cost: ноль.
+    // Thread: любой поток, любая фаза тика.
+    fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) const noexcept {
+        return net::InterpWindow(tick_hz);
+    }
 };
 
 struct StructuredOrder {

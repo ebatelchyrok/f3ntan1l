@@ -38526,37 +38526,39 @@ bool RunSuiteSam220(const HostBindings &host,
   std::printf("[Suite SAM-220] net estimates, tick rate, demo order denial...\\n");
   using namespace dota;
 
-  // 1. Предикат режимов: Demo/Spectate — мир есть, ордеров нет; мультибит —
-  // fail closed (хост хранит один бит, SetHostMode мультибиты режет).
+  // 1. Предикат режимов — allow-list Match|Test: Menu (мира нет), Lobby
+  // (только выбор/бан через интерфейс), Demo/Spectate — ордеров нет; ноль,
+  // kModeAny и мультибиты — fail closed (хост хранит один бит, SetHostMode
+  // мультибиты режет).
   {
     CHECK(dota::coff::ModeAllowsOrders(::fn::kModeMatch));
-    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeLobby));
-    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeMenu));
     CHECK(dota::coff::ModeAllowsOrders(::fn::kModeTest));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeMenu));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeLobby));
     CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeDemo));
     CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeSpectate));
     CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeAny));
+    CHECK(!dota::coff::ModeAllowsOrders(0u));
   }
 
-  // 2. Ping/Loss/TickRate/NetRef против мок-канала (валидный снимок).
+  // 2. Ping/Loss/TickRate/InterpWindow/NetRef против мок-канала. Мок-канал
+  // детерминирован (omni_pillars.inl: 33 мс, потерь нет, valid) — ожидаемые
+  // значения ниже заданы литералами, а не формулой реализации; ветви loss>0
+  // и no-signal мок выдать не может (константы зашиты, valid всегда true),
+  // это пути живого хоста. Синтетика по-видовых замеров — через
+  // NoteOrderAckSample ниже (таблица OrderAckTable).
   {
     NetChannelStatsAbi ch{};
     CHECK(api->Net_GetChannelStats(&ch));
     CHECK(ch.valid);
+    CHECK_NEAR(ch.avg_latency_ms, 33.0f, 1e-6);
+    CHECK(ch.avg_loss == 0.0f);
     const auto ping = net::Ping();
-    CHECK_NEAR(ping.Raw().seconds, ch.avg_latency_ms / 1000.0f, 1e-6);
-    float want_conf = 1.0f - ch.avg_loss;
-    if (want_conf < 0.0f)
-      want_conf = 0.0f;
-    if (want_conf > 1.0f)
-      want_conf = 1.0f;
-    CHECK_NEAR(ping.Confidence(), want_conf, 1e-6);
+    CHECK_NEAR(ping.Raw().seconds, 0.033f, 1e-6);
+    CHECK(ping.Confidence() == 1.0f);
     CHECK(ping.Model() == fn::Fnv1a32("net-channel"));
     const auto loss = net::Loss();
-    float want_loss = ch.avg_loss < 0.0f ? 0.0f : ch.avg_loss;
-    if (want_loss > 1.0f)
-      want_loss = 1.0f;
-    CHECK_NEAR(loss.Raw(), want_loss, 1e-6);
+    CHECK(loss.Raw() == 0.0f);
     CHECK(loss.Confidence() == 1.0f);
     CHECK(loss.Model() == fn::Fnv1a32("net-channel"));
     const auto tick = net::TickRate();
@@ -38564,6 +38566,10 @@ bool RunSuiteSam220(const HostBindings &host,
     CHECK(tick.Raw() == 30.0f);
     CHECK(tick.Confidence() == 1.0f);
     CHECK(tick.Model() == fn::Fnv1a32("net-nominal-tick"));
+    const auto interp = net::InterpWindow();
+    CHECK(interp.Raw().seconds == 1.0f / 30.0f);
+    CHECK(interp.Confidence() == 1.0f);
+    CHECK(interp.Model() == fn::Fnv1a32("net-nominal-tick"));
     // g.Net() — те же замеры через фасад (spelling из плана).
     const net::NetRef n = ctx::g.Net();
     CHECK(n.Ping().Raw().seconds == ping.Raw().seconds);
@@ -38571,10 +38577,24 @@ bool RunSuiteSam220(const HostBindings &host,
     CHECK(n.Loss().Raw() == loss.Raw());
     CHECK(n.TickRate().Raw() == tick.Raw());
     CHECK(n.TickRate().Model() == tick.Model());
+    CHECK(n.InterpWindow().Raw().seconds == interp.Raw().seconds);
+    CHECK(n.InterpWindow().Model() == interp.Model());
     CHECK(n.OrderLatency().Raw().seconds ==
           net::OrderLatency().Raw().seconds);
     CHECK(n.OrderLatency().Confidence() ==
           net::OrderLatency().Confidence());
+    // Синтетика: 16 замеров Sent→Acked вида MoveToPosition по 90 мс —
+    // медиана 0.09 с квантуется вверх до 3 тиков, доверие полное.
+    for (uint32_t i = 0; i < 16u; ++i)
+      dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::MoveToPosition,
+                                    dota::Duration{0.09f});
+    const auto per = dota::net::OrderLatencyFor(
+        dota::Enum::UnitOrder::MoveToPosition);
+    CHECK(per.Model() == fn::Fnv1a32("order-ack-latency"));
+    CHECK(per.Confidence() == 1.0f);
+    CHECK(per.Raw().seconds == 3.0f * (1.0f / 30.0f));
+    CHECK(n.OrderLatencyFor(dota::Enum::UnitOrder::MoveToPosition).Raw()
+              .seconds == per.Raw().seconds);
   }
 
   // 3. Реплей: глаголы ордеров недоступны — bool-верб отказывает (SDK маппит
@@ -38601,6 +38621,7 @@ bool RunSuiteSam220(const HostBindings &host,
     bool verb_refused = false;
     bool sdk_code = false;
     bool void_dropped = false;
+    bool planner_refused = false;
     if (demo_mode) {
       verb_refused = !api->Orders_SubmitTagged(req);
       const auto r = dota::orders::Submit(b);
@@ -38616,6 +38637,8 @@ bool RunSuiteSam220(const HostBindings &host,
       oe.order = Enum::UnitOrder::MoveToPosition;
       oe.issuer = Handle{s.hero};
       api->Order_Submit(oe, 100, 250);
+      planner_refused =
+          !api->Planner_SubmitIntent(Handle{s.hero}, 0x01, 100, 777u, oe);
       void_dropped = PopAllOrders(host).empty();
     }
     host.SetHostMode(::fn::kModeMatch); // restore first, assert after
@@ -38624,6 +38647,7 @@ bool RunSuiteSam220(const HostBindings &host,
     CHECK(verb_refused);
     CHECK(sdk_code);
     CHECK(void_dropped);
+    CHECK(planner_refused);
 
     host.SetHostMode(::fn::kModeSpectate);
     const bool spec_mode = (host.GetHostMode() == ::fn::kModeSpectate);
@@ -38633,6 +38657,26 @@ bool RunSuiteSam220(const HostBindings &host,
     host.SetHostMode(::fn::kModeMatch); // restore first, assert after
     CHECK(spec_mode);
     CHECK(spec_refused);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    // Menu (мира нет) и Lobby (только выбор/бан через интерфейс) — тоже
+    // отказ глаголов ордеров (allow-list Match|Test).
+    host.SetHostMode(::fn::kModeLobby);
+    const bool lobby_mode = (host.GetHostMode() == ::fn::kModeLobby);
+    bool lobby_refused = false;
+    if (lobby_mode)
+      lobby_refused = !api->Orders_SubmitTagged(req);
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(lobby_mode);
+    CHECK(lobby_refused);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    host.SetHostMode(::fn::kModeMenu);
+    const bool menu_mode = (host.GetHostMode() == ::fn::kModeMenu);
+    bool menu_refused = false;
+    if (menu_mode)
+      menu_refused = !api->Orders_SubmitTagged(req);
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(menu_mode);
+    CHECK(menu_refused);
     CHECK(host.GetHostMode() == ::fn::kModeMatch);
     CHECK(api->Orders_SubmitTagged(req)); // Match снова принимает
     (void)PopAllOrders(host);
