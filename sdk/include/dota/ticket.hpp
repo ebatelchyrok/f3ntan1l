@@ -270,7 +270,7 @@ public:
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
         channel_(o.channel_), expected_ack_(o.expected_ack_),
         disarmed_(o.disarmed_), pipe_passed_(o.pipe_passed_),
-        bound_(o.bound_) {
+        bound_(o.bound_), limit_wait_(o.limit_wait_) {
     o.state_ = TicketState::Done;
     o.disarmed_ = true;
   }
@@ -290,6 +290,7 @@ public:
       disarmed_ = o.disarmed_;
       pipe_passed_ = o.pipe_passed_;
       bound_ = o.bound_;
+      limit_wait_ = o.limit_wait_;
       o.state_ = TicketState::Done;
       o.disarmed_ = true;
     }
@@ -418,6 +419,23 @@ public:
   // Cost: ноль.
   // Thread: any.
   bool IsPipePassed() const noexcept { return pipe_passed_; }
+  // What: звено EngineLimit отложило ордер до следующего окна (M-09): флаг
+  // ставит хост через ctx.ticket, когда Admit отказал; после отправки/
+  // отказа ожидание кончилось и флаг не читается (см. WaitingOnEngineLimit).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteLimitWait() noexcept {
+    if (state_ == TicketState::Queued)
+      limit_wait_ = true;
+  }
+  // What: ждёт ли ордер окна EngineLimit прямо сейчас (видно в профайлере).
+  // Low-level: флаг + состояние, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool WaitingOnEngineLimit() const noexcept {
+    return limit_wait_ && state_ == TicketState::Queued;
+  }
 
   // What: отправить намерение, если ещё Queued (идемпотентно).
   // Полный путь — привязать тикет к OrderCtx (BindTicket) и прогнать
@@ -598,6 +616,7 @@ private:
   bool disarmed_ = false;
   bool pipe_passed_ = false;
   bool bound_ = false;
+  bool limit_wait_ = false;
 };
 
 // What: отправить тикет при нужде и встать на GameTick (реализация Op).

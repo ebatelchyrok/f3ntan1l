@@ -37766,6 +37766,7 @@ namespace op = dota::order_pipe;
 inline fn::RingBuffer<op::UserGuardDecision, 8> *g_guard_journal = nullptr;
 inline int g_guard_calls = 0;
 inline bool g_guard_cancel = true;
+inline uint32_t g_guard_plugin = 0;
 
 op::LinkFlow GuardLink(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
   ++g_guard_calls;
@@ -37773,12 +37774,13 @@ op::LinkFlow GuardLink(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
     return n.Invoke(c);
   if (g_guard_cancel) {
     op::NoteUserGuard<8>(c, *g_guard_journal,
-                         op::UserGuardVerdict::Cancelled,
-                         "blink into nothing");
+                         op::UserGuardVerdict::Cancelled, "blink into nothing",
+                         g_guard_plugin, "no-blink-into-nothing");
     return op::LinkFlow::Stop;
   }
   op::NoteUserGuard<8>(c, *g_guard_journal, op::UserGuardVerdict::Fixed,
-                       "clamped to walkable");
+                       "clamped to walkable", g_guard_plugin,
+                       "no-blink-into-nothing");
   return n.Invoke(c);
 }
 
@@ -37902,7 +37904,18 @@ bool RunSuiteSam209() {
     CHECK(e0.HasValue());
     CHECK((*e0)->winner == 1u);
     CHECK((*e0)->winner_origin == op::kOriginUser);
-    CHECK((*e0)->loser_origin == 0u);
+    CHECK((*e0)->loser_origin == op::PluginOrigin(0u));
+    // Плагинный ордер без метки получает PluginOrigin(plugin); чужие метки
+    // (Intent/Host) MakeCtx не трогает.
+    CHECK(c[0].spec.origin == op::PluginOrigin(0u));
+    dota::OrderSpec ps = sam209::UserAttack(1u).spec;
+    ps.origin = op::IntentOrigin(9u);
+    op::OrderCtx ic = op::MakeCtx(ps, 3u, 6u, op::ChainFromEvent(1u));
+    CHECK(ic.spec.origin == op::IntentOrigin(9u));
+    CHECK(!ic.user_order);
+    ps.origin = op::kOriginHost;
+    op::OrderCtx hc = op::MakeCtx(ps, 3u, 6u, op::ChainFromEvent(1u));
+    CHECK(hc.spec.origin == op::kOriginHost);
   }
 
   // 5. UserGuard: без kCapUserOrders звено не ставится (Denied до вызова),
@@ -37914,6 +37927,8 @@ bool RunSuiteSam209() {
     gd[0].fn = &sam209::GuardLink;
     gd[0].stage = op::PipeStage::UserGuard;
     gd[0].op = op::LinkOp::Filter;
+    gd[0].plugin = 7u;
+    sam209::g_guard_plugin = 7u;
     const op::LinkDecl<op::OrderCtx> *chain[1] = {&gd[0]};
     // Право: чужой фильтр — да, ордер игрока без kCapUserOrders — нет.
     CHECK(op::LinkAllowed(C::kCapOverride, op::LinkScope::Plugin,
@@ -37960,8 +37975,10 @@ bool RunSuiteSam209() {
       CHECK((*d0)->verdict == op::UserGuardVerdict::Cancelled);
       CHECK((*d0)->tick == 500u);
       CHECK((*d0)->unit_raw == 101u);
-      CHECK((*d0)->plugin == 1u);
+      CHECK((*d0)->plugin == 7u);
       CHECK((*d0)->note != nullptr);
+      CHECK((*d0)->link != nullptr);
+      CHECK(std::string_view((*d0)->link) == "no-blink-into-nothing");
     }
     // С правом: правка — приказ идёт дальше, запись Fixed.
     {
@@ -37980,6 +37997,9 @@ bool RunSuiteSam209() {
       auto d0 = journal.At(0);
       CHECK(d0.HasValue());
       CHECK((*d0)->verdict == op::UserGuardVerdict::Fixed);
+      CHECK((*d0)->plugin == 7u);
+      CHECK((*d0)->link != nullptr);
+      CHECK(std::string_view((*d0)->link) == "no-blink-into-nothing");
       sam209::g_guard_journal = nullptr;
     }
   }
@@ -38067,8 +38087,8 @@ bool RunSuiteSam209() {
     good[1].name = "engine-limit";
     good[1].fn = &sam204::LinkA;
     CHECK(op::CheckNoHumanizeLinks(good, 2u).ok);
-    CHECK(op::CheckNoHumanizeLinks(nullptr, 0u).ok);
-    CHECK(!op::CheckNoHumanizeLinks(nullptr, 1u).ok);
+    CHECK(op::CheckNoHumanizeLinks<op::OrderCtx>(nullptr, 0u).ok);
+    CHECK(!op::CheckNoHumanizeLinks<op::OrderCtx>(nullptr, 1u).ok);
     op::LinkDecl<op::OrderCtx> bad[4]{};
     bad[0].name = "humanize-delay";
     bad[1].name = "Humanizer";
@@ -38083,19 +38103,124 @@ bool RunSuiteSam209() {
     CHECK(!op::HasBannedPipelineLinkName("engine-limit"));
     CHECK(op::HasBannedPipelineLinkName("humanize-delay"));
     CHECK(op::HasBannedPipelineLinkName("JITTER"));
+    // Гейт загрузки режет запрещённое имя (BadManifest), чистое — пускает.
+    const op::ManifestLinksVerdict banned =
+        op::CheckManifestLinks<op::OrderCtx>("humanize-delay:stage=commit",
+                                            0u, false);
+    CHECK(banned.error != nullptr);
+    const op::ManifestLinksVerdict clean =
+        op::CheckManifestLinks<op::OrderCtx>("validate-orders:stage=commit",
+                                            0u, false);
+    CHECK(clean.error == nullptr);
   }
 
   // 9. g.Net().OrderLatency(): честный фолбэк без сигнала хоста — доверие 0;
-  // при валидном снимке канала — значение снимка с доверием 0.5.
+  // при валидном снимке — квант до тика, доверие из потерь канала; по-видовой
+  // путь OrderLatencyFor — медиана замеров таблицы, мусор — игнор и фолбэк.
   {
     const dota::NetChannelStatsAbi ch = dota::net::GetChannelStats();
     const auto lat = dota::net::OrderLatency();
     if (!ch.valid) {
       CHECK(lat.Confidence() == 0.0f);
     } else {
-      CHECK(lat.Confidence() == 0.5f);
-      CHECK_NEAR(lat.Raw().seconds, ch.avg_latency_ms / 1000.0f, 1e-6);
+      const float tick = 1.0f / 30.0f;
+      const float t = (ch.avg_latency_ms / 1000.0f) / tick;
+      int32_t q = static_cast<int32_t>(t);
+      if (static_cast<float>(q) < t)
+        ++q;
+      CHECK_NEAR(lat.Raw().seconds, static_cast<float>(q) * tick, 1e-6);
+      float conf = 1.0f - ch.avg_loss;
+      if (conf < 0.0f)
+        conf = 0.0f;
+      if (conf > 1.0f)
+        conf = 1.0f;
+      CHECK_NEAR(lat.Confidence(), conf, 1e-6);
+      CHECK(lat.Model() == fn::Fnv1a32("net-channel"));
     }
+    for (uint32_t i = 0; i < 16u; ++i)
+      dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::CastPosition,
+                                   dota::Duration{0.12f});
+    const auto per = dota::net::OrderLatencyFor(
+        dota::Enum::UnitOrder::CastPosition);
+    CHECK(per.Confidence() > 0.0f);
+    CHECK(per.Model() == fn::Fnv1a32("order-ack-latency"));
+    CHECK(per.Raw().seconds == 4.0f * (1.0f / 30.0f));
+    dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::None,
+                                 dota::Duration{0.5f});
+    dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::Glyph,
+                                 dota::Duration{0.0f});
+    const auto unknown =
+        dota::net::OrderLatencyFor(dota::Enum::UnitOrder::Glyph);
+    CHECK(unknown.Model() == fn::Fnv1a32("net-channel"));
+  }
+
+  // 10. Ревью раунд 1: коалесценция щадит игрока и чужой тир; равный тир —
+  // игрок бьёт пин/список; повтор мимо UserGuard; Observe игнорит мусор;
+  // окно EngineLimit + флаг ожидания в тикете.
+  {
+    // Коалесценция: игрок и плагинный мув того же юнита в том же тике оба
+    // живы (рассудит арбитраж), два плагинных — схлопываются.
+    dota::OrderSpec ms{};
+    ms.kind = dota::Enum::UnitOrder::MoveToPosition;
+    ms.issuer = dota::CEntity(dota::Handle{101});
+    ms.priority = dota::Enum::OrderPriority::Move;
+    ms.pos = fn::Option<dota::WorldPos>{dota::WorldPos{1.0f, 0.0f, 0.0f}};
+    dota::OrderSpec rs = ms;
+    rs.priority = dota::Enum::OrderPriority::OrbwalkMove; // тир Reflex
+    op::OrderCtx reflex = op::MakeCtx(rs, 0u, 9u, op::ChainFromEvent(4u));
+    op::OrderCtx mixed[3] = {op::MakeUserCtx(ms, 1u, 9u,
+                                            op::ChainFromEvent(3u)),
+                             sam204::Move(0u, 7.0f), reflex};
+    mixed[1].tick = 9u;
+    CHECK(op::CoalesceMoves(mixed, 3u) == 3u);
+    CHECK(mixed[0].life == op::OrderLife::Intent);
+    CHECK(mixed[1].life == op::OrderLife::Intent);
+    CHECK(mixed[2].life == op::OrderLife::Intent);
+    // Арбитраж: игрок Override бьёт плагинный Override вопреки пину и списку.
+    op::OrderCtx duel[2] = {
+        sam204::Attack(0u, dota::Enum::OrderPriority::PanicInterrupt, false),
+        sam209::UserAttack(1u)};
+    const uint32_t ranks[2] = {0u, 1u};
+    const op::Pin pins[1] = {{101u, op::OrderSlot::Attack, 0u, 1u}};
+    fn::RingBuffer<op::Conflict, 16> journal{};
+    CHECK(op::Arbitrate<16>(duel, 2u, ranks, 2u, pins, 1u, journal, 11u) ==
+          1u);
+    CHECK(duel[1].life == op::OrderLife::Arbitrated);
+    CHECK(duel[0].life == op::OrderLife::Replaced);
+    auto w0 = journal.At(0);
+    CHECK(w0.HasValue());
+    CHECK(std::string_view((*w0)->why) == "user order");
+    // Повтор: та же команда в окне — мимо guard, чужая/просрочка — проверка.
+    op::UserGuardRepeat rep{};
+    const uint64_t key = op::IdempotencyKey(sam209::UserAttack(1u).spec);
+    CHECK(!rep.ShouldBypass(key, 100u, 10u));
+    rep.Remember(key, 100u);
+    CHECK(rep.ShouldBypass(key, 105u, 10u));
+    CHECK(rep.ShouldBypass(key, 110u, 10u));
+    CHECK(!rep.ShouldBypass(key, 111u, 10u));
+    CHECK(!rep.ShouldBypass(key + 1u, 105u, 10u));
+    // Observe: мусор не занимает слот и не трогает чужую оценку.
+    op::LatencyTable<4, 8> tab{};
+    tab.Observe(dota::Enum::UnitOrder::MoveToPosition, dota::Duration{0.0f});
+    tab.Observe(dota::Enum::UnitOrder::None, dota::Duration{0.5f});
+    CHECK(tab.EstimateFor(dota::Enum::UnitOrder::MoveToPosition)
+              .Confidence() == 0.0f);
+    for (uint32_t i = 0; i < 8u; ++i)
+      tab.Observe(dota::Enum::UnitOrder::MoveToPosition,
+                  dota::Duration{0.09f});
+    CHECK(tab.EstimateFor(dota::Enum::UnitOrder::MoveToPosition)
+              .Confidence() == 1.0f);
+    // EngineLimit: бюджет окна, Override вне очереди, флаг ожидания в тикете.
+    op::EngineLimitWindow lim{2u, 10u};
+    CHECK(lim.Admit(op::OrderTier::Action, 0u));
+    CHECK(lim.Admit(op::OrderTier::Action, 0u));
+    CHECK(!lim.Admit(op::OrderTier::Action, 0u));
+    CHECK(lim.Admit(op::OrderTier::Override, 0u));
+    CHECK(lim.Admit(op::OrderTier::Action, 10u));
+    dota::Ticket lt(sam209::UserAttack(1u).spec);
+    CHECK(!lt.WaitingOnEngineLimit());
+    lt.NoteLimitWait();
+    CHECK(lt.WaitingOnEngineLimit());
   }
 
   std::printf("[Suite SAM-209] PASSED\\n");

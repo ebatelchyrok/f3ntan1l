@@ -1198,6 +1198,74 @@ OrderResolution<Ctx, Max> ResolveOrder(const LinkDecl<Ctx> *decls, uint32_t n,
   return out;
 }
 
+// What: имя звена конвейера запрещено (M-09/Q: хуманайзера нет) —
+// подстроки "humaniz"/"jitter" в любом регистре. Единственный лимит частоты —
+// EngineLimit хоста; случайных задержек, имитации человека и маскировки
+// ввода в конвейере нет, явный тест — CheckNoHumanizeLinks.
+// Low-level: посимвольный скан, без вербов хоста.
+// Cost: O(len), без аллокаций.
+// Thread: любой.
+constexpr bool HasBannedPipelineLinkName(std::string_view name) noexcept {
+  constexpr std::string_view kBanned[2] = {"humaniz", "jitter"};
+  for (uint32_t b = 0; b < 2; ++b) {
+    const std::string_view pat = kBanned[b];
+    if (name.size() < pat.size())
+      continue;
+    for (uint32_t i = 0; i + pat.size() <= name.size(); ++i) {
+      bool hit = true;
+      for (uint32_t j = 0; j < pat.size(); ++j) {
+        char c = name[i + j];
+        if (c >= 'A' && c <= 'Z')
+          c = static_cast<char>(c - 'A' + 'a');
+        if (c != pat[j]) {
+          hit = false;
+          break;
+        }
+      }
+      if (hit)
+        return true;
+    }
+  }
+  return false;
+}
+
+// Итог аудита звеньев конвейера на хуманайзер (M-09): ok — запрещённых имён
+// нет; иначе bad — индекс первой запрещённой декларации. Определение рано:
+// CheckManifestLinks (гейт загрузки) тоже им пользуется — запрещённое имя
+// даёт BadManifest, а не проходит загрузку.
+struct HumanizeAudit {
+  bool ok = true;
+  uint32_t bad = 0;
+};
+
+// What: явная проверка отсутствия хуманайзера в конвейере (M-09): ни одно
+// звено из деклараций не несёт "humaniz"/"jitter" в имени (см.
+// HasBannedPipelineLinkName). Пустой набор — ok; null при n > 0 — отказ.
+// CheckManifestLinks зовёт её в гейте загрузки: запрещённое имя — BadManifest.
+// Low-level: линейный скан, без вербов хоста.
+// Cost: O(n * len), без аллокаций.
+// Thread: любой (гейт загрузки и тесты).
+template <class Ctx>
+HumanizeAudit CheckNoHumanizeLinks(const LinkDecl<Ctx> *decls,
+                                  uint32_t n) noexcept {
+  HumanizeAudit out{};
+  if (decls == nullptr) {
+    if (n > 0) {
+      out.ok = false;
+      out.bad = 0;
+    }
+    return out;
+  }
+  for (uint32_t i = 0; i < n; ++i) {
+    if (HasBannedPipelineLinkName(decls[i].name)) {
+      out.ok = false;
+      out.bad = i;
+      return out;
+    }
+  }
+  return out;
+}
+
 // Итог гейта загрузки звеньев M-18: разбор + права + резолв.
 struct ManifestLinksVerdict {
   const char *error = nullptr; // nullptr = ok, иначе статический текст
@@ -1212,8 +1280,8 @@ struct ManifestLinksVerdict {
 // хосту) и резолв порядка без требования fn (код плагина ещё не исполняется:
 // дубликаты, неизвестные рёбра и циклы ловятся здесь). Грамматику уже
 // проверил вызывающий (ValidateManifestOrderLinks). Отказ — BadManifest.
-// Low-level: ParseOrderLinks + AuthorizeOrderLinks + ResolveOrder(false).
-// Cost: O(n^2), n <= kMaxManifestOrderLinks, без аллокаций.
+// Low-level: ParseOrderLinks + CheckNoHumanizeLinks + AuthorizeOrderLinks +
+// ResolveOrder(false). Cost: O(n^2), n <= kMaxManifestOrderLinks, без аллокаций.
 // Thread: любой (вызывается один раз при загрузке плагина).
 template <class Ctx>
 ManifestLinksVerdict CheckManifestLinks(std::string_view text,
@@ -1228,6 +1296,12 @@ ManifestLinksVerdict CheckManifestLinks(std::string_view text,
   if (parsed.error != nullptr) {
     out.error = parsed.error;
     out.bad = parsed.bad;
+    return out;
+  }
+  const HumanizeAudit hz = CheckNoHumanizeLinks<Ctx>(decls, parsed.count);
+  if (!hz.ok) {
+    out.error = "banned pipeline link name (no humanize/jitter links)";
+    out.bad = hz.bad;
     return out;
   }
   const LinkAuth<Ctx> auth =
@@ -1249,7 +1323,8 @@ ManifestLinksVerdict CheckManifestLinks(std::string_view text,
 
 inline constexpr uint32_t kNoPlugin = 0xFFFFFFFFu;
 
-// What: собрать контекст из спеки (тир/слот выводятся, жизнь — Intent).
+// What: собрать контекст из спеки (тир/слот выводятся, жизнь — Intent;
+// нулевой origin — метка плагина PluginOrigin(plugin), чужие метки целы).
 // Low-level: TierOf/SlotOf + поля, без вербов хоста.
 // Cost: копия спеки, без аллокаций.
 // Thread: игровой.
@@ -1262,7 +1337,9 @@ inline OrderCtx MakeCtx(const OrderSpec &spec, uint32_t plugin, uint64_t tick,
   c.plugin = plugin;
   c.tick = tick;
   c.chain = chain;
-  c.user_order = IsUserOrigin(spec.origin);
+  if (c.spec.origin == 0)
+    c.spec.origin = PluginOrigin(plugin); // метка не ставилась — ордер плагина
+  c.user_order = IsUserOrigin(c.spec.origin);
   return c;
 }
 
@@ -1581,7 +1658,9 @@ bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w, uint64_t window_ticks,
 
 // What: коалесценция движений M-06: приказы движения одного юнита за один
 // тик дают один, последний; остальные — Replaced("coalesced"); порядок прочих
-// ордеров сохраняется. Движения разных тиков не смешиваются (поле tick).
+// ордеров сохраняется. Движения разных тиков не смешиваются (поле tick),
+// приказы игрока — с плагинными и чужие тиры между собой — тоже: их
+// рассудит арбитраж (M-04/M-05), коалесценция их не давит.
 // Уплотняет массив на месте, возвращает новую длину.
 // Low-level: один проход с метками, без вербов хоста.
 // Cost: O(n^2) при малых n, без аллокаций.
@@ -1603,6 +1682,10 @@ inline uint32_t CoalesceMoves(OrderCtx *ctxs, uint32_t n) noexcept {
         continue;
       if (ctxs[j].tick != ctxs[i].tick)
         continue;
+      if (ctxs[j].user_order != ctxs[i].user_order ||
+          ctxs[j].tier != ctxs[i].tier)
+        continue; // приказ игрока и чужой тир коалесценцией не давятся —
+                  // их рассудит арбитраж (M-04/M-05), а не last-wins
       if (ctxs[j].spec.issuer.Id() == ctxs[i].spec.issuer.Id() &&
           !is_out(ctxs[j].life)) {
         ctxs[i].NoteReplacedBy(ctxs[j].plugin, "coalesced");
@@ -1654,10 +1737,11 @@ struct Conflict {
   const char *why = nullptr; // статическая причина ("higher tier", ...)
 };
 
-// What: арбитраж M-05 по (юнит, слот): выше тир побеждает; при равном —
-// уже Started; затем парный Pin пользователя (только для своей пары);
-// затем порядок списка плагинов (меньший ранг сильнее, новый плагин —
-// в конце). Other-ордера дерутся только внутри одного вида (Buyback не
+// What: арбитраж M-05 по (юнит, слот): выше тир побеждает; при равном тире
+// приказ игрока бьёт не-игрок (M-04); затем уже Started; затем парный Pin
+// пользователя (только для своей пары); затем порядок списка плагинов
+// (меньший ранг сильнее, новый плагин — в конце). Other-ордера дерутся
+// только внутри одного вида (Buyback не
 // гасит Glyph). Проигравшие — Replaced с победителем, каждый бой — запись
 // в журнал. Детерминирован: равный вход даёт равный исход (порядок входа —
 // последний тай-брейк).
@@ -1699,6 +1783,10 @@ uint32_t Arbitrate(OrderCtx *ctxs, uint32_t n, const uint32_t *plugin_rank,
         win = (static_cast<uint8_t>(b.tier) > static_cast<uint8_t>(a.tier))
                   ? j
                   : i;
+      } else if (a.user_order != b.user_order) {
+        win = a.user_order ? i : j;
+        why = "user order"; // M-04: приказ игрока при равном тире не
+                            // перебивается никем — раньше started/пин/списка
       } else if (b.started != a.started) {
         win = b.started ? j : i;
         why = "incumbent started";
@@ -2168,6 +2256,9 @@ template <size_t Kinds = 8, size_t Cap = 16> struct LatencyTable {
   // Cost: O(Kinds), без аллокаций.
   // Thread: любой (владелец синхронизирует сам).
   void Observe(Enum::UnitOrder kind, Duration sample) noexcept {
+    if (kind == Enum::UnitOrder::None || !(sample.seconds > 0.0f))
+      return; // пустой вид и неположительный замер — не выборки: слот не
+              // занимается и полезная оценка не вытесняется
     Slot *hit = nullptr;
     Slot *free = nullptr;
     Slot *rare = &slots_[0];
@@ -2233,36 +2324,71 @@ enum class UserGuardVerdict : uint8_t {
 };
 
 // Запись журнала UserGuard M-04/M-21 (контракт данных для панели и инспектора:
-// тик, юнит, звено-плагин, решение, статическая причина).
+// тик, юнит, плагин звена, решение, статическая причина, имя звена).
 struct UserGuardDecision {
   uint64_t tick = 0;
   uint64_t unit_raw = 0;
-  uint32_t plugin = 0;
+  uint32_t plugin = 0; // плагин звена UserGuard (панель винит его, не автора)
   UserGuardVerdict verdict = UserGuardVerdict::Allowed;
   const char *note = nullptr; // статическая причина решения
+  const char *link = nullptr; // имя звена из декларации (статика, не автор)
 };
 
 // What: зафиксировать решение UserGuard по приказу игрока (M-04): запись в
 // журнал (для панели и инспектора) + зеркало в тикет; Cancelled дополнительно
 // снимает ордер через Stop(Vetoed). Вызывается звеном UserGuard-стадии
-// (право kCapUserOrders уже проверено раннером) после его решения.
+// (право kCapUserOrders уже проверено раннером) после его решения; guard_plugin
+// и link_name — свои из декларации звена, а не автор ордера из ctx.
 // Low-level: поля + Ticket::NoteFailed при отмене, без вербов хоста.
 // Cost: O(1) + Push в кольцо, без аллокаций.
 // Thread: игровой поток, фаза Commit.
 template <size_t Cap>
 void NoteUserGuard(OrderCtx &ctx,
                    fn::RingBuffer<UserGuardDecision, Cap> &journal,
-                   UserGuardVerdict verdict, const char *note) noexcept {
+                   UserGuardVerdict verdict, const char *note,
+                   uint32_t guard_plugin,
+                   const char *link_name = nullptr) noexcept {
   UserGuardDecision d{};
   d.tick = ctx.tick;
   d.unit_raw = ctx.spec.issuer.Id().raw;
-  d.plugin = ctx.plugin;
+  d.plugin = guard_plugin;
   d.verdict = verdict;
   d.note = note;
+  d.link = link_name;
   journal.Push(d);
   if (verdict == UserGuardVerdict::Cancelled)
     ctx.Stop(note != nullptr ? note : "user order cancelled");
 }
+
+// Повторное нажатие мимо UserGuard (M-04): игрок нажал ту же команду снова —
+// звено пропускает её без отмены/правки. Окно задаёт хост (настройка).
+// Звено сверяет IdempotencyKey спеки: совпал в окне — next без вмешательства.
+struct UserGuardRepeat {
+  uint64_t key = 0;
+  uint64_t tick = 0;
+  bool armed = false;
+
+  // What: запомнить обработанное нажатие (звать после пропуска/решения).
+  // Low-level: три поля, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void Remember(uint64_t pressed_key, uint64_t pressed_tick) noexcept {
+    key = pressed_key;
+    tick = pressed_tick;
+    armed = true;
+  }
+
+  // What: та же команда в окне — пропустить мимо UserGuard (true); чужая
+  // команда или окно вышло — обычная проверка (false).
+  // Low-level: сравнение ключа и тиков, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  bool ShouldBypass(uint64_t pressed_key, uint64_t now_tick,
+                    uint64_t window_ticks) const noexcept {
+    return armed && pressed_key == key && now_tick >= tick &&
+           now_tick - tick <= window_ticks;
+  }
+};
 
 // Звено EngineLimit (M-09): единственное ограничение частоты ордеров — то,
 // что требует сам клиент. Стоит последним перед record/send (стадия Commit,
@@ -2289,68 +2415,33 @@ inline LinkDecl<OrderCtx> EngineLimitDecl(
   return d;
 }
 
-// What: имя звена конвейера запрещено (M-09/Q: хуманайзера нет) —
-// подстроки "humaniz"/"jitter" в любом регистре. Единственный лимит частоты —
-// EngineLimit хоста; случайных задержек, имитации человека и маскировки
-// ввода в конвейере нет, явный тест — CheckNoHumanizeLinks.
-// Low-level: посимвольный скан, без вербов хоста.
-// Cost: O(len), без аллокаций.
-// Thread: любой.
-constexpr bool HasBannedPipelineLinkName(std::string_view name) noexcept {
-  constexpr std::string_view kBanned[2] = {"humaniz", "jitter"};
-  for (uint32_t b = 0; b < 2; ++b) {
-    const std::string_view pat = kBanned[b];
-    if (name.size() < pat.size())
-      continue;
-    for (uint32_t i = 0; i + pat.size() <= name.size(); ++i) {
-      bool hit = true;
-      for (uint32_t j = 0; j < pat.size(); ++j) {
-        char c = name[i + j];
-        if (c >= 'A' && c <= 'Z')
-          c = static_cast<char>(c - 'A' + 'a');
-        if (c != pat[j]) {
-          hit = false;
-          break;
-        }
-      }
-      if (hit)
-        return true;
-    }
-  }
-  return false;
-}
+// Окно частоты EngineLimit (M-09): сколько ордеров уходит за window_ticks;
+// окно вышло — счётчик с нуля. Хост осушает ждущих по тиру (высокий первым),
+// затем Admit по очереди; Override (паника) окно не держит. Ждущий ордер
+// звено помечает через ctx.ticket->NoteLimitWait — ожидание видно в тикете.
+struct EngineLimitWindow {
+  uint32_t budget_per_window = 0;
+  uint64_t window_ticks = 1;
+  uint64_t window_start = 0;
+  uint32_t used = 0;
 
-// Итог аудита звеньев конвейера на хуманайзер (M-09): ok — запрещённых имён
-// нет; иначе bad — индекс первой запрещённой декларации.
-struct HumanizeAudit {
-  bool ok = true;
-  uint32_t bad = 0;
+  // What: влезет ли ордер тира в текущее окно (да — счётчик растёт).
+  // Low-level: сравнение тиков и счётчика, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  bool Admit(OrderTier tier, uint64_t tick) noexcept {
+    if (window_ticks == 0)
+      return true; // окно не настроено — открыто
+    if (tick < window_start || tick - window_start >= window_ticks) {
+      window_start = tick;
+      used = 0;
+    }
+    if (used < budget_per_window) {
+      ++used;
+      return true;
+    }
+    return tier == OrderTier::Override;
+  }
 };
-
-// What: явная проверка отсутствия хуманайзера в конвейере (M-09): ни одно
-// звено из деклараций не несёт "humaniz"/"jitter" в имени (см.
-// HasBannedPipelineLinkName). Пустой набор — ok; null при n > 0 — отказ.
-// Low-level: линейный скан, без вербов хоста.
-// Cost: O(n * len), без аллокаций.
-// Thread: любой (гейт загрузки и тесты).
-inline HumanizeAudit
-CheckNoHumanizeLinks(const LinkDecl<OrderCtx> *decls, uint32_t n) noexcept {
-  HumanizeAudit out{};
-  if (decls == nullptr) {
-    if (n > 0) {
-      out.ok = false;
-      out.bad = 0;
-    }
-    return out;
-  }
-  for (uint32_t i = 0; i < n; ++i) {
-    if (HasBannedPipelineLinkName(decls[i].name)) {
-      out.ok = false;
-      out.bad = i;
-      return out;
-    }
-  }
-  return out;
-}
 
 } // namespace dota::order_pipe
