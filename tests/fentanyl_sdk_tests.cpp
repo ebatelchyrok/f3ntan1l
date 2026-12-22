@@ -969,6 +969,7 @@ TestHeroEntitySet PopulateOmniMockWorld(const HostBindings &host,
   courier_info.pos = {-200.0f, 0.0f, 128.0f};
   courier_info.hp = 150.0f;
   courier_info.max_hp = 150.0f;
+  courier_info.move_speed = 350.0f;
   s.courier = host.MockSpawnUnit(&courier_info, "npc_dota_courier",
                                  "C_DOTA_Unit_Courier", false);
   SetSchema(host, s.courier, "m_hOwnerEntity", ToCHandle(s.hero));
@@ -36632,16 +36633,17 @@ namespace suite_sam214 {
 fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param);
 } // namespace suite_sam214
 
-namespace sam232rec {
+namespace record_check {
 
-// Record-тест области: тик с кодом ордера области пишется в codec-запись,
-// перечитывается побайтово, мутация видна как diff первого поля.
-inline bool Check(uint32_t area, uint32_t order) {
+// Общий core record-тестов областей: тик с кодом ордера области пишется
+// в codec-запись, перечитывается побайтово, мутация видна как diff.
+inline bool CheckArea(const char *plugin, uint32_t base, uint32_t area,
+                      uint32_t order) {
   using namespace fentanyl::replay;
-  ReplayTick t = suite_sam214::MakeTick(5000 + area, static_cast<int32_t>(area));
+  ReplayTick t = suite_sam214::MakeTick(base + area, static_cast<int32_t>(area));
   t.orders[0].order = order;
   const std::vector<ReplayTick> ticks{t};
-  const std::vector<uint8_t> bytes = EncodeFile("sam232", ticks);
+  const std::vector<uint8_t> bytes = EncodeFile(plugin, ticks);
   ReplayFile file{};
   std::string err;
   CHECK(DecodeFile(bytes, file, err));
@@ -36653,6 +36655,15 @@ inline bool Check(uint32_t area, uint32_t order) {
   bad[0].orders[0].int_param = static_cast<int32_t>(area) + 1;
   CHECK(!CompareOutputs(file.ticks, bad).empty());
   return true;
+}
+
+} // namespace record_check
+
+namespace sam232rec {
+
+// Record-тест области (общий core — record_check::CheckArea).
+inline bool Check(uint32_t area, uint32_t order) {
+  return record_check::CheckArea("sam232", 5000, area, order);
 }
 
 } // namespace sam232rec
@@ -36913,25 +36924,9 @@ bool RunSuiteSam232(const HostBindings &host) {
 
 namespace sam238rec {
 
-// Record-тест области: тик с кодом ордера области пишется в codec-запись,
-// перечитывается побайтово, мутация видна как diff первого поля.
+// Record-тест области (общий core — record_check::CheckArea).
 inline bool Check(uint32_t area, uint32_t order) {
-  using namespace fentanyl::replay;
-  ReplayTick t = suite_sam214::MakeTick(6000 + area, static_cast<int32_t>(area));
-  t.orders[0].order = order;
-  const std::vector<ReplayTick> ticks{t};
-  const std::vector<uint8_t> bytes = EncodeFile("sam238", ticks);
-  ReplayFile file{};
-  std::string err;
-  CHECK(DecodeFile(bytes, file, err));
-  CHECK(err.empty());
-  CHECK(file.ticks.size() == 1);
-  CHECK(CompareOutputs(ticks, file.ticks).empty());
-  CHECK(EncodeFile(file.plugin_name, file.ticks) == bytes);
-  std::vector<ReplayTick> bad = file.ticks;
-  bad[0].orders[0].int_param = static_cast<int32_t>(area) + 1;
-  CHECK(!CompareOutputs(file.ticks, bad).empty());
-  return true;
+  return record_check::CheckArea("sam238", 6000, area, order);
 }
 
 } // namespace sam238rec
@@ -36958,6 +36953,8 @@ bool RunSuiteSam238(const HostBindings &host) {
     const Vector meet = lane::Meet(lane);
     CHECK(meet.Dist2D(eq.clash_pos) == 0.0f);
     CHECK(meet.Dist2D(lane::PredictClash(lane).clash_pos) == 0.0f);
+    // Без волн/API прогноз невалиден — Meet тогда неотличим от origin.
+    CHECK(!lane::Equilibrium(Enum::LaneId::Unknown).is_valid);
     CHECK(Entities::LaneCreeps().Size() == 2u);
     CHECK(Aggro::TriggerCreepAggro(allied_creep, foe));
     CHECK(Aggro::DropTowerAggro(creep, CNPC(Handle{s.enemy_tower})));
@@ -36983,14 +36980,16 @@ bool RunSuiteSam238(const HostBindings &host) {
         &tiny_info, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane",
         false)});
     const auto kw = attack::KillWindow(lina, tiny);
-    CHECK(kw.Confidence() == 1.0f);
+    CHECK(kw.Confidence() == attack::kKillWindowConfidence);
     CHECK(kw.Raw().seconds == 0.0f);
     CHECK(kw.Value(0.9f).HasValue());
     const auto kw_none = attack::KillWindow(lina, CNPC{});
     CHECK(kw_none.Confidence() == 0.0f);
     CHECK(!kw_none.Value(0.9f).HasValue());
     CHECK(attack::KillWindow(lina, creep).Confidence() ==
-          (HealthPrediction::CanKillWithAttack(lina, creep) ? 1.0f : 0.0f));
+          (HealthPrediction::CanKillWithAttack(lina, creep)
+               ? attack::kKillWindowConfidence
+               : 0.0f));
     CHECK(!HealthPrediction::CanLastHitAfterTowerHit(CNPC{}, creep));
     const attack::Cycle c = attack::CycleOf(lina);
     CHECK(c.ranged);
@@ -37046,6 +37045,31 @@ bool RunSuiteSam238(const HostBindings &host) {
     CHECK(pt.Confidence() == 1.0f);
     CHECK(pt.Raw().seconds > 0.0f);
     CHECK(stack::PullTime(CNPC{}, boxes[0]).Confidence() == 0.0f);
+    CHECK(stack::PullTime(lina, CCampBox{}).Confidence() == 0.0f);
+    // Неподвижный (скорость 0) и мёртвый — доверие 0, а не ETA к origin.
+    HeroInfo rooted_info{};
+    rooted_info.kind = EntityKind::Creep;
+    rooted_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    rooted_info.team = Enum::TeamNum::Dire;
+    rooted_info.is_alive = true;
+    rooted_info.pos = {2000.0f, 0.0f, 128.0f};
+    rooted_info.hp = 550.0f;
+    rooted_info.max_hp = 550.0f;
+    const CNPC rooted(Handle{host.MockSpawnUnit(
+        &rooted_info, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane",
+        false)});
+    CHECK(stack::PullTime(rooted, boxes[0]).Confidence() == 0.0f);
+    HeroInfo grave_info{};
+    grave_info.kind = EntityKind::Hero;
+    grave_info.team = Enum::TeamNum::Radiant;
+    grave_info.is_alive = false;
+    grave_info.pos = {2500.0f, 0.0f, 128.0f};
+    grave_info.move_speed = 300.0f;
+    grave_info.hp = 0.0f;
+    grave_info.max_hp = 1000.0f;
+    const CNPC grave(Handle{host.MockSpawnUnit(
+        &grave_info, "npc_dota_hero_axe", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(stack::PullTime(grave, boxes[0]).Confidence() == 0.0f);
     CHECK(monitors::GetNeutralCampsStream().Size() == 0u);
     CHECK(sam238rec::Check(4, 204));
   }
@@ -37065,6 +37089,25 @@ bool RunSuiteSam238(const HostBindings &host) {
     CHECK(eta.Confidence() == 1.0f);
     CHECK(eta.Raw().seconds >= 0.0f);
     CHECK(courier::DeliveryEta(CCourier{}, home).Confidence() == 0.0f);
+    // Мёртвый курьер — доверие 0, сырое значение — время респауна.
+    HeroInfo dead_info{};
+    dead_info.kind = EntityKind::Courier;
+    dead_info.name_hash = static_cast<Hash32>(UnitClassId::Courier);
+    dead_info.team = Enum::TeamNum::Radiant;
+    dead_info.is_alive = false;
+    dead_info.pos = {-200.0f, 0.0f, 128.0f};
+    dead_info.hp = 0.0f;
+    dead_info.max_hp = 150.0f;
+    const uint64_t dead_raw = host.MockSpawnUnit(
+        &dead_info, "npc_dota_courier", "C_DOTA_Unit_Courier", false);
+    const CCourier dead(Handle{dead_raw});
+    SetSchema(host, dead_raw, "m_nCourierState",
+              static_cast<int32_t>(Enum::CourierState::Dead));
+    SetSchema(host, dead_raw, "m_flRespawnTime", 230.0f);
+    CHECK(dead.State() == Enum::CourierState::Dead);
+    const auto dead_eta = courier::DeliveryEta(dead, home);
+    CHECK(dead_eta.Confidence() == 0.0f);
+    CHECK_NEAR(dead_eta.Raw().seconds, 30.0f, 1e-3f);
     CHECK(sam238rec::Check(7, 207));
   }
 

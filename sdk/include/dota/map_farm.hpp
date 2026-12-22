@@ -31,6 +31,9 @@ namespace dota::lane {
 // Low-level: PredictClash(lane).clash_pos, без новых вербов.
 // Cost: как PredictClash (скан крипов + кластеризация); без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Note: при отсутствии волн/API прогноз невалиден (is_valid == false) и
+// Meet возвращает Vector{} (origin) — неотличимо от валидной точки;
+// валидность смотреть в lane::Equilibrium(lane).is_valid.
 inline Vector Meet(Enum::LaneId lane) noexcept {
   return PredictClash(lane).clash_pos;
 }
@@ -47,19 +50,28 @@ inline LaneClashPredictionAbi Equilibrium(Enum::LaneId lane) noexcept {
 
 namespace dota::attack {
 
+// Доверие успеха KillWindow: урон ожидаемый (крит/блок/броня — роллы),
+// а не гарантированный, поэтому строго меньше 1.0.
+static constexpr float kKillWindowConfidence = 0.9f;
+
 // What: когда моя следующая атака убьёт крипа (0 — бью сейчас).
 // Low-level: HealthPrediction::CanKillWithAttack (доверие) +
 // OptimalAttackWaitTime (значение); пусто/неубиваемый — доверие 0.
 // Cost: чтения урона/здоровья/регена плюс трекеры входящего; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Note: отрицательный sentinel OptimalAttackWaitTime («окна нет») —
+// доверие 0, а не кламп в 0 (см. kNoWindowSentinelSec в prediction.hpp).
 inline fn::Estimate<Duration> KillWindow(CNPC me, CNPC creep) noexcept {
   if (!HealthPrediction::CanKillWithAttack(me, creep)) {
     return fn::Estimate<Duration>(Duration{-1.0f}, 0.0f,
                                   dota::Hash("dota::attack::KillWindow"));
   }
   const Duration wait = HealthPrediction::OptimalAttackWaitTime(me, creep);
-  const float w = wait.seconds >= 0.0f ? wait.seconds : 0.0f;
-  return fn::Estimate<Duration>(Duration{w}, 1.0f,
+  if (wait.seconds < 0.0f) {
+    return fn::Estimate<Duration>(Duration{-1.0f}, 0.0f,
+                                  dota::Hash("dota::attack::KillWindow"));
+  }
+  return fn::Estimate<Duration>(wait, kKillWindowConfidence,
                                 dota::Hash("dota::attack::KillWindow"));
 }
 
@@ -67,20 +79,27 @@ inline fn::Estimate<Duration> KillWindow(CNPC me, CNPC creep) noexcept {
 
 namespace dota::stack {
 
-// What: время подхода героя к точке пулла лагеря (геометрия, без магии).
-// Low-level: nav::Eta по дистанции до центра лагеря на моей скорости;
+// What: время подхода героя к центру лагеря (геометрия, без магии).
+// Low-level: nav::Eta по дистанции до Center() лагеря на моей скорости;
 // опасность — аргумент вызывающей стороны (0 — без скидки).
 // Cost: чтения двух позиций и скорости; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Note: меряет до Center(), а не до точки пулла/спота отвода — точку пулла
+// считает плагин. Мёртвый/неподвижный/без позиции/пустой лагерь — доверие 0
+// (иначе nav::Eta дал бы конечный ETA к origin с доверием 1.0).
 inline fn::Estimate<Duration> PullTime(CNPC me, CCampBox camp,
                                        float danger = 0.0f) noexcept {
-  if (!me) {
+  if (!me || !camp || !me.IsAlive()) {
     return fn::Estimate<Duration>(Duration{0.0f}, 0.0f,
                                   dota::Hash("dota::stack::PullTime"));
   }
-  const Vector here = me.Pos().ValueOr(Vector{});
-  return nav::Eta(Distance{here.Dist2D(camp.Center())},
-                  Speed{me.MoveSpeed()}, danger);
+  const fn::Option<Vector> here = me.Pos();
+  const float speed = me.MoveSpeed();
+  if (!here.HasValue() || speed <= 0.0f) {
+    return fn::Estimate<Duration>(Duration{0.0f}, 0.0f,
+                                  dota::Hash("dota::stack::PullTime"));
+  }
+  return nav::Eta(Distance{here->Dist2D(camp.Center())}, Speed{speed}, danger);
 }
 
 }; // namespace dota::stack
@@ -92,14 +111,26 @@ namespace dota::courier {
 // аргумент вызывающей стороны (маршрут в обход — на ней же, см. O-16).
 // Cost: чтения двух позиций и скорости; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Note: мёртвый курьер — доверие 0, сырое значение — RespawnRemaining
+// (умная отмена доставки строится поверх этой пары, см. 24.7);
+// неподвижный/без позиции — доверие 0.
 inline fn::Estimate<Duration> DeliveryEta(CCourier c, Vector dest,
                                           float danger = 0.0f) noexcept {
   if (!c) {
     return fn::Estimate<Duration>(Duration{0.0f}, 0.0f,
                                   dota::Hash("dota::courier::DeliveryEta"));
   }
-  const Vector here = c.Pos().ValueOr(Vector{});
-  return nav::Eta(Distance{here.Dist2D(dest)}, Speed{c.MoveSpeed()}, danger);
+  if (!c.IsAlive() || c.State() == Enum::CourierState::Dead) {
+    return fn::Estimate<Duration>(c.RespawnRemaining(), 0.0f,
+                                  dota::Hash("dota::courier::DeliveryEta"));
+  }
+  const fn::Option<Vector> here = c.Pos();
+  const float speed = c.MoveSpeed();
+  if (!here.HasValue() || speed <= 0.0f) {
+    return fn::Estimate<Duration>(Duration{0.0f}, 0.0f,
+                                  dota::Hash("dota::courier::DeliveryEta"));
+  }
+  return nav::Eta(Distance{here->Dist2D(dest)}, Speed{speed}, danger);
 }
 
 }; // namespace dota::courier
