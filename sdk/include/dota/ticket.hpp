@@ -265,7 +265,8 @@ public:
   Ticket(Ticket &&o) noexcept
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
         channel_(o.channel_), disarmed_(o.disarmed_),
-        pipe_passed_(o.pipe_passed_), bound_(o.bound_) {
+        pipe_passed_(o.pipe_passed_), bound_(o.bound_),
+        observe_only_(o.observe_only_) {
     o.state_ = TicketState::Done;
     o.disarmed_ = true;
   }
@@ -284,6 +285,7 @@ public:
       disarmed_ = o.disarmed_;
       pipe_passed_ = o.pipe_passed_;
       bound_ = o.bound_;
+      observe_only_ = o.observe_only_;
       o.state_ = TicketState::Done;
       o.disarmed_ = true;
     }
@@ -375,6 +377,18 @@ public:
   // Cost: ноль.
   // Thread: игровой.
   void NoteBound() noexcept { bound_ = true; }
+  // What: отметить режим наблюдения M-20 (ставит RunObserved после полного
+  // прогона конвейера): тикет прошёл все стадии и записан в журнал, но в
+  // движок не уйдёт — EnsureSent откажет Failed(Vetoed) вместо отправки.
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteObserveOnly() noexcept { observe_only_ = true; }
+  // What: стоит ли режим наблюдения (тикет в журнале, отправки не будет).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool IsObserveOnly() const noexcept { return observe_only_; }
   // What: прошёл ли тикет конвейер (защёлка NotePipePassed).
   // Low-level: флаг, без вербов.
   // Cost: ноль.
@@ -388,7 +402,9 @@ public:
   // ставит NotePipePassed. Привязанный тикет без прогона (bound, но не
   // pipe-passed — забыли RunOrderPipeline) отказывает Failed(Vetoed): сырой
   // ордер в обход validate/normalize/dedupe/звеньев/прав не уходит, в том
-  // числе из деструктора. Непривязанный тикет стадий дедупа/звеньев/прав не
+  // числе из деструктора. Режим наблюдения (NoteObserveOnly от RunObserved)
+  // отказывает Failed(Vetoed): конвейер пройден, журнал записан, отправки нет.
+  // Непривязанный тикет стадий дедупа/звеньев/прав не
   // проходит (им нужен контекст хоста), но ToBuilder всегда валидирует форму
   // и финитность координат — местный префикс нормализации.
   // Low-level: OrderSpec::ToBuilder + Orders_SubmitTagged, без вербов сверх.
@@ -397,6 +413,10 @@ public:
   void EnsureSent() noexcept {
     if (state_ != TicketState::Queued)
       return;
+    if (observe_only_) {
+      NoteFailed(orders::OrderError::Vetoed);
+      return;
+    }
     if (bound_ && !pipe_passed_) {
       NoteFailed(orders::OrderError::Vetoed);
       return;
@@ -550,6 +570,7 @@ private:
   bool disarmed_ = false;
   bool pipe_passed_ = false;
   bool bound_ = false;
+  bool observe_only_ = false; // M-20: прогон был наблюдением, отправки нет
 };
 
 // What: отправить тикет при нужде и встать на GameTick (реализация Op).

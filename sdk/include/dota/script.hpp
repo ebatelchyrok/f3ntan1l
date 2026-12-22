@@ -223,6 +223,7 @@
 #include "dota/human_errors.hpp"
 #include "dota/omni.hpp"
 #include "dota/ticket.hpp"
+#include "dota/middleware.hpp"
 #include "dota/order_pipeline.hpp"
 #include "dota/zone.hpp"
 
