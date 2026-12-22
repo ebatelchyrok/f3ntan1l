@@ -81,10 +81,11 @@ def _sibling(name: str):
 # ---- Backup (before any migration rewrite) ---------------------------------
 
 def backup(path: str | os.PathLike) -> tuple[Path, bool]:
-    """Copy `path` to `<path>.bak`; an existing .bak is kept (oldest wins).
+    """Copy `path` to `<path>.bak`, refreshing it to the pre-write bytes.
 
     Returns (backup path, created True/False). Fail-closed: missing source
-    raises, an existing backup is never overwritten.
+    raises. The backup is refreshed on every migration so it always holds
+    the bytes from right before the latest rewrite (one-step rollback).
     """
     src = Path(path)
     if not src.is_file():
@@ -92,10 +93,16 @@ def backup(path: str | os.PathLike) -> tuple[Path, bool]:
                           f"cannot back up {src}: not a file",
                           explain_generic_missing(str(src)))
     bak = src.with_name(src.name + ".bak")
-    if bak.exists():
-        return bak, False
+    created = not bak.exists()
     shutil.copyfile(src, bak)
-    return bak, True
+    return bak, created
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """Replace `path` via tmp + os.replace: a torn write never lives at `path`."""
+    tmp = path.with_name(path.name + ".migrating")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
 
 
 def _read_file(path: str | os.PathLike, format: str) -> bytes:
@@ -193,6 +200,14 @@ def probe_settings(data: bytes) -> dict:
                           "(обычно 1) или удалите поле — будет 1.\n"
                           "Как откатиться: файл НЕ перезаписан.")
     version = int(raw)
+    if version < 0:
+        # Mirrors C++ Registry::Load: the JSON number is cast to uint32_t,
+        # so a negative version reads as newer than any schema.
+        raise FormatError("settings", "TOO_NEW",
+                          f"file version {version} is newer than schema "
+                          f"{SETTINGS_ENVELOPE_VERSION}",
+                          explain_settings_too_new(version,
+                                                   SETTINGS_ENVELOPE_VERSION))
     return {"format": "settings", "version": version,
             "has_version_key": "version" in doc,
             "top_keys": sorted(doc.keys()),
@@ -216,6 +231,12 @@ def migrate_settings(data: bytes, renames: dict[str, str],
     Mirrors Registry::Load version rule: newer-than-schema is refused
     (no write, no backup). Unknown keys survive (dict round-trip).
     """
+    if current > SETTINGS_ENVELOPE_VERSION:
+        raise FormatError("settings", "TOO_NEW",
+                          f"cannot write settings version {current} "
+                          f"(writer knows {SETTINGS_ENVELOPE_VERSION})",
+                          explain_settings_too_new(current,
+                                                   SETTINGS_ENVELOPE_VERSION))
     info = probe_settings(data)  # fail-closed on corrupt input
     found = info["version"]
     if found > current:
@@ -254,7 +275,7 @@ def migrate_settings_file(path: str | os.PathLike, renames: dict[str, str],
                        "dry_run": True})
         return report
     bak, _ = backup(src)
-    src.write_bytes(out)
+    _atomic_write(src, out)
     report.update({"backup": str(bak), "rewrote": True, "path": str(src),
                    "hint": explain_settings_migrated({**report, "backup": str(bak)})})
     return report
@@ -300,6 +321,11 @@ def migrate_fdrp(data: bytes,
     The payload is unchanged (v2 only appends the decisions section, empty
     for migrated ticks); the migrated file re-decodes to identical ticks.
     """
+    if current > FDRP_CURRENT_VERSION:
+        raise FormatError("recording", "TOO_NEW",
+                          f"cannot write replay version {current} "
+                          f"(writer knows {FDRP_CURRENT_VERSION})",
+                          explain_recording_too_new(current))
     replay = _sibling("f3n_replay")
     try:
         header, ticks = replay.decode_file(data)
@@ -322,7 +348,14 @@ def migrate_fdrp(data: bytes,
         return data, {"format": "recording", "from": found, "to": current,
                       "migrated": False, "ticks": len(ticks)}
     out = replay.encode_file(header["plugin"], ticks, version=current)
-    back, back_ticks = replay.decode_file(out)
+    try:
+        back, back_ticks = replay.decode_file(out)
+    except replay.ReplayError as e:
+        raise FormatError("recording", "CORRUPT",
+                          f"re-decode mismatch after migration: {e}",
+                          "Что случилось: внутренняя ошибка перекодировки — "
+                          "миграция остановлена.\n"
+                          "Как откатиться: исходный файл НЕ изменён.") from e
     if back["version"] != current or back_ticks != ticks:
         raise FormatError("recording", "CORRUPT",
                           "re-decode mismatch after migration",
@@ -357,9 +390,7 @@ def migrate_fdrp_file(path: str | os.PathLike,
                        "dry_run": True})
         return report
     bak, _ = backup(src)
-    tmp = src.with_name(src.name + ".migrating")
-    tmp.write_bytes(out)
-    os.replace(tmp, src)
+    _atomic_write(src, out)
     report.update({"backup": str(bak), "rewrote": True, "path": str(src)})
     return report
 
@@ -392,11 +423,12 @@ def probe_f3p(path: str | os.PathLike) -> dict:
 def migrate_f3p_file(path: str | os.PathLike,
                      current: int = F3P_FORMAT_VERSION,
                      dry_run: bool = False) -> dict:
-    """Forward-migrate a package: verify -> backup -> unpack+repack.
+    """Forward-migrate a package: verify, then report.
 
-    The repack normalizes the archive to the current layout (canonical
-    manifest order, fresh hashes); a package from a newer format is
-    refused before anything is written.
+    verify() already enforces manifest format_version == F3P_FORMAT_VERSION
+    (F3P_01 otherwise), so a package that verifies is current: nothing to
+    rewrite — no backup, no repack (same honest no-op as other formats).
+    A package from a newer format is refused before anything is written.
     """
     f3p = _sibling("f3p")
     src = Path(path)
@@ -419,21 +451,10 @@ def migrate_f3p_file(path: str | os.PathLike,
         return {"format": "f3p", "from": current, "to": current,
                 "migrated": False, "backup": None, "rewrote": False,
                 "path": str(src), "dry_run": True, "name": rep.get("name")}
-    bak, _ = backup(src)
-    with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp) / "pkg"
-        f3p.unpack(str(src), str(work))
-        staged = Path(tmp) / "repacked.f3p"
-        f3p.pack(str(work), str(staged))
-        # The repack must verify before it replaces the original.
-        rep2 = f3p.verify(str(staged))
-        shutil.copyfile(staged, src)
     return {"format": "f3p", "from": current, "to": current,
-            "migrated": True, "backup": str(bak), "rewrote": True,
-            "path": str(src), "name": rep2.get("name"),
-            "trust": rep2.get("trust"),
-            "hint": "Бэкап до миграции: {}. Как откатиться: верните бэкап "
-                    "поверх файла.".format(bak)}
+            "migrated": False, "backup": None, "rewrote": False,
+            "path": str(src), "name": rep.get("name"),
+            "trust": rep.get("trust")}
 
 
 # ---- core-journal sidecars (<recording>.journal) -----------------------------
@@ -509,6 +530,11 @@ def probe_journal(data: bytes) -> dict:
 def migrate_journal(data: bytes,
                     current: int = JOURNAL_FORMAT_VERSION) -> tuple[bytes, dict]:
     """Forward-migrate a journal sidecar to the canonical current form."""
+    if current > JOURNAL_FORMAT_VERSION:
+        raise FormatError("journal", "TOO_NEW",
+                          f"cannot write journal version {current} "
+                          f"(writer knows {JOURNAL_FORMAT_VERSION})",
+                          explain_journal_too_new(current))
     info = probe_journal(data)  # fail-closed (too-new and corrupt refuse)
     found = info["version"]
     if found > current:
@@ -543,7 +569,7 @@ def migrate_journal_file(path: str | os.PathLike,
                        "dry_run": True})
         return report
     bak, _ = backup(src)
-    src.write_bytes(out)
+    _atomic_write(src, out)
     report.update({"backup": str(bak), "rewrote": True, "path": str(src)})
     return report
 
@@ -860,9 +886,10 @@ def self_test() -> int:
         check(info_p["version"] == 1 and info_p["name"] == "probe",
               "f3p: v1 package reads")
         rep_m = migrate_f3p_file(pkg)
-        check(Path(rep_m["backup"]).is_file()
+        check(rep_m["migrated"] is False and rep_m["rewrote"] is False
+              and not Path(str(pkg) + ".bak").exists()
               and f3p.verify(str(pkg))["name"] == "probe",
-              "f3p: repack migrates with backup, still verifies")
+              "f3p: current package is already current, no rewrite")
         # Too new: manifest version 2, re-signed so only the version trips.
         fut = t / "fut.f3p"
         f3p.pack(str(src), str(fut))
@@ -962,15 +989,37 @@ def self_test() -> int:
         expect_format(lambda: migrate_journal(new_j), "TOO_NEW",
                       "journal: migrate refuses v2")
 
-        # ---- backup keeps the oldest copy ----
+        # ---- --to beyond the writer is refused before any write ----
+        expect_format(
+            lambda: migrate_settings(old_settings, {}, current=9),
+            "TOO_NEW", "settings: --to 9 refused")
+        expect_format(
+            lambda: migrate_journal(old_j, current=2),
+            "TOO_NEW", "journal: --to 2 refused")
+        expect_format(lambda: migrate_fdrp(v1, current=3), "TOO_NEW",
+                      "recording: --to 3 refused without traceback")
+        expect_format(lambda: probe_settings(b'{"version":-1}'), "TOO_NEW",
+                      "settings: negative version reads as too new")
+        rf3 = t / "v1check.fdrp"
+        rf3.write_bytes(v1)
+        check(main(["migrate", str(rf3), "--to", "3"]) == 1
+              and rf3.read_bytes() == v1
+              and not Path(str(rf3) + ".bak").exists(),
+              "cli: migrate --to 3 refuses with a hint, writes nothing")
+        # ---- backup refreshes to the bytes before the latest rewrite ----
+        sf.write_bytes(b'{"values":{"edited":true}}')
+        rep_f2 = migrate_settings_file(sf, {})
+        check(Path(rep_f2["backup"]).read_bytes()
+              == b'{"values":{"edited":true}}',
+              "settings: second migrate refreshes .bak")
         bf = t / "b.txt"
         bf.write_bytes(b"original")
         b1, created1 = backup(bf)
         bf.write_bytes(b"changed")
         b2, created2 = backup(bf)
         check(created1 is True and created2 is False and b1 == b2
-              and b1.read_bytes() == b"original",
-              "backup: oldest copy wins, never overwritten")
+              and b1.read_bytes() == b"changed",
+              "backup: re-backup refreshes to latest bytes")
         expect_format(lambda: backup(t / "nope.txt"), "CORRUPT",
                       "backup: missing file fails closed")
 
