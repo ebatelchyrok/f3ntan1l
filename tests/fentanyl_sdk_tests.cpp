@@ -26,6 +26,8 @@
 #include <dota/services.hpp>
 #include <dota/systems.hpp>
 #include <dota/units.hpp>
+#include <dota/access.hpp>
+#include <dota/locale.hpp>
 #include <dota/user_panel.hpp>
 #include <dota/settings_registry.hpp>
 #include <dota/raw.hpp>
@@ -40741,6 +40743,166 @@ bool RunSuiteSam218() {
   return true;
 }
 
+// SAM-223 [B4-7]: локализация (ключи + запасной язык + формат),
+// доступность (шрифт/контраст/дальтонизм/фокус/подсказки),
+// приватность телеметрии (по умолчанию молчит, согласие, без чужих данных).
+bool RunSuiteSam223() {
+  std::printf("[Suite SAM-223] locale fallback, a11y, telemetry consent...\\n");
+
+  // 1. Ключи и запасной язык: ru-пробел падает в en с флагом для журнала.
+  {
+    using namespace dota::locale;
+    const Entry en[] = {{"user.cap.draw", "draws an overlay"},
+                        {"a11y.hint.focus", "Focus. Tab moves forward"}};
+    constexpr size_t kEn = sizeof(en) / sizeof(en[0]);
+    const Entry ru[] = {{"user.cap.draw", "рисует поверх игры"}};
+    constexpr size_t kRu = sizeof(ru) / sizeof(ru[0]);
+    const Resolved hit = Resolve("user.cap.draw", ru, kRu, en, kEn);
+    CHECK(!hit.fell_back && std::string_view(hit.text) == "рисует поверх игры");
+    const Resolved fb = Resolve("a11y.hint.focus", ru, kRu, en, kEn);
+    CHECK(fb.fell_back &&
+          std::string_view(fb.text) == "Focus. Tab moves forward");
+    const Resolved gone = Resolve("no.such.key", ru, kRu, en, kEn);
+    CHECK(gone.fell_back && std::string_view(gone.text) == "?");
+    CHECK(FindText(nullptr, 0, "x") == nullptr);
+    CHECK(FindText(en, kEn, "no.such.key") == nullptr);
+    CHECK(kFallbackLang == Lang::En);
+    CHECK(GroupSep(Lang::Ru) == ' ' && GroupSep(Lang::En) == ',');
+    CHECK(DecimalSep(Lang::Ru) == ',' && DecimalSep(Lang::En) == '.');
+  }
+
+  // 2. Формат чисел и времени: языковые разделители, компактные часы.
+  {
+    using namespace dota::locale;
+    ::fn::StrBuf<64> nb{};
+    FormatNumber(nb, int64_t{1234567}, Lang::Ru);
+    CHECK(nb.View() == "1 234 567");
+    nb.Clear();
+    FormatNumber(nb, int64_t{1234567}, Lang::En);
+    CHECK(nb.View() == "1,234,567");
+    nb.Clear();
+    FormatNumber(nb, int64_t{-42}, Lang::En);
+    CHECK(nb.View() == "-42");
+    nb.Clear();
+    FormatNumber(nb, 3.14159, 2, Lang::Ru);
+    CHECK(nb.View() == "3,14");
+    nb.Clear();
+    FormatNumber(nb, 1234.5, 2, Lang::En);
+    CHECK(nb.View() == "1,234.50");
+    nb.Clear();
+    FormatNumber(nb, 2.0, 0, Lang::Ru);
+    CHECK(nb.View() == "2");
+    nb.Clear();
+    FormatClock(nb, 45.0);
+    CHECK(nb.View() == "0:45");
+    nb.Clear();
+    FormatClock(nb, 125.0);
+    CHECK(nb.View() == "2:05");
+    nb.Clear();
+    FormatClock(nb, 3661.0);
+    CHECK(nb.View() == "1:01:01");
+    nb.Clear();
+    FormatClock(nb, -5.0);
+    CHECK(nb.View() == "0:00");
+  }
+
+  // 3. Доступность: масштаб шрифта, контраст, палитры, фокус, подсказки.
+  {
+    using namespace dota::access;
+    using dota::Color;
+    CHECK(ClampFontScale(0.5f) == 1.0f);
+    CHECK(ClampFontScale(3.0f) == 2.0f);
+    CHECK(ClampFontScale(1.25f) == 1.25f);
+    AccessSettings s{};
+    CHECK(FontSizePx(16.0f, s) == 16.0f);
+    s.font_scale = 1.5f;
+    CHECK(FontSizePx(16.0f, s) == 24.0f);
+    const Color black{0, 0, 0, 255};
+    const Color white{255, 255, 255, 255};
+    const Color light{140, 140, 140, 255};
+    CHECK(ContrastRatio(black, white) > 15.0f);
+    CHECK(MeetsContrast(black, white, false));
+    CHECK(MeetsContrast(white, black, false));
+    CHECK(!MeetsContrast(light, white, false));
+    CHECK(MeetsContrast(light, white, true));
+    CHECK(MeetsContrast(EnsureContrast(light, white, false), white, false));
+    const Color red{200, 30, 30, 255};
+    const Color green{30, 200, 30, 255};
+    const Color blue{30, 30, 200, 255};
+    const Color yellow{230, 220, 50, 255};
+    CHECK(RemapForColorBlind(red, ColorBlind::None) == red);
+    CHECK(RemapForColorBlind(red, ColorBlind::Deuteranopia) ==
+          Color(213, 94, 0, 255));
+    CHECK(RemapForColorBlind(green, ColorBlind::Protanopia) ==
+          Color(0, 158, 115, 255));
+    CHECK(RemapForColorBlind(blue, ColorBlind::Tritanopia) ==
+          Color(0, 114, 178, 255));
+    CHECK(RemapForColorBlind(yellow, ColorBlind::Tritanopia) ==
+          Color(240, 228, 66, 255));
+    CHECK(RemapForColorBlind(yellow, ColorBlind::Deuteranopia) == yellow);
+    CHECK(AdvanceFocus(2, 3, 1) == 0);
+    CHECK(AdvanceFocus(0, 3, -1) == 2);
+    CHECK(AdvanceFocus(0, 0, 1) == 0);
+    CHECK(ColorBlindKey(ColorBlind::Deuteranopia) ==
+          "a11y.mode.deuteranopia");
+    const dota::locale::Entry en[] = {{"a11y.hint.focus", "Focus hint"}};
+    const dota::locale::Resolved h =
+        HintText(HintFocusKey(), nullptr, 0, en, 1);
+    CHECK(h.fell_back && std::string_view(h.text) == "Focus hint");
+    CHECK(HintTimerKey() == "a11y.hint.timer");
+    CHECK(HintConflictKey() == "a11y.hint.conflict");
+  }
+
+  // 4. Телеметрия: по умолчанию молчит (мок-сеть считает вызовы — ноль),
+  // согласие отдельно, чужие данные не уходят никогда.
+  {
+    using namespace dota::user;
+    TelemetryGate g{}; // выключена по умолчанию
+    TelemetryEvent e{};
+    e.category = "perf";
+    e.detail = "tick_p95_ms=4";
+    CHECK(!TelemetryCanSend(g));
+    CHECK(SealTelemetry(g, e).IsErr());
+    uint32_t sent = 0;
+    const auto submit = [&](const TelemetryGate &gg, const TelemetryEvent &ee) {
+      if (SealTelemetry(gg, ee).IsOk())
+        ++sent; // здесь был бы Http POST с kCapNet
+    };
+    submit(g, e);
+    CHECK(sent == 0);
+    g.enabled = true;
+    submit(g, e);
+    CHECK(sent == 0); // согласия ещё нет
+    CHECK(SealTelemetry(g, e).IsErr());
+    g.consent = true;
+    TelemetryEvent evil = e;
+    evil.has_other_players = true;
+    CHECK(SealTelemetry(g, evil).IsErr());
+    submit(g, evil);
+    CHECK(sent == 0); // чужие данные не уходят даже с согласием
+    submit(g, e);
+    CHECK(sent == 1);
+    CHECK(TelemetryCanSend(g));
+    CHECK(TelemetryPreviewKey() == "telemetry.preview.title");
+    CHECK(TelemetryConsentKey() == "telemetry.consent.line");
+    ::fn::StrBuf<256> pv{};
+    PreviewTelemetry(e, g, pv);
+    CHECK(pv.View().find("perf") != std::string_view::npos);
+    CHECK(pv.View().find("given") != std::string_view::npos);
+    CHECK(pv.View().find("none") != std::string_view::npos);
+    pv.Clear();
+    PreviewTelemetry(evil, g, pv, Lang::Ru);
+    CHECK(pv.View().find("ЕСТЬ") != std::string_view::npos);
+    pv.Clear();
+    TelemetryGate off{};
+    PreviewTelemetry(e, off, pv, Lang::Ru);
+    CHECK(pv.View().find("НЕ дано") != std::string_view::npos);
+  }
+
+  std::printf("[Suite SAM-223] PASSED\\n");
+  return true;
+}
+
 // SAM-221 [В4-4]: тесты без игры поверх MockWorld DSL — задержки и
 // подтверждения сцены, свойства на семенах, golden-журнал на codec-записи
 // B4-2 (те же helpers suite_sam214: MakeTick/EncodeFile/DecodeFile/).
@@ -41217,6 +41379,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam203();
   ok = ok && RunSuiteSam211();
   ok = ok && RunSuiteSam218();
+  ok = ok && RunSuiteSam223();
   ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteSam225(host);
   ok = ok && RunSuiteQ197(host, api);
