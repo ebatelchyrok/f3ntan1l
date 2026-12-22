@@ -235,9 +235,11 @@ public:
   // parent-цепочки замыкаются на корень без циклов, initial — прямой ребёнок
   // и обязателен непараллельному композиту с детьми (иначе Descend паркует
   // сам композит листом, а дети недостижимы), параллель и history с детьми,
-  // регионы влезают в kChartMaxRegions, переходы живые (событие xor таймаут,
-  // таймаут без kAny), все состояния достижимы из начальной конфигурации
-  // через initial/регионы/цели переходов.
+  // худший случай листьев влезает в kChartMaxRegions (спуск от корня и вход
+  // в цель каждого перехода поверх уцелевших вне скоупа), переходы живые
+  // (событие xor таймаут, таймаут без kAny), все состояния достижимы из
+  // начальной конфигурации через initial/регионы/цели переходов из
+  // достижимых from (kAny — отовсюду).
   // Low-level: сканы массивов, без вербов.
   // Cost: O(n_states^2 + n_trans * n_states), без аллокаций.
   // Thread: owning thread.
@@ -337,6 +339,11 @@ public:
           continue;
         }
         for (uint16_t t = 0; t < n_trans_; ++t) {
+          // Переход стреляет только из достижимого from: цель перехода из
+          // недостижимого поддерева (и её предки) достижимыми не становятся.
+          if (trans_[t].from != kChartAny &&
+              !reach[static_cast<uint16_t>(trans_[t].from)])
+            continue;
           uint16_t g = 0;
           for (int16_t d = trans_[t].to;
                d >= 0 && d < lim && g <= n_states_;
@@ -356,11 +363,21 @@ public:
     for (uint16_t s = 0; s < n_states_; ++s)
       if (!reach[s])
         return false;
-    // Худший случай активных листьев (параллели суммируются, history/initial
-    // берут максимум) обязан влезть в рантайм: Descend сверх капа молча
-    // ронял бы регионы после отработанных on_enter.
+    // Худший случай активных листьев обязан влезть в рантайм: Descend сверх
+    // капа молча ронял бы регионы после отработанных on_enter, а
+    // RepairParallels до-входил бы их повторно. Проверяется не только спуск
+    // от корня (начальная конфигурация), но и каждый переход: вход в цель
+    // добавляет EnterCost(to, lca) листьев к KeepMax(lca) листьям, уцелевшим
+    // вне скоупа выхода (для kAny уцелевших нет).
     if (MaxLeaves(root, 0) > kChartMaxRegions)
       return false;
+    for (uint16_t t = 0; t < n_trans_; ++t) {
+      const int16_t from = trans_[t].from;
+      const int16_t to = trans_[t].to;
+      const int16_t lca = (from == kChartAny) ? -1 : Lca(from, to);
+      if (EnterCost(to, lca) + KeepMax(root, lca) > kChartMaxRegions)
+        return false;
+    }
     return true;
   }
 
@@ -480,17 +497,18 @@ public:
     if (status_ != BrickStatus::Running)
       return status_;
     if (event != kNoEvent) {
-      // SCXML: одно событие двигает каждый параллельный регион не более чем
-      // на один переход; регион со stale-листом (вышел раньше в этом же Tick,
-      // например через kAny) пропускаем; один и тот же переход (например,
-      // на родителе/параллели) срабатывает один раз за Tick, даже если
-      // match_from остался активен после входа цели в тот же скоуп.
+      // SCXML: одно событие двигает каждый регион не более чем на один
+      // переход. Регион со stale-листом (вышел раньше в этом же Tick,
+      // например через kAny) пропускаем; регион, уже двинутый ранее в этом
+      // Tick (его лист вышел и мог заново войти тем же листом после
+      // родительского перехода), второй переход по тому же событию не
+      // получает — даже другим переходом из перекрывающего скоупа.
       int16_t snap[kChartMaxRegions]{};
       const uint8_t n_snap = n_active_;
       for (uint8_t r = 0; r < n_snap; ++r)
         snap[r] = active_[r];
-      int16_t taken[kChartMaxRegions]{};
-      uint8_t n_taken = 0;
+      int16_t fired[kChartMaxRegions]{};
+      uint8_t n_fired = 0;
       for (uint8_t r = 0; r < n_snap; ++r) {
         if (!IsStateActive(snap[r]))
           continue;
@@ -499,19 +517,17 @@ public:
         FindEventTransForLeaf(snap[r], event, ctx, match, match_from);
         if (match < 0 || !IsStateActive(match_from))
           continue;
-        bool dup = false;
-        for (uint8_t k = 0; k < n_taken; ++k)
-          if (taken[k] == match) {
-            dup = true;
-            break;
-          }
-        if (dup)
+        const TransDesc &tr = trans_[static_cast<uint16_t>(match)];
+        if (tr.to < 0 || tr.to >= static_cast<int16_t>(n_states_))
+          continue; // битая спека без Validate: игнор вместо порчи конфига
+        const int16_t scope =
+            (tr.from == kChartAny) ? -1 : Lca(match_from, tr.to);
+        if (ScopeTouchesFired(scope, fired, n_fired))
           continue;
-        if (n_taken < kChartMaxRegions)
-          taken[n_taken++] = match;
         TakeTrans(match, match_from, ctx, now_sec, event);
         if (status_ != BrickStatus::Running)
           return status_;
+        MarkScopeFired(scope, fired, n_fired);
       }
     }
     const uint16_t bound = static_cast<uint16_t>(n_trans_ + 1);
@@ -776,6 +792,84 @@ private:
       }
     }
     return false;
+  }
+
+  // What: регион листа для правила «не больше одного перехода на регион
+  // за Tick»: ребёнок ближайшей охватывающей параллели, иначе ребёнок корня
+  // на пути, иначе сам лист-корень.
+  // Low-level: подъём по parent, без вербов.
+  // Cost: O(глубина), без аллокаций.
+  // Thread: owning thread.
+  int16_t RegionOf(int16_t leaf) const noexcept {
+    const int16_t lim = static_cast<int16_t>(n_states_);
+    if (leaf < 0 || leaf >= lim)
+      return leaf;
+    int16_t child = leaf;
+    uint16_t steps = 0;
+    for (int16_t s = states_[static_cast<uint16_t>(leaf)].parent;
+         s >= 0 && s < lim && steps <= n_states_;
+         s = states_[static_cast<uint16_t>(s)].parent, ++steps) {
+      if ((states_[static_cast<uint16_t>(s)].flags & kChartParallel) != 0)
+        return child;
+      child = s;
+    }
+    return child;
+  }
+
+  // What: входит ли лист в скоуп выхода (потомок скоупа; скоуп -1 = всё).
+  // Low-level: подъём по parent, без вербов.
+  // Cost: O(глубина), без аллокаций.
+  // Thread: owning thread.
+  bool UnderScope(int16_t leaf, int16_t scope) const noexcept {
+    if (scope < 0)
+      return true;
+    const int16_t lim = static_cast<int16_t>(n_states_);
+    uint16_t steps = 0;
+    for (int16_t s = leaf; s >= 0 && s < lim && steps <= n_states_;
+         s = states_[static_cast<uint16_t>(s)].parent, ++steps)
+      if (s == scope)
+        return true;
+    return false;
+  }
+
+  // What: касается ли скоуп выхода уже двинутых в этом Tick регионов.
+  // Low-level: active_ под скоупом x RegionOf, без вербов.
+  // Cost: O(регионы * глубина), без аллокаций.
+  // Thread: owning thread.
+  bool ScopeTouchesFired(int16_t scope, const int16_t *fired,
+                         uint8_t n_fired) const noexcept {
+    if (n_fired == 0)
+      return false;
+    for (uint8_t a = 0; a < n_active_; ++a) {
+      if (!UnderScope(active_[a], scope))
+        continue;
+      const int16_t reg = RegionOf(active_[a]);
+      for (uint8_t k = 0; k < n_fired; ++k)
+        if (fired[k] == reg)
+          return true;
+    }
+    return false;
+  }
+
+  // What: отметить регионы скоупа выхода как двинутые в этом Tick.
+  // Low-level: active_ под скоупом x RegionOf, без вербов.
+  // Cost: O(регионы * глубина), без аллокаций.
+  // Thread: owning thread.
+  void MarkScopeFired(int16_t scope, int16_t *fired,
+                      uint8_t &n_fired) const noexcept {
+    for (uint8_t a = 0; a < n_active_; ++a) {
+      if (!UnderScope(active_[a], scope))
+        continue;
+      const int16_t reg = RegionOf(active_[a]);
+      bool seen = false;
+      for (uint8_t k = 0; k < n_fired; ++k)
+        if (fired[k] == reg) {
+          seen = true;
+          break;
+        }
+      if (!seen && n_fired < kChartMaxRegions)
+        fired[n_fired++] = reg;
+    }
   }
 
   // What: наименьший общий предок (для объёма exit/enter; -1 = корень).
@@ -1112,6 +1206,87 @@ private:
         }
     }
     return has_branch ? best : 1;
+  }
+
+  // What: листья, добавляемые входом в to при скоупе выхода lca (lca=-1:
+  // выход отовсюду, уцелевших нет): MaxLeaves(to) плюс братья по каждой
+  // параллели на пути от to вверх до lca включительно (их до-входят
+  // EnterPath/RepairParallels; промежуточные некомпозиты входят мелко и
+  // листьев не добавляют). Оценка сверху: history берёт максимум по детям,
+  // фактический вход — одного ребёнка.
+  // Low-level: подъём + рекурсия MaxLeaves, без вербов.
+  // Cost: O(глубина * поддерево), без аллокаций.
+  // Thread: owning thread.
+  uint16_t EnterCost(int16_t to, int16_t lca) const noexcept {
+    const int16_t lim = static_cast<int16_t>(n_states_);
+    if (to < 0 || to >= lim || lca < -1 || lca >= lim)
+      return kChartMaxRegions + 1; // битая спека: Validate и так откажет
+    if (to == lca)
+      return MaxLeaves(to, 0); // внешний self-loop: выход и полный вход в lca
+    uint16_t cost = MaxLeaves(to, 0);
+    int16_t prev = to; // ребёнок на пути к to (чьих братьев считать)
+    uint16_t guard = 0;
+    for (int16_t s = states_[static_cast<uint16_t>(to)].parent;
+         s >= 0 && s < lim && guard <= n_states_;
+         prev = s, s = states_[static_cast<uint16_t>(s)].parent, ++guard) {
+      if ((states_[static_cast<uint16_t>(s)].flags & kChartParallel) != 0) {
+        for (uint16_t c = 0; c < n_states_; ++c)
+          if (states_[c].parent == s && static_cast<int16_t>(c) != prev) {
+            cost += MaxLeaves(static_cast<int16_t>(c), 0);
+            if (cost > kChartMaxRegions)
+              return cost; // ранний отказ без переполнения счётчика
+          }
+      }
+      if (s == lca)
+        break;
+    }
+    return cost;
+  }
+
+  // What: листья, уцелевшие вне скоупа выхода lca (lca=-1: уцелевших нет).
+  // Low-level: обход с обнулённым поддеревом lca, без вербов.
+  // Cost: O(поддерево), без аллокаций.
+  // Thread: owning thread.
+  uint16_t KeepMax(int16_t scope_root, int16_t excl) const noexcept {
+    if (excl < 0)
+      return 0; // kAny выходит отовсюду: уцелевших нет
+    return ExclLeaves(scope_root, excl, 0);
+  }
+
+  // What: худшее число активных листьев под s без поддерева excl (вклад
+  // скоупа выхода обнулён). Вне скоупа — любая ветвь (initial/history или
+  // цель чужого перехода), поэтому некомпозит берёт максимум по всем детям,
+  // а не только initial: оценка сверху, направление безопасное для капа.
+  // Low-level: рекурсия по детям (параллели суммируются), без вербов.
+  // Cost: O(поддерево), без аллокаций.
+  // Thread: owning thread.
+  uint16_t ExclLeaves(int16_t s, int16_t excl, uint16_t depth) const noexcept {
+    if (s == excl || s < 0 || s >= static_cast<int16_t>(n_states_) ||
+        depth > n_states_)
+      return 0;
+    const StateDesc &st = states_[static_cast<uint16_t>(s)];
+    if ((st.flags & kChartParallel) != 0) {
+      uint16_t sum = 0;
+      for (uint16_t c = 0; c < n_states_; ++c)
+        if (states_[c].parent == s) {
+          sum += ExclLeaves(static_cast<int16_t>(c), excl, depth + 1);
+          if (sum > kChartMaxRegions)
+            return sum;
+        }
+      return sum;
+    }
+    uint16_t best = 0;
+    bool has_child = false;
+    for (uint16_t c = 0; c < n_states_; ++c)
+      if (states_[c].parent == s) {
+        has_child = true;
+        const uint16_t v = ExclLeaves(static_cast<int16_t>(c), excl, depth + 1);
+        if (v > best)
+          best = v;
+        if (best > kChartMaxRegions)
+          return best;
+      }
+    return has_child ? best : 1;
   }
 
   // What: зафиксировать терминал (липкий статус + запись Node).

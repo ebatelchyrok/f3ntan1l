@@ -899,7 +899,8 @@ private:
     }
   }
 
-  // What: Parallel (всех детей каждый тик; успех при succ>=need).
+  // What: Parallel (всех детей каждый тик; успех при succ>=need; Idle или
+  // Cancelled ребёнка — нарушение контракта и Failure с записью).
   // Low-level: цикл по детям, сброс остальных по решению, без вербов.
   // Cost: O(дети + сбросы), без аллокаций.
   // Thread: owning thread.
@@ -917,10 +918,20 @@ private:
         return BrickStatus::Failure; // битая спека без Validate
       }
       const BrickStatus s = TickNode(c, ctx, now_sec, dt_sec, depth + 1);
-      if (s == BrickStatus::Success)
+      if (s == BrickStatus::Success) {
         ++succ;
-      else if (s == BrickStatus::Running || s == BrickStatus::Idle)
+      } else if (s == BrickStatus::Running) {
         ++live;
+      } else if (s == BrickStatus::Idle || s == BrickStatus::Cancelled) {
+        // Нарушение контракта листа (обязан вернуть Running/Success/Failure):
+        // считать живым — вечный Running без Failure-записи; диагностируем
+        // как Failure, как в TickSequence.
+        AbortRunning(i, now_sec);
+        cursor_[i] = -1;
+        Note(i, BrickStatus::Failure, now_sec, d.key);
+        return BrickStatus::Failure;
+      }
+      // Failure: не успех и не живой — добьёт порог ниже.
     }
     if (succ >= need) {
       AbortRunning(i, now_sec);
@@ -939,7 +950,8 @@ private:
     return BrickStatus::Running;
   }
 
-  // What: Repeat (ребёнок param раз подряд; провал ребёнка = провал).
+  // What: Repeat (ребёнок param раз подряд; провал ребёнка, его Idle или
+  // Cancelled = провал).
   // Low-level: счётчик в cursor_, сброс по терминалу, без вербов.
   // Cost: O(1) + тик ребёнка.
   // Thread: owning thread.
@@ -952,7 +964,10 @@ private:
       Note(i, BrickStatus::Running, now_sec, d.key);
       return BrickStatus::Running;
     }
-    if (s == BrickStatus::Failure) {
+    // Idle/Cancelled — нарушение контракта листа: не успех итерации, а провал
+    // (диагностируется записью, как в TickSequence).
+    if (s == BrickStatus::Failure || s == BrickStatus::Idle ||
+        s == BrickStatus::Cancelled) {
       cursor_[i] = -1;
       ResetSubtree(c, now_sec, d.key);
       Note(i, BrickStatus::Failure, now_sec, d.key);
@@ -1030,7 +1045,8 @@ private:
     return s;
   }
 
-  // What: Cooldown (не чаще раза в budget_sec; в окне — Failure без тика).
+  // What: Cooldown (не чаще раза в budget_sec; в окне — Failure со сбросом
+  // ребёнка, без его тика).
   // Low-level: метка в stamp_, ребёнок не тикает в окне, без вербов.
   // Cost: O(1) (+ тик ребёнка вне окна).
   // Thread: owning thread.
@@ -1039,6 +1055,9 @@ private:
     const NodeDesc &d = nodes_[i];
     const uint16_t c = static_cast<uint16_t>(d.first_child);
     if (cursor_[i] >= 0 && now_sec - stamp_[i] < d.budget_sec) {
+      // Сброс ребёнка, как в Guard: иначе ранее успешный ребёнок остаётся
+      // Success в NodeStatus под упавшим Cooldown.
+      ResetSubtree(c, now_sec, d.key);
       Note(i, BrickStatus::Failure, now_sec, d.key);
       return BrickStatus::Failure;
     }
