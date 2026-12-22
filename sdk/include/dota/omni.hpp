@@ -60,6 +60,7 @@ static_assert(dota::schema::blob::m_CurrentQueuedOrder == 0xD6EBD48Du,
 #include "dota/generated/units_buildings.gen.hpp"
 #include "dota/hud_ui.hpp"
 #include "dota/human.hpp"
+#include "dota/macro_play.hpp"
 #include "dota/map_aware.hpp"
 #include "dota/map_farm.hpp"
 #include "dota/match_objects.hpp"
