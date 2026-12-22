@@ -2,7 +2,10 @@
 
 #include "dota/entities.hpp"
 #include "dota/async.hpp"
+#include "dota/order_pipeline.hpp"
 #include "dota/proto_wire.hpp"
+#include "fn/estimate.hpp"
+#include "fn/hash.hpp"
 
 namespace dota::net {
 
@@ -215,6 +218,73 @@ inline NetChannelStatsAbi GetChannelStats() noexcept {
         detail::g_Api->Net_GetChannelStats(&out);
     }
     return out;
+}
+
+// What: общая таблица подтверждений Sent→Acked (M-03): хост и тесты
+// складывают сюда каждый замер через NoteOrderAckSample, по-видовые оценки
+// читаются через OrderLatencyFor. Владелец таблицы — вызывающий
+// (как у LatencyTable).
+// Low-level: function-local статика с constexpr-конструктором (без динамики
+// CRT), без вербов хоста.
+// Cost: O(1) на доступ.
+// Thread: любой поток (синхронизирует владелец, как LatencyTable).
+inline dota::order_pipe::LatencyTable<8, 16>& OrderAckTable() noexcept {
+    static dota::order_pipe::LatencyTable<8, 16> table{};
+    return table;
+}
+
+// What: записать замер Sent→Acked для вида ордера (M-03: сюда складывает
+// подтверждения хост; неположительный замер и пустой вид — игнор).
+// Low-level: LatencyTable::Observe, без вербов хоста.
+// Cost: O(Kinds), без аллокаций.
+// Thread: любой поток (синхронизирует владелец).
+inline void NoteOrderAckSample(Enum::UnitOrder kind,
+                              dota::Duration rtt) noexcept {
+    OrderAckTable().Observe(kind, rtt);
+}
+
+// What: оценка задержки приказа как Estimate (M-03/O-22): фолбэк канала из
+// Net_GetChannelStats, когда по-видовых замеров ещё нет. Значение — средняя
+// задержка канала, квантованная вверх до целого тика (тот же идиом, что у
+// LatencyEstimator::Estimate); доверие — из потерь канала (1 − avg_loss,
+// NaN/мусор clamp'ит конструктор Estimate), а не константа. Без сигнала
+// хоста — ноль с доверием 0.
+// Low-level: один верб Net_GetChannelStats, без аллокаций.
+// Cost: O(1) на вызов.
+// Thread: любой поток, любая фаза тика.
+inline fn::Estimate<dota::Duration> OrderLatency(float tick_hz = 30.0f) noexcept {
+    constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
+    const NetChannelStatsAbi st = GetChannelStats();
+    if (!st.valid || !(st.avg_latency_ms > 0.0f))
+        return fn::Estimate<dota::Duration>{dota::Duration{0.0f}, 0.0f, kModel};
+    float seconds = st.avg_latency_ms / 1000.0f;
+    if (tick_hz > 0.0f) {
+        const float tick_dt = 1.0f / tick_hz;
+        const float t = seconds / tick_dt;
+        if (t > 0.0f && t < 9000000.0f) {
+            int32_t q = static_cast<int32_t>(t);
+            if (static_cast<float>(q) < t)
+                ++q;
+            seconds = static_cast<float>(q) * tick_dt;
+        }
+    }
+    return fn::Estimate<dota::Duration>{
+        dota::Duration{seconds}, 1.0f - st.avg_loss, kModel};
+}
+
+// What: по-видовая оценка задержки Sent→Acked (M-03): медиана подтверждений
+// вида из общей таблицы, квантованная до тика, с доверием по заполненности.
+// Замеров по виду ещё нет — честный фолбэк канала OrderLatency(tick_hz).
+// Low-level: LatencyTable::EstimateFor + фолбэк выше, без аллокаций.
+// Cost: O(Kinds + Cap^2), без аллокаций.
+// Thread: любой поток, любая фаза тика.
+inline fn::Estimate<dota::Duration> OrderLatencyFor(
+    Enum::UnitOrder kind, float tick_hz = 30.0f) noexcept {
+    const fn::Estimate<dota::Duration> e =
+        OrderAckTable().EstimateFor(kind, tick_hz);
+    if (e.Confidence() > 0.0f)
+        return e;
+    return OrderLatency(tick_hz);
 }
 
 struct StructuredOrder {
