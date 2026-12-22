@@ -55,17 +55,17 @@ namespace dota::attack {
 static constexpr float kKillWindowConfidence = 0.9f;
 
 // What: когда моя следующая атака убьёт крипа (0 — бью сейчас).
-// Low-level: HealthPrediction::CanKillWithAttack (доверие) +
-// OptimalAttackWaitTime (значение); пусто/неубиваемый — доверие 0.
+// Low-level: HealthPrediction::OptimalAttackWaitTime — значение и наличие
+// окна; пусто/неубиваемый — доверие 0.
 // Cost: чтения урона/здоровья/регена плюс трекеры входящего; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
-// Note: отрицательный sentinel OptimalAttackWaitTime («окна нет») —
-// доверие 0, а не кламп в 0 (см. kNoWindowSentinelSec в prediction.hpp).
+// Note: окно считается одним вызовом OptimalAttackWaitTime: отдельный гейт
+// CanKillWithAttack избыточен (тот же PredictHP при моей посадке) и прятал
+// бы отложенное окно, когда добивание открывается после входящего урона
+// союзников/башни, — такой случай возвращает wait > 0 с тем же доверием.
+// Отрицательный sentinel («окна нет») — доверие 0, а не кламп в 0
+// (см. kNoWindowSentinelSec в prediction.hpp).
 inline fn::Estimate<Duration> KillWindow(CNPC me, CNPC creep) noexcept {
-  if (!HealthPrediction::CanKillWithAttack(me, creep)) {
-    return fn::Estimate<Duration>(Duration{-1.0f}, 0.0f,
-                                  dota::Hash("dota::attack::KillWindow"));
-  }
   const Duration wait = HealthPrediction::OptimalAttackWaitTime(me, creep);
   if (wait.seconds < 0.0f) {
     return fn::Estimate<Duration>(Duration{-1.0f}, 0.0f,

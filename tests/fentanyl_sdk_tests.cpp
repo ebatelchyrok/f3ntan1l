@@ -36986,10 +36986,22 @@ bool RunSuiteSam238(const HostBindings &host) {
     const auto kw_none = attack::KillWindow(lina, CNPC{});
     CHECK(kw_none.Confidence() == 0.0f);
     CHECK(!kw_none.Value(0.9f).HasValue());
-    CHECK(attack::KillWindow(lina, creep).Confidence() ==
-          (HealthPrediction::CanKillWithAttack(lina, creep)
-               ? attack::kKillWindowConfidence
-               : 0.0f));
+    // Подранный крип: входящий урон мока (атака 50 + снаряд 55 по умолчанию)
+    // опускает прогноз к моей посадке до 15 hp — добивание прямо сейчас,
+    // wait строго 0 (прямая проверка вместо зеркала CanKillWithAttack).
+    CHECK(HealthPrediction::CanKillWithAttack(lina, creep));
+    CHECK(HealthPrediction::OptimalAttackWaitTime(lina, creep).seconds == 0.0f);
+    const auto kw_now = attack::KillWindow(lina, creep);
+    CHECK(kw_now.Confidence() == attack::kKillWindowConfidence);
+    CHECK(kw_now.Raw().seconds == 0.0f);
+    CHECK(kw_now.Value(0.9f).HasValue());
+    // Полный крип союзной волны — тоже окно закрыто (доверие 0).
+    CHECK(!HealthPrediction::CanKillWithAttack(lina, allied_creep));
+    CHECK(HealthPrediction::OptimalAttackWaitTime(lina, allied_creep).seconds <
+          0.0f);
+    const auto kw_full = attack::KillWindow(lina, allied_creep);
+    CHECK(kw_full.Confidence() == 0.0f);
+    CHECK(!kw_full.Value(0.9f).HasValue());
     CHECK(!HealthPrediction::CanLastHitAfterTowerHit(CNPC{}, creep));
     const attack::Cycle c = attack::CycleOf(lina);
     CHECK(c.ranged);
@@ -36998,6 +37010,41 @@ bool RunSuiteSam238(const HostBindings &host) {
     CHECK(damage::Predict(lina, laguna, foe).Raw().value > 0.0f);
     const auto plan = farm::BestLastHit(lina);
     CHECK(plan.HasValue() && plan->expected.value > 0.0f);
+    // Отложенное окно: моих ~58 сейчас не хватает на 100 hp, но удар
+    // союзника на 50, прилетающий после моей посадки, открывает добивание —
+    // KillWindow возвращает wait > 0 с тем же доверием 0.9.
+    HeroInfo queued_info{};
+    queued_info.kind = EntityKind::Creep;
+    queued_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    queued_info.team = Enum::TeamNum::Dire;
+    queued_info.is_alive = true;
+    queued_info.is_dormant = false;
+    queued_info.pos = {500.0f, 0.0f, 128.0f};
+    queued_info.hp = 100.0f;
+    queued_info.max_hp = 550.0f;
+    const uint64_t queued_raw = host.MockSpawnUnit(
+        &queued_info, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane",
+        false);
+    const CNPC queued(Handle{queued_raw});
+    const float land = lina.AttackLandingTime(queued).seconds;
+    CHECK(!HealthPrediction::CanKillWithAttack(lina, queued));
+    AttackEventAbi setup{};
+    setup.source = Handle{s.allied_creep};
+    setup.target = Handle{queued_raw};
+    setup.start_time = detail_pred::NowGameTime() - 0.1f;
+    setup.attack_point = 0.25f;
+    setup.impact_time = detail_pred::NowGameTime() + land + 0.5f;
+    setup.damage = 50.0f;
+    setup.is_ranged = false;
+    host.MockAddAttack(&setup);
+    const Duration delayed =
+        HealthPrediction::OptimalAttackWaitTime(lina, queued);
+    CHECK(delayed.seconds > 0.0f);
+    CHECK_NEAR(delayed.seconds, 0.5f + 0.033f, 1e-3f);
+    const auto kw_wait = attack::KillWindow(lina, queued);
+    CHECK(kw_wait.Confidence() == attack::kKillWindowConfidence);
+    CHECK_NEAR(kw_wait.Raw().seconds, delayed.seconds, 1e-5f);
+    CHECK(kw_wait.Value(0.9f).HasValue());
     CHECK(sam238rec::Check(2, 202));
   }
 
