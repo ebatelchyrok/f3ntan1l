@@ -36953,6 +36953,24 @@ bool FixShiftX(op::OrderCtx &c) noexcept {
   return true;
 }
 
+// Ломающий fix: чистит обязательную точку движения — форма спеки становится
+// невалидной (ToBuilder — BadPosition), коммит обязан уйти в fail-closed.
+bool FixDropPos(op::OrderCtx &c) noexcept {
+  c.spec.pos = fn::Option<dota::WorldPos>{};
+  return true;
+}
+
+// Статика звена стадии Policy: звено вызывает PolicyLinkStep с ними.
+inline rl::PolicyRule g_link_rules[4]{};
+inline uint32_t g_link_n = 0;
+inline rl::RuleProbes g_link_probes{};
+inline fn::RingBuffer<rl::PolicyHit, 16> g_link_journal{};
+
+op::LinkFlow PolicyLink(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  return rl::PolicyLinkStep(c, n, g_link_rules, g_link_n, g_link_probes,
+                            g_link_journal);
+}
+
 } // namespace sam226
 
 bool RunSuiteSam226() {
@@ -37120,11 +37138,39 @@ bool RunSuiteSam226() {
       CHECK(j1.Size() == 1u);
     }
     {
-      const rl::PolicyRule ba[2] = {b, a}; // обратный массив — изоляция та же
+      // Обратный массив — изоляция та же: фильтр владельца держит своё,
+      // этот подблок доказывает изоляцию, а не порядок.
+      const rl::PolicyRule ba[2] = {b, a};
       op::OrderCtx c0 = sam226::MoveCtx(0u, 1.0f);
       fn::RingBuffer<rl::PolicyHit, 16> j0{};
       const rl::PolicyVerdict v0 = rl::ApplyPolicyRules(c0, ba, 2u, p, j0);
       CHECK(v0.hit && std::string_view(v0.reason) == std::string_view("A-stop"));
+      CHECK(j0.Size() == 1u);
+    }
+    // Порядок между правилами разных плагинов: wildcard-правила (kAnyOwner,
+    // как встроенные) судят ордер любого плагина — побеждает первое в
+    // массиве, обратный массив даёт другого победителя.
+    {
+      const rl::PolicyRule wa{dota::Hash("t.wa"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "plug0-first", 1,
+                              rl::kAnyOwner, true, &sam226::MatchAlways,
+                              nullptr};
+      const rl::PolicyRule wb{dota::Hash("t.wb"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "plug1-first", 1,
+                              rl::kAnyOwner, true, &sam226::MatchAlways,
+                              nullptr};
+      const rl::PolicyRule ab[2] = {wa, wb};
+      op::OrderCtx c = sam226::MoveCtx(1u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> j{};
+      const rl::PolicyVerdict v = rl::ApplyPolicyRules(c, ab, 2u, p, j);
+      CHECK(v.hit && std::string_view(v.reason) == std::string_view("plug0-first"));
+      CHECK(j.Size() == 2u);
+      const rl::PolicyRule ba[2] = {wb, wa};
+      op::OrderCtx c2 = sam226::MoveCtx(1u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> jr{};
+      const rl::PolicyVerdict v2 = rl::ApplyPolicyRules(c2, ba, 2u, p, jr);
+      CHECK(v2.hit && std::string_view(v2.reason) == std::string_view("plug1-first"));
+      CHECK(jr.Size() == 2u);
     }
     // Внутри одного владельца побеждает первое в порядке списка.
     {
@@ -37270,6 +37316,121 @@ bool RunSuiteSam226() {
     CHECK(rl::ParseAction("warn").Value() == rl::RuleAction::Warn);
     CHECK(std::string_view(rl::Describe(rl::RuleJsonError::TooMany)) ==
           std::string_view("more rules than storage"));
+    // Знак чисел проверяется: отрицательные не кастятся в wildcard/версию.
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"cond\":\"target_immune\","
+                  "\"version\":-1}]}")
+              .Err() == rl::RuleJsonError::BadJson);
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"cond\":\"target_immune\","
+                  "\"source\":-1}]}")
+              .Err() == rl::RuleJsonError::BadJson);
+    // Custom и Replace в JSON не переживают обратный разбор: Emit сигналит.
+    {
+      const rl::PolicyRule cu{dota::Hash("t.cu"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "code-only", 1, 0u, true,
+                              &sam226::MatchAlways, nullptr};
+      fn::StrBuf<512> sbc{};
+      CHECK(!rl::EmitRulesJson(&cu, 1u, sbc));
+      const rl::PolicyRule rp{dota::Hash("t.rp"),
+                              rl::RuleCond::TargetImmune,
+                              rl::RuleAction::Replace, "shift", 1, 0u, true,
+                              nullptr, &sam226::FixShiftX};
+      fn::StrBuf<512> sbr{};
+      CHECK(!rl::EmitRulesJson(&rp, 1u, sbr));
+    }
+  }
+
+  // 11. Чужие ордера и приказы игрока правила не судят (M-13, принцип 13):
+  // встроенное правило молчит, журнал пуст, жизнь не тронута.
+  {
+    sam226::ResetWorld();
+    sam226::g_immune = true;
+    rl::PolicyRule rs[8]{};
+    const uint32_t nb = rl::BuiltinRules(rs, 8u);
+    dota::OrderSpec s{};
+    s.kind = dota::Enum::UnitOrder::AttackTarget;
+    s.issuer = dota::CEntity(dota::Handle{101});
+    s.target = dota::CEntity(dota::Handle{201});
+    s.priority = dota::Enum::OrderPriority::StandardCast;
+    op::OrderCtx u =
+        op::MakeUserCtx(s, 0u, 41233u, op::ChainFromEvent(777u));
+    fn::RingBuffer<rl::PolicyHit, 16> ju{};
+    CHECK(!rl::ApplyPolicyRules(u, rs, nb, sam226::Probes(), ju).hit);
+    CHECK(u.life == op::OrderLife::Intent);
+    CHECK(ju.Size() == 0u);
+    op::OrderCtx f = sam226::AttackCtx(0u);
+    f.own = false;
+    fn::RingBuffer<rl::PolicyHit, 16> jf{};
+    CHECK(!rl::ApplyPolicyRules(f, rs, nb, sam226::Probes(), jf).hit);
+    CHECK(f.life == op::OrderLife::Intent);
+    CHECK(jf.Size() == 0u);
+  }
+
+  // 12. Терминальная жизнь: правила молчат (журнал пуст, fix спеку не
+  // трогает, первая причина не затирается).
+  {
+    const rl::PolicyRule r{dota::Hash("t.r"), rl::RuleCond::Custom,
+                           rl::RuleAction::Replace, "shifted", 1, 0u, true,
+                           &sam226::MatchAlways, &sam226::FixShiftX};
+    op::OrderCtx c = sam226::MoveCtx(0u, 10.0f);
+    c.Fail("earlier veto", dota::orders::OrderError::Vetoed);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    CHECK(!rl::ApplyPolicyRules(c, &r, 1u, rl::RuleProbes{}, j).hit);
+    CHECK(j.Size() == 0u);
+    CHECK((*c.spec.pos).x == 10.0f);
+    CHECK(std::string_view(c.note) == std::string_view("earlier veto"));
+  }
+
+  // 13. Подмена, сломавшая форму: fail-closed в Reject, копия Ticket —
+  // прежняя валидная спека.
+  {
+    const rl::PolicyRule r{dota::Hash("t.brk"), rl::RuleCond::Custom,
+                           rl::RuleAction::Replace, "broken-shift", 1, 0u,
+                           true, &sam226::MatchAlways, &sam226::FixDropPos};
+    op::OrderCtx c = sam226::MoveCtx(0u, 10.0f);
+    dota::Ticket t(c.spec);
+    c.BindTicket(&t);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    const rl::PolicyVerdict v =
+        rl::ApplyPolicyRules(c, &r, 1u, rl::RuleProbes{}, j);
+    CHECK(v.hit && v.action == rl::RuleAction::Reject);
+    CHECK(c.life == op::OrderLife::Failed);
+    CHECK((*t.Spec().pos).x == 10.0f);
+    CHECK(j.Size() == 1u);
+  }
+
+  // 14. Мост стадии Policy: звено Policy в RunOrderPipeline судит правилами —
+  // Reject останавливает конвейер, Warn пропускает дальше.
+  {
+    sam226::ResetWorld();
+    sam226::g_immune = true;
+    sam226::g_link_n = rl::BuiltinRules(sam226::g_link_rules, 4u);
+    sam226::g_link_probes = sam226::Probes();
+    sam226::g_link_journal.Clear();
+    op::LinkDecl<op::OrderCtx> pd[1]{};
+    pd[0].name = "P";
+    pd[0].stage = op::PipeStage::Policy;
+    pd[0].fn = &sam226::PolicyLink;
+    const op::LinkDecl<op::OrderCtx> *chain[1] = {&pd[0]};
+    op::PipeRunner<op::OrderCtx> r{};
+    r.chain = chain;
+    r.n = 1u;
+    op::PipeAuth auth{};
+    op::NormProbes np{};
+    op::DedupeWindow<8> w{};
+    op::OrderCtx c = sam226::AttackCtx(0u);
+    CHECK(op::RunOrderPipeline(c, r, auth, np, &w, 6u) ==
+          op::LinkFlow::Stop);
+    CHECK(c.life == op::OrderLife::Failed);
+    CHECK(sam226::g_link_journal.Size() == 1u);
+    sam226::ResetWorld();
+    sam226::g_link_journal.Clear();
+    op::OrderCtx c2 = sam226::AttackCtx(0u);
+    op::DedupeWindow<8> w2{};
+    CHECK(op::RunOrderPipeline(c2, r, auth, np, &w2, 6u) ==
+          op::LinkFlow::Continue);
+    CHECK(c2.life == op::OrderLife::Committed);
+    CHECK(sam226::g_link_journal.Size() == 0u);
+    sam226::g_link_n = 0;
   }
 
   std::printf("[Suite SAM-226] PASSED\n");

@@ -11,12 +11,20 @@
 // разборе: опечатка даёт ошибку с кодом, а не молча неработающее правило.
 //
 // Правила только фильтруют/заменяют собственные ордера плагина (принцип 13
-// плана: никакого скрытия ввода и подмены пакетов): чужой ctx правилом не
-// судится (own-границы M-13 — см. ApplyPolicyRules). Порядок оценки — порядок
-// списка плагинов пользователя: вызывающий конкатенирует массивы правил в
-// этом порядке; при равном исходе побеждает первое правило. Слияние вердиктов
-// по O-14: block > replace > warn; конфликт пишется в журнал всеми
+// плана: никакого скрытия ввода и подмены пакетов): чужой ctx (own == false)
+// и приказы игрока (user_order) правилом не судятся — ApplyPolicyRules
+// возвращается мимо без журнала и мутаций (own-границы M-13). Порядок оценки
+// — порядок списка плагинов пользователя: вызывающий конкатенирует массивы
+// правил в этом порядке; при равном исходе побеждает первое правило. Слияние
+// вердиктов по O-14: block > replace > warn; конфликт пишется в журнал всеми
 // объяснениями, а не только победившим.
+//
+// Осознанное сужение против O-12/O-14 (зафиксировано здесь, а не умолчано):
+// вердикта delay (отложить), окна настойчивости InsistWithin/повтора мимо
+// UserGuard и счётчиков срабатываний/настойчивости в В5-3 нет; повторное
+// нажатие правилом не пропускается, учёт — только журнал PolicyHit.
+// Расширение — отдельной задачей с версионированием формата
+// (kRulesJsonVersion).
 //
 // Всё header-only и чистое: ни одного верба хоста, ни одной аллокации, ноль
 // макросов, только dota::/fn:: типы. Встроенные условия читают только снимок
@@ -155,8 +163,9 @@ struct RuleProbes {
   bool (*is_safe_pos)(WorldPos pos) = nullptr;
 };
 
-// Владелец-дикая карта: встроенные правила судят ордера любого плагина
-// (но всё равно только собственные для цепочки: см. ApplyPolicyRules).
+// Владелец-дикая карта: встроенные правила судят собственные ордера любого
+// плагина (но всё равно только собственные для цепочки: чужой ctx и приказы
+// игрока — мимо, см. ApplyPolicyRules).
 inline constexpr uint32_t kAnyOwner = order_pipe::kNoPlugin;
 
 // Правило как данные: условие → действие, версия, источник. Источник —
@@ -328,11 +337,15 @@ struct PolicyVerdict {
 // журнал с причиной и применить сильнейший вердикт: Reject (ctx.Fail +
 // зеркало в Ticket) > Replace (fix правит спеку + SyncSpec в Ticket; провал
 // fix — fail-closed в Reject) > Warn (журнал, ордер идёт дальше). Чужие
-// правила (owner != ctx.plugin) и выключенные пропускаются: правила судят
-// только собственные ордера плагина (M-13). Жизнь при Warn/Reject-без-хита не
-// трогается; успех Replace оставляет коммит вызывающему (перепроверка формы,
-// как commit_replaced конвейера).
-// Low-level: MatchBuiltin/match/fix + Fail/SyncSpec, без вербов хоста.
+// правила (owner != ctx.plugin) и выключенные пропускаются; чужой ctx
+// (!own) и приказы игрока (user_order) не судятся вовсе — мимо без журнала
+// и мутаций (M-13, принцип 13 плана). Терминальный ctx (Failed/Done/Replaced)
+// тоже мимо: Fail — no-op и причина бы разошлась с вердиктом, fix спеку бы
+// попортил. Жизнь при Warn/Reject-без-хита не трогается; успех Replace
+// оставляет полный коммит вызывающему (нормализация и свежесть — как
+// commit_replaced конвейера), сюда входит только перепроверка формы до
+// зеркала в Ticket.
+// Low-level: MatchBuiltin/match/fix + Fail/SyncSpec + ToBuilder, без вербов.
 // Cost: O(n) + пробы; без аллокаций (журнал — кольцо, старые бои вытесняются).
 // Thread: игровой поток, стадия Policy.
 template <size_t Cap>
@@ -341,6 +354,12 @@ PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
                                const RuleProbes &probes,
                                fn::RingBuffer<PolicyHit, Cap> &journal) noexcept {
   PolicyVerdict v{};
+  if (ctx.life == order_pipe::OrderLife::Failed ||
+      ctx.life == order_pipe::OrderLife::Replaced ||
+      ctx.life == order_pipe::OrderLife::Done)
+    return v;
+  if (!ctx.own || ctx.user_order)
+    return v;
   if (rules == nullptr || n == 0)
     return v;
   const PolicyRule *first_reject = nullptr;
@@ -377,6 +396,15 @@ PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
     const char *why = first_replace->reason != nullptr ? first_replace->reason
                                                        : Describe(first_replace->cond);
     if (first_replace->fix != nullptr && first_replace->fix(ctx)) {
+      // fix уже поправил спеку: форму перепроверяем ДО зеркала в Ticket
+      // (как commit_replaced конвейера через ValidateOrder). Подмена,
+      // сломавшая форму, — fail-closed в Reject, копия тикета остаётся
+      // прежней и невалидная спека дальше не уезжает.
+      if (!ctx.spec.ToBuilder().IsOk()) {
+        ctx.Fail(why, orders::OrderError::Denied);
+        v = PolicyVerdict{true, RuleAction::Reject, first_replace->id, why};
+        return v;
+      }
       if (ctx.ticket != nullptr)
         ctx.ticket->SyncSpec(ctx.spec);
       v = PolicyVerdict{true, RuleAction::Replace, first_replace->id, why};
@@ -393,6 +421,34 @@ PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
     return v;
   }
   return v;
+}
+
+// What: мост стадии Policy для звена плагина (M-02): прогнать правила через
+// ApplyPolicyRules и отобразить вердикт в LinkFlow для RunOrderPipeline.
+// Звено стадии Policy вызывает его со своими статическими правилами,
+// пробами и журналом: мимо/Warn — дальше по цепочке (next), Reject и
+// fail-closed — Stop (ctx уже Failed с типизированным кодом), Replace —
+// Replace без next (конвейер перепроверит форму подмены через commit_replaced
+// и скоммитит сам, как подмену звена). Права звена — его декларацией
+// (дефолт scope Plugin + op Filter: свои ордера — всегда, приказы игрока —
+// только с kCapUserOrders, проверяет RunPipeChecked до вызова).
+// Low-level: ApplyPolicyRules + next.Invoke, без вербов хоста.
+// Cost: O(n) + пробы; без аллокаций.
+// Thread: игровой поток, стадия Policy.
+template <size_t Cap>
+order_pipe::LinkFlow PolicyLinkStep(order_pipe::OrderCtx &ctx,
+                                    order_pipe::Next<order_pipe::OrderCtx> next,
+                                    const PolicyRule *rules, uint32_t n,
+                                    const RuleProbes &probes,
+                                    fn::RingBuffer<PolicyHit, Cap> &journal) noexcept {
+  const PolicyVerdict v = ApplyPolicyRules(ctx, rules, n, probes, journal);
+  if (!v.hit)
+    return next.Invoke(ctx);
+  if (v.action == RuleAction::Warn)
+    return next.Invoke(ctx);
+  if (v.action == RuleAction::Replace)
+    return order_pipe::LinkFlow::Replace;
+  return order_pipe::LinkFlow::Stop;
 }
 
 // Версия формата JSON правил (поле "version" документа).
@@ -435,7 +491,12 @@ constexpr const char *Describe(RuleJsonError e) noexcept {
 
 // What: издать правила в JSON (схема O-12: id числом FNV-1a, cond/action —
 // канонические имена, reason/version/source/enabled — как есть). Ложь при
-// переполнении буфера (Truncated, дописано частично).
+// переполнении буфера (Truncated, дописано частично), а также когда правило
+// не переживает обратный разбор без смены семантики: cond Custom (разбор
+// даст CustomNotData) и action Replace (fix — код, в данные не кладётся:
+// разбор даст fix=nullptr и применение — fail-closed Reject вместо замены).
+// Текст при этом всё равно дописан — ложь лишь сигналит о потере, а не
+// отменяет издание.
 // Low-level: StrBuf + EscapeJson, без вербов хоста.
 // Cost: O(n + байты), без аллокаций.
 // Thread: любой поток.
@@ -444,11 +505,14 @@ bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
                    fn::StrBuf<N> &sb) noexcept {
   if (rules == nullptr)
     return n == 0;
+  bool lossy = false;
   sb.Append("{\"version\":");
   sb.AppendUInt(kRulesJsonVersion);
   sb.Append(",\"rules\":[");
   for (uint32_t i = 0; i < n; ++i) {
     const PolicyRule &r = rules[i];
+    if (r.cond == RuleCond::Custom || r.action == RuleAction::Replace)
+      lossy = true;
     if (i > 0)
       sb.Append(",");
     sb.Append("{\"id\":");
@@ -469,7 +533,7 @@ bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
     sb.Append("}");
   }
   sb.Append("]}");
-  return !sb.Truncated();
+  return !sb.Truncated() && !lossy;
 }
 
 // What: разобрать JSON правил в массив вызывающего (данные, не код: cond —
@@ -573,12 +637,18 @@ ParseRulesJson(std::string_view text, fn::json::Doc<Nodes, Chars> &doc,
       const fn::json::Node *vn = doc.At(*vopos);
       if (vn == nullptr || vn->type != fn::json::Type::Int)
         return fn::Result<uint32_t, Err>::MakeErr(Err::BadJson);
+      if (vn->integer < 0)
+        return fn::Result<uint32_t, Err>::MakeErr(Err::BadJson);
       r.version = static_cast<uint32_t>(vn->integer);
     }
     const auto spos = doc.Find(ci, "source");
     if (spos.HasValue()) {
       const fn::json::Node *sn = doc.At(*spos);
       if (sn == nullptr || sn->type != fn::json::Type::Int)
+        return fn::Result<uint32_t, Err>::MakeErr(Err::BadJson);
+      // Отрицательный source не кастится в kAnyOwner (0xFFFFFFFF): молчаливый
+      // wildcard в обход фильтра владельца запрещён — только явный source.
+      if (sn->integer < 0)
         return fn::Result<uint32_t, Err>::MakeErr(Err::BadJson);
       r.owner = static_cast<uint32_t>(sn->integer);
     }
