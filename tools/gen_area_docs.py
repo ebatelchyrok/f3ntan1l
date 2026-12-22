@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""SAM-232 + SAM-238 (plan v3 B5-7, B5-8): catalog pages for combat & items
-and map & farm areas.
+"""SAM-232 + SAM-238 + SAM-244 (plan v3 B5-7, B5-8, B5-9): catalog pages for
+combat & items, map & farm, and macro/draft/economy areas.
 
 Generates docs/areas/*.md + docs/areas/README.md from the AREAS table below.
 No live game data, no KV parsing: the table pins the covered verbs, their
@@ -272,6 +272,66 @@ AREAS_MAPFARM = [
          owner=["вражеские телепорты по частицам — детект тот же, задержка видна только вживую [owner-check]"]),
 ]
 
+# SAM-244 (plan v3 B5-9): macro/draft/economy areas 24.10/24.18/24.20/24.21/
+# 24.23. Same eight parts, same page shape as AREAS_COMBAT.
+AREAS_MACRO = [
+    dict(id="24.10", slug="gank", title="Ганки и ротации",
+         plan="цели для ганка с оценкой успеха; маршрут в тумане; предупреждение о двойном Smoke.",
+         covered=[("gank::EtaTo", "dota/macro_play.hpp"),
+                  ("nav::Eta", "dota/nav.hpp"),
+                  ("map_aware::PathDanger", "dota/map_aware.hpp"),
+                  ("awareness::LastSeen", "dota/awareness.hpp"),
+                  ("monitors::GetActiveTeleportsStream", "dota/monitors.hpp")],
+         missing=["оценка успеха ганка — композиция EtaTo + LastSeen + PathDanger, решает планировщик плагина",
+                  "предупреждение о двойном Smoke — правило на стороне плагина (отдельного верба нет)"],
+         data="позиции — вербы; последнее место — awareness::LastSeen; угроза маршрута — PathDanger; ротации — Monitors_GetActiveTeleports",
+         tests="RunSuiteSam244 §24.10 (MockWorld) + record 24.10",
+         owner=["вероятность убийства при ротации — живая игра [owner-check]"]),
+    dict(id="24.18", slug="death", title="Смерть и Buyback",
+         plan="хватит ли золота после покупки; резерв под выкуп поздно в игре.",
+         covered=[("death::KeepsBuyback", "dota/macro_play.hpp"),
+                  ("CPlayer::ReliableGold/UnreliableGold/TotalGold/NetWorth", "dota/player_economy.hpp"),
+                  ("CPlayer::BuybackCost/BuybackCooldown/BuybackSurplus/CanBuyback", "dota/player_economy.hpp"),
+                  ("CPlayer::RespawnSeconds/RespawnRemaining", "dota/player_economy.hpp")],
+         missing=["подсказка резерва золота — решение плагина поверх KeepsBuyback, в SDK только запрос",
+                  "выкуп по решению пользователя — верб CPlayer::Buyback, автовыкуп запрещён"],
+         data="золото/нетворс/выкуп — Player_GetEconomy; остаток респауна — m_flRespawnTime против GameTime",
+         tests="RunSuiteSam244 §24.18 (MockWorld) + record 24.18",
+         owner=["формула стоимости выкупа после патчей баланса — цифры из дампа [owner-check]"]),
+    dict(id="24.20", slug="economy", title="Экономика",
+         plan="разница сетей, прогноз; ценность убийства; потеря ненадёжного золота.",
+         covered=[("economy::TeamNetWorth/Lead", "dota/macro_play.hpp"),
+                  ("CPlayer::ReliableGold/UnreliableGold/TotalGold/NetWorth", "dota/player_economy.hpp"),
+                  ("Players::AllStream/AlliesStream/EnemiesStream", "dota/player_economy.hpp")],
+         missing=["график сетей с прогнозом — ведёт плагин поверх TeamNetWorth/Lead, в SDK только срез",
+                  "оценка ценности убийства с учётом серии — считает плагин (Kills/Streak — вербы CPlayer)"],
+         data="золото/нетворс — Player_GetEconomy/Player_GetAllEconomies; надёжность среза — EconomyDiagnostics",
+         tests="RunSuiteSam244 §24.20 (MockWorld) + record 24.20",
+         owner=["калибровка прогноза золота в минуту — живая игра [owner-check]"]),
+    dict(id="24.21", slug="draft", title="Драфт",
+         plan="сочетания и контрпики; состав без контроля; три пика с причинами.",
+         covered=[("draft::SpecOf", "dota/macro_play.hpp"),
+                  ("GameRules::HeroPickPhase/AllDraftPhase/IsPlayerDraft/PlayerDraftPhase", "dota/query.hpp"),
+                  ("host_data::FindHero", "dota/data_host.hpp")],
+         missing=["подсказка трёх пиков — решение плагина поверх SpecOf и фаз драфта, в SDK только данные",
+                  "сетевая статистика сочетаний — только по kCapNet; выбор героя — только после подтверждения пользователем"],
+         data="фазы драфта — C_DOTAGamerules через Schema_ReadField; статика героев — Data_FindHeroSpec",
+         tests="RunSuiteSam244 §24.21 (MockWorld) + record 24.21",
+         owner=["пики/баны конкретного режима в живой игре — [owner-check]"]),
+    dict(id="24.23", slug="push", title="Пуш, сплит, оборона",
+         plan="сколько времени до прихода защиты; таймер «уходи сейчас».",
+         covered=[("push::DefendersNear", "dota/macro_play.hpp"),
+                  ("Entities::Towers/Buildings", "dota/query.hpp"),
+                  ("TeamActions::CanUseGlyph/UseGlyph", "dota/player_economy.hpp"),
+                  ("World::EnemyHeroesNearCount/HasIncomingEnemyTeleportNear", "dota/query.hpp"),
+                  ("GameRules::GlyphCooldown", "dota/query.hpp")],
+         missing=["оценка безопасного окна пуша — считает плагин (DefendersNear + nav::Eta + PathDanger)",
+                  "таймер «уходи сейчас» — правило на стороне плагина, в SDK только счётчик защитников"],
+         data="строения — World_GetTowers/World_GetBuildings; глиф — GameRules_GetGlyphCooldown; угроза — телепорты/герои",
+         tests="RunSuiteSam244 §24.23 (MockWorld) + record 24.23",
+         owner=["урон строений и темп сноса под глифом — живая игра [owner-check]"]),
+]
+
 
 def page(area) -> str:
     cov = "\n".join(f"| {v} | есть | `{h}` |" for v, h in area["covered"])
@@ -313,7 +373,7 @@ def index_page() -> str:
         return "\n".join(
             f"| {a['id']} | [{a['title']}]({a['id']}-{a['slug']}.md) | {len(a['covered'])} / {len(a['missing'])} |"
             for a in areas)
-    return f"""# Каталог областей (B5-7, B5-8)
+    return f"""# Каталог областей (B5-7, B5-8, B5-9)
 
 Области `docs/plan_v3.md` §24.
 Страницы сгенерированы `python3 tools/gen_area_docs.py --gen`, руками не править.
@@ -329,12 +389,18 @@ def index_page() -> str:
 | Область | Страница | Покрыто / нет |
 |---|---|---|
 {rows(AREAS_MAPFARM)}
+
+## Макро, драфт, экономика (B5-9): §24.10, §24.18, §24.20, §24.21, §24.23
+
+| Область | Страница | Покрыто / нет |
+|---|---|---|
+{rows(AREAS_MACRO)}
 """
 
 
 def wanted() -> dict[str, str]:
     files = {f"{a['id']}-{a['slug']}.md": page(a)
-             for a in AREAS_COMBAT + AREAS_MAPFARM}
+             for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO}
     files["README.md"] = index_page()
     return files
 
@@ -367,7 +433,9 @@ def check_refs() -> list[str]:
         errs.append("tests: RunSuiteSam232 not found in tests/fentanyl_sdk_tests.cpp")
     if "RunSuiteSam238" not in tests_text:
         errs.append("tests: RunSuiteSam238 not found in tests/fentanyl_sdk_tests.cpp")
-    for a in AREAS_COMBAT + AREAS_MAPFARM:
+    if "RunSuiteSam244" not in tests_text:
+        errs.append("tests: RunSuiteSam244 not found in tests/fentanyl_sdk_tests.cpp")
+    for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO:
         if f"// {a['id']}." not in tests_text:
             errs.append(f"tests: no MockWorld block for area {a['id']}")
         for verb, header in a["covered"]:

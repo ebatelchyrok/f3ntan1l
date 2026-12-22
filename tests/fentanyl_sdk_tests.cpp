@@ -37266,6 +37266,107 @@ bool RunSuiteSam238(const HostBindings &host) {
   return true;
 }
 
+namespace sam244rec {
+
+// Record-тест области (общий core — record_check::CheckArea).
+inline bool Check(uint32_t area, uint32_t order) {
+  return record_check::CheckArea("sam244", 7000, area, order);
+}
+
+} // namespace sam244rec
+
+// SAM-244 [В5-9]: каталог областей 24.10/24.18/24.20/24.21/24.23.
+// По каждой области: один сценарий MockWorld + один record-тест на записи.
+bool RunSuiteSam244(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-244] macro/draft/economy areas 24.10/18/20/21/23...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CHero lina(Handle{s.hero});
+  const CHero foe(Handle{s.enemy_hero});
+  const CNPC me(Handle{s.hero});
+
+  // 24.10. Ганки и ротации: ETA до цели и до точки, угроза маршрута.
+  {
+    const auto eta = gank::EtaTo(me, foe);
+    CHECK(eta.Confidence() == 1.0f);
+    CHECK_NEAR(eta.Raw().seconds, 420.0f / 300.0f, 1e-3f);
+    const auto slow = gank::EtaTo(me, foe, 1.0f);
+    CHECK_NEAR(slow.Raw().seconds, 420.0f / 300.0f * 1.5f, 1e-3f);
+    CHECK_NEAR(slow.Confidence(), 0.5f, 1e-5f);
+    CHECK(gank::EtaTo(me, CHero{}).Confidence() == 0.0f);
+    CHECK(gank::EtaTo(CNPC{}, foe.Pos().ValueOr(Vector{})).Confidence() ==
+          0.0f);
+    const Vector here = lina.Pos().ValueOr(Vector{});
+    const Vector there = foe.Pos().ValueOr(Vector{});
+    const map_aware::DangerField field = map_aware::PathDanger(here, there);
+    CHECK(field.score > 0.0f);
+    CHECK(!awareness::LastSeen(CEntity{}).HasValue());
+    CHECK(monitors::GetActiveTeleportsStream().Size() == 0u);
+    CHECK(!World::HasIncomingEnemyTeleportNear(there, lina,
+                                               Distance{1800.0f}));
+    CHECK(sam244rec::Check(10, 210));
+  }
+
+  // 24.18. Смерть и Buyback: золото, стоимость выкупа, резерв после покупки.
+  {
+    const CPlayer p = Players::ById(0);
+    CHECK(p.IsValid());
+    CHECK(p.TotalGold() == Gold{2700});
+    CHECK(p.ReliableGold() == Gold{1200});
+    CHECK(p.UnreliableGold() == Gold{1500});
+    CHECK(p.NetWorth() == Gold{4500});
+    CHECK(p.BuybackCost() == Gold{400});
+    CHECK(p.CanBuyback());
+    CHECK(p.RespawnRemaining().seconds == 0.0f);
+    CHECK(death::KeepsBuyback(p, Gold{2300}));
+    CHECK(!death::KeepsBuyback(p, Gold{2301}));
+    CHECK(!death::KeepsBuyback(p, Gold{2701}));
+    CHECK(sam244rec::Check(18, 218));
+  }
+
+  // 24.20. Экономика: нетворс команды и лидерство из среза economies.
+  {
+    CHECK(economy::TeamNetWorth(Enum::TeamNum::Radiant) == Gold{4500});
+    CHECK(economy::TeamNetWorth(Enum::TeamNum::None) == Gold{0});
+    PlayerEconomyAbi dire_econ{};
+    dire_econ.player_id = 1;
+    dire_econ.team = Enum::TeamNum::Dire;
+    dire_econ.hero = Handle{s.enemy_hero};
+    dire_econ.total_gold = 1800;
+    dire_econ.net_worth = 3000;
+    host.MockSetPlayerEconomy(&dire_econ);
+    CHECK(economy::TeamNetWorth(Enum::TeamNum::Dire) == Gold{3000});
+    CHECK(economy::Lead() == Gold{1500});
+    CHECK(Players::AllStream().Size() >= 2u);
+    CHECK(sam244rec::Check(20, 220));
+  }
+
+  // 24.21. Драфт: статика героя и чтения фаз драфта без игры.
+  {
+    CHECK(draft::SpecOf(HeroId::Lina) != nullptr);
+    CHECK(draft::SpecOf(HeroId::Lina) == host_data::FindHero(HeroId::Lina));
+    CHECK(static_cast<int32_t>(GameRules::HeroPickPhase()) == 0);
+    CHECK(!GameRules::IsPlayerDraft());
+    CHECK(GameRules::PlayerDraftPick() == 0);
+    CHECK(sam244rec::Check(21, 221));
+  }
+
+  // 24.23. Пуш, сплит, оборона: защитники точки, строения, глиф.
+  {
+    CHECK(Entities::Towers().Size() == 2u);
+    CHECK(Entities::Buildings().Size() == 2u);
+    const Vector enemy_tower{600.0f, 0.0f, 256.0f};
+    CHECK(push::DefendersNear(enemy_tower, Distance{1400.0f}) == 1u);
+    CHECK(push::DefendersNear(enemy_tower, Distance{10.0f}) == 0u);
+    CHECK(TeamActions::CanUseGlyph());
+    CHECK(GameRules::GlyphCooldown().seconds >= 0.0f);
+    CHECK(sam244rec::Check(23, 223));
+  }
+
+  std::printf("[Suite SAM-244] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteSam201(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace dota;
@@ -42022,6 +42123,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam225(host);
   ok = ok && RunSuiteSam232(host);
   ok = ok && RunSuiteSam238(host);
+  ok = ok && RunSuiteSam244(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
