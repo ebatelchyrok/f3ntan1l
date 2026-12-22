@@ -966,7 +966,7 @@ class Shared {
 public:
     void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         mu_.lock();
-        fn::Defer unlock([this] noexcept { mu_.unlock(); });
+        fn::Defer unlock([this]() noexcept { mu_.unlock(); });
         snapshot_ = v;
         ++gen_;
     }
@@ -978,7 +978,7 @@ public:
     bool Snapshot(T& out, uint64_t& seen) const
         noexcept(std::is_nothrow_copy_assignable_v<T>) {
         mu_.lock();
-        fn::Defer unlock([this] noexcept { mu_.unlock(); });
+        fn::Defer unlock([this]() noexcept { mu_.unlock(); });
         if (seen == gen_)
             return false;
         out = snapshot_;
@@ -991,7 +991,7 @@ public:
 // Thread: любой поток.
     uint64_t Generation() const noexcept {
         mu_.lock();
-        fn::Defer unlock([this] noexcept { mu_.unlock(); });
+        fn::Defer unlock([this]() noexcept { mu_.unlock(); });
         return gen_;
     }
 

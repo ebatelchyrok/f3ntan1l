@@ -4,6 +4,7 @@
 
 #include "manual_map.hpp"
 
+#include "dota/order_pipeline.hpp"
 #include "host_core.hpp"
 
 #include <delayimp.h>

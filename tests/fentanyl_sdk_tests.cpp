@@ -37647,7 +37647,7 @@ bool RunSuiteSam204() {
         "guard:global/guard", C::kCapIntercept, false);
     CHECK(g1.error != nullptr);
     const auto g2 = op::CheckManifestLinks<op::OrderCtx>(
-        "a:after=b,b:after=a", C::kCapKnownMask, false);
+        "a:after=b,b:after=a", C::kKnownMask, false);
     CHECK(g2.error != nullptr);
     const auto g3 = op::CheckManifestLinks<op::OrderCtx>(
         "g:global/filter", C::kCapIntercept, false);
