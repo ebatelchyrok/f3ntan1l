@@ -1174,6 +1174,9 @@ struct PsRow {
   size_t hooks = 0;
   size_t quota_used = 0;
   size_t quota_limit = 0;
+  // SAM-204: сырой текст DotaPluginOrderLinks (порядок звеньев виден в ps
+  // без выполнения кода плагина; пусто — звеньев нет).
+  const char *order_links = "";
 };
 
 // Writer core shared by the measuring and the writing pass: with out ==
@@ -1254,6 +1257,8 @@ struct PsJsonWriter {
     emit_u64(static_cast<uint64_t>(r.quota_used));
     emit_lit(",\"quota_limit\":");
     emit_u64(static_cast<uint64_t>(r.quota_limit));
+    emit_lit(",\"order_links\":");
+    emit_str(r.order_links);
     emit_c('}');
   }
 };
