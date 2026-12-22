@@ -91,6 +91,8 @@ inline bool SegmentBlockedByTree(Vector from, Vector to, Vector tree,
 // Thread: any.
 inline bool CoveredByWard(Vector pos, Vector ward_pos,
                           Distance ward_range) noexcept {
+  if (!(ward_range.units > 0.0f))
+    return false;
   return ward_pos.Dist2D(pos) <= ward_range.units;
 }
 
