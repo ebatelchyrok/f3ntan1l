@@ -36668,12 +36668,15 @@ bool RunSuiteSam232(const HostBindings &host) {
   const CItem blink(Handle{s.blink});
 
   // 24.5. Сборки: следующий компонент и стоимость из host_data, не констант.
+  // Мок-герой уже владеет Blink и Bottle, поэтому NextBuy пропускает их
+  // и возвращает первый невладеемый компонент (StaffOfWizardry, 1000 <= 2700).
   {
     CHECK(build::BuildCost(ItemId::Blink).amount == 2250);
-    const ItemId build_list[2] = {ItemId::Blink, ItemId::Bottle};
+    const ItemId build_list[3] = {ItemId::Blink, ItemId::Bottle,
+                                  ItemId::StaffOfWizardry};
     const build::BuyStep step = build::NextBuy(lina, build_list);
-    CHECK(step.next_component == ItemId::Blink);
-    CHECK(step.buy_now == ItemId::Blink);
+    CHECK(step.next_component == ItemId::StaffOfWizardry);
+    CHECK(step.buy_now == ItemId::StaffOfWizardry);
     CHECK(step.missing.amount == 0);
     CHECK(sam232rec::Check(5, 205));
   }
