@@ -793,9 +793,9 @@ bool LoadRulesJson(std::string_view text, Rules &rules,
       err << "rules[" << r << "] '" << id << "': ";
       if (bad == RulesJsonErr::UnknownFact) {
         err << Describe(bad) << " '" << bad_name << "'";
-        const std::string_view near = NearestName(bad_name, fact_table);
-        if (!near.empty())
-          err << ", did you mean '" << near << "'?";
+        const std::string_view hint = NearestName(bad_name, fact_table);
+        if (!hint.empty())
+          err << ", did you mean '" << hint << "'?";
       } else {
         err << Describe(RulesJsonErr::Overflow) << " (too many conditions)";
       }
@@ -851,9 +851,9 @@ bool LoadRulesJson(std::string_view text, Rules &rules,
           err << "rules[" << r << "] '" << id
               << "': " << Describe(RulesJsonErr::UnknownTrigger) << " '"
               << ov->str << "'";
-          const std::string_view near = NearestName(ov->str, known_triggers);
-          if (!near.empty())
-            err << ", did you mean '" << near << "'?";
+          const std::string_view hint = NearestName(ov->str, known_triggers);
+          if (!hint.empty())
+            err << ", did you mean '" << hint << "'?";
           return false;
         }
       }

@@ -38121,7 +38121,8 @@ bool RunSuiteSam211() {
     int n = 0;
     CHECK(b.Poll([&](uint64_t, int32_t) { ++n; }) == 1 && n == 1);
     CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r")));
-    dota::HotState<dota::mind::RuleSet<4, 4, 2>> cell("sam211.rules", {});
+    dota::HotState<dota::mind::RuleSet<4, 4, 2>> cell(
+        "sam211.rules", dota::mind::RuleSet<4, 4, 2>{dota::Hash64Str("sam211.rules")});
     CHECK(cell.Get().DeclareFact("hf"));
     CHECK(cell.Get().FactCount() == 1);
   }
