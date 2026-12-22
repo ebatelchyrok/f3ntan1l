@@ -38835,6 +38835,577 @@ bool RunSuiteSam204() {
   return true;
 }
 
+// ==================== SUITE SAM-210: middlewares B3-6 ====================
+// plan_v3 M-10/M-11/M-14…M-17/M-20/M-21 (В3-6): звенья событий, перехватчики
+// глаголов, сервисы/конфиг/ввод/отрисовка на форме звена, режим наблюдения,
+// реестр цепочек. Header-only, без хоста (отправка — через счётный fake
+// Orders_SubmitTagged, как в suite134).
+namespace sam210 {
+namespace op = dota::order_pipe;
+namespace mid = dota::middle;
+
+op::LinkFlow Pass(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  return n.Invoke(c);
+}
+
+op::OrderCtx Move(uint32_t plugin, float x, uint64_t tick) {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::MoveToPosition;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.priority = dota::Enum::OrderPriority::Move;
+  s.pos = fn::Option<dota::WorldPos>{dota::WorldPos{x, 0.0f, 128.0f}};
+  return op::MakeCtx(s, plugin, tick, op::ChainFromEvent(777u));
+}
+
+// --- События M-10 ---
+struct Dmg {
+  int32_t amount = 0;
+  uint32_t target = 0;
+};
+
+bool KeepBig(const Dmg &d) noexcept { return d.amount >= 100; }
+
+void AddBonus(Dmg &d) noexcept { d.amount += 10; }
+
+void MergeDmg(Dmg &acc, const Dmg &next) noexcept { acc.amount += next.amount; }
+
+// --- Глаголы M-11: типизированная сигнатура глагола X-таблицы ---
+struct CastArgs {
+  int32_t range = 0;
+};
+
+int32_t OrigCast(const CastArgs &a) noexcept { return a.range; }
+
+void PreBlock(mid::VerbCall<CastArgs, int32_t> &c) noexcept {
+  c.verdict = mid::InterceptVerdict::Block;
+  c.note = "blink too far";
+}
+
+void PrePatch(mid::VerbCall<CastArgs, int32_t> &c) noexcept {
+  if (c.args != nullptr)
+    c.args->range = 960;
+  c.verdict = mid::InterceptVerdict::Changed;
+  c.note = "clamped";
+}
+
+void PostWatch(const mid::VerbCall<CastArgs, int32_t> &c,
+               const int32_t &r) noexcept {
+  (void)c;
+  (void)r;
+}
+
+// Ключ debounce для Dmg + окно звена (глобальное: DebounceLink без захватов
+// берёт его NTTP-указателем).
+uint64_t DmgKey(const Dmg &d) noexcept { return d.target; }
+
+inline mid::DebounceWindow<8> g_deb{};
+
+// --- Сервисы M-14: попытка, которая никогда не успешна ---
+bool NeverAttempt() noexcept { return false; }
+
+// --- Наблюдение M-20: звено подмены (правит точку, возвращается БЕЗ next) ---
+op::LinkFlow LinkReplacePos(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  (void)n;
+  if (c.spec.pos.HasValue()) {
+    dota::WorldPos p = *c.spec.pos;
+    p.x += 100.0f;
+    c.spec.pos = fn::Option<dota::WorldPos>{p};
+  }
+  return op::LinkFlow::Replace;
+}
+
+// --- Сервисы M-14 ---
+int g_flaky = 0;
+
+bool FlakyAttempt() noexcept { return ++g_flaky >= 3; }
+
+void NoSleep(float) noexcept {}
+
+// --- Наблюдение M-20: счётный транспорт вместо MockWorld ---
+int g_sent = 0;
+
+bool FakeSubmit(const dota::TaggedOrderAbi &o) noexcept {
+  (void)o;
+  ++g_sent;
+  return true;
+}
+
+} // namespace sam210
+
+bool RunSuiteSam210() {
+  std::printf("[Suite SAM-210] middlewares: events, verbs, observe, registry...\n");
+  namespace op = dota::order_pipe;
+  namespace mid = dota::middle;
+
+  // 1. Реестр M-21: цепочка из 5 звеньев, объявленных статически при
+  // загрузке (порядок объявления перемешан), порядок виден в реестре.
+  {
+    op::LinkDecl<op::OrderCtx> decls[5]{};
+    decls[0].name = "commit-log";
+    decls[0].stage = op::PipeStage::Commit;
+    decls[0].fn = &sam210::Pass;
+    decls[1].name = "validate-antifail";
+    decls[1].stage = op::PipeStage::Validate;
+    decls[1].fn = &sam210::Pass;
+    decls[2].name = "policy-override";
+    decls[2].stage = op::PipeStage::Policy;
+    decls[2].fn = &sam210::Pass;
+    decls[3].name = "dedupe-window";
+    decls[3].stage = op::PipeStage::Dedupe;
+    decls[3].fn = &sam210::Pass;
+    decls[4].name = "normalize-clamp";
+    decls[4].stage = op::PipeStage::Normalize;
+    decls[4].fn = &sam210::Pass;
+    const auto res = op::ResolveOrder<op::OrderCtx, 8>(decls, 5u);
+    CHECK(res.error == op::ResolveError::Ok && res.count == 5u);
+    const op::LinkDecl<op::OrderCtx> *chain[5]{};
+    for (uint32_t i = 0; i < 5u; ++i)
+      chain[i] = &decls[res.seq[i]];
+    mid::ChainRegistry<> reg{};
+    CHECK(reg.Register(chain, 5u));
+    CHECK(reg.Size() == 5u);
+    CHECK(reg.At(0).name == "validate-antifail");
+    CHECK(reg.At(1).name == "normalize-clamp");
+    CHECK(reg.At(2).name == "dedupe-window");
+    CHECK(reg.At(3).name == "policy-override");
+    CHECK(reg.At(4).name == "commit-log");
+    // Время каждого звена + счётчики Stop/Replace за N тиков + журнал.
+    reg.NoteTime(0, 120u);
+    reg.NoteTime(0, 80u);
+    CHECK(reg.At(0).total_ns == 200u && reg.At(0).calls == 2u);
+    reg.NoteFlow(1, op::LinkFlow::Stop, "veto", 7u);
+    reg.NoteFlow(2, op::LinkFlow::Replace, "swap", 7u);
+    CHECK(reg.At(1).stops == 1u && reg.At(2).replaces == 1u);
+    CHECK(reg.StopsInWindow(7u, 16u) == 1u);
+    CHECK(reg.ReplacesInWindow(9u, 2u) == 1u);
+    CHECK(reg.ReplacesInWindow(10u, 2u) == 0u); // тик 7 выбыл из окна
+    CHECK(reg.ReasonCount() == 2u);
+    CHECK(reg.ReasonAt(0).link == "normalize-clamp");
+    CHECK(reg.ReasonAt(1).flow == op::LinkFlow::Replace);
+    // Fail-closed: больше лимита и битая цепочка — отказ, не срез.
+    CHECK(!reg.Register(chain, 33u));
+    const op::LinkDecl<op::OrderCtx> *bad[1]{nullptr};
+    CHECK(!reg.Register(bad, 1u));
+    CHECK(reg.Size() == 5u); // отказ не тронул построенный реестр
+    // Отказ с nullptr не на нулевой позиции: реестр не рвётся на середине.
+    {
+      mid::ChainRegistry<> reg2{};
+      op::LinkDecl<op::OrderCtx> d2[2]{};
+      d2[0].name = "first";
+      d2[0].fn = &sam210::Pass;
+      d2[1].name = "second";
+      d2[1].fn = &sam210::Pass;
+      const op::LinkDecl<op::OrderCtx> *c2[2]{&d2[0], &d2[1]};
+      CHECK(reg2.Register(c2, 2u));
+      reg2.NoteFlow(0, op::LinkFlow::Stop, "veto", 3u);
+      const op::LinkDecl<op::OrderCtx> *bad2[2]{&d2[0], nullptr};
+      CHECK(!reg2.Register(bad2, 2u));
+      CHECK(reg2.Size() == 2u);
+      CHECK(reg2.At(0).name == "first");
+      CHECK(reg2.At(1).name == "second");
+      CHECK(reg2.At(0).stops == 1u);
+      CHECK(reg2.ReasonCount() == 1u);
+      // Успешная перерегистрация чистит и журнал причин.
+      CHECK(reg2.Register(c2, 2u));
+      CHECK(reg2.ReasonCount() == 0u);
+      CHECK(reg2.At(0).stops == 0u);
+    }
+  }
+
+  // 2. События M-10: фильтр, преобразование, debounce, склейка — синхронно.
+  {
+    using E = mid::EventCtx<sam210::Dmg>;
+    const op::PipeAuth auth{};
+    // Фильтр: маленькое снято, большое идёт дальше.
+    op::LinkDecl<E> f[1]{};
+    f[0].name = "keep-big";
+    f[0].fn = &mid::FilterLink<sam210::Dmg, &sam210::KeepBig>;
+    const op::LinkDecl<E> *fc[1]{&f[0]};
+    op::PipeRunner<E> fr{};
+    fr.chain = fc;
+    fr.n = 1u;
+    E small{};
+    small.payload = sam210::Dmg{50, 7u};
+    small.tick = 3u;
+    CHECK(op::RunPipeChecked(fr, small, auth) == op::LinkFlow::Stop);
+    CHECK(!small.Alive());
+    E big{};
+    big.payload = sam210::Dmg{150, 7u};
+    big.tick = 3u;
+    CHECK(op::RunPipeChecked(fr, big, auth) == op::LinkFlow::Continue);
+    CHECK(big.Alive());
+    // Преобразование: +10 к урону на месте.
+    op::LinkDecl<E> m[1]{};
+    m[0].name = "add-bonus";
+    m[0].fn = &mid::MapLink<sam210::Dmg, &sam210::AddBonus>;
+    const op::LinkDecl<E> *mc[1]{&m[0]};
+    op::PipeRunner<E> mr{};
+    mr.chain = mc;
+    mr.n = 1u;
+    E e{};
+    e.payload = sam210::Dmg{100, 7u};
+    CHECK(op::RunPipeChecked(mr, e, auth) == op::LinkFlow::Continue);
+    CHECK(e.payload.amount == 110);
+    // Debounce: повтор ключа внутри окна — дроп, вне окна — пропуск.
+    mid::DebounceWindow<8> deb{};
+    CHECK(!deb.SeenOrAdd(5u, 10u, 3u));
+    CHECK(deb.SeenOrAdd(5u, 12u, 3u));
+    CHECK(!deb.SeenOrAdd(5u, 20u, 3u));
+    CHECK(!deb.SeenOrAdd(6u, 12u, 3u));
+    // Склейка: три урона одного тика в одно событие с суммой.
+    mid::EventCtx<sam210::Dmg> evts[3]{};
+    evts[0].payload = sam210::Dmg{10, 7u};
+    evts[0].tick = 9u;
+    evts[1].payload = sam210::Dmg{20, 7u};
+    evts[1].tick = 9u;
+    evts[2].payload = sam210::Dmg{30, 7u};
+    evts[2].tick = 9u;
+    CHECK(mid::CoalesceEvents(evts, 3u, &sam210::MergeDmg) == 1u);
+    CHECK(evts[0].payload.amount == 60);
+    // Debounce-звено на форме B3-4: повтор ключа в окне снят, вне окна идёт.
+    sam210::g_deb.Clear();
+    op::LinkDecl<E> dl[1]{};
+    dl[0].name = "debounce";
+    dl[0].fn = &mid::DebounceLink<sam210::Dmg, &sam210::DmgKey,
+                                  &sam210::g_deb, 3u>;
+    const op::LinkDecl<E> *dc[1]{&dl[0]};
+    op::PipeRunner<E> dr{};
+    dr.chain = dc;
+    dr.n = 1u;
+    E first{};
+    first.payload = sam210::Dmg{10, 7u};
+    first.tick = 10u;
+    CHECK(op::RunPipeChecked(dr, first, auth) == op::LinkFlow::Continue);
+    CHECK(first.Alive());
+    E dup{};
+    dup.payload = sam210::Dmg{10, 7u};
+    dup.tick = 12u;
+    op::PipeRunner<E> dr2{};
+    dr2.chain = dc;
+    dr2.n = 1u;
+    CHECK(op::RunPipeChecked(dr2, dup, auth) == op::LinkFlow::Stop);
+    CHECK(!dup.Alive());
+    E later{};
+    later.payload = sam210::Dmg{10, 7u};
+    later.tick = 20u;
+    op::PipeRunner<E> dr3{};
+    dr3.chain = dc;
+    dr3.n = 1u;
+    CHECK(op::RunPipeChecked(dr3, later, auth) == op::LinkFlow::Continue);
+    CHECK(later.Alive());
+  }
+
+  // 3. Глаголы M-11: без kCapIntercept — отказ с кодом, диспетч fail-closed.
+  {
+    const mid::InterceptAuth no_caps{0u};
+    const mid::InterceptAuth with_cap{fn::caps::kCapIntercept};
+    CHECK(mid::CheckInterceptAuth(no_caps) ==
+          mid::InterceptError::NeedCapIntercept);
+    CHECK(mid::CheckInterceptAuth(with_cap) == mid::InterceptError::Ok);
+    sam210::CastArgs args{1200};
+    // Без прав даже Block не снимает вызов: только Observe (оригинал идёт).
+    mid::VerbCall<sam210::CastArgs, int32_t> denied{};
+    denied.args = &args;
+    denied.verdict = mid::InterceptVerdict::Block;
+    CHECK(mid::DispatchVerb(denied, mid::CheckInterceptAuth(no_caps),
+                            &sam210::OrigCast, -1)
+          == 1200);
+    // С правами: Block снимает, Changed идёт с патчем, Replace подменяет.
+    mid::VerbCall<sam210::CastArgs, int32_t> blocked{};
+    blocked.args = &args;
+    blocked.verdict = mid::InterceptVerdict::Block;
+    blocked.note = "blink too far";
+    CHECK(mid::DispatchVerb(blocked, mid::CheckInterceptAuth(with_cap),
+                            &sam210::OrigCast, -1)
+          == -1);
+    sam210::CastArgs args2{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> changed{};
+    changed.args = &args2;
+    changed.verdict = mid::InterceptVerdict::Changed;
+    args2.range = 960; // pre пропатчил аргументы
+    CHECK(mid::DispatchVerb(changed, mid::CheckInterceptAuth(with_cap),
+                            &sam210::OrigCast, -1)
+          == 960);
+    const int32_t repl = 500;
+    mid::VerbCall<sam210::CastArgs, int32_t> replaced{};
+    replaced.args = &args2;
+    replaced.verdict = mid::InterceptVerdict::Replace;
+    replaced.replacement = &repl;
+    CHECK(mid::DispatchVerb(replaced, mid::CheckInterceptAuth(with_cap),
+                            &sam210::OrigCast, -1)
+          == 500);
+    // Pre/post связка: pre правит, post наблюдает результат.
+    sam210::CastArgs args3{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> call{};
+    call.args = &args3;
+    const int32_t r = mid::RunIntercepted(
+        call, mid::CheckInterceptAuth(with_cap), -1, &sam210::PrePatch,
+        &sam210::OrigCast, &sam210::PostWatch);
+    CHECK(r == 960 && call.args->range == 960);
+    // Без прав pre может просить Block, но вызов всё равно идёт (Observe).
+    sam210::CastArgs args4{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> call2{};
+    call2.args = &args4;
+    const int32_t r2 = mid::RunIntercepted(
+        call2, mid::CheckInterceptAuth(no_caps), -1, &sam210::PreBlock,
+        &sam210::OrigCast, &sam210::PostWatch);
+    CHECK(r2 == 1200);
+    // Denied-pre с мутацией: pre правил args (Changed), но оригинал идёт
+    // с исходными — мутация откачена, утечки патча нет.
+    sam210::CastArgs args5{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> call3{};
+    call3.args = &args5;
+    const int32_t r3 = mid::RunIntercepted(
+        call3, mid::CheckInterceptAuth(no_caps), -1, &sam210::PrePatch,
+        &sam210::OrigCast, &sam210::PostWatch);
+    CHECK(r3 == 1200 && args5.range == 1200);
+  }
+
+  // 4. Сервисы/конфиг/ввод/отрисовка на форме звена (M-14…M-17).
+  {
+    const op::PipeAuth auth{};
+    // Retry: две неудачи + успех — ок, повторы учтены.
+    sam210::g_flaky = 0;
+    dota::svc::SvcMetrics m{};
+    dota::svc::CircuitBreaker br{3, 5.0f};
+    mid::SvcCtx svc{};
+    svc.attempt = &sam210::FlakyAttempt;
+    svc.sleep = &sam210::NoSleep;
+    svc.metrics = &m;
+    svc.breaker = &br;
+    svc.policy = dota::svc::RetryBackoff{3, 0.0f, 1.0f, 0.0f};
+    op::LinkDecl<mid::SvcCtx> sl[1]{};
+    sl[0].name = "retry";
+    sl[0].fn = &mid::SvcGuardLink;
+    const op::LinkDecl<mid::SvcCtx> *sc[1]{&sl[0]};
+    op::PipeRunner<mid::SvcCtx> sr{};
+    sr.chain = sc;
+    sr.n = 1u;
+    CHECK(op::RunPipeChecked(sr, svc, auth) == op::LinkFlow::Continue);
+    CHECK(svc.ok && m.ok == 1u && m.retries == 2u);
+    // Нет attempt — Stop fail-closed, не гадание.
+    mid::SvcCtx nosvc{};
+    nosvc.metrics = &m;
+    nosvc.breaker = &br;
+    op::PipeRunner<mid::SvcCtx> sr2{};
+    sr2.chain = sc;
+    sr2.n = 1u;
+    CHECK(op::RunPipeChecked(sr2, nosvc, auth) == op::LinkFlow::Stop);
+    CHECK(!nosvc.ok);
+    CHECK(nosvc.note != nullptr); // причина несобранного контекста в note
+    // Разомкнутый breaker: без вызова, отказ учтён.
+    dota::svc::CircuitBreaker open{1, 60.0f};
+    open.ReportFail(100.0f);
+    CHECK(open.IsOpen());
+    mid::SvcCtx held{};
+    held.attempt = &sam210::FlakyAttempt;
+    held.sleep = &sam210::NoSleep;
+    held.metrics = &m;
+    held.breaker = &open;
+    held.now = 100.0f;
+    op::PipeRunner<mid::SvcCtx> sr3{};
+    sr3.chain = sc;
+    sr3.n = 1u;
+    sam210::g_flaky = 0;
+    CHECK(op::RunPipeChecked(sr3, held, auth) == op::LinkFlow::Continue);
+    CHECK(!held.ok && sam210::g_flaky == 0);
+    CHECK(held.note != nullptr); // breaker открыт — причина в note
+    // Исчерпанные попытки: Continue с ok=false и причиной в note.
+    dota::svc::SvcMetrics m2{};
+    dota::svc::CircuitBreaker br2{100, 60.0f};
+    mid::SvcCtx fail{};
+    fail.attempt = &sam210::NeverAttempt;
+    fail.sleep = &sam210::NoSleep;
+    fail.metrics = &m2;
+    fail.breaker = &br2;
+    fail.policy = dota::svc::RetryBackoff{2, 0.0f, 1.0f, 0.0f};
+    op::PipeRunner<mid::SvcCtx> sr4{};
+    sr4.chain = sc;
+    sr4.n = 1u;
+    CHECK(op::RunPipeChecked(sr4, fail, auth) == op::LinkFlow::Continue);
+    CHECK(!fail.ok && fail.note != nullptr);
+    // Конфиг: миграция + кламп + аудит.
+    mid::CfgAudit audit{999u, 0, 0, false};
+    mid::CfgCtx cfg{};
+    cfg.version = 1;
+    cfg.current = 2;
+    cfg.value = 999;
+    cfg.lo = 0;
+    cfg.hi = 100;
+    cfg.tick = 42u;
+    cfg.audit = &audit;
+    op::LinkDecl<mid::CfgCtx> cl[1]{};
+    cl[0].name = "check";
+    cl[0].fn = &mid::CfgLink;
+    const op::LinkDecl<mid::CfgCtx> *cc[1]{&cl[0]};
+    op::PipeRunner<mid::CfgCtx> cr{};
+    cr.chain = cc;
+    cr.n = 1u;
+    CHECK(op::RunPipeChecked(cr, cfg, auth) == op::LinkFlow::Continue);
+    CHECK(cfg.migrated && cfg.version == 2);
+    CHECK(cfg.clamped && cfg.value == 100);
+    CHECK(audit.tick == 42u && audit.from_version == 1 &&
+          audit.to_version == 2 && audit.clamped);
+    // Чистый конфиг: без действий, аудит не тронут.
+    mid::CfgAudit clean{7u, 0, 0, false};
+    mid::CfgCtx cfg2{};
+    cfg2.version = 2;
+    cfg2.current = 2;
+    cfg2.value = 50;
+    cfg2.lo = 0;
+    cfg2.hi = 100;
+    cfg2.audit = &clean;
+    op::PipeRunner<mid::CfgCtx> cr2{};
+    cr2.chain = cc;
+    cr2.n = 1u;
+    CHECK(op::RunPipeChecked(cr2, cfg2, auth) == op::LinkFlow::Continue);
+    CHECK(!cfg2.migrated && !cfg2.clamped && clean.tick == 7u);
+    // Ввод: конфликт на одной клавише — первый потребил, второй видит.
+    op::LinkDecl<mid::InputCtx> il[2]{};
+    il[0].name = "combo-key";
+    il[0].fn = &mid::InputConsumeLink<0x20u, 1u>;
+    il[1].name = "farm-key";
+    il[1].fn = &mid::InputConsumeLink<0x20u, 2u>;
+    const op::LinkDecl<mid::InputCtx> *ic[2]{&il[0], &il[1]};
+    op::PipeRunner<mid::InputCtx> ir{};
+    ir.chain = ic;
+    ir.n = 2u;
+    mid::InputCtx key{};
+    key.vk = 0x20u;
+    CHECK(op::RunPipeChecked(ir, key, auth) == op::LinkFlow::Continue);
+    CHECK(key.consumed && key.owner == 1u);
+    mid::InputCtx other{};
+    other.vk = 0x21u;
+    op::PipeRunner<mid::InputCtx> ir2{};
+    ir2.chain = ic;
+    ir2.n = 2u;
+    CHECK(op::RunPipeChecked(ir2, other, auth) == op::LinkFlow::Continue);
+    CHECK(!other.consumed);
+    // Отрисовка: стример скрывает слой, ноль прозрачности скрывает.
+    op::LinkDecl<mid::DrawCtx> dl[1]{};
+    dl[0].name = "policy";
+    dl[0].fn = &mid::DrawPolicyLink<3u>;
+    const op::LinkDecl<mid::DrawCtx> *dc[1]{&dl[0]};
+    op::PipeRunner<mid::DrawCtx> dr{};
+    dr.chain = dc;
+    dr.n = 1u;
+    mid::DrawCtx hidden{};
+    hidden.layer = 3u;
+    hidden.streamer_mode = true;
+    CHECK(op::RunPipeChecked(dr, hidden, auth) == op::LinkFlow::Stop);
+    CHECK(!hidden.visible);
+    mid::DrawCtx ghost{};
+    ghost.opacity = 0.0f;
+    op::PipeRunner<mid::DrawCtx> dr2{};
+    dr2.chain = dc;
+    dr2.n = 1u;
+    CHECK(op::RunPipeChecked(dr2, ghost, auth) == op::LinkFlow::Stop);
+    mid::DrawCtx shown{};
+    op::PipeRunner<mid::DrawCtx> dr3{};
+    dr3.chain = dc;
+    dr3.n = 1u;
+    CHECK(op::RunPipeChecked(dr3, shown, auth) == op::LinkFlow::Continue);
+    CHECK(shown.visible);
+  }
+
+  // 5. Режим наблюдения M-20: ордера в журнале, ни одного в игру.
+  {
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::CoreApiTable fake{};
+    fake.version = dota::detail::kCurrentApiVersion;
+    fake.Orders_SubmitTagged = &sam210::FakeSubmit;
+    dota::detail::g_Api = &fake;
+    sam210::g_sent = 0;
+
+    const op::PipeAuth auth{};
+    const op::NormProbes probes{};
+    op::LinkDecl<op::OrderCtx> decls[2]{};
+    decls[0].name = "validate-antifail";
+    decls[0].fn = &sam210::Pass;
+    decls[1].name = "normalize-clamp";
+    decls[1].stage = op::PipeStage::Normalize;
+    decls[1].fn = &sam210::Pass;
+    const op::LinkDecl<op::OrderCtx> *chain[2]{&decls[0], &decls[1]};
+
+    // Контроль: обычный прогон уходит в игру (счётчик доказывает, что тест
+    // не вакуумен — отправки видны).
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 2u;
+      op::DedupeWindow<8> w{};
+      op::OrderCtx c = sam210::Move(0u, 10.0f, 100u);
+      dota::Ticket t(c.spec);
+      c.BindTicket(&t);
+      CHECK(op::RunOrderPipeline(c, r, auth, probes, &w, 10u) ==
+            op::LinkFlow::Continue);
+      t.EnsureSent();
+      CHECK(t.Is(dota::TicketState::Sent));
+      CHECK(sam210::g_sent == 1);
+    }
+    // Наблюдение: весь конвейер + журнал, отправки нет.
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 2u;
+      op::DedupeWindow<8> w{};
+      op::OrderCtx c = sam210::Move(0u, 20.0f, 101u);
+      dota::Ticket t(c.spec);
+      c.BindTicket(&t);
+      mid::ObserveJournal<> journal{};
+      CHECK(mid::RunObserved(c, r, auth, probes, &w, 10u, journal) ==
+            op::LinkFlow::Continue);
+      CHECK(c.life == op::OrderLife::Committed);
+      CHECK(journal.Size() == 1u);
+      CHECK(journal.At(0).issuer_raw == dota::Handle{101}.raw);
+      t.EnsureSent();
+      CHECK(t.Is(dota::TicketState::Failed));
+      CHECK(t.IsObserveOnly());
+      CHECK(sam210::g_sent == 1); // ни одного нового в игру
+    }
+    // Наблюдение без тикета: журнал есть, жизнь не трогаем (Committed).
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 2u;
+      op::DedupeWindow<8> w{};
+      op::OrderCtx c = sam210::Move(0u, 40.0f, 103u);
+      mid::ObserveJournal<> journal{};
+      CHECK(mid::RunObserved(c, r, auth, probes, &w, 10u, journal) ==
+            op::LinkFlow::Continue);
+      CHECK(c.life == op::OrderLife::Committed);
+      CHECK(journal.Size() == 1u);
+    }
+    // Наблюдение с Replace-звеном: подмена журналируется и не уходит в игру.
+    {
+      op::LinkDecl<op::OrderCtx> rdecls[1]{};
+      rdecls[0].name = "replace-pos";
+      rdecls[0].fn = &sam210::LinkReplacePos;
+      const op::LinkDecl<op::OrderCtx> *rchain[1]{&rdecls[0]};
+      op::PipeRunner<op::OrderCtx> rr{};
+      rr.chain = rchain;
+      rr.n = 1u;
+      op::DedupeWindow<8> rw{};
+      op::OrderCtx rc = sam210::Move(0u, 30.0f, 102u);
+      dota::Ticket rt(rc.spec);
+      rc.BindTicket(&rt);
+      mid::ObserveJournal<> rjournal{};
+      CHECK(mid::RunObserved(rc, rr, auth, probes, &rw, 10u, rjournal) ==
+            op::LinkFlow::Continue);
+      CHECK(rc.life == op::OrderLife::Committed);
+      CHECK(rjournal.Size() == 1u);
+      rt.EnsureSent();
+      CHECK(rt.Is(dota::TicketState::Failed));
+      CHECK(rt.IsObserveOnly());
+      CHECK(sam210::g_sent == 1); // тихо: подмена не ушла в игру
+    }
+    dota::detail::g_Api = saved;
+  }
+
+  std::printf("[Suite SAM-210] PASSED\n");
+  return true;
+}
+
 namespace sam209 {
 namespace op = dota::order_pipe;
 
@@ -40580,6 +41151,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam204();
   ok = ok && RunSuiteSam226();
   ok = ok && RunSuiteSam209();
+  ok = ok && RunSuiteSam210();
   ok = ok && RunSuiteSam220(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
