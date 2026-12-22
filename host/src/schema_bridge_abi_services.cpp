@@ -248,6 +248,12 @@ dota::Handle Modifier_GetAuraOwner(dota::Handle mod) {
 
 void Order_Submit(const dota::OrderEvent &order, int32_t /*priority*/,
                   uint32_t /*ttl_ms*/) {
+  // SAM-220 (plan_v3 K-15): в Demo/Spectate мир есть, а глаголов ордеров
+  // нет — void-вербы дропаются молча (код отдаёт только SubmitTagged).
+  if (!dota::coff::ModeAllowsOrders(
+          host::GetModuleManager().GetHostMode())) {
+    return;
+  }
   NoteWorkerThreadMutation("Order_Submit", dota::abi::ApiVerbLevel::Game);
   {
     std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
