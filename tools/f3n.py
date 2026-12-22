@@ -217,7 +217,7 @@ _FORM_NOTES = {
 def _form_body(struct: str, form: str) -> str:
     """Per-form scaffold chunk: extra members + FormInit/FormShutdown.
 
-    Every form shares one shell (cfg, pending_, Think, OnLoad/OnUnload,
+    Every form shares one shell (cfg, pending stash, Think, OnLoad/OnUnload,
     manifest, entry, tests — Y-04: identical manifest/rights/COFF mapping),
     but each form wires a DIFFERENT member on verified SDK names only.
     """
@@ -337,22 +337,37 @@ using namespace dota::literals;
     Slider<Distance> search_radius{{900_u, 300_u, 1500_u}};
   }} cfg;
 
-  fn::Vec<OrderEvent, 4> pending_{{}};
+  // Отложенный ордер из Think: однослотный stash из тривиалов.
+  // fn::Vec здесь запрещён: состояние с cfg проходит
+  // WireReloadedState/reflect, а kFieldInstance<T> требует literal
+  // (у fn::Vec не-constexpr деструктор; Limit CarryStashedBranches
+  // в dota/reload.hpp — очереди не carried).
+  OrderEvent pending_ev_{{}};
+  bool has_pending_ = false;
 
-  size_t PendingSize() const noexcept {{ return pending_.Size(); }}
+  size_t PendingSize() const noexcept {{ return has_pending_ ? 1 : 0; }}
+
+  void StageOrder(const OrderEvent &ev) noexcept {{
+    pending_ev_ = ev;
+    has_pending_ = true;
+  }}
 
 {snippet}
 
 {body}
 
   void Orders(Tick<TickPhase::Orders>, WorldView &) {{
-    PhaseGate::FlushPhased(pending_);
+    if (!has_pending_) return;
+    has_pending_ = false;
+    // Маяк уже Orders: SubmitPhased выдаёт сразу, очередь не нужна.
+    fn::Vec<OrderEvent, 4> sink{{}};
+    PhaseGate::SubmitPhased(pending_ev_, sink);
   }}
 
   bool OnLoad() {{ return FormInit(); }}
   void OnUnload() {{
     FormShutdown();
-    pending_.Clear();
+    has_pending_ = false;
   }}
 }};
 
