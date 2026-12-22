@@ -10,10 +10,13 @@
 // для проверки прав (M-12). Нового поведения вне этой формы нет.
 //
 // Правила из плана, зашитые в форму:
-// - M-10/Q: звенья событий только синхронные (`noexcept` function pointer —
-//   асинхронность типом невозможна). Долгая работа уходит через
-//   `g.Defer<fn::Worker>` из вызывающего кода, результат возвращается
-//   отдельным событием; звено сразу возвращает решение.
+// - M-10/Q: звенья событий только синхронные по контракту: обычная функция
+//   без захватов (цепочка живёт дольше кадра), один вызов Next за прогон,
+//   точек ожидания нет. Сам тип `LinkDecl::fn` — обычный указатель без
+//   noexcept и синхронность не форсит, её держат сами звенья (Filter/Map
+//   ниже). Долгая работа уходит через `g.Defer<fn::Worker>` из вызывающего
+//   кода, результат возвращается отдельным событием; звено сразу возвращает
+//   решение.
 // - M-11: перехватчики — только для типизированных глаголов X-таблицы
 //   (`VerbCall<Args, Ret>` строится на их конкретных сигнатурах; сырых
 //   указателей на функции и реестров произвольных адресов здесь нет —
@@ -164,10 +167,32 @@ template <size_t Cap = 32> struct DebounceWindow {
   uint32_t Size() const noexcept { return n_; }
 };
 
+// What: звено-debounce M-10 на общей форме B3-4: ключ события уже был в окне —
+// снять (Stop), иначе запомнить и дальше по цепочке. Окно держит вызывающий
+// (звенья без захватов): Win — указатель на окно вызывающего с внешним
+// связыванием (глобальный объект), WindowTicks — ширина окна в тиках.
+// Low-level: KeyOf + SeenOrAdd + Next, без вербов хоста.
+// Cost: O(окно) + KeyOf, без аллокаций.
+// Thread: игровой.
+template <typename E, uint64_t (*KeyOf)(const E &), auto *Win,
+          uint64_t WindowTicks>
+order_pipe::LinkFlow DebounceLink(EventCtx<E> &c,
+                                  order_pipe::Next<EventCtx<E>> n) noexcept {
+  if (Win->SeenOrAdd(KeyOf(c.payload), c.tick, WindowTicks)) {
+    c.Drop("debounced");
+    return order_pipe::LinkFlow::Stop;
+  }
+  return n.Invoke(c);
+}
+
 // What: склейка M-10: свернуть все живые события тика первого живого в
 // первое через merge(acc, next), остальные пометить "coalesced", массив
 // уплотнить на месте, вернуть число живых. Пример: десять ev::Damage одного
 // тика в одно событие с суммой урона (M-10: подписчики не меняются).
+// Это пакетная стадия, а не звено: работает над срезом тика целиком между
+// прогонами цепочки, поэтому звеньевой обёртки на форме B3-4 у неё нет
+// (звено видит один контекст, а не массив). Поединичный debounce —
+// DebounceLink выше.
 // Low-level: два прохода, без вербов хоста.
 // Cost: O(n) + merge на каждое склеенное, без аллокаций.
 // Thread: игровой.
@@ -314,8 +339,11 @@ Ret DispatchVerb(VerbCall<Args, Ret> &c, InterceptError auth, Orig &&orig,
 // What: связка pre/post по образцу DHooks M-11: pre решает (ставит verdict,
 // правит аргументы), DispatchVerb исполняет решение, post наблюдает пару
 // (вызов, результат). Все три вызываемых — noexcept (в SDK нет исключений).
-// Low-level: три вызова подряд, без вербов хоста сверх orig.
-// Cost: ноль сверх pre/orig/post.
+// Fail-closed без прав: pre может только наблюдать — мутация *c.args,
+// сделанная pre при denied, откатывается из снимка, verdict сбрасывается в
+// Ignore, и DispatchVerb вызывает оригинал с нетронутыми аргументами.
+// Low-level: снимок Args + три вызова подряд, без вербов хоста сверх orig.
+// Cost: ноль сверх pre/orig/post + одна копия Args на denied-пути.
 // Thread: поток глагола (как у оригинала).
 template <typename Args, typename Ret, typename Pre, typename Orig,
           typename Post>
@@ -324,7 +352,18 @@ Ret RunIntercepted(VerbCall<Args, Ret> &c, InterceptError auth,
                    Post &&post) noexcept(noexcept(pre(c)) &&
                                          noexcept(orig(*c.args)) &&
                                          noexcept(post(c, blocked))) {
-  pre(c);
+  static_assert(std::is_copy_constructible_v<Args> &&
+                    std::is_copy_assignable_v<Args>,
+                "middle::RunIntercepted needs copyable Args for the "
+                "fail-closed denied-pre snapshot");
+  if (auth != InterceptError::Ok && c.args != nullptr) {
+    const Args saved = *c.args;
+    pre(c);
+    *c.args = saved; // denied pre наблюдает, править не может
+    c.verdict = InterceptVerdict::Ignore;
+  } else {
+    pre(c);
+  }
   const Ret r = DispatchVerb(c, auth, std::forward<Orig>(orig), blocked);
   post(c, r);
   return r;
@@ -362,8 +401,13 @@ struct SvcCtx {
 };
 
 // What: звено M-14: отказ разомкнутого breaker без вызова, иначе попытки с
-// backoff в бюджете timeout (вся учётность внутри GuardedCall). Нет attempt,
-// sleep, метрик или breaker — Stop fail-closed (окно повтора не гадает).
+// backoff в бюджете timeout (вся учётность внутри GuardedCall).
+// Исходы разделены намеренно: несобранный контекст (нет attempt, sleep,
+// метрик или breaker) — Stop fail-closed, низ не идёт (окно повтора не
+// гадает, чинить вызывающему); отказ вызова (breaker открыт или попытки
+// исчерпаны) — Continue с ok=false, низ идёт (даунстрим-фолбэки видят отказ).
+// Причина отказа всегда в note: "no service context", "breaker open" или
+// "service failed".
 // Low-level: GuardedCall поверх проб вызывающего, без своих вербов.
 // Cost: ноль попыток при разомкнутом breaker, иначе <= max_attempts.
 // Thread: вызывающий поток (попытки синхронны).
@@ -372,12 +416,15 @@ inline order_pipe::LinkFlow SvcGuardLink(SvcCtx &c,
   if (c.attempt == nullptr || c.sleep == nullptr || c.metrics == nullptr ||
       c.breaker == nullptr) {
     c.ok = false;
+    c.note = "no service context";
     return order_pipe::LinkFlow::Stop;
   }
   c.ok = svc::GuardedCall(
       *c.metrics, *c.breaker, c.now,
       [&]() noexcept -> bool { return c.attempt(); }, c.policy,
       [&](float d) noexcept { c.sleep(d); });
+  if (!c.ok)
+    c.note = c.breaker->IsOpen() ? "breaker open" : "service failed";
   return n.Invoke(c);
 }
 
@@ -589,10 +636,14 @@ template <size_t Cap = 64> struct ObserveJournal {
 // What: прогон M-20: полный RunOrderPipeline (все стадии, звенья, права,
 // свежесть, дедуп), затем — только при успехе — запись в журнал и подавление
 // отправки через Ticket::NoteObserveOnly (EnsureSent такого тикета —
-// Failed(Vetoed), в движок ничего не уходит). Отказ конвейера возвращается
-// как есть (типизированный error + зеркало в Ticket) и не журналируется:
-// в журнале только то, что ушло бы в игру. Без тикета отправлять нечего —
-// просто журнал и Continue.
+// Failed(Vetoed), в движок ничего не уходит). Успех — это и Continue, и
+// Replace: подмена тоже коммитится (NotePipePassed, жизнь Committed), поэтому
+// она тоже журналируется и подавляется, а не утекает в игру через
+// EnsureSent/деструктор. Отказ конвейера возвращается как есть
+// (типизированный error + зеркало в Ticket) и не журналируется: в журнале
+// только то, что ушло бы в игру. Без тикета отправлять нечего — просто журнал
+// и Continue; жизнь контекста не трогаем (она уже Committed, как и в
+// тикет-пути — исход для вызывающего един: Continue при Committed).
 // Low-level: RunOrderPipeline + Push + флаг тикета, без вербов хоста.
 // Cost: O(конвейер) + O(1), без аллокаций.
 // Thread: игровой поток, фаза Commit.
@@ -607,13 +658,12 @@ RunObserved(order_pipe::OrderCtx &ctx,
             ObserveJournal<JournalCap> &journal) noexcept {
   const order_pipe::LinkFlow f = order_pipe::RunOrderPipeline(
       ctx, links, auth, probes, dedupe, dedupe_window_ticks);
-  if (f != order_pipe::LinkFlow::Continue)
+  if (f != order_pipe::LinkFlow::Continue &&
+      f != order_pipe::LinkFlow::Replace)
     return f;
   journal.PushObserved(ctx);
   if (ctx.ticket != nullptr)
     ctx.ticket->NoteObserveOnly();
-  else
-    ctx.Stop("observed: not sent");
   return order_pipe::LinkFlow::Continue;
 }
 
@@ -660,25 +710,30 @@ struct ChainRegistry {
 
   // What: построить реестр из резолвленного порядка M-18 (порядок вызова —
   // порядок цепочки). Вызывать один раз при загрузке; повторный вызов
-  // перестраивает (для перезагрузки), счётчики сбрасываются. Больше MaxLinks
-  // — false fail-closed (не тихий срез).
+  // перестраивает (для перезагрузки): счётчики, окна и журнал причин
+  // сбрасываются. Больше MaxLinks или nullptr внутри — false fail-closed
+  // (не тихий срез), причём проверка идёт до записи: отказ не трогает
+  // построенный реестр.
   // Low-level: копия среза, без вербов хоста.
   // Cost: O(n), без аллокаций.
   // Thread: загрузка плагина.
   bool Register(const order_pipe::LinkDecl<order_pipe::OrderCtx> *const *chain,
                 uint32_t n) noexcept {
     if (chain == nullptr) {
-      if (n == 0) {
-        n_ = 0;
-        return true;
-      }
-      return false;
+      if (n != 0)
+        return false;
+      n_ = 0;
+      for (size_t t = 0; t < TickWin; ++t)
+        ticks_[t] = TickCount{};
+      reasons_.Clear();
+      return true;
     }
     if (n > MaxLinks)
       return false;
-    for (uint32_t i = 0; i < n; ++i) {
+    for (uint32_t i = 0; i < n; ++i)
       if (chain[i] == nullptr)
-        return false;
+        return false; // сначала вся проверка: отказ не трогает реестр
+    for (uint32_t i = 0; i < n; ++i) {
       links_[i].name = chain[i]->name;
       links_[i].stage = chain[i]->stage;
       links_[i].prio = chain[i]->prio;
@@ -691,6 +746,8 @@ struct ChainRegistry {
     n_ = n;
     for (size_t t = 0; t < TickWin; ++t)
       ticks_[t] = TickCount{};
+    reasons_.Clear(); // старые ChainReason со string_view на прежние
+                      // декларации не переживают перерегистрацию
     return true;
   }
 
@@ -739,7 +796,10 @@ struct ChainRegistry {
   // Low-level: индекс массива, без вербов хоста.
   // Cost: O(1).
   // Thread: любой поток.
-  const ChainLinkStat &At(uint32_t i) const noexcept { return links_[i]; }
+  const ChainLinkStat &At(uint32_t i) const noexcept {
+    FN_ASSERT(i < n_, "ChainRegistry index out of bounds");
+    return links_[i];
+  }
 
   // What: число Stop за окно [now - window, now] тиков (инспектор M-21).
   // Low-level: скан слотов окна, без вербов хоста.

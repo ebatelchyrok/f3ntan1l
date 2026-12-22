@@ -38110,6 +38110,26 @@ void PostWatch(const mid::VerbCall<CastArgs, int32_t> &c,
   (void)r;
 }
 
+// Ключ debounce для Dmg + окно звена (глобальное: DebounceLink без захватов
+// берёт его NTTP-указателем).
+uint64_t DmgKey(const Dmg &d) noexcept { return d.target; }
+
+inline mid::DebounceWindow<8> g_deb{};
+
+// --- Сервисы M-14: попытка, которая никогда не успешна ---
+bool NeverAttempt() noexcept { return false; }
+
+// --- Наблюдение M-20: звено подмены (правит точку, возвращается БЕЗ next) ---
+op::LinkFlow LinkReplacePos(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  (void)n;
+  if (c.spec.pos.HasValue()) {
+    dota::WorldPos p = *c.spec.pos;
+    p.x += 100.0f;
+    c.spec.pos = fn::Option<dota::WorldPos>{p};
+  }
+  return op::LinkFlow::Replace;
+}
+
 // --- Сервисы M-14 ---
 int g_flaky = 0;
 
@@ -38183,6 +38203,29 @@ bool RunSuiteSam210() {
     const op::LinkDecl<op::OrderCtx> *bad[1]{nullptr};
     CHECK(!reg.Register(bad, 1u));
     CHECK(reg.Size() == 5u); // отказ не тронул построенный реестр
+    // Отказ с nullptr не на нулевой позиции: реестр не рвётся на середине.
+    {
+      mid::ChainRegistry<> reg2{};
+      op::LinkDecl<op::OrderCtx> d2[2]{};
+      d2[0].name = "first";
+      d2[0].fn = &sam210::Pass;
+      d2[1].name = "second";
+      d2[1].fn = &sam210::Pass;
+      const op::LinkDecl<op::OrderCtx> *c2[2]{&d2[0], &d2[1]};
+      CHECK(reg2.Register(c2, 2u));
+      reg2.NoteFlow(0, op::LinkFlow::Stop, "veto", 3u);
+      const op::LinkDecl<op::OrderCtx> *bad2[2]{&d2[0], nullptr};
+      CHECK(!reg2.Register(bad2, 2u));
+      CHECK(reg2.Size() == 2u);
+      CHECK(reg2.At(0).name == "first");
+      CHECK(reg2.At(1).name == "second");
+      CHECK(reg2.At(0).stops == 1u);
+      CHECK(reg2.ReasonCount() == 1u);
+      // Успешная перерегистрация чистит и журнал причин.
+      CHECK(reg2.Register(c2, 2u));
+      CHECK(reg2.ReasonCount() == 0u);
+      CHECK(reg2.At(0).stops == 0u);
+    }
   }
 
   // 2. События M-10: фильтр, преобразование, debounce, склейка — синхронно.
@@ -38235,6 +38278,37 @@ bool RunSuiteSam210() {
     evts[2].tick = 9u;
     CHECK(mid::CoalesceEvents(evts, 3u, &sam210::MergeDmg) == 1u);
     CHECK(evts[0].payload.amount == 60);
+    // Debounce-звено на форме B3-4: повтор ключа в окне снят, вне окна идёт.
+    sam210::g_deb.Clear();
+    op::LinkDecl<E> dl[1]{};
+    dl[0].name = "debounce";
+    dl[0].fn = &mid::DebounceLink<sam210::Dmg, &sam210::DmgKey,
+                                  &sam210::g_deb, 3u>;
+    const op::LinkDecl<E> *dc[1]{&dl[0]};
+    op::PipeRunner<E> dr{};
+    dr.chain = dc;
+    dr.n = 1u;
+    E first{};
+    first.payload = sam210::Dmg{10, 7u};
+    first.tick = 10u;
+    CHECK(op::RunPipeChecked(dr, first, auth) == op::LinkFlow::Continue);
+    CHECK(first.Alive());
+    E dup{};
+    dup.payload = sam210::Dmg{10, 7u};
+    dup.tick = 12u;
+    op::PipeRunner<E> dr2{};
+    dr2.chain = dc;
+    dr2.n = 1u;
+    CHECK(op::RunPipeChecked(dr2, dup, auth) == op::LinkFlow::Stop);
+    CHECK(!dup.Alive());
+    E later{};
+    later.payload = sam210::Dmg{10, 7u};
+    later.tick = 20u;
+    op::PipeRunner<E> dr3{};
+    dr3.chain = dc;
+    dr3.n = 1u;
+    CHECK(op::RunPipeChecked(dr3, later, auth) == op::LinkFlow::Continue);
+    CHECK(later.Alive());
   }
 
   // 3. Глаголы M-11: без kCapIntercept — отказ с кодом, диспетч fail-closed.
@@ -38292,6 +38366,15 @@ bool RunSuiteSam210() {
         call2, mid::CheckInterceptAuth(no_caps), -1, &sam210::PreBlock,
         &sam210::OrigCast, &sam210::PostWatch);
     CHECK(r2 == 1200);
+    // Denied-pre с мутацией: pre правил args (Changed), но оригинал идёт
+    // с исходными — мутация откачена, утечки патча нет.
+    sam210::CastArgs args5{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> call3{};
+    call3.args = &args5;
+    const int32_t r3 = mid::RunIntercepted(
+        call3, mid::CheckInterceptAuth(no_caps), -1, &sam210::PrePatch,
+        &sam210::OrigCast, &sam210::PostWatch);
+    CHECK(r3 == 1200 && args5.range == 1200);
   }
 
   // 4. Сервисы/конфиг/ввод/отрисовка на форме звена (M-14…M-17).
@@ -38325,6 +38408,7 @@ bool RunSuiteSam210() {
     sr2.n = 1u;
     CHECK(op::RunPipeChecked(sr2, nosvc, auth) == op::LinkFlow::Stop);
     CHECK(!nosvc.ok);
+    CHECK(nosvc.note != nullptr); // причина несобранного контекста в note
     // Разомкнутый breaker: без вызова, отказ учтён.
     dota::svc::CircuitBreaker open{1, 60.0f};
     open.ReportFail(100.0f);
@@ -38341,6 +38425,21 @@ bool RunSuiteSam210() {
     sam210::g_flaky = 0;
     CHECK(op::RunPipeChecked(sr3, held, auth) == op::LinkFlow::Continue);
     CHECK(!held.ok && sam210::g_flaky == 0);
+    CHECK(held.note != nullptr); // breaker открыт — причина в note
+    // Исчерпанные попытки: Continue с ok=false и причиной в note.
+    dota::svc::SvcMetrics m2{};
+    dota::svc::CircuitBreaker br2{100, 60.0f};
+    mid::SvcCtx fail{};
+    fail.attempt = &sam210::NeverAttempt;
+    fail.sleep = &sam210::NoSleep;
+    fail.metrics = &m2;
+    fail.breaker = &br2;
+    fail.policy = dota::svc::RetryBackoff{2, 0.0f, 1.0f, 0.0f};
+    op::PipeRunner<mid::SvcCtx> sr4{};
+    sr4.chain = sc;
+    sr4.n = 1u;
+    CHECK(op::RunPipeChecked(sr4, fail, auth) == op::LinkFlow::Continue);
+    CHECK(!fail.ok && fail.note != nullptr);
     // Конфиг: миграция + кламп + аудит.
     mid::CfgAudit audit{999u, 0, 0, false};
     mid::CfgCtx cfg{};
@@ -38479,6 +38578,42 @@ bool RunSuiteSam210() {
       CHECK(t.Is(dota::TicketState::Failed));
       CHECK(t.IsObserveOnly());
       CHECK(sam210::g_sent == 1); // ни одного нового в игру
+    }
+    // Наблюдение без тикета: журнал есть, жизнь не трогаем (Committed).
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 2u;
+      op::DedupeWindow<8> w{};
+      op::OrderCtx c = sam210::Move(0u, 40.0f, 103u);
+      mid::ObserveJournal<> journal{};
+      CHECK(mid::RunObserved(c, r, auth, probes, &w, 10u, journal) ==
+            op::LinkFlow::Continue);
+      CHECK(c.life == op::OrderLife::Committed);
+      CHECK(journal.Size() == 1u);
+    }
+    // Наблюдение с Replace-звеном: подмена журналируется и не уходит в игру.
+    {
+      op::LinkDecl<op::OrderCtx> rdecls[1]{};
+      rdecls[0].name = "replace-pos";
+      rdecls[0].fn = &sam210::LinkReplacePos;
+      const op::LinkDecl<op::OrderCtx> *rchain[1]{&rdecls[0]};
+      op::PipeRunner<op::OrderCtx> rr{};
+      rr.chain = rchain;
+      rr.n = 1u;
+      op::DedupeWindow<8> rw{};
+      op::OrderCtx rc = sam210::Move(0u, 30.0f, 102u);
+      dota::Ticket rt(rc.spec);
+      rc.BindTicket(&rt);
+      mid::ObserveJournal<> rjournal{};
+      CHECK(mid::RunObserved(rc, rr, auth, probes, &rw, 10u, rjournal) ==
+            op::LinkFlow::Continue);
+      CHECK(rc.life == op::OrderLife::Committed);
+      CHECK(rjournal.Size() == 1u);
+      rt.EnsureSent();
+      CHECK(rt.Is(dota::TicketState::Failed));
+      CHECK(rt.IsObserveOnly());
+      CHECK(sam210::g_sent == 1); // тихо: подмена не ушла в игру
     }
     dota::detail::g_Api = saved;
   }
