@@ -38409,9 +38409,10 @@ bool RunSuiteSam211() {
     CHECK(a.AddRule("r", c, 1));
     CHECK(a.SetFact("f", true));
     dota::mind::RuleSet<4, 4, 2> b = a; // состояние переживает перезагрузку
+    CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r"))); // копия хранит счётчики
     int n = 0;
     CHECK(b.Poll([&](uint64_t, int32_t) { ++n; }) == 1 && n == 1);
-    CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r")));
+    CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r")) + 1); // Poll оценил копию
     dota::HotState<dota::mind::RuleSet<4, 4, 2>> cell(
         "sam211.rules", dota::mind::RuleSet<4, 4, 2>{dota::Hash64Str("sam211.rules")});
     CHECK(cell.Get().DeclareFact("hf"));
