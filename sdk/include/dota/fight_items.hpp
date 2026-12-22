@@ -69,11 +69,12 @@ namespace dota::fight {
 // знак перевёрнут (там lower-is-better).
 // Cost: чтения урона/уровня/позиций; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
-inline float ThreatOf(CHero me, CHero enemy) noexcept {
+inline float ThreatOf(CHero me, CNPC enemy) noexcept {
   if (!me || !enemy)
     return 0.0f;
+  const CHero foe(enemy.Id(), enemy.ModuleScope());
   return -combat::detail_combat::ScoreCandidate(
-      me, enemy, combat::TargetPriority::HighestThreat, Vector{});
+      me, foe, combat::TargetPriority::HighestThreat, Vector{});
 }
 
 // What: оценка убиваемости цели (меньше — легче убить, план §24.11).
