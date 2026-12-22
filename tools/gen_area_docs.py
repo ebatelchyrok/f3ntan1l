@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""SAM-232 (plan v3 B5-7): catalog pages for combat & items areas.
+"""SAM-232 + SAM-238 (plan v3 B5-7, B5-8): catalog pages for combat & items
+and map & farm areas.
 
 Generates docs/areas/*.md + docs/areas/README.md from the AREAS table below.
 No live game data, no KV parsing: the table pins the covered verbs, their
@@ -21,7 +22,7 @@ OUT = ROOT / "docs" / "areas"
 
 # id, title, plan line, covered[(verb, header)], missing, data source,
 # tests, owner-check notes.
-AREAS = [
+AREAS_COMBAT = [
     dict(id="24.5", slug="builds", title="Сборки и прокачка",
          plan="Next по профилю; покупка и прокачка только по выбору пользователя.",
          covered=[("build::NextBuy", "dota/build.hpp"),
@@ -144,6 +145,133 @@ AREAS = [
          owner=[]),
 ]
 
+# SAM-238 (plan v3 B5-8): map & farm areas 24.1-24.4/24.7-24.9/24.16-24.17/
+# 24.19/24.22. Same eight parts, same page shape as AREAS_COMBAT.
+AREAS_MAPFARM = [
+    dict(id="24.1", slug="lane", title="Линия и эквилибриум",
+         plan="фронт линии, точка встречи волн; агро/деагро (kCapOrders).",
+         covered=[("lane::WavesStream/PredictClash", "dota/clash.hpp"),
+                  ("lane::Meet/Equilibrium", "dota/map_farm.hpp"),
+                  ("Aggro::TriggerCreepAggro/DropTowerAggro", "dota/prediction.hpp"),
+                  ("LaneCreeps", "dota/query.hpp")],
+         missing=["фраза g.Units().Creeps().Lane(Lane::Mid) — фильтра Lane на UnitStream нет, отбор по lane::WavesStream(lane) + IsLaneCreep",
+                  "Meet при отсутствии волн/API возвращает Vector{} (origin) — валидность смотреть в lane::Equilibrium(lane).is_valid"],
+         data="волны — Lane_GetWaves/Lane_PredictClash; крипы — Entities::LaneCreeps; агро — ордера AttackTarget",
+         tests="RunSuiteSam238 §24.1 (MockWorld) + record 24.1",
+         owner=["события WaveSpawned/LaneFrontMoved — подписки нет, только опрос волн [owner-check]"]),
+    dict(id="24.2", slug="lasthit", title="Ласт-хиты и денаи",
+         plan="крипы, умирающие в окне атаки; момент добивания без сбития замаха.",
+         covered=[("farm::BestLastHit", "dota/farm.hpp"),
+                  ("attack::KillWindow", "dota/map_farm.hpp"),
+                  ("attack::CycleOf/LandsAfter", "dota/battlefield.hpp"),
+                  ("HealthPrediction::CanKillWithAttack/OptimalAttackWaitTime/CanLastHitAfterTowerHit", "dota/prediction.hpp"),
+                  ("damage::Predict", "dota/damage.hpp")],
+         missing=["окно смерти как кольцо выборок — KillWindow даёт точечную оценку с доверием, распределение ведёт плагин",
+                  "успех KillWindow — доверие 0.9, а не 1.0: урон ожидаемый (крит/блок/броня — роллы); отрицательный sentinel OptimalAttackWaitTime — доверие 0"],
+         data="здоровье/урон/фаза атаки — вербы; броня/блок/крит — damage::Predict",
+         tests="RunSuiteSam238 §24.2 (MockWorld) + record 24.2",
+         owner=["фаза атаки и скорость снарядов новых способностей — живая игра [owner-check]"]),
+    dict(id="24.3", slug="farm", title="Фарм",
+         plan="лагеря, их ценность, безопасность; маршрут как задача O-18.",
+         covered=[("farm::SafeFarmSpot", "dota/farm.hpp"),
+                  ("Camps::AllStream/NearestUnclear/InRadiusStream", "dota/world_objects.hpp"),
+                  ("World::IsPositionSafeForFarming/EnemyHeroesNearCount", "dota/query.hpp"),
+                  ("monitors::GetNeutralCampsStream", "dota/monitors.hpp"),
+                  ("nav::Eta", "dota/nav.hpp")],
+         missing=["фраза Camps().Reachable(me).By(Value/Eta) — композиция SafeFarmSpot + Eta вручную, планировщик на плагине (O-18)",
+                  "золото в минуту по маршруту — GoldBountyMin/Max по крипам, готового GPM-прогноза лагеря нет"],
+         data="лагеря — Camp_GetBoxes/Monitors_GetNeutralCamps; безопасность — башни/герои/телепорты; ценность — GoldBounty вербы",
+         tests="RunSuiteSam238 §24.3 (MockWorld) + record 24.3",
+         owner=["ценность лагерей после патчей баланса — цифры из дампа, пост-патч ранбук [owner-check]"]),
+    dict(id="24.4", slug="stack", title="Стаки и пуллы",
+         plan="окно стака лагеря, время подхода, двойной стак.",
+         covered=[("GameRules::IsInStackPullWindow/MinutePhase", "dota/query.hpp"),
+                  ("mapobj::NextWindowIn/WindowOpen", "dota/battlefield.hpp"),
+                  ("stack::PullTime", "dota/map_farm.hpp"),
+                  ("monitors::GetNeutralCampsStream", "dota/monitors.hpp")],
+         missing=["обратный отсчёт до окна одним вызовом — PullTime даёт время подхода, окно — NextWindowIn/MinutePhase парой",
+                  "двойной стак — второе окно считает плагин",
+                  "точка пулла/спот отвода — PullTime меряет до Center() лагеря; мёртвый/неподвижный/без позиции — доверие 0"],
+         data="минутная фаза — GameRules_GetDOTATime; лагеря — Monitors_GetNeutralCamps/Camp_GetBoxes",
+         tests="RunSuiteSam238 §24.4 (MockWorld) + record 24.4",
+         owner=["секунды окна стака и точка подхода каждого лагеря — живая игра [owner-check]"]),
+    dict(id="24.7", slug="courier", title="Курьер",
+         plan="позиция и состояние курьера, доставка, возврат.",
+         covered=[("CCourier::State/IsFlying/RespawnRemaining/DeliverItems/ReturnToBase", "dota/player_economy.hpp"),
+                  ("Couriers::AlliedStream/Local", "dota/player_economy.hpp"),
+                  ("courier::DeliveryEta", "dota/map_farm.hpp"),
+                  ("nav::Eta", "dota/nav.hpp")],
+         missing=["умная отмена доставки при угрозе — решение плагина поверх DeliveryEta + IsPositionSafeForFarming",
+                  "мёртвый курьер — DeliveryEta с доверием 0 и сырым значением RespawnRemaining; неподвижный/без позиции — доверие 0"],
+         data="состояние — Courier_GetState/Courier_GetRespawnTime; владелец — m_hOwnerEntity",
+         tests="RunSuiteSam238 §24.7 (MockWorld) + record 24.7",
+         owner=["время доставки с учётом блокеров пути — живая игра [owner-check]"]),
+    dict(id="24.8", slug="vision", title="Обзор и варды",
+         plan="свои варды, непокрытые зоны, лучшие точки.",
+         covered=[("CWard::VisionRadius/TrueSightRadius", "dota/world_objects.hpp"),
+                  ("vision::TrueSightAt/ObservedAt/CoveredByWard", "dota/battlefield.hpp"),
+                  ("map_aware::WardSpot", "dota/map_aware.hpp"),
+                  ("World::WardSpots", "dota/map_data.hpp")],
+         missing=["посчитанные точки варда — WardSpot эвристика без базы спотов (UNVERIFIED), готовый набор — map_data::kWardSpots",
+                  "девард — приказ AttackTarget по варду, отдельного глагола нет"],
+         data="варды — World_GetWards; обзор героев — DayVision/NightVision; статичные точки — VPK-таблица",
+         tests="RunSuiteSam238 §24.8 (MockWorld) + record 24.8",
+         owner=["известные вражеские варды — признаки в живой игре [owner-check]"]),
+    dict(id="24.9", slug="awareness", title="Осведомлённость",
+         plan="последнее место врага, время пропажи; только чтение.",
+         covered=[("awareness::LastSeen/EstimatedCooldown/IsConfirmedRealHero/IsSuspectedIllusion", "dota/awareness.hpp"),
+                  ("World::EnemyHeroesNearCount", "dota/query.hpp"),
+                  ("map_aware::PathDanger", "dota/map_aware.hpp")],
+         missing=["фраза g.Enemies().Missing().Since(10_s) — комбинация Where(IsDormant) + LastSeen, готового запроса нет",
+                  "тепловая карта позиций — убеждения хоста, в SDK только LastSeen + max_reach_radius"],
+         data="последние виденные — awareness-сервис хоста; пропавшие — Dormant-флаг + LastSeen",
+         tests="RunSuiteSam238 §24.9 (MockWorld) + record 24.9",
+         owner=["калибровка вероятности присутствия в зоне — живая игра [owner-check]"]),
+    dict(id="24.16", slug="roshan", title="Рошан, Терзатель, строения",
+         plan="статус Рошана, окна респауна, здоровье строений, глиф.",
+         covered=[("monitors::GetRoshanStatus", "dota/monitors.hpp"),
+                  ("timers::Timers::Next", "dota/timers.hpp"),
+                  ("Entities::Towers/Buildings", "dota/query.hpp"),
+                  ("CTormentor", "dota/world_objects.hpp"),
+                  ("TeamActions::UseGlyph/CanUseGlyph", "dota/player_economy.hpp")],
+         missing=["оценка времени убийства командой — считает плагин (EffectiveHP + damage::TimeToKill)",
+                  "max-окно респауна — поле статуса, отдельного верба нет"],
+         data="рошан — Monitors_GetRoshanStatus; строения — World_GetTowers/World_GetBuildings; глиф — TeamActions",
+         tests="RunSuiteSam238 §24.16 (MockWorld) + record 24.16",
+         owner=["кулдаун глифа и точные окна респауна — живая игра [owner-check]"]),
+    dict(id="24.17", slug="runes", title="Руны",
+         plan="время, места, кто успеет первым; подбор и бутылка.",
+         covered=[("runes::Next", "dota/map_farm.hpp"),
+                  ("map_aware::NextObjective", "dota/map_aware.hpp"),
+                  ("CRune::Type/Pos", "dota/world_objects.hpp"),
+                  ("GameRules::NextBountyRuneIn/NextPowerRuneIn/NextWisdomIn/NextLotusIn", "dota/query.hpp"),
+                  ("CNPC::PickUpRune", "dota/entities.hpp")],
+         missing=["кто успеет первым — сравнение Eta обеих сторон вручную, готового сравнения нет"],
+         data="руны — World_GetRunes; таймеры — GameRules_GetDOTATime; бутылка — m_iStoredRuneType",
+         tests="RunSuiteSam238 §24.17 (MockWorld) + record 24.17",
+         owner=["цикл типов силовых рун и точки лотоса — живая игра [owner-check]"]),
+    dict(id="24.19", slug="timers", title="Таймеры",
+         plan="все игровые таймеры и свои отметки; приказов нет.",
+         covered=[("timers::Timers::Next", "dota/timers.hpp"),
+                  ("GameRules::MinutePhase/GetGameTime/TimeOfDay", "dota/query.hpp"),
+                  ("fn::timers::AfterGame/Timer", "fn/timers.hpp")],
+         missing=["фраза fn::timeline::Next(10_s) — композиция Timers::Next по тегам; свои отметки — fn::timers::AfterGame",
+                  "респаун лагерей отдельным таймером — минутная фаза + окна, верба нет"],
+         data="руны/ночь/рошан — GameRules + monitors::GetRoshanStatus; аванпост/тормент — sentinel Duration{-1}",
+         tests="RunSuiteSam238 §24.19 (MockWorld) + record 24.19",
+         owner=["респаун нейтралов по минутной метке — живая игра [owner-check]"]),
+    dict(id="24.22", slug="teleport", title="Телепорты",
+         plan="свои и вражеские телепорты; лететь или нет.",
+         covered=[("monitors::GetActiveTeleportsStream/GetActiveTeleportsInto", "dota/monitors.hpp"),
+                  ("World::HasIncomingEnemyTeleportNear", "dota/query.hpp"),
+                  ("nav::Eta", "dota/nav.hpp")],
+         missing=["лучшая точка TP рядом с целью — решает плагин (Eta до кандидата + HasIncomingEnemyTeleportNear)",
+                  "запрет отмены TP случайным движением (O-13) — правило order_rules на стороне плагина"],
+         data="телепорты — Monitors_GetActiveTeleports; угроза точке — end_pos + Remaining",
+         tests="RunSuiteSam238 §24.22 (MockWorld) + record 24.22",
+         owner=["вражеские телепорты по частицам — детект тот же, задержка видна только вживую [owner-check]"]),
+]
+
 
 def page(area) -> str:
     cov = "\n".join(f"| {v} | есть | `{h}` |" for v, h in area["covered"])
@@ -181,22 +309,32 @@ record-тест на codec-записи).
 
 
 def index_page() -> str:
-    rows = "\n".join(
-        f"| {a['id']} | [{a['title']}]({a['id']}-{a['slug']}.md) | {len(a['covered'])} / {len(a['missing'])} |"
-        for a in AREAS)
-    return f"""# Каталог областей «бой и предметы» (B5-7)
+    def rows(areas: list[dict]) -> str:
+        return "\n".join(
+            f"| {a['id']} | [{a['title']}]({a['id']}-{a['slug']}.md) | {len(a['covered'])} / {len(a['missing'])} |"
+            for a in areas)
+    return f"""# Каталог областей (B5-7, B5-8)
 
-Области `docs/plan_v3.md` §24.5, §24.6, §24.11–24.15, §24.24–24.28.
+Области `docs/plan_v3.md` §24.
 Страницы сгенерированы `python3 tools/gen_area_docs.py --gen`, руками не править.
+
+## Бой и предметы (B5-7): §24.5, §24.6, §24.11–24.15, §24.24–24.28
 
 | Область | Страница | Покрыто / нет |
 |---|---|---|
-{rows}
+{rows(AREAS_COMBAT)}
+
+## Карта и фарм (B5-8): §24.1–24.4, §24.7–24.9, §24.16, §24.17, §24.19, §24.22
+
+| Область | Страница | Покрыто / нет |
+|---|---|---|
+{rows(AREAS_MAPFARM)}
 """
 
 
 def wanted() -> dict[str, str]:
-    files = {f"{a['id']}-{a['slug']}.md": page(a) for a in AREAS}
+    files = {f"{a['id']}-{a['slug']}.md": page(a)
+             for a in AREAS_COMBAT + AREAS_MAPFARM}
     files["README.md"] = index_page()
     return files
 
@@ -227,7 +365,9 @@ def check_refs() -> list[str]:
     tests_text = tests.read_text(encoding="utf-8") if tests.is_file() else ""
     if "RunSuiteSam232" not in tests_text:
         errs.append("tests: RunSuiteSam232 not found in tests/fentanyl_sdk_tests.cpp")
-    for a in AREAS:
+    if "RunSuiteSam238" not in tests_text:
+        errs.append("tests: RunSuiteSam238 not found in tests/fentanyl_sdk_tests.cpp")
+    for a in AREAS_COMBAT + AREAS_MAPFARM:
         if f"// {a['id']}." not in tests_text:
             errs.append(f"tests: no MockWorld block for area {a['id']}")
         for verb, header in a["covered"]:
