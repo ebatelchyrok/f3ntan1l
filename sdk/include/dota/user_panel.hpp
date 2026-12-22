@@ -19,6 +19,7 @@
 // отчёта всегда только с явного согласия, U-26).
 
 #include "dota/detail/bridge_def.hpp"
+#include "dota/locale.hpp"
 #include "dota/order_pipeline.hpp"
 #include "fn/fault.hpp"
 #include "fn/manifest.hpp"
@@ -33,10 +34,11 @@ namespace dota::user {
 // ==================== Локализация (U-24, B4-7) ====================
 
 // What: язык встроенного fallback-текста (без сети, U-26).
-// Low-level: чистое enum, без вербов хоста.
+// Канон — dota::locale::Lang, здесь алиас для совместимости.
+// Low-level: алиас типа, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
-enum class Lang : uint8_t { Ru = 0, En = 1 };
+using Lang = locale::Lang;
 
 // What: nullptr-безопасная строка для прямой вставки в StrBuf
 // (конструирование string_view из nullptr — UB, прячем за хелпером).
@@ -936,6 +938,92 @@ SealForSend(const ProblemReport &r) noexcept {
   if (!r.confirmed)
     return ::fn::Result<bool, ::fn::Fault>::MakeErr(
         ::fn::Fault::Make(::fn::FaultCode::HostDenied, "report not confirmed"));
+  return ::fn::Result<bool, ::fn::Fault>::MakeOk(true);
+}
+
+// ==================== Телеметрия (U-26) ====================
+
+// What: затвор телеметрии: выключена по умолчанию, отправка только при
+// включённой телеметрии И явном согласии (два независимых флага).
+// Low-level: чистый value-тип, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток.
+struct TelemetryGate {
+  bool enabled = false; // пользователь включил телеметрию (по умолчанию нет)
+  bool consent = false; // пользователь видел Preview и согласился
+};
+
+// What: событие телеметрии: только своя игра, данных о других игроках нет
+// (has_other_players=true seal'ится отказом, никогда не уходит в сеть).
+// Low-level: чистый value-тип, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток.
+struct TelemetryEvent {
+  const char *category = "";   // статическая категория ("perf", "usage")
+  const char *detail = "";     // статическая деталь без имён и id игроков
+  bool has_other_players = false; // чужие данные: отправка запрещена
+};
+
+// What: можно ли отправлять: оба флага затвора подняты.
+// Low-level: конъюнкция флагов, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr bool TelemetryCanSend(const TelemetryGate &g) noexcept {
+  return g.enabled && g.consent;
+}
+
+// What: ключ локализации заголовка просмотра телеметрии (U-24, B4-7).
+// Low-level: константа, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr std::string_view TelemetryPreviewKey() noexcept {
+  return "telemetry.preview.title";
+}
+
+// What: ключ локализации строки согласия (U-24, B4-7).
+// Low-level: константа, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr std::string_view TelemetryConsentKey() noexcept {
+  return "telemetry.consent.line";
+}
+
+// What: содержимое телеметрии для просмотра перед отправкой (U-26):
+// категория, деталь, есть ли чужие данные, состояние согласия.
+// Low-level: StrBuf-конкатенация, без вербов хоста.
+// Cost: без аллокаций (вместимость буфера вызывающего).
+// Thread: любой поток.
+template <size_t N>
+void PreviewTelemetry(const TelemetryEvent &e, const TelemetryGate &g,
+                      ::fn::StrBuf<N> &out, Lang lang = Lang::En) noexcept {
+  const bool ru = (lang == Lang::Ru);
+  out.Append(ru ? "телеметрия: " : "telemetry: ");
+  out.Append(SafeStr(e.category));
+  out.Append(ru ? "\nдеталь: " : "\ndetail: ");
+  out.Append(SafeStr(e.detail));
+  out.Append(ru ? "\nчужие данные: " : "\nother players data: ");
+  out.Append(e.has_other_players ? (ru ? "ЕСТЬ (отправка запрещена)"
+                                        : "PRESENT (send refused)")
+                                 : (ru ? "нет" : "none"));
+  out.Append(ru ? "\nсогласие: " : "\nconsent: ");
+  out.Append(TelemetryCanSend(g) ? (ru ? "дано" : "given")
+                                 : (ru ? "НЕ дано" : "NOT given"));
+}
+
+// What: запечатать телеметрию для отправки: отказ без затвора согласия
+// и всегда отказ при чужих данных (U-26). Сети здесь нет — отправка идёт
+// через Http с kCapNet только после успеха Seal.
+// Low-level: проверка флагов, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток.
+inline ::fn::Result<bool, ::fn::Fault>
+SealTelemetry(const TelemetryGate &g, const TelemetryEvent &e) noexcept {
+  if (e.has_other_players)
+    return ::fn::Result<bool, ::fn::Fault>::MakeErr(::fn::Fault::Make(
+        ::fn::FaultCode::InvalidArg, "telemetry: other players data refused"));
+  if (!TelemetryCanSend(g))
+    return ::fn::Result<bool, ::fn::Fault>::MakeErr(::fn::Fault::Make(
+        ::fn::FaultCode::HostDenied, "telemetry: disabled or not consented"));
   return ::fn::Result<bool, ::fn::Fault>::MakeOk(true);
 }
 
