@@ -230,7 +230,7 @@ inline bool TriggerOk(const order_pipe::OrderCtx &ctx, RuleCond c) noexcept {
   const uint8_t args = orders::RequiredArgs(ctx.spec.kind);
   if (args == 0xFFu)
     return false;
-  using d = orders::detail_orders;
+  namespace d = orders::detail_orders;
   switch (c) {
   case RuleCond::TargetImmune:
   case RuleCond::TargetInvisible:
