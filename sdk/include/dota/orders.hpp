@@ -26,6 +26,7 @@
 #include "fn/exec.hpp"
 #include "fn/result.hpp"
 
+#include <limits>
 #include <optional>
 #include <type_traits>
 
@@ -242,6 +243,25 @@ inline bool PublishesPosition(uint8_t args) noexcept {
 }
 inline bool PublishesDirection(uint8_t args) noexcept {
   return (args & Enum::kOrderArgDir) != 0;
+}
+
+// What: финитность координаты M-06 fail-closed (NaN И ±Inf — не спека).
+// NaN ловит `v == v`, Inf — сравнение с пределами: <limits> — constexpr,
+// внешних символов не тянет (тот же приём, что в vscript_global.hpp).
+// Low-level: чистые сравнения float, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr bool IsFiniteCoord(float v) noexcept {
+  return v == v && v != std::numeric_limits<float>::infinity() &&
+         v != -std::numeric_limits<float>::infinity();
+}
+
+// What: финитность точки мира (все три компоненты) для спеки и нормализации.
+// Low-level: IsFiniteCoord x/y/z, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr bool IsFinitePos(WorldPos p) noexcept {
+  return IsFiniteCoord(p.x) && IsFiniteCoord(p.y) && IsFiniteCoord(p.z);
 }
 
 } // namespace detail_orders

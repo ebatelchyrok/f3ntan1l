@@ -128,15 +128,13 @@ struct OrderSpec {
     // даже в обход полного конвейера (дедуп/звенья/права — только через
     // RunOrderPipeline с контекстом хоста).
     if (orders::detail_orders::PublishesPosition(args) && pos.HasValue()) {
-      const WorldPos p = *pos;
-      if (!(p.x == p.x && p.y == p.y && p.z == p.z))
+      if (!orders::detail_orders::IsFinitePos(*pos))
         return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(
             OrderError::BadPosition);
     }
     if (orders::detail_orders::PublishesDirection(args) &&
         direction.HasValue()) {
-      const WorldPos d = *direction;
-      if (!(d.x == d.x && d.y == d.y && d.z == d.z))
+      if (!orders::detail_orders::IsFinitePos(*direction))
         return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(
             OrderError::BadDirection);
     }

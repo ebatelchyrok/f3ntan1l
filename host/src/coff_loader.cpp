@@ -1893,10 +1893,10 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
   // SAM-204: звенья конвейера приказов (`const char DotaPluginOrderLinks[]`,
   // грамматика fn::CheckManifest). Отсутствие/пусто = звеньев нет (legacy).
   // Читается и валидируется ДО OnLoad: код плагина с битым манифестом не
-  // выполняется. Копия — в env для `f3n ps`/doctor (порядок виден без
-  // загрузки); права звеньев — через AuthorizeOrderLinks против declared
-  // caps (манифест не может запросить звену больше, чем декларировал сам
-  // плагин; отозванные пользователем права глушит уже RunPipeChecked в тике).
+  // выполняется. Копия — в env для `f3n ps` (порядок виден без выполнения
+  // кода); гейт — CheckManifestLinks против ВЫДАННЫХ хостом caps
+  // (env.capabilities уже назначен): глобальные/движковые звенья без гранта,
+  // дубликаты и циклы — BadManifest до выполнения кода.
   env.manifest_order_links.clear();
   {
     auto it_links =
@@ -1914,26 +1914,18 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       }
       if (!v.empty()) {
         env.manifest_order_links.assign(v.data(), v.size());
-        dota::order_pipe::LinkDecl<dota::order_pipe::OrderCtx>
-            decls[dota::order_pipe::kMaxManifestOrderLinks]{};
-        const dota::order_pipe::OrderLinksParse parsed =
-            dota::order_pipe::ParseOrderLinks(
-                env.manifest_order_links, decls,
-                dota::order_pipe::kMaxManifestOrderLinks);
-        if (parsed.error != nullptr) {
+        // M-13/M-18/M-22: гейт по ВЫДАННЫМ хостом caps (env.capabilities —
+        // грант уже назначен выше), а не по самодекларации манифеста
+        // (legacy-синтез declared_caps из kKnownMask включал бы kCapIntercept
+        // каждому). Циклы/дубликаты — тоже здесь, до выполнения кода.
+        const dota::order_pipe::ManifestLinksVerdict gate =
+            dota::order_pipe::CheckManifestLinks<dota::order_pipe::OrderCtx>(
+                env.manifest_order_links, env.capabilities,
+                /*is_host=*/false);
+        if (gate.error != nullptr) {
           HeapDestroy(heap);
           VirtualFree(image, 0, MEM_RELEASE);
-          err = parsed.error;
-          set_code(LoadError::BadManifest);
-          return false;
-        }
-        const auto auth = dota::order_pipe::AuthorizeOrderLinks<
-            dota::order_pipe::OrderCtx>(decls, parsed.count,
-                                       env.declared_caps, /*is_host=*/false);
-        if (auth.error != dota::order_pipe::LinkAuthError::Ok) {
-          HeapDestroy(heap);
-          VirtualFree(image, 0, MEM_RELEASE);
-          err = dota::order_pipe::Describe(auth.error);
+          err = gate.error;
           set_code(LoadError::BadManifest);
           return false;
         }
@@ -2355,8 +2347,8 @@ struct PreReadManifest {
   uint64_t caps_required = 0;
   bool caps_found = false;
   // SAM-204: сырой текст DotaPluginOrderLinks (грамматика fn::CheckManifest).
-  // Пусто = звеньев нет. Валидируется при загрузке (BadManifest); здесь —
-  // только видимость порядка до выполнения кода.
+  // Пусто = звеньев нет. Валидируется при загрузке (BadManifest); читатель —
+  // журнал предзагрузки в LoadPluginsOrdered (порядок виден до кода).
   std::string order_links;
 };
 
@@ -2671,9 +2663,11 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
     }
     // SAM-178: режимы/имя DLL (опциональные экспорты, как в COFF). Читаются
     // и проверяются ДО OnLoad: код плагина с битым манифестом не выполняется.
-    // SAM-204: звенья конвейера — тот же контракт (читать до OnLoad, битый
-    // текст — отказ; авторизация прав — в тике через RunPipeChecked: у DLL
-    // нет гранулярного caps-гейта загрузки).
+    // SAM-204: звенья конвейера — тот же гейт, что в COFF (читать до OnLoad,
+    // битый текст/звено без прав/цикл — отказ). DLL получают полную таблицу
+    // без фильтрации, поэтому эффективный грант — все известные права
+    // (kCapKnownMask); EngineGuard при этом всё равно только хосту.
+    // Права в тике — через RunPipeChecked поверх того же гранта.
     uint32_t dll_modes = ::fn::kModeAny;
     std::string dll_name;
     std::string dll_order_links;
@@ -2690,6 +2684,16 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
       }
       if (!v.empty())
         dll_order_links.assign(v.data(), v.size());
+      // Единый гейт M-18 с COFF/manual-map: разбор + права + резолв/циклы.
+      const dota::order_pipe::ManifestLinksVerdict gate =
+          dota::order_pipe::CheckManifestLinks<dota::order_pipe::OrderCtx>(
+              dll_order_links, dota::coff::kCapKnownMask,
+              /*is_host=*/false);
+      if (gate.error != nullptr) {
+        host::SetLastErrorStr(gate.error);
+        FreeLibrary(hmod);
+        return false;
+      }
     }
     if (const char *pn = reinterpret_cast<const char *>(
             GetProcAddress(hmod, dota::coff::kManifestNameSymbol))) {
@@ -2959,6 +2963,16 @@ bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
       m.name = NarrowStem(paths[k]);
     mans.push_back(std::move(m));
   }
+  // SAM-204: порядок звеньев виден ДО выполнения кода — предзагруженный
+  // текст уходит в отладочный журнал здесь (читатель
+  // PreReadManifest.order_links); после загрузки тот же порядок — в `f3n ps`
+  // (поле order_links). Плагинов без звеньев журнал не спамит.
+  for (const auto &m : mans) {
+    if (!m.order_links.empty())
+      OutputDebugStringA(("[Fentanyl] order links (pre-load) '" + m.name +
+                           "': " + m.order_links + "\n")
+                              .c_str());
+  }
   const uint64_t read_us = stamp_us(t0);
   bl.Record(BootStep::ReadManifests, read_us, BootStatus::Ran);
   HostJournal().Record(tick, CoreEvent::Boot, 0,
@@ -3042,12 +3056,17 @@ bool ModuleManager::LoadPluginsOrdered(const std::wstring *paths,
 // WritePluginPsJson only borrows them.
 size_t ModuleManager::WritePsJson(char *out, size_t cap) {
   std::vector<std::string> names;
+  std::vector<std::string> link_strs;
   std::vector<PsRow> rows;
   {
     std::lock_guard<std::recursive_mutex> lock(mtx_);
     const uint32_t mode = host_mode_.load(std::memory_order_relaxed);
     names.reserve(coff_modules_.size() + dll_modules_.size() +
                   manual_modules_.size());
+    // Резерв заранее: указатели r.order_links живут в rows, реаллокация
+    // после взятия c_str() их бы порушила (та же схема, что у names).
+    link_strs.reserve(coff_modules_.size() + dll_modules_.size() +
+                      manual_modules_.size());
     rows.reserve(coff_modules_.size() + dll_modules_.size() +
                  manual_modules_.size());
     for (auto &m : coff_modules_) {
@@ -3056,8 +3075,11 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
                              : (m->image.callbacks.name != nullptr
                                     ? m->image.callbacks.name
                                     : ""));
+      // SAM-204: порядок звеньев — в ps (читатель manifest_order_links).
+      link_strs.emplace_back(m->env.manifest_order_links);
       PsRow r{};
       r.name = names.back().c_str();
+      r.order_links = link_strs.back().c_str();
       r.state = PluginStateName(m->state);
       r.loaded = m->loaded;
       r.faulted = m->faulted;
@@ -3077,8 +3099,10 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
                              ? d.manifest_name
                              : (d.callbacks.name != nullptr ? d.callbacks.name
                                                             : ""));
+      link_strs.emplace_back(d.manifest_order_links);
       PsRow r{};
       r.name = names.back().c_str();
+      r.order_links = link_strs.back().c_str();
       // DLLs carry no PluginState: a mode-mismatched DLL is filtered in
       // Publish exactly like Suspended, so ps reports it honestly.
       r.state = d.faulted ? "Faulted"
@@ -3100,8 +3124,10 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
         names.emplace_back(m.manifest_name);
       else
         names.emplace_back(NarrowStem(m.path));
+      link_strs.emplace_back(m.manifest_order_links);
       PsRow r{};
       r.name = names.back().c_str();
+      r.order_links = link_strs.back().c_str();
       r.state = ::fn::ModeAllowed(m.manifest_modes, mode) ? "Running"
                                                            : "Suspended";
       r.loaded = m.base != nullptr;

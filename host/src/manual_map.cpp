@@ -927,9 +927,10 @@ bool ManualMapLoad(const std::wstring &path,
         mod.manifest_name.assign(plugin_name, n);
     }
     // SAM-204: звенья конвейера — ограниченная NUL-строка, как имя выше.
-    // Битый текст — отказ загрузки до OnLoad (тем же предикатом
-    // dota::coff::ValidateManifestOrderLinks, что в COFF/DLL-путях);
-    // отсутствие/пусто — звеньев нет. Права — в тике через RunPipeChecked.
+    // Единый гейт M-18 с COFF/DLL-путями: битый текст, звено без прав или
+    // цикл — отказ загрузки до OnLoad. Manual-map получает полную таблицу
+    // без фильтрации, поэтому эффективный грант — все известные права
+    // (kCapKnownMask); EngineGuard при этом всё равно только хосту.
     if (links_done && order_links != nullptr) {
       const size_t n = BoundedStrlen(
           image, h.image_size,
@@ -941,6 +942,12 @@ bool ManualMapLoad(const std::wstring &path,
         if (dota::coff::ValidateManifestOrderLinks(v) != nullptr)
           return fail(L"manualmap: bad DotaPluginOrderLinks manifest");
         mod.manifest_order_links.assign(v.data(), v.size());
+        const dota::order_pipe::ManifestLinksVerdict gate =
+            dota::order_pipe::CheckManifestLinks<dota::order_pipe::OrderCtx>(
+                mod.manifest_order_links, dota::coff::kCapKnownMask,
+                /*is_host=*/false);
+        if (gate.error != nullptr)
+          return fail(L"manualmap: bad DotaPluginOrderLinks manifest");
       } else if (n == SIZE_MAX) {
         return fail(L"manualmap: bad DotaPluginOrderLinks manifest");
       }

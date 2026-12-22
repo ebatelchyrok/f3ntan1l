@@ -36441,6 +36441,37 @@ dota::WorldPos ShiftClamp(dota::WorldPos p, bool *ok) noexcept {
   return dota::WorldPos{p.x + 1.0f, p.y, p.z};
 }
 
+// SAM-204 round-4: пробы версий мира для CheckFresh в конвейере.
+inline uint32_t g_verT = 10;
+inline uint32_t g_verU = 20;
+
+fn::Option<uint32_t> VerT(dota::CEntity) noexcept {
+  return fn::Option<uint32_t>{g_verT};
+}
+
+fn::Option<uint32_t> VerU(dota::CEntity) noexcept {
+  return fn::Option<uint32_t>{g_verU};
+}
+
+// SAM-204 round-4: счётчик вызовов Dedupe-звена (доказывает, что звено стадии
+// бежит раньше builtin-шага: вызывается даже на дубле, который builtin снимет).
+inline int g_dedupe_seen = 0;
+
+op::LinkFlow LinkCountDedupe(op::OrderCtx &c,
+                             op::Next<op::OrderCtx> n) noexcept {
+  ++g_dedupe_seen;
+  return n.Invoke(c);
+}
+
+// SAM-204 round-4: подмена бьёт спеку (сносит точку): коммит обязан
+// перепроверить форму и отказать, а не везти битую спеку к отправке.
+op::LinkFlow LinkReplaceBad(op::OrderCtx &c,
+                            op::Next<op::OrderCtx> n) noexcept {
+  (void)n;
+  c.spec.pos = fn::Option<dota::WorldPos>{};
+  return op::LinkFlow::Replace;
+}
+
 } // namespace sam204
 
 bool RunSuiteSam204() {
@@ -37340,6 +37371,161 @@ bool RunSuiteSam204() {
     tn.EnsureSent();
     CHECK(tn.Is(dota::TicketState::Failed));
     CHECK(tn.Fail() == dota::orders::OrderError::BadPosition);
+  }
+
+  // 21. Раунд 4: грамматика stage/prio/before/after + гейт загрузки
+  // CheckManifestLinks (M-18: резолв и циклы — при загрузке, не в тике).
+  {
+    namespace C = fn::caps;
+    fn::Manifest m{};
+    m.name = "sam204";
+    m.version = {1, 0, 0};
+    m.caps_required = C::kCapOrders;
+    m.order_links =
+        "no-spam:plugin/filter:stage=dedupe:prio=10,guard:global/guard";
+    CHECK(fn::CheckManifest(m) == fn::ManifestError::Ok);
+    CHECK(dota::coff::ValidateManifestOrderLinks(m.order_links) == nullptr);
+    op::LinkDecl<op::OrderCtx> decls[4]{};
+    const op::OrderLinksParse pr =
+        op::ParseOrderLinks(m.order_links, decls, 4u);
+    CHECK(pr.error == nullptr);
+    CHECK(pr.count == 2u);
+    CHECK(decls[0].stage == op::PipeStage::Dedupe);
+    CHECK(decls[0].prio == 10);
+    CHECK(decls[1].op == op::LinkOp::EngineGuard);
+    CHECK(decls[1].scope == op::LinkScope::Global);
+    // Дефолты: голое имя — plugin/filter/validate/0 без рёбер.
+    op::LinkDecl<op::OrderCtx> one[1]{};
+    CHECK(op::ParseOrderLinks("solo", one, 1u).count == 1u);
+    CHECK(one[0].stage == op::PipeStage::Validate);
+    CHECK(one[0].prio == 0);
+    CHECK(one[0].before.empty() && one[0].after.empty());
+    // Рёбра разбираются в decls для резолва.
+    op::LinkDecl<op::OrderCtx> ed[2]{};
+    CHECK(op::ParseOrderLinks("b,a:after=b", ed, 2u).count == 2u);
+    CHECK(ed[1].after == std::string_view("b"));
+    // Плохие атрибуты — не грамматика (и для CheckManifest, и для предиката).
+    const char *bad[] = {"a:stage=bogus", "a:prio=99999", "a:prio=12x",
+                         "a:stage=dedupe:stage=policy", "a:zzz=1",
+                         "a:before=", "a:global:plugin"};
+    for (const char *t : bad) {
+      m.order_links = t;
+      CHECK(fn::CheckManifest(m) == fn::ManifestError::BadOrderLinks);
+      CHECK(dota::coff::ValidateManifestOrderLinks(t) != nullptr);
+    }
+    // Гейт загрузки: EngineGuard без хоста — отказ даже с правами; цикл —
+    // отказ; Global/Filter с выданным kCapIntercept — ok, без — отказ.
+    const auto g1 = op::CheckManifestLinks<op::OrderCtx>(
+        "guard:global/guard", C::kCapIntercept, false);
+    CHECK(g1.error != nullptr);
+    const auto g2 = op::CheckManifestLinks<op::OrderCtx>(
+        "a:after=b,b:after=a", C::kCapKnownMask, false);
+    CHECK(g2.error != nullptr);
+    const auto g3 = op::CheckManifestLinks<op::OrderCtx>(
+        "g:global/filter", C::kCapIntercept, false);
+    CHECK(g3.error == nullptr);
+    const auto g4 =
+        op::CheckManifestLinks<op::OrderCtx>("g:global/filter", 0u, false);
+    CHECK(g4.error != nullptr);
+    CHECK(op::CheckManifestLinks<op::OrderCtx>("", 0u, false).error ==
+          nullptr);
+  }
+
+  // 22. Раунд 4: стадии звеньев в конвейере, свежесть по пробам, Inf и
+  // направление в ключе идемпотентности.
+  {
+    // Направление — не grid: (1,0,0) и (0,1,0) дают разные ключи (раньше оба
+    // квантовались в ячейку (0,0,0) и второй ордер ложно дедупился).
+    dota::OrderSpec mv{};
+    mv.kind = dota::Enum::UnitOrder::MoveToDirection;
+    mv.issuer = dota::CEntity(dota::Handle{101});
+    mv.pos = fn::Option<dota::WorldPos>{dota::WorldPos{0.0f, 0.0f, 0.0f}};
+    mv.direction =
+        fn::Option<dota::WorldPos>{dota::WorldPos{1.0f, 0.0f, 0.0f}};
+    dota::OrderSpec mv2 = mv;
+    mv2.direction =
+        fn::Option<dota::WorldPos>{dota::WorldPos{0.0f, 1.0f, 0.0f}};
+    CHECK(op::IdempotencyKey(mv) != op::IdempotencyKey(mv2));
+    // Inf в нормализации и в спеке — отказ (fail-closed, как NaN).
+    const float inf = std::numeric_limits<float>::infinity();
+    dota::OrderSpec is{};
+    is.kind = dota::Enum::UnitOrder::MoveToPosition;
+    is.issuer = dota::CEntity(dota::Handle{101});
+    is.pos = fn::Option<dota::WorldPos>{dota::WorldPos{inf, 0.0f, 0.0f}};
+    op::OrderCtx ic = op::MakeCtx(is, 0u, 1u, op::ChainFromEvent(1u));
+    op::NormProbes ip{};
+    CHECK(!op::NormalizeOrder(ic, ip));
+    CHECK(ic.life == op::OrderLife::Failed);
+    CHECK(ic.error == dota::orders::OrderError::BadPosition);
+    dota::Ticket it(is);
+    it.EnsureSent();
+    CHECK(it.Is(dota::TicketState::Failed));
+    CHECK(it.Fail() == dota::orders::OrderError::BadPosition);
+    // CheckFresh внутри конвейера: версии сошлись — Commit, разошлись —
+    // Stop(Stale), мёртвая цель в отправку не уходит.
+    op::NormProbes sp{};
+    sp.resolve_target = &sam204::KeepTarget;
+    sp.target_version = &sam204::VerT;
+    sp.unit_version = &sam204::VerU;
+    op::PipeRunner<op::OrderCtx> empty2{};
+    op::PipeAuth auth2{};
+    op::DedupeWindow<8> w2{};
+    sam204::g_verT = 10;
+    sam204::g_verU = 20;
+    op::OrderCtx sc = sam204::Attack(0u, dota::Enum::OrderPriority::ComboCast,
+                                    false);
+    sc.RememberVersions(10u, 20u);
+    CHECK(op::RunOrderPipeline(sc, empty2, auth2, sp, &w2, 6u) ==
+          op::LinkFlow::Continue);
+    CHECK(sc.life == op::OrderLife::Committed);
+    sam204::g_verT = 11;
+    op::OrderCtx sc2 = sam204::Attack(0u, dota::Enum::OrderPriority::ComboCast,
+                                     false);
+    sc2.RememberVersions(10u, 20u);
+    CHECK(op::RunOrderPipeline(sc2, empty2, auth2, sp, &w2, 6u) ==
+          op::LinkFlow::Stop);
+    CHECK(sc2.life == op::OrderLife::Failed);
+    CHECK(sc2.error == dota::orders::OrderError::Stale);
+    sam204::g_verT = 10;
+    // Dedupe-звено бежит раньше builtin-дедупа: вызывается даже на дубле,
+    // который builtin затем снимает.
+    op::LinkDecl<op::OrderCtx> dd[1]{};
+    dd[0].name = "D";
+    dd[0].stage = op::PipeStage::Dedupe;
+    dd[0].fn = &sam204::LinkCountDedupe;
+    const op::LinkDecl<op::OrderCtx> *dchain[1] = {&dd[0]};
+    op::PipeRunner<op::OrderCtx> dr{};
+    dr.chain = dchain;
+    dr.n = 1u;
+    op::DedupeWindow<8> w3{};
+    sam204::g_dedupe_seen = 0;
+    // Пустые пробы: Move без RememberVersions под версионными пробами был бы
+    // Stale (строгий контракт: помни версии или не ставь пробы).
+    op::NormProbes mp{};
+    op::OrderCtx d1 = sam204::Move(0u, 7.0f);
+    CHECK(op::RunOrderPipeline(d1, dr, auth2, mp, &w3, 6u) ==
+          op::LinkFlow::Continue);
+    CHECK(sam204::g_dedupe_seen == 1);
+    op::OrderCtx d2 = sam204::Move(0u, 7.0f);
+    d2.tick = d1.tick;
+    CHECK(op::RunOrderPipeline(d2, dr, auth2, mp, &w3, 6u) ==
+          op::LinkFlow::Stop);
+    CHECK(sam204::g_dedupe_seen == 2);
+    CHECK(d2.life == op::OrderLife::Failed);
+    // Подмена бьёт спеку: коммит перепроверяет форму и отказывает.
+    op::LinkDecl<op::OrderCtx> bd[1]{};
+    bd[0].name = "B";
+    bd[0].fn = &sam204::LinkReplaceBad;
+    const op::LinkDecl<op::OrderCtx> *bchain[1] = {&bd[0]};
+    op::PipeRunner<op::OrderCtx> br{};
+    br.chain = bchain;
+    br.n = 1u;
+    op::DedupeWindow<8> w4{};
+    op::OrderCtx bc = sam204::Move(0u, 7.0f);
+    CHECK(op::RunOrderPipeline(bc, br, auth2, mp, &w4, 6u) ==
+          op::LinkFlow::Stop);
+    CHECK(bc.life == op::OrderLife::Failed);
+    CHECK(bc.error == dota::orders::OrderError::BadPosition);
   }
 
   std::printf("[Suite SAM-204] PASSED\n");

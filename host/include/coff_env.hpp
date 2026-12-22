@@ -123,8 +123,9 @@ struct CoffEnvironment {
   uint32_t restart_strategy = 0;
   // SAM-204: звенья конвейера приказов (`const char DotaPluginOrderLinks[]`,
   // грамматика fn::CheckManifest / dota::coff::ValidateManifestOrderLinks).
-  // Отсутствие/пусто = звеньев нет. Копия текста для `f3n ps`/doctor: порядок
-  // звеньев виден до и без выполнения кода плагина.
+  // Отсутствие/пусто = звеньев нет. Копия текста — для `f3n ps` (поле
+  // order_links в WritePluginPsJson): порядок звеньев виден без выполнения
+  // кода плагина.
   std::string manifest_order_links;
   // SAM-159: детуры/VMT-хуки, подписки, виджеты и перехваты модуля живут в
   // KernelObjectManager под owner module_id (см. Track* в coff_loader.cpp);

@@ -124,19 +124,21 @@ inline constexpr char kManifestNameSymbol[] = "DotaPluginName";
 // экспортов ловит ревью, а не компилятор.
 inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 
-// SAM-204 (plan_v3 M-01): `const char DotaPluginOrderLinks[]` — звенья
-// конвейера приказов `name[:scope[/op]],...` в порядке объявления (грамматика
-// fn::CheckManifest). Отсутствие/пусто = звеньев нет. Хост читает экспорт до
-// выполнения кода (PreRead + LoadInto): битый текст — E1019, копия — в env,
-// права — через AuthorizeOrderLinks при загрузке. Single-source rule, как у
+// SAM-204 (plan_v3 M-01/M-18): `const char DotaPluginOrderLinks[]` — звенья
+// конвейера приказов в порядке объявления (грамматика fn::CheckManifest:
+// `name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y],...`).
+// Отсутствие/пусто = звеньев нет. Хост читает экспорт до выполнения кода
+// (PreRead + LoadInto): битый текст — E1019, копия — в env, права и порядок —
+// через CheckManifestLinks при загрузке (AuthorizeOrderLinks по выданным
+// caps + ResolveOrder: дубликаты/рёбра/циклы). Single-source rule, как у
 // имени/зависимостей: экспорт обязан повторять kManifest.order_links —
 // зафиксировать через static_assert рядом с экспортом СТРОКОВЫМ ЛИТЕРАЛОМ:
 // static_assert(fn::ManifestOrderLinksMatch("<links>", kManifest)).
 inline constexpr char kManifestOrderLinksSymbol[] = "DotaPluginOrderLinks";
 
 // What: предикат ошибки загрузки E1019 для экспорта звеньев — тот же код, что
-// хост выполняет в LoadInto/PreRead: текст вне грамматики
-// `name[:scope[/op]],...` (см. fn::detail_manifest::IsOrderLinksList).
+// хост выполняет в LoadInto/PreRead: текст вне грамматики записей звеньев
+// (см. fn::detail_manifest::IsOrderLinksList).
 // Пустой текст (отсутствие звеньев, legacy без конвейера) — валиден.
 // Возвращает текст ошибки или nullptr, когда экспорт чист.
 // Low-level: чистый constexpr, без вербов хоста.
@@ -148,7 +150,7 @@ ValidateManifestOrderLinks(std::string_view text) noexcept {
     return nullptr;
   if (!::fn::detail_manifest::IsOrderLinksList(text))
     return "bad order link entry in plugin manifest (DotaPluginOrderLinks): "
-           "want name[:scope[/op]],...";
+           "want name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y],...";
   return nullptr;
 }
 
