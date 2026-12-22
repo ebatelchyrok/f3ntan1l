@@ -36975,6 +36975,7 @@ bool RunSuiteSam238(const HostBindings &host) {
     tiny_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
     tiny_info.team = Enum::TeamNum::Dire;
     tiny_info.is_alive = true;
+    tiny_info.is_dormant = false;
     tiny_info.pos = {100.0f, 0.0f, 128.0f};
     tiny_info.hp = 10.0f;
     tiny_info.max_hp = 550.0f;
