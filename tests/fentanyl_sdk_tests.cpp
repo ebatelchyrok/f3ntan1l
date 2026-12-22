@@ -38518,6 +38518,130 @@ bool RunSuiteSam209() {
   return true;
 }
 
+// SAM-220 [plan v3 B5-6]: тикрейт/сеть/задержки как данные (g.Net) и режимы
+// Demo/Spectate без ордеров (связь с моделью задержки B3-5: B3-5 даёт
+// Sent→Acked замеры, здесь — чтение через g.Net() и гейт режимов).
+bool RunSuiteSam220(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-220] net estimates, tick rate, demo order denial...\\n");
+  using namespace dota;
+
+  // 1. Предикат режимов: Demo/Spectate — мир есть, ордеров нет; мультибит —
+  // fail closed (хост хранит один бит, SetHostMode мультибиты режет).
+  {
+    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeMatch));
+    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeLobby));
+    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeMenu));
+    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeTest));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeDemo));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeSpectate));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeAny));
+  }
+
+  // 2. Ping/Loss/TickRate/NetRef против мок-канала (валидный снимок).
+  {
+    NetChannelStatsAbi ch{};
+    CHECK(api->Net_GetChannelStats(&ch));
+    CHECK(ch.valid);
+    const auto ping = net::Ping();
+    CHECK_NEAR(ping.Raw().seconds, ch.avg_latency_ms / 1000.0f, 1e-6);
+    float want_conf = 1.0f - ch.avg_loss;
+    if (want_conf < 0.0f)
+      want_conf = 0.0f;
+    if (want_conf > 1.0f)
+      want_conf = 1.0f;
+    CHECK_NEAR(ping.Confidence(), want_conf, 1e-6);
+    CHECK(ping.Model() == fn::Fnv1a32("net-channel"));
+    const auto loss = net::Loss();
+    float want_loss = ch.avg_loss < 0.0f ? 0.0f : ch.avg_loss;
+    if (want_loss > 1.0f)
+      want_loss = 1.0f;
+    CHECK_NEAR(loss.Raw(), want_loss, 1e-6);
+    CHECK(loss.Confidence() == 1.0f);
+    CHECK(loss.Model() == fn::Fnv1a32("net-channel"));
+    const auto tick = net::TickRate();
+    CHECK(tick.Raw() == net::kNominalTickHz);
+    CHECK(tick.Raw() == 30.0f);
+    CHECK(tick.Confidence() == 1.0f);
+    CHECK(tick.Model() == fn::Fnv1a32("net-nominal-tick"));
+    // g.Net() — те же замеры через фасад (spelling из плана).
+    const net::NetRef n = ctx::g.Net();
+    CHECK(n.Ping().Raw().seconds == ping.Raw().seconds);
+    CHECK(n.Ping().Confidence() == ping.Confidence());
+    CHECK(n.Loss().Raw() == loss.Raw());
+    CHECK(n.TickRate().Raw() == tick.Raw());
+    CHECK(n.TickRate().Model() == tick.Model());
+    CHECK(n.OrderLatency().Raw().seconds ==
+          net::OrderLatency().Raw().seconds);
+    CHECK(n.OrderLatency().Confidence() ==
+          net::OrderLatency().Confidence());
+  }
+
+  // 3. Реплей: глаголы ордеров недоступны — bool-верб отказывает (SDK маппит
+  // в Denied), void-вербы дропаются мимо записи; возврат в Match чинит всё.
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    (void)PopAllOrders(host);
+    TaggedOrderAbi req{};
+    req.order.order = Enum::UnitOrder::MoveToPosition;
+    req.order.issuer = Handle{s.hero};
+    req.dedup_window_sec = 0.0f;
+    CHECK(api->Orders_SubmitTagged != nullptr);
+    CHECK(api->Orders_SubmitTagged(req)); // Match: принято
+    CHECK(PopAllOrders(host).size() == 1);
+    dota::orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = CEntity(Handle{s.hero});
+    b.pos = WorldPos{100.0f, 200.0f, 128.0f};
+    CHECK(dota::orders::Submit(b).IsOk()); // Match: Result Ok
+    (void)PopAllOrders(host);
+
+    host.SetHostMode(::fn::kModeDemo);
+    const bool demo_mode = (host.GetHostMode() == ::fn::kModeDemo);
+    bool verb_refused = false;
+    bool sdk_code = false;
+    bool void_dropped = false;
+    if (demo_mode) {
+      verb_refused = !api->Orders_SubmitTagged(req);
+      const auto r = dota::orders::Submit(b);
+      sdk_code =
+          r.IsErr() && r.Error() == dota::orders::OrderError::Denied;
+      StructuredOrderAbi sord{};
+      sord.order = Enum::UnitOrder::MoveToPosition;
+      sord.issuers[0] = Handle{s.hero};
+      sord.issuer_count = 1;
+      sord.position = {100.0f, 200.0f, 128.0f};
+      api->Net_IssueStructuredOrder(sord, 100);
+      OrderEvent oe{};
+      oe.order = Enum::UnitOrder::MoveToPosition;
+      oe.issuer = Handle{s.hero};
+      api->Order_Submit(oe, 100, 250);
+      void_dropped = PopAllOrders(host).empty();
+    }
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(demo_mode);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    CHECK(verb_refused);
+    CHECK(sdk_code);
+    CHECK(void_dropped);
+
+    host.SetHostMode(::fn::kModeSpectate);
+    const bool spec_mode = (host.GetHostMode() == ::fn::kModeSpectate);
+    bool spec_refused = false;
+    if (spec_mode)
+      spec_refused = !api->Orders_SubmitTagged(req);
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(spec_mode);
+    CHECK(spec_refused);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    CHECK(api->Orders_SubmitTagged(req)); // Match снова принимает
+    (void)PopAllOrders(host);
+  }
+
+  std::printf("[Suite SAM-220] PASSED\\n");
+  return true;
+}
+
 namespace suite_sam214 {
 
 fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param) {
@@ -39355,6 +39479,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam204();
   ok = ok && RunSuiteSam209();
+  ok = ok && RunSuiteSam220(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam207(host, api);

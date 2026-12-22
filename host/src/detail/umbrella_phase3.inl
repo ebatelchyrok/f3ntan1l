@@ -112,6 +112,12 @@ bool Trackers_GetUnitAnimation(dota::Handle unit, dota::UnitAnimationStateAbi* o
 }
 
 bool Orders_SubmitTagged(const dota::TaggedOrderAbi& ord) {
+    // SAM-220 (plan_v3 K-15): в Demo/Spectate мир есть, а глаголов
+    // ордеров нет — отказ кодом (SDK маппит false в OrderError::Denied).
+    if (!dota::coff::ModeAllowsOrders(
+            host::GetModuleManager().GetHostMode())) {
+        return false;
+    }
     {
         std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
         float now = host::g_Runtime.game_time;
