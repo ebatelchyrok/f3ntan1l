@@ -37015,8 +37015,8 @@ bool RunSuiteSam238(const HostBindings &host) {
                        "C_DOTA_BaseNPC_Creep_Neutral", false);
     const auto boxes = Camps::AllStream();
     CHECK(boxes.Size() == 4u);
-    const auto near = Camps::NearestUnclear(Vector{0.0f, 0.0f, 128.0f});
-    CHECK(near.HasValue());
+    const auto nearest = Camps::NearestUnclear(Vector{0.0f, 0.0f, 128.0f});
+    CHECK(nearest.HasValue());
     const auto spot = farm::SafeFarmSpot(lina, Distance{6000.0f});
     CHECK(spot.HasValue());
     CHECK(World::IsPositionSafeForFarming(*spot, lina));
