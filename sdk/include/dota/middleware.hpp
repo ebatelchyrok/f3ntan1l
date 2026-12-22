@@ -352,8 +352,8 @@ inline order_pipe::LinkFlow SvcGuardLink(SvcCtx &c,
   }
   c.ok = svc::GuardedCall(
       *c.metrics, *c.breaker, c.now,
-      [&]() noexcept -> bool { return c.attempt(); },
-      [&](float d) noexcept { c.sleep(d); }, c.policy);
+      [&]() noexcept -> bool { return c.attempt(); }, c.policy,
+      [&](float d) noexcept { c.sleep(d); });
   return n.Invoke(c);
 }
 
@@ -363,6 +363,7 @@ inline order_pipe::LinkFlow SvcGuardLink(SvcCtx &c,
 // диапазона, аудит. Числа — int32 (шкалы Slider живут во float виджетов,
 // сюда приходит квантованное значение; единицы Distance/Duration проверяет
 // вызывающий до звена тем же clamp по .units/.seconds).
+struct CfgAudit;
 struct CfgCtx {
   int32_t version = 0; // версия записи
   int32_t current = 0; // текущая версия схемы
