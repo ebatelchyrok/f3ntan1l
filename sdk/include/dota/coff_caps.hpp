@@ -175,6 +175,21 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   return nullptr;
 }
 
+// What: разрешены ли глаголы ордеров в режиме хоста (plan_v3 K-15, SAM-220):
+// allow-list Match|Test — только там ордера имеют смысл (Test собирает их,
+// не отправляя). Menu (мира нет) и Lobby (только выбор/бан через интерфейс,
+// не глаголы ордеров), Demo и Spectate — отказ: Orders_SubmitTagged кодом,
+// void-вербы дропаются молча. Ноль, kModeAny и мультибиты — тоже отказ
+// (fail closed: хост хранит один бит, SetHostMode мультибиты режет).
+// Единое правило для хоста и плагинов (обработчик OnModeChanged гасит
+// подачу сам).
+// Low-level: чистое сравнение битов, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
+  return mode == ::fn::kModeMatch || mode == ::fn::kModeTest;
+}
+
 // SAM-191 (plan_v3 K-09): `const uint32_t DotaPluginRestart` — сырое значение
 // fn::RestartStrategy из манифеста (one_for_one/rest_for_one/one_for_all).
 // Отсутствие экспорта = OneForOne (дефолт). Чужое значение — E1019.
