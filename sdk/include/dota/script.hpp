@@ -225,6 +225,7 @@
 #include "dota/ticket.hpp"
 #include "dota/middleware.hpp"
 #include "dota/order_pipeline.hpp"
+#include "dota/user_panel.hpp"
 #include "dota/zone.hpp"
 
 namespace dota::script {
