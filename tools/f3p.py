@@ -41,6 +41,10 @@ honest boundary (a signature proves origin, not benign intent).
 
 Usage:
   python3 tools/f3p.py --self-test   # error cases + round-trip, no artifacts
+
+Version evolution (SAM-237): format versions, forward migration with a
+backup first, and user-facing incompatibility messages live in
+tools/formats.py (`probe`/`migrate`/`explain f3p F3P_01`).
 """
 
 from __future__ import annotations
