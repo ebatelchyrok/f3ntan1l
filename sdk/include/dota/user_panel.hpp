@@ -38,6 +38,56 @@ namespace dota::user {
 // Thread: любой поток, любая фаза тика.
 enum class Lang : uint8_t { Ru = 0, En = 1 };
 
+// What: nullptr-безопасная строка для прямой вставки в StrBuf
+// (конструирование string_view из nullptr — UB, прячем за хелпером).
+// Low-level: тернарник, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view SafeStr(const char *s) noexcept {
+  return s != nullptr ? std::string_view(s) : std::string_view("?");
+}
+
+// What: JSON-строка с экранированием: имя из манифеста может содержать
+// кавычку, неэкранированная вставка ломает JSON или подделывает поля.
+// Low-level: посимвольный проход, без вербов хоста.
+// Cost: O(байты), без аллокаций.
+// Thread: любой поток, любая фаза тика.
+template <size_t N>
+void AppendJsonStr(::fn::StrBuf<N> &out, std::string_view v) noexcept {
+  static constexpr char kHex[] = "0123456789abcdef";
+  out.Append("\"");
+  for (const char ch : v) {
+    const unsigned u = static_cast<unsigned char>(ch);
+    switch (ch) {
+    case '"':
+      out.Append("\\\"");
+      break;
+    case '\\':
+      out.Append("\\\\");
+      break;
+    case '\n':
+      out.Append("\\n");
+      break;
+    case '\r':
+      out.Append("\\r");
+      break;
+    case '\t':
+      out.Append("\\t");
+      break;
+    default:
+      if (u < 0x20) {
+        const char esc[6] = {'\\', 'u', '0', '0', kHex[(u >> 4) & 0xFu],
+                             kHex[u & 0xFu]};
+        out.Append(std::string_view(esc, 6));
+      } else {
+        out.Append(std::string_view(&ch, 1));
+      }
+      break;
+    }
+  }
+  out.Append("\"");
+}
+
 // What: ключ локализации одного права для файлов перевода пакета (U-24).
 // Low-level: чистый switch по биту права, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
@@ -259,6 +309,29 @@ constexpr Compat CheckCompat(uint32_t host_version,
   return c;
 }
 
+// What: совместимость с учётом манифеста abi_requires: тот же мажор, но
+// группа новее хоста (например "Net>=29.1") — host_ok=false, как у
+// загрузчика (DecideTableLoad); пустое поле — legacy, грузится тот же мажор.
+// Low-level: CheckRequires по индекс-группе ABI, без вербов хоста.
+// Cost: разбор короткой строки, без аллокаций.
+// Thread: любой поток, любая фаза тика.
+inline Compat CheckCompat(uint32_t host_version, uint32_t plugin_version,
+                          std::string_view abi_requires) noexcept {
+  Compat c = CheckCompat(host_version, plugin_version);
+  if (!c.host_ok)
+    return c;
+  if (dota::abi::AbiTrim(abi_requires).empty())
+    return c;
+  const dota::abi::RequiresVerdict r =
+      dota::abi::CheckRequires(dota::abi::kAbiGroupIndex(), abi_requires);
+  if (r.malformed || r.decision != dota::abi::LoadDecision::kLoad) {
+    c.host_ok = false;
+    c.why = "ABI group too new for host, update host";
+    return c;
+  }
+  return c;
+}
+
 // ==================== Панель «что делают плагины» (U-18) ====================
 
 // What: состояние плагина для панели и `f3n ps`.
@@ -273,6 +346,46 @@ enum class PluginState : uint8_t {
   Failed = 4,    // лестница восстановления (безопасный сбой U-20)
 };
 
+// What: ключ локализации состояния плагина (U-24).
+// Low-level: чистый switch, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view StateKey(PluginState s) noexcept {
+  switch (s) {
+  case PluginState::Running:
+    return "user.state.running";
+  case PluginState::Suspended:
+    return "user.state.suspended";
+  case PluginState::Observed:
+    return "user.state.observed";
+  case PluginState::Off:
+    return "user.state.off";
+  case PluginState::Failed:
+    return "user.state.failed";
+  }
+  return "user.state.running";
+}
+
+// What: короткое имя состояния для JSON панели (рядом с флагом observe).
+// Low-level: чистый switch, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view StateName(PluginState s) noexcept {
+  switch (s) {
+  case PluginState::Running:
+    return "running";
+  case PluginState::Suspended:
+    return "suspended";
+  case PluginState::Observed:
+    return "observed";
+  case PluginState::Off:
+    return "off";
+  case PluginState::Failed:
+    return "failed";
+  }
+  return "running";
+}
+
 // What: строка панели: активные ордера, кто кого перебил, нагрузка.
 // Low-level: чистый value-тип, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
@@ -282,11 +395,36 @@ struct PluginRow {
   uint32_t id = 0;           // индекс плагина (winner/loser в Conflict)
   uint32_t active_orders = 0;// ордера в полёте за тик
   uint32_t overrides_won = 0;// чужие ордера, перебитые этим
-  uint32_t overridden_by = 0;// id перебившего (kNoPlugin = никто)
+  uint32_t overridden_by = order_pipe::kNoPlugin; // id перебившего
+                                                    // (kNoPlugin = никто)
   float load_ms = 0.0f;      // время тика (наблюдение, не бюджет, Q-30)
   PluginState state = PluginState::Running;
   bool observe = false;      // режим «только смотреть» на этом плагине
 };
+
+// What: единый предикат/сеттер Observe (M-20): state и флаг не расходятся —
+// JSON и `f3n ps` смотрят через IsObserved, включают через NoteObserve.
+// Low-level: два поля, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+constexpr bool IsObserved(const PluginRow &r) noexcept {
+  return r.observe || r.state == PluginState::Observed;
+}
+
+// What: включить/выключить Observe одним вызовом (держит state и флаг
+// в согласии; выключение Observed возвращает Running, чужие состояния
+// не трогает).
+// Low-level: два поля, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+inline void NoteObserve(PluginRow &r, bool on) noexcept {
+  r.observe = on;
+  if (on) {
+    r.state = PluginState::Observed;
+  } else if (r.state == PluginState::Observed) {
+    r.state = PluginState::Running;
+  }
+}
 
 // Число строк и конфликтов панели (фиксированные массивы, без аллокаций).
 inline constexpr uint32_t kMaxPanelPlugins = 16;
@@ -353,6 +491,12 @@ inline void ApplyConflict(PanelSnapshot &s,
     l->overridden_by = c.winner;
 }
 
+// What: ключ локализации строки конфликта (U-24, B4-7).
+// Low-level: константа, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view ConflictKey() noexcept { return "user.conflict.line"; }
+
 // What: строка конфликта человеческим языком (U-18: «кто кого перебивает
 // и по какому приоритету»). Имена — статические строки вызывающего.
 // Low-level: StrBuf-конкатенация, без вербов хоста.
@@ -360,24 +504,25 @@ inline void ApplyConflict(PanelSnapshot &s,
 // Thread: любой поток, любая фаза тика.
 template <size_t N>
 void ConflictLine(const order_pipe::Conflict &c, const char *winner_name,
-                  const char *loser_name, ::fn::StrBuf<N> &out) noexcept {
-  out.Append("tick ");
+                  const char *loser_name, ::fn::StrBuf<N> &out,
+                  Lang lang = Lang::En) noexcept {
+  out.Append(lang == Lang::Ru ? "тик " : "tick ");
   out.AppendUInt(c.tick);
   out.Append(": ");
-  out.Append(winner_name != nullptr ? winner_name : "?");
-  out.Append(" overrides ");
-  out.Append(loser_name != nullptr ? loser_name : "?");
+  out.Append(SafeStr(winner_name));
+  out.Append(lang == Lang::Ru ? " перебил " : " overrides ");
+  out.Append(SafeStr(loser_name));
   out.Append(" (");
   out.Append(order_pipe::Describe(c.winner_tier));
   out.Append(" vs ");
   out.Append(order_pipe::Describe(c.loser_tier));
   out.Append(", ");
-  out.Append(c.why != nullptr ? c.why : "?");
+  out.Append(SafeStr(c.why));
   out.Append(")");
 }
 
-// What: снимок панели в JSON (тест данных панели, U-18/U-19).
-// Предусловие: имена без кавычек (статические литералы манифеста).
+// What: снимок панели в JSON (тест данных панели, U-18/U-19). Строки
+// экранируются (AppendJsonStr), состояние плагина — полем "state".
 // Low-level: StrBuf-конкатенация, без вербов хоста.
 // Cost: без аллокаций (вместимость буфера вызывающего).
 // Thread: любой поток, любая фаза тика.
@@ -388,9 +533,9 @@ void RenderJson(const PanelSnapshot &s, ::fn::StrBuf<N> &out) noexcept {
     const PluginRow &r = s.rows[i];
     if (i > 0)
       out.Append(",");
-    out.Append("{\"name\":\"");
-    out.Append(r.name != nullptr ? r.name : "?");
-    out.Append("\",\"id\":");
+    out.Append("{\"name\":");
+    AppendJsonStr(out, SafeStr(r.name));
+    out.Append(",\"id\":");
     out.AppendUInt(r.id);
     out.Append(",\"active_orders\":");
     out.AppendUInt(r.active_orders);
@@ -400,8 +545,10 @@ void RenderJson(const PanelSnapshot &s, ::fn::StrBuf<N> &out) noexcept {
     out.AppendUInt(r.overridden_by);
     out.Append(",\"load_ms\":");
     out.AppendFloat(r.load_ms);
-    out.Append(",\"observe\":");
-    out.Append(r.observe ? "true" : "false");
+    out.Append(",\"state\":\"");
+    out.Append(StateName(r.state));
+    out.Append("\",\"observe\":");
+    out.Append(IsObserved(r) ? "true" : "false");
     out.Append("}");
   }
   out.Append("],\"conflicts\":[");
@@ -417,9 +564,9 @@ void RenderJson(const PanelSnapshot &s, ::fn::StrBuf<N> &out) noexcept {
     out.AppendUInt(c.winner);
     out.Append(",\"loser\":");
     out.AppendUInt(c.loser);
-    out.Append(",\"why\":\"");
-    out.Append(c.why != nullptr ? c.why : "?");
-    out.Append("\"}");
+    out.Append(",\"why\":");
+    AppendJsonStr(out, SafeStr(c.why));
+    out.Append("}");
   }
   out.Append("]}");
 }
@@ -480,21 +627,39 @@ inline void EngageGlobal(KillSwitch &k) noexcept { k.global_halt = true; }
 inline void ReleaseGlobal(KillSwitch &k) noexcept { k.global_halt = false; }
 
 // What: выключить приказы одного плагина (id < kMaxPanelPlugins).
+// Возвращает false, если выключатель не защёлкнулся (чужой id).
 // Low-level: флаг, без вербов хоста.
 // Cost: ноль.
 // Thread: игровой поток.
-inline void HaltPlugin(KillSwitch &k, uint32_t id) noexcept {
-  if (id < kMaxPanelPlugins)
-    k.halt[id] = true;
+inline bool HaltPlugin(KillSwitch &k, uint32_t id) noexcept {
+  if (id >= kMaxPanelPlugins)
+    return false;
+  k.halt[id] = true;
+  return true;
 }
 
-// What: вернуть приказы одного плагина.
+// What: вернуть приказы одного плагина. Возвращает false при чужом id.
 // Low-level: флаг, без вербов хоста.
 // Cost: ноль.
 // Thread: игровой поток.
-inline void UnhaltPlugin(KillSwitch &k, uint32_t id) noexcept {
-  if (id < kMaxPanelPlugins)
-    k.halt[id] = false;
+inline bool UnhaltPlugin(KillSwitch &k, uint32_t id) noexcept {
+  if (id >= kMaxPanelPlugins)
+    return false;
+  k.halt[id] = false;
+  return true;
+}
+
+// What: режим панели из выключателей (связывает ControlMode с KillSwitch:
+// safe mode и глобальный стоп видны как режимы, точечный стоп — флагом).
+// Low-level: чтение флагов, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+constexpr ControlMode ControlModeOf(const KillSwitch &k) noexcept {
+  if (k.safe_mode)
+    return ControlMode::SafeMode;
+  if (k.global_halt)
+    return ControlMode::HaltOrders;
+  return ControlMode::Normal;
 }
 
 // What: заблокированы ли приказы плагина (глобально/точечно/safe mode).
@@ -536,15 +701,31 @@ inline SafeFailure FromFault(const char *plugin,
   return s;
 }
 
-// What: короткий текст сбоя в буфер («плагин выключен: причина»).
+// What: ключ локализации карточки сбоя (U-24, B4-7).
+// Low-level: константа, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view FailureKey() noexcept { return "user.failure.line"; }
+
+// What: короткий текст сбоя в буфер («плагин выключен: причина»)
+// с доступными действиями из лестницы восстановления.
 // Low-level: StrBuf-конкатенация, без вербов хоста.
 // Cost: без аллокаций (вместимость буфера вызывающего).
 // Thread: любой поток, любая фаза тика.
 template <size_t N>
-void FailureLine(const SafeFailure &s, ::fn::StrBuf<N> &out) noexcept {
-  out.Append(s.plugin);
-  out.Append(" off: ");
-  out.Append(s.short_msg);
+void FailureLine(const SafeFailure &s, ::fn::StrBuf<N> &out,
+                 Lang lang = Lang::En) noexcept {
+  out.Append(SafeStr(s.plugin));
+  out.Append(lang == Lang::Ru ? " выключен: " : " off: ");
+  out.Append(SafeStr(s.short_msg));
+  out.Append(" [actions:");
+  if (s.can_restart)
+    out.Append(" restart");
+  if (s.can_rollback)
+    out.Append(" rollback");
+  if (s.can_report)
+    out.Append(" report");
+  out.Append("]");
 }
 
 // ==================== Обновления (U-21) ====================
@@ -587,13 +768,21 @@ constexpr bool NeedsUpdate(::fn::ManifestVersion cur,
   return CmpVersions(cur, avail) < 0;
 }
 
-// What: строка обновления в буфер («плагин: a.b.c → x.y.z»).
+// What: ключ локализации строки обновления (U-24, B4-7).
+// Low-level: константа, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток, любая фаза тика.
+constexpr std::string_view UpdateKey() noexcept { return "user.update.line"; }
+
+// What: строка обновления в буфер («плагин: a.b.c → x.y.z») с ключом
+// списка изменений и версией отката, когда они заданы.
 // Low-level: StrBuf-конкатенация, без вербов хоста.
 // Cost: без аллокаций (вместимость буфера вызывающего).
 // Thread: любой поток, любая фаза тика.
 template <size_t N>
-void UpdateLine(const UpdateOffer &u, ::fn::StrBuf<N> &out) noexcept {
-  out.Append(u.plugin);
+void UpdateLine(const UpdateOffer &u, ::fn::StrBuf<N> &out,
+                Lang lang = Lang::En) noexcept {
+  out.Append(SafeStr(u.plugin));
   out.Append(": ");
   out.AppendUInt(u.from.major);
   out.Append(".");
@@ -607,17 +796,37 @@ void UpdateLine(const UpdateOffer &u, ::fn::StrBuf<N> &out) noexcept {
   out.Append(".");
   out.AppendUInt(u.to.patch);
   if (u.verb_break) {
-    out.Append(" (verb off: ");
-    out.Append(u.disabled_what != nullptr ? u.disabled_what : "?");
+    out.Append(lang == Lang::Ru ? " (возможность выключена: " : " (verb off: ");
+    out.Append(SafeStr(u.disabled_what));
     out.Append(")");
+  }
+  if (u.notes_key != nullptr && u.notes_key[0] != '\0') {
+    out.Append(" (notes: ");
+    out.Append(u.notes_key);
+    out.Append(")");
+  }
+  const ::fn::ManifestVersion kZero{};
+  const bool custom_rollback =
+      CmpVersions(u.rollback, u.from) != 0 &&
+      CmpVersions(u.rollback, kZero) != 0;
+  if (custom_rollback) {
+    out.Append(" [rollback ");
+    out.AppendUInt(u.rollback.major);
+    out.Append(".");
+    out.AppendUInt(u.rollback.minor);
+    out.Append(".");
+    out.AppendUInt(u.rollback.patch);
+    out.Append("]");
   }
 }
 
 // ==================== Отчёт о проблеме (U-22) ====================
 
-// What: сборка пакета для автора (U-22): версии, Fault, журнал ядра,
-// settings.json и — только по явному выбору — запись матча. Отправки из
-// модели нет (сети нет, U-26): SealForSend лишь фиксирует согласие.
+// What: сборка пакета для автора (U-22): версии хоста и плагина, Fault,
+// размеры журнала ядра и settings.json (сами логи и настройки лежат у
+// пользователя и прикладываются хостом только после ConfirmReport, U-26)
+// и — только по явному выбору — запись матча. Отправки из модели нет
+// (сети нет): SealForSend лишь фиксирует согласие.
 // Low-level: флаги + value-поля, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток.
@@ -627,9 +836,21 @@ struct ProblemReport {
   bool has_fault = false;
   bool with_match = false;   // запись матча: только IncludeMatchRecording
   bool confirmed = false;    // пользователь просмотрел Preview и согласился
+  uint32_t host_version = 0; // табличная версия хоста (0 = неизвестно)
+  ::fn::ManifestVersion plugin_version{}; // версия плагина из манифеста
   uint32_t core_log_bytes = 0;
   uint32_t settings_bytes = 0;
 };
+
+// What: зафиксировать версии хоста и плагина в отчёте.
+// Low-level: копия полей, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+inline void SetReportVersions(ProblemReport &r, uint32_t host_version,
+                              ::fn::ManifestVersion plugin_version) noexcept {
+  r.host_version = host_version;
+  r.plugin_version = plugin_version;
+}
 
 // What: указать плагин и сбой отчёта.
 // Low-level: копия полей, без вербов хоста.
@@ -658,27 +879,48 @@ inline void IncludeMatchRecording(ProblemReport &r) noexcept {
 // Thread: любой поток.
 inline void ConfirmReport(ProblemReport &r) noexcept { r.confirmed = true; }
 
-// What: содержимое пакета для просмотра перед отправкой (U-22): что внутри
-// и правда ли приложена запись матча.
+// What: ключ локализации просмотра отчёта (U-24, B4-7).
+// Low-level: константа, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr std::string_view ReportKey() noexcept { return "user.report.preview"; }
+
+// What: содержимое пакета для просмотра перед отправкой (U-22): версии,
+// что внутри и правда ли приложена запись матча.
 // Low-level: StrBuf-конкатенация, без вербов хоста.
 // Cost: без аллокаций (вместимость буфера вызывающего).
 // Thread: любой поток.
 template <size_t N>
-void PreviewReport(const ProblemReport &r,
-                   ::fn::StrBuf<N> &out) noexcept {
-  out.Append("plugin: ");
-  out.Append(r.plugin);
-  out.Append("\nfault: ");
-  out.Append(r.has_fault ? r.fault.msg : "(none)");
-  out.Append("\ncore log bytes: ");
+void PreviewReport(const ProblemReport &r, ::fn::StrBuf<N> &out,
+                   Lang lang = Lang::En) noexcept {
+  const bool ru = (lang == Lang::Ru);
+  out.Append(ru ? "плагин: " : "plugin: ");
+  out.Append(SafeStr(r.plugin));
+  out.Append(ru ? "\nсбой: " : "\nfault: ");
+  out.Append(r.has_fault ? SafeStr(r.fault.msg) : "(none)");
+  out.Append(ru ? "\nверсия хоста: " : "\nhost abi: ");
+  if (r.host_version != 0)
+    out.AppendUInt(dota::abi::AbiMajor(r.host_version));
+  else
+    out.Append("?");
+  out.Append(ru ? "\nверсия плагина: " : "\nplugin version: ");
+  out.AppendUInt(r.plugin_version.major);
+  out.Append(".");
+  out.AppendUInt(r.plugin_version.minor);
+  out.Append(".");
+  out.AppendUInt(r.plugin_version.patch);
+  out.Append(ru ? "\nжурнал ядра, байт: " : "\ncore log bytes: ");
   out.AppendUInt(r.core_log_bytes);
-  out.Append("\nsettings bytes: ");
+  out.Append(ru ? "\nнастройки, байт: " : "\nsettings bytes: ");
   out.AppendUInt(r.settings_bytes);
-  out.Append("\nmatch recording: ");
-  out.Append(r.with_match ? "INCLUDED (you attached it)"
-                          : "not included (stays on your disk)");
-  out.Append("\nconsent: ");
-  out.Append(r.confirmed ? "confirmed" : "NOT confirmed");
+  out.Append(ru ? "\nзапись матча: " : "\nmatch recording: ");
+  out.Append(r.with_match ? (ru ? "ПРИЛОЖЕНА (вы прикрепили)"
+                                : "INCLUDED (you attached it)")
+                          : (ru ? "не приложена (осталась у вас)"
+                                : "not included (stays on your disk)"));
+  out.Append(ru ? "\nсогласие: " : "\nconsent: ");
+  out.Append(r.confirmed ? (ru ? "подтверждено" : "confirmed")
+                         : (ru ? "НЕ подтверждено" : "NOT confirmed"));
 }
 
 // What: запечатать пакет для отправки: успех только после ConfirmReport

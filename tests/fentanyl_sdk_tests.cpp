@@ -40520,6 +40520,13 @@ bool RunSuiteSam218() {
     CHECK(same.host_ok);
     const Compat alien = CheckCompat(0x00010000u, 0x00020000u);
     CHECK(!alien.host_ok);
+    const Compat legacy = CheckCompat(dota::detail::kCurrentApiVersion,
+                                       dota::detail::kCurrentApiVersion, "");
+    CHECK(legacy.host_ok);
+    const Compat too_new =
+        CheckCompat(dota::detail::kCurrentApiVersion,
+                    dota::detail::kCurrentApiVersion, "NoSuchGroup>=1.0");
+    CHECK(!too_new.host_ok);
   }
 
   // 2. Два плагина спорят за юнит: арбитраж → панель → JSON.
@@ -40551,9 +40558,15 @@ bool RunSuiteSam218() {
     axe.load_ms = 0.5f;
     user::UpdateRow(panel, lion);
     user::UpdateRow(panel, axe);
+    CHECK(user::FindRow(panel, 0)->overridden_by ==
+          order_pipe::kNoPlugin);
+    CHECK(user::FindRow(panel, 1)->overridden_by ==
+          order_pipe::kNoPlugin);
     user::ApplyConflict(panel, journal[0]);
     CHECK(panel.n_conflicts == 1);
     CHECK(user::FindRow(panel, 0)->overrides_won == 1);
+    CHECK(user::FindRow(panel, 0)->overridden_by ==
+          order_pipe::kNoPlugin);
     CHECK(user::FindRow(panel, 1)->overridden_by == 0);
     ::fn::StrBuf<1024> js{};
     user::RenderJson(panel, js);
@@ -40562,24 +40575,82 @@ bool RunSuiteSam218() {
     CHECK(jv.find("\"loser\":1") != std::string_view::npos);
     CHECK(jv.find("\"name\":\"lion\"") != std::string_view::npos);
     CHECK(jv.find("\"overrides_won\":1") != std::string_view::npos);
+    CHECK(jv.find("\"state\":\"running\"") != std::string_view::npos);
+    CHECK(jv.find("\"overridden_by\":4294967295") !=
+          std::string_view::npos);
     ::fn::StrBuf<256> line{};
     user::ConflictLine(journal[0], "lion", "axe", line);
     CHECK(line.View().find("lion overrides axe") != std::string_view::npos);
+    user::ConflictLine(journal[0], nullptr, nullptr, line, user::Lang::Ru);
+    CHECK(line.View().find("перебил") != std::string_view::npos);
+  }
+
+  // 2b. Кольцо конфликтов со сдвигом, замена строки с сохранением
+  // счётчиков, пустой снимок и экранирование кавычек в JSON.
+  {
+    using namespace dota::user;
+    PanelSnapshot p{};
+    ::fn::StrBuf<64> empty{};
+    RenderJson(p, empty);
+    CHECK(empty.View() == "{\"plugins\":[],\"conflicts\":[]}");
+    PluginRow a{};
+    a.name = "a";
+    a.id = 7;
+    PluginRow b{};
+    b.name = "b";
+    b.id = 9;
+    UpdateRow(p, a);
+    UpdateRow(p, b);
+    for (uint32_t t = 0; t < kMaxPanelConflicts + 5; ++t) {
+      dota::order_pipe::Conflict c{};
+      c.tick = t;
+      c.winner = 7;
+      c.loser = 9;
+      c.why = "t";
+      ApplyConflict(p, c);
+    }
+    CHECK(p.n_conflicts == kMaxPanelConflicts);
+    CHECK(p.conflicts[0].tick == 5);
+    CHECK(p.conflicts[kMaxPanelConflicts - 1].tick ==
+          kMaxPanelConflicts + 4);
+    CHECK(FindRow(p, 7)->overrides_won == kMaxPanelConflicts + 5);
+    CHECK(FindRow(p, 9)->overridden_by == 7);
+    PluginRow a2{};
+    a2.name = "a";
+    a2.id = 7;
+    a2.active_orders = 3;
+    UpdateRow(p, a2);
+    CHECK(FindRow(p, 7)->active_orders == 3);
+    CHECK(FindRow(p, 7)->overrides_won == kMaxPanelConflicts + 5);
+    CHECK(FindRow(p, 7)->overridden_by == order_pipe::kNoPlugin);
+    PanelSnapshot q{};
+    PluginRow e{};
+    e.name = "a\"b";
+    e.id = 3;
+    UpdateRow(q, e);
+    ::fn::StrBuf<256> jq{};
+    RenderJson(q, jq);
+    CHECK(jq.View().find("a\\\"b") != std::string_view::npos);
   }
 
   // 3. Observe + kill switch (глобальный, на плагин, safe mode).
   {
     using namespace dota::user;
     KillSwitch ks{};
+    CHECK(ControlModeOf(ks) == ControlMode::Normal);
     CHECK(!IsBlocked(ks, 1));
-    HaltPlugin(ks, 1);
+    CHECK(HaltPlugin(ks, 1));
+    CHECK(!HaltPlugin(ks, kMaxPanelPlugins));
     CHECK(IsBlocked(ks, 1) && !IsBlocked(ks, 0));
-    UnhaltPlugin(ks, 1);
+    CHECK(UnhaltPlugin(ks, 1));
+    CHECK(!UnhaltPlugin(ks, kMaxPanelPlugins));
     CHECK(!IsBlocked(ks, 1));
     EngageGlobal(ks);
+    CHECK(ControlModeOf(ks) == ControlMode::HaltOrders);
     CHECK(IsBlocked(ks, 0) && IsBlocked(ks, 1));
     ReleaseGlobal(ks);
     ks.safe_mode = true;
+    CHECK(ControlModeOf(ks) == ControlMode::SafeMode);
     CHECK(IsBlocked(ks, 3));
     ks.safe_mode = false;
     CHECK(ModeKey(ControlMode::HaltOrders) == "user.mode.halt_orders");
@@ -40587,10 +40658,12 @@ bool RunSuiteSam218() {
     PluginRow r{};
     r.name = "evade";
     r.id = 2;
-    r.observe = true;
-    r.state = PluginState::Observed;
+    NoteObserve(r, true);
     UpdateRow(p, r);
     CHECK(FindRow(p, 2)->observe);
+    CHECK(IsObserved(*FindRow(p, 2)));
+    NoteObserve(*FindRow(p, 2), false);
+    CHECK(!IsObserved(*FindRow(p, 2)));
   }
 
   // 4. Безопасный сбой: короткое сообщение без стека.
@@ -40605,7 +40678,9 @@ bool RunSuiteSam218() {
     CHECK(msg.View().find("evade off: tick watchdog 3s") !=
           std::string_view::npos);
     CHECK(msg.View().find(".cpp") == std::string_view::npos);
+    CHECK(msg.View().find("restart") != std::string_view::npos);
     CHECK(s.can_restart && s.can_rollback && s.can_report);
+    CHECK(!FailureKey().empty());
   }
 
   // 5. Обновления: новее → предложить; сломанный глагол гасит возможность.
@@ -40626,6 +40701,10 @@ bool RunSuiteSam218() {
     UpdateLine(u, line);
     CHECK(line.View().find("1.2.0 -> 1.3.0") != std::string_view::npos);
     CHECK(line.View().find("Orders_Submit") != std::string_view::npos);
+    CHECK(line.View().find("user.changelog.evade.1_3_0") !=
+          std::string_view::npos);
+    CHECK(line.View().find("[rollback") == std::string_view::npos);
+    CHECK(!UpdateKey().empty());
   }
 
   // 6. Отчёт: приватность — матч только по явному выбору, пакет только
@@ -40635,10 +40714,14 @@ bool RunSuiteSam218() {
     ProblemReport r{};
     r.core_log_bytes = 1234;
     r.settings_bytes = 56;
+    const ::fn::ManifestVersion kPv{1, 2, 0};
+    SetReportVersions(r, dota::detail::kCurrentApiVersion, kPv);
     const ::fn::Fault f = ::fn::Fault::Make(::fn::FaultCode::Assert, "boom");
     SetReportFault(r, "evade", f);
     ::fn::StrBuf<512> pv{};
     PreviewReport(r, pv);
+    CHECK(pv.View().find("1.2.0") != std::string_view::npos);
+    CHECK(!ReportKey().empty());
     CHECK(pv.View().find("not included (stays on your disk)") !=
           std::string_view::npos);
     CHECK(pv.View().find("NOT confirmed") != std::string_view::npos);
