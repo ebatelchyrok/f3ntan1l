@@ -276,8 +276,9 @@ public:
       static_assert(Tr::kBytes <= schema::kFieldArrayProbeBytes,
                     "handle array exceeds the generated probe budget");
       uint8_t raw[schema::kFieldArrayProbeBytes];
-      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, raw,
-                                           size_t(n) * Tr::kStride))
+      if (!detail::g_Api->Schema_ReadField(
+              h_, mod_, std::span<const Hash32>(path, 1), raw,
+              size_t(n) * Tr::kStride))
         return 0;
       for (uint32_t i = 0; i < n; ++i) {
         CHandle ch{};
@@ -291,8 +292,9 @@ public:
     } else {
       static_assert(sizeof(Elem) == Tr::kStride,
                     "array element size and dump stride diverged");
-      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, out.data(),
-                                           size_t(n) * Tr::kStride))
+      if (!detail::g_Api->Schema_ReadField(
+              h_, mod_, std::span<const Hash32>(path, 1), out.data(),
+              size_t(n) * Tr::kStride))
         return 0;
       return n;
     }
@@ -315,7 +317,8 @@ public:
     if constexpr (Tr::kHandleWire) {
       // Read the prefix up to this element, then widen its 4 wire bytes.
       uint8_t probe[schema::kFieldArrayProbeBytes];
-      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, probe, need))
+      if (!detail::g_Api->Schema_ReadField(
+              h_, mod_, std::span<const Hash32>(path, 1), probe, need))
         return {};
       CHandle ch{};
       const uint8_t *src = probe + size_t(index) * Tr::kStride;
@@ -325,7 +328,8 @@ public:
       return fn::Option<Elem>{ch.to_handle()};
     } else {
       uint8_t probe[schema::kFieldArrayProbeBytes];
-      if (!detail::g_Api->Schema_ReadField(h_, mod_, path, probe, need))
+      if (!detail::g_Api->Schema_ReadField(
+              h_, mod_, std::span<const Hash32>(path, 1), probe, need))
         return {};
       Elem out{};
       uint8_t *dst = reinterpret_cast<uint8_t *>(&out);
@@ -374,7 +378,8 @@ public:
     // kInline implies the dump authored char[N]; kCapacity is that exact N.
     char raw[Tr::kCapacity ? Tr::kCapacity : 1];
     const Hash32 path[1] = {Tr::kHash};
-    if (!detail::g_Api->Schema_ReadField(h_, mod_, path, raw, sizeof(raw)))
+    if (!detail::g_Api->Schema_ReadField(
+            h_, mod_, std::span<const Hash32>(path, 1), raw, sizeof(raw)))
       return 0;
     size_t len = 0;
     while (len < sizeof(raw) && raw[len] != '\0')
@@ -397,7 +402,8 @@ public:
     if (!detail::g_Api || !detail::g_Api->Schema_ReadField)
       return 0;
     const Hash32 path[1] = {Tr::kHash};
-    detail::g_Api->Schema_ReadField(h_, mod_, path, &ptr, sizeof(ptr));
+    detail::g_Api->Schema_ReadField(h_, mod_, std::span<const Hash32>(path, 1),
+                                      &ptr, sizeof(ptr));
     return ptr;
   }
 
