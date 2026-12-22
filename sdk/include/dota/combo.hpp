@@ -86,6 +86,22 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
   return plan;
 }
 
+// What: сколько заклинаний пула доступно прямо сейчас (§24.12).
+// Low-level: CAbility::Ready + ManaCost против маны героя, без новых вербов.
+// Cost: два чтения на заклинание; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
+  if (!me || !me.IsAlive())
+    return 0;
+  const float mana = me.Mana().ValueOr(0.0f);
+  size_t n = 0;
+  for (const CAbility &spell : pool) {
+    if (spell && spell.Ready() && spell.ManaCost() <= mana + 0.01f)
+      ++n;
+  }
+  return n;
+}
+
 // Issue every step of a plan built by PlanCombo. Pops Linken's first when a
 // unit-target step is shielded and a popper is available; aborts (false) on
 // the first step that is no longer castable.

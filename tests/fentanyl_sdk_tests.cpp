@@ -36625,6 +36625,218 @@ bool RunSuiteSam225(const HostBindings &host) {
   return true;
 }
 
+namespace suite_sam214 {
+fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param);
+} // namespace suite_sam214
+
+namespace sam232rec {
+
+// Record-тест области: тик с кодом ордера области пишется в codec-запись,
+// перечитывается побайтово, мутация видна как diff первого поля.
+inline bool Check(uint32_t area, uint32_t order) {
+  using namespace fentanyl::replay;
+  ReplayTick t = suite_sam214::MakeTick(5000 + area, static_cast<int32_t>(area));
+  t.orders[0].order = order;
+  const std::vector<ReplayTick> ticks{t};
+  const std::vector<uint8_t> bytes = EncodeFile("sam232", ticks);
+  ReplayFile file{};
+  std::string err;
+  CHECK(DecodeFile(bytes, file, err));
+  CHECK(err.empty());
+  CHECK(file.ticks.size() == 1);
+  CHECK(CompareOutputs(ticks, file.ticks).empty());
+  CHECK(EncodeFile(file.plugin_name, file.ticks) == bytes);
+  std::vector<ReplayTick> bad = file.ticks;
+  bad[0].orders[0].int_param = static_cast<int32_t>(area) + 1;
+  CHECK(!CompareOutputs(file.ticks, bad).empty());
+  return true;
+}
+
+} // namespace sam232rec
+
+// SAM-232 [В5-7]: каталог областей 24.5/24.6/24.11-24.15/24.24-24.28.
+// По каждой области: один сценарий MockWorld + один record-тест на записи.
+bool RunSuiteSam232(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-232] combat & items areas 24.5/24.6/24.11-15/24.24-28...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CHero lina(Handle{s.hero});
+  const CHero foe(Handle{s.enemy_hero});
+  const CNPC creep(Handle{s.enemy_creep});
+  const CAbility laguna(Handle{s.laguna});
+  const CAbility lsa(Handle{s.lsa});
+  const CItem blink(Handle{s.blink});
+
+  // 24.5. Сборки: следующий компонент и стоимость из host_data, не констант.
+  {
+    CHECK(build::BuildCost(ItemId::Blink).amount == 2250);
+    const ItemId build_list[2] = {ItemId::Blink, ItemId::Bottle};
+    const build::BuyStep step = build::NextBuy(lina, build_list);
+    CHECK(step.next_component == ItemId::Blink);
+    CHECK(step.buy_now == ItemId::Blink);
+    CHECK(step.missing.amount == 0);
+    CHECK(sam232rec::Check(5, 205));
+  }
+
+  // 24.11. Драки: угроза и ценность цели, иллюзия дешевле настоящей цели.
+  {
+    HeroInfo ill{};
+    ill.kind = EntityKind::Hero;
+    ill.team = Enum::TeamNum::Dire;
+    ill.is_alive = true;
+    ill.is_illusion = true;
+    ill.pos = {1500.0f, 0.0f, 128.0f};
+    ill.hp = 500.0f;
+    ill.max_hp = 500.0f;
+    ill.armor = 4.0f;
+    const CNPC illusion(Handle{host.MockSpawnUnit(
+        &ill, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(clones::KindOf(illusion) == clones::Kind::Illusion);
+    const float threat_foe = fight::ThreatOf(lina, foe);
+    const float threat_ill = fight::ThreatOf(lina, illusion);
+    CHECK(threat_foe > threat_ill);
+    const float value = fight::ValueOf(foe);
+    CHECK(value > 700.0f && value < 900.0f); // 700 hp / mult(2.0 брони)
+    CHECK(fight::ThreatOf(lina, CHero{}) == 0.0f);
+    CHECK(fight::ValueOf(CNPC{}) == 0.0f);
+    CHECK(sam232rec::Check(11, 211));
+  }
+
+  // 24.12. Комбо: сколько заклинаний пула доступно прямо сейчас.
+  {
+    ActionInfo cd_info{};
+    cd_info.level = 1;
+    cd_info.is_learned = true;
+    cd_info.is_ready = false;
+    cd_info.cd_rem = 5.0f;
+    cd_info.mana_cost = 100.0f;
+    cd_info.behavior = Enum::AbilityBehavior::UnitTarget;
+    const CAbility cd(Handle{host.MockAddAction(s.hero, &cd_info, "sam232_cd", 0, 0)});
+    CHECK(!cd.Ready());
+    const CAbility pool[3] = {laguna, lsa, cd};
+    CHECK(combo::ReadyCount(lina, pool) == 2);
+    CHECK(combo::ReadyCount(lina, std::span<const CAbility>{}) == 0);
+    CHECK(combo::ReadyCount(CHero{}, pool) == 0);
+    CHECK(sam232rec::Check(12, 212));
+  }
+
+  // 24.13. Уклонения: угрозы в окне + правило «не тратить на безвредное».
+  {
+    CHECK(dodge::IncomingCount(creep, Duration{10.0f}) >= 1);
+    CHECK(dodge::IncomingCount(creep, Duration{0.0f}) == 0);
+    CHECK(dodge::IncomingCount(CNPC{}, Duration{1.0f}) == 0);
+    const Health full{1000};
+    CHECK(dodge::WorthDodging(Damage{300.0f}, full, 0.25f));
+    CHECK(!dodge::WorthDodging(Damage{300.0f}, full, 0.5f));
+    CHECK(!dodge::WorthDodging(Damage{300.0f}, full, 0.0f));
+    CHECK(!dodge::WorthDodging(Damage{300.0f}, Health{}, 0.25f));
+    CHECK(sam232rec::Check(13, 213));
+  }
+
+  // 24.14. Кайт: цикл атаки из вербов + посадка снаряда по формуле.
+  {
+    const attack::Cycle c = attack::CycleOf(lina);
+    CHECK(c.ranged);
+    CHECK(c.point.seconds > 0.0f && c.interval.seconds > c.point.seconds);
+    CHECK(c.projectile_speed > 0.0f);
+    CHECK_NEAR(attack::LandsAfter(c, Distance{670.0f}).seconds,
+               c.point.seconds + 670.0f / c.projectile_speed, 1e-3f);
+    combat::Orbwalker ow;
+    CHECK(ow.Step(lina, CNPC{}, WorldPos{100.0f, 0.0f, 128.0f}) ==
+          combat::Orbwalker::Action::None);
+    CHECK(sam232rec::Check(14, 214));
+  }
+
+  // 24.15. Микро: иллюзия классифицируется, владелец читается.
+  {
+    HeroInfo sum{};
+    sum.kind = EntityKind::Hero;
+    sum.team = Enum::TeamNum::Radiant;
+    sum.is_alive = true;
+    sum.pos = {1600.0f, 0.0f, 128.0f};
+    sum.hp = 500.0f;
+    sum.max_hp = 500.0f;
+    const CNPC unit(Handle{host.MockSpawnUnit(
+        &sum, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(clones::KindOf(unit) != clones::Kind::Illusion);
+    CHECK(!micro::IsControlledBy(unit, lina)); // в моке хозяин не проставлен
+    CHECK(!micro::IsControlledBy(CNPC{}, lina));
+    CHECK(!micro::IsControlledBy(unit, CHero{}));
+    CHECK(sam232rec::Check(15, 215));
+  }
+
+  // 24.24. Выживание: прогноз HP ниже текущего под входящим уроном.
+  {
+    const float hp = static_cast<float>(creep.Health().ValueOr(0));
+    const float pred =
+        HealthPrediction::PredictHP(creep, lina.AttackLandingTime(creep));
+    CHECK(pred < hp);
+    CHECK(HealthPrediction::IncomingDamage(creep, Duration{2.0f}).value >= 0.0f);
+    CHECK(sam232rec::Check(24, 224));
+  }
+
+  // 24.25. Механики героев: типизированные пакеты резолвятся статически.
+  {
+    CHECK(heroes::Lion::kHeroId == HeroId::Lion);
+    CHECK(heroes::Invoker::kHeroId == HeroId::Invoker);
+    CHECK(!db::TalentsFor(HeroId::Lion).empty());
+    CHECK(sam232rec::Check(25, 225));
+  }
+
+  // 24.26. Таланты: невыученный талант мока читается как невыученный.
+  {
+    const std::span<const AbilityId> talents = db::TalentsFor(HeroId::Lion);
+    CHECK(!talents.empty());
+    CHECK(!lina.TalentIsLearned(talents[0]));
+    CHECK(sam232rec::Check(26, 226));
+  }
+
+  // 24.6. Инвентарь: гвард перекладки + ордер Swap, журнал чистится.
+  {
+    CHECK(blink);
+    CHECK(inv::IsCombatSlot(Enum::InventorySlot::Slot1));
+    CHECK(!inv::IsCombatSlot(Enum::InventorySlot::Backpack1));
+    CHECK(inv::CanSwap(lina, blink, Enum::InventorySlot::Backpack1));
+    CHECK(!inv::CanSwap(lina, blink, Enum::InventorySlot::Slot1));
+    CHECK(!inv::CanSwap(lina, CItem{}, Enum::InventorySlot::Backpack1));
+    CHECK(!inv::Swap(lina, Enum::InventorySlot::Slot1,
+                     Enum::InventorySlot::Slot1));
+    CHECK(inv::Swap(lina, Enum::InventorySlot::Slot1,
+                    Enum::InventorySlot::Backpack1));
+    (void)PopAllOrders(host);
+    CHECK(sam232rec::Check(6, 206));
+  }
+
+  // 24.27. Невидимость: детекшен сентри + нулевые состояния осведомлённости.
+  {
+    WardInfoAbi sentry{};
+    sentry.team = Enum::TeamNum::Radiant;
+    sentry.is_sentry = true;
+    sentry.pos = {1000.0f, 1000.0f, 128.0f};
+    host.MockAddWard(&sentry);
+    CHECK_NEAR(vision::TrueSightAt(Vector{1000.0f, 1000.0f, 128.0f},
+                                    Enum::TeamNum::Radiant)
+                   .units,
+               1000.0f, 1e-3f);
+    CHECK(awareness::EstimatedCooldown(CAbility{}).seconds == 0.0f);
+    CHECK(!awareness::IsConfirmedRealHero(CEntity{}));
+    CHECK(sam232rec::Check(27, 227));
+  }
+
+  // 24.28. Ауры: не-аура классифицируется, пустой модификатор нулевой.
+  {
+    const CModifier regen(Handle{s.buff});
+    CHECK(regen);
+    CHECK(!regen.IsAura());
+    CHECK(!regen.AuraOwner());
+    CHECK(vscript::GetAuraRadius(CModifier{}).units == 0.0f);
+    CHECK(sam232rec::Check(28, 228));
+  }
+
+  std::printf("[Suite SAM-232] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteSam201(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace dota;
@@ -40393,6 +40605,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam211();
   ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteSam225(host);
+  ok = ok && RunSuiteSam232(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
