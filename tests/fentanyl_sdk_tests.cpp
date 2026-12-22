@@ -36911,6 +36911,270 @@ bool RunSuiteSam232(const HostBindings &host) {
   return true;
 }
 
+namespace sam238rec {
+
+// Record-тест области: тик с кодом ордера области пишется в codec-запись,
+// перечитывается побайтово, мутация видна как diff первого поля.
+inline bool Check(uint32_t area, uint32_t order) {
+  using namespace fentanyl::replay;
+  ReplayTick t = suite_sam214::MakeTick(6000 + area, static_cast<int32_t>(area));
+  t.orders[0].order = order;
+  const std::vector<ReplayTick> ticks{t};
+  const std::vector<uint8_t> bytes = EncodeFile("sam238", ticks);
+  ReplayFile file{};
+  std::string err;
+  CHECK(DecodeFile(bytes, file, err));
+  CHECK(err.empty());
+  CHECK(file.ticks.size() == 1);
+  CHECK(CompareOutputs(ticks, file.ticks).empty());
+  CHECK(EncodeFile(file.plugin_name, file.ticks) == bytes);
+  std::vector<ReplayTick> bad = file.ticks;
+  bad[0].orders[0].int_param = static_cast<int32_t>(area) + 1;
+  CHECK(!CompareOutputs(file.ticks, bad).empty());
+  return true;
+}
+
+} // namespace sam238rec
+
+// SAM-238 [В5-8]: каталог областей 24.1-24.4/24.7-24.9/24.16-24.17/24.19/24.22.
+// По каждой области: один сценарий MockWorld + один record-тест на записи.
+bool RunSuiteSam238(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-238] map & farm areas 24.1-4/24.7-9/24.16-17/24.19/24.22...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CHero lina(Handle{s.hero});
+  const CHero foe(Handle{s.enemy_hero});
+  const CNPC creep(Handle{s.enemy_creep});
+  const CNPC allied_creep(Handle{s.allied_creep});
+  const CAbility laguna(Handle{s.laguna});
+
+  // 24.1. Линия: волны из крипов мока, фронт и точка встречи, агро/деагро.
+  {
+    const auto waves = lane::WavesStream();
+    CHECK(waves.Size() == 2u);
+    const Enum::LaneId lane = waves[0].lane;
+    const LaneClashPredictionAbi eq = lane::Equilibrium(lane);
+    CHECK(eq.lane == lane);
+    const Vector meet = lane::Meet(lane);
+    CHECK(meet.Dist2D(eq.clash_pos) == 0.0f);
+    CHECK(meet.Dist2D(lane::PredictClash(lane).clash_pos) == 0.0f);
+    CHECK(Entities::LaneCreeps().Size() == 2u);
+    CHECK(Aggro::TriggerCreepAggro(allied_creep, foe));
+    CHECK(Aggro::DropTowerAggro(creep, CNPC(Handle{s.enemy_tower})));
+    CHECK(!Aggro::TriggerCreepAggro(CNPC{}, foe));
+    CHECK(!Aggro::DropCreepAggro(CNPC{}, allied_creep));
+    const auto orders = PopAllOrders(host);
+    CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
+    CHECK(sam238rec::Check(1, 201));
+  }
+
+  // 24.2. Ласт-хиты: окно убийства, цикл атаки, прогноз урона.
+  {
+    HeroInfo tiny_info{};
+    tiny_info.kind = EntityKind::Creep;
+    tiny_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    tiny_info.team = Enum::TeamNum::Dire;
+    tiny_info.is_alive = true;
+    tiny_info.pos = {100.0f, 0.0f, 128.0f};
+    tiny_info.hp = 10.0f;
+    tiny_info.max_hp = 550.0f;
+    const CNPC tiny(Handle{host.MockSpawnUnit(
+        &tiny_info, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane",
+        false)});
+    const auto kw = attack::KillWindow(lina, tiny);
+    CHECK(kw.Confidence() == 1.0f);
+    CHECK(kw.Raw().seconds == 0.0f);
+    CHECK(kw.Value(0.9f).HasValue());
+    const auto kw_none = attack::KillWindow(lina, CNPC{});
+    CHECK(kw_none.Confidence() == 0.0f);
+    CHECK(!kw_none.Value(0.9f).HasValue());
+    CHECK(attack::KillWindow(lina, creep).Confidence() ==
+          (HealthPrediction::CanKillWithAttack(lina, creep) ? 1.0f : 0.0f));
+    CHECK(!HealthPrediction::CanLastHitAfterTowerHit(CNPC{}, creep));
+    const attack::Cycle c = attack::CycleOf(lina);
+    CHECK(c.ranged);
+    CHECK_NEAR(attack::LandsAfter(c, Distance{670.0f}).seconds,
+               c.point.seconds + 670.0f / c.projectile_speed, 1e-3f);
+    CHECK(damage::Predict(lina, laguna, foe).Raw().value > 0.0f);
+    const auto plan = farm::BestLastHit(lina);
+    CHECK(plan.HasValue() && plan->expected.value > 0.0f);
+    CHECK(sam238rec::Check(2, 202));
+  }
+
+  // 24.3. Фарм: лагеря, безопасность точки, ценность крипа.
+  {
+    HeroInfo camp_creep{};
+    camp_creep.kind = EntityKind::Creep;
+    camp_creep.name_hash = static_cast<Hash32>(UnitClassId::CreepNeutral);
+    camp_creep.team = Enum::TeamNum::Neutral;
+    camp_creep.is_alive = true;
+    camp_creep.pos = {3200.0f, -4500.0f, 128.0f};
+    camp_creep.hp = 400.0f;
+    camp_creep.max_hp = 400.0f;
+    host.MockSpawnUnit(&camp_creep, "C_DOTA_BaseNPC_Creep_Neutral",
+                       "C_DOTA_BaseNPC_Creep_Neutral", false);
+    const auto boxes = Camps::AllStream();
+    CHECK(boxes.Size() == 4u);
+    const auto near = Camps::NearestUnclear(Vector{0.0f, 0.0f, 128.0f});
+    CHECK(near.HasValue());
+    const auto spot = farm::SafeFarmSpot(lina, Distance{6000.0f});
+    CHECK(spot.HasValue());
+    CHECK(World::IsPositionSafeForFarming(*spot, lina));
+    CHECK(World::EnemyHeroesNearCount(*spot, lina, Distance{1400.0f}) == 0u);
+    CHECK(monitors::GetNeutralCampsStream().Size() == 0u);
+    CHECK(creep.GoldBountyMin() == 38);
+    CHECK(creep.GoldBountyMax() == 44);
+    CHECK(creep.GoldBountyAvg() == 41);
+    const auto eta = nav::Eta(Distance{600.0f}, Speed{300.0f}, 0.0f);
+    CHECK_NEAR(eta.Raw().seconds, 2.0f, 1e-5f);
+    CHECK(Entities::NeutralCreeps().Size() >= 1u);
+    CHECK(sam238rec::Check(3, 203));
+  }
+
+  // 24.4. Стаки: минутная фаза, окно, время подхода.
+  {
+    CHECK_NEAR(GameRules::MinutePhase().seconds, 50.0f, 1e-3f);
+    CHECK(!GameRules::IsInStackPullWindow());
+    CHECK_NEAR(mapobj::NextWindowIn(170.0f, 60.0f, 53.0f).seconds, 3.0f,
+               1e-3f);
+    CHECK(!mapobj::WindowOpen(170.0f, 60.0f, 53.0f, 2.5f));
+    CHECK(mapobj::WindowOpen(174.0f, 60.0f, 53.0f, 2.5f));
+    const auto boxes = Camps::AllStream();
+    CHECK(boxes.Size() > 0u);
+    const auto pt = stack::PullTime(lina, boxes[0]);
+    CHECK(pt.Confidence() == 1.0f);
+    CHECK(pt.Raw().seconds > 0.0f);
+    CHECK(stack::PullTime(CNPC{}, boxes[0]).Confidence() == 0.0f);
+    CHECK(monitors::GetNeutralCampsStream().Size() == 0u);
+    CHECK(sam238rec::Check(4, 204));
+  }
+
+  // 24.7. Курьер: состояние, владелец, ETA доставки.
+  {
+    const CCourier c(Handle{s.courier});
+    CHECK(c);
+    CHECK(c.State() == Enum::CourierState::DeliveringItems);
+    CHECK(c.IsFlying());
+    CHECK(c.RespawnRemaining().seconds == 0.0f);
+    CHECK(c.GetOwner().Id() == lina.Id());
+    CHECK(Couriers::AlliedStream().Size() == 1u);
+    CHECK(Couriers::Local().Id() == c.Id());
+    const Vector home{0.0f, 0.0f, 128.0f};
+    const auto eta = courier::DeliveryEta(c, home);
+    CHECK(eta.Confidence() == 1.0f);
+    CHECK(eta.Raw().seconds >= 0.0f);
+    CHECK(courier::DeliveryEta(CCourier{}, home).Confidence() == 0.0f);
+    CHECK(sam238rec::Check(7, 207));
+  }
+
+  // 24.8. Обзор: сентри-детект, покрытие, эвристика точки.
+  {
+    WardInfoAbi sentry{};
+    sentry.team = Enum::TeamNum::Radiant;
+    sentry.is_sentry = true;
+    sentry.pos = {1000.0f, 1000.0f, 128.0f};
+    host.MockAddWard(&sentry);
+    CHECK_NEAR(vision::TrueSightAt(Vector{1000.0f, 1000.0f, 128.0f},
+                                    Enum::TeamNum::Radiant)
+                   .units,
+               1000.0f, 1e-3f);
+    CHECK(vision::TrueSightAt(Vector{1000.0f, 1000.0f, 128.0f},
+                              Enum::TeamNum::Dire)
+              .units == 0.0f);
+    const Vector ward_pos{-100.0f, 200.0f, 128.0f};
+    CHECK(vision::ObservedAt(ward_pos, Enum::TeamNum::Radiant));
+    CHECK(!vision::ObservedAt(Vector{5000.0f, 5000.0f, 128.0f},
+                              Enum::TeamNum::Radiant));
+    CHECK(vision::CoveredByWard(ward_pos, ward_pos, Distance{1600.0f}));
+    CHECK(!vision::CoveredByWard(Vector{5000.0f, 5000.0f, 128.0f}, ward_pos,
+                                 Distance{1600.0f}));
+    const auto obs = map_aware::WardSpot(Vector{0.0f, 0.0f, 128.0f}, false);
+    CHECK(obs.HasValue());
+    const auto sen = map_aware::WardSpot(Vector{0.0f, 0.0f, 128.0f}, true);
+    CHECK(sen.HasValue());
+    CHECK(World::WardSpots().size() == 100u);
+    CHECK(sam238rec::Check(8, 208));
+  }
+
+  // 24.9. Осведомлённость: враги рядом, нулевые состояния, опасность пути.
+  {
+    const Vector here = lina.Pos().ValueOr(Vector{});
+    CHECK(World::EnemyHeroesNearCount(here, lina, Distance{1400.0f}) == 1u);
+    CHECK(World::EnemyHeroesNearCount(here, lina, Distance{10.0f}) == 0u);
+    CHECK(awareness::EstimatedCooldown(CAbility{}).seconds == 0.0f);
+    CHECK(!awareness::IsConfirmedRealHero(CEntity{}));
+    CHECK(!awareness::IsSuspectedIllusion(CEntity{}));
+    const auto missing = Entities::Heroes().EnemiesOf(
+        lina).Where([](const CHero &h) noexcept { return h.IsDormant(); });
+    CHECK(missing.Size() == 0u);
+    const map_aware::DangerField field = map_aware::PathDanger(
+        here, Vector{800.0f, 0.0f, 128.0f});
+    CHECK(field.score > 0.0f);
+    CHECK(sam238rec::Check(9, 209));
+  }
+
+  // 24.16. Рошан и строения: статус, таймер, башни, глиф.
+  {
+    const monitors::RoshanStatus st = monitors::GetRoshanStatus();
+    CHECK(st.is_alive);
+    const timers::Timers t{};
+    CHECK(t.Next<timers::Roshan>().seconds == 0.0f);
+    CHECK(t.Next<timers::Tormentor>().seconds == -1.0f);
+    CHECK(t.Next<timers::Outpost>().seconds == -1.0f);
+    CHECK(Entities::Towers().Size() == 2u);
+    CHECK(Entities::Buildings().Size() == 2u);
+    CHECK(TeamActions::CanUseGlyph());
+    CHECK(!CTormentor{});
+    CHECK(sam238rec::Check(16, 216));
+  }
+
+  // 24.17. Руны: ближайшая, таймеры, бутылка.
+  {
+    const auto next = runes::Next(lina);
+    CHECK(next.HasValue());
+    CHECK(next->rune == Enum::RuneType::Bounty);
+    CHECK(next->in.seconds == 0.0f);
+    CHECK(next->pos.Dist2D(Vector{180.0f, -30.0f, 128.0f}) == 0.0f);
+    CHECK_NEAR(GameRules::NextBountyRuneIn().seconds, 70.0f, 1e-3f);
+    CHECK_NEAR(GameRules::NextPowerRuneIn().seconds, 190.0f, 1e-3f);
+    CHECK_NEAR(GameRules::NextWisdomIn().seconds, 250.0f, 1e-3f);
+    CHECK_NEAR(GameRules::NextLotusIn().seconds, 10.0f, 1e-3f);
+    CHECK(CBottle(Handle{s.bottle}).RuneType() == Enum::RuneType::Haste);
+    CHECK(sam238rec::Check(17, 217));
+  }
+
+  // 24.19. Таймеры: теги, фаза минуты, sentinel без источника.
+  {
+    const timers::Timers t{};
+    CHECK_NEAR(t.Next<timers::PowerRune>().seconds,
+               GameRules::NextPowerRuneIn().seconds, 1e-6f);
+    CHECK_NEAR(t.Next<timers::BountyRune>().seconds, 70.0f, 1e-3f);
+    CHECK_NEAR(t.Next<timers::Night>().seconds, 150.0f, 1e-3f);
+    CHECK(t.Next<timers::Day>().seconds == 0.0f);
+    CHECK_NEAR(GameRules::MinutePhase().seconds, 50.0f, 1e-3f);
+    CHECK_NEAR(GameRules::GetGameTime(), 200.0f, 1e-3f);
+    CHECK(!fn::timers::Timer{});
+    CHECK(sam238rec::Check(19, 219));
+  }
+
+  // 24.22. Телепорты: пусто в моке, ETA и угроза точке.
+  {
+    monitors::TeleportInfo tp_buf[16]{};
+    CHECK(monitors::GetActiveTeleportsInto(
+              std::span<monitors::TeleportInfo>(tp_buf, 16)) == 0u);
+    CHECK(monitors::GetActiveTeleportsStream().Size() == 0u);
+    CHECK(!World::HasIncomingEnemyTeleportNear(Vector{0.0f, 0.0f, 128.0f},
+                                               lina, Distance{1800.0f}));
+    const auto e = nav::Eta(Distance{600.0f}, Speed{300.0f}, 1.0f);
+    CHECK_NEAR(e.Raw().seconds, 3.0f, 1e-5f);
+    CHECK_NEAR(e.Confidence(), 0.5f, 1e-5f);
+    CHECK(sam238rec::Check(22, 222));
+  }
+
+  std::printf("[Suite SAM-238] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteSam201(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace dota;
@@ -41666,6 +41930,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteSam225(host);
   ok = ok && RunSuiteSam232(host);
+  ok = ok && RunSuiteSam238(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
