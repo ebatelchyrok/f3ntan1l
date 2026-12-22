@@ -20,6 +20,7 @@
 #include <dota/proto_wire.hpp>
 #include <dota/q.hpp>
 #include <dota/reload.hpp>
+#include <dota/world_graph.hpp>
 #include <dota/scopes.hpp>
 #include <dota/services.hpp>
 #include <dota/systems.hpp>
@@ -36297,6 +36298,233 @@ bool RunSuiteSam202(const HostBindings &host,
   return true;
 }
 
+struct SuiteSam215WhyCase {
+  State state;
+  BuffId id;
+  const char *buff_name;
+  float duration;
+  int32_t stacks;
+  bool is_debuff;
+  uint64_t caster;
+  bool held;
+};
+
+bool RunSuiteSam215(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-215] B5-1: world graph, Why(), catalog, names...\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const float t = 200.0f;
+  const CNPC me(Handle{s.hero});
+
+  // 1. Why() on 10 states: source modifier, caster, remaining, stacks.
+  HeroInfo vinfo{};
+  vinfo.kind = EntityKind::Creep;
+  vinfo.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+  vinfo.team = Enum::TeamNum::Dire;
+  vinfo.is_alive = true;
+  vinfo.is_dormant = false;
+  vinfo.pos = {500.0f, 100.0f, 128.0f};
+  vinfo.hp = 550.0f;
+  vinfo.max_hp = 550.0f;
+  vinfo.move_speed = 325.0f;
+  vinfo.attack_range = 100.0f;
+  const uint64_t victim_raw = host.MockSpawnUnit(
+      &vinfo, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane", false);
+  const CNPC victim(Handle{victim_raw});
+  const SuiteSam215WhyCase kCases[] = {
+      {State::Stunned, BuffId::Modifier_Stunned, "modifier_stunned", 3.0f, 1,
+       true, s.hero, true},
+      {State::Hexed, BuffId::Modifier_LionVoodoo, "modifier_lion_voodoo", 1.2f,
+       2, true, s.enemy_hero, true},
+      {State::Rooted, BuffId::Modifier_Rooted, "modifier_rooted", 4.0f, 1, true,
+       s.hero, true},
+      {State::Silenced, BuffId::Modifier_OrchidMalevolenceDebuff,
+       "modifier_orchid_malevolence_debuff", 5.0f, 1, true, s.enemy_hero, true},
+      {State::Muted, BuffId::Modifier_NightStalkerCripplingFear,
+       "modifier_night_stalker_crippling_fear", 6.0f, 3, true, s.hero, true},
+      {State::Disarmed, BuffId::Modifier_HeavensHalberdDebuff,
+       "modifier_heavens_halberd_debuff", 7.0f, 1, true, s.enemy_hero, true},
+      {State::Invulnerable, BuffId::Modifier_EulCyclone, "modifier_eul_cyclone",
+       2.5f, 1, false, s.hero, true},
+      {State::MagicImmune, BuffId::Modifier_MagicImmune, "modifier_magic_immune",
+       9.0f, 1, false, s.enemy_hero, true},
+      {State::Invisible, BuffId::Modifier_ItemGlimmerCapeFade,
+       "modifier_item_glimmer_cape_fade", 8.0f, 1, false, s.hero, true},
+      // Fear has no ModifierState/UnitState bit in the mock: the state is
+      // not held, but the source modifier still resolves through the table.
+      {State::Fear, BuffId::Modifier_NevermoreRequiemFear,
+       "modifier_nevermore_requiem_fear", 10.0f, 1, true, s.enemy_hero, false},
+  };
+  for (const auto &c : kCases)
+    host.MockAddBuff(victim_raw, c.buff_name, c.duration, t + c.duration,
+                     c.stacks, c.is_debuff, c.caster, 0);
+  // A second, shorter stun: Why() reports the longest remaining one.
+  host.MockAddBuff(victim_raw, "modifier_stunned", 1.0f, t + 1.0f, 1, true,
+                   s.enemy_hero, 0);
+  HeroInfo vstate = vinfo;
+  uint64_t mask = 0;
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Stunned);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Hexed);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Rooted);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Silenced);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Muted);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Disarmed);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Invisible);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::Invulnerable);
+  mask |= 1ULL << static_cast<uint32_t>(Enum::ModifierState::MagicImmune);
+  vstate.states = static_cast<UnitState>(mask);
+  host.MockUpdateUnit(victim_raw, &vstate);
+  for (const auto &c : kCases) {
+    const auto w = victim.Why(c.state);
+    CHECK(w.HasValue());
+    CHECK(w->held == c.held);
+    CHECK(w->modifier);
+    CHECK(w->id == c.id);
+    CHECK(w->modifier.Is(c.id));
+    CHECK(w->caster.Id() == Handle{c.caster});
+    CHECK_NEAR(w->remaining.seconds, c.duration, 0.05f);
+    CHECK(w->stacks == c.stacks);
+  }
+  // Voodoo is the only reference row with a proven dispel level (codegen
+  // kDispel: removed by a strong dispel, the plan's own example).
+  {
+    const auto w = victim.Why(State::Hexed);
+    CHECK(w.HasValue() && w->known_dispel && w->dispel == Dispel::Strong);
+    const auto st = victim.Why(State::Stunned);
+    CHECK(st.HasValue() && !st->known_dispel);
+  }
+  // No state bit and no source buff: empty. A held state with no source
+  // buff still reports held with an empty modifier.
+  HeroInfo winfo = vinfo;
+  winfo.pos = {560.0f, 100.0f, 128.0f};
+  const uint64_t lone_raw = host.MockSpawnUnit(
+      &winfo, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane", false);
+  const CNPC lone(Handle{lone_raw});
+  CHECK(!lone.Why(State::Fear).HasValue());
+  HeroInfo wstate = winfo;
+  wstate.states = static_cast<UnitState>(
+      1ULL << static_cast<uint32_t>(Enum::ModifierState::Stunned));
+  host.MockUpdateUnit(lone_raw, &wstate);
+  {
+    const auto w = lone.Why(State::Stunned);
+    CHECK(w.HasValue() && w->held && !w->modifier);
+  }
+
+  // Publish the mock scene to the SoA ring before any dota::q read:
+  // spawns/updates only rebuild staging, while World_GetSoAView serves the
+  // published head (Q197 pattern). Mock time is frozen across Tick, so the
+  // Why() remaining-time checks above keep their t = 200.0f reference.
+  host.Tick(1, 0.033f);
+
+  // 2. Graph traversal from a dota::q query equals the snapshot verb lists.
+  {
+    auto heroes = dota::q::Heroes().Alive();
+    CHECK(heroes.Count() > 1u);
+    for (const dota::Live<CHero> &e : heroes) {
+      const CNPC u(e.Id());
+      CModifier mods[64]{};
+      const size_t n = u.ModifiersInto(std::span<CModifier>(mods, 64));
+      graph::Node nodes[64]{};
+      const size_t m = graph::ModifiersOf(u, std::span<graph::Node>(nodes, 64));
+      CHECK(n == m);
+      for (size_t i = 0; i < n; ++i) {
+        CHECK(nodes[i].id == mods[i].Id());
+        CHECK(nodes[i].kind == graph::NodeKind::Modifier);
+        CHECK(nodes[i].type == mods[i].NameHash());
+      }
+      CAbility abs[64]{};
+      const size_t na = u.AbilitiesInto(std::span<CAbility>(abs, 64));
+      graph::Node anode[64]{};
+      CHECK(graph::AbilitiesOf(u, std::span<graph::Node>(anode, 64)) == na);
+      for (size_t i = 0; i < na; ++i)
+        CHECK(anode[i].id == abs[i].Id());
+      CItem items[64]{};
+      const size_t ni = u.ItemsInto(std::span<CItem>(items, 64));
+      graph::Node inode[64]{};
+      CHECK(graph::ItemsOf(u, std::span<graph::Node>(inode, 64)) == ni);
+      for (size_t i = 0; i < ni; ++i)
+        CHECK(inode[i].id == items[i].Id());
+    }
+  }
+  // Edges of the omni bottle buff: caster, ability, parent, owner, slot.
+  {
+    const CModifier bottle_mod(Handle{s.buff});
+    CHECK(graph::CasterOf(bottle_mod).id == Handle{s.hero});
+    CHECK(graph::AbilityOf(bottle_mod).id == Handle{s.bottle});
+    CHECK(graph::ParentOf(bottle_mod).id == Handle{s.hero});
+    CHECK(graph::OwnerOf(CAbility(Handle{s.blink})).id == Handle{s.hero});
+    CHECK(graph::OwnerOf(CItem(Handle{s.bottle})).id == Handle{s.hero});
+    CHECK(graph::SlotOf(CItem(Handle{s.blink})) == 0);
+    CHECK(graph::SlotOf(CItem(Handle{s.bottle})) == 1);
+    const graph::Edge edge{graph::MakeUnitNode(me),
+                           graph::EdgeKind::HasModifier,
+                           graph::MakeModifierNode(bottle_mod)};
+    CHECK(edge.kind == graph::EdgeKind::HasModifier);
+    CHECK(edge.from.id == Handle{s.hero} && edge.to.id == Handle{s.buff});
+  }
+
+  // 3. Catalog: every dump entity is reachable in the graph (groundwork
+  // for the B5-11 completeness check); unknown hashes miss.
+  {
+    for (const auto &spec : db::kItems)
+      CHECK(graph::CatalogHas(graph::NodeKind::Item,
+                              static_cast<Hash32>(spec.id)));
+    for (const auto &spec : db::kAbilities)
+      CHECK(graph::CatalogHas(graph::NodeKind::Ability,
+                              static_cast<Hash32>(spec.id)));
+    for (const auto &spec : db::kHeroes)
+      CHECK(graph::CatalogHas(graph::NodeKind::Unit,
+                              static_cast<Hash32>(spec.id)));
+    for (size_t i = 0; i < fn::EnumInfo<BuffId>::kCount; ++i)
+      CHECK(graph::CatalogHas(
+          graph::NodeKind::Modifier,
+          static_cast<Hash32>(fn::EnumInfo<BuffId>::kRaw[i])));
+    CHECK(graph::CatalogHas(graph::NodeKind::Unit,
+                            static_cast<Hash32>(UnitClassId::CreepLane)));
+    CHECK(!graph::CatalogHas(graph::NodeKind::Item, 0xDEADu));
+    CHECK(!graph::CatalogHas(graph::NodeKind::Modifier, 0xDEADu));
+    CHECK(!graph::CatalogHas(graph::NodeKind::Unknown, 0u));
+  }
+
+  // 4. Names as types and as dump-checked strings; localized ability name;
+  // abilities/items as types with behavior, targets and DB specs.
+  {
+    const auto lion_id = EnumFromString<BuffId>("Modifier_LionVoodoo");
+    CHECK(lion_id.HasValue() && *lion_id == BuffId::Modifier_LionVoodoo);
+    CHECK(!EnumFromString<BuffId>("Modifier_NoSuchBuff").HasValue());
+    const auto stun_name = EnumNameOf(BuffId::Modifier_Stunned);
+    CHECK(stun_name.HasValue() && *stun_name == "Modifier_Stunned");
+    CHECK(EnumToString(BuffId::Modifier_Stunned).View() == "Modifier_Stunned");
+    const auto lag_id = EnumFromString<AbilityId>("LinaLagunaBlade");
+    CHECK(lag_id.HasValue() && *lag_id == AbilityId::LinaLagunaBlade);
+    const auto blink_id = EnumFromString<ItemId>("Blink");
+    CHECK(blink_id.HasValue() && *blink_id == ItemId::Blink);
+    const CAbility blink_abil(Handle{s.blink});
+    CHECK(blink_abil.IsPointTarget() && blink_abil.IsItemAbility());
+    const auto blink_name = blink_abil.Name();
+    CHECK(blink_name.HasValue() && !blink_name->empty());
+    CHECK(CAbility(Handle{s.bottle}).IsNoTarget());
+    CHECK(
+        CAbility(Handle{s.laguna}).As<abilities::LinaLagunaBlade>().HasValue());
+    const auto lag_spec = db::FindAbility(AbilityId::LinaLagunaBlade);
+    CHECK(lag_spec != nullptr && lag_spec->is_ultimate && lag_spec->is_nuke &&
+          lag_spec->max_level == 3u &&
+          lag_spec->behavior == Enum::AbilityBehavior::UnitTarget);
+    const auto blink_spec = db::FindItem(ItemId::Blink);
+    CHECK(blink_spec != nullptr && blink_spec->cost == 2250u &&
+          blink_spec->behavior == (Enum::AbilityBehavior::Item |
+                                   Enum::AbilityBehavior::Point));
+    CHECK_NEAR(blink_spec->cast_range, 1200.0f, 0.01f);
+    const auto blink_item = me.Item<items::BlinkDagger>();
+    CHECK(blink_item.HasValue() && blink_item->Slot() == 0);
+    CHECK(blink_item->InActiveSlot() && !blink_item->InBackpack() &&
+          !blink_item->InStash());
+  }
+
+  std::printf("[Suite SAM-215] PASSED\n");
+  return true;
+}
+
 bool RunSuiteQ197(const HostBindings &host,
                  const dota::detail::CoreApiTable *api) {
   std::printf("[Suite Q197] dota::q single query engine...\n");
@@ -38218,6 +38446,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam219(host);
   ok = ok && RunSuiteSam227();
   ok = ok && RunSuiteSam205(host);
+  ok = ok && RunSuiteSam215(host);
   ok = ok && RunSuiteSam208(host, api);
   ok = ok && RunSuiteSam231(host);
   ok = ok && RunSuiteSam214();
