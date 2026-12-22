@@ -36549,19 +36549,20 @@ bool RunSuiteSam225(const HostBindings &host) {
     monitors::CCamp camps[32]{};
     const size_t n =
         monitors::GetNeutralCampsInto(std::span<monitors::CCamp>(camps, 32));
-    const auto near = mapobj::NearestCamp(Vector{3220.0f, -4480.0f, 128.0f});
+    const auto nearest_camp =
+        mapobj::NearestCamp(Vector{3220.0f, -4480.0f, 128.0f});
     if (n == 0) {
-      CHECK(!near.HasValue());
+      CHECK(!nearest_camp.HasValue());
     } else {
-      CHECK(near.HasValue());
+      CHECK(nearest_camp.HasValue());
       float best = camps[0].pos.Dist2D(Vector{3220.0f, -4480.0f, 128.0f});
       for (size_t i = 1; i < n; ++i) {
         const float d = camps[i].pos.Dist2D(Vector{3220.0f, -4480.0f, 128.0f});
         if (d < best)
           best = d;
       }
-      CHECK_NEAR(near->pos.Dist2D(Vector{3220.0f, -4480.0f, 128.0f}), best,
-                 1e-3f);
+      CHECK_NEAR(nearest_camp->pos.Dist2D(Vector{3220.0f, -4480.0f, 128.0f}),
+                 best, 1e-3f);
     }
   }
 
