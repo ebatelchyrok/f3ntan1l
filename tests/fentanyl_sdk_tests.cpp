@@ -26,6 +26,7 @@
 #include <dota/services.hpp>
 #include <dota/systems.hpp>
 #include <dota/units.hpp>
+#include <dota/user_panel.hpp>
 #include <dota/settings_registry.hpp>
 #include <dota/raw.hpp>
 #include <fn/bench.hpp>
@@ -40488,6 +40489,175 @@ bool RunSuiteSam203() {
   return true;
 }
 
+// SAM-218 [В4-5]: карточка прав, панель «что делают плагины», конфликты,
+// Observe, kill switch, безопасный сбой, обновления, отчёт о проблеме.
+bool RunSuiteSam218() {
+  std::printf("[Suite SAM-218] user panel: rights card, conflicts, kill switch, report...\\n");
+
+  // 1. Карточка прав: тексты простыми словами; отказ в optional праве —
+  // сокращённый режим, отказ в обязательном — понятный отказ.
+  {
+    using namespace dota::user;
+    for (uint64_t cap : kUserCaps) {
+      CHECK(!CapKey(cap).empty());
+      CHECK(CapKey(cap).substr(0, 5) == "user.");
+      CHECK(!CapText(cap, Lang::Ru).empty());
+      CHECK(!CapText(cap, Lang::En).empty());
+      CHECK(CapText(cap, Lang::Ru) != CapText(cap, Lang::En));
+    }
+    CHECK(!TrustText(TrustLevel::Unknown, Lang::Ru).empty());
+    constexpr uint64_t kReq = ::fn::caps::kCapOrders | ::fn::caps::kCapDraw;
+    constexpr uint64_t kOpt = ::fn::caps::kCapDraw;
+    constexpr CardVerdict v_full = DecideCard(kReq, kOpt, kReq);
+    CHECK(v_full.loads && !v_full.reduced);
+    constexpr CardVerdict v_red = DecideCard(kReq, kOpt, ::fn::caps::kCapOrders);
+    CHECK(v_red.loads && v_red.reduced && v_red.missing == 0);
+    constexpr CardVerdict v_no = DecideCard(kReq, kOpt, ::fn::caps::kCapDraw);
+    CHECK(!v_no.loads && v_no.missing == ::fn::caps::kCapOrders);
+    CHECK(!RowFor(::fn::caps::kCapNet, kReq, kOpt, 0).required);
+    const Compat same = CheckCompat(dota::detail::kCurrentApiVersion,
+                                    dota::detail::kCurrentApiVersion);
+    CHECK(same.host_ok);
+    const Compat alien = CheckCompat(0x00010000u, 0x00020000u);
+    CHECK(!alien.host_ok);
+  }
+
+  // 2. Два плагина спорят за юнит: арбитраж → панель → JSON.
+  {
+    using namespace dota;
+    order_pipe::OrderCtx ctxs[2]{};
+    ctxs[0].plugin = 0;
+    ctxs[1].plugin = 1;
+    ctxs[0].slot = order_pipe::OrderSlot::Attack;
+    ctxs[1].slot = order_pipe::OrderSlot::Attack;
+    const uint32_t ranks[2] = {0, 1};
+    ::fn::RingBuffer<order_pipe::Conflict, 8> journal{};
+    const order_pipe::BatchResult br = order_pipe::ArbitrateBatch<8>(
+        ctxs, 2, ranks, 2, nullptr, 0, journal, 41233u);
+    CHECK(br.conflicts == 1);
+    CHECK(journal.Size() == 1);
+    CHECK(journal[0].winner == 0 && journal[0].loser == 1);
+    CHECK(journal[0].tick == 41233u);
+    user::PanelSnapshot panel{};
+    user::PluginRow lion{};
+    lion.name = "lion";
+    lion.id = 0;
+    lion.active_orders = 2;
+    lion.load_ms = 1.5f;
+    user::PluginRow axe{};
+    axe.name = "axe";
+    axe.id = 1;
+    axe.active_orders = 1;
+    axe.load_ms = 0.5f;
+    user::UpdateRow(panel, lion);
+    user::UpdateRow(panel, axe);
+    user::ApplyConflict(panel, journal[0]);
+    CHECK(panel.n_conflicts == 1);
+    CHECK(user::FindRow(panel, 0)->overrides_won == 1);
+    CHECK(user::FindRow(panel, 1)->overridden_by == 0);
+    ::fn::StrBuf<1024> js{};
+    user::RenderJson(panel, js);
+    const std::string_view jv = js.View();
+    CHECK(jv.find("\"winner\":0") != std::string_view::npos);
+    CHECK(jv.find("\"loser\":1") != std::string_view::npos);
+    CHECK(jv.find("\"name\":\"lion\"") != std::string_view::npos);
+    CHECK(jv.find("\"overrides_won\":1") != std::string_view::npos);
+    ::fn::StrBuf<256> line{};
+    user::ConflictLine(journal[0], "lion", "axe", line);
+    CHECK(line.View().find("lion overrides axe") != std::string_view::npos);
+  }
+
+  // 3. Observe + kill switch (глобальный, на плагин, safe mode).
+  {
+    using namespace dota::user;
+    KillSwitch ks{};
+    CHECK(!IsBlocked(ks, 1));
+    HaltPlugin(ks, 1);
+    CHECK(IsBlocked(ks, 1) && !IsBlocked(ks, 0));
+    UnhaltPlugin(ks, 1);
+    CHECK(!IsBlocked(ks, 1));
+    EngageGlobal(ks);
+    CHECK(IsBlocked(ks, 0) && IsBlocked(ks, 1));
+    ReleaseGlobal(ks);
+    ks.safe_mode = true;
+    CHECK(IsBlocked(ks, 3));
+    ks.safe_mode = false;
+    CHECK(ModeKey(ControlMode::HaltOrders) == "user.mode.halt_orders");
+    PanelSnapshot p{};
+    PluginRow r{};
+    r.name = "evade";
+    r.id = 2;
+    r.observe = true;
+    r.state = PluginState::Observed;
+    UpdateRow(p, r);
+    CHECK(FindRow(p, 2)->observe);
+  }
+
+  // 4. Безопасный сбой: короткое сообщение без стека.
+  {
+    using namespace dota::user;
+    const ::fn::Fault f =
+        ::fn::Fault::Make(::fn::FaultCode::Timeout, "tick watchdog 3s");
+    const SafeFailure s = FromFault("evade", f);
+    CHECK(s.code == ::fn::FaultCode::Timeout);
+    ::fn::StrBuf<256> msg{};
+    FailureLine(s, msg);
+    CHECK(msg.View().find("evade off: tick watchdog 3s") !=
+          std::string_view::npos);
+    CHECK(msg.View().find(".cpp") == std::string_view::npos);
+    CHECK(s.can_restart && s.can_rollback && s.can_report);
+  }
+
+  // 5. Обновления: новее → предложить; сломанный глагол гасит возможность.
+  {
+    using namespace dota::user;
+    constexpr ::fn::ManifestVersion cur{1, 2, 0};
+    constexpr ::fn::ManifestVersion avail{1, 3, 0};
+    CHECK(NeedsUpdate(cur, avail) && !NeedsUpdate(avail, cur));
+    UpdateOffer u{};
+    u.plugin = "evade";
+    u.from = cur;
+    u.to = avail;
+    u.notes_key = "user.changelog.evade.1_3_0";
+    u.rollback = cur;
+    u.verb_break = true;
+    u.disabled_what = "Orders_Submit";
+    ::fn::StrBuf<256> line{};
+    UpdateLine(u, line);
+    CHECK(line.View().find("1.2.0 -> 1.3.0") != std::string_view::npos);
+    CHECK(line.View().find("Orders_Submit") != std::string_view::npos);
+  }
+
+  // 6. Отчёт: приватность — матч только по явному выбору, пакет только
+  // после просмотра и согласия.
+  {
+    using namespace dota::user;
+    ProblemReport r{};
+    r.core_log_bytes = 1234;
+    r.settings_bytes = 56;
+    const ::fn::Fault f = ::fn::Fault::Make(::fn::FaultCode::Assert, "boom");
+    SetReportFault(r, "evade", f);
+    ::fn::StrBuf<512> pv{};
+    PreviewReport(r, pv);
+    CHECK(pv.View().find("not included (stays on your disk)") !=
+          std::string_view::npos);
+    CHECK(pv.View().find("NOT confirmed") != std::string_view::npos);
+    CHECK(SealForSend(r).IsErr());
+    IncludeMatchRecording(r);
+    ConfirmReport(r);
+    pv.Clear();
+    PreviewReport(r, pv);
+    CHECK(pv.View().find("INCLUDED (you attached it)") !=
+          std::string_view::npos);
+    CHECK(SealForSend(r).IsOk());
+    const ProblemReport empty{};
+    CHECK(SealForSend(empty).IsErr());
+  }
+
+  std::printf("[Suite SAM-218] PASSED\\n");
+  return true;
+}
+
 // SAM-221 [В4-4]: тесты без игры поверх MockWorld DSL — задержки и
 // подтверждения сцены, свойства на семенах, golden-журнал на codec-записи
 // B4-2 (те же helpers suite_sam214: MakeTick/EncodeFile/DecodeFile/).
@@ -40963,6 +41133,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteSam203();
   ok = ok && RunSuiteSam211();
+  ok = ok && RunSuiteSam218();
   ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteSam225(host);
   ok = ok && RunSuiteQ197(host, api);
