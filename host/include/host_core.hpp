@@ -604,6 +604,8 @@ class ModuleManager {
     // SAM-178: режимы/имя DLL (опциональные экспорты, как в COFF).
     uint32_t manifest_modes = ::fn::kModeAny;
     std::string manifest_name; // копия имени (для `f3n ps`)
+    // SAM-204: копия DotaPluginOrderLinks (для `f3n ps`, поле order_links).
+    std::string manifest_order_links;
     // SAM-178 fix: owner для сервисов, зарегистрированных entry/OnLoad
     // этого DLL (dispatch env у LoadLibrary-модулей нет, без этого всё
     // падало в owner 0 и переживало выгрузку). 0 = нет (не грузится).
