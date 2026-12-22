@@ -135,6 +135,7 @@ struct OrderOpts;
 class CAbility;
 class CItem;
 class CModifier;
+struct StateWhy;
 class CBottle;
 class CPowerTreads;
 class CVambrace;
@@ -2043,6 +2044,20 @@ public:
       return {};
     return fn::Option<CNPC>{caster};
   }
+  // What: why a unit state holds (plan_v3 B5-1): whether the live state
+  // verb reports it, plus the strongest active source modifier carrying
+  // the state (reference row in state_sources_detail), its caster,
+  // remaining time, stacks and dispel level when known.
+  // Empty when the state neither holds nor has a source modifier on
+  // the unit, so a miss is distinct from "held by an unknown source".
+  // Low-level: Has(State) plus one NPC_GetModifiers verb and one
+  // NameHash per active modifier; remaining/caster/stacks from the
+  // winning modifier's own verbs.
+  // Cost: up to one modifier-list verb plus per-modifier verbs on the
+  // small candidate set; no allocation, no locks (32-modifier cap, same
+  // documented bound as Has(Tag)).
+  // Thread: game thread, any tick phase that may read entities.
+  fn::Option<StateWhy> Why(State s) const noexcept;
 
   template <typename ItemT>
   fn::Option<ItemT> Item(bool include_backpack = false) const noexcept {
@@ -3103,6 +3118,65 @@ public:
   }
   inline CTower AsTower() const noexcept;
 };
+
+// Why() payload (plan_v3 B5-1): state explanation in one value. Trivially
+// copyable, no vtable (AGENTS.md section 4).
+struct StateWhy {
+  bool held = false;
+  CModifier modifier{};
+  BuffId id{};
+  CNPC caster{};
+  Duration remaining{};
+  int32_t stacks = 0;
+  bool known_dispel = false;
+  Dispel dispel = Dispel::None;
+};
+static_assert(std::is_trivially_copyable_v<StateWhy>);
+
+// What: Why() body, see the CNPC::Why declaration above for the contract.
+// Low-level: same verbs as the declaration documents.
+// Cost: no allocation, no locks.
+// Thread: game thread, any tick phase that may read entities.
+inline fn::Option<StateWhy> CNPC::Why(State s) const noexcept {
+  const bool held = Has(s);
+  CModifier buf[32]{};
+  const size_t n =
+      ModifiersInto(std::span<CModifier>(buf, 32));
+  const CModifier *best = nullptr;
+  float best_remaining = -1.0f;
+  for (size_t i = 0; i < n; ++i) {
+    if (!buf[i])
+      continue;
+    const BuffId id = static_cast<BuffId>(buf[i].NameHash());
+    if (id == static_cast<BuffId>(0u))
+      continue;
+    if (!state_sources_detail::SourceStates(id).Has(s))
+      continue;
+    const float rem = buf[i].GetRemainingTime();
+    if (best == nullptr || rem > best_remaining) {
+      best = &buf[i];
+      best_remaining = rem;
+    }
+  }
+  if (!held && best == nullptr)
+    return {};
+  StateWhy out{};
+  out.held = held;
+  if (best != nullptr) {
+    out.modifier = *best;
+    out.id = static_cast<BuffId>(best->NameHash());
+    out.caster = best->GetCaster();
+    out.remaining = Duration{best_remaining >= 0.0f ? best_remaining : 0.0f};
+    out.stacks = best->GetStackCount();
+    if (const state_sources_detail::StateSourceRow *row =
+            state_sources_detail::FindStateSource(out.id);
+        row != nullptr && row->known_dispel) {
+      out.known_dispel = true;
+      out.dispel = row->dispel;
+    }
+  }
+  return fn::Option<StateWhy>{out};
+}
 
 class CHero : public CNPC {
 public:

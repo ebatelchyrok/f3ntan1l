@@ -190,6 +190,61 @@ inline constexpr StateSet kCodedStates =
     State::Disarmed | State::Hexed | State::Silenced;
 } // namespace tags_detail
 
+namespace state_sources_detail {
+// Reference source buff for every unit State (plan_v3 B5-1: unit.Why):
+// which modifier explains the state, plus its dispel level only when known
+// (known_dispel; empty means "unproven", so call sites fail closed instead
+// of asserting an uncertain game fact).
+// shortcut: hand-picked canonical buffs; when codegen carries kStates for
+// more buffs, prefer the generated BuffOf facts and pin every known dispel
+// here against Derived::kDispel the way tags.hpp pins kCodedTags.
+struct StateSourceRow {
+  BuffId id;
+  StateSet states;
+  bool known_dispel = false;
+  Dispel dispel = Dispel::None;
+};
+inline constexpr StateSourceRow kStateSources[] = {
+    {BuffId::Modifier_Stunned, StateSet{} | State::Stunned},
+    {BuffId::Modifier_SheepstickDebuff,
+     State::Disarmed | State::Hexed | State::Silenced, true, Dispel::Strong},
+    {BuffId::Modifier_LionVoodoo, StateSet{} | State::Hexed, true,
+     Dispel::Strong},
+    {BuffId::Modifier_Rooted, StateSet{} | State::Rooted},
+    {BuffId::Modifier_OrchidMalevolenceDebuff, StateSet{} | State::Silenced},
+    {BuffId::Modifier_NightStalkerCripplingFear, StateSet{} | State::Muted},
+    {BuffId::Modifier_HeavensHalberdDebuff, StateSet{} | State::Disarmed},
+    {BuffId::Modifier_BaneNightmare, StateSet{} | State::Sleep},
+    {BuffId::Modifier_NevermoreRequiemFear, StateSet{} | State::Fear},
+    {BuffId::Modifier_AxeBerserkersCall, StateSet{} | State::Taunt},
+    {BuffId::Modifier_SilverEdgeDebuff, StateSet{} | State::Break},
+    {BuffId::Modifier_EulCyclone, StateSet{} | State::Invulnerable},
+    {BuffId::Modifier_MagicImmune, StateSet{} | State::MagicImmune},
+    {BuffId::Modifier_ItemGlimmerCapeFade, StateSet{} | State::Invisible},
+};
+
+// What: reference source row for a buff id, or null when no row names it.
+// Low-level: linear scan of kStateSources; pure header code.
+// Cost: no allocation, no verbs, no locks; O(rows) comparisons.
+// Thread: any thread, any tick phase.
+inline constexpr const StateSourceRow *FindStateSource(BuffId id) noexcept {
+  for (const auto &row : kStateSources) {
+    if (row.id == id)
+      return &row;
+  }
+  return nullptr;
+}
+
+// What: states the reference row attributes to a buff (empty when unknown).
+// Low-level: FindStateSource; pure header code.
+// Cost: no allocation, no verbs, no locks.
+// Thread: any thread, any tick phase.
+inline constexpr StateSet SourceStates(BuffId id) noexcept {
+  const StateSourceRow *row = FindStateSource(id);
+  return row ? row->states : StateSet{};
+}
+} // namespace state_sources_detail
+
 // A generated buff: a CModifier-derived value type with
 // `static constexpr BuffId kId` (any form converting to BuffId).
 template <typename T>
