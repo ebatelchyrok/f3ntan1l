@@ -72,6 +72,17 @@ template <typename E> struct EventCtx {
   // Cost: ноль.
   // Thread: игровой.
   bool Alive() const noexcept { return !dropped; }
+
+  // What: отказ цепочки по правам (M-12/M-13): звено без прав останавливает
+  // событие до вызова — та же форма, что OrderCtx::Fail (Denied, Stop).
+  // Код отказа — для ордеров, здесь только причина в note через Drop.
+  // Low-level: два флага, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void Fail(const char *why, orders::OrderError e) noexcept {
+    (void)e;
+    Drop(why);
+  }
 };
 
 // Звено событий на общей форме В3-4: тот же LinkDecl/Next/RunPipeChecked,
@@ -333,8 +344,21 @@ struct SvcCtx {
   float now = 0.0f; // игровое время (то же, что у breaker)
   svc::RetryBackoff policy{}; // max_attempts/base/factor/timeout
   bool ok = false; // итог: true — попытка успешна
+  const char *note = nullptr; // статическая причина отказа (права/разрыв)
   bool own = true; // свой для владельца цепочки (M-12, см. LinkAllowed)
   bool user_order = false; // вызов сервиса — не ордер игрока
+
+  // What: отказ цепочки по правам (M-12/M-13): звено без прав останавливает
+  // вызов до попытки — та же форма, что OrderCtx::Fail (Denied, Stop).
+  // Код отказа — для ордеров, здесь только причина в note и итог ok=false.
+  // Low-level: флаг + указатель, без вербов хоста.
+  // Cost: ноль.
+  // Thread: вызывающий поток.
+  void Fail(const char *why, orders::OrderError e) noexcept {
+    (void)e;
+    ok = false;
+    note = why;
+  }
 };
 
 // What: звено M-14: отказ разомкнутого breaker без вызова, иначе попытки с
@@ -377,6 +401,17 @@ struct CfgCtx {
   const char *note = nullptr; // статическая причина действия
   bool own = true; // свой для владельца цепочки (M-12, см. LinkAllowed)
   bool user_order = false; // чтение конфига — не ордер игрока
+
+  // What: отказ цепочки по правам (M-12/M-13): звено без прав останавливает
+  // чтение до вызова — та же форма, что OrderCtx::Fail (Denied, Stop).
+  // Код отказа — для ордеров, здесь только причина в note.
+  // Low-level: указатель, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void Fail(const char *why, orders::OrderError e) noexcept {
+    (void)e;
+    note = why;
+  }
 };
 
 // Одна запись аудита конфига: что и когда мигрировало/клампнулось.
@@ -438,6 +473,17 @@ struct InputCtx {
     owner = by;
     note = why;
   }
+
+  // What: отказ цепочки по правам (M-12/M-13): звено без прав останавливает
+  // нажатие до вызова — та же форма, что OrderCtx::Fail (Denied, Stop).
+  // Код отказа — для ордеров, здесь только причина в note.
+  // Low-level: указатель, без вербов хоста.
+  // Cost: ноль.
+  // Thread: игровой.
+  void Fail(const char *why, orders::OrderError e) noexcept {
+    (void)e;
+    note = why;
+  }
 };
 
 // What: звено M-17: своё нажатие свободно — потребить (первый в цепочке
@@ -466,6 +512,18 @@ struct DrawCtx {
   const char *note = nullptr; // статическая причина скрытия
   bool own = true; // свой для владельца цепочки (M-12, см. LinkAllowed)
   bool user_order = false; // кадр — не ордер игрока
+
+  // What: отказ цепочки по правам (M-12/M-13): звено без прав снимает кадр
+  // до вызова — та же форма, что OrderCtx::Fail (Denied, Stop).
+  // Код отказа — для ордеров, здесь скрытие + причина в note.
+  // Low-level: флаг + указатель, без вербов хоста.
+  // Cost: ноль.
+  // Thread: отрисовка.
+  void Fail(const char *why, orders::OrderError e) noexcept {
+    (void)e;
+    visible = false;
+    note = why;
+  }
 };
 
 // What: звено M-15: скрытый слой в режиме стримера или нулевая прозрачность —
