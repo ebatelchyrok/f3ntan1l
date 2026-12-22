@@ -12,6 +12,7 @@ Usage:
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -44,13 +45,13 @@ AREAS = [
          owner=["тайминг дропа нейтральных предметов — живая игра [owner-check]"]),
     dict(id="24.11", slug="fights", title="Драки и выбор целей",
          plan="g.Heroes().Enemy().InRange(1200_u).By(fight::Threat); не тратить ульт на иллюзию.",
-         covered=[("fight::ThreatOf/ValueOf", "dota/fight_items.hpp"),
+         covered=[("fight::Threat/Value", "dota/fight_items.hpp"),
                   ("combat::SelectTarget", "dota/combat.hpp"),
                   ("targeting::BestTarget", "dota/targeting.hpp"),
                   ("damage::EvalDamageInstance", "dota/damage.hpp"),
                   ("clones::KindOf", "dota/battlefield.hpp")],
          missing=[],
-         data="здоровье/мана/кулдауны/позиции — вербы; иммунитеты — состояния юнита",
+         data="здоровье/мана/кулдауны/позиции — вербы; иммунитеты/иллюзии — состояния юнита (Threat даёт им 0)",
          tests="RunSuiteSam232 §24.11 (MockWorld) + record 24.11",
          owner=["старт драки по звукам/частицам без сущностей — живая игра [owner-check]"]),
     dict(id="24.12", slug="combos", title="Способности и предметы в бою",
@@ -59,7 +60,8 @@ AREAS = [
                   ("combo::ReadyCount", "dota/combo.hpp"),
                   ("CAbility::State/JudgeOn/Cast*", "dota/entities.hpp"),
                   ("combat::TryPopLinkens", "dota/combat.hpp")],
-         missing=["Then-цепочка в стиле Plan(me).Then(..) — синтаксический сахар, покрыт PlanCombo по пулу приоритетов"],
+         missing=["Then-цепочка в стиле Plan(me).Then(..) — синтаксический сахар, покрыт PlanCombo по пулу приоритетов",
+                  "учёт цели/дистанции и суммарной маны пула — только PlanCombo; ReadyCount — быстрая оценка готовности без цели"],
          data="KV-значения через ability_values (Special), кулдауны/заряды — вербы",
          tests="RunSuiteSam232 §24.12 (MockWorld) + record 24.12",
          owner=[]),
@@ -93,16 +95,18 @@ AREAS = [
     dict(id="24.24", slug="survival", title="Лечение и выживание",
          plan="проживу ли 2_s под этим уроном; подсказка «пей сейчас» по прогнозу.",
          covered=[("HealthPrediction::IncomingDamage/PredictHP", "dota/prediction.hpp"),
+                  ("survive::WillSurvive", "dota/fight_items.hpp"),
                   ("threat::EvalThreat", "dota/threat.hpp"),
-                  ("CItem расходники (Bottle/Faerie Fire)", "dota/generated/items*.hpp")],
-         missing=[],
+                  ("ItemOf::Bottle/FaerieFire расходники", "dota/generated/items/*.gen.hpp")],
+         missing=["подсказка «пей сейчас» — решение пользовательского плагина поверх PredictHP/WillSurvive, в SDK только запрос"],
          data="здоровье/реген — вербы; входящий урон — HealthPred + трекеры",
          tests="RunSuiteSam232 §24.24 (MockWorld) + record 24.24",
          owner=[]),
     dict(id="24.25", slug="hero-mechanics", title="Особые механики героев",
          plan="сферы Invoker, формы, заряды; me.Hero<invoker::Hero>().Orbs().",
-         covered=[("heroes::* пакеты (Invoker и др.)", "dota/heroes/*.hpp"),
-                  ("HeroOf::kHeroId/GetAbility<..>", "dota/hero_base.hpp"),
+         covered=[("heroes::Lion/Invoker пакеты", "dota/generated/heroes/*.gen.hpp"),
+                  ("HeroOf::kHeroId", "dota/hero_base.hpp"),
+                  ("CNPC::GetAbility", "dota/entities.hpp"),
                   ("host_data::FindHero", "dota/data_host.hpp")],
          missing=["Orbs() как отдельный метод — пакеты дают способности сфер, комбинацию собирает плагин"],
          data="значения — KV через ability_values; состояния — вербы",
@@ -113,16 +117,18 @@ AREAS = [
          covered=[("CHero::TalentIsLearned", "dota/entities.hpp"),
                   ("CHero::Facets/GetFacetID", "dota/entities.hpp"),
                   ("talent::TalentBonusesFor", "dota/talent_bonus.hpp"),
-                  ("host_data::TalentsFor/FacetsFor", "dota/data_host.hpp")],
+                  ("host_data::TalentsFor/FacetsFor", "dota/data_host.hpp"),
+                  ("host_data::FindAbility", "dota/data_host.hpp"),
+                  ("db::AbilitySpec::is_innate", "dota/generated/game_database_spec.gen.hpp")],
          missing=[],
-         data="таланты/аспекты — host_data (игровая БД); выученность — верб",
+         data="таланты/аспекты — host_data (игровая БД); выученность — верб; врождённость — флаг AbilitySpec::is_innate",
          tests="RunSuiteSam232 §24.26 (MockWorld) + record 24.26",
          owner=[]),
     dict(id="24.27", slug="invisibility", title="Невидимость",
          plan="вероятная позиция невидимого врага; Dust/Sentry по kCapOrders.",
          covered=[("awareness::LastSeen/EstimatedCooldown", "dota/awareness.hpp"),
                   ("vision::TrueSightAt/ObservedAt", "dota/battlefield.hpp"),
-                  ("CItem Dust/Sentry касты", "dota/generated/items*.hpp")],
+                  ("ItemOf::Dust/WardSentry касты", "dota/generated/items/*.gen.hpp")],
          missing=["точная позиция без детекшена — только Belief, не факт"],
          data="последние виденные — awareness; зоны обнаружения — вербы вардов",
          tests="RunSuiteSam232 §24.27 (MockWorld) + record 24.27",
@@ -195,6 +201,47 @@ def wanted() -> dict[str, str]:
     return files
 
 
+# Symbols quoted in `covered` must really exist: the head verb (before the
+# first '/' or space) and its same-namespace siblings after '/' are looked
+# up in the header (glob-aware). Descriptive words are skipped, not the
+# quoted verbs. Keeps pages from claiming coverage that is not there.
+_SYMBOL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_SKIP_SYMBOLS = frozenset({"host_data"})
+
+
+def covered_symbols(verb: str) -> list[str]:
+    return [t for t in _SYMBOL_RE.findall(verb)
+            if len(t) >= 4 and t not in _SKIP_SYMBOLS]
+
+
+def header_files(header: str) -> list[Path]:
+    if "*" in header:
+        return sorted((ROOT / "sdk" / "include").glob(header))
+    p = ROOT / "sdk" / "include" / header
+    return [p] if p.is_file() else []
+
+
+def check_refs() -> list[str]:
+    errs: list[str] = []
+    tests = ROOT / "tests" / "fentanyl_sdk_tests.cpp"
+    tests_text = tests.read_text(encoding="utf-8") if tests.is_file() else ""
+    if "RunSuiteSam232" not in tests_text:
+        errs.append("tests: RunSuiteSam232 not found in tests/fentanyl_sdk_tests.cpp")
+    for a in AREAS:
+        if f"// {a['id']}." not in tests_text:
+            errs.append(f"tests: no MockWorld block for area {a['id']}")
+        for verb, header in a["covered"]:
+            files = header_files(header)
+            if not files:
+                errs.append(f"area {a['id']}: header {header} matches no file")
+                continue
+            texts = [f.read_text(encoding="utf-8", errors="replace") for f in files]
+            for sym in covered_symbols(verb):
+                if not any(sym in t for t in texts):
+                    errs.append(f"area {a['id']}: {sym!r} ({verb}) not in {header}")
+    return errs
+
+
 def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else "--gen"
     files = wanted()
@@ -210,7 +257,13 @@ def main(argv: list[str]) -> int:
         if bad:
             print(f"stale area pages: {', '.join(bad)}; run --gen")
             return 1
-        print(f"ok areas: {len(files)} pages current")
+        ref_errs = check_refs()
+        if ref_errs:
+            print("stale area refs:")
+            for e in ref_errs:
+                print(f"  - {e}")
+            return 1
+        print(f"ok areas: {len(files)} pages current, verbs and tests resolve")
         return 0
     print("usage: gen_area_docs.py --gen | --check")
     return 2

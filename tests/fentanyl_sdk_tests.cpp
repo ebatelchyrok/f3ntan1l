@@ -36682,27 +36682,40 @@ bool RunSuiteSam232(const HostBindings &host) {
     CHECK(sam232rec::Check(5, 205));
   }
 
-  // 24.11. Драки: угроза и ценность цели, иллюзия дешевле настоящей цели.
+  // 24.11. Драки: угроза и ценность цели; иллюзия и неуязвимый дешевле
+  // настоящей цели при равных статах (иначе разницу давал бы уровень).
   {
-    HeroInfo ill{};
-    ill.kind = EntityKind::Hero;
-    ill.team = Enum::TeamNum::Dire;
-    ill.is_alive = true;
-    ill.is_illusion = true;
-    ill.pos = {1500.0f, 0.0f, 128.0f};
-    ill.hp = 500.0f;
-    ill.max_hp = 500.0f;
-    ill.armor = 4.0f;
+    HeroInfo twin{};
+    twin.kind = EntityKind::Hero;
+    twin.team = Enum::TeamNum::Dire;
+    twin.is_alive = true;
+    twin.pos = {1500.0f, 0.0f, 128.0f};
+    twin.hp = 700.0f;
+    twin.max_hp = 1000.0f;
+    twin.armor = 2.0f;
+    twin.magic_resist = 0.25f;
+    twin.level = 6;
+    twin.is_illusion = true;
     const CNPC illusion(Handle{host.MockSpawnUnit(
-        &ill, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", false)});
+        &twin, "npc_dota_hero_antimage", "C_DOTA_BaseNPC_Hero", false)});
     CHECK(clones::KindOf(illusion) == clones::Kind::Illusion);
-    const float threat_foe = fight::ThreatOf(lina, foe);
-    const float threat_ill = fight::ThreatOf(lina, illusion);
-    CHECK(threat_foe > threat_ill);
-    const float value = fight::ValueOf(foe);
+    twin.is_illusion = false;
+    twin.states = Enum::UnitState::Invulnerable;
+    twin.pos = {1560.0f, 0.0f, 128.0f};
+    const CNPC shielded(Handle{host.MockSpawnUnit(
+        &twin, "npc_dota_hero_antimage", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(shielded.IsInvulnerable());
+    const float threat_foe = fight::Threat(lina, foe);
+    const float threat_ill = fight::Threat(lina, illusion);
+    const float threat_inv = fight::Threat(lina, shielded);
+    CHECK(threat_foe > 0.0f);
+    CHECK(threat_ill == 0.0f);
+    CHECK(threat_inv == 0.0f);
+    const float value = fight::Value(foe);
     CHECK(value > 700.0f && value < 900.0f); // 700 hp / mult(2.0 брони)
-    CHECK(fight::ThreatOf(lina, CHero{}) == 0.0f);
-    CHECK(fight::ValueOf(CNPC{}) == 0.0f);
+    CHECK(fight::Value(foe, Enum::DamageType::Magical) > 0.0f);
+    CHECK(fight::Threat(lina, CNPC{}) == 0.0f);
+    CHECK(fight::Value(CNPC{}) == 0.0f);
     CHECK(sam232rec::Check(11, 211));
   }
 
@@ -36721,6 +36734,10 @@ bool RunSuiteSam232(const HostBindings &host) {
     CHECK(combo::ReadyCount(lina, pool) == 2);
     CHECK(combo::ReadyCount(lina, std::span<const CAbility>{}) == 0);
     CHECK(combo::ReadyCount(CHero{}, pool) == 0);
+    // Цель/дистанция и суммарная мана — через PlanCombo, а не ReadyCount.
+    const auto plan = combo::PlanCombo(lina, foe, pool);
+    CHECK(plan.HasValue() && plan->n == 2);
+    CHECK(plan->total_dealt.value > 0.0f);
     CHECK(sam232rec::Check(12, 212));
   }
 
@@ -36766,40 +36783,90 @@ bool RunSuiteSam232(const HostBindings &host) {
     CHECK(!micro::IsControlledBy(unit, lina)); // в моке хозяин не проставлен
     CHECK(!micro::IsControlledBy(CNPC{}, lina));
     CHECK(!micro::IsControlledBy(unit, CHero{}));
+    // Позитив: у курьера omni-мока владелец проставлен (m_hOwnerEntity).
+    const CNPC courier(Handle{s.courier});
+    CHECK(courier);
+    CHECK(courier.GetOwner().Id() == lina.Id());
+    CHECK(micro::IsControlledBy(courier, lina));
+    CHECK(!micro::IsControlledBy(courier, foe));
     CHECK(sam232rec::Check(15, 215));
   }
 
-  // 24.24. Выживание: прогноз HP ниже текущего под входящим уроном.
+  // 24.24. Выживание: «проживу ли 2_s» через PredictHP + WillSurvive.
   {
     const float hp = static_cast<float>(creep.Health().ValueOr(0));
     const float pred =
         HealthPrediction::PredictHP(creep, lina.AttackLandingTime(creep));
     CHECK(pred < hp);
-    CHECK(HealthPrediction::IncomingDamage(creep, Duration{2.0f}).value >= 0.0f);
+    // Окно 2_s собирается из той же формулы, что PredictHP: hp + реген*dt
+    // минус входящий, пол — ноль. Детерминировано на любом входящем.
+    const Duration two{2.0f};
+    const float inc2 = HealthPrediction::IncomingDamage(creep, two).value;
+    const float expect = hp + creep.GetHealthRegen() * two.seconds - inc2;
+    CHECK_NEAR(HealthPrediction::PredictHP(creep, two),
+               expect > 0.0f ? expect : 0.0f, 1e-3f);
+    CHECK(survive::WillSurvive(lina, Duration{0.0f}));
+    CHECK(!survive::WillSurvive(CNPC{}, two));
+    CHECK(survive::WillSurvive(creep, two) ==
+          (HealthPrediction::PredictHP(creep, two) > 0.0f));
     CHECK(sam232rec::Check(24, 224));
   }
 
-  // 24.25. Механики героев: типизированные пакеты резолвятся статически.
+  // 24.25. Механики героев: типизированный пакет Lion над MockWorld.
   {
     CHECK(heroes::Lion::kHeroId == HeroId::Lion);
     CHECK(heroes::Invoker::kHeroId == HeroId::Invoker);
     CHECK(!db::TalentsFor(HeroId::Lion).empty());
+    CHECK(host_data::FindHero(HeroId::Lion) != nullptr);
+    HeroInfo lion_info{};
+    lion_info.kind = EntityKind::Hero;
+    lion_info.team = Enum::TeamNum::Radiant;
+    lion_info.is_alive = true;
+    lion_info.pos = {1700.0f, 0.0f, 128.0f};
+    lion_info.hp = 800.0f;
+    lion_info.max_hp = 800.0f;
+    lion_info.level = 6;
+    const uint64_t lion_raw = host.MockSpawnUnit(
+        &lion_info, "npc_dota_hero_lion", "C_DOTA_BaseNPC_Hero", false);
+    ActionInfo voodoo_info{};
+    voodoo_info.level = 1;
+    voodoo_info.is_learned = true;
+    voodoo_info.is_ready = true;
+    voodoo_info.mana_cost = 200.0f;
+    voodoo_info.cast_range = 575.0f;
+    voodoo_info.behavior = Enum::AbilityBehavior::UnitTarget;
+    host.MockAddAction(lion_raw, &voodoo_info, "lion_voodoo", 0, 0);
+    const heroes::Lion lion(Handle{lion_raw});
+    const auto voodoo = lion.Voodoo();
+    CHECK(voodoo);
+    CHECK(voodoo.IsLearned());
+    CHECK(lion.Sheet().level == 6);
     CHECK(sam232rec::Check(25, 225));
   }
 
-  // 24.26. Таланты: невыученный талант мока читается как невыученный.
+  // 24.26. Таланты, аспекты, врождённые: выученность, фасет и innate-флаг.
   {
     const std::span<const AbilityId> talents = db::TalentsFor(HeroId::Lion);
     CHECK(!talents.empty());
     CHECK(!lina.TalentIsLearned(talents[0]));
+    // Аспект: omni-мок ставит m_iHeroFacetKey=1, табличные фасеты непусты.
+    CHECK(lina.GetFacetID() == 1);
+    CHECK(!lina.Facets().empty());
+    CHECK(!host_data::FacetsFor(HeroId::Lina).empty());
+    // Врождённость — флаг AbilitySpec через host_data::FindAbility.
+    const db::AbilitySpec *innate =
+        host_data::FindAbility(AbilityId::LionToHellAndBack);
+    CHECK(innate != nullptr && innate->is_innate);
+    const db::AbilitySpec *usual =
+        host_data::FindAbility(AbilityId::LionImpale);
+    CHECK(usual != nullptr && !usual->is_innate);
     CHECK(sam232rec::Check(26, 226));
   }
 
-  // 24.6. Инвентарь: гвард перекладки + ордер Swap, журнал чистится.
+  // 24.6. Инвентарь: гвард перекладки + ордер Swap виден в журнале.
   {
     CHECK(blink);
-    CHECK(inv::IsCombatSlot(Enum::InventorySlot::Slot1));
-    CHECK(!inv::IsCombatSlot(Enum::InventorySlot::Backpack1));
+    CHECK(blink.InActiveSlot());
     CHECK(inv::CanSwap(lina, blink, Enum::InventorySlot::Backpack1));
     CHECK(!inv::CanSwap(lina, blink, Enum::InventorySlot::Slot1));
     CHECK(!inv::CanSwap(lina, CItem{}, Enum::InventorySlot::Backpack1));
@@ -36807,7 +36874,8 @@ bool RunSuiteSam232(const HostBindings &host) {
                      Enum::InventorySlot::Slot1));
     CHECK(inv::Swap(lina, Enum::InventorySlot::Slot1,
                     Enum::InventorySlot::Backpack1));
-    (void)PopAllOrders(host);
+    const auto orders = PopAllOrders(host);
+    CHECK(HasOrder(orders, Enum::UnitOrder::MoveItem));
     CHECK(sam232rec::Check(6, 206));
   }
 
