@@ -69,10 +69,12 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Thread: game thread, tick phase that may read entities.
     bool InStash() const noexcept { return CItem(this->h_).InStash(); }
     // What: Typed readiness (cooldown elapsed, no post-damage block).
-    // Low-level: CAbility::Ready.
+    // Low-level: CItem::IsReady (host ready flag, not the strict
+    // CAbility::Ready cast verdict: a disabled owner still holds a ready
+    // item, and passive items are never cast-Ready).
     // Cost: no allocation; one verb read.
     // Thread: game thread, tick phase that may read entities.
-    bool Ready() const noexcept { return CItem(this->h_).Ready(); }
+    bool Ready() const noexcept { return CItem(this->h_).IsReady(); }
     // What: Returns the gold cost of this item.
     // Low-level: CItem::GetCost schema/table read.
     // Cost: no allocation; one read.
