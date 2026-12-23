@@ -30561,6 +30561,10 @@ bool RunSuiteSam240() {
     s.cfg.max_nodes = 1u;
     CHECK(!tree::MinimaxStep(s, 100u));
     CHECK(s.evals == 1u && tree::MinimaxBest(s).has);
+    tree::Minimax z =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+    CHECK(!tree::MinimaxStep(z, 0u));
+    CHECK(!tree::MinimaxBest(z).has && z.evals == 0u);
   }
 
   // 5b. uct_c<=0 клемпится к дефолту: иначе насыщенный while висит (UCB с
@@ -30607,6 +30611,7 @@ bool RunSuiteSam240() {
     const float m_val = tree::MctsBest(m).value;
     tree::MctsNextTick(m, root);
     CHECK(!tree::MctsBest(m).has && m.evals == 0u);
+    CHECK(m.arm_visits[0] > 0u && m.arm_visits[1] > 0u);
     for (int i = 0; i < 4; ++i)
       tree::MctsStep(m, 1u);
     CHECK(m.evals == 0u && m.hits == 4u);
@@ -30628,13 +30633,17 @@ bool RunSuiteSam240() {
                 static_cast<unsigned long long>(s_cold), static_cast<unsigned long long>(s.evals));
     CHECK(m_cold > 0u && s_cold > 0u);
     CHECK_NEAR(tree::MctsBest(m).value, m_val, 1e-4f);
-    // Чужой корень: частичный шаг оставляет фронт работ и валидный ответ.
+    // Чужой корень: частичный шаг оставляет фронт работ и валидный ответ;
+    // таблица при этом не инвалидируется (база ключей без хеша корня).
     sim::World moved = Sam240Duel();
     if (sim::Unit *e = moved.Mutable(1u))
       e->pos = Vec3{250.0f, 0.0f, 0.0f};
+    const uint64_t base_before = s.key_base;
     tree::MinimaxNextTick(s, moved);
+    CHECK(s.key_base == base_before);
     CHECK(tree::MinimaxStep(s, 3u));
     CHECK(tree::MinimaxBest(s).has);
+    CHECK(s.evals > 0u);
   }
 
   // 7. Истёкший срок: поиск останавливается, ответ остаётся; NextTick
