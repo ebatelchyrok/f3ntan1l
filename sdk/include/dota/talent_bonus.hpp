@@ -31,6 +31,11 @@ struct TalentBonus {
     // table entry, same as the free functions).
     // Cost: two binary searches + O(1) samples; constant data.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: two binary searches + O(1) samples; constant data.
+    // Source: kv SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)
     float ValueAt(uint32_t level) const noexcept {
         return values::AtGains(ability, key, level, {.talent = true}) -
                values::At(ability, key, level);
@@ -45,6 +50,11 @@ struct TalentBonus {
 // Capacity 8: the largest talent in the current KV links 7 rows, so the
 // bound below cannot trigger today; it only keeps the inline storage
 // bounded if a future KV links more.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(rows) once per call; constant data, thread-safe.
+// Source: —
 inline fn::SmallVec<TalentBonus, 8> TalentBonusesFor(AbilityId talent) noexcept {
     fn::SmallVec<TalentBonus, 8> out;
     const uint32_t want = static_cast<uint32_t>(talent);

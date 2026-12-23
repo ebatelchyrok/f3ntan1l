@@ -56,6 +56,11 @@ struct Result {
 // Low-level: указатель на функцию без состояния, ни во что не lowers.
 // Cost: один вызов на границу замера.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один вызов на границу замера.
+// Source: —
 using ClockFn = double (*)() noexcept; // наносекунды, монотонные
 
 namespace detail {
@@ -72,6 +77,11 @@ inline void SetClockForTests(ClockFn c) noexcept { detail::g_clock = c; }
 // Low-level: CrtApi::NanoTime * 1e9 без аллокаций.
 // Cost: один вызов верба.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один вызов верба.
+// Source: —
 inline double NowNs() noexcept {
   if (detail::g_clock != nullptr)
     return detail::g_clock();
@@ -85,6 +95,11 @@ inline double NowNs() noexcept {
 // Low-level: чтение указателя/таблицы, ни во что не lowers.
 // Cost: ноль в замере.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль в замере.
+// Source: —
 inline bool HasClock() noexcept {
   if (detail::g_clock != nullptr)
     return true;
@@ -176,6 +191,11 @@ struct Entry {
 // Low-level: только Append-вызовы JsonWriter, без аллокаций и файлов.
 // Cost: O(число сценариев).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(число сценариев).
+// Source: —
 template <size_t N>
 void WriteGatewayJson(StrBuf<N>& sb, std::span<const Entry> entries,
                       double regression_threshold_pct = 20.0) {
@@ -231,6 +251,11 @@ void WriteGatewayJson(StrBuf<N>& sb, std::span<const Entry> entries,
 // Low-level: чистая арифметика, ни во что не lowers.
 // Cost: ноль.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль.
+// Source: —
 constexpr bool IsRegression(double base_ns, double cur_ns,
                             double threshold_pct) noexcept {
   if (!(base_ns > 0.0))

@@ -330,6 +330,11 @@ struct RecRef {
     // Low-level: FlightRecorder::OpenChain, один верб тика.
     // Cost: без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: без аллокаций.
+    // Source: —
     FlightRecorder::ChainId OpenChain(std::string_view tag, const CNPC& actor) const noexcept {
         return FlightRecorder::OpenChain(tag, actor);
     }
@@ -338,6 +343,11 @@ struct RecRef {
     // Low-level: FlightRecorder::OpenChain<Name>.
     // Cost: без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: без аллокаций.
+    // Source: —
     template <fn::FixedString Name>
     FlightRecorder::ChainId OpenChain(const CNPC& actor) const noexcept {
         return FlightRecorder::OpenChain<Name>(actor);
@@ -347,6 +357,11 @@ struct RecRef {
     // Low-level: FlightRecorder::Decision<Name>.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
     template <fn::FixedString Name>
     void Decision(
         const CNPC& actor,
@@ -361,6 +376,11 @@ struct RecRef {
     // Low-level: FlightRecorder::RecordEvent.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
     void Event(
         std::string_view tag,
         const CNPC& actor,
@@ -374,6 +394,11 @@ struct RecRef {
     // Low-level: FlightRecorder::RecordOrder.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
     void Order(
         std::string_view tag,
         const CNPC& actor,
@@ -387,6 +412,11 @@ struct RecRef {
     // Low-level: FlightRecorder::Plot<Name>.
     // Cost: один верб отрисовки.
     // Thread: игровой поток (отрисовка).
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: один верб отрисовки.
+    // Source: —
     template <fn::FixedString Name>
     void Plot(std::span<const float> values) const noexcept {
         FlightRecorder::Plot<Name>(values);
@@ -396,6 +426,11 @@ struct RecRef {
     // Low-level: FlightRecorder::Mark<Name>.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
     template <fn::FixedString Name>
     void Mark(FlightRecorder::ChainId chain_id = 0) const noexcept {
         FlightRecorder::Mark<Name>(chain_id);
@@ -412,6 +447,11 @@ namespace Supervision {
 // Low-level: один верб Supervision_ReportComponentFault, без копирования.
 // Cost: мьютекс таблицы модулей, без аллокаций.
 // Thread: любой поток (верб резолвит вызывающий модуль сам).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: мьютекс таблицы модулей, без аллокаций.
+// Source: —
 inline bool ReportComponentFault(uint32_t failed, uint32_t total,
                                  uint32_t* out_begin,
                                  uint32_t* out_count) noexcept {
@@ -428,6 +468,11 @@ inline bool ReportComponentFault(uint32_t failed, uint32_t total,
 // Low-level: ReportComponentFault + вызовы читателя, без вербов.
 // Cost: как ReportComponentFault плюс стоимость самих перезапусков.
 // Thread: поток вызывающего (обычно тот же, что упал).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: как ReportComponentFault плюс стоимость самих перезапусков.
+// Source: —
 template <typename RestartOne>
 inline bool ReportFaultAndRestart(uint32_t failed, uint32_t total,
                                   RestartOne&& restart_one) noexcept {

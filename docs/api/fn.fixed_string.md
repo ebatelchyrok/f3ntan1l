@@ -9,7 +9,7 @@ static constexpr size_t size() noexcept { return N; }
 - **What:** What: length without the terminator.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -26,7 +26,7 @@ static constexpr bool empty() noexcept { return N == 0; }
 - **What:** What: true for zero length.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -43,7 +43,7 @@ constexpr const char* data() const noexcept { return value; }
 - **What:** What: character pointer.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -60,7 +60,7 @@ constexpr const char* c_str() const noexcept { return value; }
 - **What:** What: NUL-terminated character pointer.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -77,7 +77,7 @@ constexpr std::string_view View() const noexcept { return {value, N}; }
 - **What:** What: string_view over the characters.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -94,7 +94,7 @@ constexpr uint32_t Fnv32() const noexcept { return Fnv1a32(View()); }
 - **What:** What: 32-bit FNV-1a of the string.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -111,7 +111,7 @@ constexpr uint64_t Fnv64() const noexcept { return Fnv1a64(View()); }
 - **What:** What: 64-bit FNV-1a of the string.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -128,7 +128,7 @@ template <size_t N> FixedString(const char (&)[N]) -> FixedString<N - 1>;
 - **What:** What: deduction guide: N is the literal length without the terminator.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.

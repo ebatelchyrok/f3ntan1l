@@ -94,7 +94,7 @@ void TraceErr(std::source_location loc) noexcept {
 - **What:** What: append a Try() site to a Fault trace; no-op for other E.
 - **Low-level:** Low-level: none (fixed array push).
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -400,7 +400,7 @@ template <typename T, typename E> FN_NOINLINE Result<T, E> Result<T, E>::FromCor
 - **What:** What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
 - **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** Cost: zero (one resume + destroy, no allocation).
-- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -723,7 +723,7 @@ template <typename T, typename E> template <typename PredT, typename MakeErrT> R
 - **What:** What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: one predicate + one error build on rejection.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -740,7 +740,7 @@ template <typename T, typename E> template <typename PredT, typename MakeErrT> R
 - **What:** What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
 - **Low-level:** Low-level: none (direct call). The predicate observes (const T&): it must
 - **Cost:** Cost: one predicate + one error build on rejection.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -757,7 +757,7 @@ template <typename T, typename E> detail::ResTryConst<T, E> Result<T, E>::Try(st
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -774,7 +774,7 @@ template <typename T, typename E> detail::ResTryMut<T, E> Result<T, E>::Try(std:
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -791,7 +791,7 @@ template <typename T, typename E> detail::ResTryMove<T, E> Result<T, E>::Try(std
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -808,7 +808,7 @@ inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 - **What:** What: checked condition as Result<void, Fault>; Err carries the Fault.
 - **Low-level:** Low-level: none (pure value).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -825,7 +825,7 @@ inline Result<void, Fault> Expect(bool cond, const char* why, std::source_locati
 - **What:** What: checked condition as Result<void, Fault>; message becomes an Assert Fault.
 - **Low-level:** Low-level: none (pure value).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -910,7 +910,7 @@ void TraceErr(std::source_location loc) noexcept {
 - **What:** What: append a Try() site to a Fault trace; no-op for other E.
 - **Low-level:** Low-level: none (fixed array push).
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1148,7 +1148,7 @@ template <typename E> FN_NOINLINE Result<void, E> Result<void, E>::FromCoro( std
 - **What:** What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
 - **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** Cost: zero (one resume + destroy, no allocation).
-- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1403,7 +1403,7 @@ template <typename E> detail::ResVoidTryConst<E> Result<void, E>::Try(std::sourc
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

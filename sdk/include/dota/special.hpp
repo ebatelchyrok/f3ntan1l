@@ -172,6 +172,11 @@ static_assert(std::is_trivially_copyable_v<Special<float>>,
 // Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
 // Cost: O(row count), no allocation, no locks.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(row count), no allocation, no locks.
+// Source: —
 constexpr bool HasScepterData(AbilityId id) noexcept {
     const uint32_t want = static_cast<uint32_t>(id);
     for (size_t i = 0; i < ability_specials::kAbilitySpecialRowCount; ++i) {
@@ -187,6 +192,11 @@ constexpr bool HasScepterData(AbilityId id) noexcept {
 // Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
 // Cost: O(row count), no allocation, no locks.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(row count), no allocation, no locks.
+// Source: —
 constexpr bool HasShardData(AbilityId id) noexcept {
     const uint32_t want = static_cast<uint32_t>(id);
     for (size_t i = 0; i < ability_specials::kAbilitySpecialRowCount; ++i) {
@@ -223,16 +233,31 @@ public:
     // Low-level: field read; no verbs.
     // Cost: no allocation; constant data.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; constant data.
+    // Source: —
     constexpr AbilityId Id() const noexcept { return id_; }
     // What: whether this view applies the scepter gain.
     // Low-level: field read; no verbs.
     // Cost: no allocation; constant data.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; constant data.
+    // Source: —
     constexpr bool UsesScepter() const noexcept { return scepter_; }
     // What: whether this view applies the shard gain.
     // Low-level: field read; no verbs.
     // Cost: no allocation; constant data.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; constant data.
+    // Source: —
     constexpr bool UsesShard() const noexcept { return shard_; }
 
     // Table value of one special at 1-based `level` with the view's gains.
@@ -240,6 +265,11 @@ public:
     // Low-level: values::AtGains over the generated specials table; no verbs.
     // Cost: O(row scan), no allocation.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(row scan), no allocation.
+    // Source: —
     constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
         return values::AtGains(id_, key, level,
                                {.scepter = scepter_, .shard = shard_});
@@ -249,6 +279,11 @@ public:
     // Low-level: SpecialRaw plus SpecialFromFloat conversion; no verbs.
     // Cost: O(row scan), no allocation.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(row scan), no allocation.
+    // Source: —
     template <SpecialKey Key>
     constexpr SpecialType<Key> Special(uint32_t level) const noexcept {
         return detail::SpecialFromFloat<SpecialType<Key>>(SpecialRaw(Key, level));
@@ -259,6 +294,11 @@ public:
     // Low-level: SpecialRaw over the generated specials table; no verbs.
     // Cost: O(row scan), no allocation.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(row scan), no allocation.
+    // Source: —
     constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
         return SpecialRaw(key, level);
     }
@@ -282,6 +322,11 @@ public:
     // Low-level: Ability_GetOwnerNPC plus NPC_HasScepter/NPC_HasShard verbs.
     // Cost: up to three verbs, no allocation.
     // Thread: any tick phase that may read entities.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any tick phase that may read entities.
+    // Price: up to three verbs, no allocation.
+    // Source: —
     bool Upgraded() const noexcept {
         if (!h_.IsValid() || !detail::g_Api) return false;
         const bool want_scepter = scepter_ && HasScepterData(id_);

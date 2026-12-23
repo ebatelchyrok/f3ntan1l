@@ -43,7 +43,7 @@ constexpr Hash32 ModuleScope() const noexcept { return mod_; }
 - **What:** What: returns the module scope of this object (client/server split for schema field access).
 - **Low-level:** Hash32 — валюта low-слоя (первоклассный по поправке владельца 2026-12-06); scope нужен low::GetField/SetField 1:1, доменной логики тут нет. Low-level: returns mod_ set at construction; scope for low::GetField/SetField.
 - **Cost:** Cost: O(1), no allocation.
-- **Thread:** Thread: any; reads immutable handle state.
+- **Thread:** Thread: any; reads immutable handle state. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -740,7 +740,7 @@ fn::Option<int32_t> Hp() const noexcept { return Health(); }
 - **What:** What: canonical short spellings of Health()/MaxHealth() (D-14: one name
 - **Low-level:** Low-level: same verbs as Health()/MaxHealth(); no extra cost.
 - **Cost:** Low-level: same verbs as Health()/MaxHealth(); no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -757,7 +757,7 @@ fn::Option<int32_t> MaxHp() const noexcept { return MaxHealth(); }
 - **What:** What: canonical short spelling of MaxHealth() (see Hp()).
 - **Low-level:** Low-level: same verb as MaxHealth(); no extra cost.
 - **Cost:** Low-level: same verb as MaxHealth(); no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -927,7 +927,7 @@ CEntity Owner() const noexcept { return GetOwner(); }
 - **What:** What: canonical short spelling of GetOwner() (A-25: getters without Get).
 - **Low-level:** Low-level: same Entity_GetOwner verb; no extra cost.
 - **Cost:** Low-level: same Entity_GetOwner verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -1131,7 +1131,7 @@ template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const 
 - **What:** What: human-readable entity print for Format (A-25): Lion#3 (Radiant).
 - **Low-level:** Low-level: Entity_GetUnitName + Entity_GetIndex + Team() verbs.
 - **Cost:** Cost: no allocation, no locks; bounded stack sink writes.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -1199,7 +1199,7 @@ std::string_view Name() const noexcept { return GetName(); }
 - **What:** What: canonical short spelling of GetName() (A-25: getters without Get).
 - **Low-level:** Low-level: same Modifier_GetName verb; no extra cost.
 - **Cost:** Low-level: same Modifier_GetName verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -1556,7 +1556,7 @@ inline CAbility Ability() const noexcept;
 - **What:** What: canonical short spelling of GetAbility() (A-25: getters without Get).
 - **Low-level:** Low-level: same Entity_GetAbility verb; no extra cost.
 - **Cost:** Low-level: same Entity_GetAbility verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -1573,7 +1573,7 @@ inline CNPC Caster() const noexcept;
 - **What:** What: canonical short spelling of GetCaster() (A-25: getters without Get).
 - **Low-level:** Low-level: same Entity_GetCaster verb; no extra cost.
 - **Cost:** Low-level: same Entity_GetCaster verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -1590,7 +1590,7 @@ inline CNPC Parent() const noexcept;
 - **What:** What: canonical short spelling of GetParent() (A-25: getters without Get).
 - **Low-level:** Low-level: same Entity_GetParent verb; no extra cost.
 - **Cost:** Low-level: same Entity_GetParent verb; no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -1607,7 +1607,7 @@ StateSet States() const noexcept {
 - **What:** What: category mask from the generated kStates fact for this buff.
 - **Low-level:** Low-level: reads Derived::kStates; no verbs.
 - **Cost:** Cost: O(1), no allocation.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1624,7 +1624,7 @@ StateSet States() const noexcept {
 - **What:** What: dispel level from the generated kDispel fact for this buff.
 - **Low-level:** Low-level: reads Derived::kDispel; no verbs.
 - **Cost:** Cost: O(1), no allocation.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -2678,7 +2678,7 @@ AngleDeg Facing() const noexcept { return Yaw(); }
 - **What:** What: canonical short spelling of Yaw() (D-14: Facing, not Yaw/Rotation).
 - **Low-level:** Low-level: same read as Yaw(); no extra cost.
 - **Cost:** Low-level: same read as Yaw(); no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** AngleDeg (тип возврата)
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -3494,7 +3494,7 @@ DisableSet Disables() const noexcept {
 - **What:** What: disable mask aggregated from the live state verbs.
 - **Low-level:** Low-level: Has(State) over NPC_HasState verbs.
 - **Cost:** Cost: up to six verbs, no allocation.
-- **Thread:** Thread: any tick phase that may read entities.
+- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.
@@ -3528,7 +3528,7 @@ bool Has(Tag t) const noexcept {
 - **What:** What: true when any state in the tag holds on this unit (plan_v3 A-07:
 - **Low-level:** Low-level: live NPC_HasState verbs first; on a miss, when the tag
 - **Cost:** Cost: up to nine verbs on the fast path; the table path adds one
-- **Thread:** Thread: game thread, any tick phase that may read entities.
+- **Thread:** Thread: game thread, any tick phase that may read entities. Thread level: Game Phase: game thread, any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read entities.
@@ -3545,7 +3545,7 @@ template <Buff B> fn::Option<CNPC> Sources() const noexcept {
 - **What:** What: who applied buff B on this unit (plan_v3 A-07: t.Sources<X>).
 - **Low-level:** Low-level: one NPC_GetModifierById verb plus one Modifier_GetCaster verb.
 - **Cost:** Cost: up to two verbs; no allocation, no locks.
-- **Thread:** Thread: game thread, any tick phase that may read entities.
+- **Thread:** Thread: game thread, any tick phase that may read entities. Thread level: Game Phase: game thread, any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read entities.
@@ -3562,7 +3562,7 @@ fn::Option<StateWhy> Why(State s) const noexcept;
 - **What:** What: why a unit state holds (plan_v3 B5-1): whether the live state
 - **Low-level:** Low-level: Has(State) plus one NPC_GetModifiers verb and one
 - **Cost:** Cost: up to one modifier-list verb plus per-modifier verbs on the
-- **Thread:** Thread: game thread, any tick phase that may read entities.
+- **Thread:** Thread: game thread, any tick phase that may read entities. Thread level: Game Phase: game thread, any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read entities.
@@ -4055,7 +4055,7 @@ fn::Estimate<WorldPos> PosIn(Duration ahead) const noexcept {
 - **What:** What: линейный прогноз позиции как значение с доверием (план v3 A-11).
 - **Low-level:** Low-level: NPC_PredictPos + Velocity/IsDormant/Pos, без новых вербов.
 - **Cost:** Cost: до четырёх вербов; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей.
+- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
@@ -7064,7 +7064,7 @@ inline fn::Option<StateWhy> CNPC::Why(State s) const noexcept {
 - **What:** What: Why() body, see the CNPC::Why declaration above for the contract.
 - **Low-level:** Low-level: same verbs as the declaration documents.
 - **Cost:** Cost: no allocation, no locks.
-- **Thread:** Thread: game thread, any tick phase that may read entities.
+- **Thread:** Thread: game thread, any tick phase that may read entities. Thread level: Game Phase: game thread, any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read entities.
@@ -7625,7 +7625,7 @@ inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
 - **What:** What: short-spelling body, see CModifier::Ability() declaration.
 - **Low-level:** Low-level: same verb as GetAbility(); no extra cost.
 - **Cost:** Low-level: same verb as GetAbility(); no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -7642,7 +7642,7 @@ inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
 - **What:** What: short-spelling body, see CModifier::Caster() declaration.
 - **Low-level:** Low-level: same verb as GetCaster(); no extra cost.
 - **Cost:** Low-level: same verb as GetCaster(); no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -7659,7 +7659,7 @@ inline CNPC CModifier::Parent() const noexcept { return GetParent(); }
 - **What:** What: short-spelling body, see CModifier::Parent() declaration.
 - **Low-level:** Low-level: same verb as GetParent(); no extra cost.
 - **Cost:** Low-level: same verb as GetParent(); no extra cost. Cost: no allocation, no extra verbs, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -7710,7 +7710,7 @@ inline AbilityState CAbility::State() const noexcept {
 - **What:** What: one-call cast verdict for this ability (plan_v3 A-06). Mirrors Judge
 - **Low-level:** Low-level: owner + self reads only (no host order verbs).
 - **Cost:** Cost: a few verbs, no allocation, no locks.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.

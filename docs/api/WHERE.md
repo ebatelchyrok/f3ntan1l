@@ -1265,6 +1265,31 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::user::UpdateKey` | `sdk/include/dota/user_panel.hpp` | ключ локализации строки обновления (U-24, B4-7). |
 | `dota::user::UpdateLine` | `sdk/include/dota/user_panel.hpp` | строка обновления в буфер («плагин: a.b.c → x.y.z») с ключом |
 | `dota::user::UpdateRow` | `sdk/include/dota/user_panel.hpp` | добавить или заменить строку плагина (по id). |
+| `dota::utility::ChooseUtil` | `sdk/include/dota/utility.hpp` | выбор варианта (I-09/I-10): максимум norm не ниже min_score; |
+| `dota::utility::Curve::Eval` | `sdk/include/dota/utility.hpp` | значение кривой в x: зажим концами, между точками — линейная |
+| `dota::utility::Curve::Push` | `sdk/include/dota/utility.hpp` | добавить точку (ложь — кривая полна либо x идёт назад: |
+| `dota::utility::Curve::Size` | `sdk/include/dota/utility.hpp` | число точек кривой. |
+| `dota::utility::DecomposeHtn` | `sdk/include/dota/utility.hpp` | разложить цель в последовательность примитивов (I-11): методы — |
+| `dota::utility::DeficitVsWinner` | `sdk/include/dota/utility.hpp` | «почему не X» (I-27): сколько вариант недобрал до победителя |
+| `dota::utility::GoapDomain::Add` | `sdk/include/dota/utility.hpp` | добавить действие (ложь — домен полон, id нулевой, cost |
+| `dota::utility::GoapDomain::Find` | `sdk/include/dota/utility.hpp` | действие по id (nullptr — нет такого). |
+| `dota::utility::GoapDomain::Size` | `sdk/include/dota/utility.hpp` | число действий в домене. |
+| `dota::utility::HtnDomain::AddMethod` | `sdk/include/dota/utility.hpp` | добавить метод (ложь — таблица полна, задача нулевая, подзадач |
+| `dota::utility::HtnDomain::AddPrim` | `sdk/include/dota/utility.hpp` | добавить примитив (ложь — таблица полна, задача нулевая, мана или |
+| `dota::utility::HtnDomain::FindPrim` | `sdk/include/dota/utility.hpp` | первый применимый примитив задачи в состоянии (предусловие + |
+| `dota::utility::HtnDomain::SizeMethods` | `sdk/include/dota/utility.hpp` | число методов в домене. |
+| `dota::utility::HtnDomain::SizePrims` | `sdk/include/dota/utility.hpp` | число примитивов в домене. |
+| `dota::utility::NeedsGoapReplan` | `sdk/include/dota/utility.hpp` | нужен ли реплан (I-11, I-22): истина, когда первое предусловие |
+| `dota::utility::NeedsHtnReplan` | `sdk/include/dota/utility.hpp` | нужен ли реплан HTN (I-11, I-22): истина, когда очередной примитив |
+| `dota::utility::NormalizeMinMax` | `sdk/include/dota/utility.hpp` | min-max нормализация raw в norm ([0, 1]); все равные — всем 1.0; |
+| `dota::utility::PlanGoap` | `sdk/include/dota/utility.hpp` | A*-поиск цепочки действий (I-11): эвристика — число невыполненных |
+| `dota::utility::ScoreOptions` | `sdk/include/dota/utility.hpp` | оценить варианты общей смесью: raw и parts заполняются, norm |
+| `dota::utility::Scorer::Push` | `sdk/include/dota/utility.hpp` | добавить слагаемое (ложь — смесь полна). |
+| `dota::utility::Scorer::Score` | `sdk/include/dota/utility.hpp` | сырая полезность: сумма первых min(nterms, n) вкладов; недостающие |
+| `dota::utility::Scorer::Size` | `sdk/include/dota/utility.hpp` | число слагаемых смеси. |
+| `dota::utility::Scorer::TermValue` | `sdk/include/dota/utility.hpp` | вклад t-го слагаемого на признаке feat (weight × curve(feat)). |
+| `dota::utility::ValidateGoap` | `sdk/include/dota/utility.hpp` | прогнать план по состоянию: шаги резолвятся по id, предусловия |
+| `dota::utility::ValidateHtn` | `sdk/include/dota/utility.hpp` | прогнать HTN-план по состоянию: каждый примитив резолвится как |
 | `dota::values::At` | `sdk/include/dota/ability_values.hpp` | resolve an ability special at a level, no upgrades. |
 | `dota::values::At` | `sdk/include/dota/ability_values.hpp` | resolve an item special at a level, no upgrades. |
 | `dota::values::AtGains` | `sdk/include/dota/ability_values.hpp` | resolve an ability special at a level with upgrade gains. |

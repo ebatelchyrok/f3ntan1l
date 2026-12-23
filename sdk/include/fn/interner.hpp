@@ -26,6 +26,11 @@ class Interner {
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     bool Eq(const Span& s, std::string_view v) const noexcept {
         if (s.len != v.size()) return false;
         for (uint32_t i = 0; i < s.len; ++i)
@@ -36,6 +41,11 @@ class Interner {
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     void Rehash(size_t cap) {
         Vec<uint32_t, 64> nt;
         for (size_t i = 0; i < cap; ++i) nt.Push(0u);
@@ -55,6 +65,11 @@ public:
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     uint32_t Intern(std::string_view v) {
         if (table_.size() == 0) Rehash(64);
         const uint32_t h = Fnv1a32(v);
@@ -77,6 +92,11 @@ public:
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     uint32_t Find(std::string_view v) const noexcept {
         if (table_.size() == 0) return kNone;
         const uint32_t h = Fnv1a32(v);
@@ -92,6 +112,11 @@ public:
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     std::string_view Name(uint32_t id) const noexcept {
         if (id == kNone || id > spans_.size()) return {};
         const Span& s = spans_[id - 1];
@@ -101,6 +126,11 @@ public:
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     size_t Size() const noexcept { return spans_.size(); }
 };
 

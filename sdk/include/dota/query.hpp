@@ -50,6 +50,11 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   // Low-level: Where() plus FilterSpec apply; flips fuse_ok_ back when it was set.
   // Cost: O(1) bookkeeping, no allocation.
   // Thread: any; pure chain builder.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1) bookkeeping, no allocation.
+  // Source: —
   template <typename Pred, typename Apply>
 UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
     const bool was = fuse_ok_;
@@ -68,18 +73,33 @@ UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
   // Low-level: reads fuse_ok_.
   // Cost: O(1) field read.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1) field read.
+  // Source: —
 public:
 bool Fused() const noexcept { return fuse_ok_; }
     // What: returns the recorded filter projection for the fused path.
   // Low-level: reads spec_.
   // Cost: O(1) field read.
   // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1) field read.
+    // Source: —
 const FilterSpec &Spec() const noexcept { return spec_; }
 
     // What: runs one fused filter pass over snapshot SoA columns into row indices.
   // Low-level: simd::SnapshotFilterRows (host AVX2/SSE2 verb, else grid, else SSE2).
   // Cost: no allocation; one pass over columns.
   // Thread: any; reads a tick snapshot, emits nothing.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any; reads a tick snapshot, emits nothing.
+    // Price: no allocation; one pass over columns.
+    // Source: —
 size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows,
                             size_t cap,
                             const SpatialGrid *grid = nullptr) const noexcept {
@@ -93,6 +113,11 @@ size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows,
   // Low-level: FilterSnapshotRows plus tick-bound fn::FrameSpan.
   // Cost: no allocation beyond the caller buffer.
   // Thread: tick-bound result; emits nothing.
+  // Unit: —
+  // Thread level: Any
+  // Phase: tick-bound result; emits nothing.
+  // Price: no allocation beyond the caller buffer.
+  // Source: —
   fn::FrameSpan<uint32_t>
 FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
                  const SpatialGrid *grid = nullptr) const noexcept {

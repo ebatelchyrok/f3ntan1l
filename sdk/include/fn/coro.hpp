@@ -37,6 +37,11 @@ static_assert(std::is_trivially_copyable_v<AsyncFrame>,
 // Low-level: проход по указателям, ни во что не lowers.
 // Cost: O(глубина), без аллокаций и блокировок.
 // Thread: owning thread; кадр должен быть жив.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(глубина), без аллокаций и блокировок.
+// Source: —
 inline size_t AsyncDepth(const AsyncFrame *f) noexcept {
   size_t n = 0;
   while (f != nullptr) {
@@ -50,6 +55,11 @@ inline size_t AsyncDepth(const AsyncFrame *f) noexcept {
 // Low-level: чтение поля, ни во что не lowers.
 // Cost: O(1), без аллокаций.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций.
+// Source: —
 inline std::string_view AsyncFile(const AsyncFrame &f) noexcept {
   return f.file != nullptr ? std::string_view{f.file} : std::string_view{};
 }
@@ -58,6 +68,11 @@ inline std::string_view AsyncFile(const AsyncFrame &f) noexcept {
 // Low-level: чтение поля, ни во что не lowers.
 // Cost: O(1), без аллокаций.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций.
+// Source: —
 inline uint32_t AsyncLine(const AsyncFrame &f) noexcept { return f.line; }
 
 // Ленивый синхронный генератор: `co_yield v;`, обход через Next()/range-for.
@@ -227,11 +242,21 @@ public:
   // Low-level: сравнение handle, ни во что не lowers.
   // Cost: O(1).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   bool HasFrame() const noexcept { return static_cast<bool>(h_); }
   // What: шагнуть к следующему co_yield (false = конец).
   // Low-level: resume кадра, ни во что не lowers.
   // Cost: тело до следующего yield.
   // Thread: consuming thread (один потребитель).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: тело до следующего yield.
+  // Source: —
   bool MoveNext() noexcept {
     if (!h_ || h_.done())
       return false;
@@ -243,6 +268,11 @@ public:
   // Low-level: проверка handle/done/флага промисса, ни во что не lowers.
   // Cost: O(1).
   // Thread: consuming thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   bool HasValue() const noexcept {
     return static_cast<bool>(h_) && !h_.done() && h_.promise().has_;
   }
@@ -251,6 +281,11 @@ public:
   // Cost: O(1).
   // Thread: consuming thread (valid only after MoveNext true; fail-closed
   // null otherwise — never dereference without a check or begin()).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   const T *Current() const noexcept {
     if (!HasValue())
       return nullptr;
@@ -285,6 +320,11 @@ public:
   // Low-level: один resume, ни во что не lowers.
   // Cost: тело до первого yield.
   // Thread: consuming thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: тело до первого yield.
+  // Source: —
   Iter begin() noexcept {
     if (!MoveNext())
       return {nullptr};
@@ -294,6 +334,11 @@ public:
   // Low-level: sentinel, ни во что не lowers.
   // Cost: O(1).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   End end() noexcept { return {}; }
 
 private:
@@ -303,6 +348,11 @@ private:
   // Low-level: handle.destroy, ни во что не lowers.
   // Cost: destroy кадра.
   // Thread: destroying thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: destroy кадра.
+  // Source: —
   void Reset() noexcept {
     if (h_) {
       h_.destroy();
@@ -409,6 +459,11 @@ public:
   // Thread: producing thread (один производитель; полный слот или закрытый
   // поток — false: слот не тронут (старое значение ждёт Next), переданный
   // аргумент отброшен вместе с вызовом).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: один move T; один resume при ожидании.
+  // Source: —
   bool Push(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (has_ || closed_)
       return false;
@@ -421,6 +476,11 @@ public:
   // Low-level: флаг + resume waiter, ни во что не lowers.
   // Cost: O(1).
   // Thread: producing thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void Close() noexcept {
     closed_ = true;
     Wake();
@@ -429,16 +489,31 @@ public:
   // Low-level: слот или парковка, ни во что не lowers.
   // Cost: O(1) при готовности, иначе до Push/Close.
   // Thread: consuming coroutine.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1) при готовности, иначе до Push/Close.
+  // Source: —
   NextAwaiter Next() noexcept { return NextAwaiter{this}; }
   // What: есть ли непрочитанное значение в слоте.
   // Low-level: чтение флага, ни во что не lowers.
   // Cost: O(1).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   bool HasValue() const noexcept { return has_; }
   // What: закрыт ли поток производителем.
   // Low-level: чтение флага, ни во что не lowers.
   // Cost: O(1).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   bool IsClosed() const noexcept { return closed_; }
 
 private:
@@ -454,6 +529,11 @@ private:
   // Low-level: сброс флага промисса + resume, ни во что не lowers.
   // Cost: O(1).
   // Thread: producing/destroying thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void Wake() noexcept {
     if (waiter_) {
       if (parked_flag_ != nullptr) {
@@ -470,11 +550,21 @@ private:
   // Low-level: арифметика указателей, ни во что не lowers.
   // Cost: O(1).
   // Thread: producing/consuming thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   T *Slot() noexcept { return reinterpret_cast<T *>(buf_); }
   // What: адрес слота потока, const-вид.
   // Low-level: арифметика указателей, ни во что не lowers.
   // Cost: O(1).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   const T *Slot() const noexcept {
     return reinterpret_cast<const T *>(buf_);
   }

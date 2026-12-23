@@ -67,6 +67,11 @@ template <typename T> class Now;
 // Low-level: только компиляция; рантайм-кода нет.
 // Cost: только компиляция; рантайм-кода нет.
 // Thread: любая; вычисляется константно.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: только компиляция; рантайм-кода нет.
+// Source: —
 template <typename Ctx> constexpr void RequireNowIn() noexcept {
   static_assert(std::is_same_v<Ctx, ctx::GameCtx>,
                 "[SAM190-E11] Now<T> читается только из dota::GameCtx: вид "
@@ -250,6 +255,11 @@ public:
   // проверка), иначе IsLive сущности (снапшот/кэш действий по полному Handle).
   // Cost: один-два скана окна стора в холодном пути, без аллокаций и локов.
   // Thread: только игровой поток в фазе чтения тика (аргумент tick).
+  // Unit: —
+  // Thread level: Game
+  // Phase: только игровой поток в фазе чтения тика (аргумент tick).
+  // Price: один-два скана окна стора в холодном пути, без аллокаций и локов.
+  // Source: —
   fn::Option<::dota::Now<T>> Now(const ctx::GameCtx &tick) const noexcept {
     (void)tick;
     if (!h_.IsValid())
@@ -271,6 +281,11 @@ public:
   // и docs/value_kinds.md: Now/Live читаются только из GameCtx).
   // Cost: только компиляция; рантайм-кода нет.
   // Thread: любая (отвергается везде, кроме GameCtx).
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: только компиляция; рантайм-кода нет.
+  // Source: —
   template <typename Ctx> fn::Option<::dota::Now<T>> Now(const Ctx &) const noexcept {
     static_assert(!sizeof(Ctx),
                   "[SAM190-E12] Live<T> открывается в вид только из "
@@ -283,47 +298,92 @@ public:
   // Low-level: поле handle, без обращения к хосту.
   // Cost: ноль; без аллокаций и локов.
   // Thread: любой поток.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   constexpr Handle Id() const noexcept { return h_; }
 
   // What: приказ движения (одна строка поверх OrderDraft, см. ticket.hpp).
   // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   template <typename P> Ticket MoveTo(const P &pos) const noexcept;
   // What: приказ атаки цели (одна строка поверх OrderDraft, см. ticket.hpp).
   // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   template <typename U> Ticket Attack(const U &target) const noexcept;
   // What: приказ остановки (одна строка поверх OrderDraft, см. ticket.hpp).
   // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   Ticket Stop() const noexcept;
   // What: приказ удержания позиции (одна строка поверх OrderDraft).
   // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   Ticket Hold() const noexcept;
   // What: каст способности типа A без цели (только NoTarget/Toggle/Channel).
   // Low-level: OrderDraft<A> + Ticket, вид цели проверен при компиляции.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   template <typename A> Ticket Cast() const noexcept;
   // What: каст способности типа A в цель (вид цели проверен при компиляции).
   // Low-level: OrderDraft<A> + Ticket, без вербов сверх Orders_SubmitTagged.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   template <typename A, typename U> Ticket Cast(const U &target) const noexcept;
   // What: применение предмета типа I без цели (только NoTarget).
   // Low-level: OrderDraft<I> + Ticket, вид цели проверен при компиляции.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   template <typename I> Ticket Use() const noexcept;
   // What: применение предмета типа I в цель (вид цели проверен при компиляции).
   // Low-level: OrderDraft<I> + Ticket, без вербов сверх Orders_SubmitTagged.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: только игровой поток.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: один ордер; без аллокаций и локов.
+  // Source: —
   template <typename I, typename U> Ticket Use(const U &target) const noexcept;
 };
 
@@ -359,16 +419,31 @@ public:
   // Low-level: ссылка на поле, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   constexpr T &Value(const ctx::GameCtx &) & noexcept { return val_; }
   // What: чтение вида в текущем тике из константного вида (см. выше).
   // Low-level: ссылка на поле, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   constexpr const T &Value(const ctx::GameCtx &) const & noexcept { return val_; }
   // What: запрет чтения вида вне GameCtx (см. RequireNowIn выше).
   // Low-level: только компиляция; рантайм-кода нет.
   // Cost: только компиляция; рантайм-кода нет.
   // Thread: любая (отвергается везде, кроме GameCtx).
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: только компиляция; рантайм-кода нет.
+  // Source: —
   template <typename Ctx> T &Value(const Ctx &) & noexcept {
     RequireNowIn<Ctx>();
     return val_;
@@ -377,6 +452,11 @@ public:
   // Low-level: только компиляция; рантайм-кода нет.
   // Cost: только компиляция; рантайм-кода нет.
   // Thread: любая (отвергается везде, кроме GameCtx).
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: только компиляция; рантайм-кода нет.
+  // Source: —
   template <typename Ctx> const T &Value(const Ctx &) const & noexcept {
     RequireNowIn<Ctx>();
     return val_;
@@ -386,6 +466,11 @@ public:
   // Low-level: конструктор Live из Id вида, без обращения к хосту.
   // Cost: ноль; без аллокаций и локов.
   // Thread: игровой поток в пределах тика, где вид открыт.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в пределах тика, где вид открыт.
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   ::dota::Live<T> Live() const noexcept { return ::dota::Live<T>(val_); }
 };
 

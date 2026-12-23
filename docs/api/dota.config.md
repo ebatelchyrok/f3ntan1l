@@ -519,7 +519,7 @@ void PutHeader(uint32_t count) noexcept;
 - **What:** What: writes the blob header ParseBlob expects (magic, version, count).
 - **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
 - **Cost:** Cost: 12 bytes, no allocations, no locks.
-- **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill).
+- **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -553,7 +553,7 @@ inline void Writer::PutHeader(uint32_t count) noexcept {
 - **What:** What: writes the blob header ParseBlob expects (magic, version, count).
 - **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
 - **Cost:** Cost: 12 bytes, no allocations, no locks.
-- **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill).
+- **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

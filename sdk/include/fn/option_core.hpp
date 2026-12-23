@@ -120,6 +120,11 @@ public:
     // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
     // Cost: zero (one resume + destroy, no allocation).
     // Thread: any (synchronous ramp: resumes inline on the caller thread).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one resume + destroy, no allocation).
+    // Source: —
     FN_NOINLINE static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     ConstAwaiter operator co_await() const& noexcept;
@@ -263,12 +268,22 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     const Option& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
     // What: observe the value without changing it (Tap alias, SAM-184).
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
 
@@ -276,16 +291,31 @@ public:
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one pointer + source_location).
+    // Source: —
     detail::OptTryConst<T> Try(std::source_location loc = std::source_location::current()) const& noexcept;
     // What: named early-exit point; co_await it to leave on empty (SAM-184).
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one pointer + source_location).
+    // Source: —
     detail::OptTryMut<T> Try(std::source_location loc = std::source_location::current()) & noexcept;
     // What: named early-exit point; co_await it to leave on empty (SAM-184).
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one pointer + source_location).
+    // Source: —
     detail::OptTryMove<T> Try(std::source_location loc = std::source_location::current()) && noexcept;
 };
 

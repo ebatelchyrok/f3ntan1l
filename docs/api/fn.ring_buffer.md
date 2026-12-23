@@ -9,7 +9,7 @@ void Bump() noexcept { ++mut_; }
 - **What:** What: bump the mutation generation after a mutating op.
 - **Low-level:** Low-level: counter increment, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -213,7 +213,7 @@ size_t Len() const noexcept { return count_; }
 - **What:** What: live element count, fn spelling.
 - **Low-level:** Low-level: header load, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -230,7 +230,7 @@ Option<T*> At(size_t idx) noexcept {
 - **What:** What: checked element access, empty Option when out of range.
 - **Low-level:** Low-level: bounds compare, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -247,7 +247,7 @@ Option<const T*> At(size_t idx) const noexcept {
 - **What:** What: checked const element access, empty Option when out of range.
 - **Low-level:** Low-level: bounds compare, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread while the buffer is not mutated.
+- **Thread:** Thread: any thread while the buffer is not mutated. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -264,7 +264,7 @@ uint32_t Mutation() const noexcept { return mut_; }
 - **What:** What: mutation generation, bumps on every mutating op.
 - **Low-level:** Low-level: header load, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -332,7 +332,7 @@ void Clear() noexcept {
 - **What:** What: destroy all elements, keep capacity.
 - **Low-level:** Low-level: T dtors only, no host verbs.
 - **Cost:** Cost: O(count) destructor calls, no locks.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

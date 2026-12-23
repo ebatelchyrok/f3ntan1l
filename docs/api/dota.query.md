@@ -9,7 +9,7 @@ template <typename Pred, typename Apply> UnitStream &WhereTracked(Pred &&pred, A
 - **What:** What: records the FilterSpec projection while keeping the chain fused (plain Where() clears fusion).
 - **Low-level:** Low-level: Where() plus FilterSpec apply; flips fuse_ok_ back when it was set.
 - **Cost:** Cost: O(1) bookkeeping, no allocation.
-- **Thread:** Thread: any; pure chain builder.
+- **Thread:** Thread: any; pure chain builder. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -26,7 +26,7 @@ public: bool Fused() const noexcept { return fuse_ok_; }
 - **What:** What: reports whether the chain is still fully fused.
 - **Low-level:** Low-level: reads fuse_ok_.
 - **Cost:** Cost: O(1) field read.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -43,7 +43,7 @@ const FilterSpec &Spec() const noexcept { return spec_; }
 - **What:** What: returns the recorded filter projection for the fused path.
 - **Low-level:** Low-level: reads spec_.
 - **Cost:** Cost: O(1) field read.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -60,7 +60,7 @@ size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows, size_t 
 - **What:** What: runs one fused filter pass over snapshot SoA columns into row indices.
 - **Low-level:** Low-level: simd::SnapshotFilterRows (host AVX2/SSE2 verb, else grid, else SSE2).
 - **Cost:** Cost: no allocation; one pass over columns.
-- **Thread:** Thread: any; reads a tick snapshot, emits nothing.
+- **Thread:** Thread: any; reads a tick snapshot, emits nothing. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any; reads a tick snapshot, emits nothing.
@@ -77,7 +77,7 @@ fn::FrameSpan<uint32_t> FilterSnapshot(const SnapshotView &snap, std::span<uint3
 - **What:** What: same fused pass, result as tick-bound indices into the caller buffer.
 - **Low-level:** Low-level: FilterSnapshotRows plus tick-bound fn::FrameSpan.
 - **Cost:** Cost: no allocation beyond the caller buffer.
-- **Thread:** Thread: tick-bound result; emits nothing.
+- **Thread:** Thread: tick-bound result; emits nothing. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** tick-bound result; emits nothing.

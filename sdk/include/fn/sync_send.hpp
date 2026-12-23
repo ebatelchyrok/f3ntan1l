@@ -196,6 +196,11 @@ public:
         // Low-level: один верб Jobs_UnboostTask по handle; 0 — no-op.
         // Cost: один предикат + верб, без локов и аллокаций.
         // Thread: воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch).
+        // Unit: —
+        // Thread level: Game
+        // Phase: —
+        // Price: один предикат + верб, без локов и аллокаций.
+        // Source: —
         static void Undonate(uint64_t holder) noexcept {
             if (holder == 0)
                 return;
@@ -448,6 +453,11 @@ private:
     // Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих externals нет.
     // Cost: один предикат + верб на успешный push, без локов и аллокаций.
     // Thread: задача пула внутри TrySend; вне пула возвращает 0 (не затирает).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: один предикат + верб на успешный push, без локов и аллокаций.
+    // Source: —
     static uint64_t CurrentTask() noexcept {
         const auto* api = ::dota::detail::g_Api;
         if (api && api->Jobs_CurrentTask)
@@ -671,6 +681,11 @@ public:
         // Low-level: constructs WaitOp over the latch and the receiver env.
         // Cost: no allocation; Links the waiter node under the guard on Start.
         // Thread: any thread; completion fires on the receiver scheduler.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: no allocation; Links the waiter node under the guard on Start.
+        // Source: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
             return WaitOp<Sched, Rcvr>{latch_, std::move(rcvr)};
@@ -680,6 +695,11 @@ public:
         // Low-level: constructs WaitOp over the latch and the receiver env.
         // Cost: no allocation; Links the waiter node under the guard on Start.
         // Thread: any thread; completion fires on the receiver scheduler.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: no allocation; Links the waiter node under the guard on Start.
+        // Source: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
             return WaitOp<Sched, Rcvr>{latch_, std::move(rcvr)};
@@ -696,6 +716,11 @@ public:
     // Low-level: guard-protected counter decrement, StealAll + enqueue.
     // Cost: no allocation; one guard spin, dispatches run on waiters' schedulers.
     // Thread: any thread; extra calls past zero are no-op.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one guard spin, dispatches run on waiters' schedulers.
+    // Source: —
     void CountDown() noexcept {
         sync_detail::WaiterLink* stolen = nullptr;
         guard_.Enter();
@@ -719,6 +744,11 @@ public:
     // Low-level: guard-protected load of count_.
     // Cost: no allocation; one guard acquire/release pair.
     // Thread: any thread; racy by design (snapshot for orchestration only).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one guard acquire/release pair.
+    // Source: —
     uint32_t Count() const noexcept {
         guard_.Enter();
         const uint32_t c = count_;

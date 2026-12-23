@@ -71,6 +71,11 @@ public:
 // Low-level: pure header code, no host verbs.
 // Cost: no allocations, no locks.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks.
+// Source: —
 template <typename R, typename... Args>
 FnRef(R (*)(Args...)) -> FnRef<R(Args...)>;
 
@@ -99,6 +104,11 @@ class UniqueFunction<R(Args...), MemPolicy> {
     // Low-level: function-local static, no host verbs.
     // Cost: no allocations, no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocations, no locks.
+    // Source: —
     template <typename D>
     static const VTable* GetVTable() noexcept {
         static constexpr VTable kVt{
@@ -185,6 +195,11 @@ public:
     // Low-level: vtable destroy plus one policy Free, no host verbs.
     // Cost: O(1) plus one T destructor, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1) plus one T destructor, no locks.
+    // Source: —
     void Reset() noexcept {
         if (obj_ != nullptr) {
             vt_->destroy(obj_);

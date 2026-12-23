@@ -9,7 +9,7 @@ static void Apply(const From& from, State& to) noexcept { to = from; }
 - **What:** What: migrates one stored hop into the live state (same-layout default).
 - **Low-level:** Low-level: plain field assignment; specializations replace From and body.
 - **Cost:** Cost: one state copy, no allocations, no locks.
-- **Thread:** Thread: any thread; runs on the reload path before the first tick.
+- **Thread:** Thread: any thread; runs on the reload path before the first tick. Thread level: Any Phase: any thread; runs on the reload path before the first tick.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread; runs on the reload path before the first tick.

@@ -33,6 +33,11 @@ class Vec {
     // Low-level: counter increment, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     void Bump() noexcept { ++mut_; }
 
     uint32_t OwnIndexOf(const T& v) const noexcept {
@@ -228,12 +233,22 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     uint32_t Len() const noexcept { return size_; }
 
     // What: checked element access, empty Option when out of range.
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     Option<T*> At(size_t i) noexcept {
         if (i >= size_) return {};
         return Option<T*>{&data_[i]};
@@ -243,6 +258,11 @@ public:
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     Option<const T*> At(size_t i) const noexcept {
         if (i >= size_) return {};
         return Option<const T*>{&data_[i]};
@@ -252,36 +272,66 @@ public:
     // Low-level: forwards to Push, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: amortized O(1), no locks.
+    // Source: —
     void push_back(const T& v) { Push(v); }
 
     // What: std spelling of Push by move.
     // Low-level: forwards to Push, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: amortized O(1), no locks.
+    // Source: —
     void push_back(T&& v) { Push(std::move(v)); }
 
     // What: raw pointer to the live range for C interop.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     T* data() noexcept { return data_; }
 
     // What: const raw pointer to the live range for C interop.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     const T* data() const noexcept { return data_; }
 
     // What: mutation generation, bumps on every mutating op.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 
     // What: insert a copy at index shifting the tail right, OutOfRange on bad index.
     // Low-level: Reserve plus move-shift inline, no host verbs.
     // Cost: O(size - i) moves, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(size - i) moves, no locks.
+    // Source: —
     Result<void, CapacityError> Insert(size_t i, const T& v)
         requires std::is_copy_constructible_v<T> && std::is_move_constructible_v<T> {
         if (i > size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
@@ -310,6 +360,11 @@ public:
     // Low-level: one MoveSlot inline, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     Result<void, CapacityError> RemoveSwap(size_t i) noexcept(
         std::is_nothrow_move_assignable_v<T> || std::is_nothrow_move_constructible_v<T>) {
         if (i >= size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
@@ -323,6 +378,11 @@ public:
     // Low-level: Push loop, no host verbs.
     // Cost: O(n) pushes, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(n) pushes, no locks.
+    // Source: —
     template <typename U>
     void ExtendFrom(U&& src)
         requires std::is_copy_constructible_v<T> {
@@ -333,6 +393,11 @@ public:
     // Low-level: predicate sweep with move-compact, no host verbs.
     // Cost: O(size) predicate calls plus moves, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(size) predicate calls plus moves, no locks.
+    // Source: —
     template <typename Pred>
     uint32_t RetainIf(Pred&& pred) noexcept(
         std::is_nothrow_invocable_v<Pred, T&> && noexcept(MoveSlot(data_[0], data_[0]))) {
@@ -597,6 +662,11 @@ public:
         // Low-level: generation compare, no host verbs.
         // Cost: one branch, no locks.
         // Thread: owning thread only.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: one branch, no locks.
+        // Source: —
         void Check() const noexcept {
             FN_ASSERT(vec_ != nullptr, "Vec checked iterator is null");
             FN_ASSERT(gen_ == vec_->mut_, "Vec checked iterator invalidated by mutation");
@@ -658,24 +728,44 @@ public:
     // Low-level: index walk with a generation snapshot, no host verbs.
     // Cost: O(1) per step plus one generation compare, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1) per step plus one generation compare, no locks.
+    // Source: —
     CheckedIter CheckedBegin() noexcept { return CheckedIter(this, 0); }
 
     // What: end sentinel matching CheckedBegin().
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     CheckedIter CheckedEnd() noexcept { return CheckedIter(this, size_); }
 
     // What: checked const forward iterator trapping use after mutation.
     // Low-level: index walk with a generation snapshot, no host verbs.
     // Cost: O(1) per step plus one generation compare, no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1) per step plus one generation compare, no locks.
+    // Source: —
     CheckedConstIter CheckedBegin() const noexcept { return CheckedConstIter(this, 0); }
 
     // What: const end sentinel matching CheckedBegin().
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     CheckedConstIter CheckedEnd() const noexcept { return CheckedConstIter(this, size_); }
 };
 

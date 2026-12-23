@@ -412,6 +412,11 @@ template <> struct LiveStoreLookup<CTree> {
   // Low-level: StoreFindById по World_GetTrees, окно 128, как World::Trees.
   // Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
   // Thread: игровой поток в фазе чтения тика.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Source: —
   static fn::Option<CTree> Find(Handle id) noexcept {
     return detail_world::StoreFindById<TreeInfoAbi, CTree, 128>(
         detail::g_Api ? detail::g_Api->World_GetTrees : nullptr, id);
@@ -424,6 +429,11 @@ template <> struct LiveStoreLookup<CRune> {
   // Low-level: StoreFindById по World_GetRunes, окно 32, как World::Runes.
   // Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
   // Thread: игровой поток в фазе чтения тика.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Source: —
   static fn::Option<CRune> Find(Handle id) noexcept {
     return detail_world::StoreFindById<RuneInfoAbi, CRune, 32>(
         detail::g_Api ? detail::g_Api->World_GetRunes : nullptr, id);
@@ -436,6 +446,11 @@ template <> struct LiveStoreLookup<CWard> {
   // Low-level: StoreFindById по World_GetWards, окно 64, как World::Wards.
   // Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
   // Thread: игровой поток в фазе чтения тика.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Source: —
   static fn::Option<CWard> Find(Handle id) noexcept {
     return detail_world::StoreFindById<WardInfoAbi, CWard, 64>(
         detail::g_Api ? detail::g_Api->World_GetWards : nullptr, id);

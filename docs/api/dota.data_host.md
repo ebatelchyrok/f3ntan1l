@@ -179,7 +179,7 @@ inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
 - **What:** What: Tests whether a hero has the given talent ability (whether the talent id is in the hero's list).
 - **Low-level:** Low-level: Linear scan over TalentsFor(hero) (at most 8 entries).
 - **Cost:** Cost: no allocation; one TalentsFor verb call plus up to 8 compares.
-- **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Thread:** Thread: any thread; host rows are immutable for the process lifetime. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

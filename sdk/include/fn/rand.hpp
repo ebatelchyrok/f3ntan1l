@@ -103,6 +103,11 @@ class Rng {
   // Low-level: два сдвига и or, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   static constexpr uint64_t RotL(uint64_t x, int k) noexcept {
     return (x << k) | (x >> (64 - k));
   }
@@ -110,6 +115,11 @@ class Rng {
   // Low-level: xor-mul-xor над копией счётчика, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   static constexpr uint64_t SplitMix64(uint64_t z) noexcept {
     z += kGolden;
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
@@ -120,6 +130,11 @@ class Rng {
   // Low-level: 4 x SplitMix64 + проверка всех-нулей, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr void Fill(uint64_t z) noexcept {
     for (int i = 0; i < 4; ++i) {
       z = SplitMix64(z);
@@ -140,11 +155,21 @@ public:
   // Low-level: 4 x splitmix64 + защита от нулевого состояния.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr void Seed(uint64_t seed) noexcept { Fill(seed); }
   // What: следующее случайное uint64 (ядро xoshiro256++).
   // Low-level: ротации/xor над 4 словами состояния, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr uint64_t NextU64() noexcept {
     const uint64_t r = RotL(s_[0] + s_[3], 23) + s_[0];
     const uint64_t t = s_[1] << 17;
@@ -160,6 +185,11 @@ public:
   // Low-level: один NextU64 + сдвиг, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr uint32_t NextU32() noexcept {
     return static_cast<uint32_t>(NextU64() >> 32);
   }
@@ -168,6 +198,11 @@ public:
   // степень двойки точна, максимум (2^24-1)/2^24 < 1 строго.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr float NextFloat01() noexcept {
     return static_cast<float>(NextU64() >> 40) * (1.0f / 16777216.0f);
   }
@@ -175,6 +210,11 @@ public:
   // Low-level: NextFloat01, масштабированный на интервал.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr float NextFloat(float lo, float hi) noexcept {
     return lo + (hi - lo) * NextFloat01();
   }
@@ -182,6 +222,11 @@ public:
   // Low-level: старший-битный multiply-high от NextU32 (как у Pcg32::Range).
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr uint32_t Range(uint32_t lo, uint32_t hi) noexcept {
     if (lo >= hi)
       return lo;
@@ -194,6 +239,11 @@ public:
   // Low-level: multiply-high для n <= 2^32, иначе остаток от NextU64.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr size_t RangeN(size_t n) noexcept {
     if (n == 0)
       return 0;
@@ -208,6 +258,11 @@ public:
   // Cost: без аллокаций; регистры.
   // Thread: any (родитель и ветка принадлежат вызывающему);
   // constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr Rng Fork(std::string_view branch) const noexcept {
     Rng r;
     const uint64_t b = static_cast<uint64_t>(Fnv1a32(branch));
@@ -218,6 +273,11 @@ public:
   // Low-level: копия 4 слов, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr RngState Save() const noexcept {
     RngState st{};
     for (int i = 0; i < 4; ++i)
@@ -228,6 +288,11 @@ public:
   // Low-level: копия 4 слов + та же защита от нуля, что в Seed.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: без аллокаций; регистры.
+  // Source: —
   constexpr void Load(RngState st) noexcept {
     for (int i = 0; i < 4; ++i)
       s_[i] = st.s[i];

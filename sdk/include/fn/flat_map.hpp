@@ -31,6 +31,11 @@ class FlatMap {
     // Low-level: counter increment, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     void Bump() noexcept { ++mut_; }
 
     static uint64_t HashKey(const K& k) noexcept {
@@ -152,6 +157,11 @@ public:
         // Low-level: generation compare, no host verbs.
         // Cost: one branch, no locks.
         // Thread: owning thread only.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: one branch, no locks.
+        // Source: —
         void Check() const noexcept {
             FN_ASSERT(map_ != nullptr, "FlatMap iterator is null");
             FN_ASSERT(gen_ == map_->mut_, "FlatMap iterator invalidated by mutation");
@@ -374,12 +384,22 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     uint32_t Len() const noexcept { return count_; }
 
     // What: checked value access, empty Option when the key is missing.
     // Low-level: open-addressing probe, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: amortized O(1), no locks.
+    // Source: —
     Option<V*> At(const K& key) noexcept {
         V* p = Find(key);
         if (p == nullptr) return {};
@@ -390,6 +410,11 @@ public:
     // Low-level: open-addressing probe, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: any thread while the map is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: amortized O(1), no locks.
+    // Source: —
     Option<const V*> At(const K& key) const noexcept {
         const V* p = Find(key);
         if (p == nullptr) return {};
@@ -400,6 +425,11 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 
     bool     Empty() const noexcept { return count_ == 0; }

@@ -94,7 +94,7 @@ constexpr const char *Describe(OrderError e) noexcept {
 - **What:** What: human-readable text for the error value (static string, never null).
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -383,7 +383,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 - **What:** What: fire-and-forget sender over Submit (receipt следующим тиком).
 - **Low-level:** Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
 - **Cost:** Cost: один верб; no allocation, no locks.
-- **Thread:** Thread: game thread only.
+- **Thread:** Thread: game thread only. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —

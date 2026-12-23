@@ -94,7 +94,7 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell, CNPC dst) noexcept
 - **What:** What: прогноз урона как значение с доверием (план v3 O-07): итог
 - **Low-level:** Low-level: EvalDamageInstance, без новых вербов и формул.
 - **Cost:** Cost: как один EvalDamage; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей.
+- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
@@ -111,7 +111,7 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in, CNPC dst
 - **What:** What: то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
 - **Low-level:** Low-level: EvalDamageInstance, без новых вербов и формул.
 - **Cost:** Cost: как один EvalDamageInstance; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей.
+- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
@@ -145,7 +145,7 @@ inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell, CNPC dst) noex
 - **What:** What: прогноз лечения как значение с доверием — симметрия Predict
 - **Low-level:** Low-level: RawHealAmount, без новых вербов и формул.
 - **Cost:** Cost: как RawHealAmount; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей.
+- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
 - **Unit:** Health (тип возврата)
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
@@ -162,7 +162,7 @@ inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
 - **What:** What: убьёт ли каст с учётом регена цели до попадания
 - **Low-level:** Low-level: EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
 - **Cost:** Cost: один EvalDamage плюс прогноз HP; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей.
+- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.

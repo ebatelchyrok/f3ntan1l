@@ -104,12 +104,22 @@ public:
   // Low-level: same NameHash verb as CAbility::Is; no extra cost.
   // Cost: no allocation, no locks.
   // Thread: any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Any
+  // Phase: any tick phase that may read entities.
+  // Price: no allocation, no locks.
+  // Source: —
   bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
   // What: identity check for generated item wrappers (items::Blink etc.
   // derive CAbilityBase through the C*Item bases, not CAbility).
   // Low-level: same NameHash verb as CAbility::IsItem; no extra cost.
   // Cost: no allocation, no locks.
   // Thread: any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Any
+  // Phase: any tick phase that may read entities.
+  // Price: no allocation, no locks.
+  // Source: —
   bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
 
   Damage EffectiveDamage(const CNPC &target) const noexcept {
@@ -227,6 +237,11 @@ public:
   // Low-level: constructs UpgradedAbility from NameHash; no verbs.
   // Cost: no allocation; constant data.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: no allocation; constant data.
+  // Source: —
   UpgradedAbility WithShard() const noexcept {
     return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
                            false, true);
@@ -237,6 +252,11 @@ public:
   // Low-level: UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
   // Cost: up to three verbs, no allocation.
   // Thread: any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Any
+  // Phase: any tick phase that may read entities.
+  // Price: up to three verbs, no allocation.
+  // Source: —
   bool Upgraded() const noexcept {
     return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
                            true, true)

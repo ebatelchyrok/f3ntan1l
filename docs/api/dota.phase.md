@@ -9,7 +9,7 @@ constexpr std::string_view TickPhaseName(TickPhase p) noexcept {
 - **What:** What: имя фазы тика; оно же полоса профиля и подпись в журнале ядра.
 - **Low-level:** Low-level: чистый constexpr, без вербов хоста.
 - **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: любой поток, любая фаза тика.
+- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
@@ -26,7 +26,7 @@ constexpr uint32_t LateByTicks(uint32_t now_tick) const noexcept {
 - **What:** What: сколько тиков прошло с откладывания (0 — успели в свой тик).
 - **Low-level:** Low-level: вычитание номеров тиков, без вербов хоста.
 - **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: игровой поток, фаза Decide.
+- **Thread:** Thread: игровой поток, фаза Decide. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток, фаза Decide.

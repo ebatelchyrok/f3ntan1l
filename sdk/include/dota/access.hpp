@@ -32,6 +32,11 @@ enum class ColorBlind : uint8_t { None = 0, Deuteranopia = 1, Protanopia = 2, Tr
 // Low-level: чистый switch, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr std::string_view ColorBlindKey(ColorBlind m) noexcept {
   switch (m) {
   case ColorBlind::None:
@@ -67,6 +72,11 @@ struct AccessSettings {
 // Low-level: два сравнения, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
 constexpr float ClampFontScale(float v) noexcept {
   if (v < 1.0f)
     return 1.0f;
@@ -79,6 +89,11 @@ constexpr float ClampFontScale(float v) noexcept {
 // Low-level: умножение на clamp-нутый масштаб, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
 constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
   return base_px * ClampFontScale(s.font_scale);
 }
@@ -91,6 +106,11 @@ constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
 // Low-level: табличный поиск, без вербов хоста и CRT.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: O(1), без аллокаций.
+// Source: —
 inline float LinearChannel(uint8_t c) noexcept {
   // Точный sRGB EOTF^-1 в точках i/16 (linear(0.5)=0.2140 и т.д.).
   static constexpr float kTable[17] = {
@@ -111,6 +131,11 @@ inline float LinearChannel(uint8_t c) noexcept {
 // Low-level: LinearChannel обоих цветов, без вербов хоста и CRT.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: O(1), без аллокаций.
+// Source: —
 inline float ContrastRatio(Color fg, Color bg) noexcept {
   const float lum_fg = 0.2126f * LinearChannel(fg.r) +
                        0.7152f * LinearChannel(fg.g) +
@@ -128,6 +153,11 @@ inline float ContrastRatio(Color fg, Color bg) noexcept {
 // Low-level: ContrastRatio + порог, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: O(1), без аллокаций.
+// Source: —
 inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
   return ContrastRatio(fg, bg) >= (large_text ? 3.0f : 4.5f);
 }
@@ -137,6 +167,11 @@ inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
 // Low-level: два ContrastRatio, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: O(1), без аллокаций.
+// Source: —
 inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
   if (MeetsContrast(fg, bg, large_text))
     return fg;
@@ -151,6 +186,11 @@ inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
 // Low-level: сравнения каналов, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: O(1), без аллокаций.
+// Source: —
 constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
   if (m == ColorBlind::None)
     return c;
@@ -185,6 +225,11 @@ constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
 // Low-level: целочисленная арифметика, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: O(1), без аллокаций.
+// Source: —
 constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count,
                                int step) noexcept {
   if (count == 0)
@@ -202,6 +247,11 @@ constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count,
 // Low-level: константа, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
 constexpr std::string_view HintFocusKey() noexcept {
   return "a11y.hint.focus";
 }
@@ -210,6 +260,11 @@ constexpr std::string_view HintFocusKey() noexcept {
 // Low-level: константа, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
 constexpr std::string_view HintTimerKey() noexcept {
   return "a11y.hint.timer";
 }
@@ -218,6 +273,11 @@ constexpr std::string_view HintTimerKey() noexcept {
 // Low-level: константа, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
 constexpr std::string_view HintConflictKey() noexcept {
   return "a11y.hint.conflict";
 }
@@ -227,6 +287,11 @@ constexpr std::string_view HintConflictKey() noexcept {
 // Low-level: locale::Resolve, без вербов хоста.
 // Cost: O(N), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: O(N), без аллокаций.
+// Source: —
 inline locale::Resolved HintText(std::string_view key, const locale::Entry *table,
                                 size_t n, const locale::Entry *fallback_table,
                                 size_t fallback_n) noexcept {

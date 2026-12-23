@@ -111,7 +111,7 @@ static void Undonate(uint64_t holder) noexcept {
 - **What:** What: снять одну донацию с продюсера (один эпизод ожидания).
 - **Low-level:** Low-level: один верб Jobs_UnboostTask по handle; 0 — no-op.
 - **Cost:** Cost: один предикат + верб, без локов и аллокаций.
-- **Thread:** Thread: воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch).
+- **Thread:** Thread: воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch). Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
@@ -349,7 +349,7 @@ static uint64_t CurrentTask() noexcept {
 - **What:** What: handle текущей задачи пула (0 вне пула/без верба) для producer_task_.
 - **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих externals нет.
 - **Cost:** Cost: один предикат + верб на успешный push, без локов и аллокаций.
-- **Thread:** Thread: задача пула внутри TrySend; вне пула возвращает 0 (не затирает).
+- **Thread:** Thread: задача пула внутри TrySend; вне пула возвращает 0 (не затирает). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -434,7 +434,7 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **What:** What: binds a receiver to this latch, producing the wait operation.
 - **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
 - **Cost:** Cost: no allocation; Links the waiter node under the guard on Start.
-- **Thread:** Thread: any thread; completion fires on the receiver scheduler.
+- **Thread:** Thread: any thread; completion fires on the receiver scheduler. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -451,7 +451,7 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept 
 - **What:** What: binds a receiver to this latch, producing the wait operation.
 - **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
 - **Cost:** Cost: no allocation; Links the waiter node under the guard on Start.
-- **Thread:** Thread: any thread; completion fires on the receiver scheduler.
+- **Thread:** Thread: any thread; completion fires on the receiver scheduler. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -468,7 +468,7 @@ void CountDown() noexcept {
 - **What:** What: decrements the barrier; the last arrival wakes all waiters.
 - **Low-level:** Low-level: guard-protected counter decrement, StealAll + enqueue.
 - **Cost:** Cost: no allocation; one guard spin, dispatches run on waiters' schedulers.
-- **Thread:** Thread: any thread; extra calls past zero are no-op.
+- **Thread:** Thread: any thread; extra calls past zero are no-op. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -485,7 +485,7 @@ uint32_t Count() const noexcept {
 - **What:** What: returns the current barrier counter (arrivals still missing).
 - **Low-level:** Low-level: guard-protected load of count_.
 - **Cost:** Cost: no allocation; one guard acquire/release pair.
-- **Thread:** Thread: any thread; racy by design (snapshot for orchestration only).
+- **Thread:** Thread: any thread; racy by design (snapshot for orchestration only). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

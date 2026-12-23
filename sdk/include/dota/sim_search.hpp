@@ -207,6 +207,11 @@ struct ScoreCtx {
 // Low-level: прямой вызов указателя, вербов нет.
 // Cost: вызов, без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: вызов, без аллокаций и локов.
+// Source: —
 using ScoreFn = float (*)(const World &w, const ScoreCtx &ctx) noexcept;
 
 // What: цель как предикат для доли успеха chance (по умолчанию — фраг цели).
@@ -230,6 +235,11 @@ struct Outcome {
   // Low-level: арифметика с зажимом, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   constexpr float Confidence() const noexcept {
     const float c = 1.0f - unknown_share;
     if (!(c >= 0.0f))
@@ -273,6 +283,11 @@ struct ScoreCard {
   // Low-level: цикл по слагаемым, вербов нет.
   // Cost: O(слагаемых), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(слагаемых), без аллокаций и локов.
+  // Source: —
   float Evaluate(const World &w, const ScoreCtx &ctx) const noexcept {
     float sum = 0.0f;
     const uint32_t n = count < kMaxScoreTerms ? count : kMaxScoreTerms;
@@ -546,6 +561,11 @@ struct SimSearchDetailSync;
 // Low-level: арифметика через detail::Clamp01, вербов нет.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль; без аллокаций и локов.
+// Source: —
 inline EnemyTuning ClampEnemyTuning(const EnemyTuning &t) noexcept {
   EnemyTuning o = t;
   o.flee_hp_frac = detail::Clamp01(o.flee_hp_frac);
@@ -565,6 +585,11 @@ inline EnemyTuning ClampEnemyTuning(const EnemyTuning &t) noexcept {
 // Low-level: чтение строки, вербов нет.
 // Cost: O(дельт) поиск, без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(дельт) поиск, без аллокаций и локов.
+// Source: —
 inline float ScoreKill(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.target >= w.Size())
     return 0.0f;
@@ -575,6 +600,11 @@ inline float ScoreKill(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: чтение строки, вербов нет.
 // Cost: O(дельт) поиск, без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(дельт) поиск, без аллокаций и локов.
+// Source: —
 inline float ScoreHpLeft(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.me >= w.Size())
     return 0.0f;
@@ -588,6 +618,11 @@ inline float ScoreHpLeft(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: чтение строки, вербов нет.
 // Cost: O(дельт) поиск, без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(дельт) поиск, без аллокаций и локов.
+// Source: —
 inline float ScoreManaLeft(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.me >= w.Size())
     return 0.0f;
@@ -602,6 +637,11 @@ inline float ScoreManaLeft(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: чтение строки, вербов нет.
 // Cost: O(дельт) поиск, без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(дельт) поиск, без аллокаций и локов.
+// Source: —
 inline float ScoreDamage(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.target >= w.Size() || ctx.target_hp_before <= 0.0f)
     return 0.0f;
@@ -613,6 +653,11 @@ inline float ScoreDamage(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: проход по своим, вербов нет.
 // Cost: O(own_count), без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(own_count), без аллокаций и локов.
+// Source: —
 inline float ScoreRisk(const World &w, const ScoreCtx &ctx) noexcept {
   const uint32_t n = ctx.own_count < kMaxOwnUnits ? ctx.own_count : kMaxOwnUnits;
   if (n == 0u)
@@ -636,6 +681,11 @@ inline float ScoreRisk(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: проход по своим, вербов нет.
 // Cost: O(own_count), без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(own_count), без аллокаций и локов.
+// Source: —
 inline float ScoreSurvival(const World &w, const ScoreCtx &ctx) noexcept {
   const uint32_t n = ctx.own_count < kMaxOwnUnits ? ctx.own_count : kMaxOwnUnits;
   if (n == 0u)
@@ -654,6 +704,11 @@ inline float ScoreSurvival(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: чтение двух позиций, вербов нет.
 // Cost: O(дельт) поиск, без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(дельт) поиск, без аллокаций и локов.
+// Source: —
 inline float ScoreReach(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.me >= w.Size())
     return 0.0f;
@@ -671,6 +726,11 @@ inline float ScoreReach(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: ScoreKill >= 1, вербов нет.
 // Cost: O(дельт) поиск, без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(дельт) поиск, без аллокаций и локов.
+// Source: —
 inline bool GoalTargetDead(const World &w, const ScoreCtx &ctx) noexcept {
   return ScoreKill(w, ctx) >= 1.0f;
 }
@@ -684,6 +744,11 @@ inline bool GoalTargetDead(const World &w, const ScoreCtx &ctx) noexcept {
 // Low-level: MoveTo/Attack (+ хук), вербов в игру нет.
 // Cost: O(строки), без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(строки), без аллокаций и локов.
+// Source: —
 inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count, uint8_t own_team,
                                const EnemyModel &m, uint64_t seed) noexcept {
   if (own_count > 0u && own == nullptr)
@@ -768,6 +833,11 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
 // Low-level: MoveTo/Attack/Cast, вербов в игру нет.
 // Cost: O(шагов), без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(шагов), без аллокаций и локов.
+// Source: —
 inline bool ApplyPlan(World &w, const Plan &p) noexcept {
   bool ok = true;
   const uint32_t n = p.count < kMaxPlanSteps ? p.count : kMaxPlanSteps;
@@ -783,6 +853,11 @@ inline bool ApplyPlan(World &w, const Plan &p) noexcept {
 // Low-level: IsOwn + MoveTo/Attack/Cast, вербов в игру нет.
 // Cost: O(шагов x own_count), без аллокаций и локов.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(шагов x own_count), без аллокаций и локов.
+// Source: —
 inline bool ApplyPlanChecked(World &w, const Plan &p, const uint32_t *own,
                              uint32_t own_count) noexcept {
   if (own_count > 0u && own == nullptr)
@@ -809,6 +884,11 @@ inline bool ApplyPlanChecked(World &w, const Plan &p, const uint32_t *own,
 // Low-level: IsOwn + копии шагов, вербов нет.
 // Cost: O(шагов x own_count), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(шагов x own_count), без аллокаций и локов.
+// Source: —
 inline uint32_t PlanOwnSteps(const Plan &p, const uint32_t *own, uint32_t own_count,
                              PlanStep *out, uint32_t cap) noexcept {
   if (out == nullptr || cap == 0u)
@@ -834,6 +914,11 @@ inline uint32_t PlanOwnSteps(const Plan &p, const uint32_t *own, uint32_t own_co
 // Low-level: PlanHash + свёртка XOR, вербов нет.
 // Cost: O(шагов), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(шагов), без аллокаций и локов.
+// Source: —
 inline Hash32 PlanTagHash(const Plan &p) noexcept {
   const uint64_t h = detail::PlanHash(p);
   const uint32_t folded = static_cast<uint32_t>(h) ^ static_cast<uint32_t>(h >> 32u);
@@ -846,6 +931,11 @@ inline Hash32 PlanTagHash(const Plan &p) noexcept {
 // Low-level: ComboPlan по порядку, вербов нет.
 // Cost: O(cap x own_count), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(cap x own_count), без аллокаций и локов.
+// Source: —
 inline uint32_t BuildJointPlans(const uint32_t *own, uint32_t own_count, const UnitOptions *per_unit,
                                 Plan *out, uint32_t cap) noexcept {
   if (own == nullptr || per_unit == nullptr || out == nullptr || own_count == 0u ||
@@ -866,6 +956,11 @@ inline uint32_t BuildJointPlans(const uint32_t *own, uint32_t own_count, const U
 // Low-level: копии + ComboTotal, вербов нет.
 // Cost: копия корня (8 КиБ) + O(own_count), без аллокаций и локов.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: копия корня (8 КиБ) + O(own_count), без аллокаций и локов.
+// Source: —
 inline SearchState InitSearch(const World &root, const SearchParams &p,
                               const SearchConfig &cfg) noexcept {
   SearchState st{};
@@ -964,6 +1059,11 @@ struct SimSearchEvalSync;
 // Low-level: чтение часов через HasClock-сторож, вербов нет.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль; без аллокаций и локов.
+// Source: —
 inline bool SearchTimedOut(const SearchState &st) noexcept {
   if (!st.started || st.deadline_at <= 0.0 || !::fn::HasClock())
     return false;
@@ -983,6 +1083,11 @@ inline bool SearchTimedOut(const SearchState &st) noexcept {
 // Low-level: EvalCombo + отбор вставки, вербов нет.
 // Cost: O(budget x (строки + strikes)), без аллокаций и локов.
 // Thread: owning thread (Reflex-контекст не блокируется: шаг ограничен).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(budget x (строки + strikes)), без аллокаций и локов.
+// Source: —
 inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
   if (!st.started)
     return false;
@@ -1144,6 +1249,11 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
 // Low-level: копия результата, вербов нет.
 // Cost: копия плана (~100 Б), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: копия плана (~100 Б), без аллокаций и локов.
+// Source: —
 inline SearchResult SearchBest(const SearchState &st) noexcept { return st.best; }
 
 // What: продолжение между тиками (W-10): корень заменяется свежим, таблицы
@@ -1154,6 +1264,11 @@ inline SearchResult SearchBest(const SearchState &st) noexcept { return st.best;
 // Low-level: копии + сброс счётчиков, вербов нет.
 // Cost: копия корня (8 КиБ), без аллокаций и локов.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: копия корня (8 КиБ), без аллокаций и локов.
+// Source: —
 inline void SearchNextTick(SearchState &st, const World &fresh) noexcept {
   if (!st.started)
     return;

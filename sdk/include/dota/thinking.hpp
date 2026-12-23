@@ -114,6 +114,11 @@ inline Method ChooseMethod(float time_left_ms, float gap, bool urgent,
 // Low-level: прямой вызов указателя, вербов нет.
 // Cost: вызов, без аллокаций и локов.
 // Thread: owning thread задачи.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: вызов, без аллокаций и локов.
+// Source: —
 using EvalFn = float (*)(uint64_t action, float x, void *ctx) noexcept;
 
 // What: один оценщик: функция автора + её контекст.
@@ -128,6 +133,11 @@ struct Evaluator {
   // Low-level: прямой вызов fn, вербов нет.
   // Cost: вызов, без аллокаций и локов.
   // Thread: owning thread задачи.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: вызов, без аллокаций и локов.
+  // Source: —
   float Evaluate(uint64_t action, float x) const noexcept {
     return fn != nullptr ? fn(action, x, ctx) : 0.0f;
   }
@@ -155,6 +165,11 @@ struct Mix {
   // Low-level: запись в массив, вербов нет.
   // Cost: O(1), без аллокаций и локов.
   // Thread: owning thread задачи.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), без аллокаций и локов.
+  // Source: —
   bool Push(EvalFn fn, void *ctx, float weight) noexcept {
     if (count_ >= kMaxMix)
       return false;
@@ -168,6 +183,11 @@ struct Mix {
   // Low-level: чтение счётчика, вербов нет.
   // Cost: нет.
   // Thread: любая.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
   uint32_t Size() const noexcept {
     return count_ < kMaxMix ? count_ : kMaxMix;
   }
@@ -175,6 +195,11 @@ struct Mix {
   // Low-level: цикл по слагаемым, вербов нет.
   // Cost: O(слагаемых), без аллокаций и локов.
   // Thread: owning thread задачи.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(слагаемых), без аллокаций и локов.
+  // Source: —
   float Evaluate(uint64_t action, float x) const noexcept {
     float sum = 0.0f;
     const uint32_t n = Size();
@@ -222,6 +247,11 @@ struct Thinking {
   // Low-level: запись в массив, вербов нет.
   // Cost: O(1), без аллокаций и локов.
   // Thread: owning thread задачи.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), без аллокаций и локов.
+  // Source: —
   bool Push(uint64_t action, float base) noexcept {
     if (count_ >= kMaxThink)
       return false;
@@ -233,6 +263,11 @@ struct Thinking {
   // Low-level: чтение счётчика, вербов нет.
   // Cost: нет.
   // Thread: любая.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
   uint32_t Size() const noexcept {
     return count_ < kMaxThink ? count_ : kMaxThink;
   }
@@ -243,6 +278,11 @@ struct Thinking {
   // Low-level: Evaluator::Evaluate + сравнения, вербов нет.
   // Cost: O(budget) вызовов оценщика, без аллокаций и локов.
   // Thread: owning thread задачи.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(budget) вызовов оценщика, без аллокаций и локов.
+  // Source: —
   bool Step(Evaluator ev, uint32_t budget) noexcept {
     uint32_t left = budget;
     const uint32_t n = Size();
@@ -274,6 +314,11 @@ struct Thinking {
   // Low-level: чтение полей + арифметика, вербов нет.
   // Cost: копия Best (~24 Б), без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: копия Best (~24 Б), без аллокаций и локов.
+  // Source: —
   Best Current() const noexcept {
     Best b{};
     b.has = has_;
@@ -294,6 +339,11 @@ struct Thinking {
   // Low-level: сброс счётчиков, вербов нет.
   // Cost: нет.
   // Thread: owning thread задачи.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
   void Reset() noexcept {
     cursor_ = 0u;
     done_ = 0u;
@@ -306,6 +356,11 @@ struct Thinking {
   // Low-level: сброс счётчиков, вербов нет.
   // Cost: нет.
   // Thread: owning thread задачи.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
   void Clear() noexcept {
     count_ = 0u;
     Reset();
@@ -326,6 +381,11 @@ private:
 // Low-level: арифметика, вербов нет.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль; без аллокаций и локов.
+// Source: —
 inline float CautiousScore(float mean, float worst, float lambda) noexcept {
   const float l = lambda >= 0.0f ? lambda : 0.0f;
   return mean - l * (mean - worst);
@@ -370,6 +430,11 @@ struct RiskPick {
 // Low-level: два линейных прохода по массиву автора, вербов нет.
 // Cost: O(N) без аллокаций и локов.
 // Thread: стадия решения своего тика.
+// Unit: —
+// Thread level: Any
+// Phase: стадия решения своего тика.
+// Price: O(N) без аллокаций и локов.
+// Source: —
 inline RiskPick ChooseCautious(const RiskItem *first, const RiskItem *last,
                                RiskCfg cfg) noexcept {
   if (first == nullptr || first == last)
@@ -412,6 +477,11 @@ struct RobustReport {
 // Low-level: fn::Rng + Evaluator::Evaluate, вербов нет.
 // Cost: O(probes x кандидатов) вызовов оценщика, без аллокаций и локов.
 // Thread: owning thread задачи.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(probes x кандидатов) вызовов оценщика, без аллокаций и локов.
+// Source: —
 inline RobustReport CheckRobust(const Thinking &t, Evaluator ev, float eps,
                                uint64_t seed, uint32_t probes) noexcept {
   const Best cur = t.Current();

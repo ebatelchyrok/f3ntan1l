@@ -47,6 +47,11 @@ inline constexpr uint64_t kBenign = kCapNet | kCapOrders | kCapDraw | kCapFiles;
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr std::string_view CapName(uint64_t cap) noexcept {
   switch (cap) {
   case kCapNet:
@@ -100,6 +105,11 @@ inline constexpr uint32_t kModeKnownMask = kModeMenu | kModeLobby | kModeMatch |
 // Low-level: чистая битовая проверка, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
   return (modes & mode) != 0;
 }
@@ -108,6 +118,11 @@ constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr std::string_view ModeName(uint32_t mode) noexcept {
   switch (mode) {
   case kModeMenu:
@@ -195,6 +210,11 @@ struct Manifest {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr std::string_view RestartName(RestartStrategy s) noexcept {
   switch (s) {
   case RestartStrategy::OneForOne:
@@ -226,6 +246,11 @@ enum class ManifestError : uint8_t {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
   switch (e) {
   case ManifestError::Ok:

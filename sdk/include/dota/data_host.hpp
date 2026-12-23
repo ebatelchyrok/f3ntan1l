@@ -237,6 +237,11 @@ inline std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {
 // Low-level: Linear scan over TalentsFor(hero) (at most 8 entries).
 // Cost: no allocation; one TalentsFor verb call plus up to 8 compares.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one TalentsFor verb call plus up to 8 compares.
+// Source: —
 inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
   for (AbilityId id : TalentsFor(hero)) {
     if (id == talent) {

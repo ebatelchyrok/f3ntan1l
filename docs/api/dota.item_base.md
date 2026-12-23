@@ -60,7 +60,7 @@ CItem AsItem() const noexcept { return CItem(this->h_); }
 - **What:** What: Views this typed item as the untyped CItem facade.
 - **Low-level:** Low-level: wraps the same handle; no verbs.
 - **Cost:** Cost: no allocation; handle copy.
-- **Thread:** Thread: any thread; no entity read.
+- **Thread:** Thread: any thread; no entity read. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -77,7 +77,7 @@ int32_t Charges() const noexcept { return CItem(this->h_).Charges(); }
 - **What:** What: Returns the current charges of this item instance.
 - **Low-level:** Low-level: CItem::Charges schema read.
 - **Cost:** Cost: no allocation; one schema read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -94,7 +94,7 @@ int32_t Slot() const noexcept { return CItem(this->h_).Slot(); }
 - **What:** What: Returns the inventory slot index holding this item.
 - **Low-level:** Low-level: CItem::Slot schema read.
 - **Cost:** Cost: no allocation; one schema read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -111,7 +111,7 @@ bool InActiveSlot() const noexcept { return CItem(this->h_).InActiveSlot(); }
 - **What:** What: True when the item sits in one of the six active slots.
 - **Low-level:** Low-level: CItem::InActiveSlot (slot index check).
 - **Cost:** Cost: no allocation; one schema read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -128,7 +128,7 @@ bool InBackpack() const noexcept { return CItem(this->h_).InBackpack(); }
 - **What:** What: True when the item sits in one of the three backpack slots.
 - **Low-level:** Low-level: CItem::InBackpack (slot index check).
 - **Cost:** Cost: no allocation; one schema read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -145,7 +145,7 @@ bool InStash() const noexcept { return CItem(this->h_).InStash(); }
 - **What:** What: True when the item sits in one of the six stash slots.
 - **Low-level:** Low-level: CItem::InStash (slot index check).
 - **Cost:** Cost: no allocation; one schema read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -162,7 +162,7 @@ bool Ready() const noexcept { return CItem(this->h_).IsReady(); }
 - **What:** What: Typed readiness (cooldown elapsed, no post-damage block).
 - **Low-level:** Low-level: CItem::IsReady.
 - **Cost:** Cost: no allocation; one verb read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -179,7 +179,7 @@ int32_t GetCost() const noexcept { return CItem(this->h_).GetCost(); }
 - **What:** What: Returns the gold cost of this item.
 - **Low-level:** Low-level: CItem::GetCost schema/table read.
 - **Cost:** What: Returns the gold cost of this item. Low-level: CItem::GetCost schema/table read. Cost: no allocation; one read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.

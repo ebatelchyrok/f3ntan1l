@@ -9,7 +9,7 @@ constexpr bool HasScepterData(AbilityId id) noexcept {
 - **What:** What: true when the generated specials table carries a scepter delta for `id`.
 - **Low-level:** below and the typed accessors can never disagree. Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
 - **Cost:** Cost: O(row count), no allocation, no locks.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -26,7 +26,7 @@ constexpr bool HasShardData(AbilityId id) noexcept {
 - **What:** What: true when the generated specials table carries a shard delta for `id`.
 - **Low-level:** Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
 - **Cost:** Cost: O(row count), no allocation, no locks.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -43,7 +43,7 @@ constexpr AbilityId Id() const noexcept { return id_; }
 - **What:** What: ability id carried by this upgrade view.
 - **Low-level:** Low-level: field read; no verbs.
 - **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -60,7 +60,7 @@ constexpr bool UsesScepter() const noexcept { return scepter_; }
 - **What:** What: whether this view applies the scepter gain.
 - **Low-level:** Low-level: field read; no verbs.
 - **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -77,7 +77,7 @@ constexpr bool UsesShard() const noexcept { return shard_; }
 - **What:** What: whether this view applies the shard gain.
 - **Low-level:** Low-level: field read; no verbs.
 - **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -94,7 +94,7 @@ constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
 - **What:** What: table value of one special at 1-based `level` with the view's gains.
 - **Low-level:** Low-level: values::AtGains over the generated specials table; no verbs.
 - **Cost:** Cost: O(row scan), no allocation.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -111,7 +111,7 @@ template <SpecialKey Key> constexpr SpecialType<Key> Special(uint32_t level) con
 - **What:** What: typed table value of one special at 1-based `level` with the view's gains.
 - **Low-level:** Low-level: SpecialRaw plus SpecialFromFloat conversion; no verbs.
 - **Cost:** Cost: O(row scan), no allocation.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -128,7 +128,7 @@ constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
 - **What:** What: table value of one special at 1-based `level` with the view's gains.
 - **Low-level:** Low-level: SpecialRaw over the generated specials table; no verbs.
 - **Cost:** Cost: O(row scan), no allocation.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -162,7 +162,7 @@ bool Upgraded() const noexcept {
 - **What:** What: whether the owner currently carries the matching scepter/shard upgrade.
 - **Low-level:** Low-level: Ability_GetOwnerNPC plus NPC_HasScepter/NPC_HasShard verbs.
 - **Cost:** Cost: up to three verbs, no allocation.
-- **Thread:** Thread: any tick phase that may read entities.
+- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.

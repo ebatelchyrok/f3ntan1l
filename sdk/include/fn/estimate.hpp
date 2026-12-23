@@ -185,6 +185,11 @@ struct Distribution {
   // Low-level: одна копия T в кольцевой слот, ни во что не lowers.
   // Cost: O(1); без аллокаций.
   // Thread: any (владелец синхронизирует сам).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1); без аллокаций.
+  // Source: —
   constexpr void Push(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
     if (count_ < static_cast<uint32_t>(Cap)) {
       buf_[(head_ + count_) % static_cast<uint32_t>(Cap)] = v;
@@ -199,12 +204,22 @@ struct Distribution {
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
   constexpr uint32_t Size() const noexcept { return count_; }
 
   // What: среднее всех хранимых выборок (пусто -> None).
   // Low-level: один проход сложением + деление, ни во что не lowers.
   // Cost: O(n) операций над T; без аллокаций.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(n) операций над T; без аллокаций.
+  // Source: —
   constexpr Option<T> Mean() const noexcept {
     if (count_ == 0)
       return Option<T>{};
@@ -219,6 +234,11 @@ struct Distribution {
   // не lowers (Cap малое, аллокаций нет).
   // Cost: O(n^2) сравнений T; стек O(Cap).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(n^2) сравнений T; стек O(Cap).
+  // Source: —
   constexpr Option<T> Quantile(float q) const noexcept {
     if (count_ == 0)
       return Option<T>{};
@@ -245,6 +265,11 @@ struct Distribution {
   // Low-level: одно число fn::Pcg32 + чтение слота, ни во что не lowers.
   // Cost: O(1); без аллокаций.
   // Thread: any (генератор принадлежит вызывающему).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1); без аллокаций.
+  // Source: —
   Option<T> Sample(Pcg32& rng) const noexcept {
     if (count_ == 0)
       return Option<T>{};
@@ -255,6 +280,11 @@ struct Distribution {
   // Low-level: чтение кольцевого слота, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
   constexpr const T& At(uint32_t i) const noexcept {
     return buf_[(head_ + i) % static_cast<uint32_t>(Cap)];
   }

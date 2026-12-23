@@ -121,6 +121,11 @@ struct HeroOf : CHero {
     // resolving to the CNPC::Has<Buff>/Has<Applies> presence check.
     // Cost: no allocation; one level read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one level read.
+    // Source: —
     template <typename TalentT>
     bool Talent() const noexcept {
         static_assert(requires { TalentT::kId; },
@@ -153,6 +158,11 @@ struct HeroOf : CHero {
     // Low-level: TalentTierOf(T::kId).
     // Cost: no allocation; constant data.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; constant data.
+    // Source: —
     template <typename Talent>
     static constexpr int TalentTier() noexcept {
         static_assert(requires { Talent::kId; },
@@ -248,6 +258,11 @@ struct HeroOf : CHero {
     // Low-level: reads kSpec; no verbs.
     // Cost: no allocation; one table read.
     // Thread: any thread; static table data.
+    // Unit: Speed (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one table read.
+    // Source: —
     Speed BaseMoveSpeed() const noexcept {
         return Speed{kSpec ? static_cast<float>(kSpec->move_speed) : 300.0f};
     }
@@ -255,6 +270,11 @@ struct HeroOf : CHero {
     // Low-level: reads kSpec; no verbs.
     // Cost: no allocation; one table read.
     // Thread: any thread; static table data.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one table read.
+    // Source: —
     Distance BaseAttackRange() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->attack_range) : 150.0f};
     }
@@ -262,6 +282,11 @@ struct HeroOf : CHero {
     // Low-level: reads kSpec; no verbs.
     // Cost: no allocation; one table read.
     // Thread: any thread; static table data.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one table read.
+    // Source: —
     Distance BaseVisionDay() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->vision_day) : 1800.0f};
     }
@@ -269,6 +294,11 @@ struct HeroOf : CHero {
     // Low-level: reads kSpec; no verbs.
     // Cost: no allocation; one table read.
     // Thread: any thread; static table data.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one table read.
+    // Source: —
     Distance BaseVisionNight() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->vision_night) : 800.0f};
     }

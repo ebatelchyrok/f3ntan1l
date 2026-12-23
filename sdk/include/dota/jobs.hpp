@@ -40,6 +40,11 @@ inline void assert_main_thread(const char* op) noexcept {
 // Low-level: прямое чтение CoreApiTable->Jobs_PoolInfo с проверкой на nullptr.
 // Cost: один верб + старт пула при первом вызове; O(воркеры).
 // Thread: любой поток; вне пула worker_index = kNoWorker.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб + старт пула при первом вызове; O(воркеры).
+// Source: —
 inline bool pool_info(JobsPoolInfo* out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_PoolInfo || !out)
         return false;
@@ -52,6 +57,11 @@ inline bool pool_info(JobsPoolInfo* out) noexcept {
 // Low-level: прямое чтение CoreApiTable->Jobs_PoolStats с проверкой на nullptr.
 // Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
 // Thread: любой поток; под гонкой приблизительно, в покое точно.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Source: —
 inline bool pool_stats(JobsPoolStats* out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_PoolStats || !out)
         return false;
@@ -167,6 +177,11 @@ inline constexpr Lane kInherit = Lane::Inherit;
 // Cost: constexpr, ноль на рантайме.
 // Thread: любой.
 // Объявлен до TaskDesc: WithPriority использует его (MSVC C3861 иначе).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: constexpr, ноль на рантайме.
+// Source: —
 inline constexpr Lane LaneOf(TaskPriority p) noexcept {
     switch (p) {
     case TaskPriority::Reflex:
@@ -188,6 +203,11 @@ struct TaskDesc : JobsTaskDesc {
     // в полосу создателя либо Default вне пула).
     // Cost: ноль (заполнение struct).
     // Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль (заполнение struct).
+    // Source: —
     static TaskDesc Single(void (*fn)(void*), void* ctx,
                            uint64_t owner) noexcept {
         TaskDesc d{};
@@ -201,6 +221,11 @@ struct TaskDesc : JobsTaskDesc {
     // Low-level: JobsTaskDesc с копией bytes в state/state_size, ctx не нужен.
     // Cost: ноль (копия до 64 байт на стеке вызывающего).
     // Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль (копия до 64 байт на стеке вызывающего).
+    // Source: —
     static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size,
                            uint64_t owner) noexcept {
         TaskDesc d{};
@@ -224,6 +249,11 @@ struct TaskDesc : JobsTaskDesc {
     // Low-level: запись lane в JobsTaskDesc.
     // Cost: ноль.
     // Thread: любой.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     TaskDesc& OnLane(Lane lane) noexcept {
         this->lane = static_cast<uint8_t>(lane);
         return *this;
@@ -232,6 +262,11 @@ struct TaskDesc : JobsTaskDesc {
     // Low-level: запись deadline_tick в JobsTaskDesc.
     // Cost: ноль.
     // Thread: любой.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     TaskDesc& WithDeadline(uint32_t tick) noexcept {
         this->deadline_tick = tick;
         return *this;
@@ -240,6 +275,11 @@ struct TaskDesc : JobsTaskDesc {
     // Low-level: LaneOf(p) в поле lane (перезаписывает Inherit).
     // Cost: ноль.
     // Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     TaskDesc& WithPriority(TaskPriority p) noexcept {
         this->lane = static_cast<uint8_t>(LaneOf(p));
         return *this;
@@ -250,6 +290,11 @@ struct TaskDesc : JobsTaskDesc {
     // Low-level: WithPriority(p) + WithDeadline по правилу выше.
     // Cost: ноль.
     // Thread: любой.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     TaskDesc& WithPriority(TaskPriority p, uint32_t now_tick) noexcept {
         WithPriority(p);
         if (p == TaskPriority::Reflex)
@@ -264,6 +309,11 @@ struct TaskDesc : JobsTaskDesc {
     // Low-level: запись stop_flag в JobsTaskDesc.
     // Cost: ноль.
     // Thread: любой (флаг читается воркером пула).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
         this->stop_flag = flag;
         return *this;
@@ -305,6 +355,11 @@ struct Scope {
 // Low-level: прямой вызов ll::pool_info, ноль скрытого состояния.
 // Cost: один верб + старт пула при первом вызове; O(воркеры).
 // Thread: любой поток; вне пула worker_index = kNoWorker.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб + старт пула при первом вызове; O(воркеры).
+// Source: —
 inline bool pool_info(JobsPoolInfo& out) noexcept {
     return ll::pool_info(&out);
 }
@@ -313,6 +368,11 @@ inline bool pool_info(JobsPoolInfo& out) noexcept {
 // Low-level: прямой вызов ll::pool_stats, ноль скрытого состояния.
 // Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
 // Thread: любой поток; под гонкой приблизительно, в покое точно.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Source: —
 inline bool pool_stats(JobsPoolStats& out) noexcept {
     return ll::pool_stats(&out);
 }
@@ -322,6 +382,11 @@ inline bool pool_stats(JobsPoolStats& out) noexcept {
 // Low-level: прямой вызов ll::spawn над CoreApiTable->Jobs_Spawn.
 // Cost: lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
 // Thread: любой поток; полоса читается из TaskDesc::lane.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
+// Source: —
 inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
     return ll::spawn(desc);
 }

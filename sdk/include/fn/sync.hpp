@@ -138,6 +138,11 @@ class Mutex {
     // Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
     // Cost: один предикат + верб при захвате/освобождении, без локов и аллокаций.
     // Thread: воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: один предикат + верб при захвате/освобождении, без локов и аллокаций.
+    // Source: —
     static uint64_t CurrentTask() noexcept {
         const auto* api = ::dota::detail::g_Api;
         if (api && api->Jobs_CurrentTask)

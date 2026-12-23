@@ -33,6 +33,11 @@ namespace dota::gank {
 // Thread: game thread, любая фаза чтения сущностей.
 // Note: мёртвый/неподвижный/без позиции — доверие 0 (иначе nav::Eta дал бы
 // конечный ETA к origin с доверием 1.0).
+// Unit: Duration (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: чтения позиции и скорости; без аллокаций.
+// Source: —
 inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest,
                                     float danger = 0.0f) noexcept {
   if (!me || !me.IsAlive()) {
@@ -54,6 +59,11 @@ inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest,
 // Thread: game thread, любая фаза чтения сущностей.
 // Note: последнее место под туманом — awareness::LastSeen, сюда передавать
 // уже выбранную точку (оценка успеха — на планировщике вызывающей стороны).
+// Unit: Duration (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: чтения двух позиций и скорости; без аллокаций.
+// Source: —
 inline fn::Estimate<Duration> EtaTo(CNPC me, CHero target,
                                     float danger = 0.0f) noexcept {
   if (!target || !target.IsAlive()) {
@@ -78,6 +88,11 @@ namespace dota::death {
 // Thread: any.
 // Note: предупреждение «покупка лишит выкупа» — на вызывающей стороне:
 // !KeepsBuyback(me, price) перед покупкой поздно в игре.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет; без аллокаций.
+// Source: —
 inline bool KeepsBuyback(CPlayer me, Gold cost) noexcept {
   if (!me.IsValid()) {
     return false;
@@ -93,6 +108,11 @@ namespace dota::economy {
 // Low-level: Players::AllInto со стековым буфером, сумма NetWorth по команде.
 // Cost: один верб economies + скан до 24 записей; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Gold (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: один верб economies + скан до 24 записей; без аллокаций.
+// Source: —
 inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
   if (team == Enum::TeamNum::None) {
     return Gold{0};
@@ -113,6 +133,11 @@ inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
 // Low-level: два TeamNetWorth; прогноз графика — на вызывающей стороне.
 // Cost: два скана economies; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Gold (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: два скана economies; без аллокаций.
+// Source: —
 inline Gold Lead() noexcept {
   const Gold radiant = TeamNetWorth(Enum::TeamNum::Radiant);
   const Gold dire = TeamNetWorth(Enum::TeamNum::Dire);
@@ -149,6 +174,11 @@ namespace dota::push {
 // Thread: game thread, любая фаза чтения сущностей.
 // Note: решение «уходи сейчас» — на вызывающей стороне: порог числа и
 // оставшееся окно считает плагин (nav::Eta + PathDanger + GlyphCooldown).
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: скан героев + фильтры; без аллокаций.
+// Source: —
 inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
   const CHero me = World::LocalHero();
   if (!me) {

@@ -23,6 +23,11 @@ enum class ParseError : uint8_t { Empty = 0, InvalidChar = 1, Overflow = 2 };
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char* Describe(ParseError e) noexcept {
   switch (e) {
   case ParseError::Empty: return "empty input";

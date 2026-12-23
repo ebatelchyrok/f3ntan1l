@@ -213,7 +213,7 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **What:** What: Returns the items sitting in the six active inventory slots.
 - **Low-level:** Low-level: iterates slots 0..5 via the inventory schema reads.
 - **Cost:** Cost: no allocation (inline SmallVec of 6); up to six slot reads.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.

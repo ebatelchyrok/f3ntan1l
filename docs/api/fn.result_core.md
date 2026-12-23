@@ -196,7 +196,7 @@ FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexce
 - **What:** What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
 - **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** Cost: zero (one resume + destroy, no allocation).
-- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -638,7 +638,7 @@ template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_
 - **What:** What: observe the value without changing it (Tap alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -655,7 +655,7 @@ template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 - **What:** What: observe the value without changing it (Tap alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -672,7 +672,7 @@ template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::
 - **What:** What: observe the error without changing it (TapErr alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -689,7 +689,7 @@ template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothro
 - **What:** What: observe the error without changing it (TapErr alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -706,7 +706,7 @@ Option<T> Ok() const& { return OkOption(); }
 - **What:** What: value as Option (Some on Ok, empty on Err).
 - **Low-level:** Low-level: none (small copy/move).
 - **Cost:** Cost: one move/copy of T.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -723,7 +723,7 @@ Option<T> Ok() && { return std::move(*this).OkOption(); }
 - **What:** What: value as Option (Some on Ok, empty on Err).
 - **Low-level:** Low-level: none (small copy/move).
 - **Cost:** Cost: one move/copy of T.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -740,7 +740,7 @@ Option<E> Err() const& { return ErrOption(); }
 - **What:** What: error as Option (Some on Err, empty on Ok).
 - **Low-level:** Low-level: none (small copy/move).
 - **Cost:** Cost: one move/copy of E.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -757,7 +757,7 @@ Option<E> Err() && { return std::move(*this).ErrOption(); }
 - **What:** What: error as Option (Some on Err, empty on Ok).
 - **Low-level:** Low-level: none (small copy/move).
 - **Cost:** Cost: one move/copy of E.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -774,7 +774,7 @@ template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErr
 - **What:** What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: one predicate + one error build on rejection.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -791,7 +791,7 @@ template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErr
 - **What:** What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
 - **Low-level:** Low-level: none (direct call). The predicate observes (const T&).
 - **Cost:** Cost: one predicate + one error build on rejection.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -808,7 +808,7 @@ detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::c
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -825,7 +825,7 @@ detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::cur
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -842,7 +842,7 @@ detail::ResTryMove<T, E> Try(std::source_location loc = std::source_location::cu
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1029,7 +1029,7 @@ FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexce
 - **What:** What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
 - **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** Cost: zero (one resume + destroy, no allocation).
-- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1369,7 +1369,7 @@ template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_
 - **What:** What: observe success without changing it (Tap alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1386,7 +1386,7 @@ template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 - **What:** What: observe success without changing it (Tap alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1403,7 +1403,7 @@ template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::
 - **What:** What: observe the error without changing it (TapErr alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1420,7 +1420,7 @@ template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothro
 - **What:** What: observe the error without changing it (TapErr alias, SAM-184).
 - **Low-level:** Low-level: none (direct call).
 - **Cost:** Cost: zero.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -1437,7 +1437,7 @@ detail::ResVoidTryConst<E> Try(std::source_location loc = std::source_location::
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
 - **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

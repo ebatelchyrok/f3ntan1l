@@ -995,7 +995,7 @@ static fn::Option<CTree> Find(Handle id) noexcept {
 - **What:** What: полный снапшот дерева по id для Live::Now (вид с данными, не probe).
 - **Low-level:** Low-level: StoreFindById по World_GetTrees, окно 128, как World::Trees.
 - **Cost:** Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
-- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Thread:** Thread: игровой поток в фазе чтения тика. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
@@ -1012,7 +1012,7 @@ static fn::Option<CRune> Find(Handle id) noexcept {
 - **What:** What: полный снапшот руны по id для Live::Now (вид с данными, не probe).
 - **Low-level:** Low-level: StoreFindById по World_GetRunes, окно 32, как World::Runes.
 - **Cost:** Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
-- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Thread:** Thread: игровой поток в фазе чтения тика. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
@@ -1029,7 +1029,7 @@ static fn::Option<CWard> Find(Handle id) noexcept {
 - **What:** What: полный снапшот варда по id для Live::Now (вид с данными, не probe).
 - **Low-level:** Low-level: StoreFindById по World_GetWards, окно 64, как World::Wards.
 - **Cost:** Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
-- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Thread:** Thread: игровой поток в фазе чтения тика. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.

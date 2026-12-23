@@ -22,6 +22,11 @@ enum class ScratchError : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char* Describe(ScratchError e) noexcept {
   switch (e) {
   case ScratchError::Unavailable: return "scratch arena unavailable";

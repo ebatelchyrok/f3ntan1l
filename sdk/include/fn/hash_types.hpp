@@ -49,6 +49,11 @@ struct SchemaHash {
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations, no locks, constexpr.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations, no locks, constexpr.
+    // Source: —
     static constexpr SchemaHash FromRaw(uint32_t v) noexcept {
         SchemaHash h;
         h.value = v;

@@ -69,6 +69,11 @@ enum class Kind : uint8_t {
 // Low-level: указатель плагина, без вербов хоста.
 // Cost: вызов плагина, без аллокаций.
 // Thread: поток Tick (Game или Worker — где тикает вызывающий).
+// Unit: —
+// Thread level: Any
+// Phase: поток Tick (Game или Worker — где тикает вызывающий).
+// Price: вызов плагина, без аллокаций.
+// Source: —
 using LeafFn = BrickStatus (*)(void *ctx, float now_sec, float dt_sec) noexcept;
 
 // What: реактивное условие / предикат Guard (вызывается из Tick).
@@ -132,6 +137,11 @@ template <typename T> struct Key {
 // Low-level: TypeId, без вербов.
 // Cost: нет.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
 template <typename Tag, typename T> constexpr Key<T> TypeKey() noexcept {
   return Key<T>{TypeId<Tag>()};
 }
@@ -149,6 +159,11 @@ public:
   // Low-level: линейный скан id, без вербов.
   // Cost: O(слоты), без аллокаций.
   // Thread: owning thread доски.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(слоты), без аллокаций.
+  // Source: —
   template <typename T> fn::Option<T> Get(Key<T> key) const noexcept {
     if constexpr (std::is_same_v<T, int64_t>) {
       for (uint32_t i = 0; i < i64.Size(); ++i)
@@ -172,6 +187,11 @@ public:
   // Low-level: скан + Push/перезапись, без вербов.
   // Cost: O(слоты), без аллокаций.
   // Thread: owning thread доски.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(слоты), без аллокаций.
+  // Source: —
   template <typename T> bool Set(Key<T> key, T value) noexcept {
     if constexpr (std::is_same_v<T, int64_t>) {
       for (uint32_t i = 0; i < i64.Size(); ++i)
@@ -204,6 +224,11 @@ public:
   // Low-level: Clear трёх векторов, без вербов.
   // Cost: O(слоты).
   // Thread: owning thread доски.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(слоты).
+  // Source: —
   void Clear() noexcept {
     i64.Clear();
     f64.Clear();
@@ -214,6 +239,11 @@ public:
   // Low-level: сумма Size, без вербов.
   // Cost: нет.
   // Thread: owning thread доски.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
   uint32_t Size() const noexcept {
     return i64.Size() + f64.Size() + b.Size();
   }

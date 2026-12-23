@@ -740,7 +740,7 @@ constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
 - **What:** What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
 - **Low-level:** exactly these). Receiving them is not middleware, so the host allows them Low-level: pure constexpr equality over the six lifecycle TopicIds, no host verbs.
 - **Cost:** Cost: O(1) compares; no allocation, no locks, constexpr-evaluable.
-- **Thread:** Thread: any thread, any tick phase; no shared state.
+- **Thread:** Thread: any thread, any tick phase; no shared state. Thread level: Any Phase: any thread, any tick phase; no shared state.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase; no shared state.
@@ -757,7 +757,7 @@ void Set(ValT v) noexcept {
 - **What:** What: writes the widget value into the host (switch/slider/picker).
 - **Low-level:** Low-level: Menu_SetBool/Int/Float/Color verb by widget_id, no-op without API.
 - **Cost:** Cost: one host verb per call; no allocations, no locks.
-- **Thread:** Thread: game tick; do not call from worker threads.
+- **Thread:** Thread: game tick; do not call from worker threads. Thread level: Game Phase: game tick; do not call from worker threads.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game tick; do not call from worker threads.
@@ -1556,7 +1556,7 @@ inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float rad
 - **What:** What: слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции).
 - **Low-level:** Low-level: чистая арифметика позиций, без вербов хоста.
 - **Cost:** Cost: ноль, без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика.
+- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
@@ -1573,7 +1573,7 @@ inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius
 - **What:** What: domain-вариант предиката слышимости (декодированное событие + позиция).
 - **Low-level:** Low-level: чистая арифметика позиций, без вербов хоста.
 - **Cost:** Cost: ноль, без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика.
+- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.

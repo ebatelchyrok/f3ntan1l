@@ -22,6 +22,11 @@ namespace dota::traits {
 // Low-level: none (pure over Enum::AbilityBehavior bits).
 // Cost: O(1) bit tests; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1) bit tests; free at runtime after const-eval.
+// Source: —
 constexpr Target TargetOf(Enum::AbilityBehavior behavior) noexcept {
   const uint64_t bits = static_cast<uint64_t>(behavior);
   const uint64_t unit =
@@ -65,6 +70,11 @@ constexpr const db::AbilitySpec* SpecOf(AbilityId id) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: —
 constexpr Target TargetOfAbility(AbilityId id) noexcept {
   const db::AbilitySpec* spec = SpecOf(id);
   if (spec == nullptr) {
@@ -77,6 +87,11 @@ constexpr Target TargetOfAbility(AbilityId id) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: —
 constexpr Target TargetOfItem(ItemId id) noexcept {
   const db::ItemSpec* spec = db::FindItem(id);
   if (spec == nullptr) {
@@ -89,6 +104,11 @@ constexpr Target TargetOfItem(ItemId id) noexcept {
 // Low-level: none (pure over Enum::AbilityBehavior bits).
 // Cost: O(1); free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1); free at runtime after const-eval.
+// Source: —
 constexpr bool AcceptsUnitTarget(Enum::AbilityBehavior behavior) noexcept {
   return (static_cast<uint64_t>(behavior) &
           static_cast<uint64_t>(Enum::AbilityBehavior::UnitTarget)) != 0;
@@ -98,6 +118,11 @@ constexpr bool AcceptsUnitTarget(Enum::AbilityBehavior behavior) noexcept {
 // Low-level: none (pure over Enum::AbilityBehavior bits).
 // Cost: O(1); free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1); free at runtime after const-eval.
+// Source: —
 constexpr bool AcceptsPointTarget(Enum::AbilityBehavior behavior) noexcept {
   return (static_cast<uint64_t>(behavior) &
           static_cast<uint64_t>(Enum::AbilityBehavior::Point)) != 0;
@@ -107,6 +132,11 @@ constexpr bool AcceptsPointTarget(Enum::AbilityBehavior behavior) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: offline fields::DamageType
 constexpr Enum::DamageType DamageTypeOf(AbilityId id) noexcept {
   const db::AbilitySpec* spec = SpecOf(id);
   if (spec == nullptr) {
@@ -119,6 +149,11 @@ constexpr Enum::DamageType DamageTypeOf(AbilityId id) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: —
 constexpr bool PiercesImmunityOf(AbilityId id) noexcept {
   const db::AbilitySpec* spec = SpecOf(id);
   return spec != nullptr && spec->pierces_immunity;
@@ -128,6 +163,11 @@ constexpr bool PiercesImmunityOf(AbilityId id) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: —
 constexpr bool IsChannelledAbility(AbilityId id) noexcept {
   const db::AbilitySpec* spec = SpecOf(id);
   return spec != nullptr && spec->is_channel;
@@ -137,6 +177,11 @@ constexpr bool IsChannelledAbility(AbilityId id) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: —
 constexpr bool HasScepterUpgradeOf(AbilityId id) noexcept {
   const db::AbilitySpec* spec = SpecOf(id);
   return spec != nullptr && spec->has_scepter;
@@ -146,6 +191,11 @@ constexpr bool HasScepterUpgradeOf(AbilityId id) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: —
 constexpr bool HasShardUpgradeOf(AbilityId id) noexcept {
   const db::AbilitySpec* spec = SpecOf(id);
   return spec != nullptr && spec->has_shard;
@@ -155,6 +205,11 @@ constexpr bool HasShardUpgradeOf(AbilityId id) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: —
 constexpr bool ItemSavesAs(ItemId id, Enum::SaveKind kind) noexcept {
   const db::ItemSpec* spec = db::FindItem(id);
   if (spec == nullptr) {

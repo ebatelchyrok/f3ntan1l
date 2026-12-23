@@ -429,6 +429,11 @@ class CProjectile {
 // Low-level: хранит Handle как есть; живость проверяется IsLive.
 // Cost: нет вербов при конструировании; тривиальное копирование.
 // Thread: любой; IsLive вызывать в игровом потоке в фазе чтения тика.
+// Unit: —
+// Thread level: Game
+// Phase: любой; IsLive вызывать в игровом потоке в фазе чтения тика.
+// Price: нет вербов при конструировании; тривиальное копирование.
+// Source: —
 public:
   constexpr explicit CProjectile(Handle h) noexcept : h_(h) {}
   // What: ручка из видимой записи трекинг-стора (производить — только так
@@ -449,6 +454,11 @@ public:
   // Low-level: реинтерпретация бит stored Handle; совпадает с TrackingProjectile::Id.
   // Cost: нет; чистое чтение поля.
   // Thread: любой.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение поля.
+  // Source: —
   constexpr uint32_t HandleId() const noexcept {
     return static_cast<uint32_t>(h_.raw);
   }
@@ -465,6 +475,11 @@ public:
   // по ручке требует host-верба, это волна 3. Производить CProjectile —
   // только из видимых записей (конструкторы выше, ctx::IncomingProjectiles):
   // такая ручка в окне IsLive уже при рождении.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
+  // Source: —
   bool IsLive() const noexcept {
     if (!h_.IsValid())
       return false;
@@ -498,6 +513,11 @@ struct AttackRecord {
   // Low-level: Handle::IsValid по raw_.source/raw_.target.
   // Cost: нет; чистое чтение полей.
   // Thread: любой.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение полей.
+  // Source: —
   constexpr bool IsValid() const noexcept {
     return raw_.source.IsValid() || raw_.target.IsValid();
   }
@@ -508,21 +528,41 @@ struct AttackRecord {
   // Low-level: обёртка над stored Handle; вербов нет.
   // Cost: нет; чистое чтение поля.
   // Thread: любой.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение поля.
+  // Source: —
   CNPC Source() const noexcept { return CNPC(raw_.source); }
   // What: цель атаки как ручка CNPC.
   // Low-level: обёртка над stored Handle; вербов нет.
   // Cost: нет; чистое чтение поля.
   // Thread: любой.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение поля.
+  // Source: —
   CNPC Target() const noexcept { return CNPC(raw_.target); }
   // What: игровое время начала замаха.
   // Low-level: поле raw_.start_time из AttackEventAbi.
   // Cost: нет; чистое чтение поля.
   // Thread: любой.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение поля.
+  // Source: —
   constexpr float StartTime() const noexcept { return raw_.start_time; }
   // What: длительность точки атаки до урона/вылета снаряда.
   // Low-level: поле raw_.attack_point из AttackEventAbi.
   // Cost: нет; чистое чтение поля.
   // Thread: любой.
+  // Unit: Duration (тип возврата)
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение поля.
+  // Source: —
   constexpr Duration AttackPoint() const noexcept {
     return Duration{raw_.attack_point};
   }
@@ -530,17 +570,32 @@ struct AttackRecord {
   // Low-level: флаг raw_.is_ranged из AttackEventAbi.
   // Cost: нет; чистое чтение поля.
   // Thread: любой.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение поля.
+  // Source: —
   constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
   // What: крит ли этот удар (для оценки урона).
   // Low-level: флаг raw_.is_crit из AttackEventAbi.
   // Cost: нет; чистое чтение поля.
   // Thread: любой.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет; чистое чтение поля.
+  // Source: —
   constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 
   // What: скорость снаряда атаки; 0 для ближнего боя.
   // Low-level: dist/flight по позициям Abi либо ProjectileSpeed источника, иначе kDefaultRangedSpeed.
   // Cost: до одного чтения CNPC-полей; без вербов.
   // Thread: игровой поток в фазе чтения тика.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: до одного чтения CNPC-полей; без вербов.
+  // Source: —
   float ProjectileSpeed() const noexcept {
     if (!raw_.is_ranged)
       return 0.0f;
@@ -560,6 +615,11 @@ struct AttackRecord {
   // Low-level: поле raw_.damage либо EstimatedAttackDamageTo источника по цели.
   // Cost: чтение CNPC-полей/трейтов; без вербов.
   // Thread: игровой поток в фазе чтения тика.
+  // Unit: Damage (тип возврата)
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: чтение CNPC-полей/трейтов; без вербов.
+  // Source: —
   Damage EstimatedDamage() const noexcept {
     if (raw_.damage > 0.0f)
       return Damage{raw_.damage};
@@ -574,6 +634,11 @@ struct AttackRecord {
   // Low-level: raw_.impact_time либо start + point + dist/speed.
   // Cost: чтение CNPC-полей при фолбэке дистанции; без вербов.
   // Thread: игровой поток в фазе чтения тика.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: чтение CNPC-полей при фолбэке дистанции; без вербов.
+  // Source: —
   float LandingTime() const noexcept {
     if (raw_.impact_time > 0.0f)
       return raw_.impact_time;
@@ -595,6 +660,11 @@ struct AttackRecord {
   // Low-level: LandingTime минус NowGameTime, кламп снизу нулём.
   // Cost: один верб GameRules_GetGameTime; без аллокаций.
   // Thread: игровой поток в фазе чтения тика.
+  // Unit: Duration (тип возврата)
+  // Thread level: Game
+  // Phase: игровой поток в фазе чтения тика.
+  // Price: один верб GameRules_GetGameTime; без аллокаций.
+  // Source: —
   Duration RemainingTime() const noexcept {
     float rem = LandingTime() - detail_pred::NowGameTime();
     return Duration{rem > 0.0f ? rem : 0.0f};

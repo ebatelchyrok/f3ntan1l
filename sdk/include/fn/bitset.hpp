@@ -52,6 +52,11 @@ public:
   // Low-level: bounds compare plus one word test, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   Option<bool> At(size_t i) const noexcept {
     if (i >= N) return {};
     return Option<bool>{Test(i)};
@@ -61,6 +66,11 @@ public:
   // Low-level: constant, no host verbs.
   // Cost: free.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: free.
+  // Source: —
   static constexpr size_t Len() noexcept { return N; }
 
   constexpr void Reset() noexcept {

@@ -144,6 +144,11 @@ inline constexpr char kManifestOrderLinksSymbol[] = "DotaPluginOrderLinks";
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr const char *
 ValidateManifestOrderLinks(std::string_view text) noexcept {
   if (text.empty())
@@ -162,6 +167,11 @@ ValidateManifestOrderLinks(std::string_view text) noexcept {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   if (modes == ::fn::kModeAny)
     return nullptr;
@@ -186,6 +196,11 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
 // Low-level: чистое сравнение битов, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
   return mode == ::fn::kModeMatch || mode == ::fn::kModeTest;
 }
@@ -199,6 +214,11 @@ inline constexpr char kManifestRestartSymbol[] = "DotaPluginRestart";
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
   if (v > 2)
     return "unknown restart strategy in plugin manifest (DotaPluginRestart): "
@@ -218,6 +238,11 @@ constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
 // Low-level: чистое constexpr-сравнение, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only.
+// Source: —
 constexpr bool ManifestRestartMatches(uint32_t restart_export,
                                       const ::fn::Manifest &m) noexcept {
   return restart_export == static_cast<uint32_t>(m.restart);
@@ -240,6 +265,11 @@ constexpr bool ManifestRestartMatches(uint32_t restart_export,
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
   uint64_t groups = 0;
   if ((rights & kCapDraw) != 0)
@@ -261,6 +291,11 @@ constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr const char *ValidateManifestCaps(uint64_t required,
                                            uint64_t optional) noexcept {
   if (((required | optional) & ~(kCapKnownMask | kCapLegacyGroupMask)) != 0)

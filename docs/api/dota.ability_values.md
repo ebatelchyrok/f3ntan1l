@@ -9,7 +9,7 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( uint32_t ability_h
 - **What:** What: find the generated specials row for a pre-hashed (ability, key) pair.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -26,7 +26,7 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( AbilityId ability,
 - **What:** What: find the generated specials row for an ability and special key.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -43,7 +43,7 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( ItemId item, Speci
 - **What:** What: find the generated specials row for an item and special key.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -60,7 +60,7 @@ constexpr float SampleRun(ability_specials::PoolSpan span, uint32_t level, const
 - **What:** What: sample one upgrade run at a 1-based level, clamped to the last entry.
 - **Low-level:** Low-level: none (pure over generated constexpr pool).
 - **Cost:** Cost: O(1); free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -77,7 +77,7 @@ constexpr float Resolve(const ability_specials::AbilitySpecialRow* row, uint32_t
 - **What:** What: resolve a specials row at a level with upgrade gains applied.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: O(1) span samples; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -94,7 +94,7 @@ constexpr float At(AbilityId ability, SpecialKey key, uint32_t level) noexcept {
 - **What:** What: resolve an ability special at a level, no upgrades.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -111,7 +111,7 @@ constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
 - **What:** What: resolve an item special at a level, no upgrades.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -128,7 +128,7 @@ constexpr float AtGains(AbilityId ability, SpecialKey key, uint32_t level, Gains
 - **What:** What: resolve an ability special at a level with upgrade gains.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -145,7 +145,7 @@ constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level, Gains gains
 - **What:** What: resolve an item special at a level with upgrade gains.
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
-- **Thread:** Thread: any (no shared state).
+- **Thread:** Thread: any (no shared state). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

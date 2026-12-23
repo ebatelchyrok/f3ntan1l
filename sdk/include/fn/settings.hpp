@@ -116,6 +116,11 @@ template <typename T> struct Setting {
   // Low-level: чистое присваивание полей, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: любой поток, любая фаза тика.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   constexpr void Apply(Range<T> r) noexcept {
     min_ = r.lo;
     max_ = r.hi;
@@ -125,6 +130,11 @@ template <typename T> struct Setting {
   // Low-level: чистое присваивание полей, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: любой поток, любая фаза тика.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   constexpr void Apply(Step<T> s) noexcept {
     step_ = s.step;
     has_step = true;
@@ -133,17 +143,32 @@ template <typename T> struct Setting {
   // Low-level: чистое присваивание полей, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: любой поток, любая фаза тика.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   constexpr void Apply(Group g) noexcept { group = g.name; }
   // What: скрыть поле в простом режиме (часть fold в конструкторе выше).
   // Low-level: чистое присваивание полей, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: любой поток, любая фаза тика.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   constexpr void Apply(Advanced) noexcept { advanced = true; }
 
   // What: живое значение (виджет меню, когда построен, иначе локальное поле).
   // Low-level: один верб Menu_Get* при построенном виджете.
   // Cost: нет аллокаций; без виджета — чтение поля.
   // Thread: любой поток; виджет — игровой тик.
+  // Unit: —
+  // Thread level: Game
+  // Phase: любой поток; виджет — игровой тик.
+  // Price: нет аллокаций; без виджета — чтение поля.
+  // Source: —
   T Get() const noexcept {
     if (widget_ == 0 || !dota::detail::g_Api)
       return value;
@@ -174,6 +199,11 @@ template <typename T> struct Setting {
   // Low-level: один верб Menu_Set* при построенном виджете.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток; виджет — игровой тик.
+  // Unit: —
+  // Thread level: Game
+  // Phase: любой поток; виджет — игровой тик.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   void Set(T v) noexcept {
     value = ClampRaw(v);
     if (widget_ == 0 || !dota::detail::g_Api)
@@ -199,12 +229,22 @@ template <typename T> struct Setting {
   // Low-level: один верб Menu_Get* при построенном виджете.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток; виджет — игровой тик.
+  // Unit: —
+  // Thread level: Game
+  // Phase: любой поток; виджет — игровой тик.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   void PullFromWidget() noexcept { value = ClampRaw(Get()); }
 
   // What: привести значение к диапазону и шагу (no-op без Range/Step).
   // Low-level: чистое сравнение + квантование, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: любой поток, любая фаза тика.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   constexpr T ClampRaw(T v) const noexcept {
     // Ревью-1 (m_step): шаг ползунка K-14 — не мёртвая аннотация: значение
     // квантуется от базы (min при Range, иначе 0), чтобы программные Set и
@@ -249,6 +289,11 @@ template <typename T> struct Setting {
   // Low-level: чистое чтение поля (.Raw для единиц), без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: любой поток, любая фаза тика.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   static constexpr float ToFloat(T v) noexcept {
     if constexpr (std::is_same_v<T, float>) {
       return v;
@@ -265,6 +310,11 @@ template <typename T> struct Setting {
   // Low-level: чистый explicit-конструктор, без вербов хоста.
   // Cost: нет аллокаций, нет блокировок.
   // Thread: любой поток, любая фаза тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: любой поток, любая фаза тика.
+  // Price: нет аллокаций, нет блокировок.
+  // Source: —
   static constexpr T FromFloat(float f) noexcept {
     if constexpr (std::is_same_v<T, float>) {
       return f;

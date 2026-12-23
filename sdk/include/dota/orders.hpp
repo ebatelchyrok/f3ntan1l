@@ -171,6 +171,11 @@ enum class OrderError : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char *Describe(OrderError e) noexcept {
   switch (e) {
   case OrderError::NoBridge: return "host order verb missing";
@@ -607,6 +612,11 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 //
 // B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API
 // (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: один верб; no allocation, no locks.
+// Source: —
 [[deprecated("orders::SubmitAsync is scheduled for removal in V3-24: use "
              "Draft::Submit() or GameCtx::Orders()/Live<T> verbs; see "
              "docs/api_migration.md")]]

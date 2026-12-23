@@ -158,12 +158,15 @@ _STR_CALL = (
 # Баланс скобок и запреты AGENTS.md §2/§3 (те же паттерны, что _preflight
 # для плагинов) гоняются по всем пользовательским docs/*.md с cpp-блоками;
 # docs/errors/*.md намеренно показывают нарушения и не гейтуются.
-# Файлы из DOCS_SEMANTIC_FILES — рабочие примеры (не псевдокод): каждое
-# вызываемое/квалифицированное имя и каждый тип резолвятся против символов
-# реального SDK (см. _check_names). Сниппеты — фрагменты, поэтому голые
-# идентификаторы (me/pos/snap — контекст автора) не проверяются; остальное
-# (неизвестный вызов, неизвестный тип, строка в число) роняет гейт так же,
-# как несобирающийся пример. Полные TU плагинов собирает build-test в CI.
+# Все файлы из DOCS_EXAMPLE_FILES — рабочие примеры (не псевдокод):
+# каждое вызываемое/квалифицированное имя, каждый вызываемый член
+# (me.Foo()/p->Foo()), каждый тип и каждое используемое голое имя
+# резолвятся против символов реального SDK (см. _check_names); неизвестный
+# вызов, неизвестный член, неизвестный тип, неизвестное имя и строка
+# в число роняют гейт так же, как несобирающийся пример. Сниппеты —
+# фрагменты, поэтому уже объявленные в блоке имена и слова из заголовков
+# SDK (me/pos/snap — контекст автора) не проверяются. Полные TU плагинов
+# собирает build-test в CI.
 DOCS_EXAMPLE_FILES = (
     "docs/SDK-DESIGN-RU.md", "docs/codegen_v4.md", "docs/cookbook.md",
     "docs/core-objects.md", "docs/dx_quickstart.md", "docs/fn_runtime.md",
@@ -173,9 +176,6 @@ DOCS_EXAMPLE_FILES = (
     "docs/sdk_v4_runtime_and_dx.md", "docs/systems_graph.md",
     "docs/value_kinds.md",
 )
-# Рабочие примеры: имена обязаны резолвиться (подмножество списка выше).
-DOCS_SEMANTIC_FILES = ("docs/cookbook.md", "docs/plugin-authoring.md",
-                       "docs/paradigms.md", "docs/dx_quickstart.md")
 
 # Слова, не являющиеся именами для _check_names.
 _NAME_KEYWORDS = frozenset({
@@ -205,14 +205,34 @@ _NAME_FUND = frozenset({
 
 _NAME_QUAL_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_]\w*(?:::\w+)+)")
 _NAME_CALL_RE = re.compile(r"(?<![A-Za-z0-9_:.>])([A-Za-z_]\w*)\s*\(")
+# Вызовы членов: `me.Foo(`, `p->Foo(`, `a.b.c(` (проверяются по тем же
+# символам SDK, а не вырезаются).
+_MEMBER_CALL_RE = re.compile(
+    r"(?:(?<=[A-Za-z0-9_)\]\}'])\s*\.\s*|->\s*)([A-Za-z_]\w*)\s*\(")
+# Голые использования (не вызовы, не члены, не квалификаторы): `return x;`,
+# `x + 1`, размеры массивов. Исключены заранее: ключевые слова, вызовы
+# (`(?!\s*\()`), члены (`.`/`->`/`::` слева).
+_BARE_USE_RE = re.compile(r"(?<![A-Za-z0-9_:.>])([A-Za-z_]\w*)\b(?!\s*\()")
+# Захваты лямбд (с телом) и структурные привязки — объявления имён.
+_LAMBDA_RE = re.compile(r"\[([^\]\[]*)\]\s*(?:\([^()]*\)\s*)?\{")
+_BIND_RE = re.compile(r"\bauto\s*(?:const\s+)?(?:&\s*)?\[([^\]]+)\]")
+# Строковый литерал в числовую переменную (гоняется по всем файлам,
+# а не только по семантическому подмножеству).
+_STR_ASSIGN_RE = re.compile(
+    r"\b(u?int\d*_t|int|float|double|bool|char|size_t)\s+\w+"
+    r"\s*[{=]\s*\"")
 _NAME_VAR_RE = re.compile(
     r"(?:^|[;{}(),=])\s*(?:(?:const|constexpr|static|inline|thread_local|"
-    r"unsigned|signed|long|short)\s+)*"
-    r"((?:[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*))"
+    r"unsigned|signed|long|short|[A-Z][A-Z0-9_]*)\s+)*"
+    r"((?:[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)(?:\s*<[^;{}<>]*>)?)"
     r"((?:\s+[*&]*\s*)|(?:\s*[*&]+\s*))"
     r"([A-Za-z_]\w*)\s*(?=[=;,){}\[])")
+# Слова, способные начинать объявление (`auto x`, `int n`, `unsigned k`):
+# остальное ключевое слово в типовой позиции (`return foo;`) — не объявление.
+_DECL_STARTERS = _NAME_FUND | {"unsigned", "signed", "long", "short"}
 _NAME_FUNC_PREFIX_RE = re.compile(
-    r"(^|[\s,;{}])((?:const\s+)?(?:unsigned\s+)?[\w:]+\s*[*&]*\s*)$")
+    r"(^|[\s,;{}])((?:const\s+)?(?:unsigned\s+)?[\w:]+"
+    r"(?:\s*<[^;{}()<>]*>)?\s*[*&]*\s*)$")
 
 
 def _sdk_names():
@@ -256,7 +276,11 @@ def _sdk_names():
                     for m in re.finditer(
                             r"(?:class|struct|enum(?:\s+class|\s+struct)?|"
                             r"union)\s+(\w+)", code):
-                        if code.lstrip().startswith(("template", "friend")):
+                        # `friend class X;` — не вложение X в текущий класс,
+                        # такое имя пропускаем. `template <...> class X`
+                        # парсим: TYPE_RE уже отделяет шаблонный префикс,
+                        # а у шаблонных функций слова class/struct нет.
+                        if code.lstrip().startswith("friend"):
                             continue
                         types.add(m.group(1))
                         types_ns.add("::".join(
@@ -293,20 +317,22 @@ def _sdk_names():
             "bare_fns": {q.split("::")[-1] for q in quals}}
 
 
-def _check_names(code, label, idx):
-    """Неизвестные вызовы/имена/типы в примере (пусто = резолвится)."""
-    quals, qsuffix = idx["quals"], idx["qsuffix"]
-    types, types_ns = idx["types"], idx["types_ns"]
-    macros, idents = idx["macros"], idx["idents"]
-    bare_fns = idx["bare_fns"]
-    findings = []
+def _block_text(code):
+    """Код блока без комментариев/литералов и препроцессорных строк."""
     stripped = _strip_code(code, keep_strings=False)
     lines = ["" if ln.lstrip().startswith("#") else ln
              for ln in stripped.splitlines()]
-    text = "\n".join(lines)
-    # Обращения к членам (me.Foo, plan->wait, .prio = ...) — не проверки.
-    text = re.sub(r"(?<=[A-Za-z0-9_)\]\}'])\s*\.\s*[A-Za-z_]\w*", ".", text)
-    text = re.sub(r"->\s*[A-Za-z_]\w*", "->", text)
+    return "\n".join(lines)
+
+
+def _scan_decls(text, idx):
+    """(declared, local_types): имена, объявленные в тексте блока.
+
+    Файл проверяется по блокам, но сниппеты делят повествовательный
+    контекст: вызывающий объединяет результаты всех блоков файла, чтобы
+    `lion` из соседнего фрагмента не считался неизвестным.
+    """
+    types, idents = idx["types"], idx["idents"]
     local_types = set(re.findall(
         r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
         r"union)\s+(\w+)", text))
@@ -319,6 +345,24 @@ def _check_names(code, label, idx):
             mm = re.search(r"([A-Za-z_]\w*)\s*$", p.strip())
             if mm and mm.group(1) not in _NAME_KEYWORDS:
                 declared.add(mm.group(1))
+    # Захваты лямбд с телом: `[x, &y]`, `[x = ...]` (не `a[i]`: после
+    # подскрипта нет тела `{`).
+    for m in _LAMBDA_RE.finditer(text):
+        for p in m.group(1).split(","):
+            p = p.strip().lstrip("&").strip()
+            if not p or p in ("=", "this", "*this"):
+                continue
+            name = p.split("=")[0].strip()
+            if re.fullmatch(r"[A-Za-z_]\w*", name or "") \
+                    and name not in _NAME_KEYWORDS:
+                declared.add(name)
+    # Структурные привязки: `auto [a, b] = ...`.
+    for m in _BIND_RE.finditer(text):
+        for p in m.group(1).split(","):
+            name = p.strip()
+            if re.fullmatch(r"[A-Za-z_]\w*", name or "") \
+                    and name not in _NAME_KEYWORDS:
+                declared.add(name)
     for m in re.finditer(r"template\s*<([^;{}]*?)>", text):
         for p in m.group(1).split(","):
             mm = re.search(r"([A-Za-z_]\w*)\s*(\.\.\.)?\s*$", p.strip())
@@ -328,8 +372,43 @@ def _check_names(code, label, idx):
         typ, sep, nm = m.group(1), m.group(2), m.group(3)
         if nm in _NAME_KEYWORDS:
             continue
-        segs = typ.split("::")
-        if segs[0] in _NAME_KEYWORDS:
+        base = typ.split("<")[0].strip()  # `Task<void>` -> `Task`
+        segs = base.split("::")
+        if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
+            continue  # `return foo;`, `mutable`, ... — не объявление
+        if re.match(r"\s*\(", text[m.end(1):]):
+            continue  # `Foo(bar)` — вызов, типовая позиция мнимая
+        if any(s not in _NAME_FUND and s not in types
+               and s not in local_types and s not in idents
+               and s not in _NAME_KEYWORDS for s in segs):
+            continue  # чужой/неизвестный тип: не объявление (см. гейт типов)
+        declared.add(nm)
+    return declared, local_types
+
+
+def _check_names(code, label, idx, extra_declared=frozenset(),
+                 extra_types=frozenset()):
+    """Неизвестные вызовы/члены/имена/типы в примере (пусто = резолвится).
+
+    extra_declared/extra_types — объявления из соседних блоков того же
+    файла (общий повествовательный контекст сниппетов).
+    """
+    quals, qsuffix = idx["quals"], idx["qsuffix"]
+    types, types_ns = idx["types"], idx["types_ns"]
+    macros, idents = idx["macros"], idx["idents"]
+    bare_fns = idx["bare_fns"]
+    findings = []
+    text = _block_text(code)
+    declared, local_types = _scan_decls(text, idx)
+    declared |= set(extra_declared)
+    local_types |= set(extra_types)
+    for m in _NAME_VAR_RE.finditer(text):
+        typ, sep, nm = m.group(1), m.group(2), m.group(3)
+        if nm in _NAME_KEYWORDS:
+            continue
+        base = typ.split("<")[0].strip()
+        segs = base.split("::")
+        if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
             continue  # `return foo;`, `mutable`, ... — не объявление
         if re.match(r"\s*\(", text[m.end(1):]):
             continue  # `Foo(bar)` — вызов, типовая позиция мнимая
@@ -337,9 +416,8 @@ def _check_names(code, label, idx):
                    and s not in types and s not in local_types
                    and s not in idents and s not in _NAME_KEYWORDS]
         if unknown:
-            findings.append(f"{label}: unknown type `{typ}`")
+            findings.append(f"{label}: unknown type `{base}`")
             continue
-        declared.add(nm)
     for m in _NAME_CALL_RE.finditer(text):
         name = m.group(1)
         if name in _NAME_KEYWORDS or name in declared or name in macros:
@@ -377,13 +455,16 @@ def _check_names(code, label, idx):
         segs = chain.split("::")
         if segs[0] in declared or segs[0] in local_types:
             continue  # область видимости сниппета
+        resolved = False
         for k in range(1, len(segs) + 1):
             pre = "::".join(segs[:k])
             if k > 1 and (pre in quals or pre in qsuffix):
-                break  # ведущий путь — функция/квалифайр
+                resolved = True  # ведущий путь — функция/квалифайр
+                break
             if any(t == pre or t.endswith("::" + pre) for t in types_ns):
-                break  # ведущий путь — тип (`ItemId::Blink`, `ns::Type::X`)
-        else:
+                resolved = True  # ведущий путь — тип (`ItemId::Blink`)
+                break
+        if not resolved:
             if segs[-1] in bare_fns and all(
                     s in types or s in macros or s in idents
                     or s in _NAME_KEYWORDS for s in segs):
@@ -405,11 +486,39 @@ def _check_names(code, label, idx):
             bad = [s for s in segs if s not in types and s not in macros
                    and s not in idents and s not in _NAME_KEYWORDS][0]
             findings.append(f"{label}: unknown name `{chain}` (no `{bad}`)")
-    for m in re.finditer(
-            r"\b(u?int\d*_t|int|float|double|bool|char|size_t)\s+\w+"
-            r"\s*[{=]\s*\"", code):
-        findings.append(f"{label}: string literal into `{m.group(1)}`")
+            continue
+        # Ведущий путь резолвится (тип/функция), а вся цепочка — нет:
+        # хвост обязан быть известным членом (World::NoSuchMethodXYZ).
+        tail = segs[-1]
+        if tail in bare_fns or tail in macros or tail in idents \
+                or tail in types or tail in declared \
+                or tail in local_types or tail in _NAME_KEYWORDS:
+            continue
+        findings.append(f"{label}: unknown name `{chain}`")
+    # Вызовы членов (`me.Foo(`, `p->Foo(`): имя обязано быть символом SDK
+    # (bare_fns/idents), макросом или объявленным в блоке; обращения к полям
+    # без вызова (`.prio = ...`) не проверяются — карты членов в индексе нет.
+    for m in _MEMBER_CALL_RE.finditer(text):
+        name = m.group(1)
+        if name in _NAME_KEYWORDS or name in declared or name in macros \
+                or name in idents or name in bare_fns:
+            continue
+        findings.append(f"{label}: unknown member call `.{name}`")
+    # Голые использования (`return x;`, `x + 1`): имя обязано быть объявлено
+    # в блоке, словом SDK, макросом или типом; иначе пример не соберётся.
+    for m in _BARE_USE_RE.finditer(text):
+        name = m.group(1)
+        if name in _NAME_KEYWORDS or name in declared or name in macros \
+                or name in idents or name in types or name in local_types:
+            continue
+        findings.append(f"{label}: unknown name `{name}`")
     return findings
+
+
+def _check_str_assign(code, label):
+    """Строковый литерал в числовую переменную (по всем файлам)."""
+    return [f"{label}: string literal into `{m.group(1)}`"
+            for m in _STR_ASSIGN_RE.finditer(code)]
 
 
 def _lint_text(text: str, label: str, base: int = 0) -> list[str]:
@@ -444,9 +553,15 @@ def _check_balance(text: str, label: str, base: int = 0) -> list[str]:
     return []
 
 
-def _docs_examples(root: Path) -> tuple[list[tuple[str, int, str]], list[str]]:
-    """[(rel, first_code_line, cpp)] + unreadable-file findings."""
-    out: list[tuple[str, int, str]] = []
+def _docs_examples(root: Path
+                   ) -> tuple[list[tuple[str, int, str, bool]], list[str]]:
+    """[(rel, first_code_line, cpp, sketch)] + unreadable-file findings.
+
+    Блок ````cpp,sketch` — иллюстрация проектного/целевого API, а не
+    проверяемый пример: баланс, запреты и строка-в-число гоняются,
+    разрешение имён — нет (см. DOCS_SKETCH_FILES).
+    """
+    out: list[tuple[str, int, str, bool]] = []
     missing: list[str] = []
     for name in DOCS_EXAMPLE_FILES:
         try:
@@ -454,34 +569,68 @@ def _docs_examples(root: Path) -> tuple[list[tuple[str, int, str]], list[str]]:
         except OSError as e:
             missing.append(f"{name}: cannot read ({e})")
             continue
-        for m in re.finditer(r"```cpp\n(.*?)```", text, re.S):
-            first = text.count("\n", 0, m.start(1)) + 1
-            out.append((name, first, m.group(1)))
+        for m in re.finditer(r"```cpp([^\n]*)\n(.*?)```", text, re.S):
+            info = {p.strip().lower()
+                    for p in m.group(1).split(",") if p.strip()}
+            first = text.count("\n", 0, m.start(2)) + 1
+            out.append((name, first, m.group(2), "sketch" in info))
     return out, missing
 
 
+# Проектные документы: их блоки иллюстрируют целевые/будущие API
+# (план v3, дизайн, идеальный API) и заведомо не резолвятся против
+# текущего SDK. Для них гейтуются баланс, запреты AGENTS.md §2/§3
+# и строка-в-число; разрешение имён пропускается. Сам _check_names
+# при этом строгий всегда: прямые пробы несуществующих имён в этих
+# сниппетах по-прежнему дают находки. Новые рабочие документы сюда
+# не добавлять — только проектные.
+DOCS_SKETCH_FILES = frozenset((
+    "docs/SDK-DESIGN-RU.md", "docs/plan_v3.md",
+    "docs/sdk_ideal_gap.md", "docs/sdk_native_api_design.md",
+))
+
+
 def _check_docs_dir(root: Path) -> list[str]:
-    """Example findings under root (no page-freshness; see cmd_docs)."""
+    """Example findings under root (no page-freshness; see cmd_docs).
+
+    Every cpp block in DOCS_EXAMPLE_FILES gets balance + bans + the
+    string-into-number check; every block additionally resolves calls,
+    member calls, qualified names, types and bare uses against the SDK
+    name index (built once, fail closed when unreadable).
+    """
     findings: list[str] = []
     blocks, missing = _docs_examples(root)
     findings.extend(missing)
-    by_file: dict[str, list[tuple[int, str]]] = {}
-    for rel, first, code in blocks:
+    by_file: dict[str, list[tuple[int, str, bool]]] = {}
+    for rel, first, code, sketch in blocks:
         findings.extend(_check_balance(code, rel, first - 1))
         findings.extend(_lint_text(code, rel, first - 1))
-        by_file.setdefault(rel, []).append((first, code))
-    idx = None
-    for rel in DOCS_SEMANTIC_FILES:
+        findings.extend(_check_str_assign(code, f"{rel}:{first}"))
+        by_file.setdefault(rel, []).append((first, code, sketch))
+    try:
+        idx = _sdk_names()
+    except Exception as e:  # noqa: BLE001 — fail closed, not traceback
+        findings.append(f"docs: SDK name index unreadable ({e})")
+        return findings
+    for rel in DOCS_EXAMPLE_FILES:
         if rel not in by_file:
             continue
-        if idx is None:
-            try:
-                idx = _sdk_names()
-            except Exception as e:  # noqa: BLE001 — fail closed, not traceback
-                findings.append(f"docs: SDK name index unreadable ({e})")
-                break
-        for first, code in by_file[rel]:
-            findings.extend(_check_names(code, f"{rel}:{first}", idx))
+        strict = [(first, code) for first, code, sketch
+                  in by_file[rel]
+                  if rel not in DOCS_SKETCH_FILES and not sketch]
+        if not strict:
+            continue
+        # Общий контекст файла: сниппеты одного документа делят героев,
+        # конфиги и хелперы (`lion`, `cfg`, `TryHex` из соседнего фрагмента).
+        file_declared: set[str] = set()
+        file_types: set[str] = set()
+        for _, code in strict:
+            d, t = _scan_decls(_block_text(code), idx)
+            file_declared |= d
+            file_types |= t
+        for first, code in strict:
+            findings.extend(_check_names(code, f"{rel}:{first}", idx,
+                                         file_declared, file_types))
     return findings
 
 
@@ -2172,6 +2321,67 @@ def self_test() -> int:
         sem.write_text(
             'bad\n```cpp\nint y = "hello";\n```\n', encoding="utf-8")
         check("docs-string-number", _check_docs_dir(droo) != [])
+        # Round-2/3 probes: member calls, qualified tails on known types
+        # and bare uses fail in the semantic file...
+        sem.write_text(
+            "bad\n```cpp\nvoid f(CHero me) { me.NoSuchMethodXYZ(); }\n```\n",
+            encoding="utf-8")
+        check("docs-unknown-member", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nauto x = World::NoSuchMethodXYZ();\n```\n",
+            encoding="utf-8")
+        check("docs-unknown-qual-tail", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nint f() { return undefined_variable_xyz; }\n```\n",
+            encoding="utf-8")
+        check("docs-unknown-bare", _check_docs_dir(droo) != [])
+        sem.write_text("", encoding="utf-8")
+        # ...and in a former non-semantic file (coverage is all-files now).
+        vk = droo / "docs" / "value_kinds.md"
+        vk.write_text(
+            "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
+            encoding="utf-8")
+        check("docs-strictfile-call", _check_docs_dir(droo) != [])
+        vk.write_text(
+            'bad\n```cpp\nint y = "hello";\n```\n', encoding="utf-8")
+        check("docs-strictfile-string-number", _check_docs_dir(droo) != [])
+        vk.write_text("", encoding="utf-8")
+        # Sketch file (plan_v3): unknown names skip the names gate by
+        # policy (future-API illustrations), balance/bans still apply.
+        plan = droo / "docs" / "plan_v3.md"
+        plan.write_text(
+            "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
+            encoding="utf-8")
+        check("docs-sketchfile-names",
+              _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        plan.write_text(
+            "bad\n```cpp\nvoid f() {\n```\n", encoding="utf-8")
+        check("docs-sketchfile-balance", _check_docs_dir(droo) != [])
+        plan.write_text("", encoding="utf-8")
+        # Sketch block in a strict file: names pass, balance still fails.
+        sem.write_text(
+            "ok\n```cpp,sketch\nauto x = undefined_function_xyz(1,2);\n```\n",
+            encoding="utf-8")
+        check("docs-sketchblock-names", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        sem.write_text(
+            "bad\n```cpp,sketch\nvoid f() {\n```\n", encoding="utf-8")
+        check("docs-sketchblock-balance", _check_docs_dir(droo) != [])
+        # Fragments share the file context (order-independent), `auto`
+        # and template-typed fields declare, attribute macros prefix decls.
+        sem.write_text(
+            "ok\n```cpp\nCHero lion = script::Me();\n```\n"
+            "ok\n```cpp\nDamage d = laguna.DamageValue();\n"
+            "auto laguna = me.GetAbility<abilities::LinaLagunaBlade>();\n```\n"
+            "ok\n```cpp\nstruct S {\n"
+            "  Task<void> combo_{};\n"
+            "  void f() { (void)combo_; }\n"
+            "};\n"
+            "DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = 1;\n```\n",
+            encoding="utf-8")
+        check("docs-context-ok", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text(
             "ok\n```cpp\nfor (CNPC c : World::LaneCreeps()) { (void)c; }\n```\n",
             encoding="utf-8")

@@ -7,6 +7,8 @@
 ## Доступ объявляется типами (R-09)
 
 ```cpp
+struct ThreatMap {}; // пример компонента: поля — данные вашего плагина
+
 void Threats(fn::Read<ThreatMap> in, fn::Write<ThreatMap> out);
 void Decide(fn::Read<ThreatMap> m, fn::Write<dota::sys::Orders> o,
             dota::sys::TickCtx t);

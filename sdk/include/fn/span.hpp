@@ -41,6 +41,11 @@ public:
   // Low-level: header load, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   constexpr size_t Len() const noexcept { return n_; }
 
   constexpr bool empty() const noexcept { return n_ == 0; }
@@ -52,6 +57,11 @@ public:
   // Low-level: bounds compare, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   Option<const T*> At(size_t i) const noexcept {
     if (i >= n_ || ptr_ == nullptr) return {};
     return Option<const T*>{&ptr_[i]};
@@ -106,6 +116,11 @@ public:
   // Low-level: header load, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   constexpr size_t Len() const noexcept { return n_; }
 
   constexpr bool empty() const noexcept { return n_ == 0; }
@@ -117,6 +132,11 @@ public:
   // Low-level: bounds compare, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   Option<T*> At(size_t i) const noexcept {
     if (i >= n_ || ptr_ == nullptr) return {};
     return Option<T*>{&ptr_[i]};
@@ -174,6 +194,11 @@ public:
   // Low-level: constant, no host verbs.
   // Cost: free.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: free.
+  // Source: —
   static constexpr size_t Len() noexcept { return N; }
 
   static constexpr bool empty() noexcept { return false; }
@@ -185,6 +210,11 @@ public:
   // Low-level: bounds compare, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   Option<T*> At(size_t i) noexcept {
     if (i >= N) return {};
     return Option<T*>{&items_[i]};
@@ -194,6 +224,11 @@ public:
   // Low-level: bounds compare, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   Option<const T*> At(size_t i) const noexcept {
     if (i >= N) return {};
     return Option<const T*>{&items_[i]};

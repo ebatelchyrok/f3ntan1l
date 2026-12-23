@@ -106,7 +106,7 @@
 
 ### 3.1 Способность
 
-```cpp
+```cpp,sketch
 // Сгенерировано: just gen (IR 3f2a91c0, Dota build 6112). Не править.
 namespace dota::abilities {
 
@@ -215,7 +215,7 @@ void OnEvent(const events::EntityHurt& e) { if (e.Attacker() == me) ... }
 
 ### 3.6 Ордера
 
-```cpp
+```cpp,sketch
 struct OrderOpts { bool queue = false; Enum::OrderPriority prio = ...; Hash32 tag = {}; Duration dedup = 50_ms; };
 me.MoveTo(pos);
 me.MoveTo(pos, {.queue = true});

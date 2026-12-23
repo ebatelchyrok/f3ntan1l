@@ -67,6 +67,11 @@ enum class CastError : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char *Describe(CastError e) noexcept {
   switch (e) {
   case CastError::Ready: return "ready";
@@ -160,6 +165,11 @@ enum class AbilityState : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char *Describe(AbilityState s) noexcept {
   switch (s) {
   case AbilityState::Ready: return "ready";

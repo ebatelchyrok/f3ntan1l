@@ -259,6 +259,11 @@ concept Disables =
 // Low-level: static_assert over the Stuns<A> concept.
 // Cost: compile time only, no runtime code.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only, no runtime code.
+// Source: —
 template <typename A>
 constexpr void RequireStuns() noexcept {
     static_assert(Stuns<A>, "ability does not stun: no StunDuration() and no Stun in kDisables");
@@ -268,6 +273,11 @@ constexpr void RequireStuns() noexcept {
 // Low-level: static_assert over the Heals<A> concept.
 // Cost: compile time only, no runtime code.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only, no runtime code.
+// Source: —
 template <typename A>
 constexpr void RequireHeals() noexcept {
     static_assert(Heals<A>, "ability does not heal: no HealAmount() and no HealthRestore in kTraits");
@@ -277,6 +287,11 @@ constexpr void RequireHeals() noexcept {
 // Low-level: static_assert over the HasAoE<A> concept.
 // Cost: compile time only, no runtime code.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only, no runtime code.
+// Source: —
 template <typename A>
 constexpr void RequireAoE() noexcept {
     static_assert(HasAoE<A>, "ability has no area: no AoERadius()/Radius()/Width()");
@@ -286,6 +301,11 @@ constexpr void RequireAoE() noexcept {
 // Low-level: static_assert over the Disables<A> concept.
 // Cost: compile time only, no runtime code.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only, no runtime code.
+// Source: —
 template <typename A>
 constexpr void RequireDisables() noexcept {
     static_assert(Disables<A>, "ability does not disable: kDisables is empty and no stun/hex method");
@@ -295,6 +315,11 @@ constexpr void RequireDisables() noexcept {
 // Low-level: static_assert over the IsNuke<A> concept.
 // Cost: compile time only, no runtime code.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only, no runtime code.
+// Source: —
 template <typename A>
 constexpr void RequireNuke() noexcept {
     static_assert(IsNuke<A>, "ability is not a nuke: no Nuke in kTraits and no Damage()");

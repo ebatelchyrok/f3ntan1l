@@ -1148,6 +1148,11 @@ public:
     // Low-level: pointer store into the promise, no verbs.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
     void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
         if (coro_) coro_.promise().stop_reason_ = r;
     }
@@ -1158,6 +1163,11 @@ public:
     // Low-level: relaxed load from the promise slot, no verbs.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
     uint8_t StopReasonCode(uint8_t dflt) const noexcept {
         const auto* r = coro_ ? coro_.promise().stop_reason_ : nullptr;
         return r != nullptr ? r->load(std::memory_order_relaxed) : dflt;
@@ -1239,11 +1249,21 @@ public:
         // Low-level: чтение поля, ни во что не lowers.
         // Cost: O(1).
         // Thread: any.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: O(1).
+        // Source: —
         const char* SiteFile() const noexcept { return site_file_; }
         // What: строка пользовательского co_await.
         // Low-level: чтение поля, ни во что не lowers.
         // Cost: O(1).
         // Thread: any.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: O(1).
+        // Source: —
         uint32_t SiteLine() const noexcept { return site_line_; }
         ~ChildAwaiter() {
             // Linked frames are owned by the parent promise (active_child):
@@ -1428,6 +1448,11 @@ public:
     // Low-level: pointer store into the promise, no verbs.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
     void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
         if (coro_) coro_.promise().stop_reason_ = r;
     }
@@ -1438,6 +1463,11 @@ public:
     // Low-level: relaxed load from the promise slot, no verbs.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
     uint8_t StopReasonCode(uint8_t dflt) const noexcept {
         const auto* r = coro_ ? coro_.promise().stop_reason_ : nullptr;
         return r != nullptr ? r->load(std::memory_order_relaxed) : dflt;
@@ -1510,11 +1540,21 @@ public:
         // Low-level: чтение поля, ни во что не lowers.
         // Cost: O(1).
         // Thread: any.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: O(1).
+        // Source: —
         const char* SiteFile() const noexcept { return site_file_; }
         // What: строка пользовательского co_await.
         // Low-level: чтение поля, ни во что не lowers.
         // Cost: O(1).
         // Thread: any.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: O(1).
+        // Source: —
         uint32_t SiteLine() const noexcept { return site_line_; }
         ~ChildAwaiter() {
             // Linked frames are owned by the parent promise (active_child):
@@ -1647,6 +1687,11 @@ public:
 // (перегрузка для Task<U>&&, R-16) и прямой синтаксис
 // `co_await ChildTask()` уже несёт файл/строку вызова; Await — тот же путь
 // для чужих (не-Task) корутин: `co_await dota::Await(std::move(child))`.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1).
+// Source: —
 template <typename T>
 typename Task<T>::ChildAwaiter Await(
     Task<T> &&t,

@@ -9,7 +9,7 @@ constexpr const char* Describe(ExecError e) noexcept {
 - **What:** What: human-readable text for the error value (static string, never null).
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -26,7 +26,7 @@ constexpr const char* Describe(CastError e) noexcept {
 - **What:** What: human-readable text for the error value (static string, never null).
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -43,7 +43,7 @@ constexpr const char* Describe(OrderError e) noexcept {
 - **What:** What: human-readable text for the error value (static string, never null).
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -332,7 +332,7 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 - **What:** What: run fn(ctx) on the calling thread, synchronously.
 - **Low-level:** Low-level: direct call, no host verb.
 - **Cost:** Cost: one call, no allocations, no locks.
-- **Thread:** What: run fn(ctx) on the calling thread, synchronously. Thread: caller thread, any tick phase.
+- **Thread:** What: run fn(ctx) on the calling thread, synchronously. Thread: caller thread, any tick phase. Thread level: Any Phase: caller thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** caller thread, any tick phase.
@@ -349,7 +349,7 @@ static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t) noexce
 - **What:** What: owner-token overload; the token is ignored, dispatch stays inline.
 - **Low-level:** Low-level: direct call, no host verb.
 - **Cost:** Cost: one call, no allocations, no locks.
-- **Thread:** Thread: caller thread, any tick phase.
+- **Thread:** Thread: caller thread, any tick phase. Thread level: Any Phase: caller thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** caller thread, any tick phase.
@@ -366,7 +366,7 @@ void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 - **What:** What: append fn(ctx) to the queue; inline fallback when storage is
 - **Low-level:** Low-level: masked-index stores on the shared word, no host verb.
 - **Cost:** Cost: O(1), no allocations, no locks.
-- **Thread:** Thread: the single enqueuer thread; never concurrent with another
+- **Thread:** Thread: the single enqueuer thread; never concurrent with another Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -383,7 +383,7 @@ uint32_t Drain() noexcept {
 - **What:** What: run queued continuations FIFO, including arrivals during the
 - **Low-level:** Low-level: plain loads/stores on the shared word, no host verb.
 - **Cost:** Cost: O(n) in queued tasks, no allocations, no locks.
-- **Thread:** Thread: the single drainer thread; never concurrent with Enqueue.
+- **Thread:** Thread: the single drainer thread; never concurrent with Enqueue. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

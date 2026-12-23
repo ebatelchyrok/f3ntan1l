@@ -233,6 +233,11 @@ struct Unit {
   // World::Capture); вербов не вызывает.
   // Cost: одна копия строки, без аллокаций и локов.
   // Thread: любой (FrozenRow — свои байты, без контекста).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: одна копия строки, без аллокаций и локов.
+  // Source: —
   static Unit FromFrozen(Handle id, const FrozenRow &row) noexcept {
     Unit u;
     u.id = id;
@@ -357,6 +362,11 @@ public:
   // Low-level: копия поля, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   SimConfig Config() const noexcept { return cfg_; }
 
   // What: меняет конфиг ветви (точность на выбор задачей, W-04); сид
@@ -364,6 +374,11 @@ public:
   // Low-level: копия поля + Rng::Seed + версия++, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: owning thread (корень — пока нет живых форков).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   void SetConfig(SimConfig cfg) noexcept {
     cfg_ = cfg;
     rng_.Seed(cfg.seed);
@@ -374,12 +389,22 @@ public:
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   Fidelity FidelityLevel() const noexcept { return cfg_.fidelity; }
 
   // What: меняет точность на ходу (поиск начинает грубо, уточняет лучших).
   // Low-level: запись поля + версия++, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: owning thread (корень — пока нет живых форков).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   void SetFidelity(Fidelity f) noexcept {
     cfg_.fidelity = f;
     BumpVersion();
@@ -389,6 +414,11 @@ public:
   // Low-level: чтение счётчиков, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t Size() const noexcept {
     return parent_ == nullptr ? count_ : base_size_ + added_;
   }
@@ -397,6 +427,11 @@ public:
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t Epoch() const noexcept { return epoch_; }
 
   // What: были ли у хоста часы тика (ложь — эпоха неизвестна, как
@@ -404,12 +439,22 @@ public:
   // Low-level: сравнение поля, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   bool HasClock() const noexcept { return epoch_ != 0u; }
 
   // What: время ветви (секунды симуляции от захвата).
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: Duration (тип возврата)
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   Duration Time() const noexcept { return Duration{time_}; }
 
   // What: тик ветви (30 Гц от времени; W-05: шаг равен тику игры;
@@ -417,6 +462,11 @@ public:
   // Low-level: деление времени на tick_dt, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t Tick() const noexcept {
     const float dt = kDefaultTuning.tick_dt;
     return dt > 0.0f ? static_cast<uint32_t>(time_ / dt + 0.5f) : 0u;
@@ -427,6 +477,11 @@ public:
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t Version() const noexcept { return version_; }
 
   // What: строкa по логическому индексу (ветвь: своя дельта, иначе строка
@@ -434,6 +489,11 @@ public:
   // Low-level: скан журнала дельт + ссылка на поле, вербов нет.
   // Cost: O(дельт) сравнений, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(дельт) сравнений, без аллокаций и локов.
+  // Source: —
   const Unit &Get(uint32_t i) const noexcept {
     if (parent_ != nullptr && parent_->version_ != pinned_version_) {
       FN_ASSERT(false, "sim::World::Get from a fork whose parent moved: "
@@ -457,6 +517,11 @@ public:
   // Low-level: копия Unit в хвост + версия++, вербов нет.
   // Cost: одна копия строки, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: одна копия строки, без аллокаций и локов.
+  // Source: —
   fn::Option<uint32_t> AddUnit(const Unit &u) noexcept {
     if (Size() >= kUnitCapacity)
       return fn::Option<uint32_t>{};
@@ -479,6 +544,11 @@ public:
   // Low-level: только компиляция; рантайм-кода нет.
   // Cost: только компиляция; рантайм-кода нет.
   // Thread: любая (отвергается везде).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: только компиляция; рантайм-кода нет.
+  // Source: —
   template <typename T> fn::Option<uint32_t> AddUnit(const T &) noexcept {
     static_assert(!sizeof(T),
                   "[SAM228-E01] sim::World takes explicit sim rows only: "
@@ -494,6 +564,11 @@ public:
   // Low-level: копия точки в строку + версия++, вербов нет.
   // Cost: O(дельт) поиск + копия, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(дельт) поиск + копия, без аллокаций и локов.
+  // Source: —
   bool MoveTo(uint32_t i, Vec3 pos) noexcept {
     if (i >= Size() || !Get(i).alive)
       return false;
@@ -514,6 +589,11 @@ public:
   // Low-level: запись цели в строку + версия++, вербов нет.
   // Cost: O(дельт) поиск + копия, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(дельт) поиск + копия, без аллокаций и локов.
+  // Source: —
   bool Attack(uint32_t i, uint32_t target) noexcept {
     if (i >= Size() || target >= Size())
       return false;
@@ -538,6 +618,11 @@ public:
   // Low-level: чтение спеки + запись сроков + очередь Strike, вербов нет.
   // Cost: O(дельт) поиски, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(дельт) поиски, без аллокаций и локов.
+  // Source: —
   CastVerdict Cast(uint32_t i, uint32_t slot, uint32_t target) noexcept {
     if (slot >= kAbilitySlots)
       return CastVerdict::BadSlot;
@@ -583,6 +668,11 @@ public:
   // Low-level: EditRow (копия строки при промахе) + версия++, вербов нет.
   // Cost: O(дельт) сравнений, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(дельт) сравнений, без аллокаций и локов.
+  // Source: —
   Unit *Mutable(uint32_t i) noexcept {
     Unit *u = EditRow(i);
     if (u != nullptr)
@@ -596,6 +686,11 @@ public:
   // Low-level: прямой вызов указателя, вербов нет.
   // Cost: вызов + версия++, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: вызов + версия++, без аллокаций и локов.
+  // Source: —
   void CastCustom(uint32_t caster, uint32_t target,
                   void (*mechanic)(World &, uint32_t, uint32_t) noexcept) noexcept {
     if (mechanic == nullptr)
@@ -615,6 +710,11 @@ public:
   // Low-level: интегрирование строк + очередь Strike, вербов нет.
   // Cost: O(подшаги x строки + strikes), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(подшаги x строки + strikes), без аллокаций и локов.
+  // Source: —
   void Advance(Duration dt) noexcept {
     float h = dt.seconds > 0.0f ? dt.seconds : 0.0f;
     if (h <= 0.0f)
@@ -652,6 +752,11 @@ public:
   // Low-level: Advance(cfg.step), вербов нет.
   // Cost: как Advance на один тик, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: как Advance на один тик, без аллокаций и локов.
+  // Source: —
   void Step() noexcept { Advance(cfg_.step); }
 
   // What: дешёвый форк (W-01): ребёнок заимствует родителя (таблица ссылок),
@@ -664,6 +769,11 @@ public:
   // вербов нет.
   // Cost: сотни байт, без аллокаций и локов.
   // Thread: owning thread (родитель после этого заморожен — borrow-правило).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: сотни байт, без аллокаций и локов.
+  // Source: —
   World Fork() const & noexcept {
     World child(ForkTag{});
     child.parent_ = this;
@@ -689,6 +799,11 @@ public:
   // Low-level: чтение счётчика, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t DirtyRows() const noexcept { return parent_ == nullptr ? 0u : dirty_; }
 
   // What: байты стоимости форка (шапка + изменённые строки + strikes
@@ -696,6 +811,11 @@ public:
   // Low-level: арифметика счётчиков, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   size_t ForkCostBytes() const noexcept {
     size_t header = sizeof(World) - sizeof(units_) - sizeof(tag_) - sizeof(pending_);
     size_t dirty = parent_ == nullptr ? 0u : static_cast<size_t>(dirty_) * sizeof(Unit);
@@ -707,12 +827,22 @@ public:
   // Low-level: чтение счётчика, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   bool HasUnknown() const noexcept { return unknown_ != 0u; }
 
   // What: число применений неизвестных механик в ветви.
   // Low-level: чтение счётчика, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t UnknownCount() const noexcept { return unknown_; }
 
   // What: strikes в полёте (Normal/Fine — точки каста и снаряды ждут своего
@@ -721,6 +851,11 @@ public:
   // Low-level: чтение счётчика, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t PendingCount() const noexcept { return pending_count_; }
 
   // What: сброшенных strikes при переполнении очереди (счётчик профайлера
@@ -728,6 +863,11 @@ public:
   // Low-level: чтение счётчика, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   uint32_t DroppedStrikes() const noexcept { return dropped_strikes_; }
 
   // What: детерминированный отпечаток состояния (время, все семантические
@@ -738,6 +878,11 @@ public:
   // Low-level: FNV-1a 64 по семантическим полям (без паддинга), вербов нет.
   // Cost: O(строки + strikes), без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(строки + strikes), без аллокаций и локов.
+  // Source: —
   uint64_t Hash() const noexcept {
     uint64_t h = ::fn::kFnv1a64Offset;
     h = detail::Mix(h, time_);
@@ -837,6 +982,11 @@ private:
   // Low-level: инкремент поля, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   void BumpVersion() noexcept { ++version_; }
 
   // What: локальная строка для записи (COW: первая запись копирует строку
@@ -845,6 +995,11 @@ private:
   // Low-level: скан журнала + копия строки при промахе, вербов нет.
   // Cost: O(дельт) сравнений, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(дельт) сравнений, без аллокаций и локов.
+  // Source: —
   Unit *EditRow(uint32_t i) noexcept {
     if (i >= Size())
       return nullptr;
@@ -864,6 +1019,11 @@ private:
   // Low-level: чтение сроков, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   float SpeedNow(const Unit &u) const noexcept {
     if (time_ < u.slow_until)
       return u.move_speed * u.slow_factor;
@@ -874,6 +1034,11 @@ private:
   // Low-level: арифметика, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   static float ArmorMult(float armor) noexcept {
     const float k = kDefaultTuning.armor_factor;
     float a = armor >= 0.0f ? armor : -armor;
@@ -885,6 +1050,11 @@ private:
   // Low-level: арифметика, вербов нет.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль; без аллокаций и локов.
+  // Source: —
   static float ResistClamp(float r) noexcept {
     if (r < 0.0f)
       return 0.0f;
@@ -896,6 +1066,11 @@ private:
   // Low-level: сдвиг очереди при переполнении, вербов нет.
   // Cost: O(strikes), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(strikes), без аллокаций и локов.
+  // Source: —
   void ScheduleStrike(uint32_t caster, uint32_t target, float damage,
                       DamageKind kind, float radius, float delay) noexcept {
     if (cfg_.fidelity == Fidelity::Coarse)
@@ -936,6 +1111,11 @@ private:
   // Low-level: чтение/запись строки через EditRow, вербов нет.
   // Cost: O(дельт) поиск, без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(дельт) поиск, без аллокаций и локов.
+  // Source: —
   void DealDamage(uint32_t target, float amount, DamageKind kind) noexcept {
     if (amount <= 0.0f || target >= Size())
       return;
@@ -969,6 +1149,11 @@ private:
   // Low-level: проход по строкам через DealDamage, вербов нет.
   // Cost: O(строки), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(строки), без аллокаций и локов.
+  // Source: —
   void DealSplash(uint32_t caster, uint32_t primary, float amount,
                   DamageKind kind, float radius, Vec3 center) noexcept {
     const uint8_t foe = caster < Size() ? Get(caster).team : 0u;
@@ -996,6 +1181,11 @@ private:
   // Low-level: интегрирование позиций строк, вербов нет.
   // Cost: O(строки), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(строки), без аллокаций и локов.
+  // Source: —
   void IntegrateMotion(float h) noexcept {
     const uint32_t n = Size();
     for (uint32_t i = 0; i < n; ++i) {
@@ -1050,6 +1240,11 @@ private:
   // Low-level: счётчик ударов + DealDamage, вербов нет.
   // Cost: O(строки x удары), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(строки x удары), без аллокаций и локов.
+  // Source: —
   void TriggerAttacksCoarse(float t0, float h) noexcept {
     const uint32_t n = Size();
     const float tend = t0 + h;
@@ -1096,6 +1291,11 @@ private:
   // Low-level: очередь Strike + сроки готовности, вербов нет.
   // Cost: O(строки), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(строки), без аллокаций и локов.
+  // Source: —
   void TriggerAttacks() noexcept {
     const uint32_t n = Size();
     for (uint32_t i = 0; i < n; ++i) {
@@ -1128,6 +1328,11 @@ private:
   // Low-level: проход очереди со swap-remove, вербов нет.
   // Cost: O(strikes), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(strikes), без аллокаций и локов.
+  // Source: —
   void ProcessStrikes() noexcept {
     for (uint32_t k = 0; k < pending_count_;) {
       if (pending_[k].at > time_) {
@@ -1154,6 +1359,11 @@ private:
   // Low-level: арифметика по строкам, вербов нет.
   // Cost: O(строки), без аллокаций и локов.
   // Thread: owning thread ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(строки), без аллокаций и локов.
+  // Source: —
   void ApplyRegen(float h) noexcept {
     const uint32_t n = Size();
     for (uint32_t i = 0; i < n; ++i) {
@@ -1180,6 +1390,11 @@ private:
 // Low-level: World_GetSoAView + GameRules_GetTick, вербов мира больше нет.
 // Cost: один скан SoA-колонок, без аллокаций и локов.
 // Thread: игровой поток в фазе чтения тика (колонки — снимок этого тика).
+// Unit: —
+// Thread level: Game
+// Phase: игровой поток в фазе чтения тика (колонки — снимок этого тика).
+// Price: один скан SoA-колонок, без аллокаций и локов.
+// Source: —
 inline World World::Capture(SimConfig cfg) noexcept {
   World w(cfg);
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetSoAView)

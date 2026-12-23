@@ -64,22 +64,42 @@ template <auto Member> struct ColTag {
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
 inline constexpr ColTag<&Unit::Hp> Hp() noexcept { return {}; }
 // What: column tag for MaxHp() expressions.
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
 inline constexpr ColTag<&Unit::MaxHp> MaxHp() noexcept { return {}; }
 // What: column tag for Mana() expressions.
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: Mana (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
 inline constexpr ColTag<&Unit::Mana> Mana() noexcept { return {}; }
 // What: column tag for Armor(); Armor has no snapshot lane, so Where(Armor()
 // ...) is rejected with [SAM197-E02] (verb-backed field, game thread only).
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
 inline constexpr ColTag<&Unit::Armor> Armor() noexcept { return {}; }
 
 enum class Cmp : uint8_t { Lt, Le, Gt, Ge, Eq, Ne };
@@ -193,6 +213,11 @@ struct LaneRange {
   // Low-level: float compares, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1); no allocation.
+  // Source: —
   void Intersect(Cmp cmp, float t) noexcept {
     if (t != t) { // NaN threshold: empty range (min > max matches nothing)
       has_min = has_max = true;
@@ -260,6 +285,11 @@ struct LaneRange {
   // Low-level: float compares, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1); no allocation.
+  // Source: —
   bool Matches(float v) const noexcept {
     if (v != v)
       return false;
@@ -274,6 +304,11 @@ struct LaneRange {
   // Low-level: flag read, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1); no allocation.
+  // Source: —
   constexpr bool Active() const noexcept { return has_min || has_max; }
 };
 
@@ -1443,6 +1478,11 @@ public:
 // Low-level: lazy fused pass over World_GetSoAView; Snap/Sim pin at build.
 // Cost: O(1) at build; one fused pass at first use; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: O(1) at build; one fused pass at first use; no allocation.
+// Source: —
 inline Query<Live<CHero>, 32> Heroes(const SpatialGrid *grid = nullptr) noexcept {
   FilterSpec spec{};
   spec.required_flags |= SoAEntityView::kFlagHero;
@@ -1455,6 +1495,11 @@ inline Query<Live<CHero>, 32> Heroes(const SpatialGrid *grid = nullptr) noexcept
 // Low-level: lazy fused pass over World_GetSoAView.
 // Cost: O(1) at build; one fused pass at first use; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: O(1) at build; one fused pass at first use; no allocation.
+// Source: —
 inline Query<Live<CNPC>, 64> Units(const SpatialGrid *grid = nullptr) noexcept {
   return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
                                          Kind::Any, grid, Branch{}, false);
@@ -1465,6 +1510,11 @@ inline Query<Live<CNPC>, 64> Units(const SpatialGrid *grid = nullptr) noexcept {
 // Low-level: lazy fused pass over World_GetSoAView + scalar IsCreep tail.
 // Cost: O(1) at build; one fused pass + one small tail; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: O(1) at build; one fused pass + one small tail; no allocation.
+// Source: —
 inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept {
   return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
                                          Kind::Creep, grid, Branch{}, false);
@@ -1475,6 +1525,11 @@ inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept 
 // Low-level: World_GetPhysicalItems into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one verb + one pass; no allocation.
+// Source: —
 inline Query<CPhysicalItem, 64> Items() noexcept {
   Query<CPhysicalItem, 64> q;
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetPhysicalItems)
@@ -1495,6 +1550,11 @@ inline Query<CPhysicalItem, 64> Items() noexcept {
 // Low-level: World_GetRunes into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one verb + one pass; no allocation.
+// Source: —
 inline Query<Live<CRune>, 32> Runes() noexcept {
   Query<Live<CRune>, 32> q;
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes)
@@ -1518,6 +1578,11 @@ inline Query<Live<CRune>, 32> Runes() noexcept {
 // Low-level: one fused pass over snap.cols + PinSnapRow per row.
 // Cost: one pass over snapshot columns; no allocation.
 // Thread: game thread (fresh snapshot) or worker (live snapshot).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one pass over snapshot columns; no allocation.
+// Source: —
 inline Query<Snap<CHero>, 32>
 SnapHeroes(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
@@ -1532,6 +1597,11 @@ SnapHeroes(const SnapshotView &snap,
 // Low-level: one fused pass over snap.cols + PinSnapRow per row.
 // Cost: one pass over snapshot columns; no allocation.
 // Thread: game thread (fresh snapshot) or worker (live snapshot).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one pass over snapshot columns; no allocation.
+// Source: —
 inline Query<Snap<CNPC>, 64>
 SnapUnits(const SnapshotView &snap,
           const SpatialGrid *grid = nullptr) noexcept {
@@ -1547,6 +1617,11 @@ SnapUnits(const SnapshotView &snap,
 // Low-level: one fused pass over snap.cols + live IsCreep tail + PinSnapRow.
 // Cost: one pass + one small tail; no allocation.
 // Thread: game thread (build from a fresh snapshot).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one pass + one small tail; no allocation.
+// Source: —
 inline Query<Snap<CNPC>, 64>
 SnapCreeps(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
@@ -1564,6 +1639,11 @@ SnapCreeps(const SnapshotView &snap,
 // Low-level: World_GetPhysicalItems into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one verb + one pass; no allocation.
+// Source: —
 inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
   (void)snap; // no item lanes: uniform entry, game-thread verb fetch
   return Items();
@@ -1578,6 +1658,11 @@ inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
 // Low-level: World_GetRunes + CaptureSnap per row.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one verb + one pass; no allocation.
+// Source: —
 inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
   (void)snap; // no rune lanes: uniform entry, game-thread verb fetch
   Query<Snap<CRune>, 32> q;
@@ -1602,6 +1687,11 @@ inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
 // row (the bound view row, no per-element live rescan).
 // Cost: one pass; no allocation.
 // Thread: worker pool, inside the branch.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one pass; no allocation.
+// Source: —
 inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
                                        const SpatialGrid *grid = nullptr) noexcept {
   FilterSpec spec{};
@@ -1615,6 +1705,11 @@ inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
 // row (the bound view row, no per-element live rescan).
 // Cost: one pass; no allocation.
 // Thread: worker pool, inside the branch.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one pass; no allocation.
+// Source: —
 inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
                                      const SpatialGrid *grid = nullptr) noexcept {
   return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
@@ -1628,6 +1723,11 @@ inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
 // (the bound view row, no per-element live rescan).
 // Cost: one pass + one small tail; no allocation.
 // Thread: game thread (build); worker pool, inside the branch (reads).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: one pass + one small tail; no allocation.
+// Source: —
 inline Query<Sim<CNPC>, 64> SimCreeps(const Branch &branch,
                                       const SpatialGrid *grid = nullptr) noexcept {
   return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},

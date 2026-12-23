@@ -9,7 +9,7 @@ constexpr const char* Describe(ParseError e) noexcept {
 - **What:** What: human-readable text for the error value (static string, never null).
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.

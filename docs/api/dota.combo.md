@@ -26,7 +26,7 @@ inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
 - **What:** What: сколько заклинаний пула готово без учёта цели (§24.12).
 - **Low-level:** Low-level: CAbility::Ready (State() уже включает проверку маны),
 - **Cost:** Cost: чтения состояния; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей.
+- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.

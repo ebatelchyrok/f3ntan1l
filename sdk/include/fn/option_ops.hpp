@@ -57,6 +57,11 @@ struct Option<T>::promise_type {
 // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 // Cost: zero (one resume + destroy, no allocation).
 // Thread: any (synchronous ramp: resumes inline on the caller thread).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one resume + destroy, no allocation).
+// Source: —
 template <typename T>
 FN_NOINLINE Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
     if (!h) return {};
@@ -223,6 +228,11 @@ Option<T>&& Option<T>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT
 // Low-level: none (direct call).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
 template <typename T>
 template <typename FnT>
 const Option<T>& Option<T>::Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
@@ -232,6 +242,11 @@ const Option<T>& Option<T>::Inspect(FnT&& fn) const& noexcept(std::is_nothrow_in
 // Low-level: none (direct call).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
 template <typename T>
 template <typename FnT>
 Option<T>&& Option<T>::Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
@@ -242,6 +257,11 @@ Option<T>&& Option<T>::Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v
 // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
 template <typename T>
 detail::OptTryConst<T> Option<T>::Try(std::source_location loc) const& noexcept {
     return {this, loc};
@@ -250,6 +270,11 @@ detail::OptTryConst<T> Option<T>::Try(std::source_location loc) const& noexcept 
 // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
 template <typename T>
 detail::OptTryMut<T> Option<T>::Try(std::source_location loc) & noexcept {
     return {this, loc};
@@ -258,6 +283,11 @@ detail::OptTryMut<T> Option<T>::Try(std::source_location loc) & noexcept {
 // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
 template <typename T>
 detail::OptTryMove<T> Option<T>::Try(std::source_location loc) && noexcept {
     return {this, loc};
@@ -485,6 +515,11 @@ struct Option<T&>::promise_type {
 // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 // Cost: zero (one resume + destroy, no allocation).
 // Thread: any (synchronous ramp: resumes inline on the caller thread).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one resume + destroy, no allocation).
+// Source: —
 template <typename T>
 FN_NOINLINE Option<T&> Option<T&>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
     if (!h) return {};

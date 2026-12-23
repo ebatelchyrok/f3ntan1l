@@ -128,7 +128,7 @@ bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
 - **What:** What: identity check for generated ability wrappers
 - **Low-level:** Low-level: same NameHash verb as CAbility::Is; no extra cost.
 - **Cost:** Low-level: same NameHash verb as CAbility::Is; no extra cost. Cost: no allocation, no locks.
-- **Thread:** Thread: any tick phase that may read entities.
+- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.
@@ -145,7 +145,7 @@ bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
 - **What:** What: identity check for generated item wrappers (items::Blink etc.
 - **Low-level:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost.
 - **Cost:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost. Cost: no allocation, no locks.
-- **Thread:** Thread: any tick phase that may read entities.
+- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.
@@ -417,7 +417,7 @@ UpgradedAbility WithShard() const noexcept {
 - **What:** What: upgrade view with the shard gain applied to this ability handle.
 - **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
 - **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -434,7 +434,7 @@ bool Upgraded() const noexcept {
 - **What:** What: whether the owner currently carries this ability's scepter/shard upgrade.
 - **Low-level:** Low-level: UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
 - **Cost:** Cost: up to three verbs, no allocation.
-- **Thread:** Thread: any tick phase that may read entities.
+- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.

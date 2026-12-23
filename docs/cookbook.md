@@ -200,6 +200,9 @@ CMenuSliderFloat radius_{};
 
 ```cpp
 void OnDraw() {
+  // Состояние оверлея (в плагине обычно поля класса, здесь локально).
+  bool enabled_flag_ = true;
+  float radius_tmp_ = 1200.0f;
   if (auto win = ui::Window("My Plugin")) {
     ui::Text("Targeting");
     ui::Checkbox("Enabled", enabled_flag_);
@@ -265,7 +268,7 @@ obj.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(name, sizeof(name));
 
 // Указательные строки (CUtlSymbolLarge/CUtlString/KeyValues): только uintptr_t,
 // дереференс остаётся на стороне движка.
-uintptr_t ptr = obj.StringPointer<schema::FieldId::m_iszPrivateVScripts>();
+uintptr_t ptr = obj.StringPointer<schema::FieldId::m_sModelName>();
 
 // BLOB > 8 байт: точный размер из дампа + грубый kind. Блобы — сырой слой:
 // публичные классы их не отдают, только dota::detail::raw (SAM-63 §4.1).
@@ -566,6 +569,7 @@ auto low = dx::EnemiesIf(me, 1200_u, [](const CHero &h) noexcept {
 // GetSpecialValueFor("damage") -> именованный типизированный акцессор,
 // талант/септэр/шард применяются хостом автоматически (лучше, чем в Lua,
 // где бонусы талантов дописывают вручную).
+auto laguna = me.GetAbility<abilities::LinaLagunaBlade>(); // контекст: способность Lion
 Damage d = laguna.DamageValue();
 // Timers:CreateTimer -> poll-модель без колбэков и утечек.
 script::Every tick{0.25_s};

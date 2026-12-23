@@ -75,6 +75,11 @@ public:
   // Low-level: header load, no host verbs.
   // Cost: O(1), no locks.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no locks.
+  // Source: —
   constexpr size_t Len() const noexcept { return count_; }
   constexpr bool Empty() const noexcept { return count_ == 0; }
   constexpr bool Full() const noexcept { return count_ == N; }
@@ -94,6 +99,11 @@ public:
   // Low-level: placement new into the free-list head slot.
   // Cost: O(1); null Option when full or T is not nothrow-constructible.
   // Thread: owning thread only.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1); null Option when full or T is not nothrow-constructible.
+  // Source: —
   template <typename... Args>
   Option<Handle<Tag>> Emplace(Args &&...args) noexcept(
       std::is_nothrow_constructible_v<T, Args &&...>) {
@@ -156,16 +166,31 @@ public:
   // Low-level: index + generation compare on the wrapped handle, no lookup.
   // Cost: O(1), branch-predictable on live handles.
   // Thread: owning thread only.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), branch-predictable on live handles.
+  // Source: —
   Option<T *> Get(WeakRef w) noexcept { return Get(w.h); }
   // What: resolve a weak handle without mutable access, empty when stale.
   // Low-level: index + generation compare on the wrapped handle, no lookup.
   // Cost: O(1), branch-predictable on live handles.
   // Thread: owning thread only.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), branch-predictable on live handles.
+  // Source: —
   Option<const T *> Get(WeakRef w) const noexcept { return Get(w.h); }
   // What: true when the weak handle still names its live object.
   // Low-level: index + generation compare on the wrapped handle, no lookup.
   // Cost: O(1).
   // Thread: owning thread only.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   bool Contains(WeakRef w) const noexcept { return Contains(w.h); }
 
   void Clear() noexcept(std::is_nothrow_destructible_v<T>) {

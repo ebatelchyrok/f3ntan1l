@@ -17,6 +17,11 @@ namespace fn {
 // Low-level: FNV-1a от __FUNCSIG__/__PRETTY_FUNCTION__, чистый constexpr.
 // Cost: compile time; runtime — константа, без аллокаций.
 // Thread: любой (константа времени компиляции).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time; runtime — константа, без аллокаций.
+// Source: —
 template <typename T> constexpr uint64_t TypeId() noexcept {
 #if defined(_MSC_VER)
   constexpr std::string_view sig{__FUNCSIG__};

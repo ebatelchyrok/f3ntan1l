@@ -31,6 +31,11 @@ class RingBuffer {
     // Low-level: counter increment, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     void Bump() noexcept { ++mut_; }
 
     T* SlotAt(size_t phys) noexcept {
@@ -168,12 +173,22 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     size_t Len() const noexcept { return count_; }
 
     // What: checked element access, empty Option when out of range.
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     Option<T*> At(size_t idx) noexcept {
         if (idx >= count_) return {};
         return Option<T*>{&ElemAt(idx)};
@@ -183,6 +198,11 @@ public:
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the buffer is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     Option<const T*> At(size_t idx) const noexcept {
         if (idx >= count_) return {};
         return Option<const T*>{&ElemAt(idx)};
@@ -192,6 +212,11 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no locks.
+    // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 
     static constexpr size_t MaxCapacity() noexcept { return Capacity; }
@@ -201,6 +226,11 @@ public:
     // Low-level: T dtors only, no host verbs.
     // Cost: O(count) destructor calls, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(count) destructor calls, no locks.
+    // Source: —
     void   Clear() noexcept {
         if (count_ > 0) Bump();
         DestroyAll();

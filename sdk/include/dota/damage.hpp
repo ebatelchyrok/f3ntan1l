@@ -220,6 +220,11 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
 // Low-level: EvalDamageInstance, без новых вербов и формул.
 // Cost: как один EvalDamage; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Damage (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: как один EvalDamage; без аллокаций.
+// Source: —
 inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
                                     CNPC dst) noexcept {
   const DamageReport rep = EvalDamage(src, spell, dst);
@@ -232,6 +237,11 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
 // Low-level: EvalDamageInstance, без новых вербов и формул.
 // Cost: как один EvalDamageInstance; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Damage (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: как один EvalDamageInstance; без аллокаций.
+// Source: —
 inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
                                     CNPC dst) noexcept {
   DamageInstance full = in;
@@ -273,6 +283,11 @@ inline Health RawHealAmount(CAbility spell) noexcept {
 // Low-level: RawHealAmount, без новых вербов и формул.
 // Cost: как RawHealAmount; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Health (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: как RawHealAmount; без аллокаций.
+// Source: —
 inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell,
                                         CNPC dst) noexcept {
   if (!src || !spell || !dst || !dst.IsAlive())
@@ -292,6 +307,11 @@ inline constexpr float kKillHpTolerance = 0.5f;
 // Low-level: EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
 // Cost: один EvalDamage плюс прогноз HP; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: один EvalDamage плюс прогноз HP; без аллокаций.
+// Source: —
 inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
   if (!src || !spell || !dst || !dst.IsAlive() || dst.IsUnkillable() ||
       dst.IsInvulnerable())

@@ -47,6 +47,11 @@ enum class Err : uint8_t {
 // Low-level: чистый switch, ни во что не lowers.
 // Cost: без аллокаций, constexpr.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: без аллокаций, constexpr.
+// Source: —
 constexpr const char *Describe(Err e) noexcept {
     switch (e) {
     case Err::None: return "ok";
@@ -96,6 +101,11 @@ struct Node {
 // Low-level: сравнения, ни во что не lowers.
 // Cost: O(1).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1).
+// Source: —
 constexpr uint32_t HexVal(char c) noexcept {
     if (c >= '0' && c <= '9') return static_cast<uint32_t>(c - '0');
     if (c >= 'a' && c <= 'f') return static_cast<uint32_t>(c - 'a') + 10u;
@@ -107,6 +117,11 @@ constexpr uint32_t HexVal(char c) noexcept {
 // Low-level: проход по срезу с записью, ни во что не lowers.
 // Cost: O(n); пишет не более out.size(), возвращает нужную длину.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(n); пишет не более out.size(), возвращает нужную длину.
+// Source: —
 inline uint32_t UnescapeTo(std::string_view raw,
                            std::span<char> out) noexcept {
     uint32_t need = 0;

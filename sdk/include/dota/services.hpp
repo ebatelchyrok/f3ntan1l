@@ -794,12 +794,22 @@ class Handle {
 // Low-level: только zero-init, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 public:
     static Handle Open() noexcept { return Handle{}; }
 // What: переопросить ядро и вернуть живой интерфейс или причину отказа.
 // Low-level: один верб Service_QueryVersioned через общий detail-хелпер.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Source: —
     fn::Result<const T*, SvcFault> Get() const noexcept {
         SemVer actual{};
         const void* raw = detail::ServiceQueryVersionedRaw(
@@ -825,6 +835,11 @@ public:
 // Low-level: сводится к Get().IsOk(), один верб Service_QueryVersioned.
 // Cost: как один QueryVersioned; без аллокаций.
 // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: как один QueryVersioned; без аллокаций.
+// Source: —
     bool Has() const noexcept { return Get().IsOk(); }
 
 private:
@@ -846,6 +861,11 @@ struct Need {
 // Low-level: один верб Service_QueryVersioned, без копирования.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Source: —
     static const T* Get() noexcept {
         SemVer actual{};
         return static_cast<const T*>(detail::ServiceQueryVersionedRaw(
@@ -855,6 +875,11 @@ struct Need {
 // Low-level: только zero-init, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
     static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 };
 
@@ -873,6 +898,11 @@ struct Want {
 // Low-level: делегирует Need<T>::Get, один верб Service_QueryVersioned.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: любой уровень, где доступна API-таблица.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: поиск в таблице сервисов под мьютексом, без аллокаций.
+// Source: —
     static const T* Get() noexcept {
         return Need<T>::Get();
     }
@@ -880,11 +910,21 @@ struct Want {
 // Low-level: только zero-init, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
     static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 // What: проверяет наличие провайдера сервиса без открытия.
 // Low-level: сводится к Open().Has(), один верб Service_QueryVersioned.
 // Cost: как один QueryVersioned; без аллокаций.
 // Thread: любой уровень, где доступна API-таблица.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: как один QueryVersioned; без аллокаций.
+// Source: —
     static bool Has() noexcept { return Open().Has(); }
 };
 
@@ -904,6 +944,11 @@ class Mailbox {
 // Low-level: копия в слот под счётчиком, без вербов хоста.
 // Cost: O(1), одна копия T, без аллокаций.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), одна копия T, без аллокаций.
+// Source: —
 public:
     bool TryPush(const T& msg) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         if (count_ >= N)
@@ -916,6 +961,11 @@ public:
 // Low-level: копия из слота под счётчиком, без вербов хоста.
 // Cost: O(1), одна копия T, без аллокаций.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), одна копия T, без аллокаций.
+// Source: —
     bool TryPop(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         if (count_ == 0)
             return false;
@@ -928,11 +978,21 @@ public:
 // Low-level: чтение счётчика, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет аллокаций, нет блокировок.
+// Source: —
     size_t Size() const noexcept { return count_; }
 // What: сбросить очередь без чтения.
 // Low-level: только счётчики, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет аллокаций, нет блокировок.
+// Source: —
     void Clear() noexcept { head_ = 0; count_ = 0; }
 // What: ожидание сообщения (`co_await mailbox.Receive()` из dota::Task:
 // Option<T> — значение при доставке, пусто при капе тик-бюджета).
@@ -941,6 +1001,11 @@ public:
 // Low-level: объявление; тело строит сендер, без вербов.
 // Cost: ноль до постановки; диспетч на тик пока пусто.
 // Thread: owning thread ящика; постановка — игровой тик внутри Task.
+// Unit: —
+// Thread level: Game
+// Phase: owning thread ящика; постановка — игровой тик внутри Task.
+// Price: ноль до постановки; диспетч на тик пока пусто.
+// Source: —
     MailboxReceive<T, N> Receive(uint32_t timeout_ticks = 150) noexcept;
 
 private:
@@ -963,6 +1028,11 @@ class Shared {
 // Low-level: копия в ячейку + инкремент поколения под спинлоком.
 // Cost: одна копия T, без аллокаций.
 // Thread: единственный писатель (игровой поток).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: одна копия T, без аллокаций.
+// Source: —
 public:
     void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         mu_.lock();
@@ -975,6 +1045,11 @@ public:
 // Cost: ноль копий без изменений, одна копия T на новую версию.
 // Thread: любой поток; конкурентный Publish даёт целое (старое или новое)
 // поколение, но никогда рваную середину записи.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль копий без изменений, одна копия T на новую версию.
+// Source: —
     bool Snapshot(T& out, uint64_t& seen) const
         noexcept(std::is_nothrow_copy_assignable_v<T>) {
         mu_.lock();
@@ -989,6 +1064,11 @@ public:
 // Low-level: чтение счётчика под спинлоком, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет аллокаций, нет блокировок.
+// Source: —
     uint64_t Generation() const noexcept {
         mu_.lock();
         fn::Defer unlock([this]() noexcept { mu_.unlock(); });
@@ -1013,6 +1093,11 @@ class Extension {
 // Low-level: запись в первый свободный слот, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: уровень Init (регистрация до первого чтения).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций.
+// Source: —
 public:
     bool Add(Hash64 id, Fn* fn) noexcept {
         if (fn == nullptr || count_ >= N)
@@ -1025,6 +1110,11 @@ public:
 // Low-level: линейный поиск, без вербов хоста.
 // Cost: O(N), без аллокаций.
 // Thread: любой уровень после Init.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(N), без аллокаций.
+// Source: —
     Fn* Find(Hash64 id) const noexcept {
         for (size_t i = 0; i < count_; ++i)
             if (entries_[i].id == id)
@@ -1035,6 +1125,11 @@ public:
 // Low-level: чтение счётчика, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой уровень после Init.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет аллокаций, нет блокировок.
+// Source: —
     size_t Size() const noexcept { return count_; }
 
 private:
@@ -1065,6 +1160,11 @@ struct Contract {
     // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
     // Thread: Init (OnLoad), Game и Worker (верб под мьютексом хоста;
     // указатель валиден, пока провайдер загружен — выгрузка только на Game).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: поиск в таблице сервисов под мьютексом, без аллокаций.
+    // Source: —
     static const Shared<T>* Open() noexcept {
         SemVer actual{};
         return static_cast<const Shared<T>*>(detail::ServiceQueryVersionedRaw(
@@ -1074,6 +1174,11 @@ struct Contract {
     // Low-level: один верб Service_RegisterVersioned, без копирования значения.
     // Cost: как регистрация сервиса, без аллокаций значения.
     // Thread: уровень Init (OnLoad).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: как регистрация сервиса, без аллокаций значения.
+    // Source: —
     static bool Expose(Shared<T>* cell, SemVer version) noexcept {
         return detail::g_Api && detail::g_Api->Service_RegisterVersioned
                    ? detail::g_Api->Service_RegisterVersioned(T::kContractId, version, cell)
@@ -1094,6 +1199,11 @@ struct Publish {
     // Low-level: копия в ячейку, без вербов хоста.
     // Cost: одна копия T, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: одна копия T, без аллокаций.
+    // Source: —
     void Write(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         cell.Publish(v);
     }
@@ -1101,6 +1211,11 @@ struct Publish {
     // Low-level: чтение счётчика, без вербов хоста.
     // Cost: нет аллокаций, нет блокировок.
     // Thread: см. Contract.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: нет аллокаций, нет блокировок.
+    // Source: —
     uint64_t Generation() const noexcept { return cell.Generation(); }
 };
 
@@ -1112,6 +1227,11 @@ struct Subscribe {
     // Low-level: Contract<T>::Open + Shared::Snapshot, одна копия новой версии.
     // Cost: ноль копий без изменений, одна копия T на новую версию.
     // Thread: любой поток (конкурентный Publish безопасен, см. Shared).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль копий без изменений, одна копия T на новую версию.
+    // Source: —
     bool Read(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         const Shared<T>* cell = Contract<T>::Open();
         if (!cell) return false;
@@ -1121,6 +1241,11 @@ struct Subscribe {
     // Low-level: чтение счётчика, без вербов хоста.
     // Cost: нет аллокаций, нет блокировок.
     // Thread: см. Read.
+    // Unit: —
+    // Thread level: Any
+    // Phase: см. Read.
+    // Price: нет аллокаций, нет блокировок.
+    // Source: —
     uint64_t Seen() const noexcept { return seen_; }
 
 private:
@@ -1176,6 +1301,11 @@ public:
     // Low-level: обнуление счётчика и флагов, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     void ReportOk() noexcept {
         consecutive_ = 0;
         open_ = false;
@@ -1186,6 +1316,11 @@ public:
     // Low-level: инкремент счётчика, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     void ReportFail(float now_game_time) noexcept {
         if (probing_) {
             probing_ = false;
@@ -1201,16 +1336,31 @@ public:
     // Low-level: чтение флага, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     bool IsOpen() const noexcept { return open_; }
     // What: летит ли единственная полуоткрытая проба (для инспектора).
     // Low-level: чтение флага, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     bool IsProbing() const noexcept { return probing_; }
     // What: сбросить в закрытое (звать при старте матча / выгрузке).
     // Low-level: обнуление полей, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     void Reset() noexcept {
         open_ = false;
         probing_ = false;
@@ -1221,6 +1371,11 @@ public:
     // Low-level: см. Reset.
     // Cost: ноль.
     // Thread: игровой поток (старт матча).
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: ноль.
+    // Source: —
     void BeginMatch() noexcept { Reset(); }
 
 private:
@@ -1255,6 +1410,11 @@ struct RetryBackoff {
 // и <= max_attempts - 1 задержек, без аллокаций.
 // Thread: вызывающий поток (попытки синхронны; на игровом потоке sleep
 // обязан быть неблокирующим — отложка, иначе срыв бюджета кадра).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток
+// Source: —
 template <typename AttemptFn, typename SleepFn>
 bool GuardedCall(SvcMetrics& m, CircuitBreaker& br, float now_game_time,
                  AttemptFn&& attempt, const RetryBackoff& cfg,

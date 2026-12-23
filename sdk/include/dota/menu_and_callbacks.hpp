@@ -434,6 +434,11 @@ inline constexpr TopicId OnServiceLost = Hash64Str("OnServiceLost");
 // Low-level: pure constexpr equality over the six lifecycle TopicIds, no host verbs.
 // Cost: O(1) compares; no allocation, no locks, constexpr-evaluable.
 // Thread: any thread, any tick phase; no shared state.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase; no shared state.
+// Price: O(1) compares; no allocation, no locks, constexpr-evaluable.
+// Source: —
 constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
   return topic == OnUpdate || topic == OnDraw || topic == OnFrame ||
          topic == OnUpdateEx || topic == OnModeChanged ||
@@ -484,6 +489,11 @@ public:
   // Low-level: Menu_SetBool/Int/Float/Color verb by widget_id, no-op without API.
   // Cost: one host verb per call; no allocations, no locks.
   // Thread: game tick; do not call from worker threads.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game tick; do not call from worker threads.
+  // Price: one host verb per call; no allocations, no locks.
+  // Source: —
   void Set(ValT v) noexcept {
     if (!detail::g_Api || !widget_id_)
       return;
@@ -1163,6 +1173,11 @@ struct SoundEvent {
 // Low-level: чистая арифметика позиций, без вербов хоста.
 // Cost: ноль, без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль, без аллокаций.
+// Source: —
 inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float radius_units) noexcept {
   const float dx = ev.pos.x - listener_pos.x;
   const float dy = ev.pos.y - listener_pos.y;
@@ -1174,6 +1189,11 @@ inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float rad
 // Low-level: чистая арифметика позиций, без вербов хоста.
 // Cost: ноль, без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль, без аллокаций.
+// Source: —
 inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius_units) noexcept {
   SoundEventAbi abi{};
   abi.sound_hash = ev.sound_hash;

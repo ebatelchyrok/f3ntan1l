@@ -843,6 +843,11 @@ inline float reduce_unordered_f32(std::span<const float> items, float init = 0.0
 // Low-level: ForIndex over Jobs_ParallelFor(Ex); Grain{n} passes as the split hint.
 // Cost: one executor dispatch (amortized over batches).
 // Thread: worker pool; map_fn must be read-only w.r.t. game state.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one executor dispatch (amortized over batches).
+// Source: —
 template <typename T, typename U, typename MapFn>
 requires std::invocable<MapFn&, const T&>
 inline void Map(std::span<const T> in, std::span<U> out, MapFn&& map_fn,

@@ -168,6 +168,11 @@ public:
   // Low-level: returns mod_ set at construction; scope for low::GetField/SetField.
   // Cost: O(1), no allocation.
   // Thread: any; reads immutable handle state.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocation.
+  // Source: —
   constexpr Hash32 ModuleScope() const noexcept { return mod_; }
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
@@ -579,11 +584,21 @@ public:
   // Low-level: same verbs as Health()/MaxHealth(); no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   fn::Option<int32_t> Hp() const noexcept { return Health(); }
   // What: canonical short spelling of MaxHealth() (see Hp()).
   // Low-level: same verb as MaxHealth(); no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   fn::Option<int32_t> MaxHp() const noexcept { return MaxHealth(); }
 
   fn::Option<Vector> Pos() const noexcept {
@@ -639,6 +654,11 @@ public:
   // Low-level: same Entity_GetOwner verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   CEntity Owner() const noexcept { return GetOwner(); }
 
   void SetModel(std::string_view vmdl_path) const noexcept {
@@ -706,6 +726,11 @@ public:
 // Low-level: Entity_GetUnitName + Entity_GetIndex + Team() verbs.
 // Cost: no allocation, no locks; bounded stack sink writes.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: no allocation, no locks; bounded stack sink writes.
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const CEntity &e) {
@@ -768,6 +793,11 @@ public:
   // Low-level: same Modifier_GetName verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   std::string_view Name() const noexcept { return GetName(); }
   Hash32 NameHash() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
@@ -821,16 +851,31 @@ public:
   // Low-level: same Entity_GetAbility verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   inline CAbility Ability() const noexcept;
   // What: canonical short spelling of GetCaster() (A-25: getters without Get).
   // Low-level: same Entity_GetCaster verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   inline CNPC Caster() const noexcept;
   // What: canonical short spelling of GetParent() (A-25: getters without Get).
   // Low-level: same Entity_GetParent verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   inline CNPC Parent() const noexcept;
 };
 
@@ -846,6 +891,11 @@ template <typename Derived> struct BuffOf : CModifier {
   // Low-level: reads Derived::kStates; no verbs.
   // Cost: O(1), no allocation.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocation.
+  // Source: —
   StateSet States() const noexcept {
     if constexpr (requires { Derived::kStates; }) {
       return Derived::kStates;
@@ -861,6 +911,11 @@ template <typename Derived> struct BuffOf : CModifier {
   // Low-level: reads Derived::kDispel; no verbs.
   // Cost: O(1), no allocation.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocation.
+  // Source: —
   ::dota::Dispel DispelLevel() const noexcept {
     if constexpr (requires { Derived::kDispel; }) {
       return Derived::kDispel;
@@ -1758,6 +1813,11 @@ public:
   // Low-level: same read as Yaw(); no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: AngleDeg (тип возврата)
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation, no extra verbs, no locks.
+  // Source: —
   AngleDeg Facing() const noexcept { return Yaw(); }
   Vector Forward2D() const noexcept {
     float rad = Yaw().AsRadians().value();
@@ -1968,6 +2028,11 @@ public:
   // Low-level: Has(State) over NPC_HasState verbs.
   // Cost: up to six verbs, no allocation.
   // Thread: any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Any
+  // Phase: any tick phase that may read entities.
+  // Price: up to six verbs, no allocation.
+  // Source: —
   DisableSet Disables() const noexcept {
     DisableSet out{};
     if (Has(State::Stunned)) out |= Disable::Stun;
@@ -2016,6 +2081,11 @@ public:
   // Cost: up to nine verbs on the fast path; the table path adds one
   // NPC_GetModifiers verb plus one NameHash per active modifier; no allocation.
   // Thread: game thread, any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, any tick phase that may read entities.
+  // Price: up to nine verbs on the fast path; the table path adds one
+  // Source: —
   bool Has(Tag t) const noexcept {
     if ((States().mask & t.mask.mask) != 0u)
       return true;
@@ -2042,6 +2112,11 @@ public:
   // Low-level: one NPC_GetModifierById verb plus one Modifier_GetCaster verb.
   // Cost: up to two verbs; no allocation, no locks.
   // Thread: game thread, any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, any tick phase that may read entities.
+  // Price: up to two verbs; no allocation, no locks.
+  // Source: —
   template <Buff B> fn::Option<CNPC> Sources() const noexcept {
     CModifier m = GetModifierById(static_cast<Hash32>(B::kId));
     if (!m)
@@ -2064,6 +2139,11 @@ public:
   // small candidate set; no allocation, no locks (32-modifier cap, same
   // documented bound as Has(Tag)).
   // Thread: game thread, any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, any tick phase that may read entities.
+  // Price: up to one modifier-list verb plus per-modifier verbs on the
+  // Source: —
   fn::Option<StateWhy> Why(State s) const noexcept;
 
   template <typename ItemT>
@@ -2247,6 +2327,11 @@ public:
   // Low-level: NPC_PredictPos + Velocity/IsDormant/Pos, без новых вербов.
   // Cost: до четырёх вербов; без аллокаций.
   // Thread: game thread, любая фаза чтения сущностей.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, любая фаза чтения сущностей.
+  // Price: до четырёх вербов; без аллокаций.
+  // Source: —
   fn::Estimate<WorldPos> PosIn(Duration ahead) const noexcept {
     constexpr uint32_t kLinear = Hash("predict.linear");
     const Vec3 cur = Pos().ValueOr(Vector{});
@@ -3144,6 +3229,11 @@ static_assert(std::is_trivially_copyable_v<StateWhy>);
 // Low-level: same verbs as the declaration documents.
 // Cost: no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, any tick phase that may read entities.
+// Price: no allocation, no locks.
+// Source: —
 inline fn::Option<StateWhy> CNPC::Why(State s) const noexcept {
   const bool held = Has(s);
   CModifier buf[32]{};
@@ -3455,16 +3545,31 @@ inline CNPC CModifier::GetParent() const noexcept {
 // Low-level: same verb as GetAbility(); no extra cost.
 // Cost: no allocation, no extra verbs, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: no allocation, no extra verbs, no locks.
+// Source: —
 inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
 // What: short-spelling body, see CModifier::Caster() declaration.
 // Low-level: same verb as GetCaster(); no extra cost.
 // Cost: no allocation, no extra verbs, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: no allocation, no extra verbs, no locks.
+// Source: —
 inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
 // What: short-spelling body, see CModifier::Parent() declaration.
 // Low-level: same verb as GetParent(); no extra cost.
 // Cost: no allocation, no extra verbs, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: no allocation, no extra verbs, no locks.
+// Source: —
 inline CNPC CModifier::Parent() const noexcept { return GetParent(); }
 inline CNPC CModifier::AuraOwner() const noexcept {
   return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
@@ -3481,6 +3586,11 @@ inline CNPC CAbility::GetOwnerNPC() const noexcept {
 // Low-level: owner + self reads only (no host order verbs).
 // Cost: a few verbs, no allocation, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: a few verbs, no allocation, no locks.
+// Source: —
 inline AbilityState CAbility::State() const noexcept {
   if (!h_.IsValid())
     return AbilityState::Broken;

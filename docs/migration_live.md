@@ -30,6 +30,8 @@
 ```cpp
 dota::Live<dota::CHero> target_;                 // поле: можно
 
+dota::Live<dota::CHero> PickTarget(dota::ctx::GameCtx g); // хелпер автора
+
 void Think(dota::ctx::GameCtx g) {
   if (auto t = target_.Now(g)) {                 // проверка «жив» здесь
     t->Value(g).MoveTo(pos);                      // Now<CHero>: глаголы вида

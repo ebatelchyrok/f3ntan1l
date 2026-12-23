@@ -14,15 +14,20 @@ Marker matching is case-insensitive; ``lowlevel:`` is accepted too.
 
 SAM-222 (plan_v3 U-12/D-22): pages also carry the codegen fields —
 unit, thread level, phase, price class, data source (KV key / schema
-field), patch version. Source of truth, in priority order: (1) the
+field), patch version. ``--annotate-headers`` materializes the five
 ``Unit:`` / ``Thread level:`` / ``Phase:`` / ``Price:`` / ``Source:``
-doc lines in the header itself (``--annotate-headers`` keeps them in
-sync; clangd shows the same text, so the IDE hint and the page agree by
-construction); (2) ``docs/api/ir_enrichment.json`` (member-IR encoding
+lines into every documented header doc block and ``--check`` gates
+their freshness (ANNOTATE findings); clangd shows the header doc
+block, so for documented functions the IDE hint and the page agree by
+construction. Undocumented functions (allowlist debt) have no complete
+doc block to attach to: their page lines are generator inference only.
+Source of truth, in priority order: (1) the header doc lines;
+(2) ``docs/api/ir_enrichment.json`` (member-IR encoding
 from tools/ir/ir.py: unit, thread_level, source, game_ref, since_patch;
 ``--write-enrichment`` regenerates the mechanical part from function
 bodies); (3) inference from the return type (unit only, and only for
-real measurement types) and from the ``Thread:``/``Cost:`` doc lines.
+real measurement types — raw types like float/bool are never units)
+and from the ``Thread:``/``Cost:`` doc lines.
 ``Since:`` is page-only (IR ``since_patch`` + the Dota build pin from
 ``source2-dump/EXPECTED_REVISION``): the pin changes with every game
 update, so pinning it per function in headers would churn sources.
@@ -48,7 +53,9 @@ list can only shrink).
 import importlib.util
 import json
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -430,20 +437,37 @@ def func_backing_tokens(func, backing):
     return sorted(toks)
 
 
+def clean_unit(value):
+    """A raw return type is not a unit: only measurement units survive.
+
+    UNIT_TOKENS (Distance/Duration/...) render as-is, including the
+    generator's own "<U> (тип возврата)" spelling; everything else
+    ("float", "bool", hand-written raw types) means no unit ("").
+    """
+    if not value or value == "—":
+        return value
+    m = re.fullmatch(r"(.+?)\s*\(тип возврата\)", value.strip())
+    base = (m.group(1).strip() if m else value.strip())
+    return value.strip() if base in UNIT_TOKENS else ""
+
+
 def enrich_lines(func, enrichment, build, backing=None):
     """Render the five D-22 codegen lines for one function page entry.
 
     Priority per field: header `Unit:`/`Thread level:`/`Phase:`/`Price:`
     /`Source:` doc line (the same text clangd shows) > IR enrichment >
     inference from the return type / `Thread:` / `Cost:` doc lines.
+    Raw types are never units (see clean_unit): a "float"/"bool" unit from
+    IR or from a header line falls back to return-type inference ("—"
+    when the return type is not a measurement unit either).
     """
     sig = func["sig"]
     hay = "%s %s %s" % (func["qual"], sig, "\n".join(func["doc"]))
     hits = [m for m in enrichment
             if ir_match_hit(m.get("match", m.get("game_ref", "")), hay)]
     backing_toks = func_backing_tokens(func, backing or {})
-    header_unit = codegen_field(func["doc"], "Unit")
-    units = sorted({m["unit"] for m in hits if m.get("unit")})
+    header_unit = clean_unit(codegen_field(func["doc"], "Unit"))
+    units = sorted({m["unit"] for m in hits if m.get("unit") in UNIT_TOKENS})
     if header_unit:
         unit = header_unit
     elif len(units) == 1:
@@ -638,21 +662,69 @@ def header_codegen_block(func, enrichment, build, backing):
     return ["// %s: %s" % (k, vals.get(k, "—")) for k in CODEGEN_FIELDS]
 
 
-def cmd_annotate_headers(all_funcs, enrichment, build, backing):
-    """Materialize inferred codegen lines into header doc blocks.
+def _doc_span(lines, decl_idx):
+    """(end, doc_lines): the `//` block above the declaration line."""
+    end = decl_idx - 1
+    while end >= 0 and re.match(r"^\s*//", lines[end]):
+        end -= 1
+    return end, lines[end + 1:decl_idx]
 
-    Only documented functions with data backing are annotated (their
-    Thread:/Cost: lines map to level/phase/price); the tool owns the five
-    `// Unit:`…`// Source:` markers in those blocks and rewrites them,
-    hand-written text around them is preserved. Idempotent: re-running
-    changes nothing when headers and inference agree.
+
+def _managed_kv(line):
+    """(key, value) for a tool-owned codegen doc line, else None.
+
+    Accepts both shapes: raw header lines (`// Unit: X`) and parsed doc
+    entries (`Unit: X`, `//` already stripped by parse_file).
+    """
+    m = re.match(r"^\s*(?://\s*)?(Unit|Thread level|Phase|Price|Source)"
+                 r"\s*:(.*)$", line, re.I)
+    if not m:
+        return None
+    return (m.group(1).lower(), m.group(2).strip())
+
+
+def _managed_want(func, enrichment, build, backing):
+    """Expected tool-owned (key, value) pairs for a doc block."""
+    out = []
+    for b in header_codegen_block(func, enrichment, build, backing):
+        kv = _managed_kv(b)
+        if kv is not None:
+            out.append(kv)
+    return out
+
+
+def _managed_have(doc_lines):
+    """Tool-owned (key, value) pairs already present in a doc block."""
+    return [kv for kv in (_managed_kv(d) for d in doc_lines)
+            if kv is not None]
+
+
+def _managed_re():
+    return re.compile(r"^\s*//\s*(?:" + "|".join(CODEGEN_FIELDS) +
+                      r")\s*:", re.I)
+
+
+def _doc_indent(doc_lines, decl_line):
+    kept = [d for d in doc_lines if _managed_kv(d) is None]
+    return re.match(r"\s*", (kept or [decl_line] or [""])[0]).group(0)
+
+
+def cmd_annotate_headers(all_funcs, enrichment, build, backing):
+    """Materialize codegen lines into every documented header doc block.
+
+    Every fully documented function is annotated (Thread:/Cost:/return
+    type map to unit/level/phase/price; Source: names the backing or "—"):
+    the five `// Unit:`…`// Source:` markers are tool-owned, hand-written
+    text around them is preserved. The same text renders on the page, so
+    the IDE hint (clangd shows the header doc block) and the page agree
+    by construction. Idempotent: re-running changes nothing when headers
+    and inference agree. Undocumented functions (allowlist debt) have no
+    complete doc block to attach to and stay page-only.
     """
     targets = {}  # path -> [(line, [codegen lines])]
     for rel, funcs in sorted(all_funcs.items()):
         for f in funcs:
             if not all(doc_fields(f["doc"]).values()):
-                continue
-            if not func_backing_tokens(f, backing):
                 continue
             if not f.get("line"):
                 continue
@@ -660,21 +732,16 @@ def cmd_annotate_headers(all_funcs, enrichment, build, backing):
                 (f["line"], header_codegen_block(f, enrichment, build,
                                                  backing)))
     changed_files, changed_blocks = 0, 0
-    managed_re = re.compile(r"^\s*//\s*(?:" + "|".join(CODEGEN_FIELDS) +
-                            r")\s*:")
     for rel, items in sorted(targets.items()):
         path = ROOT / rel
         lines = path.read_text(encoding="utf-8").split("\n")
         file_changed = False
         for lineno, block in sorted(items, reverse=True):
             decl_idx = lineno - 1  # 0-based declaration line
-            end = decl_idx - 1
-            while end >= 0 and re.match(r"^\s*//", lines[end]):
-                end -= 1
-            doc_lines = lines[end + 1:decl_idx]
-            kept = [d for d in doc_lines if not managed_re.match(d)]
-            indent = re.match(r"\s*", (kept or lines[decl_idx:decl_idx + 1]
-                                       or [""])[0]).group(0)
+            end, doc_lines = _doc_span(lines, decl_idx)
+            kept = [d for d in doc_lines if not _managed_re().match(d)]
+            indent = _doc_indent(doc_lines, lines[decl_idx]
+                                 if decl_idx < len(lines) else "")
             block = [indent + b for b in block]
             new_block = kept + block
             if new_block != doc_lines:
@@ -687,6 +754,35 @@ def cmd_annotate_headers(all_funcs, enrichment, build, backing):
     print("annotate-headers: %d blocks in %d headers" %
           (changed_blocks, changed_files))
     return 0
+
+
+def check_annotate_headers(all_funcs, enrichment, build, backing):
+    """Header codegen lines drifted from the generator (empty = fresh).
+
+    Read-only mirror of cmd_annotate_headers: for every documented
+    function the five tool-owned `// Unit:`…`// Source:` lines must equal
+    what the generator would write. Fix with --annotate-headers.
+    """
+    findings = []
+    for rel, funcs in sorted(all_funcs.items()):
+        documented = [f for f in funcs
+                      if all(doc_fields(f["doc"]).values()) and f.get("line")]
+        if not documented:
+            continue
+        try:
+            lines = (ROOT / rel).read_text(encoding="utf-8").split("\n")
+        except OSError as e:
+            findings.append("%s: unreadable (%s)" % (rel, e))
+            continue
+        for f in documented:
+            decl_idx = f["line"] - 1
+            _end, doc_lines = _doc_span(lines, decl_idx)
+            want = _managed_want(f, enrichment, build, backing)
+            if _managed_have(doc_lines) != want:
+                findings.append(
+                    "%s:%s: codegen lines drift, run python "
+                    "tools/api_docs.py --annotate-headers" % (rel, f["qual"]))
+    return findings
 
 
 def page_name(rel):
@@ -783,14 +879,18 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
     index.append("## Поля кодогена (SAM-222, план v3 §D-22) — приоритет источников")
     index.append("")
     index.append("1. строка `Unit:`/`Thread level:`/`Phase:`/`Price:`/`Source:` "
-                 "в док-блоке заголовка (её же показывает clangd);")
+                 "в док-блоке заголовка — `tools/api_docs.py --annotate-headers` "
+                 "материализует её в каждую документированную функцию, `--check` "
+                 "гейтит свежесть (ту же строку показывает clangd в подсказке IDE);")
     index.append("2. `docs/api/ir_enrichment.json` "
                  "(`--write-enrichment` собирает её из тел функций);")
     index.append("3. вывод: единица — из типа возврата (только настоящие единицы "
-                 "измерения: `Distance`/`Duration`/`Damage`/`Mana`/`Health`/`Gold`/… — "
-                 "та же сигнатура, что в подсказке IDE); уровень/фаза — из строки "
+                 "измерения: `Distance`/`Duration`/`Damage`/`Mana`/`Health`/`Gold`/…; "
+                 "сырые типы вроде `float`/`bool` единицей не считаются); уровень/фаза — из строки "
                  "`Thread:` (включая русские); цена — из строки `Cost:`; источник — "
-                 "токены `SpecialKey::…`/`FieldId::…`/`fields::…` из тела и дока.")
+                 "токены `SpecialKey::…`/`FieldId::…`/`fields::…` из тела и дока. "
+                 "Пункт 3 виден на странице всегда, в подсказке IDE — только "
+                 "у документированных функций (пункт 1).")
     index.append("- версия патча — `Since:` (только страница: IR `since_patch` + Dota build "
                  "из `source2-dump/EXPECTED_REVISION`: сейчас build %s)." % build)
     index.append("- «—» означает отсутствие данных (нет единицы / нет бэкинга / "
@@ -806,8 +906,7 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
                  "--docs-out docs/api/CHANGES.md`; публикуется вместе с доками, V-11).")
     index.append("- Поточечные diff патча — `CHANGES-<build>.md` "
                  "(`just gameir-changes`).")
-    changes = sorted(p.name for p in OUT_DIR.glob("CHANGES-*.md"))
-    for c in changes:
+    for c in changes_entries():
         index.append("- [%s](%s)" % (c, c))
     index.append("")
     index.append("| header | functions | documented |")
@@ -820,6 +919,25 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
     rendered["index.md"] = "\n".join(index)
     rendered["WHERE.md"] = render_where(all_funcs)
     return rendered
+
+
+def changes_entries(root=OUT_DIR):
+    """Tracked `CHANGES-<build>.md` names for the index (no globs).
+
+    A local `just gameir-changes` writes an untracked copy; listing the
+    filesystem would flip a committed index.md to stale before the file
+    is even staged. `git ls-files` lists only tracked entries (empty when
+    none are tracked); outside a git tree fall back to the directory glob.
+    """
+    try:
+        r = subprocess.run(["git", "-C", str(root), "ls-files",
+                            "CHANGES-*.md"],
+                           capture_output=True, text=True, timeout=30)
+        if r.returncode == 0:
+            return sorted(r.stdout.split())
+    except (OSError, ValueError):
+        pass
+    return sorted(p.name for p in root.glob("CHANGES-*.md"))
 
 
 def render_where(all_funcs):
@@ -926,6 +1044,11 @@ def check_codegen(all_funcs, enrichment, build, backing):
                                     % where)
                 if vals.get("Price", "—") == "—":
                     findings.append("%s: documented without Price" % where)
+                if map_phase(doc_text(f["doc"], "thread")) and \
+                        vals.get("Phase", "—") == "—":
+                    findings.append(
+                        "%s: Thread: names a phase but Phase is — "
+                        "(a header Phase: line suppresses it)" % where)
     return findings
 
 
@@ -954,6 +1077,18 @@ def cmd_check(all_funcs):
         print("docs-check FAIL: %d codegen field(s) inconsistent:" % len(codegen))
         for e in codegen:
             print("  CODEGEN " + e)
+        return 1
+    annotate = check_annotate_headers(all_funcs, load_enrichment(),
+                                      read_build_pin(), collect_backing())
+    if annotate:
+        print("docs-check FAIL: %d documented function(s) with stale "
+              "header codegen lines:" % len(annotate))
+        for e in annotate[:20]:
+            print("  ANNOTATE " + e)
+        if len(annotate) > 20:
+            print("  ... and %d more" % (len(annotate) - 20))
+        print("Run python tools/api_docs.py --annotate-headers and commit "
+              "the headers (the IDE hint and the page must agree).")
         return 1
     total = sum(len(v) for v in all_funcs.values())
     print("ok docs-check: %d/%d functions fully documented, "
@@ -1057,6 +1192,67 @@ def self_test():
           "- **Source:** SpecialKey::Damage" in lh, lh)
     check("header-unit-beats-return", "- **Unit:** Damage" in lh,
           "a header Unit: line wins over the float return type")
+    # Raw return types are never units, from IR or from headers
+    # (SAM-222 round 3: no more "Unit: float" on pages).
+    for raw, want in (("float", ""), ("bool", ""), ("int32_t", ""),
+                      ("", ""), ("—", "—"), ("Distance", "Distance"),
+                      ("Health", "Health"),
+                      ("Distance (тип возврата)",
+                       "Distance (тип возврата)")):
+        check("clean-unit-%s" % (raw or "empty"),
+              clean_unit(raw) == want, repr(clean_unit(raw)))
+    flt = {"name": "Probe", "qual": "dota::Probe",
+           "sig": "float ProbeValue(int32_t lvl = -1) const noexcept",
+           "doc": ["What: probe.", "Low-level: nothing.",
+                   "Cost: no allocation.", "Thread: игровой.",
+                   "Unit: float"]}
+    lf = "\n".join(enrich_lines(flt, [], "11300839"))
+    check("float-unit-falls-back",
+          "- **Unit:** —" in lf and "float" not in lf.split("**Unit:**")[1]
+          .split("\n")[0], lf)
+    # Header/page mirror: managed lines equal the generator output.
+    base_doc = ["What: probe.", "Low-level: nothing.",
+                "Cost: no allocation.", "Thread: игровой."]
+    probe = {"name": "Probe", "qual": "dota::Probe",
+             "sig": "float ProbeValue(int32_t lvl = -1) const noexcept",
+             "doc": base_doc}
+    want = [("unit", "—"), ("thread level", "Game"), ("phase", "—"),
+            ("price", "no allocation."), ("source", "—")]
+    full_doc = base_doc + ["Unit: —", "Thread level: Game", "Phase: —",
+                           "Price: no allocation.", "Source: —"]
+    check("managed-want",
+          _managed_want(probe, [], "1", {}) == want,
+          str(_managed_want(probe, [], "1", {})))
+    check("managed-have", _managed_have(full_doc) == want, str(full_doc))
+    drifted = [d.replace("Price: no allocation.",
+                         "Price: cheap") for d in full_doc]
+    check("managed-drift", _managed_have(drifted) != want, str(drifted))
+    # Phase gate: a header Phase: line suppressing a Thread:-named phase.
+    phase_doc = ["What: probe.", "Low-level: x.", "Cost: no allocation.",
+                 "Thread: игровой тик.", "Phase: —"]
+    cg_phase = check_codegen(
+        {"sdk/include/dota/a.hpp": [{
+            "name": "Probe", "qual": "dota::Probe",
+            "sig": "void Probe() noexcept", "doc": phase_doc}]},
+        [], "1", {})
+    check("codegen-gate-phase", len(cg_phase) == 1 and
+          "Phase" in cg_phase[0], str(cg_phase))
+    cg_nophase = check_codegen(
+        {"sdk/include/dota/a.hpp": [{
+            "name": "Probe", "qual": "dota::Probe",
+            "sig": "void Probe() noexcept",
+            "doc": [d for d in phase_doc if not d.startswith("Phase:")]}]},
+        [], "1", {})
+    check("codegen-gate-phase-quiet", cg_nophase == [], str(cg_nophase))
+    # Index change entries: tracked-only under git, glob fallback outside.
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        (tdp / "CHANGES-9.md").write_text("x", encoding="utf-8")
+        (tdp / "other.md").write_text("x", encoding="utf-8")
+        check("changes-fallback",
+              changes_entries(tdp) == ["CHANGES-9.md"],
+              str(changes_entries(tdp)))
+    check("changes-tracked", isinstance(changes_entries(), list))
     # Page names are unique per header (no basename collisions:
     # dota/ and fn/ bricks+units used to overwrite each other).
     check("page-name-unique",
@@ -1097,7 +1293,6 @@ def self_test():
           len({m.get("game_ref") for m in en}) > 5,
           "enrichment must cover more than the 5 hand-written keys")
     # Freshness: a one-line drift in a scratch tree is reported.
-    import tempfile
     rendered = render_all(fake, enrichment=[], build="1", backing={})
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)

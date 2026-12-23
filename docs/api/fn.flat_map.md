@@ -9,7 +9,7 @@ void Bump() noexcept { ++mut_; }
 - **What:** What: bump the mutation generation after a mutating op.
 - **Low-level:** Low-level: counter increment, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -111,7 +111,7 @@ void Check() const noexcept {
 - **What:** What: trap on use after the map was mutated.
 - **Low-level:** Low-level: generation compare, no host verbs.
 - **Cost:** Cost: one branch, no locks.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -434,7 +434,7 @@ uint32_t Len() const noexcept { return count_; }
 - **What:** What: live entry count, fn spelling.
 - **Low-level:** Low-level: header load, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -451,7 +451,7 @@ Option<V*> At(const K& key) noexcept {
 - **What:** What: checked value access, empty Option when the key is missing.
 - **Low-level:** Low-level: open-addressing probe, no host verbs.
 - **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -468,7 +468,7 @@ Option<const V*> At(const K& key) const noexcept {
 - **What:** What: checked const value access, empty Option when the key is missing.
 - **Low-level:** Low-level: open-addressing probe, no host verbs.
 - **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: any thread while the map is not mutated.
+- **Thread:** Thread: any thread while the map is not mutated. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -485,7 +485,7 @@ uint32_t Mutation() const noexcept { return mut_; }
 - **What:** What: mutation generation, bumps on every mutating op.
 - **Low-level:** Low-level: header load, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

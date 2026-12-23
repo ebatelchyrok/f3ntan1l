@@ -9,7 +9,7 @@ static constexpr uint64_t Bit(E e) noexcept {
 - **What:** What: bit mask of one enumerator.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -26,7 +26,7 @@ constexpr void Insert(E e) noexcept { bits_ |= Bit(e); }
 - **What:** What: add an element.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -43,7 +43,7 @@ constexpr void Erase(E e) noexcept { bits_ &= ~Bit(e); }
 - **What:** What: remove an element.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -60,7 +60,7 @@ constexpr bool Contains(E e) const noexcept { return (bits_ & Bit(e)) != 0; }
 - **What:** What: membership test.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -77,7 +77,7 @@ constexpr size_t Count() const noexcept {
 - **What:** What: number of set elements.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -94,7 +94,7 @@ constexpr bool Empty() const noexcept { return bits_ == 0; }
 - **What:** What: true when nothing is stored.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -111,7 +111,7 @@ constexpr void Clear() noexcept { bits_ = 0; }
 - **What:** What: remove all elements.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
@@ -128,7 +128,7 @@ constexpr uint64_t Raw() const noexcept { return bits_; }
 - **What:** What: underlying bit mask.
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
-- **Thread:** Thread: any thread, any tick phase.
+- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.

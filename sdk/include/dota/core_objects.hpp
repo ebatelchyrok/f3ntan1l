@@ -147,6 +147,11 @@ public:
   // Low-level: iterates slots 0..5 via the inventory schema reads.
   // Cost: no allocation (inline SmallVec of 6); up to six slot reads.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: no allocation (inline SmallVec of 6); up to six slot reads.
+  // Source: —
   [[nodiscard]] fn::SmallVec<CItem, 6> Active() const noexcept {
     fn::SmallVec<CItem, 6> out;
     for (uint32_t i = 0; i < 6; ++i) {

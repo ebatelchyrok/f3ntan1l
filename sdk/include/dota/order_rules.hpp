@@ -57,6 +57,11 @@ enum class RuleAction : uint8_t {
 // Low-level: чистый switch, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr const char *Describe(RuleAction a) noexcept {
   switch (a) {
   case RuleAction::Reject:
@@ -87,6 +92,11 @@ enum class RuleCond : uint8_t {
 // Low-level: чистый switch, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr const char *Describe(RuleCond c) noexcept {
   switch (c) {
   case RuleCond::TargetImmune:
@@ -113,6 +123,11 @@ constexpr const char *Describe(RuleCond c) noexcept {
 // Low-level: сравнения строк, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций.
+// Source: —
 constexpr fn::Option<RuleAction> ParseAction(std::string_view s) noexcept {
   if (s == "reject")
     return fn::Option<RuleAction>{RuleAction::Reject};
@@ -127,6 +142,11 @@ constexpr fn::Option<RuleAction> ParseAction(std::string_view s) noexcept {
 // Low-level: сравнения строк, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций.
+// Source: —
 constexpr fn::Option<RuleCond> ParseCond(std::string_view s) noexcept {
   if (s == "target_immune")
     return fn::Option<RuleCond>{RuleCond::TargetImmune};
@@ -197,6 +217,11 @@ inline constexpr uint32_t kBuiltinRuleCount = 7u;
 // Low-level: dota::Hash имён + статические причины, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: любой (обычно загрузка плагина).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций.
+// Source: —
 inline uint32_t BuiltinRules(PolicyRule *out, uint32_t cap) noexcept {
   if (out == nullptr || cap == 0)
     return 0;
@@ -348,6 +373,11 @@ struct PolicyVerdict {
 // Low-level: MatchBuiltin/match/fix + Fail/SyncSpec + ToBuilder, без вербов.
 // Cost: O(n) + пробы; без аллокаций (журнал — кольцо, старые бои вытесняются).
 // Thread: игровой поток, стадия Policy.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: O(n) + пробы; без аллокаций (журнал — кольцо, старые бои вытесняются).
+// Source: —
 template <size_t Cap>
 PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
                                const PolicyRule *rules, uint32_t n,
@@ -435,6 +465,11 @@ PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
 // Low-level: ApplyPolicyRules + next.Invoke, без вербов хоста.
 // Cost: O(n) + пробы; без аллокаций.
 // Thread: игровой поток, стадия Policy.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: O(n) + пробы; без аллокаций.
+// Source: —
 template <size_t Cap>
 order_pipe::LinkFlow PolicyLinkStep(order_pipe::OrderCtx &ctx,
                                     order_pipe::Next<order_pipe::OrderCtx> next,
@@ -469,6 +504,11 @@ enum class RuleJsonError : uint8_t {
 // Low-level: чистый switch, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr const char *Describe(RuleJsonError e) noexcept {
   switch (e) {
   case RuleJsonError::BadJson:
@@ -500,6 +540,11 @@ constexpr const char *Describe(RuleJsonError e) noexcept {
 // Low-level: StrBuf + EscapeJson, без вербов хоста.
 // Cost: O(n + байты), без аллокаций.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(n + байты), без аллокаций.
+// Source: —
 template <size_t N>
 bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
                    fn::StrBuf<N> &sb) noexcept {
@@ -546,6 +591,11 @@ bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
 // Cost: O(байты + правила); без аллокаций (переполнение арены — BadJson,
 // тесно в out/strs — TooMany).
 // Thread: owning thread (обычно загрузка, не тик).
+// Unit: —
+// Thread level: Any
+// Phase: owning thread (обычно загрузка, не тик).
+// Price: O(байты + правила); без аллокаций (переполнение арены — BadJson,
+// Source: —
 template <size_t Nodes, size_t Chars>
 fn::Result<uint32_t, RuleJsonError>
 ParseRulesJson(std::string_view text, fn::json::Doc<Nodes, Chars> &doc,

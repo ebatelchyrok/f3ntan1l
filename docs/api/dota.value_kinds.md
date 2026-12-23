@@ -9,7 +9,7 @@ inline uint32_t CurrentEpoch() noexcept {
 - **What:** What: текущая эпоха кольца версий (тик хоста). 0 — часов хоста нет
 - **Low-level:** Low-level: GameRules_GetTick через detail::g_Api, вербов не меняет.
 - **Cost:** Cost: один вызов верба, без аллокаций и локов.
-- **Thread:** Thread: любой; вызывающий должен держать эпоху закреплённой (см. Snap).
+- **Thread:** Thread: любой; вызывающий должен держать эпоху закреплённой (см. Snap). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -26,7 +26,7 @@ inline bool HasTickClock() noexcept {
 - **What:** What: есть ли у хоста часы тика (можно ли закрепить эпоху пином).
 - **Low-level:** Low-level: проверка таблицы вербов, без вызова.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: любой.
+- **Thread:** Thread: любой. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -43,7 +43,7 @@ constexpr bool HasRow() const noexcept { return has_row; }
 - **What:** What: есть ли замороженная строка (сущность была в колонках при захвате).
 - **Low-level:** Low-level: чтение флага, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -60,7 +60,7 @@ constexpr Handle Id() const noexcept { return id; }
 - **What:** What: идентификатор замороженной строки (сериал включён).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -77,7 +77,7 @@ constexpr Vec3 Pos() const noexcept { return pos; }
 - **What:** What: замороженная позиция тика N (нули, если строки нет).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -94,7 +94,7 @@ constexpr float Hp() const noexcept { return hp; }
 - **What:** What: замороженное здоровье тика N (0, если строки нет).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -111,7 +111,7 @@ constexpr float MaxHp() const noexcept { return max_hp; }
 - **What:** What: замороженный максимум здоровья тика N (0, если строки нет).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -128,7 +128,7 @@ constexpr float Mana() const noexcept { return mana; }
 - **What:** What: замороженная мана тика N (0, если строки нет).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -145,7 +145,7 @@ constexpr uint8_t Team() const noexcept { return team; }
 - **What:** What: замороженная команда тика N (сырой байт колонки, 0 — нет строки).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -162,7 +162,7 @@ constexpr uint32_t Flags() const noexcept { return flags; }
 - **What:** What: замороженные флаги тика N (0, если строки нет).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -179,7 +179,7 @@ constexpr bool Alive() const noexcept {
 - **What:** What: был ли жив на момент захвата (бит kFlagAlive замороженных флагов).
 - **Low-level:** Low-level: битовая проверка поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -196,7 +196,7 @@ constexpr bool IsHero() const noexcept {
 - **What:** What: был ли героем на момент захвата (бит kFlagHero).
 - **Low-level:** Low-level: битовая проверка поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -213,7 +213,7 @@ inline FrozenRow FreezeRow(Handle id) noexcept {
 - **What:** What: копирует строку колонок SoA для ручки в момент вызова (заморозка).
 - **Low-level:** Low-level: World_GetSoAView + линейный скан окна по полному Handle
 - **Cost:** Cost: один скан окна в холодном пути, без аллокаций и локов.
-- **Thread:** Thread: игровой поток в фазе чтения тика; с воркера — только пока жив
+- **Thread:** Thread: игровой поток в фазе чтения тика; с воркера — только пока жив Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика; с воркера — только пока жив
@@ -230,7 +230,7 @@ inline FrozenRow FreezeRowAt(const SoAEntityView &v, size_t row, Handle id) noex
 - **What:** What: copies one SoA row by index (the fused query path already knows the
 - **Low-level:** Low-level: lane copies from the same view the pass ran over, no verbs.
 - **Cost:** Cost: O(1); no allocation.
-- **Thread:** Thread: any thread holding the view (game thread for live views, any live
+- **Thread:** Thread: any thread holding the view (game thread for live views, any live Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
@@ -247,7 +247,7 @@ template <typename Ctx> constexpr void RequireSnapIn() noexcept {
 - **What:** What: запрет чтения Snap<T> вне Game/Worker/Draw (снимок закреплённой эпохи).
 - **Low-level:** Low-level: только компиляция; рантайм-кода нет.
 - **Cost:** Cost: только компиляция; рантайм-кода нет.
-- **Thread:** Thread: любая; вычисляется константно.
+- **Thread:** Thread: любая; вычисляется константно. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -264,7 +264,7 @@ constexpr uint32_t Epoch() const noexcept { return epoch_; }
 - **What:** What: эпоха закрепления (тик кольца В0-2).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -281,7 +281,7 @@ constexpr bool IsPinned() const noexcept { return pinned_; }
 - **What:** What: привязан ли снимок к часам хоста (ложь — эпоха неизвестна).
 - **Low-level:** Low-level: чтение флага, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -298,7 +298,7 @@ const FrozenRow &Frozen() const noexcept { return frozen_; }
 - **What:** What: замороженные поля тика N (Publish следующих тиков их не меняет).
 - **Low-level:** Low-level: ссылка на поле, вербов не вызывает.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -315,7 +315,7 @@ const T &Value(const ctx::GameCtx &) const noexcept { return val_; }
 - **What:** What: пин идентификатора из GameCtx (геттеры через T читают живой мир,
 - **Low-level:** Low-level: ссылка на поле, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: game thread only.
+- **Thread:** Thread: game thread only. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
@@ -332,7 +332,7 @@ template <typename Ctx> const T &Value(const Ctx &) const noexcept {
 - **What:** What: запрет пина вне GameCtx (см. RequireSnapIn): воркер/кадр читают
 - **Low-level:** Low-level: только компиляция; рантайм-кода нет.
 - **Cost:** Cost: только компиляция; рантайм-кода нет.
-- **Thread:** Thread: любая (отвергается везде, кроме GameCtx).
+- **Thread:** Thread: любая (отвергается везде, кроме GameCtx). Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
@@ -349,7 +349,7 @@ template <typename Ctx> const T &Value(const Ctx &) const noexcept {
 - **What:** What: понижает снимок до хранимой ручки; успешно всегда.
 - **Low-level:** Low-level: конструктор Live из Id вида, без обращения к хосту.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any (вид открывается позже через live.Now(g)).
+- **Thread:** Thread: any (вид открывается позже через live.Now(g)). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -366,7 +366,7 @@ template <typename U> friend Snap<U> PinSnapRow(const U &, FrozenRow, uint32_t, 
 - **What:** What: pins with an already-frozen row (see the PinSnapRow factory below).
 - **Low-level:** What: pins with an already-frozen row (see the PinSnapRow factory below). Low-level: Snap ctor with the given row, epoch and pin flag.
 - **Cost:** Cost: one copy; no allocation.
-- **Thread:** Thread: any thread holding the view.
+- **Thread:** Thread: any thread holding the view. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -383,7 +383,7 @@ template <typename T> Snap<T> CaptureSnap(const T &v) noexcept {
 - **What:** What: закрепляет копию вида за текущей эпохой хоста и морозит поля.
 - **Low-level:** Low-level: CurrentEpoch() + конструктор Snap (копия T + FreezeRow).
 - **Cost:** Cost: копия T + скан окна колонок, без аллокаций и локов.
-- **Thread:** Thread: game thread в фазе чтения тика.
+- **Thread:** Thread: game thread в фазе чтения тика. Thread level: Game Phase: game thread в фазе чтения тика.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread в фазе чтения тика.
@@ -400,7 +400,7 @@ template <typename T> Snap<T> PinSnapRow(const T &v, FrozenRow row, uint32_t epo
 - **What:** What: pins a value with an already-frozen row (the row comes from the same
 - **Low-level:** Low-level: Snap ctor with the given row, epoch and pin flag.
 - **Cost:** Cost: one copy; no allocation.
-- **Thread:** Thread: any thread holding the view.
+- **Thread:** Thread: any thread holding the view. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -417,7 +417,7 @@ static Ghost FromSeen(const Live<T> &h, const T &v, float confidence, uint32_t t
 - **What:** What: строит призрак из живой ручки и последнего виденного значения.
 - **Low-level:** Low-level: копии ручки и значения + FreezeRow(Id()) в момент вызова.
 - **Cost:** Cost: две копии + скан окна колонок, без аллокаций и локов.
-- **Thread:** Thread: game thread (вызывает хост при уходе сущности в туман).
+- **Thread:** Thread: game thread (вызывает хост при уходе сущности в туман). Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
@@ -434,7 +434,7 @@ const T &Last() const noexcept { return last_; }
 - **What:** What: пин последнего известного значения (везде, без контекста).
 - **Low-level:** Low-level: ссылка на поле, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -451,7 +451,7 @@ const FrozenRow &Frozen() const noexcept { return frozen_; }
 - **What:** What: замороженные поля последнего наблюдения (туман их не меняет).
 - **Low-level:** Low-level: ссылка на поле, вербов не вызывает.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -468,7 +468,7 @@ float Confidence() const noexcept { return confidence_; }
 - **What:** What: уверенность в значении, шкала fn::Estimate [0,1].
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -485,7 +485,7 @@ uint32_t SeenTick() const noexcept { return seen_tick_; }
 - **What:** What: тик последнего наблюдения (эпоха кольца).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -502,7 +502,7 @@ uint32_t Since(uint32_t now_tick) const noexcept {
 - **What:** What: тиков с момента наблюдения (насыщение: тик из будущего — 0).
 - **Low-level:** Low-level: вычитание тиков, вербов не вызывает.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -519,7 +519,7 @@ fn::Estimate<T> Estimate() const noexcept {
 - **What:** What: значение как оценка с уверенностью (предсказание для I/решений).
 - **Low-level:** Low-level: сборка fn::Estimate из полей, вербов не вызывает.
 - **Cost:** Cost: одна копия T, без аллокаций и локов.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -536,7 +536,7 @@ fn::Option<::dota::Now<T>> Now(const ctx::GameCtx &g) const noexcept {
 - **What:** What: пробует открыть живой вид (сущность вышла из тумана); пусто, если
 - **Low-level:** Low-level: Live::Now(g) по хранимой ручке (сериальная проверка хоста).
 - **Cost:** Cost: как Live::Now; без аллокаций и локов.
-- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Thread:** Thread: игровой поток в фазе чтения тика. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
@@ -553,7 +553,7 @@ const FrozenRow &Frozen(const Branch &b) const noexcept {
 - **What:** What: замороженные поля на входе в ветвь (только с токеном своей ветви).
 - **Low-level:** Low-level: сверка токена + ссылка на поле, вербов не вызывает.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: worker pool, внутри ветви.
+- **Thread:** Thread: worker pool, внутри ветви. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -570,7 +570,7 @@ template <typename Ctx> const FrozenRow &Frozen(const Ctx &) const noexcept {
 - **What:** What: запрет чтения полей ветви как обычного контекста (см. ниже).
 - **Low-level:** Low-level: только компиляция; рантайм-кода нет (см. RequireTickLocal
 - **Cost:** Cost: только компиляция; рантайм-кода нет.
-- **Thread:** Thread: любая (отвергается везде, включая WorkerCtx: контекст — не ветвь).
+- **Thread:** Thread: любая (отвергается везде, включая WorkerCtx: контекст — не ветвь). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -587,7 +587,7 @@ const T &Value(const Branch &b) const noexcept {
 - **What:** What: значение внутри ветви (только с токеном своей живой ветви).
 - **Low-level:** Low-level: сверка токена + ссылка на поле, вербов не вызывает.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: worker pool, внутри ветви.
+- **Thread:** Thread: worker pool, внутри ветви. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -604,7 +604,7 @@ T &Value(const Branch &b) noexcept {
 - **What:** What: изменяемое значение внутри ветви (симулированные приказы ветви).
 - **Low-level:** Low-level: сверка токена + ссылка на поле, вербов не вызывает.
 - **Cost:** Cost: ноль; без аллокаций и локов.
-- **Thread:** Thread: worker pool, внутри ветви.
+- **Thread:** Thread: worker pool, внутри ветви. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -621,7 +621,7 @@ template <typename Ctx> const T &Value(const Ctx &) const noexcept {
 - **What:** What: запрет чтения ветви как обычного контекста (см. ниже).
 - **Low-level:** Low-level: только компиляция; рантайм-кода нет (см. RequireTickLocal
 - **Cost:** Cost: только компиляция; рантайм-кода нет.
-- **Thread:** Thread: любая (отвергается везде, включая WorkerCtx: нужен Branch).
+- **Thread:** Thread: любая (отвергается везде, включая WorkerCtx: нужен Branch). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -638,7 +638,7 @@ template <typename T> fn::Option<Sim<T>> Branch::Of(const Live<T> &live) const n
 - **What:** What: вводит ручку в ветвь (сущности нет в ветви — пусто).
 - **Low-level:** Low-level: копия Handle-обёртки + заморозка строки колонок на входе в
 - **Cost:** Cost: копия T + скан окна колонок, без аллокаций и локов.
-- **Thread:** Thread: worker pool, внутри ветви.
+- **Thread:** Thread: worker pool, внутри ветви. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -655,7 +655,7 @@ template <typename T> fn::Option<Sim<T>> Branch::OfFrozen(const Live<T> &live, F
 - **What:** What: вводит ручку в ветвь с уже замороженной строкой (см. Branch::OfFrozen:
 - **Low-level:** Low-level: копия T + готовая строка; стор-типы подтягиваются из живого
 - **Cost:** Cost: копия T, без аллокаций и локов.
-- **Thread:** Thread: worker pool, внутри ветви.
+- **Thread:** Thread: worker pool, внутри ветви. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -672,7 +672,7 @@ template <typename T> constexpr void RequireSimLocal() noexcept {
 - **What:** What: запрет хранения Sim<T> в долгоживущем состоянии (поле структуры,
 - **Low-level:** Low-level: ContainsSim (прямой Sim, Option<Sim>, Sim в поле агрегата на
 - **Cost:** Cost: только компиляция; рантайм-кода нет.
-- **Thread:** Thread: любая; вычисляется константно.
+- **Thread:** Thread: любая; вычисляется константно. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

@@ -104,6 +104,11 @@ enum class ReloadStep : uint8_t {
 // Low-level: table lookup, no verbs.
 // Cost: none at runtime (constexpr string_view data).
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: none at runtime (constexpr string_view data).
+// Source: —
 constexpr std::string_view ReloadStepName(ReloadStep s) noexcept {
   switch (s) {
   case ReloadStep::Prepare:
@@ -134,6 +139,11 @@ enum class BranchFate : uint8_t {
 // Low-level: integer compare, no verbs.
 // Cost: none at runtime.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: none at runtime.
+// Source: —
 constexpr BranchFate DecideBranchFate(uint32_t saved_version,
                                        uint32_t current_version) noexcept {
   return saved_version == current_version ? BranchFate::Carried
@@ -158,6 +168,11 @@ struct BranchAnchor {
 // Thread: game thread on the transfer step (new generation, before first tick).
 // A carried anchor must be re-anchored from its base epoch, never resumed
 // blindly; a recomputed one restarts from the same base (Z-07 p.3).
+// Unit: —
+// Thread level: Game
+// Phase: game thread on the transfer step (new generation, before first tick).
+// Price: one log write on the reload path.
+// Source: —
 inline BranchFate CarryBranch(const BranchAnchor& saved,
                               uint32_t current_version,
                               std::string_view label) noexcept {

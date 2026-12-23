@@ -80,6 +80,11 @@ class EnumSet {
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     static constexpr uint64_t Bit(E e) noexcept {
         const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
         FN_ASSERT(i < N, "fn::EnumSet index out of range");
@@ -92,21 +97,41 @@ public:
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     constexpr void Insert(E e) noexcept { bits_ |= Bit(e); }
     // What: remove an element.
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     constexpr void Erase(E e) noexcept { bits_ &= ~Bit(e); }
     // What: membership test.
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     constexpr bool Contains(E e) const noexcept { return (bits_ & Bit(e)) != 0; }
     // What: number of set elements.
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations, no locks.
+    // Source: —
     constexpr size_t Count() const noexcept {
         size_t c = 0;
         for (uint64_t b = bits_; b; b &= b - 1) ++c;
@@ -116,16 +141,31 @@ public:
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     constexpr bool Empty() const noexcept { return bits_ == 0; }
     // What: remove all elements.
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations beyond the container policy, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations beyond the container policy, no locks.
+    // Source: —
     constexpr void Clear() noexcept { bits_ = 0; }
     // What: underlying bit mask.
     // Low-level: pure header code, no host verbs.
     // Cost: no allocations, no locks.
     // Thread: any thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: any thread, any tick phase.
+    // Price: no allocations, no locks.
+    // Source: —
     constexpr uint64_t Raw() const noexcept { return bits_; }
     constexpr bool operator==(const EnumSet&) const noexcept = default;
 };

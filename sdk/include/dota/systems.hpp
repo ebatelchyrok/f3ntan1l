@@ -88,6 +88,11 @@ template <typename... Ts> struct Read {
   // Low-level: index lookup over the holder slots, no verbs.
   // Cost: O(1), no allocations.
   // Thread: the owning system only.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   template <typename T> const T *Get() const noexcept {
     static_assert((std::is_same_v<T, Ts> || ...),
                   "fn::Read::Get needs one of the declared types");
@@ -110,6 +115,11 @@ template <typename... Ts> struct Write {
   // Low-level: index lookup over the holder slots, no verbs.
   // Cost: O(1), no allocations.
   // Thread: the owning system only.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   template <typename T> T *Get() const noexcept {
     static_assert((std::is_same_v<T, Ts> || ...),
                   "fn::Write::Get needs one of the declared types");
@@ -146,6 +156,11 @@ struct Orders {
   // Low-level: bounds check plus one struct copy, no verbs.
   // Cost: O(1), no allocations.
   // Thread: the owning system only.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   bool Push(const OrderEvent &ev) noexcept {
     if (buf == nullptr || count >= cap)
       return false;
@@ -173,6 +188,11 @@ struct Registry {
   // Low-level: linear scan over at most kMaxBindings slots, no verbs.
   // Cost: O(kMaxBindings), no allocations.
   // Thread: call before Run, never while systems run.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(kMaxBindings), no allocations.
+  // Source: —
   template <typename T> void BindRead(const char *name, const T *ptr) noexcept {
     const void *key = detail_sys::ResId<T>();
     for (size_t i = 0; i < count; ++i) {
@@ -193,6 +213,11 @@ struct Registry {
   // Low-level: linear scan over at most kMaxBindings slots, no verbs.
   // Cost: O(kMaxBindings), no allocations.
   // Thread: call before Run, never while systems run.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(kMaxBindings), no allocations.
+  // Source: —
   template <typename T> void BindWrite(const char *name, T *ptr) noexcept {
     const void *key = detail_sys::ResId<T>();
     for (size_t i = 0; i < count; ++i) {
@@ -247,6 +272,11 @@ struct PollTracker {
   // no verbs.
   // Cost: O(kMaxPolls), no allocations.
   // Thread: any; concurrent Notes serialize on the tracker spinlock.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(kMaxPolls), no allocations.
+  // Source: —
   void Note(const char *name, bool changed) noexcept {
     std::atomic_ref<int> lk(spin);
     while (lk.exchange(1, std::memory_order_acquire)) {
@@ -347,6 +377,11 @@ struct AccessGuard {
   // Low-level: spinlock plus a linear scan of the held set, no verbs.
   // Cost: O(kMaxHeld), no allocations.
   // Thread: any; concurrent Enter calls serialize on the dev spinlock.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(kMaxHeld), no allocations.
+  // Source: —
   int Enter(const void *res, const char *sys, const char *res_name,
             bool write) noexcept {
     if (res == nullptr)
@@ -388,6 +423,11 @@ struct AccessGuard {
   // Low-level: spinlock plus a linear scan with an owner check, no verbs.
   // Cost: O(kMaxHeld), no allocations.
   // Thread: any; pairs with Enter on the same resource and owner name.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(kMaxHeld), no allocations.
+  // Source: —
   void Exit(const void *res, const char *sys, bool write) noexcept {
     if (res == nullptr)
       return;
@@ -407,6 +447,11 @@ struct AccessGuard {
   // Low-level: counter reset, no verbs.
   // Cost: O(1), no allocations.
   // Thread: call when no system runs.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   void Reset() noexcept {
     n = 0;
     conflict_a = "";
@@ -421,12 +466,22 @@ struct AccessGuard {
   // Thread: the runner holds Lock across FormatConflict plus the publish
   // into the shared RunCtx, so two racing conflicts cannot tear the message
   // (conflict parties are written under this lock by Enter).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: one atomic op uncontended, no allocations.
+  // Source: —
   void Lock() noexcept { detail_guard_lock(lock); }
 
   // What: releases the dev conflict-reporting lock (pairs with Lock).
   // Low-level: atomic_flag clear, no verbs.
   // Cost: one atomic op, no allocations.
   // Thread: any; hold only across FormatConflict plus the message publish.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: one atomic op, no allocations.
+  // Source: —
   void Unlock() noexcept { detail_guard_unlock(lock); }
 
   // What: formats the last conflict so both system names are inside.
@@ -434,6 +489,11 @@ struct AccessGuard {
   // Cost: O(message), no allocations.
   // Thread: call when no system runs; inside a running wave hold Lock()
   // across this call (Enter writes the parties under the same lock).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(message), no allocations.
+  // Source: —
   size_t FormatConflict(char *out, size_t cap) const noexcept {
     return detail_guard_format(out, cap, conflict_a, conflict_b, conflict_res,
                                conflict_write);
@@ -443,6 +503,11 @@ struct AccessGuard {
   // Low-level: atomic_flag test-and-set spin, no verbs.
   // Cost: one atomic op uncontended, no allocations.
   // Thread: any; pairs with detail_guard_unlock.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: one atomic op uncontended, no allocations.
+  // Source: —
   static void detail_guard_lock(std::atomic_flag &f) noexcept {
     while (f.test_and_set(std::memory_order_acquire)) {
     }
@@ -452,6 +517,11 @@ struct AccessGuard {
   // Low-level: atomic_flag clear, no verbs.
   // Cost: one atomic op, no allocations.
   // Thread: any; pairs with detail_guard_lock.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: one atomic op, no allocations.
+  // Source: —
   static void detail_guard_unlock(std::atomic_flag &f) noexcept {
     f.clear(std::memory_order_release);
   }
@@ -460,6 +530,11 @@ struct AccessGuard {
   // Low-level: pointer-chasing copies with a cap, no verbs.
   // Cost: O(message), no allocations.
   // Thread: any; caller owns the buffer.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(message), no allocations.
+  // Source: —
   static size_t detail_guard_format(char *out, size_t cap, const char *a,
                                     const char *b, const char *res,
                                     bool write) noexcept {
@@ -496,6 +571,11 @@ struct AccessGuard {
 // Low-level: splitmix64 finalizer over the mixed pair, no verbs.
 // Cost: O(1), no allocations.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), no allocations.
+// Source: —
 inline uint64_t SeedForTick(uint32_t tick, uint64_t plugin_id) noexcept {
   uint64_t z = static_cast<uint64_t>(tick) + 0x9E3779B97F4A7C15ULL;
   z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL + plugin_id;
@@ -517,6 +597,11 @@ namespace ev {
 // Low-level: plain copy into the caller buffer, no verbs.
 // Cost: O(in), no allocations.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(in), no allocations.
+// Source: —
 template <typename E>
 size_t CopyAll(std::span<const E> in, std::span<E> out,
                uint32_t *dropped) noexcept {
@@ -532,6 +617,11 @@ size_t CopyAll(std::span<const E> in, std::span<E> out,
 // Low-level: linear max over the caller tick span, no verbs.
 // Cost: O(in), no allocations.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(in), no allocations.
+// Source: —
 template <typename E>
 bool Latest(std::span<const E> in, std::span<const uint32_t> ticks,
             E *out) noexcept {
@@ -555,6 +645,11 @@ bool Latest(std::span<const E> in, std::span<const uint32_t> ticks,
 // Low-level: bounded prefix copy, no verbs.
 // Cost: O(n), no allocations.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(n), no allocations.
+// Source: —
 template <typename E>
 size_t UpTo(std::span<const E> in, size_t n, std::span<E> out,
             uint32_t *dropped) noexcept {
@@ -572,6 +667,11 @@ size_t UpTo(std::span<const E> in, size_t n, std::span<E> out,
 // Low-level: left fold in batch order, no verbs.
 // Cost: O(in), no allocations.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(in), no allocations.
+// Source: —
 template <typename E, typename R, typename F>
 R Merge(std::span<const E> in, R init, F &&fold) noexcept {
   R acc = init;
@@ -584,6 +684,11 @@ R Merge(std::span<const E> in, R init, F &&fold) noexcept {
 // Low-level: one visitor call with the full span (no per-event wakeups).
 // Cost: O(1) dispatch plus the visitor, no allocations.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1) dispatch plus the visitor, no allocations.
+// Source: —
 template <typename E, typename V>
 void DispatchBatch(std::span<const E> batch, V &&visit) noexcept {
   visit(batch);
@@ -779,6 +884,11 @@ template <auto *F> struct System {
   // Low-level: pointer copy, no verbs.
   // Cost: O(1), no allocations.
   // Thread: call while building the graph, never while it runs.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   constexpr System Named(const char *n) const noexcept {
     System s = *this;
     s.name = (n != nullptr) ? n : "?";
@@ -789,6 +899,11 @@ template <auto *F> struct System {
   // Low-level: enum copy, no verbs.
   // Cost: O(1), no allocations.
   // Thread: call while building the graph, never while it runs.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   constexpr System In(dota::TickPhase p) const noexcept {
     System s = *this;
     s.phase = p;
@@ -799,6 +914,11 @@ template <auto *F> struct System {
   // Low-level: stores G's erased thunk id, no verbs.
   // Cost: O(1), no allocations.
   // Thread: call while building the graph, never while it runs.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   template <auto *G> constexpr System After() const noexcept {
     System s = *this;
     FN_ASSERT(s.n_after < kMaxDeps, "sys: too many After edges (max 4)");
@@ -811,6 +931,11 @@ template <auto *F> struct System {
   // Low-level: stores G's erased thunk id, no verbs.
   // Cost: O(1), no allocations.
   // Thread: call while building the graph, never while it runs.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(1), no allocations.
+  // Source: —
   template <auto *G> constexpr System Before() const noexcept {
     System s = *this;
     FN_ASSERT(s.n_before < kMaxDeps, "sys: too many Before edges (max 4)");
@@ -1433,6 +1558,11 @@ template <typename... Ss> struct Systems {
   // Low-level: Kahn over the explicit + conflict edges, no verbs.
   // Cost: O(systems^2), no allocations.
   // Thread: any; call before Run (Run re-checks without messages).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(systems^2), no allocations.
+  // Source: —
   bool Validate(char *err, size_t err_cap) const noexcept {
     dota::sys::detail_sys::Graph g{};
     return dota::sys::detail_sys::BuildGraph(descs_, kCount, g, err,
@@ -1448,6 +1578,11 @@ template <typename... Ss> struct Systems {
   // ScopedZone per system, no allocations.
   // Cost: O(systems + orders), no allocations.
   // Thread: the calling (game) thread; systems run on pool workers.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(systems + orders), no allocations.
+  // Source: —
   RunStats Run(dota::sys::RunCtx &rt) const noexcept {
     namespace dd = dota::sys::detail_sys;
     RunStats st{};
@@ -1538,6 +1673,11 @@ template <typename... Ss> struct Systems {
   // Low-level: manual copy into the caller buffer, no verbs.
   // Cost: O(systems^2 + polls), no allocations.
   // Thread: any; call when no run is in flight (or accept a best-effort read).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(systems^2 + polls), no allocations.
+  // Source: —
   size_t Describe(char *out, size_t cap, const dota::sys::Registry *reg,
                   const dota::sys::PollTracker *polls) const noexcept {
     namespace dd = dota::sys::detail_sys;
@@ -1642,6 +1782,11 @@ template <typename... Ss> struct Systems {
 // Low-level: class template argument deduction, no verbs.
 // Cost: none (compile time).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: none (compile time).
+// Source: —
 template <typename... Ss> Systems(Ss...) -> Systems<Ss...>;
 
 } // namespace fn

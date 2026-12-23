@@ -649,6 +649,11 @@ private:
 // wire-конверсия, как у low::GetField); причина — в реестре хоста.
 // Cost: один верб Guard + одно чтение поля, без аллокаций.
 // Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: игровой поток (фаза тика), как любое чтение полей сущностей.
+// Price: один верб Guard + одно чтение поля, без аллокаций.
+// Source: —
 template <schema::FieldId Id, ReasonTag R,
           typename T = typename schema::FieldTrait<Id>::ValueType>
   requires std::is_trivially_copyable_v<T>
@@ -670,6 +675,11 @@ fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod) noexcept {
 // причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
 // Cost: один верб Guard сверх стоимости самого шага.
 // Thread: любой, где законен task.Step().
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб Guard сверх стоимости самого шага.
+// Source: —
 template <ReasonTag R, typename Task>
 bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
   const auto *api = detail::Api();
@@ -689,6 +699,11 @@ bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
 // причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
 // Cost: один верб Guard сверх стоимости самой отмены.
 // Thread: любой, где законен task.Cancel().
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб Guard сверх стоимости самой отмены.
+// Source: —
 template <ReasonTag R, typename Task>
 bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
   const auto *api = detail::Api();
@@ -709,6 +724,11 @@ bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
 // verb=Call); вызовы через таблицу — обычные вербы со своими причинами.
 // Cost: один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 // Thread: как у вызываемого верба.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
+// Source: —
 template <ReasonTag R>
 const dota::detail::CoreApiTable *Table(R) noexcept {
   const auto *api = detail::Api();

@@ -122,6 +122,11 @@ struct SoundId {
 // Low-level: FNV-1a over the string; pure header code.
 // Cost: no allocation, no verbs, no locks; constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocation, no verbs, no locks; constexpr.
+// Source: —
 constexpr ParticleId ParseParticleId(std::string_view s) noexcept {
     return ParticleId::Of(s);
 }
@@ -130,6 +135,11 @@ constexpr ParticleId ParseParticleId(std::string_view s) noexcept {
 // Low-level: FNV-1a over the string; pure header code.
 // Cost: no allocation, no verbs, no locks; constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocation, no verbs, no locks; constexpr.
+// Source: —
 constexpr SoundId ParseSoundId(std::string_view s) noexcept {
     return SoundId::Of(s);
 }

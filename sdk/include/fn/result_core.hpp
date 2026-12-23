@@ -193,6 +193,11 @@ public:
     // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
     // Cost: zero (one resume + destroy, no allocation).
     // Thread: any (synchronous ramp: resumes inline on the caller thread).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one resume + destroy, no allocation).
+    // Source: —
     FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     // Defined in fn/result_ops.hpp.
@@ -310,6 +315,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
         return Tap(std::forward<FnT>(fn));
@@ -318,6 +328,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
         return std::move(*this).Tap(std::forward<FnT>(fn));
@@ -326,6 +341,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
         return TapErr(std::forward<FnT>(fn));
@@ -334,6 +354,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
         return std::move(*this).TapErr(std::forward<FnT>(fn));
@@ -343,33 +368,63 @@ public:
     // Low-level: none (small copy/move).
     // Cost: one move/copy of T.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: one move/copy of T.
+    // Source: —
     Option<T> Ok() const& { return OkOption(); }
     // What: value as Option (Some on Ok, empty on Err).
     // Low-level: none (small copy/move).
     // Cost: one move/copy of T.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: one move/copy of T.
+    // Source: —
     Option<T> Ok() && { return std::move(*this).OkOption(); }
     // What: error as Option (Some on Err, empty on Ok).
     // Low-level: none (small copy/move).
     // Cost: one move/copy of E.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: one move/copy of E.
+    // Source: —
     Option<E> Err() const& { return ErrOption(); }
     // What: error as Option (Some on Err, empty on Ok).
     // Low-level: none (small copy/move).
     // Cost: one move/copy of E.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: one move/copy of E.
+    // Source: —
     Option<E> Err() && { return std::move(*this).ErrOption(); }
 
     // What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
     // Low-level: none (direct call).
     // Cost: one predicate + one error build on rejection.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: one predicate + one error build on rejection.
+    // Source: —
     template <typename PredT, typename MakeErrT>
     Result Filter(PredT&& pred, MakeErrT&& make_err) const&;
     // What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
     // Low-level: none (direct call). The predicate observes (const T&).
     // Cost: one predicate + one error build on rejection.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: one predicate + one error build on rejection.
+    // Source: —
     template <typename PredT, typename MakeErrT>
     Result Filter(PredT&& pred, MakeErrT&& make_err) &&;
 
@@ -377,16 +432,31 @@ public:
     // Low-level: promise await_transform; appends loc to a Fault trace.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one pointer + source_location).
+    // Source: —
     detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::current()) const& noexcept;
     // What: named early-exit point; co_await it to return the error (SAM-184).
     // Low-level: promise await_transform; appends loc to a Fault trace.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one pointer + source_location).
+    // Source: —
     detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::current()) & noexcept;
     // What: named early-exit point; co_await it to return the error (SAM-184).
     // Low-level: promise await_transform; appends loc to a Fault trace.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one pointer + source_location).
+    // Source: —
     detail::ResTryMove<T, E> Try(std::source_location loc = std::source_location::current()) && noexcept;
 };
 
@@ -525,6 +595,11 @@ public:
     // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
     // Cost: zero (one resume + destroy, no allocation).
     // Thread: any (synchronous ramp: resumes inline on the caller thread).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one resume + destroy, no allocation).
+    // Source: —
     FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     // Defined in fn/result_ops.hpp (single definition; see SAM-103 owner fix).
@@ -595,6 +670,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
         return Tap(std::forward<FnT>(fn));
@@ -603,6 +683,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
         return std::move(*this).Tap(std::forward<FnT>(fn));
@@ -611,6 +696,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
         return TapErr(std::forward<FnT>(fn));
@@ -619,6 +709,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
     template <typename FnT>
     Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
         return std::move(*this).TapErr(std::forward<FnT>(fn));
@@ -628,6 +723,11 @@ public:
     // Low-level: promise await_transform; appends loc to a Fault trace.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one pointer + source_location).
+    // Source: —
     detail::ResVoidTryConst<E> Try(std::source_location loc = std::source_location::current()) const noexcept;
 };
 

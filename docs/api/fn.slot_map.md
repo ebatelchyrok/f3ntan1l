@@ -94,7 +94,7 @@ constexpr size_t Len() const noexcept { return count_; }
 - **What:** What: live element count, fn spelling.
 - **Low-level:** Low-level: header load, no host verbs.
 - **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread.
+- **Thread:** Thread: any thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -162,7 +162,7 @@ template <typename... Args> Option<Handle<Tag>> Emplace(Args &&...args) noexcept
 - **What:** What: build a T in a free slot and hand out a generational handle.
 - **Low-level:** Low-level: placement new into the free-list head slot.
 - **Cost:** Cost: O(1); null Option when full or T is not nothrow-constructible.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -247,7 +247,7 @@ Option<T *> Get(WeakRef w) noexcept { return Get(w.h); }
 - **What:** What: resolve a weak handle to a live object, empty when stale.
 - **Low-level:** Low-level: index + generation compare on the wrapped handle, no lookup.
 - **Cost:** Cost: O(1), branch-predictable on live handles.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -264,7 +264,7 @@ Option<const T *> Get(WeakRef w) const noexcept { return Get(w.h); }
 - **What:** What: resolve a weak handle without mutable access, empty when stale.
 - **Low-level:** Low-level: index + generation compare on the wrapped handle, no lookup.
 - **Cost:** Cost: O(1), branch-predictable on live handles.
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -281,7 +281,7 @@ bool Contains(WeakRef w) const noexcept { return Contains(w.h); }
 - **What:** What: true when the weak handle still names its live object.
 - **Low-level:** Low-level: index + generation compare on the wrapped handle, no lookup.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: owning thread only.
+- **Thread:** Thread: owning thread only. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

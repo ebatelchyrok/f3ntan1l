@@ -60,7 +60,7 @@ template <typename TalentT> bool Talent() const noexcept {
 - **What:** What: Same typed check under the historical name.
 - **Low-level:** Low-level: Has<Talent> after the same [SAM181-E01] guards, so a
 - **Cost:** Cost: no allocation; one level read.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
@@ -94,7 +94,7 @@ template <typename Talent> static constexpr int TalentTier() noexcept {
 - **What:** What: Unlock level of the talent type T for this hero (10/15/20/25).
 - **Low-level:** Low-level: TalentTierOf(T::kId).
 - **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread; static table data.
+- **Thread:** Thread: any thread; static table data. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -196,7 +196,7 @@ Speed BaseMoveSpeed() const noexcept {
 - **What:** What: Static base move speed from the hero table (default 300 when no row).
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
-- **Thread:** Thread: any thread; static table data.
+- **Thread:** Thread: any thread; static table data. Thread level: Any
 - **Unit:** Speed (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
@@ -213,7 +213,7 @@ Distance BaseAttackRange() const noexcept {
 - **What:** What: Static base attack range from the hero table (default 150 when no row).
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
-- **Thread:** Thread: any thread; static table data.
+- **Thread:** Thread: any thread; static table data. Thread level: Any
 - **Unit:** Distance (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
@@ -230,7 +230,7 @@ Distance BaseVisionDay() const noexcept {
 - **What:** What: Static daytime vision radius from the hero table (default 1800 when no row).
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
-- **Thread:** Thread: any thread; static table data.
+- **Thread:** Thread: any thread; static table data. Thread level: Any
 - **Unit:** Distance (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
@@ -247,7 +247,7 @@ Distance BaseVisionNight() const noexcept {
 - **What:** What: Static night vision radius from the hero table (default 800 when no row).
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
-- **Thread:** Thread: any thread; static table data.
+- **Thread:** Thread: any thread; static table data. Thread level: Any
 - **Unit:** Distance (тип возврата)
 - **Thread level:** Any
 - **Phase:** —

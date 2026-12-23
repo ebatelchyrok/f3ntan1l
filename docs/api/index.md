@@ -6,9 +6,9 @@ Headers under `detail/` and `generated/` are out of scope
 
 ## Поля кодогена (SAM-222, план v3 §D-22) — приоритет источников
 
-1. строка `Unit:`/`Thread level:`/`Phase:`/`Price:`/`Source:` в док-блоке заголовка (её же показывает clangd);
+1. строка `Unit:`/`Thread level:`/`Phase:`/`Price:`/`Source:` в док-блоке заголовка — `tools/api_docs.py --annotate-headers` материализует её в каждую документированную функцию, `--check` гейтит свежесть (ту же строку показывает clangd в подсказке IDE);
 2. `docs/api/ir_enrichment.json` (`--write-enrichment` собирает её из тел функций);
-3. вывод: единица — из типа возврата (только настоящие единицы измерения: `Distance`/`Duration`/`Damage`/`Mana`/`Health`/`Gold`/… — та же сигнатура, что в подсказке IDE); уровень/фаза — из строки `Thread:` (включая русские); цена — из строки `Cost:`; источник — токены `SpecialKey::…`/`FieldId::…`/`fields::…` из тела и дока.
+3. вывод: единица — из типа возврата (только настоящие единицы измерения: `Distance`/`Duration`/`Damage`/`Mana`/`Health`/`Gold`/…; сырые типы вроде `float`/`bool` единицей не считаются); уровень/фаза — из строки `Thread:` (включая русские); цена — из строки `Cost:`; источник — токены `SpecialKey::…`/`FieldId::…`/`fields::…` из тела и дока. Пункт 3 виден на странице всегда, в подсказке IDE — только у документированных функций (пункт 1).
 - версия патча — `Since:` (только страница: IR `since_patch` + Dota build из `source2-dump/EXPECTED_REVISION`: сейчас build 11300839).
 - «—» означает отсутствие данных (нет единицы / нет бэкинга / функция без док-блока из allowlist-долга), а не пропуск генератора.
 
@@ -133,6 +133,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/ui_types.hpp` | 2 | 0 |
 | `sdk/include/dota/units.hpp` | 41 | 0 |
 | `sdk/include/dota/user_panel.hpp` | 46 | 46 |
+| `sdk/include/dota/utility.hpp` | 25 | 25 |
 | `sdk/include/dota/value_kinds.hpp` | 40 | 40 |
 | `sdk/include/dota/vscript_entities.hpp` | 72 | 0 |
 | `sdk/include/dota/vscript_global.hpp` | 9 | 0 |
@@ -219,4 +220,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 5133 functions, 1932 documented.
+Total: 5158 functions, 1957 documented.

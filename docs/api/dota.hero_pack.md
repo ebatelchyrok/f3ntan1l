@@ -9,7 +9,7 @@ constexpr bool valid() const noexcept { return spec != nullptr; }
 - **What:** What: Reports whether the pack holds a known hero (spec row present).
 - **Low-level:** Low-level: null check on the spec pointer; no verbs.
 - **Cost:** Cost: O(1), no allocation.
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -43,7 +43,7 @@ template <typename HeroT> inline HeroPack For() noexcept {
 - **What:** What: Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId).
 - **Low-level:** Low-level: forwards to For(HeroT::kHeroId); no verbs beyond the id overload.
 - **Cost:** Cost: no allocation; same as For(HeroId).
-- **Thread:** Thread: any thread; table rows are immutable for the process lifetime.
+- **Thread:** Thread: any thread; table rows are immutable for the process lifetime. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -60,7 +60,7 @@ inline size_t ComboSeed(HeroId hero, CHero me, CAbility *out, size_t cap) noexce
 - **What:** What: Fills out with the hero's combo-ready abilities (caller storage), disables first and ultimate last.
 - **Low-level:** Low-level: CNPC::AbilitiesInto into a fixed stack buffer, then traits::SpecOf flags;
 - **Cost:** Cost: no allocation; one entity read plus one spec lookup per ability, all caller-owned buffers.
-- **Thread:** Thread: game thread, tick phase that may read entities.
+- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.

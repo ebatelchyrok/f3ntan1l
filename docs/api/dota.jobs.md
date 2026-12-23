@@ -43,7 +43,7 @@ inline bool pool_info(JobsPoolInfo* out) noexcept {
 - **What:** What: снимок состояния пула (число воркеров, очереди, флаги потоков).
 - **Low-level:** Low-level: прямое чтение CoreApiTable->Jobs_PoolInfo с проверкой на nullptr.
 - **Cost:** Cost: один верб + старт пула при первом вызове; O(воркеры).
-- **Thread:** Thread: любой поток; вне пула worker_index = kNoWorker.
+- **Thread:** Thread: любой поток; вне пула worker_index = kNoWorker. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -60,7 +60,7 @@ inline bool pool_stats(JobsPoolStats* out) noexcept {
 - **What:** What: счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек.
 - **Low-level:** Low-level: прямое чтение CoreApiTable->Jobs_PoolStats с проверкой на nullptr.
 - **Cost:** Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
-- **Thread:** Thread: любой поток; под гонкой приблизительно, в покое точно.
+- **Thread:** Thread: любой поток; под гонкой приблизительно, в покое точно. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -281,7 +281,7 @@ inline constexpr Lane LaneOf(TaskPriority p) noexcept {
 - **What:** What: транспортная полоса для логического приоритета (SAM-163, R-02).
 - **Low-level:** Low-level: чистый switch над TaskPriority, хоста не касается.
 - **Cost:** Cost: constexpr, ноль на рантайме.
-- **Thread:** Thread: любой.
+- **Thread:** Thread: любой. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -298,7 +298,7 @@ static TaskDesc Single(void (*fn)(void*), void* ctx, uint64_t owner) noexcept {
 - **What:** What: задача на внешнем ctx (памятью владеет модуль); полоса Inherit.
 - **Low-level:** Low-level: JobsTaskDesc с fn/ctx/owner и lane = Inherit (хост резолвит
 - **Cost:** Cost: ноль (заполнение struct).
-- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
+- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -315,7 +315,7 @@ static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size, uint6
 - **What:** What: задача с inline-состоянием (до 64 байт); полоса Inherit.
 - **Low-level:** Low-level: JobsTaskDesc с копией bytes в state/state_size, ctx не нужен.
 - **Cost:** Cost: ноль (копия до 64 байт на стеке вызывающего).
-- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
+- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -332,7 +332,7 @@ TaskDesc& OnLane(Lane lane) noexcept {
 - **What:** What: явная транспортная полоса (перезаписывает Inherit из Single/Inline).
 - **Low-level:** Low-level: запись lane в JobsTaskDesc.
 - **Cost:** Cost: ноль.
-- **Thread:** Thread: любой.
+- **Thread:** Thread: любой. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -349,7 +349,7 @@ TaskDesc& WithDeadline(uint32_t tick) noexcept {
 - **What:** What: явный срок в тиках хоста (0 = без дедлайна).
 - **Low-level:** Low-level: запись deadline_tick в JobsTaskDesc.
 - **Cost:** Cost: ноль.
-- **Thread:** Thread: любой.
+- **Thread:** Thread: любой. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -366,7 +366,7 @@ TaskDesc& WithPriority(TaskPriority p) noexcept {
 - **What:** What: явный логический приоритет задачи (SAM-163, R-02).
 - **Low-level:** Low-level: LaneOf(p) в поле lane (перезаписывает Inherit).
 - **Cost:** Cost: ноль.
-- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit).
+- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -383,7 +383,7 @@ TaskDesc& WithPriority(TaskPriority p, uint32_t now_tick) noexcept {
 - **What:** What: приоритет со сроком по умолчанию (SAM-163, R-03): Reflex — тик
 - **Low-level:** Low-level: WithPriority(p) + WithDeadline по правилу выше.
 - **Cost:** Cost: ноль.
-- **Thread:** Thread: любой.
+- **Thread:** Thread: любой. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -400,7 +400,7 @@ TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
 - **What:** What: флаг кооперативной остановки (неатомарный, проверяется хостом).
 - **Low-level:** Low-level: запись stop_flag в JobsTaskDesc.
 - **Cost:** Cost: ноль.
-- **Thread:** Thread: любой (флаг читается воркером пула).
+- **Thread:** Thread: любой (флаг читается воркером пула). Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -468,7 +468,7 @@ inline bool pool_info(JobsPoolInfo& out) noexcept {
 - **What:** What: снимок состояния пула (число воркеров, очереди, флаги потоков).
 - **Low-level:** эталонный скрипт пишется целиком на core без спуска в low-level. Low-level: прямой вызов ll::pool_info, ноль скрытого состояния.
 - **Cost:** Cost: один верб + старт пула при первом вызове; O(воркеры).
-- **Thread:** Thread: любой поток; вне пула worker_index = kNoWorker.
+- **Thread:** Thread: любой поток; вне пула worker_index = kNoWorker. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -485,7 +485,7 @@ inline bool pool_stats(JobsPoolStats& out) noexcept {
 - **What:** What: счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек.
 - **Low-level:** Low-level: прямой вызов ll::pool_stats, ноль скрытого состояния.
 - **Cost:** Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
-- **Thread:** Thread: любой поток; под гонкой приблизительно, в покое точно.
+- **Thread:** Thread: любой поток; под гонкой приблизительно, в покое точно. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -502,7 +502,7 @@ inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
 - **What:** What: постановка задачи в пул (фасад Spawn: разовая работа с результатом
 - **Low-level:** Low-level: прямой вызов ll::spawn над CoreApiTable->Jobs_Spawn.
 - **Cost:** Cost: lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
-- **Thread:** Thread: любой поток; полоса читается из TaskDesc::lane.
+- **Thread:** Thread: любой поток; полоса читается из TaskDesc::lane. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

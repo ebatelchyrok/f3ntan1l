@@ -213,7 +213,7 @@ void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
 - **What:** What: inject the owner's reason slot so a parked frame carries it.
 - **Low-level:** Low-level: pointer store into the promise, no verbs.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -230,7 +230,7 @@ uint8_t StopReasonCode(uint8_t dflt) const noexcept {
 - **What:** What: raw cancellation-reason code from the owner's cancel source
 - **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -349,7 +349,7 @@ const char* SiteFile() const noexcept { return site_file_; }
 - **What:** What: файл пользовательского co_await (заголовок при прямом пути).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -366,7 +366,7 @@ uint32_t SiteLine() const noexcept { return site_line_; }
 - **What:** What: строка пользовательского co_await.
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -468,7 +468,7 @@ void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
 - **What:** What: inject the owner's reason slot so a parked frame carries it.
 - **Low-level:** Low-level: pointer store into the promise, no verbs.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -485,7 +485,7 @@ uint8_t StopReasonCode(uint8_t dflt) const noexcept {
 - **What:** What: raw cancellation-reason code from the owner's cancel source
 - **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -587,7 +587,7 @@ const char* SiteFile() const noexcept { return site_file_; }
 - **What:** What: файл пользовательского co_await (заголовок при прямом пути).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -604,7 +604,7 @@ uint32_t SiteLine() const noexcept { return site_line_; }
 - **What:** What: строка пользовательского co_await.
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: any.
+- **Thread:** Thread: any. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -689,7 +689,7 @@ template <typename T> typename Task<T>::ChildAwaiter Await( Task<T> &&t, std::so
 - **What:** What: co_await-адаптер с точкой вызова (точный AsyncFrame, R-16).
 - **Low-level:** Low-level: ChildAwaiter с source_location вызывающего, ни во что не lowers.
 - **Cost:** Cost: O(1).
-- **Thread:** Thread: owning thread.
+- **Thread:** Thread: owning thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

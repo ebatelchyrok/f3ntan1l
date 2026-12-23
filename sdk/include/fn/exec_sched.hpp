@@ -39,6 +39,11 @@ enum class OrderError : uint32_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char* Describe(ExecError e) noexcept {
     switch (e) {
     case ExecError::None: return "no error";
@@ -56,6 +61,11 @@ constexpr const char* Describe(ExecError e) noexcept {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char* Describe(CastError e) noexcept {
     switch (e) {
     case CastError::None: return "no error";
@@ -69,6 +79,11 @@ constexpr const char* Describe(CastError e) noexcept {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocations, no locks, constexpr.
+// Source: —
 constexpr const char* Describe(OrderError e) noexcept {
     switch (e) {
     case OrderError::None: return "no error";
@@ -322,6 +337,11 @@ struct InlineExec {
     // Low-level: direct call, no host verb.
     // Cost: one call, no allocations, no locks.
     // Thread: caller thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: caller thread, any tick phase.
+    // Price: one call, no allocations, no locks.
+    // Source: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn) fn(ctx);
     }
@@ -329,6 +349,11 @@ struct InlineExec {
     // Low-level: direct call, no host verb.
     // Cost: one call, no allocations, no locks.
     // Thread: caller thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: caller thread, any tick phase.
+    // Price: one call, no allocations, no locks.
+    // Source: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t) noexcept {
         if (fn) fn(ctx);
@@ -365,6 +390,11 @@ struct ReplayExec {
     // Cost: O(1), no allocations, no locks.
     // Thread: the single enqueuer thread; never concurrent with another
     // Enqueue or with Drain.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), no allocations, no locks.
+    // Source: —
     void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn == nullptr) return;
         if (buf == nullptr || size == nullptr) {
@@ -392,6 +422,11 @@ struct ReplayExec {
     // Low-level: plain loads/stores on the shared word, no host verb.
     // Cost: O(n) in queued tasks, no allocations, no locks.
     // Thread: the single drainer thread; never concurrent with Enqueue.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(n) in queued tasks, no allocations, no locks.
+    // Source: —
     uint32_t Drain() noexcept {
         if (buf == nullptr || size == nullptr) return 0;
         if ((*size & kDraining) != 0u) return 0;

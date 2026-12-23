@@ -240,6 +240,11 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     // Low-level: none (fixed array push).
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
     void TraceErr(std::source_location loc) noexcept {
         if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
             if (state_ == State::Err) PErr()->TracePush(loc.file_name(), static_cast<uint32_t>(loc.line()));
@@ -384,6 +389,11 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
 // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 // Cost: zero (one resume + destroy, no allocation).
 // Thread: any (synchronous ramp: resumes inline on the caller thread).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one resume + destroy, no allocation).
+// Source: —
 template <typename T, typename E>
 FN_NOINLINE Result<T, E> Result<T, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
@@ -570,6 +580,11 @@ Result<T, E>&& Result<T, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invoca
 // Low-level: none (direct call).
 // Cost: one predicate + one error build on rejection.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one predicate + one error build on rejection.
+// Source: —
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
 Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
@@ -587,6 +602,11 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
 // not consume the value, or the returned Ok would be moved-from.
 // Cost: one predicate + one error build on rejection.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one predicate + one error build on rejection.
+// Source: —
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
 Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
@@ -604,6 +624,11 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
 template <typename T, typename E>
 detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noexcept {
     return {this, loc};
@@ -612,6 +637,11 @@ detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noe
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
 template <typename T, typename E>
 detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
     return {this, loc};
@@ -620,6 +650,11 @@ detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
 template <typename T, typename E>
 detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept {
     return {this, loc};
@@ -629,6 +664,11 @@ detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept
 // Low-level: none (pure value).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
 inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
     return cond ? Result<void, Fault>::MakeOk() : Result<void, Fault>::MakeErr(fault);
 }
@@ -636,6 +676,11 @@ inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 // Low-level: none (pure value).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
 inline Result<void, Fault> Expect(bool cond, const char* why,
     std::source_location loc = std::source_location::current()) noexcept {
     return cond ? Result<void, Fault>::MakeOk()
@@ -680,6 +725,11 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     // Low-level: none (fixed array push).
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
     void TraceErr(std::source_location loc) noexcept {
         if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
             if (state_ == State::Err) PErr()->TracePush(loc.file_name(), static_cast<uint32_t>(loc.line()));
@@ -791,6 +841,11 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
 // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 // Cost: zero (one resume + destroy, no allocation).
 // Thread: any (synchronous ramp: resumes inline on the caller thread).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one resume + destroy, no allocation).
+// Source: —
 template <typename E>
 FN_NOINLINE Result<void, E> Result<void, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
@@ -948,6 +1003,11 @@ Result<void, E>&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
 template <typename E>
 detail::ResVoidTryConst<E> Result<void, E>::Try(std::source_location loc) const noexcept {
     return {this, loc};

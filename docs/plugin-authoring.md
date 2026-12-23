@@ -794,6 +794,8 @@ auto target = Enemies(me, 1200_u)
 fn::Hysteresis retreat{35_pct, 55_pct}; // член скрипта, не temporary
 fn::Edge danger_edge;
 fn::Latch<CHero> lock{2.0_s};
+bool near = false;         // контекст тика: враг рядом или нет
+float hp_pct_of_me = 1.0f; // контекст тика: наше здоровье [0, 1]
 
 if (danger_edge.Rising(near > 0)) { /* фронт, первый вызов молчит */ }
 if (retreat.Update(hp_pct_of_me)) { /* отступление без флипа */ }

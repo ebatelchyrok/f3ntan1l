@@ -264,7 +264,7 @@ inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noe
 - **What:** What: раскладывает байты снимка по колонкам (для строки профиля на колонку).
 - **Low-level:** Low-level: чистый sizeof-подсчёт над SoAEntityView, вербов не вызывает.
 - **Cost:** Cost: O(1), без аллокаций и локов.
-- **Thread:** Thread: любой; вид должен быть валиден на вызывающем потоке.
+- **Thread:** Thread: любой; вид должен быть валиден на вызывающем потоке. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -281,7 +281,7 @@ double changed_fraction() const noexcept {
 - **What:** What: доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов.
 - **Low-level:** Low-level: чистое деление полей отчёта, вербов не вызывает.
 - **Cost:** Cost: O(1), без аллокаций и локов.
-- **Thread:** Thread: любой.
+- **Thread:** Thread: любой. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -298,7 +298,7 @@ inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev, const
 - **What:** What: считает изменившиеся ячейки между двумя видами (поэлементное !=).
 - **Low-level:** Low-level: прямое чтение SoA-буферов обоих видов, вербов не вызывает.
 - **Cost:** Cost: O(rows) сравнений, без аллокаций и локов.
-- **Thread:** Thread: любой; оба вида должны быть валидны на вызывающем потоке.
+- **Thread:** Thread: любой; оба вида должны быть валидны на вызывающем потоке. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -315,7 +315,7 @@ inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes, size_t chunk_byt
 - **What:** What: считает куски/таблицу/фрагментацию для заданного размера куска.
 - **Low-level:** Low-level: чистая целочисленная арифметика, вербов не вызывает.
 - **Cost:** Cost: O(1), без аллокаций и локов.
-- **Thread:** Thread: любой.
+- **Thread:** Thread: любой. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

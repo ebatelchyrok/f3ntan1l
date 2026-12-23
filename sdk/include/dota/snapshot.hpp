@@ -213,6 +213,11 @@ struct SnapshotColumnReport {
 // Low-level: чистый sizeof-подсчёт над SoAEntityView, вербов не вызывает.
 // Cost: O(1), без аллокаций и локов.
 // Thread: любой; вид должен быть валиден на вызывающем потоке.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций и локов.
+// Source: —
 inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noexcept {
 #if defined(DOTA_NO_SNAPSHOT_COUNTERS)
     return SnapshotColumnReport{};
@@ -252,6 +257,11 @@ struct SnapshotChangeReport {
     // Low-level: чистое деление полей отчёта, вербов не вызывает.
     // Cost: O(1), без аллокаций и локов.
     // Thread: любой.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1), без аллокаций и локов.
+    // Source: —
     double changed_fraction() const noexcept {
         return total_cells == 0 ? 0.0
                                 : static_cast<double>(changed_cells) /
@@ -263,6 +273,11 @@ struct SnapshotChangeReport {
 // Low-level: прямое чтение SoA-буферов обоих видов, вербов не вызывает.
 // Cost: O(rows) сравнений, без аллокаций и локов.
 // Thread: любой; оба вида должны быть валидны на вызывающем потоке.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(rows) сравнений, без аллокаций и локов.
+// Source: —
 inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev,
                                                  const SnapshotView& cur) noexcept {
 #if defined(DOTA_NO_SNAPSHOT_COUNTERS)
@@ -321,6 +336,11 @@ struct SnapshotChunkPlan {
 // Low-level: чистая целочисленная арифметика, вербов не вызывает.
 // Cost: O(1), без аллокаций и локов.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1), без аллокаций и локов.
+// Source: —
 inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes,
                                             size_t chunk_bytes) noexcept {
 #if defined(DOTA_NO_SNAPSHOT_COUNTERS)

@@ -59,6 +59,11 @@ enum class TickPhase : uint8_t {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: нет аллокаций, нет блокировок.
+// Source: —
 constexpr std::string_view TickPhaseName(TickPhase p) noexcept {
     switch (p) {
     case TickPhase::Unknown: return "unknown";
@@ -94,6 +99,11 @@ struct TickLate {
     // Low-level: вычитание номеров тиков, без вербов хоста.
     // Cost: нет аллокаций, нет блокировок.
     // Thread: игровой поток, фаза Decide.
+    // Unit: —
+    // Thread level: Game
+    // Phase: игровой поток, фаза Decide.
+    // Price: нет аллокаций, нет блокировок.
+    // Source: —
     constexpr uint32_t LateByTicks(uint32_t now_tick) const noexcept {
         return now_tick >= from_tick ? now_tick - from_tick : 0;
     }

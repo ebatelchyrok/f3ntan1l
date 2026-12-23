@@ -9,7 +9,7 @@ inline dota::Task<BrickStatus> AsTask(Node &node, uint32_t timeout_ticks = 150) 
 - **What:** What: задача поверх узла; отмена обёртки отменяет узел.
 - **Low-level:** Low-level: co_await NodeDone + Defer-гард, без вербов сверх GameTick.
 - **Cost:** Cost: один кадр + диспетч на тик пока узел не терминален.
-- **Thread:** Thread: создание — любое; Step — игровой тик.
+- **Thread:** Thread: создание — любое; Step — игровой тик. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** создание — любое; Step — игровой тик.
@@ -26,7 +26,7 @@ template <typename T> bool AsSignal(const dota::Task<T> &task, Signal<T> &out) {
 - **What:** What: скопировать результат завершённой задачи в сигнал.
 - **Low-level:** Low-level: чтение Option + Signal::Set, без вербов.
 - **Cost:** Cost: одна копия T при наличии значения; без аллокаций.
-- **Thread:** Thread: owning thread сигнала.
+- **Thread:** Thread: owning thread сигнала. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -43,7 +43,7 @@ inline Node AsNode(uint64_t name, BrickStatus status, uint64_t reason = 0, float
 - **What:** What: построить узел из имени и статуса.
 - **Low-level:** Low-level: Node + SetStatus, без вербов.
 - **Cost:** Cost: O(1), без аллокаций.
-- **Thread:** Thread: owning thread.
+- **Thread:** Thread: owning thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -60,7 +60,7 @@ inline Node AsNode(uint64_t name, const Signal<BrickStatus> &sig, float time_sec
 - **What:** What: построить узел из имени и сигнала BrickStatus.
 - **Low-level:** Low-level: Node + SetStatus, без вербов.
 - **Cost:** Cost: O(1), без аллокаций.
-- **Thread:** Thread: owning thread.
+- **Thread:** Thread: owning thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -77,7 +77,7 @@ template <typename T> Node AsNode(uint64_t name, const dota::Task<T> &task, floa
 - **What:** What: построить узел из имени и живости задачи.
 - **Low-level:** Low-level: чтение IsRunning/IsDone/Result, без вербов.
 - **Cost:** Cost: O(1), без аллокаций.
-- **Thread:** Thread: owning thread.
+- **Thread:** Thread: owning thread. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -94,7 +94,7 @@ bool Push(const T &msg) noexcept( std::is_nothrow_copy_assignable_v<T>) {
 - **What:** What: доставить запись (false — ящик полон, запись отброшена).
 - **Low-level:** Low-level: Mailbox::TryPush, без вербов.
 - **Cost:** Cost: O(1), одна копия T, без аллокаций.
-- **Thread:** Thread: owning thread ящика.
+- **Thread:** Thread: owning thread ящика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -111,7 +111,7 @@ size_t Size() const noexcept { return box != nullptr ? box->Size() : 0; }
 - **What:** What: число недоставленных (непрочитанных) записей.
 - **Low-level:** Low-level: Mailbox::Size, без вербов.
 - **Cost:** Cost: нет.
-- **Thread:** Thread: owning thread ящика.
+- **Thread:** Thread: owning thread ящика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -128,7 +128,7 @@ template <typename T, size_t N> MessageSink<T, N> AsMessageSink(dota::svc::Mailb
 - **What:** What: построить сток поверх ящика.
 - **Low-level:** Low-level: указатель, без вербов.
 - **Cost:** Cost: нет.
-- **Thread:** Thread: owning thread ящика.
+- **Thread:** Thread: owning thread ящика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
@@ -145,7 +145,7 @@ constexpr fn::BrickStatus ToBrickStatus(TicketState s) noexcept {
 - **What:** What: единый статус кирпичей из состояния тикета (Queued/Sent/Acked/
 - **Low-level:** Low-level: чистый switch, без вербов хоста.
 - **Cost:** Cost: нет аллокаций, нет блокировок, constexpr.
-- **Thread:** Thread: любой поток, любая фаза тика.
+- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
@@ -162,7 +162,7 @@ void Start() noexcept {
 - **What:** What: быстрый путь (сообщение уже в ящике), иначе встать на GameTick.
 - **Low-level:** Low-level: TryPop; GameTick().Enqueue на ожидание.
 - **Cost:** Cost: O(1) + диспетч на тик пока пусто.
-- **Thread:** Thread: игровой тик.
+- **Thread:** Thread: игровой тик. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой тик.
@@ -179,7 +179,7 @@ static void Dispatch(void *ctx) noexcept {
 - **What:** What: GameTick-диспетч: сообщение, кап бюджета или перепроверка.
 - **Low-level:** Low-level: TryPop + счётчик; re-enqueue пока pending.
 - **Cost:** Cost: O(1) на диспетч.
-- **Thread:** Thread: игровой тик.
+- **Thread:** Thread: игровой тик. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой тик.
@@ -196,7 +196,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) &&noexcept {
 - **What:** What: связать приём с получателем (rvalue-сендер).
 - **Low-level:** Low-level: построение Op, без вербов.
 - **Cost:** Cost: ноль (постановка — в Start).
-- **Thread:** Thread: игровой.
+- **Thread:** Thread: игровой. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
@@ -213,7 +213,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 - **What:** What: связать приём с получателем (константный доступ).
 - **Low-level:** Low-level: построение Op, без вербов.
 - **Cost:** Cost: ноль (постановка — в Start).
-- **Thread:** Thread: игровой.
+- **Thread:** Thread: игровой. Thread level: Game
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
@@ -230,7 +230,7 @@ template <typename T, size_t N> MailboxReceive<T, N> Mailbox<T, N>::Receive(uint
 - **What:** What: определение Mailbox::Receive (объявлена в services.hpp).
 - **Low-level:** Low-level: поля сендера, без вербов.
 - **Cost:** Cost: ноль.
-- **Thread:** Thread: owning thread ящика.
+- **Thread:** Thread: owning thread ящика. Thread level: Any
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —

@@ -44,21 +44,41 @@ class TimerWheel {
   // Low-level: reads now_.
   // Cost: O(1) field read.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1) field read.
+  // Source: —
   uint64_t Now() const noexcept { return now_; }
   // What: number of armed timers.
   // Low-level: reads pending_.
   // Cost: O(1) field read.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1) field read.
+  // Source: —
   uint32_t Pending() const noexcept { return pending_; }
   // What: timers scanned since the last ResetStats.
   // Low-level: reads visited_.
   // Cost: O(1) field read.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1) field read.
+  // Source: —
   uint64_t Visited() const noexcept { return visited_; }
   // What: zeroes the visited scan counter.
   // Low-level: visited_ = 0.
   // Cost: O(1).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void ResetStats() noexcept { visited_ = 0; }
 
   // Arm (re-arms linked nodes); false = null/quota.
@@ -66,6 +86,11 @@ class TimerWheel {
   // Low-level: Unlink then Place; quota rejects past MaxPending.
   // Cost: O(1) amortized; no heap.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1) amortized; no heap.
+  // Source: —
   bool Schedule(TimerNode* n, uint64_t at, void* ctx,
                 void (*fire)(void*) noexcept) noexcept {
     if (n == nullptr || fire == nullptr) return false;
@@ -85,6 +110,11 @@ class TimerWheel {
   // Low-level: Unlink (no-op when unlinked).
   // Cost: O(1).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void Cancel(TimerNode* n) noexcept { Unlink(n); }
 
   // Rebase after a backward clock jump (new match: GameTime/Tick reset to
@@ -94,6 +124,11 @@ class TimerWheel {
   // Low-level: detach all slots + overflow, recompute at_, re-place.
   // Cost: O(pending).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(pending).
+  // Source: —
   void Rebase(uint64_t now) noexcept {
     if (now >= now_) return;
     const uint64_t old = now_;
@@ -113,6 +148,11 @@ class TimerWheel {
   // Low-level: DrainOverflow/CascadeRange/DrainLvl0 then FireDue.
   // Cost: O(fired + levels).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(fired + levels).
+  // Source: —
   uint32_t Advance(uint64_t now) noexcept {
     if (now <= now_) return 0;
     const uint64_t from = now_;
@@ -135,6 +175,11 @@ class TimerWheel {
   // Low-level: ring splice.
   // Cost: O(1) ascending, O(n) worst case.
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1) ascending, O(n) worst case.
+  // Source: —
   static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
     n->head_ = head;
     if (*head == nullptr) {
@@ -170,6 +215,11 @@ class TimerWheel {
   // Low-level: ring pointer splice.
   // Cost: O(1).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   static void PopHead(TimerNode** head, TimerNode* n) noexcept {
     if (n->next_ == n)
       *head = nullptr;
@@ -187,6 +237,11 @@ class TimerWheel {
   // Low-level: clears the slot, breaks the ring.
   // Cost: O(1).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   static TimerNode* Detach(TimerNode*& slot) noexcept {
     TimerNode* h = slot;
     slot = nullptr;
@@ -198,6 +253,11 @@ class TimerWheel {
   // Low-level: per-slot splice via the ring tail (h->prev_), O(slots).
   // Cost: O(slots); no node visits.
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(slots); no node visits.
+  // Source: —
   TimerNode* GrabAll() noexcept {
     TimerNode* all = nullptr;
     auto grab = [&](TimerNode*& slot) {
@@ -217,6 +277,11 @@ class TimerWheel {
   // Low-level: PopHead plus pending_ decrement.
   // Cost: O(1).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void Unlink(TimerNode* n) noexcept {
     if (n == nullptr || n->head_ == nullptr || n->wheel_ != this) return;
     PopHead(n->head_, n);
@@ -228,6 +293,11 @@ class TimerWheel {
   // Low-level: horizon compare, slot index by stamp bits.
   // Cost: O(1).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void Place(TimerNode* n) noexcept {
     n->wheel_ = this;
     const uint64_t d = n->at_ - now_;
@@ -245,6 +315,11 @@ class TimerWheel {
   // Low-level: sorted-prefix walk with Place/MergeByAtSeq.
   // Cost: O(moved).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(moved).
+  // Source: —
   void DrainOverflow(uint64_t now, TimerNode** due) noexcept {
     for (;;) {
       TimerNode* h = overflow_;
@@ -264,6 +339,11 @@ class TimerWheel {
   // Low-level: per-node MergeByAtSeq/Place against now_.
   // Cost: O(chain length).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(chain length).
+  // Source: —
   void DrainChain(TimerNode* h, TimerNode** due) noexcept {
     for (TimerNode* n = h; n != nullptr;) {
       TimerNode* nx = n->next_;
@@ -284,6 +364,11 @@ class TimerWheel {
   // Low-level: Detach plus DrainChain per slot.
   // Cost: O(cascaded nodes).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(cascaded nodes).
+  // Source: —
   void CascadeRange(unsigned lvl, uint64_t from, uint64_t now,
                     TimerNode** due) noexcept {
     const uint64_t fb = from >> (lvl * Bits);
@@ -302,6 +387,11 @@ class TimerWheel {
   // Low-level: Detach plus DrainChain per slot.
   // Cost: O(fired slots).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(fired slots).
+  // Source: —
   void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
     const unsigned fb = static_cast<unsigned>(from & kMask);
     const unsigned nb = static_cast<unsigned>(now & kMask);
@@ -319,6 +409,11 @@ class TimerWheel {
   // Low-level: per-node at_ shift plus Place; pending_ untouched.
   // Cost: O(chain length).
   // Thread: game thread; wheel-internal.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(chain length).
+  // Source: —
   void RebaseChain(TimerNode* h, uint64_t old, uint64_t now) noexcept {
     for (TimerNode* n = h; n != nullptr;) {
       TimerNode* nx = n->next_;
@@ -337,6 +432,11 @@ class TimerWheel {
   // Low-level: PopHead loop; fire_ may Cancel/Schedule.
   // Cost: O(fired).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(fired).
+  // Source: —
   uint32_t FireDue(TimerNode** due) noexcept {
     uint32_t fired = 0;
     for (;;) {
@@ -377,6 +477,11 @@ struct TimerHub {
   // Low-level: Advance(++tick_now).
   // Cost: O(fired).
   // Thread: game thread; call once per tick.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread; call once per tick.
+  // Price: O(fired).
+  // Source: —
   void PumpTick() noexcept {
     ++tick_now;
     ticks.Advance(tick_now);
@@ -385,6 +490,11 @@ struct TimerHub {
   // Low-level: monotonic Advance(game_ns_now).
   // Cost: O(fired).
   // Thread: game thread; call per clock reading.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(fired).
+  // Source: —
   void PumpGameNs(uint64_t now_ns) noexcept {
     if (now_ns > game_ns_now) game_ns_now = now_ns;
     nanos.Advance(now_ns);
@@ -393,6 +503,11 @@ struct TimerHub {
   // Low-level: ticks.Pending() + nanos.Pending().
   // Cost: O(1).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   uint32_t Pending() const noexcept {
     return ticks.Pending() + nanos.Pending();
   }
@@ -404,6 +519,11 @@ struct TimerHub {
   // Low-level: compares against nanos.Now().
   // Cost: O(1).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   bool ClockRewound(uint64_t now_ns) const noexcept {
     return now_ns < nanos.Now();
   }
@@ -412,6 +532,11 @@ struct TimerHub {
   // Low-level: ticks.Cancel plus nanos.Cancel (wheel_ disambiguates).
   // Cost: O(1).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void Cancel(TimerNode* n) noexcept {
     ticks.Cancel(n);
     nanos.Cancel(n);
@@ -420,16 +545,31 @@ struct TimerHub {
   // Low-level: reads pump_armed_.
   // Cost: O(1) field read.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1) field read.
+  // Source: —
   bool pump_armed() const noexcept { return pump_armed_; }
   // What: marks the GameTick pump dispatch armed.
   // Low-level: pump_armed_ = true.
   // Cost: O(1).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void ArmPump() noexcept { pump_armed_ = true; }
   // What: marks the GameTick pump dispatch disarmed.
   // Low-level: pump_armed_ = false.
   // Cost: O(1).
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: O(1).
+  // Source: —
   void DisarmPump() noexcept { pump_armed_ = false; }
 
  private:
@@ -441,6 +581,11 @@ struct TimerHub {
   // Low-level: function-local static; COFF-safe.
   // Cost: none per call after the first.
   // Thread: game thread only.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: none per call after the first.
+// Source: —
 inline TimerHub& DefaultTimerHub() noexcept {
   static TimerHub hub;
   return hub;

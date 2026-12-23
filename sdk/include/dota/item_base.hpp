@@ -57,41 +57,81 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Low-level: wraps the same handle; no verbs.
     // Cost: no allocation; handle copy.
     // Thread: any thread; no entity read.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; handle copy.
+    // Source: —
     CItem AsItem() const noexcept { return CItem(this->h_); }
     // What: Returns the current charges of this item instance.
     // Low-level: CItem::Charges schema read.
     // Cost: no allocation; one schema read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one schema read.
+    // Source: —
     int32_t Charges() const noexcept { return CItem(this->h_).Charges(); }
     // What: Returns the inventory slot index holding this item.
     // Low-level: CItem::Slot schema read.
     // Cost: no allocation; one schema read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one schema read.
+    // Source: —
     int32_t Slot() const noexcept { return CItem(this->h_).Slot(); }
     // What: True when the item sits in one of the six active slots.
     // Low-level: CItem::InActiveSlot (slot index check).
     // Cost: no allocation; one schema read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one schema read.
+    // Source: —
     bool InActiveSlot() const noexcept { return CItem(this->h_).InActiveSlot(); }
     // What: True when the item sits in one of the three backpack slots.
     // Low-level: CItem::InBackpack (slot index check).
     // Cost: no allocation; one schema read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one schema read.
+    // Source: —
     bool InBackpack() const noexcept { return CItem(this->h_).InBackpack(); }
     // What: True when the item sits in one of the six stash slots.
     // Low-level: CItem::InStash (slot index check).
     // Cost: no allocation; one schema read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one schema read.
+    // Source: —
     bool InStash() const noexcept { return CItem(this->h_).InStash(); }
     // What: Typed readiness (cooldown elapsed, no post-damage block).
     // Low-level: CItem::IsReady.
     // Cost: no allocation; one verb read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one verb read.
+    // Source: —
     bool Ready() const noexcept { return CItem(this->h_).IsReady(); }
     // What: Returns the gold cost of this item.
     // Low-level: CItem::GetCost schema/table read.
     // Cost: no allocation; one read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one read.
+    // Source: —
     int32_t GetCost() const noexcept { return CItem(this->h_).GetCost(); }
 };
 
