@@ -21,8 +21,9 @@
 артефактом, вне дерева — префлайт, синтаксис-компиляция при наличии
 тулчейна на PATH и COFF-заглушка с теми же правами (честно помечена
 как stub). Каждый образ проверяется по U-02: запретные секции/импорты,
-счётчики hostile-cap, размер по тирам, DotaPluginEntry, связь
-манифест-образ; коды и страницы — через `f3n explain`.
+счётчики hostile-cap, лимиты загрузчика, DotaPluginEntry, связь
+манифест-образ (тир fn — только метка, не отказ); коды и страницы —
+через `f3n explain`.
 """
 
 from __future__ import annotations
@@ -426,7 +427,9 @@ def cmd_new(args: argparse.Namespace) -> int:
                      args.json, f"styles: {','.join(STYLES)}")
     seen: set[str] = set()
     caps_req: list[str] = []
-    for c in (args.caps or "kCapOrders").split(","):
+    # None (флаг не передан) — дефолт; "" (передан пустым) — usage-ошибка,
+    # а не молчаливый дефолт: иначе опечатка --caps "" собирает не те права.
+    for c in ("kCapOrders" if args.caps is None else args.caps).split(","):
         c = c.strip()
         if not c or c in seen:
             continue
@@ -523,16 +526,24 @@ _SAFE_EXTERNAL = frozenset({
 
 
 def _tier_pins() -> tuple[int, int, int]:
-    """(T0, T1, T2) бюджеты размера из docs/fn_tiers.json (U-02)."""
+    """(T0, T1, T2) бюджеты размера из docs/fn_tiers.json (U-02).
+
+    Это суммы байтов ИСХОДНИКОВ fn/*.hpp (считает tools/fn_tier_size.py),
+    а не лимит скомпилированного образа: тир годится только для метки,
+    отказ аудита по нему запрещён (загрузчик — единственный источник
+    лимитов образа: 32MB файл / 64MB образ, см. _check_image).
+    """
     try:
         pins = json.loads((REPO / "docs" / "fn_tiers.json").read_text(encoding="utf-8"))
         return (int(pins["t0_lean"]), int(pins["t1"]), int(pins["all"]))
     except (OSError, ValueError, KeyError, TypeError):
-        return (88354, 294371, 1362233)
+        # shortcut: копия пинов на случай нечитаемого JSON (fn_tier_size.py
+        # --check держит JSON свежим; при расхождении обновить и фолбэк).
+        return (88354, 294371, 1480517)
 
 
 def _image_tier(size: int) -> str:
-    """Класс размера образа по тирам fn (T0/T1/T2/over)."""
+    """Метка размера образа по тирам fn (T0/T1/T2/over) — только отчётность."""
     t0, t1, t2 = _tier_pins()
     if size <= t0:
         return "T0"
@@ -557,9 +568,11 @@ def _check_image(path: Path, req: list | None = None,
                  opt: list | None = None) -> list[tuple[str, str]]:
     """COFF image audit -> [(code, text)]; empty = clean (E1000).
 
-    U-02: запретные секции/импорты, счётчики hostile-cap, размер по тирам,
-    наличие DotaPluginEntry (E1010), связь манифест-образ (E1019 — только
-    когда переданы req/opt из JSON-карточки).
+    U-02: запретные секции/импорты, счётчики hostile-cap, лимиты загрузчика
+    (E1012 файл / E1013 образ), наличие DotaPluginEntry (E1010), связь
+    манифест-образ (E1019 — только когда переданы req/opt из JSON-карточки).
+    Тир fn (_image_tier) — только метка в отчёте, не отказ: пины тиров —
+    байты исходников, а не лимит .obj.
     """
     try:
         data = path.read_bytes()
@@ -570,10 +583,6 @@ def _check_image(path: Path, req: list | None = None,
     if len(data) > _MAX_OBJ_FILE_BYTES:
         return [("E1012", f"объект {len(data)} байт > лимита загрузчика "
                           f"({_MAX_OBJ_FILE_BYTES})")]
-    if _image_tier(len(data)) == "over":
-        t0, t1, t2 = _tier_pins()
-        return [("E1013", f"образ {len(data)} байт вне бюджетов тиров "
-                          f"(T0 {t0}/T1 {t1}/T2 {t2}; подробнее: f3n explain E1013)")]
     try:
         machine, nsec, _, symptr, nsyms, _, _ = struct.unpack_from("<HHIIIHH", data, 0)
     except struct.error:
@@ -1002,9 +1011,15 @@ def _doctor_checks() -> list[dict]:
         "fix": "" if sys.version_info >= (3, 10) else "обновите python до 3.10+",
     })
     buck = shutil.which("buck2")
+    # buck2 нужен только для build --plugin (DLL+COFF); new/build --dir,
+    # test и pack работают без него — вне Windows его отсутствие лишь
+    # предупреждение, а не провал (иначе doctor красный на машине, где
+    # весь scaffold-конвейер зелёный).
     checks.append({
         "name": "buck2", "ok": buck is not None,
-        "detail": buck or "not in PATH",
+        "optional": os.name != "nt",
+        "detail": buck or ("not in PATH (нужен только для build --plugin)"
+                           if os.name != "nt" else "not in PATH"),
         "fix": "" if buck else "установите buck2 или добавьте в PATH (Windows: tools/buck2.exe, $env:BUCK2)",
     })
     cl = shutil.which("cl.exe") or shutil.which("clang-cl")
@@ -1167,31 +1182,39 @@ def cmd_watch(args: argparse.Namespace) -> int:
         return f3n_watch.watch(Path(args.src), Path(args.dest), args.poll,
                                args.once, args.run, cycle)
     # --json: one JSON object per sync event (CI-readable hot-reload log).
+    # Тот же цикл, что f3n_watch.watch: edit-cycle считается от предыдущего
+    # сканирования (ожидание поллинга + sync + rerun) и пишется всегда,
+    # а не только при --run.
     import time as _time
     src, dest = Path(args.src), Path(args.dest)
     if args.poll <= 0:
         _emit({"ok": False, "code": "F3N_USAGE",
                "error": "--poll must be positive"}, True)
-        return 2
+        return 1
     known: str | None = None
     rerun_code = 0
+    prev_scan: float | None = None
     try:
         while True:
+            scan_start = _time.perf_counter()
             known, changed, note = f3n_watch.sync_once(src, dest, known)
             if note != "unchanged":
                 _emit({"ok": True, "synced": changed, "src": str(src),
                        "dest": str(dest), "note": note}, True)
             if changed and args.run:
-                rerun_code, _secs = f3n_watch.run_rerun(args.run)
+                rerun_code, _ = f3n_watch.run_rerun(args.run)
                 if rerun_code != 0:
                     _emit({"ok": False, "code": "F3N_BUILD",
                            "error": f"rerun exited {rerun_code}, keeping watch"},
                           True)
-                f3n_watch.record_cycle(cycle, _secs, note)
+            if changed:
+                base = prev_scan if prev_scan is not None else scan_start
+                f3n_watch.record_cycle(cycle, _time.perf_counter() - base, note)
             if args.once:
                 if known is None:
                     return 1
                 return 1 if rerun_code != 0 else 0
+            prev_scan = scan_start
             _time.sleep(args.poll)
     except KeyboardInterrupt:
         return 0
@@ -1305,6 +1328,10 @@ def self_test() -> int:
               cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps"), caps=",")) == 2)
         check("new-empty-caps-blanks",
               cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps2"), caps=" , ,")) == 2)
+        # An explicitly passed --caps "" must not silently become the
+        # default: it is the same usage error as ",".
+        check("new-empty-caps-str",
+              cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps3"), caps="")) == 2)
         check("caps-expr-empty", _caps_expr([]) == "0")
         # Declared caps parse out of the scaffold for the --plugin E1019 link.
         req, opt = _source_caps(_render_plugin("t", "plugin", "think",
@@ -1469,12 +1496,33 @@ def self_test() -> int:
                              run=sys.executable + " -c 'pass'",
                              cycle_out=str(cyc))) == 0 and
               len(cyc.read_text(encoding="utf-8").splitlines()) == 1)
+        # --json watch keeps the same loop contract: edit-cycle is written
+        # with or without --run, and a non-positive poll is exit 1.
+        cyc2 = Path(td) / "cycle_json.jsonl"
+        check("watch-json-cycle-out",
+              cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True,
+                             json=True, cycle_out=str(cyc2))) == 0 and
+              len(cyc2.read_text(encoding="utf-8").splitlines()) == 1)
+        check("watch-json-bad-poll",
+              cmd_watch(_ns(src="a", dest="b", poll=0, json=True)) == 1)
+        # Tier pins are source bytes (fn_tier_size.py), not an image limit:
+        # _check_image must not reject on them, and the pins must match
+        # the JSON the gate keeps fresh (no stale fallback in reports).
+        pins = json.loads((REPO / "docs" / "fn_tiers.json").read_text(
+            encoding="utf-8"))
+        check("tier-pins-fresh",
+              _tier_pins() == (pins["t0_lean"], pins["t1"], pins["all"]))
 
     # doctor names a cause + fix on a toolchain-less PATH.
     checks = _doctor_checks()
     check("doctor-shape", all({"name", "ok", "detail", "fix"} <= set(c) for c in checks))
     check("doctor-causes-have-fixes",
           all(c["fix"] for c in checks if not c["ok"]))
+    # buck2 gates only build --plugin; the scaffold flow (new/build --dir,
+    # test/pack) works without it, so off Windows it warns instead of fails.
+    if os.name != "nt":
+        _buck = next(c for c in checks if c["name"] == "buck2")
+        check("doctor-buck2-optional", _buck.get("optional") is True)
     # Compiler floor: too old fails, fresh passes, unknown stays silent-ok.
     check("cxx-floor-msvc-new",
           _cxx_floor_status("Microsoft (R) C/C++ Optimizing Compiler "
