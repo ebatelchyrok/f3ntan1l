@@ -125,7 +125,7 @@ inline DangerField PathDanger(Vector a, Vector b) noexcept {
   DangerField out{};
   out.safest = a;
 
-  const CHero local = World::LocalHero();
+  const CHero local = ::dota::Heroes::GetLocal();
   const Enum::TeamNum local_team =
       local ? local.Team() : Enum::TeamNum::None;
 
@@ -161,7 +161,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
   constexpr size_t kDirs = 8;
   constexpr float kTwoPi = 6.28318530717958647692f;
 
-  const CHero local = World::LocalHero();
+  const CHero local = ::dota::Heroes::GetLocal();
   const Enum::TeamNum local_team =
       local ? local.Team() : Enum::TeamNum::None;
 

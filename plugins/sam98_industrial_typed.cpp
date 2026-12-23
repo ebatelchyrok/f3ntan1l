@@ -144,7 +144,7 @@ public:
             last_heartbeat_et_ = now_e;
         }
 
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) {
             orbwalk_.Stop(dota::CancelReason::MatchEnd);
             return;
@@ -154,7 +154,7 @@ public:
         auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
-        for (CHero enemy : World::Heroes()
+        for (CHero enemy : ::dota::Entities::Heroes()
                                 .EnemiesOf(me)
                                 .Alive()
                                 .NotDormant()
@@ -196,7 +196,7 @@ public:
                     Render::FilledRect(Vec2{left_box.min.x, left_box.max.y + ShowcaseConfig::kBadgeGapY},
                                        Vec2{right_box.max.x, right_box.max.y + ShowcaseConfig::kBadgeHeight},
                                        c, ShowcaseConfig::kBadgeRounding);
-                    auto hp_text = fn::Fmt<24>("HP {}", enemy.Health().ValueOr(0));
+                    auto hp_text = fn::Fmt<24>("HP {}", enemy.Hp().ValueOr(0));
                     Render::Text(font_, ShowcaseConfig::kFontSize, hp_text.View(),
                                  Vec2{sp->x, sp->y - ShowcaseConfig::kHpLabelOffsetY}, Color::White());
                 });

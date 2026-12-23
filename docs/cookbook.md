@@ -62,7 +62,7 @@ void Tick(CHero me) {
 
   // Денай союзного крипа ниже 15% HP в радиусе атаки.
   const Distance range = me.AttackRange();
-  for (CNPC creep : World::LaneCreeps().AlliesOf(me).Alive()) {
+  for (CNPC creep : ::dota::Entities::LaneCreeps().AlliesOf(me).Alive()) {
     if (creep.HealthPct() < 0.15f &&
         me.DistanceTo(creep).units <= range.units) {
       me.Attack(creep);
@@ -285,7 +285,7 @@ if (auto vec = dota::detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
 
 ```cpp
 fn::SmallVec<CHero, 16> enemies;
-for (CHero h : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+for (CHero h : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
   if (enemies.Size() < 16)
     enemies.Push(h);
 }
@@ -303,7 +303,7 @@ for (size_t i = 1; i < enemies.Size(); ++i) {
 }
 
 if (enemies.Size() > 0 &&
-    score[best] >= static_cast<float>(enemies[best].Health().ValueOr(0))) {
+    score[best] >= static_cast<float>(enemies[best].Hp().ValueOr(0))) {
   if (auto ult = me.Ultimate())
     script::CastIfReady(ult, enemies[best]);
 }

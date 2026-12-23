@@ -321,7 +321,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
 
   UnitStream &BelowHealthPct(float pct_0_to_1) noexcept {
     return Where([pct_0_to_1](const TUnit &u) {
-      return u.MaxHealth().ValueOr(0) > 0 && u.HealthPct() < pct_0_to_1;
+      return u.MaxHp().ValueOr(0) > 0 && u.HealthPct() < pct_0_to_1;
     });
   }
 
@@ -401,7 +401,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
 
   fn::Option<TUnit> LowestHP() const noexcept {
     return MinOptionBy([](const TUnit &u) noexcept {
-      return static_cast<float>(u.Health().ValueOr(0));
+      return static_cast<float>(u.Hp().ValueOr(0));
     });
   }
 
@@ -411,7 +411,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
       if constexpr (requires { u.EffectiveHP(dmg_type); }) {
         return u.EffectiveHP(dmg_type);
       } else {
-        return static_cast<float>(u.Health().ValueOr(0));
+        return static_cast<float>(u.Hp().ValueOr(0));
       }
     });
   }

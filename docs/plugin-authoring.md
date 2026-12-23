@@ -26,12 +26,12 @@ class Sam63LionCombo {
 
 public:
   void OnUpdate() {
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive())
       return;
     if (auto lion = me.As<heroes::Lion>()) {
       auto enemies =
-          World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+          ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
       auto target = enemies.ClosestTo(me);
       if (!target.HasValue())
         return;
@@ -195,15 +195,15 @@ void OnKeyEvent(const KeyEvent&);
 CHero me = script::Me();
 if (!me) return;
 
-for (CHero enemy : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
   // ...
 }
 
-for (CNPC creep : World::LaneCreeps().InRadiusOf(me, 900_u)) {
+for (CNPC creep : ::dota::Entities::LaneCreeps().InRadiusOf(me, 900_u)) {
   // ...
 }
 
-auto towers  = World::Towers();
+auto towers  = ::dota::Entities::Towers();
 auto runes   = World::Runes();
 auto wards   = World::Wards();
 auto camps   = Camps::AllStream();

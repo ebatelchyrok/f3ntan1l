@@ -15,7 +15,7 @@ using namespace dota::literals;
 class Sam91LionTyped {
 public:
   void OnUpdate() {
-    CHero me = World::Me();
+    CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive())
       return;
     if (auto lion = World::Me<heroes::Lion>()) {
@@ -28,7 +28,7 @@ public:
       Damage finger_dmg = lion->Impale().DamageValue();
 
       const Distance range = finger.CastRange() + 150_u;
-      for (CHero foe : World::Heroes()
+      for (CHero foe : ::dota::Entities::Heroes()
                            .EnemiesOf(me)
                            .Alive()
                            .NotDormant()

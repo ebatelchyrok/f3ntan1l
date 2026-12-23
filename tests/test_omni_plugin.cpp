@@ -341,7 +341,7 @@ public:
         // Suite 4a аудитит этот .obj: externals обязаны остаться в whitelist.
         fn::Zone update_zone;
 
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) return;
         ++ticks_executed_;
 
@@ -550,7 +550,7 @@ public:
             if (auto popper = me.BestLinkensPopper(*enemy_hero); popper.HasValue() && enemy_hero->HasLinkensProtected()) {
                 (void)dota::combat::TryPopLinkens(me, *enemy_hero);
             }
-        } else if (auto enemy_creep = World::Creeps().EnemiesOf(me).Alive().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me)) {
+        } else if (auto enemy_creep = ::dota::Entities::Creeps().EnemiesOf(me).Alive().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me)) {
             target_opt = *enemy_creep;
         }
 
@@ -613,7 +613,7 @@ public:
 
     void OnDraw() {
         if (!enabled_.Get()) return;
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) return;
 
         Draw::Circle3D(me.Pos().ValueOr(Vector{}), TestPluginTuning::kRingRadius, Color::Cyan(), 2.0f);

@@ -87,7 +87,7 @@ public:
       for (const Vec3 &wp : pos_history_)
         trail.Push(wp);
 
-      const size_t nearby_count = World::Heroes()
+      const size_t nearby_count = ::dota::Entities::Heroes()
                               .EnemiesOf(me)
                               .Alive()
                               .NotDormant()
@@ -107,7 +107,7 @@ public:
     if (!me.CanCastSpells() || !me.CanUseItems())
       return;
 
-    auto enemies = World::Heroes()
+    auto enemies = ::dota::Entities::Heroes()
                        .EnemiesOf(me)
                        .Alive()
                        .NotDormant()
@@ -121,8 +121,8 @@ public:
 
     CHero target = *pick;
     last_seen_hp_.InsertOrAssign(static_cast<uint32_t>(target.Index()),
-                                 static_cast<float>(target.Health().ValueOr(0)));
-    if (target.Health().ValueOr(0) > cfg_.hp_cut.value)
+                                 static_cast<float>(target.Hp().ValueOr(0)));
+    if (target.Hp().ValueOr(0) > cfg_.hp_cut.value)
       return;
     if (auto hex = me.Item<items::Sheepstick>()) {
       if (hex->CanCastOn(target))

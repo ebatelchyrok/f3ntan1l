@@ -29,7 +29,7 @@ static_assert(!std::is_convertible_v<Duration, Distance>);
 static_assert(!std::is_convertible_v<Distance, Duration>);
 
 class TinkerTypedController {
-    nx::Sleeper order_cooldown_{};
+    fn::Sleeper order_cooldown_{};
 
 public:
     void OnUpdate(heroes::Tinker me) {

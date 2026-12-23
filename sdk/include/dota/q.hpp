@@ -1024,9 +1024,9 @@ public:
       using T = typename detail::LiveTarget<E>::type;
       const Handle h = detail::ElemKey<E>::Of(e);
       if constexpr (detail::MembersEqual<Member, &Unit::Hp>()) {
-        return static_cast<float>(CEntity(h).Health().ValueOr(int32_t{0}));
+        return static_cast<float>(CEntity(h).Hp().ValueOr(int32_t{0}));
       } else if constexpr (detail::MembersEqual<Member, &Unit::MaxHp>()) {
-        return static_cast<float>(CEntity(h).MaxHealth().ValueOr(int32_t{0}));
+        return static_cast<float>(CEntity(h).MaxHp().ValueOr(int32_t{0}));
       } else {
         // Member == &Unit::Mana (the caller checks the lane set).
         if constexpr (requires(T t) { t.Mana(); }) {

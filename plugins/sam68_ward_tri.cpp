@@ -41,7 +41,7 @@ class Sam68WardTri {
     // when the sighting is already a fog estimate.
     static float SpotScore(const map_data::MapWardSpot &spot) noexcept {
         float score = 0.0f;
-        for (CHero e : World::Heroes().EnemiesOf(World::LocalHero()).Alive()) {
+        for (CHero e : ::dota::Entities::Heroes().EnemiesOf(::dota::Heroes::GetLocal()).Alive()) {
             auto seen = awareness::LastSeen(e);
             if (!seen || !seen->is_valid) continue;
             const float age = seen->TimeSinceSeen().seconds;
@@ -68,7 +68,7 @@ class Sam68WardTri {
 
 public:
     void OnUpdate() {
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive() || me.IsDisabled()) return;
 
         const map_data::MapWardSpot *best = nullptr;

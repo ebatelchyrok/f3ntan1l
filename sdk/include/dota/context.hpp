@@ -289,7 +289,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Thread: game thread, any tick phase that may read entities.
     Live<CHero> Me() const noexcept {
         if (!CheckLive()) return Live<CHero>{};
-        return Live<CHero>(World::Me());
+        return Live<CHero>(::dota::Heroes::GetLocal());
     }
     // What: игровое время кадра (стоит на паузе; не смешивать с wall-часами).
     // Low-level: GameRules_GetGameTime.
@@ -982,7 +982,7 @@ inline bool CastNoTarget(
     const CAbility& ab,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady()) return false;
+    if (!ab || !ab.Ready()) return false;
     ab.CastNoTarget(prio, queue);
     return true;
 }
@@ -992,7 +992,7 @@ inline bool CastPosition(
     Vector pos,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady()) return false;
+    if (!ab || !ab.Ready()) return false;
     ab.CastPosition(pos, prio, queue);
     return true;
 }
@@ -1002,7 +1002,7 @@ inline bool CastTarget(
     const CNPC& target,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady() || !target) return false;
+    if (!ab || !ab.Ready() || !target) return false;
     ab.CastTarget(target, prio, queue);
     return true;
 }
@@ -1012,7 +1012,7 @@ inline bool CastSmart(
     const CNPC& target,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady()) return false;
+    if (!ab || !ab.Ready()) return false;
     Enum::AbilityBehavior beh = ab.Behavior();
     if (beh == Enum::AbilityBehavior::None) {
         if (const auto* spec = host_data::FindAbility(static_cast<AbilityId>(ab.NameHash()))) {

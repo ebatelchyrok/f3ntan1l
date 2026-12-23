@@ -48,7 +48,7 @@ class Sam76SugarReference {
   // F1+G1: ближайший живой враг в радиусе (core: ручной best-цикл ниже).
   void ThreatTick(CHero me) {
     const Vector my_pos = me.Pos().ValueOr(Vector{});
-    auto foes = World::Heroes()
+    auto foes = ::dota::Entities::Heroes()
                     .EnemiesOf(me)
                     .Alive()
                     .NotDormant()
@@ -63,7 +63,7 @@ class Sam76SugarReference {
   void ThreatTickCore(CHero me) {
     // SAM-183: сырых указателей на сущности нет — лучший индекс вместо &e.
     const Vector my_pos = me.Pos().ValueOr(Vector{});
-    auto foes = World::Heroes()
+    auto foes = ::dota::Entities::Heroes()
                     .EnemiesOf(me)
                     .Alive()
                     .NotDormant()
@@ -92,7 +92,7 @@ class Sam76SugarReference {
             return 0.0f;
           float sc = 0.0f;
           awareness::ForSeen(
-              World::Heroes().EnemiesOf(me).Alive(), Sam76Tuning::kMemory,
+              ::dota::Entities::Heroes().EnemiesOf(me).Alive(), Sam76Tuning::kMemory,
               [&](const CHero &, const awareness::LastSeenInfo &info) noexcept {
                 const Vector at{info.pos.x, info.pos.y, info.pos.z};
                 if (s.pos.Dist2D(at) > CWard::kDefaultObserverVision)
@@ -116,7 +116,7 @@ class Sam76SugarReference {
       if (my_pos.Dist2D(s.pos) > max_r)
         continue;
       float sc = 0.0f; // SpotScore: затухание по возрасту, штраф тумана.
-      for (CHero e : World::Heroes().EnemiesOf(me).Alive()) {
+      for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive()) {
         auto seen = awareness::LastSeen(e);
         if (!seen || !seen->is_valid)
           continue;
@@ -144,20 +144,20 @@ class Sam76SugarReference {
     const Vector my_pos = me.Pos().ValueOr(Vector{});
     bool threat = false;
     awareness::ForSeen(
-        World::Heroes().EnemiesOf(me).Alive(), 5.0_s,
+        ::dota::Entities::Heroes().EnemiesOf(me).Alive(), 5.0_s,
         [&](const CHero &, const awareness::LastSeenInfo &info) noexcept {
           const Vector at{info.pos.x, info.pos.y, info.pos.z};
           if (my_pos.Dist2D(at) < Sam76Tuning::kThreatRadius.units)
             threat = true;
         });
     blink_ = dx::Item(me, ItemId::Blink, true);
-    if (dep_cast_ && threat && blink_ && blink_.IsReady()) {
+    if (dep_cast_ && threat && blink_ && blink_.Ready()) {
       const Vector safe = World::AlliedFountainPos(me);
       blink_.CastPosition(safe, Enum::OrderPriority::EscapeMove);
       confirm_.Arm(Sam76Tuning::kConfirmWindow);
     }
     if (confirm_.Armed()) {
-      switch (confirm_.Poll([&] { return blink_ && !blink_.IsReady(); })) {
+      switch (confirm_.Poll([&] { return blink_ && !blink_.Ready(); })) {
       case fn::ConfirmState::Ready:
         Log::Info("sam76: blink confirmed");
         break;
@@ -173,7 +173,7 @@ class Sam76SugarReference {
   void EscapeTickCore(CHero me) {
     const Vector my_pos = me.Pos().ValueOr(Vector{});
     bool threat = false;
-    for (CHero e : World::Heroes().EnemiesOf(me).Alive()) {
+    for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive()) {
       auto seen = awareness::LastSeen(e);
       if (!seen || !seen->is_valid)
         continue;
@@ -185,14 +185,14 @@ class Sam76SugarReference {
     }
     blink_ = dx::Item(me, ItemId::Blink, true);
     const float now = GameRules::GetGameTime();
-    if (dep_cast_ && threat && blink_ && blink_.IsReady()) {
+    if (dep_cast_ && threat && blink_ && blink_.Ready()) {
       const Vector safe = World::AlliedFountainPos(me);
       blink_.CastPosition(safe, Enum::OrderPriority::EscapeMove);
       core_armed_ = true;
       core_due_ = now + Sam76Tuning::kConfirmWindow.seconds;
     }
     if (core_armed_) {
-      if (blink_ && !blink_.IsReady()) {
+      if (blink_ && !blink_.Ready()) {
         core_armed_ = false;
         Log::Info("sam76: blink confirmed");
       } else if (now >= core_due_) {

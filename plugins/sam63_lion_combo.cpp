@@ -54,7 +54,7 @@ public:
     // Буфер честный: collect_into режет по размеру, поэтому при полном буфере
     // сверяем полный count и докатываем точным серийным проходом — молча не режем.
     auto enemies =
-        World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+        ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
     constexpr size_t kCap = 32;
     CHero buf[kCap]{};
     const auto pq = enemies.par();

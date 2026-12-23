@@ -2649,7 +2649,7 @@ bool RunSuite2(const HostBindings &host,
   (void)PopAllOrders(host);
 
   // CHero & CNPC
-  CHero me = World::LocalHero();
+  CHero me = ::dota::Heroes::GetLocal();
   CHECK(me && me.IsAlive());
   CHECK(me.GetCurrentLevel() == 6 && me.GetAbilityPoints() == 2);
   CHECK_NEAR(me.GetStrengthTotal(), 24.0f, 1e-3f);
@@ -2848,7 +2848,7 @@ bool RunSuite2(const HostBindings &host,
   }
   CHECK(laguna.DamageTypeOf() == Enum::DamageType::Magical);
   CHECK(laguna.AoeRadius() >= 0.0f);
-  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Health().ValueOr(0) <= 500);
+  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Hp().ValueOr(0) <= 500);
   laguna.CastOn(enemy_hero);
 
   // P4 ability/item getters: exact schema-field facade round-trips.
@@ -3097,10 +3097,10 @@ bool RunSuite2(const HostBindings &host,
   CHECK(TeamActions::ScanCharges() == 0);
 
   // World Queries & GameRules
-  CHECK(World::Creeps().Size() == 3u);
-  CHECK(World::LaneCreeps().Size() == 2u);
-  CHECK(World::NeutralCreeps().Size() == 1u);
-  CHECK(World::Towers().Size() == 2u);
+  CHECK(::dota::Entities::Creeps().Size() == 3u);
+  CHECK(::dota::Entities::LaneCreeps().Size() == 2u);
+  CHECK(::dota::Entities::NeutralCreeps().Size() == 1u);
+  CHECK(::dota::Entities::Towers().Size() == 2u);
   CHECK(World::Trees().Size() == 2u);
   CHECK(World::TempTrees().Size() == 1u);
   CHECK(World::Runes().Size() == 1u);
@@ -3396,7 +3396,7 @@ bool RunSuite2(const HostBindings &host,
   CHECK(Projectiles::IncomingToStream(enemy_creep).size() == 1u);
   const float pred_hp = HealthPrediction::PredictHP(
       enemy_creep, me.AttackLandingTime(enemy_creep));
-  CHECK(pred_hp < static_cast<float>(enemy_creep.Health().ValueOr(0)));
+  CHECK(pred_hp < static_cast<float>(enemy_creep.Hp().ValueOr(0)));
   CHECK(HealthPrediction::CanLastHitAfterTowerHit(me, enemy_creep));
 
   CHECK(Aggro::IsTargetedByTower(me));
@@ -9319,7 +9319,7 @@ bool RunSuite16(const HostBindings &host,
 
   // 9. Spatial Into writes into the caller buffer (no static involved).
   {
-    auto creeps = World::Creeps();
+    auto creeps = ::dota::Entities::Creeps();
     CNPC nuke_targets[64]{};
     const auto sol = Spatial::BestCircleAoEInto(
         lina.Pos().ValueOr(Vector{}), Distance{600.0f}, Distance{300.0f}, creeps,
@@ -15195,12 +15195,12 @@ bool RunSuiteSam146(const HostBindings &host,
 
   // World::Me: untyped sugar over LocalHero, typed sugar over As<T>.
   {
-    CHECK(World::Me() == World::LocalHero());
-    CHECK(World::Me().IsAlive());
+    CHECK(::dota::Heroes::GetLocal() == ::dota::Heroes::GetLocal());
+    CHECK(::dota::Heroes::GetLocal().IsAlive());
     auto lion = World::Me<heroes::Lion>();
     CHECK(lion.HasValue());
     CHECK(lion->IsAlive());
-    CHECK(lion->Id() == World::LocalHero().Id());
+    CHECK(lion->Id() == ::dota::Heroes::GetLocal().Id());
     CHECK(!World::Me<heroes::Tinker>().HasValue());
     CHECK(!World::Me<heroes::Antimage>().HasValue());
   }
@@ -17916,7 +17916,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // (a) sam63_lion_combo.cpp: исполняется код эталона (Sequencer внутри).
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{lion_raw});
     Sam63LionCombo etalon;
@@ -17933,7 +17933,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // по оракулу farm::BestLastHit (тот же API, что потребляет эталон).
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me.CanAttack()));
     const fn::Option<farm::LastHitPlan> plan = farm::BestLastHit(me);
     CHECK(plan.HasValue());
@@ -17956,7 +17956,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // поэтому backpressure-курсор обрабатывает непустой хвост.
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     const uint64_t tp_buff = host.MockAddBuff(axe_raw, "modifier_teleporting",
                                              3.0f, 303.0f, 1, false, 0, 0);
     host.Tick(2, 0.033f);
@@ -18005,7 +18005,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // доказывает, что решение ведёт именно скоринг-вывод, а не вердикт.
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     const threat::RetreatVerdict calm = threat::ShouldRetreat(me);
     CHECK(!calm.retreat); // полное HP: вердикт спокоен
     Sam63ThreatPar etalon;
@@ -18036,7 +18036,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // (e) low-эталоны: исполняется код всех четырёх *_low.cpp.
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
 
     Sam63LionComboLow low_combo;
     low_combo.OnUpdate(); // axe в 420u: первое готовое в радиусе — по врагу.
@@ -19916,7 +19916,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     const uint64_t low_raw = host.MockSpawnUnit(
         &low, "npc_dota_hero_lion", "C_DOTA_BaseNPC_Hero", false);
     (void)low_raw;
-    auto foes = World::Heroes().EnemiesOf(me).Alive().NotDormant();
+    auto foes = ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant();
     CHECK(foes.Size() >= 2);
     const CHero *softest =
         fn::MinOf(foes.AsSpan(), dota::pred::hp_pct);
@@ -19985,7 +19985,7 @@ bool RunSuite76Sam76(const HostBindings &host,
   {
     host.Tick(7601, 0.033f);  // LastSeen is refreshed on the host tick
     uint32_t visits = 0;
-    awareness::ForSeen(World::Heroes().EnemiesOf(me).Alive().NotDormant(),
+    awareness::ForSeen(::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant(),
                        Duration{30.0f},
                        [&](const CHero &,
                            const awareness::LastSeenInfo &info) {
@@ -19995,7 +19995,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     CHECK(visits >= 1);
     // Ручной гейт рядом — то же множество.
     uint32_t manual = 0;
-    for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+    for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
       auto seen = awareness::LastSeen(e);
       if (!seen || !seen->is_valid)
         continue;
@@ -20026,7 +20026,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     // за окном 2 с — его отсекает только возрастной гейт.
     uint32_t fresh = 0;
     bool axe_seen = false;
-    awareness::ForSeen(World::Heroes().EnemiesOf(me).Alive(), Duration{2.0f},
+    awareness::ForSeen(::dota::Entities::Heroes().EnemiesOf(me).Alive(), Duration{2.0f},
                        [&](const CHero &u,
                            const awareness::LastSeenInfo &) {
                          ++fresh;
@@ -25389,7 +25389,7 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
     CHECK(sc.ExpectNoOrder());
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{sc.HeroRaw()});
     orders::OrderBuilder b{};
@@ -25417,7 +25417,7 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
         .Enemy(dota::HeroId::Axe)
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     orders::OrderBuilder b{};
     b.order = Enum::UnitOrder::MoveToPosition;
@@ -25446,12 +25446,12 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
     CHECK(sc.HeroRaw() != 0 && sc.EnemyRaw() != 0);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{sc.HeroRaw()});
     int foes = 0;
     Vector last{};
-    for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+    for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
       ++foes;
       last = e.Pos().ValueOr(Vector{});
     }
@@ -37229,15 +37229,15 @@ bool RunSuiteQ197(const HostBindings &host,
   }
   host.Tick(120, 0.033f);
 
-  CHero me = World::LocalHero();
+  CHero me = ::dota::Heroes::GetLocal();
   CHECK(me);
   CHECK(me.Team() == Enum::TeamNum::Radiant);
   const CEntity me_ent = me;
 
   // 1. Entry smoke: new engine is non-empty wherever the old lists are.
   {
-    CHECK(dota::q::Heroes().Count() == World::Heroes().Size());
-    CHECK(dota::q::Creeps().Count() == World::Creeps().Size());
+    CHECK(dota::q::Heroes().Count() == ::dota::Entities::Heroes().Size());
+    CHECK(dota::q::Creeps().Count() == ::dota::Entities::Creeps().Size());
     CHECK(dota::q::Units().Count() >= dota::q::Heroes().Count());
     CHECK(dota::q::Items().Count() == World::DroppedItems().Size());
     CHECK(dota::q::Runes().Count() == World::Runes().Size());
@@ -37286,22 +37286,22 @@ bool RunSuiteQ197(const HostBindings &host,
     auto qo = dota::q::Heroes()
                   .Alive()
                   .OrderBy([](const dota::Live<CHero> &e) {
-                    return CEntity(e.Id()).Health().ValueOr(int32_t{0});
+                    return CEntity(e.Id()).Hp().ValueOr(int32_t{0});
                   });
     CHECK(qo.Count() > 1u);
     for (size_t i = 1; i < qo.Count(); ++i) {
       const int32_t a =
-          CEntity(qo[i - 1].Id()).Health().ValueOr(int32_t{0});
-      const int32_t b = CEntity(qo[i].Id()).Health().ValueOr(int32_t{0});
+          CEntity(qo[i - 1].Id()).Hp().ValueOr(int32_t{0});
+      const int32_t b = CEntity(qo[i].Id()).Hp().ValueOr(int32_t{0});
       CHECK(a <= b);
     }
     auto qt = dota::q::Heroes().Alive().OrderBy([](const dota::Live<CHero> &e) {
-      return CEntity(e.Id()).Health().ValueOr(int32_t{0});
+      return CEntity(e.Id()).Hp().ValueOr(int32_t{0});
     }).Take(2);
     CHECK(qt.Count() == 2u);
     CHECK(qt.First().HasValue());
     auto any_low = dota::q::Heroes().Any([](const dota::Live<CHero> &e) {
-      return CEntity(e.Id()).Health().ValueOr(int32_t{0}) < 400;
+      return CEntity(e.Id()).Hp().ValueOr(int32_t{0}) < 400;
     });
     CHECK(any_low);
     auto close = dota::q::Heroes().Alive().ClosestTo(me);
@@ -37364,7 +37364,7 @@ bool RunSuiteQ197(const HostBindings &host,
     if (sq.Count() > 0) {
       const float frozen_hp = sq[0].Frozen().Hp();
       const float live_hp = static_cast<float>(
-          CEntity(sq[0].Live().Id()).Health().ValueOr(int32_t{0}));
+          CEntity(sq[0].Live().Id()).Hp().ValueOr(int32_t{0}));
       CHECK_NEAR(frozen_hp, live_hp, 0.001);
     }
     dota::ctx::WorkerCtx w;
@@ -37474,12 +37474,12 @@ bool RunSuiteQ197(const HostBindings &host,
                     .Alive()
                     .InRadius(center, radius)
                     .Where(dota::q::Hp() < thr);
-      auto oh = World::Heroes()
+      auto oh = ::dota::Entities::Heroes()
                     .EnemiesOf(proxy)
                     .Alive()
                     .InRadius(center, radius)
                     .Where([thr](const CHero &u) {
-                      return u.Health().ValueOr(int32_t{0}) < thr;
+                      return u.Hp().ValueOr(int32_t{0}) < thr;
                     });
       uint64_t qa[32]{};
       size_t na = 0;
@@ -37516,7 +37516,7 @@ bool RunSuiteQ197(const HostBindings &host,
 
       // Creeps: q vs old chain.
       auto qk = dota::q::Creeps().Alive().InRadius(center, radius);
-      auto ok = World::Creeps().Alive().InRadius(center, radius);
+      auto ok = ::dota::Entities::Creeps().Alive().InRadius(center, radius);
       uint64_t ka[64]{};
       size_t nka = 0;
       for (const auto &e : qk)
@@ -38471,7 +38471,7 @@ bool RunSuiteSam232(const HostBindings &host) {
 
   // 24.24. Выживание: «проживу ли 2_s» через PredictHP + WillSurvive.
   {
-    const float hp = static_cast<float>(creep.Health().ValueOr(0));
+    const float hp = static_cast<float>(creep.Hp().ValueOr(0));
     const float pred =
         HealthPrediction::PredictHP(creep, lina.AttackLandingTime(creep));
     CHECK(pred < hp);
@@ -44006,7 +44006,7 @@ bool RunSuiteSam221(const HostBindings &host) {
         .Enemy(dota::HeroId::Axe)
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     for (int i = 0; i < 2; ++i) {
       orders::OrderBuilder b{};

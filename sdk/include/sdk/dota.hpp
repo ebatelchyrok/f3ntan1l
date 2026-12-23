@@ -249,7 +249,7 @@ namespace Query {
 inline UnitQuery<Hero, 16> EnemyHeroes(Vec3 from, float radius = 99999.0f) noexcept {
     UnitQuery<Hero, 16> q;
     if (!::dota::detail::g_Api || !::dota::detail::g_Api->Heroes_InRadius) return q;
-    Hero local = World::Me();
+    Hero local = ::dota::Heroes::GetLocal();
     Team my_team = local ? local.Info().team : Team::None;
     Handle buf[16]{};
     size_t n = ::dota::detail::g_Api->Heroes_InRadius(

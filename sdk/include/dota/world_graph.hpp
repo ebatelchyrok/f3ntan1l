@@ -240,10 +240,10 @@ inline bool CatalogHas(NodeKind kind, Hash32 type) noexcept {
 // codegen drift breaks the build instead of silently changing Why().
 static_assert(state_sources_detail::SourceStates(
                   BuffId::Modifier_SheepstickDebuff) ==
-              buffs::SheepstickHex::kStates);
-static_assert(buffs::SheepstickHex::kDispel == Dispel::Strong);
+              modifiers::SheepstickHex::kStates);
+static_assert(modifiers::SheepstickHex::kDispel == Dispel::Strong);
 static_assert(state_sources_detail::SourceStates(
-                  BuffId::Modifier_LionVoodoo) == buffs::LionVoodoo::kStates);
-static_assert(buffs::LionVoodoo::kDispel == Dispel::Strong);
+                  BuffId::Modifier_LionVoodoo) == modifiers::LionVoodoo::kStates);
+static_assert(modifiers::LionVoodoo::kDispel == Dispel::Strong);
 
 } // namespace dota::graph

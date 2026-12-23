@@ -54,7 +54,7 @@ inline bool NearestEnemy(Handle me, Handle &out_enemy, float &out_dist) {
 }
 
 // First ready unit-target ability with the enemy inside its cast range.
-// Core equivalent: me.FindAbility(...) + a.IsReady() + a.Range().
+// Core equivalent: me.FindAbility(...) + a.Ready() + a.Range().
 inline bool ReadyNukeInRange(Handle me, Handle enemy, float dist,
                              Handle &out_ability) {
   if (!detail::g_Api || !detail::g_Api->NPC_GetAbilities ||
@@ -152,7 +152,7 @@ inline void Tick() {
     return;
   CNPC target{};
   float best = 1200.0f;
-  for (CHero enemy : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+  for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
     const float d = me.DistanceTo(enemy).units;
     if (d < best) {
       best = d;
@@ -165,7 +165,7 @@ inline void Tick() {
         constexpr uint64_t kUnitTarget =
             static_cast<uint64_t>(Enum::AbilityBehavior::UnitTarget);
         return (static_cast<uint64_t>(a.Behavior()) & kUnitTarget) != 0 &&
-               a.IsReady() && best <= a.Range().units;
+               a.Ready() && best <= a.Range().units;
       })) {
     nuke->CastTarget(target); // low-level: EmitTagged(CastTarget, ...) above
     return;
@@ -187,7 +187,7 @@ inline void Tick() {
     return;
   CNPC target{};
   float best = 1200.0f;
-  for (CHero enemy : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+  for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
     const float d = me.DistanceTo(enemy).units;
     if (d < best) {
       best = d;
@@ -200,7 +200,7 @@ inline void Tick() {
     constexpr uint64_t kUnitTarget =
         static_cast<uint64_t>(Enum::AbilityBehavior::UnitTarget);
     return (static_cast<uint64_t>(a.Behavior()) & kUnitTarget) != 0 &&
-           a.IsReady();
+           a.Ready();
   });
   if (!nukes.HasValue())
     return;

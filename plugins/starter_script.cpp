@@ -58,7 +58,7 @@ public:
     const Distance radius{radius_.Get()};
     CNPC target{};
     float best = radius.units;
-    for (CHero enemy : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+    for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
       const float d = me.DistanceTo(enemy).units;
       if (d < best) {
         best = d;
