@@ -556,7 +556,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # core_entities.hpp, required by the api-docs completeness gate; no new
 # headers enter the closure, omni ratio steady at ~2.30x); re-measured
 # via this tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11874668
+# SAM-222 review fix 3: 11874668 -> 11901986 (+27318 at 88 files,
+# comment-only: Unit/Thread-level/Phase/Price/Source doc blocks across
+# fn/*.hpp + remaining dota headers, required by the api-docs completeness
+# gate; no new headers enter the closure, file count unchanged, omni ratio
+# steady at ~2.31x); re-measured via this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11901986
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

@@ -610,6 +610,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::fx::Want::Get` | `sdk/include/dota/services.hpp` | открывает необязательный сервис; null — норма (провайдера нет). |
 | `dota::fx::Want::Has` | `sdk/include/dota/services.hpp` | проверяет наличие провайдера сервиса без открытия. |
 | `dota::fx::Want::Open` | `sdk/include/dota/services.hpp` | взять самопустеющий захват необязательного сервиса. |
+| `dota::game::BestResponseCol` | `sdk/include/dota/voigame.hpp` | лучший ответ колонки на смесь строк p (колонка минимизирует |
+| `dota::game::BestResponseRow` | `sdk/include/dota/voigame.hpp` | лучший ответ строки на смесь колонок q (ничья — нулевому ходу). |
+| `dota::game::BlendMix` | `sdk/include/dota/voigame.hpp` | смесь безопасного Нэша с эксплуатирующим: доля эксплуатации — |
+| `dota::game::LevelKRow` | `sdk/include/dota/voigame.hpp` | уровни мышления (level-k): старт из предполагаемой смеси врага |
+| `dota::game::PureMix` | `sdk/include/dota/voigame.hpp` | чистая смесь: ход i с вероятностью 1 (остальные — 0). |
+| `dota::game::RowValue` | `sdk/include/dota/voigame.hpp` | выигрыш строкового при смесях row/col (проверка значения Нэша). |
+| `dota::game::SolveZeroSum2x2` | `sdk/include/dota/voigame.hpp` | решить игру 2x2 с нулевой суммой: совпавшие максимин/минимакс — |
 | `dota::gank::EtaTo` | `sdk/include/dota/macro_play.hpp` | время подхода героя к точке (геометрия, без магии). |
 | `dota::gank::EtaTo` | `sdk/include/dota/macro_play.hpp` | время подхода героя к цели ганка (позиция цели, без предсказания). |
 | `dota::graph::AbilitiesOf` | `sdk/include/dota/world_graph.hpp` | ability nodes owned by a unit (HasAbility edges), in verb order. |
@@ -796,6 +803,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::mind::Solver::TraceTotal` | `sdk/include/dota/mind.hpp` | всего записей за жизнь узла (кольцо хранит последние). |
 | `dota::mind::Solver::VarCount` | `sdk/include/dota/mind.hpp` | число переменных. |
 | `dota::mind::When` | `sdk/include/dota/mind.hpp` | построить условие (факт должен быть/не быть истинным). |
+| `dota::motion::MotionTrack::Clear` | `sdk/include/dota/voigame.hpp` | сбросить трек (юнит сменился/нерелевантен). |
+| `dota::motion::MotionTrack::Last` | `sdk/include/dota/voigame.hpp` | последний замер (пусто — нулевой TrackSample). |
+| `dota::motion::MotionTrack::Push` | `sdk/include/dota/voigame.hpp` | добавить замер (кольцо: старый вытесняется сдвигом). |
+| `dota::motion::MotionTrack::Size` | `sdk/include/dota/voigame.hpp` | число замеров в кольце. |
+| `dota::motion::MotionTrack::Speed` | `sdk/include/dota/voigame.hpp` | модуль плоской скорости (длина МНК-вектора). |
+| `dota::motion::MotionTrack::TurnRate` | `sdk/include/dota/voigame.hpp` | угловая скорость между двумя последними сегментами (\|dPsi\|/dt; |
+| `dota::motion::MotionTrack::Velocity` | `sdk/include/dota/voigame.hpp` | МНК-наклон скорости по осям (две точки/нулевой разброс времени — |
 | `dota::nav::CountTurns` | `sdk/include/dota/nav.hpp` | counts turns of a route by octant change between consecutive legs |
 | `dota::nav::EtaAsync` | `sdk/include/dota/nav_async.hpp` | route ETA as a Task<Estimate> coroutine (O-17 Estimate vocabulary). |
 | `dota::nav::EtaDist` | `sdk/include/dota/nav.hpp` | arrival-time distribution for a solved route (O-17): 8 deterministic |
@@ -857,6 +871,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::net::OrderLatencyFor` | `sdk/include/dota/net.hpp` | по-видовая оценка задержки Sent→Acked (M-03): медиана подтверждений |
 | `dota::net::Ping` | `sdk/include/dota/net.hpp` | пинг канала как Estimate (O-22/§24.36): сырое время сети из |
 | `dota::net::TickRate` | `sdk/include/dota/net.hpp` | тикрейт сервера как Estimate (Гц, O-22): номинал движка |
+| `dota::opt::HillClimb2D` | `sdk/include/dota/voigame.hpp` | жадный подъём в прямоугольнике: шаг по 4-соседям, застой — |
+| `dota::opt::float` | `sdk/include/dota/voigame.hpp` | целевая функция автора: (x, y) -> оценка (выше — лучше). |
 | `dota::order_pipe::ApplyExpectedAck` | `sdk/include/dota/order_pipeline.hpp` | поставить ордеру ожидаемое время подтверждения (M-03) из оценки |
 | `dota::order_pipe::Arbitrate` | `sdk/include/dota/order_pipeline.hpp` | арбитраж M-05 по (юнит, слот): выше тир побеждает; при равном тире |
 | `dota::order_pipe::ArbitrateBatch` | `sdk/include/dota/order_pipeline.hpp` | батч тика M-02 п.3 + M-06: сначала коалесценция движений за тик, |
@@ -928,6 +944,11 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a hero id (invalid view when the hero is unknown). |
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId). |
 | `dota::pack::HeroPack::valid` | `sdk/include/dota/hero_pack.hpp` | Reports whether the pack holds a known hero (spec row present). |
+| `dota::pomdp::BayesUpdate` | `sdk/include/dota/voigame.hpp` | точный байесовский шаг убеждения: b'(s') пропорционально |
+| `dota::pomdp::Belief::Normalize` | `sdk/include/dota/voigame.hpp` | нормировать в сумму 1 (пустая/нулевая масса — равномерное). |
+| `dota::pomdp::Belief::Sample` | `sdk/include/dota/voigame.hpp` | сэмпл скрытого состояния по убеждению (ISMCTS-ветви, I-12). |
+| `dota::pomdp::SolvePOMDP` | `sdk/include/dota/voigame.hpp` | однобзорный POMDP-решатель: Q(a) — средняя награда за sims |
+| `dota::pomdp::uint32_t` | `sdk/include/dota/voigame.hpp` | политика прокатки автора для шагов после первого (horizon > 1); |
 | `dota::predict::AlongPath` | `sdk/include/dota/forecast.hpp` | прогноз вдоль навигационного пути, а не по прямой: линейная цель |
 | `dota::predict::Hash` | `sdk/include/dota/forecast.hpp` | идентификатор линейной модели прогноза (скорость × время). |
 | `dota::predict::Hash` | `sdk/include/dota/forecast.hpp` | линейная модель со скидкой доверия при развороте цели |
@@ -1303,6 +1324,10 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::vision::ObservedAt` | `sdk/include/dota/battlefield.hpp` | видна ли точка команде: герои (обзор + линия) или свой observer-вард. |
 | `dota::vision::SegmentBlockedByTree` | `sdk/include/dota/battlefield.hpp` | пересекает ли отрезок взгляда круг дерева (2D, синтетическая карта). |
 | `dota::vision::TrueSightAt` | `sdk/include/dota/battlefield.hpp` | максимальный радиус истинного зрения сентри своей команды над точкой. |
+| `dota::voi::BestFixedAction` | `sdk/include/dota/voigame.hpp` | лучший фиксированный вариант: матожидание строк payoff по prior |
+| `dota::voi::DecideProbe` | `sdk/include/dota/voigame.hpp` | сравнить ценность разведки со стоимостью: net = info - cost, |
+| `dota::voi::PerfectInfoValue` | `sdk/include/dota/voigame.hpp` | ценность идеальной разведки (EVPI): среднее по гипотезам от |
+| `dota::voi::ProbeInfoValue` | `sdk/include/dota/voigame.hpp` | матожидание лучшего решения после неидеального наблюдения |
 | `fn::AppendFaultAuthorReport` | `sdk/include/fn/fault.hpp` | full author report: code, message, creation site, cause, async trace (R-16). |
 | `fn::AppendFaultUserLine` | `sdk/include/fn/fault.hpp` | one-line user report: short text naming the cause + restart hint (R-16). |
 | `fn::Array::At` | `sdk/include/fn/span.hpp` | checked const element access, empty Option when out of range. |
