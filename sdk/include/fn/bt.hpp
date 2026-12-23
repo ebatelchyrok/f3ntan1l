@@ -545,6 +545,18 @@ public:
     for (uint16_t i = 0; i < n_; ++i) {
       if (snap.status[i] > static_cast<uint8_t>(BrickStatus::Cancelled))
         return false;
+      // cursor обязан лежать в диапазоне своего вида: мусор из битого снимка
+      // Tick-гарды переживёт, но исказит память/повторы (Sequence — индекс,
+      // Repeat/Retry — счётчик, остальным положены только -1/0).
+      const Kind k = nodes_[i].kind;
+      uint16_t bound = 1; // -1..0
+      if (k == Kind::Sequence || k == Kind::Selector)
+        bound = nodes_[i].child_count;
+      else if (k == Kind::Repeat || k == Kind::Retry)
+        bound = nodes_[i].param;
+      if (snap.cursor[i] < -1 ||
+          snap.cursor[i] >= static_cast<int16_t>(bound))
+        return false;
     }
     for (uint16_t i = 0; i < n_; ++i) {
       status_[i] = snap.status[i];
@@ -1004,6 +1016,14 @@ private:
       ResetSubtree(c, now_sec, d.key);
       Note(i, BrickStatus::Success, now_sec, d.key);
       return BrickStatus::Success;
+    }
+    if (s == BrickStatus::Idle || s == BrickStatus::Cancelled) {
+      // Нарушение контракта листа (обязан Running/Success/Failure): не
+      // тихая трата попытки, а диагностированный Failure (как в Repeat).
+      cursor_[i] = -1;
+      ResetSubtree(c, now_sec, d.key);
+      Note(i, BrickStatus::Failure, now_sec, d.key);
+      return BrickStatus::Failure;
     }
     const int16_t used = static_cast<int16_t>(cursor_[i] + 1);
     cursor_[i] = used;

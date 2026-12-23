@@ -452,8 +452,8 @@ public:
       return;
     }
     // Cleanup живой конфигурации до сброса: иначе хуки плагина теряются.
-    // Выход — по уровням от листьев вверх: общий предок параллельных
-    // регионов выходит один раз и после всех листьев под ним.
+    // Выход — по глубине дерева: общий предок параллельных регионов выходит
+    // один раз и после всех листьев под ним.
     {
       int16_t leaves[kChartMaxRegions]{};
       for (uint8_t a = 0; a < n_active_; ++a)
@@ -622,6 +622,41 @@ public:
         s = states_[static_cast<uint16_t>(s)].parent;
         ++steps;
       }
+    }
+    // Конфигурация обязана быть достижимой рантаймом: под непараллельным
+    // композитом — не больше одной занятой дочерней ветви (два листа из
+    // разных детей туда попасть не могут), затронутая параллель покрывает
+    // все регионы (Descend/EnterPath/RepairParallels неполных не оставляют).
+    for (uint16_t s = 0; s < n_states_; ++s) {
+      const bool is_par = (states_[s].flags & kChartParallel) != 0;
+      uint16_t n_child = 0;
+      uint16_t engaged = 0;
+      for (uint16_t c = 0; c < n_states_; ++c) {
+        if (states_[c].parent != static_cast<int16_t>(s))
+          continue;
+        ++n_child;
+        bool hit = false;
+        for (uint32_t a = 0; a < snap.active.Size() && !hit; ++a) {
+          uint16_t steps = 0;
+          const int16_t lim = static_cast<int16_t>(n_states_);
+          for (int16_t d = snap.active[a];
+               d >= 0 && d < lim && steps <= n_states_;
+               d = states_[static_cast<uint16_t>(d)].parent, ++steps)
+            if (d == static_cast<int16_t>(c)) {
+              hit = true;
+              break;
+            }
+        }
+        if (!hit)
+          continue;
+        ++engaged;
+        if (!is_par && engaged > 1)
+          return false; // два листа под одним непараллельным композитом
+      }
+      if (n_child == 0)
+        continue;
+      if (is_par && engaged != 0 && engaged != n_child)
+        return false; // неполная параллель: регион без листа
     }
     // История хранит только прямого ребёнка (см. RememberHistory).
     for (uint16_t i = 0; i < n_states_; ++i) {
@@ -939,9 +974,26 @@ private:
     }
   }
 
-  // What: выход из скоупа по уровням от листьев вверх (общий предок
-  // параллельных регионов — один раз и после всех листьев под ним).
-  // Low-level: подъёмы с дедупом, хуки плагина, без вербов хоста.
+  // What: глубина узла (число подъёмов до корня; корень — 0).
+  // Low-level: подъём по parent, без вербов.
+  // Cost: O(глубина), без аллокаций.
+  // Thread: owning thread.
+  uint16_t Depth(int16_t s) const noexcept {
+    const int16_t lim = static_cast<int16_t>(n_states_);
+    uint16_t d = 0;
+    uint16_t steps = 0;
+    for (int16_t c = s; c >= 0 && c < lim && steps <= n_states_;
+         c = states_[static_cast<uint16_t>(c)].parent, ++steps, ++d)
+      ;
+    return d;
+  }
+
+  // What: выход из скоупа от листьев вверх (общий предок параллельных
+  // регионов — один раз и после всех листьев под ним, включая асимметрию:
+  // порядок — по глубине дерева, а не по расстоянию от листа, иначе P при
+  // P[R1{a}, R2{M{b}}] выходил бы раньше потомка R2 соседнего региона).
+  // Low-level: подъёмы с дедупом + стабильная сортировка вставками по глубине,
+  // хуки плагина, без вербов хоста.
   // Cost: O(глубина * листья * состояния), без аллокаций.
   // Thread: owning thread.
   void ExitScope(int16_t lca, const int16_t *leaves, uint8_t n_leaves,
@@ -949,15 +1001,12 @@ private:
     const int16_t lim = static_cast<int16_t>(n_states_);
     int16_t exited[kChartMaxStates]{};
     uint8_t n_exited = 0;
-    for (uint16_t level = 0; level <= n_states_; ++level) {
-      bool any = false;
-      for (uint8_t l = 0; l < n_leaves; ++l) {
-        int16_t s = leaves[l];
-        // Подъём останавливается на lca: выше скоупа не выходим.
-        for (uint16_t k = 0; k < level && s >= 0 && s < lim && s != lca; ++k)
-          s = states_[static_cast<uint16_t>(s)].parent;
-        if (s < 0 || s >= lim || s == lca)
-          continue;
+    for (uint8_t l = 0; l < n_leaves; ++l) {
+      uint16_t steps = 0;
+      // Подъём останавливается на lca: выше скоупа не выходим.
+      for (int16_t s = leaves[l];
+           s >= 0 && s < lim && s != lca && steps <= n_states_;
+           s = states_[static_cast<uint16_t>(s)].parent, ++steps) {
         bool seen = false;
         for (uint8_t e = 0; e < n_exited; ++e)
           if (exited[e] == s) {
@@ -968,13 +1017,23 @@ private:
           continue;
         if (n_exited < kChartMaxStates)
           exited[n_exited++] = s;
-        if (states_[static_cast<uint16_t>(s)].on_exit != nullptr)
-          states_[static_cast<uint16_t>(s)].on_exit(ctx, now_sec);
-        any = true;
       }
-      if (!any)
-        break;
     }
+    // Стабильная сортировка вставками по глубине (убывание): потомки раньше
+    // предков при любой асимметрии регионов; равная глубина — порядок сбора.
+    for (uint8_t i = 1; i < n_exited; ++i) {
+      const int16_t v = exited[i];
+      const uint16_t dv = Depth(v);
+      uint8_t j = i;
+      while (j > 0 && Depth(exited[j - 1]) < dv) {
+        exited[j] = exited[j - 1];
+        --j;
+      }
+      exited[j] = v;
+    }
+    for (uint8_t e = 0; e < n_exited; ++e)
+      if (states_[static_cast<uint16_t>(exited[e])].on_exit != nullptr)
+        states_[static_cast<uint16_t>(exited[e])].on_exit(ctx, now_sec);
   }
 
   // What: выполнить переход (exit до LCA, enter к цели, история, трасса).

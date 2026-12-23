@@ -35444,6 +35444,12 @@ fn::BrickStatus IdleLeaf(void *ctx, float now, float dt) noexcept {
   ++static_cast<LeafCtx *>(ctx)->calls;
   return fn::BrickStatus::Idle; // нарушение контракта листа (Y-09)
 }
+fn::BrickStatus CancelledLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Cancelled; // тоже нарушение контракта (Y-09)
+}
 
 // Счётчик входов/выходов с порядком (регрессия раундов 1-2: дубли EnterPath,
 // порядок ExitScope, повторные on_enter из RepairParallels).
@@ -35666,6 +35672,41 @@ static constexpr fn::chart::TransDesc kPExitTrans[] = {
     {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
 };
 
+// Фикстура AsymExit: асимметричная параллель P[R1{a}, R2{M{b}}] — выход на
+// Reset обязан идти по глубине дерева, а не по расстоянию от листа (иначе P
+// выходит раньше потомка R2 соседнего региона).
+static constexpr fn::chart::StateDesc kAsymExitStates[] = {
+    {.type = 610, .parent = -1, .initial = 1},
+    {.type = 611,
+     .parent = 0,
+     .flags = fn::chart::kChartParallel,
+     .on_enter = RecEnter<611>,
+     .on_exit = RecExit<611>},
+    {.type = 612,
+     .parent = 1,
+     .initial = 3,
+     .on_enter = RecEnter<612>,
+     .on_exit = RecExit<612>},
+    {.type = 613,
+     .parent = 2,
+     .on_enter = RecEnter<613>,
+     .on_exit = RecExit<613>},
+    {.type = 614,
+     .parent = 1,
+     .initial = 5,
+     .on_enter = RecEnter<614>,
+     .on_exit = RecExit<614>},
+    {.type = 615,
+     .parent = 4,
+     .initial = 6,
+     .on_enter = RecEnter<615>,
+     .on_exit = RecExit<615>},
+    {.type = 616,
+     .parent = 5,
+     .on_enter = RecEnter<616>,
+     .on_exit = RecExit<616>},
+};
+
 // Фикстура NoInit: композит с детьми без initial (Validate обязан отказать).
 static constexpr fn::chart::StateDesc kNoInitStates[] = {
     {.type = 300, .parent = -1, .initial = 1},
@@ -35711,9 +35752,12 @@ static constexpr fn::chart::StateDesc kNarrowStates[] = {
     {.type = 501, .parent = 0, .flags = fn::chart::kChartParallel},
     {.type = 502, .parent = 1, .initial = 3},
     {.type = 503, .parent = 2},
-    {.type = 504, .parent = 2, .flags = fn::chart::kChartParallel},
-    {.type = 505, .parent = 4},
-    {.type = 506, .parent = 4},
+    {.type = 504,
+     .parent = 2,
+     .flags = fn::chart::kChartParallel,
+     .on_enter = RecEnter<504>},
+    {.type = 505, .parent = 4, .on_enter = RecEnter<505>},
+    {.type = 506, .parent = 4, .on_enter = RecEnter<506>},
     {.type = 507, .parent = 1, .initial = 8},
     {.type = 508, .parent = 7},
 };
@@ -36486,7 +36530,7 @@ bool RunSuiteSam202(const HostBindings &host,
     CHECK(cx.enters[cx.n_en - 1] == 102);
   }
 
-  // 22. Chart: Reset выходит по уровням — листы раньше предков, каждый раз.
+  // 22. Chart: Reset выходит по глубине — листы раньше предков, каждый раз.
   {
     sam202::CountCtx cx{};
     fn::chart::Chart ch(sam202::kPExitStates, 7, sam202::kPExitTrans, 1, 200);
@@ -36690,6 +36734,209 @@ bool RunSuiteSam202(const HostBindings &host,
     CHECK(t.NodeStatus(1) == BrickStatus::Success);
     CHECK(t.NodeStatus(2) == BrickStatus::Running);
     CHECK(t.BoardRef().Get(ki).Value() == 7);
+  }
+
+  // 30. Chart: асимметричная параллель выходит строго по глубине дерева
+  // (потомки раньше предков в любом регионе; P — после R2, а не до).
+  {
+    sam202::CountCtx cx{};
+    fn::chart::Chart ch(sam202::kAsymExitStates, 7, nullptr, 0, 610);
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(ch.IsActive(613) && ch.IsActive(616));
+    CHECK(cx.n_enter == 6); // P, R1, a, R2, M, b
+    ch.Reset(&cx, 1.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(cx.n_ex == 6);
+    CHECK(cx.exits[0] == 616 && cx.exits[1] == 613 && cx.exits[2] == 615);
+    CHECK(cx.exits[3] == 612 && cx.exits[4] == 614 && cx.exits[5] == 611);
+  }
+
+  // 31. Chart: Restore отвергает недостижимые конфигурации с тем же SpecId —
+  // два листа под одним непараллельным композитом и неполную параллель.
+  {
+    sam202::ChartLog cx{};
+    // Два листа A1+A2 под непараллельным A: рантайм так не входит.
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2, 1);
+    ch.Reset(&cx, 0.0f);
+    fn::chart::ChartSnapshot bad{};
+    bad.spec = ch.SpecId();
+    bad.status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(bad.active.Push(2).IsOk());
+    CHECK(bad.active.Push(3).IsOk());
+    for (uint16_t i = 0; i < 5; ++i) {
+      CHECK(bad.hist.Push(static_cast<int16_t>(-1)).IsOk());
+      CHECK(bad.entered.Push(0.0f).IsOk());
+    }
+    uint8_t bbuf[256] = {};
+    fn::ser::Writer bw(bbuf, sizeof(bbuf));
+    CHECK(fn::ser::WriteMessage(bw, bad).IsOk());
+    CHECK(!ch.Restore(bbuf, bw.Size(), 0.0f));
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1>())); // живой конфиг цел
+    // Неполная параллель P: только R1-лист, регион R2 пуст.
+    fn::chart::Chart chp(sam202::kChartPStates, 7, sam202::kChartPTrans, 1,
+                        fn::TypeId<sam202::ChartP>());
+    chp.Reset(&cx, 0.0f);
+    fn::chart::ChartSnapshot half{};
+    half.spec = chp.SpecId();
+    half.status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(half.active.Push(3).IsOk());
+    for (uint16_t i = 0; i < 7; ++i) {
+      CHECK(half.hist.Push(static_cast<int16_t>(-1)).IsOk());
+      CHECK(half.entered.Push(0.0f).IsOk());
+    }
+    uint8_t hbuf[256] = {};
+    fn::ser::Writer hw(hbuf, sizeof(hbuf));
+    CHECK(fn::ser::WriteMessage(hw, half).IsOk());
+    CHECK(!chp.Restore(hbuf, hw.Size(), 0.0f));
+    CHECK(chp.ActiveSize() == 2); // оба региона на месте
+    // Позитивный контроль: полная конфигурация принимается.
+    CHECK(half.active.Push(6).IsOk());
+    fn::ser::Writer hw2(hbuf, sizeof(hbuf));
+    CHECK(fn::ser::WriteMessage(hw2, half).IsOk());
+    CHECK(chp.Restore(hbuf, hw2.Size(), 0.0f));
+    CHECK(chp.IsActive(fn::TypeId<sam202::A1p>()));
+    CHECK(chp.IsActive(fn::TypeId<sam202::B1>()));
+  }
+
+  // 32. Chart: мёртвый (без события и таймаута) и смешанный
+  // (событие + таймаут) переходы Validate отвергает.
+  {
+    static constexpr fn::chart::StateDesc kDeadStates[] = {
+        {.type = 1001, .parent = -1, .initial = 1},
+        {.type = 1002, .parent = 0},
+    };
+    static constexpr fn::chart::TransDesc kDeadTrans[] = {
+        {.from = 1, .to = 1}, // ни события, ни таймаута
+    };
+    fn::chart::Chart dead(kDeadStates, 2, kDeadTrans, 1, 1001);
+    CHECK(!dead.Validate());
+    static constexpr fn::chart::TransDesc kMixedTrans[] = {
+        {.from = 1,
+         .to = 1,
+         .event = fn::TypeId<sam202::Ev1>(),
+         .timeout_sec = 1.0f}, // таймаут при событии игнорировался бы молча
+    };
+    fn::chart::Chart mixed(kDeadStates, 2, kMixedTrans, 1, 1001);
+    CHECK(!mixed.Validate());
+  }
+
+  // 33. BT: Guard сбрасывает ранее-успешного ребёнка (не остаётся Success
+  // под упавшим условием).
+  {
+    static constexpr fn::bt::NodeDesc kGuardSucc[] = {
+        {.kind = fn::bt::Kind::Guard,
+         .key = 11,
+         .first_child = 1,
+         .child_count = 1,
+         .cond = sam202::CondLeaf},
+        {.kind = fn::bt::Kind::Leaf, .key = 12, .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx{};
+    fn::bt::Tree g(kGuardSucc, 2, 11);
+    CHECK(g.Validate());
+    CHECK(g.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(g.NodeStatus(1) == BrickStatus::Success);
+    CHECK(cx.calls == 1);
+    cx.cond = false;
+    CHECK(g.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Failure);
+    CHECK(g.NodeStatus(1) == BrickStatus::Idle); // сброшен, не Success
+    CHECK(cx.calls == 1);                       // ребёнок не тикал
+  }
+
+  // 34. Chart: вход в узкую параллель — каждый лист ровно по одному on_enter
+  // (без потерь и без повторных входов из RepairParallels).
+  {
+    sam202::CountCtx cx{};
+    fn::chart::Chart narrow(sam202::kNarrowStates, 9, sam202::kNarrowTrans,
+                           1, 500);
+    CHECK(narrow.Validate());
+    narrow.Reset(&cx, 0.0f);
+    CHECK(narrow.ActiveSize() == 2);
+    CHECK(cx.n_enter == 0); // Y ещё не активна — хуков её поддерева не было
+    CHECK(narrow.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(narrow.ActiveSize() == 3);
+    CHECK(cx.n_enter == 3); // Y, y1, y2 — по одному разу
+    CHECK(cx.enters[0] == 504 && cx.enters[1] == 505 && cx.enters[2] == 506);
+  }
+
+  // 35. BT: Retry не тратит попытку молча на Idle/Cancelled — это
+  // диагностированный Failure с записью (как в Repeat).
+  {
+    static constexpr fn::bt::NodeDesc kRetryIdle[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = 13,
+         .first_child = 1,
+         .child_count = 1,
+         .param = 2},
+        {.kind = fn::bt::Kind::Leaf, .key = 14, .leaf = sam202::IdleLeaf},
+    };
+    sam202::LeafCtx cx{};
+    fn::bt::Tree ri(kRetryIdle, 2, 13);
+    CHECK(ri.Validate());
+    CHECK(ri.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(sam202::HasTraceReason(ri.Trace(), 13));
+    CHECK(cx.calls == 1); // провал сразу, без расхода попыток
+    static constexpr fn::bt::NodeDesc kRetryCancel[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = 15,
+         .first_child = 1,
+         .child_count = 1,
+         .param = 2},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = 16,
+         .leaf = sam202::CancelledLeaf},
+    };
+    sam202::LeafCtx cx2{};
+    fn::bt::Tree rc(kRetryCancel, 2, 15);
+    CHECK(rc.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(sam202::HasTraceReason(rc.Trace(), 15));
+    CHECK(cx2.calls == 1);
+  }
+
+  // 36. BT: Restore отвергает cursor вне диапазона вида (атомарно — живой
+  // конфиг цел), валидный cursor принимается.
+  {
+    sam202::LeafCtx cx{};
+    cx.running_left = 5;
+    fn::bt::Tree t(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    fn::bt::TreeSnapshot bad{};
+    bad.spec = t.SpecId();
+    bad.root_status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(bad.status.Push(1).IsOk());
+    CHECK(bad.status.Push(2).IsOk());
+    CHECK(bad.status.Push(1).IsOk());
+    CHECK(bad.cursor.Push(1).IsOk());
+    CHECK(bad.cursor.Push(9).IsOk()); // Condition: допустимы только -1..0
+    CHECK(bad.cursor.Push(-1).IsOk());
+    for (uint16_t i = 0; i < 3; ++i)
+      CHECK(bad.stamp.Push(0.0f).IsOk());
+    uint8_t cbuf[256] = {};
+    fn::ser::Writer cw(cbuf, sizeof(cbuf));
+    CHECK(fn::ser::WriteMessage(cw, bad).IsOk());
+    CHECK(!t.Restore(cbuf, cw.Size(), 0, 0.0f));
+    CHECK(t.NodeStatus(0) == BrickStatus::Running);
+    CHECK(t.NodeStatus(1) == BrickStatus::Success);
+    CHECK(t.NodeStatus(2) == BrickStatus::Running);
+    // Позитивный контроль: тот же снимок с валидным cursor проходит.
+    fn::bt::TreeSnapshot good{};
+    good.spec = t.SpecId();
+    good.root_status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(good.status.Push(1).IsOk());
+    CHECK(good.status.Push(2).IsOk());
+    CHECK(good.status.Push(1).IsOk());
+    CHECK(good.cursor.Push(1).IsOk());
+    CHECK(good.cursor.Push(-1).IsOk());
+    CHECK(good.cursor.Push(-1).IsOk());
+    for (uint16_t i = 0; i < 3; ++i)
+      CHECK(good.stamp.Push(0.0f).IsOk());
+    fn::ser::Writer gw(cbuf, sizeof(cbuf));
+    CHECK(fn::ser::WriteMessage(gw, good).IsOk());
+    CHECK(t.Restore(cbuf, gw.Size(), 0, 0.0f));
+    CHECK(t.NodeStatus(0) == BrickStatus::Running);
   }
 
   std::printf("[Suite SAM-202] PASSED\n");
