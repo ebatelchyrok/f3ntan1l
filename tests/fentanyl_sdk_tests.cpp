@@ -30514,10 +30514,14 @@ bool RunSuiteSam240() {
     tcfg.enemy_mode = tree::EnemyMode::Perfect;
     tree::Mcts a = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 3u), tcfg);
     tree::Mcts b = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 3u), tcfg);
+    // Perfect при samples=3 стоит 3 узла за визит: бюджет 3 даёт настоящий
+    // визит (бюджет 1 — пустой шаг без единой прокрутки).
     for (int i = 0; i < 20; ++i) {
-      tree::MctsStep(a, 1u);
-      tree::MctsStep(b, 1u);
+      tree::MctsStep(a, 3u);
+      tree::MctsStep(b, 3u);
     }
+    CHECK(tree::MctsBest(a).has && tree::MctsBest(b).has);
+    CHECK(a.evals == 6u && b.evals == 6u);
     CHECK(tree::MctsBest(a).plan.steps[0].kind == tree::MctsBest(b).plan.steps[0].kind);
     CHECK_NEAR(tree::MctsBest(a).value, tree::MctsBest(b).value, 1e-6f);
     CHECK(a.evals == b.evals && a.hits == b.hits);

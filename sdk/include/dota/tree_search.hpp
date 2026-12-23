@@ -13,8 +13,9 @@
 // MCTS: UCT-бандит над руками (рука = совместный план), прокрутка — форк
 // корня + план + ответ врага + Advance(горизонт) + ScoreCard. Anytime:
 // Step порциями, Best валиден после первой прокрутки. NextTick переносит
-// статистику рук как тёплый старт и точный кэш оценок (ключи содержат хеш
-// корня) — повторный тик досчитывает, а не ищет с нуля (I-21).
+// точный кэш оценок (ключи содержат хеш корня и отпечаток конфига),
+// статистику рук сбрасывает (средние старого корня новому тику не
+// наследуются) — повторный тик досчитывает из кэша, а не ищет с нуля (I-21).
 //
 // Minimax: итеративное углубление до max_depth, горизонт режется на равные
 // срезы (сетка фиксирована глубиной TreeCfg — позиции совпадают между
@@ -30,10 +31,12 @@
 // shortcut: значение — скаляр ScoreCard (GoalFn/chance/worst складывает автор
 // весами; ScoreKill/ScoreHpLeft из W-08 — готовые слагаемые);
 // shortcut: uct_c по умолчанию под оценки масштаба ~[0,1] (веса ScoreCard —
-// дело автора); статистика рук между тиками — тёплый старт, точен только кэш
-// (ключи с хешом корня), при резкой смене позиций первые шаги уточняют её;
+// дело автора); между тиками точен только кэш (ключи с хешем корня и
+// отпечатком конфига), статистика рук сбрасывается;
 // shortcut: Mcts/Minimax ~11-14 КБ (корень World + таблицы): держать в арене
-// ветви, статике или поле плагина, не на глубоком стеке;
+// ветви, статике или поле плагина, не на глубоком стеке; кадр TreeMaxNode —
+// до двух форков World (~16 КБ) на уровень, глубина ≤ kMaxTreeDepth (≤4),
+// в худшем случае ~64 КБ стека на итерацию;
 // shortcut: deadline_sec работает только при bound-часах (fn::HasClock),
 // иначе лимит — max_nodes через счётчик evals.
 //
@@ -45,7 +48,9 @@
 
 #include "dota/sim_search.hpp"
 
+#include <bit>
 #include <cstdint>
+#include <cstring>
 #include <type_traits>
 
 namespace dota::tree {
@@ -77,7 +82,8 @@ inline constexpr uint32_t kMaxTreeDepth = 4u;
 // Thread: any.
 inline constexpr uint32_t kNoTreeCombo = 0xFFFFFFFFu;
 
-// What: граница окна поиска (fail-hard альфа-бета; оценки ScoreCard автора
+// What: граница окна поиска (альфа-бета с fail-soft возвратом: границы только
+// режут ветви, возвращается незажатый лучший; оценки ScoreCard автора
 // обязаны оставаться далеко внутри — иначе их масштаб не под uct/окна).
 // Low-level: константа, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
@@ -93,6 +99,8 @@ inline constexpr float kDefaultUctC = 1.41421356f;
 
 // What: режим ответа врага в minimax (переключатель expectiminimax I-12:
 // идеальный противник, случайный, по модели автора из cfg.enemy).
+// Random/Perfect требуют EnemyPolicy::Sampled с samples > 1, иначе тихо
+// вырождаются в один прогон (как Model).
 // Low-level: plain enum, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -148,6 +156,7 @@ struct Mcts {
   uint32_t cache_next = 0u;
   uint32_t cache_fill = 0u;
   uint64_t root_hash = 0u;
+  uint64_t key_base = 0u;
   uint64_t evals = 0u;
   uint64_t hits = 0u;
   bool has_best = false;
@@ -181,6 +190,7 @@ struct Minimax {
   float order_val[kMaxTreeBranch]{};
   uint32_t killer[kMaxTreeDepth]{};
   uint64_t root_hash = 0u;
+  uint64_t key_base = 0u;
   uint32_t cur_depth = 0u;
   uint32_t depth_done = 0u;
   bool has_best = false;
@@ -214,11 +224,71 @@ inline uint64_t TreeStream(uint64_t seed, uint64_t pos, uint32_t depth,
   return h;
 }
 
-// Ключ кэша: (хеш корня, путь комбинаций/сэмплов, глубина). Сетка срезов
-// фиксирована max_depth — та же позиция на той же глубине значит тот же сим.
-inline uint64_t TreeKey(uint64_t root_hash, uint64_t path, uint32_t depth) noexcept {
+// Бит float для отпечатка конфига (точное равенство битов, не ~=).
+inline uint64_t TreeBits(float v) noexcept {
+  return static_cast<uint64_t>(std::bit_cast<uint32_t>(v));
+}
+
+// Указатель (таблица оценки, хук врага, цель) для отпечатка: то же значение —
+// тот же код/данные. Через memcpy — годится и для указателей на функции.
+template <typename T>
+inline uint64_t TreePtr(uint64_t h, T p) noexcept {
+  uintptr_t u = 0u;
+  static_assert(sizeof(T) <= sizeof(uintptr_t));
+  std::memcpy(&u, &p, sizeof(p));
+  return TreeMix(h, static_cast<uint64_t>(u));
+}
+
+// Отпечаток всего, что определяет значение листа: сид, горизонт, враг
+// (политика, прогоны, тюнинг, хук), карточка оценки, контекст, цель и срез
+// (max_depth). Лимиты (max_nodes, срок) и uct_c значений не меняют.
+inline uint64_t TreeCfgTag(const sim::SearchConfig &cfg, uint32_t max_depth) noexcept {
   uint64_t h = ::fn::kFnv1a64Offset;
-  h = TreeMix(h, root_hash);
+  h = TreeMix(h, cfg.seed);
+  h = TreeMix(h, TreeBits(cfg.horizon.seconds));
+  h = TreeMix(h, static_cast<uint64_t>(cfg.enemy.policy));
+  h = TreeMix(h, cfg.enemy.samples);
+  h = TreeMix(h, TreeBits(cfg.enemy.tuning.flee_hp_frac));
+  h = TreeMix(h, TreeBits(cfg.enemy.tuning.flee_distance));
+  h = TreeMix(h, TreeBits(cfg.enemy.tuning.sample_attack_p));
+  h = TreeMix(h, TreeBits(cfg.enemy.tuning.sample_flee_p));
+  h = TreePtr(h, cfg.enemy.hook);
+  h = TreePtr(h, cfg.enemy.hook_ctx);
+  h = TreeMix(h, cfg.scores.count);
+  {
+    const uint32_t n =
+        cfg.scores.count < sim::kMaxScoreTerms ? cfg.scores.count : sim::kMaxScoreTerms;
+    for (uint32_t k = 0u; k < n; ++k) {
+      h = TreePtr(h, cfg.scores.terms[k].fn);
+      h = TreeMix(h, TreeBits(cfg.scores.terms[k].weight));
+    }
+  }
+  h = TreePtr(h, cfg.goal);
+  h = TreeMix(h, cfg.ctx.target);
+  h = TreeMix(h, cfg.ctx.me);
+  h = TreeMix(h, TreeBits(cfg.ctx.target_hp_before));
+  h = TreeMix(h, TreeBits(cfg.ctx.anchor.x));
+  h = TreeMix(h, TreeBits(cfg.ctx.anchor.y));
+  h = TreeMix(h, TreeBits(cfg.ctx.anchor.z));
+  h = TreeMix(h, TreeBits(cfg.ctx.anchor_range));
+  h = TreeMix(h, cfg.ctx.own_count);
+  {
+    const uint32_t n =
+        cfg.ctx.own_count < sim::kMaxOwnUnits ? cfg.ctx.own_count : sim::kMaxOwnUnits;
+    for (uint32_t k = 0u; k < n; ++k)
+      h = TreeMix(h, cfg.ctx.own[k]);
+  }
+  h = TreeMix(h, max_depth);
+  return h;
+}
+
+// Ключ кэша: (база [хеш корня + отпечаток конфига], путь позиций/сэмплов,
+// глубина). Путь — от хешей позиций, не от индексов комбинаций: та же позиция
+// из разных путей делит хит (транспозиции сходятся). Сетка срезов
+// фиксирована max_depth — та же позиция на той же глубине значит тот же сим.
+inline uint64_t TreeKey(uint64_t base, uint64_t path, uint32_t depth) noexcept {
+  uint64_t h = ::fn::kFnv1a64Offset;
+  h = TreeMix(h, base);
   h = TreeMix(h, path);
   h = TreeMix(h, depth);
   return h;
@@ -328,8 +398,8 @@ inline float TreeMaxNode(Minimax &st, const sim::World &w, uint32_t depth, float
         if (stop || budget == 0u || st.evals >= st.cfg.max_nodes)
           break;
         const uint64_t stream = TreeStream(st.cfg.seed, h1, depth, s);
-        const uint64_t cpath = TreeMix(TreeMix(path, c), s);
-        const uint64_t key = TreeKey(st.root_hash, cpath, depth);
+        const uint64_t cpath = TreeMix(TreeMix(path, h1), s);
+        const uint64_t key = TreeKey(st.key_base, cpath, depth);
         float cv = 0.0f;
         if (TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
           ++st.hits;
@@ -371,8 +441,8 @@ inline float TreeMaxNode(Minimax &st, const sim::World &w, uint32_t depth, float
         if (stop || budget == 0u || st.evals >= st.cfg.max_nodes || cur <= alpha)
           break;
         const uint64_t stream = TreeStream(st.cfg.seed, h1, depth, s);
-        const uint64_t cpath = TreeMix(TreeMix(path, c), s);
-        const uint64_t key = TreeKey(st.root_hash, cpath, depth);
+        const uint64_t cpath = TreeMix(TreeMix(path, h1), s);
+        const uint64_t key = TreeKey(st.key_base, cpath, depth);
         float cv = 0.0f;
         if (TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
           ++st.hits;
@@ -413,13 +483,15 @@ inline float TreeMaxNode(Minimax &st, const sim::World &w, uint32_t depth, float
         done_all = false;
         continue;
       }
-      if (done < runs && !cut)
+      if (done < runs && !cut) {
         done_all = false;
+        continue;
+      }
       v = cur;
     } else {
       const uint64_t stream = TreeStream(st.cfg.seed, h1, depth, 0u);
-      const uint64_t cpath = TreeMix(TreeMix(path, c), 0u);
-      const uint64_t key = TreeKey(st.root_hash, cpath, depth);
+      const uint64_t cpath = TreeMix(TreeMix(path, h1), 0u);
+      const uint64_t key = TreeKey(st.key_base, cpath, depth);
       float cv = 0.0f;
       if (TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
         ++st.hits;
@@ -501,6 +573,7 @@ inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
     }
   }
   st.root_hash = root.Hash();
+  st.key_base = detail::TreeMix(st.root_hash, detail::TreeCfgTag(st.cfg, st.tcfg.max_depth));
   if (cfg.deadline_sec > 0.0 && ::fn::HasClock())
     st.deadline_at = ::fn::NowSeconds() + cfg.deadline_sec;
   st.started = true;
@@ -511,7 +584,9 @@ inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
 // первыми по порядку), сэмпл — детерминированный цикл visits % runs
 // (Perfect — все сэмплы за визит, в статистику идёт минимум); повторная
 // оценка — из кэша (счётчик hits, бюджет не тратится); Best обновляется
-// строгим максимумом (равенство — первому). Итог — true, пока есть руки.
+// строгим максимумом (равенство — первому). Итог — true, если шаг добавил
+// новые симуляции и остался запас max_nodes/срок; пустой шаг, одни попадания
+// в кэш и исчерпанный лимит — ложь (фронт исчерпан).
 // Low-level: Fork/ApplyPlan/ApplyEnemyBehavior/Advance + ScoreCard, вербов нет.
 // Cost: O(budget x (строки + strikes)) на промахах кэша, без аллокаций и локов.
 // Thread: owning thread (Reflex-контекст не блокируется: шаг ограничен).
@@ -520,12 +595,14 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
     return false;
   if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
     return false;
+  st.key_base = detail::TreeMix(st.root_hash, detail::TreeCfgTag(st.cfg, st.tcfg.max_depth));
   const uint32_t runs_all = sim::detail::RunCount(st.cfg);
   const uint32_t runs =
       (st.tcfg.enemy_mode == EnemyMode::Model || runs_all < 1u) ? 1u : runs_all;
   const float slice_sec = st.cfg.horizon.seconds;
   const uint32_t cost =
       (st.tcfg.enemy_mode == EnemyMode::Perfect && runs > 1u) ? runs : 1u;
+  const uint64_t evals_before = st.evals;
   uint32_t budget = budget_nodes;
   while (budget >= cost && st.evals < st.cfg.max_nodes) {
     if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
@@ -558,22 +635,39 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
         }
       }
     }
-    // Позиция после своего плана: один форк на визит; потоки сэмплов — от
-    // неё (транспозиции рук, сошедшихся в одну позицию, делят поток).
+    // Позиция после своего плана: один форк на визит; потоки сэмплов и ключи —
+    // от неё (транспозиции рук, сошедшихся в одну позицию, делят поток и хит).
     sim::World moved = st.root.Fork();
     sim::ApplyPlan(moved, st.arms[pick]);
     const uint64_t h1 = moved.Hash();
-    const uint64_t path = detail::TreeMix(::fn::kFnv1a64Offset, st.arm_key[pick]);
+    const uint64_t path = detail::TreeMix(::fn::kFnv1a64Offset, h1);
     float v = 0.0f;
     if (st.tcfg.enemy_mode == EnemyMode::Perfect && runs > 1u) {
+      // Визит атомарен (как runs в sim_search): сначала считаем промахи —
+      // не хватает запаса max_nodes, визит пропускается целиком без
+      // частичного прогресса и overshoot.
+      uint32_t need = 0u;
+      for (uint32_t s = 0u; s < runs; ++s) {
+        const uint64_t key =
+            detail::TreeKey(st.key_base, detail::TreeMix(path, s), 1u);
+        float probe = 0.0f;
+        if (!detail::TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, probe))
+          ++need;
+      }
+      if (st.evals + need > st.cfg.max_nodes)
+        break;
       float cur = kTreeInf;
+      uint32_t done = 0u;
       for (uint32_t s = 0u; s < runs; ++s) {
         const uint64_t stream = detail::TreeStream(st.cfg.seed, h1, 1u, s);
-        const uint64_t key = detail::TreeKey(st.root_hash, detail::TreeMix(path, s), 1u);
+        const uint64_t key = detail::TreeKey(st.key_base, detail::TreeMix(path, s), 1u);
         float cv = 0.0f;
         if (detail::TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
           ++st.hits;
         } else {
+          if (st.deadline_at > 0.0 && ::fn::HasClock() &&
+              ::fn::NowSeconds() >= st.deadline_at)
+            break;
           cv = detail::TreeSimLeaf(moved, st.own, st.own_count, st.own_team, st.cfg,
                                    stream, slice_sec);
           detail::TreeCacheStore(st.cache_key, st.cache_val, st.cache_next, st.cache_fill,
@@ -582,12 +676,15 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
         }
         if (cv < cur)
           cur = cv;
+        ++done;
       }
+      if (done < runs)
+        break;
       v = cur;
     } else {
       const uint32_t s = runs > 1u ? st.arm_visits[pick] % runs : 0u;
       const uint64_t stream = detail::TreeStream(st.cfg.seed, h1, 1u, s);
-      const uint64_t key = detail::TreeKey(st.root_hash, detail::TreeMix(path, s), 1u);
+      const uint64_t key = detail::TreeKey(st.key_base, detail::TreeMix(path, s), 1u);
       float cv = 0.0f;
       if (detail::TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
         ++st.hits;
@@ -612,7 +709,13 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
     }
     budget -= cost;
   }
-  return st.arm_count > 0u;
+  if (st.evals == evals_before)
+    return false;
+  if (st.evals >= st.cfg.max_nodes)
+    return false;
+  if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
+    return false;
+  return true;
 }
 
 // What: лучший ответ MCTS в любой момент (I-19 anytime): валиден после первой
@@ -631,8 +734,9 @@ inline TreeBest MctsBest(const Mcts &st) noexcept {
 
 // What: продолжение между тиками (I-21): корень заменяется свежим (хеш
 // корня — новый, старые записи кэша не бьются и вытесняются кольцом),
-// статистика рук сохраняется как тёплый старт (первые шаги нового тика её
-// уточняют), счётчики тика сбрасываются, срок обновляется.
+// статистика рук сбрасывается (средние старого корня чужому тику не
+// наследуются: первый Best нового тика — из его же симуляций и хитов),
+// счётчики тика сбрасываются, срок обновляется.
 // Low-level: копия корня (8 КиБ) + сброс счётчиков, вербов нет.
 // Cost: копия корня, без аллокаций и локов.
 // Thread: owning thread.
@@ -641,6 +745,12 @@ inline void MctsNextTick(Mcts &st, const sim::World &fresh) noexcept {
     return;
   st.root = fresh;
   st.root_hash = fresh.Hash();
+  st.key_base =
+      detail::TreeMix(st.root_hash, detail::TreeCfgTag(st.cfg, st.tcfg.max_depth));
+  for (uint32_t k = 0u; k < st.arm_count; ++k) {
+    st.arm_total[k] = 0.0f;
+    st.arm_visits[k] = 0u;
+  }
   st.evals = 0u;
   st.hits = 0u;
   st.has_best = false;
@@ -683,6 +793,7 @@ inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
     st.combos = full < kMaxTreeBranch ? full : kMaxTreeBranch;
   }
   st.root_hash = root.Hash();
+  st.key_base = detail::TreeMix(st.root_hash, detail::TreeCfgTag(st.cfg, st.tcfg.max_depth));
   if (cfg.deadline_sec > 0.0 && ::fn::HasClock())
     st.deadline_at = ::fn::NowSeconds() + cfg.deadline_sec;
   st.started = true;
@@ -690,10 +801,12 @@ inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
 }
 
 // What: кусок minimax до budget_nodes симуляций листьев (I-12/I-19):
-// итеративное углубление 1..max_depth на фиксированной сетке срезов;
-// частичная итерация (не хватило бюджета/срок/max_nodes) Best не портит —
-// готовые комбинации учтены, остальные пропускаются; итог — true, пока
-// углубление не завершено.
+// итеративное углубление 1..max_depth на фиксированной сетке срезов; каждая
+// глубина строит свой argmax с нуля (значения разных глубин несравнимы —
+// горизонт d·срез; старшая начатая глубина заменяет младшую, а не
+// максимизируется с ней); частичная глубина фиксирует готовые комбинации
+// этой глубины, остальные пропускаются; пустая глубина (ни одной готовой
+// комбинации) Best не трогает; итог — true, пока углубление не завершено.
 // Low-level: TreeMaxNode (форки + ApplyPlan/ApplyEnemyBehavior/Advance),
 // вербов нет.
 // Cost: O(budget x (строки + strikes)) + рекурсия глубины ≤ 4, без аллокаций.
@@ -703,6 +816,7 @@ inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
     return false;
   if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
     return false;
+  st.key_base = detail::TreeMix(st.root_hash, detail::TreeCfgTag(st.cfg, st.tcfg.max_depth));
   const float slice_sec = detail::TreeSliceSec(st.cfg, st.tcfg.max_depth);
   uint32_t budget = budget_nodes;
   for (uint32_t d = st.depth_done + 1u; d <= st.tcfg.max_depth; ++d) {
@@ -711,10 +825,23 @@ inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
     if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
       break;
     st.cur_depth = d;
+    // Сброс — только перед реальным прогоном глубины: охранники выше уже
+    // отсеяли пустой шаг, Best прошлой глубины (или прошлого шага) цел.
+    const bool saved_has = st.has_best;
+    const sim::Plan saved_plan = st.best_plan;
+    const float saved_value = st.best_value;
+    st.has_best = false;
+    st.best_plan = sim::Plan{};
+    st.best_value = 0.0f;
     bool stop = false;
     bool done_all = true;
     (void)detail::TreeMaxNode(st, st.root, d, -kTreeInf, kTreeInf, ::fn::kFnv1a64Offset,
                               slice_sec, budget, stop, done_all);
+    if (!st.has_best) {
+      st.has_best = saved_has;
+      st.best_plan = saved_plan;
+      st.best_value = saved_value;
+    }
     if (stop || !done_all)
       break;
     st.depth_done = d;
@@ -723,8 +850,9 @@ inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
 }
 
 // What: лучший ответ minimax в любой момент (I-19 anytime): валиден после
-// первой оценённой комбинации (глубина 1 уже даёт полный ответ, углубление
-// его только уточняет); evals — число симуляций к этому моменту.
+// первой оценённой комбинации (глубина 1 уже даёт полный ответ, старшая
+// начатая глубина его заменяет — значения глубин несравнимы); evals — число
+// симуляций к этому моменту.
 // Low-level: копия результата, вербов нет.
 // Cost: копия плана (~100 Б), без аллокаций и локов.
 // Thread: any.
@@ -739,9 +867,9 @@ inline TreeBest MinimaxBest(const Minimax &st) noexcept {
 
 // What: продолжение между тиками (I-21): корень заменяется свежим, таблица
 // транспозиций/кэш листьев, порядок ходов и киллеры сохраняются (ключи
-// содержат хеш корня и глубину — чужие тики не бьются), углубление
-// начинается заново (дешёво — листья берутся из кэша), лучший ответ
-// переоценивается, срок обновляется.
+// содержат хеш корня, отпечаток конфига и глубину — чужие тики и чужие
+// настройки не бьются), углубление начинается заново (дешёво — листья
+// берутся из кэша), лучший ответ переоценивается, срок обновляется.
 // Low-level: копия корня (8 КиБ) + сброс счётчиков тика, вербов нет.
 // Cost: копия корня, без аллокаций и локов.
 // Thread: owning thread.
@@ -750,6 +878,8 @@ inline void MinimaxNextTick(Minimax &st, const sim::World &fresh) noexcept {
     return;
   st.root = fresh;
   st.root_hash = fresh.Hash();
+  st.key_base =
+      detail::TreeMix(st.root_hash, detail::TreeCfgTag(st.cfg, st.tcfg.max_depth));
   st.cur_depth = 0u;
   st.depth_done = 0u;
   st.has_best = false;
