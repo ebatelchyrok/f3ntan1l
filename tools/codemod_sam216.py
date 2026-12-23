@@ -8,7 +8,10 @@ Mechanical, semantics-preserving rewrites from docs/api_migration.md (B3-2):
         -> ::dota::Entities::*            (identical bodies, same UnitStream)
     World::LocalHero()/World::Me()  -> ::dota::Heroes::GetLocal()
     nx::Sleeper                     -> fn::Sleeper   (nx is an alias of fn)
-    .Health()/.MaxHealth()          -> .Hp()/.MaxHp() (short form calls long)
+    .Health()/.MaxHealth()          -> .Hp()/.MaxHp() (short form calls long;
+    Health() is deleted wave-wide, so concept probes such as
+    `requires { u.Health(); }` (sdk/include/dota/pred.hpp) are rewritten too:
+    no Health-only type can exist against the new SDK)
 
 Everything else the task lists is NOT textual and is only detected, with a
 hint printed per site (hand migration, listed in the SAM-216 report):
@@ -372,6 +375,9 @@ def run_self_test() -> int:
         ("auto health",
          "hp = me.Health().ValueOr(0) + p->MaxHealth().ValueOr(0);\n",
          "hp = me.Hp().ValueOr(0) + p->MaxHp().ValueOr(0);\n"),
+        ("concept health (intentional: Health is deleted wave-wide)",
+         "} else if constexpr (requires { u.Health(); }) {\n",
+         "} else if constexpr (requires { u.Hp(); }) {\n"),
         ("keep simworld", "SimWorld sim = SimWorld::Capture(me, r);\n",
          "SimWorld sim = SimWorld::Capture(me, r);\n"),
         ("keep wardspots", "for (auto s : World::WardSpots()) {}\n",

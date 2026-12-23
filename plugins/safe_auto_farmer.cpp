@@ -369,7 +369,8 @@ class SafeAutoFarmer {
         const Distance rune_r = scan_r < FarmTuning::kMaxRuneSearchRadius
                                     ? scan_r
                                     : FarmTuning::kMaxRuneSearchRadius;
-        auto safe_rune = World::Runes()
+        auto safe_rune = ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
+                                 ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr)
                              .InRadiusOf(me, rune_r)
                              .Where([&](const CRune& r) noexcept {
                                  if (!r.IsBounty() && !r.IsWater() && !r.IsWisdom()) return false;
@@ -600,7 +601,7 @@ public:
         const Distance hero_danger = EffectiveDangerRadius(Distance{danger_radius_.Get()}, mode);
 
         dota::ScratchScope tick_scratch;
-        const SoAEntityView soa = World::SoA();
+        const SoAEntityView soa = ::dota::q::detail::LiveView();
         last_nearby_density_ = dota::simd::CountInRadius2D(
             soa, me.Pos().ValueOr(Vector{}), scan_r,
             SoAEntityView::kFlagAlive, SoAEntityView::kFlagDormant);

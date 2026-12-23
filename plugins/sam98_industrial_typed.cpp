@@ -188,7 +188,8 @@ public:
 
     void OnDraw() {
         ::dota::profiler::ScopedZone profile_zone;
-        for (CHero enemy : World::EnemyHeroes() | query::Alive | query::RealHeroes) {
+        CHero me = ::dota::Heroes::GetLocal();
+        for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me) | query::Alive | query::RealHeroes) {
             WorldPos wp = enemy.Pos().ValueOr(Vector{});
             if (auto sp = Project::ToScreen(wp)) {
                 ui::LayoutBox slot = ui::ResolveAnchor(ui::HudAnchor::TopBarHeroSlot, enemy.PlayerID());

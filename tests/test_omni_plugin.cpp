@@ -352,7 +352,7 @@ public:
 
         dota::ScratchScope tick_scratch;
         const size_t nearby_count = dota::simd::CountInRadius2D(
-            World::SoA(), me.Pos().ValueOr(Vector{}), TestPluginTuning::kScanRadius);
+            ::dota::q::detail::LiveView(), me.Pos().ValueOr(Vector{}), TestPluginTuning::kScanRadius);
         reload_stats_->last_nearby = nearby_count;
         auto* scratch_probe = tick_scratch.Alloc<uint32_t>(4);
         if (scratch_probe) {
@@ -532,8 +532,10 @@ public:
         (void)TeamActions::ScanCharges();
 
         // World runes & trees + input & line of sight
-        auto closest_rune = World::Runes().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
-        auto closest_tree = World::Trees().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        auto closest_rune = ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
+            ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr).InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        auto closest_tree = ::dota::World::detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
+            ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetTrees : nullptr).InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
         if (closest_tree) {
             (void)closest_tree->IsStanding();
             (void)closest_tree->DistanceTo(me);

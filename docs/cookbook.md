@@ -137,8 +137,12 @@ void Tick(CHero me) {
 
 ```cpp
 void Tick(CHero me) {
-  for (CRune rune : World::Runes()) {
-    if (!rune || !rune.IsBounty())
+  for (Live<CRune> h : ctx::g.Runes()) {
+    auto view = h.Now(ctx::g);
+    if (!view)
+      continue;
+    const CRune &rune = view->Value(ctx::g);
+    if (!rune.IsBounty())
       continue;
     if (me.DistanceTo(rune).units > 600.0f)
       continue;
@@ -157,7 +161,7 @@ void Tick(CHero me) {
 ```
 
 Без строковых доменных вызовов: предметы только через
-`ItemId`/`me.Item<T>()`, руны через `World::Runes()`.
+`ItemId`/`me.Item<T>()`, руны через `ctx::g.Runes()` + `Live<CRune>::Now`.
 
 ## 5. Покупка и сборка
 
@@ -377,7 +381,7 @@ just codegen-rs-check
 `just build`. Пять шагов внутри одного `OnUpdate`:
 
 1. `script::Playing()` + `script::Me()` — гейт матча и локальный герой.
-2. `World::Heroes().EnemiesOf(me).Alive().NotDormant()` — выбор цели.
+2. `::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()` — выбор цели.
 3. `script::CastIfReady(*me.Item<items::Sheepstick>(), target)` — каст без
    обречённых приказов: `false` вместо приказа, который не исполнится.
 4. `combo::PlanCombo` / `combo::CommitCombo` — жадный typed-план до 8 шагов,

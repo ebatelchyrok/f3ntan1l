@@ -151,13 +151,13 @@ class Sam76SugarReference {
             threat = true;
         });
     blink_ = dx::Item(me, ItemId::Blink, true);
-    if (dep_cast_ && threat && blink_ && blink_.Ready()) {
+    if (dep_cast_ && threat && blink_ && blink_.IsReady()) {
       const Vector safe = World::AlliedFountainPos(me);
       blink_.CastPosition(safe, Enum::OrderPriority::EscapeMove);
       confirm_.Arm(Sam76Tuning::kConfirmWindow);
     }
     if (confirm_.Armed()) {
-      switch (confirm_.Poll([&] { return blink_ && !blink_.Ready(); })) {
+      switch (confirm_.Poll([&] { return blink_ && !blink_.IsReady(); })) {
       case fn::ConfirmState::Ready:
         Log::Info("sam76: blink confirmed");
         break;
@@ -185,14 +185,14 @@ class Sam76SugarReference {
     }
     blink_ = dx::Item(me, ItemId::Blink, true);
     const float now = GameRules::GetGameTime();
-    if (dep_cast_ && threat && blink_ && blink_.Ready()) {
+    if (dep_cast_ && threat && blink_ && blink_.IsReady()) {
       const Vector safe = World::AlliedFountainPos(me);
       blink_.CastPosition(safe, Enum::OrderPriority::EscapeMove);
       core_armed_ = true;
       core_due_ = now + Sam76Tuning::kConfirmWindow.seconds;
     }
     if (core_armed_) {
-      if (blink_ && !blink_.Ready()) {
+      if (blink_ && !blink_.IsReady()) {
         core_armed_ = false;
         Log::Info("sam76: blink confirmed");
       } else if (now >= core_due_) {

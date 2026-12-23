@@ -1415,7 +1415,7 @@ namespace World {
 // MSVC 19.44 rejects the attribute before `template <...>` (C2059).
 template <typename HeroT>
 [[deprecated("Legacy static entry (SAM-198): use g.Me() + As<HeroT>/dota::q; "
-             "removal in V3-24, see docs/api_migration.md")]]
+             "removal after V3-24 (manual remainder), see docs/api_migration.md")]]
 inline fn::Option<HeroT> Me() noexcept {
   CHero me = ::dota::Heroes::GetLocal();
   if (!me)
@@ -1463,13 +1463,13 @@ inline UnitStream<ObjT, Cap> FetchMapObjectives(UnitClassId class_id) noexcept {
 
 } // namespace detail_q
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline ObjectStream<CTree, 128> Trees() noexcept {
   return detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
       detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline ObjectStream<CTree, 128> TempTrees() noexcept {
   ObjectStream<CTree, 128> s = detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
       detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
@@ -1477,52 +1477,52 @@ inline ObjectStream<CTree, 128> TempTrees() noexcept {
   return s;
 }
 
-[[deprecated("Legacy list entry (SAM-197): use g.Runes()/dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use g.Runes()/dota::q; removal after V3-24 (manual remainder)")]]
 inline ObjectStream<CRune, 32> Runes() noexcept {
   return detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
       detail::g_Api ? detail::g_Api->World_GetRunes : nullptr);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use g.Items()/dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use g.Items()/dota::q; removal after V3-24 (manual remainder)")]]
 inline ObjectStream<CPhysicalItem, 64> DroppedItems() noexcept {
   return detail_q::FetchAbiObjects<CPhysicalItem, PhysicalItemInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetPhysicalItems : nullptr);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline ObjectStream<CThinker, 64> Thinkers() noexcept {
   return detail_q::FetchAbiObjects<CThinker, ThinkerInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetThinkers : nullptr);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline ObjectStream<CWard, 64> Wards() noexcept {
   return detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetWards : nullptr);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline UnitStream<CWatcher, 32> Watchers() noexcept {
   return detail_q::FetchMapObjectives<CWatcher, 32>(UnitClassId::Lantern);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline UnitStream<CLotusPool, 16> LotusPools() noexcept {
   return detail_q::FetchMapObjectives<CLotusPool, 16>(UnitClassId::LotusPool);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline UnitStream<CWisdomShrine, 16> WisdomShrines() noexcept {
   return detail_q::FetchMapObjectives<CWisdomShrine, 16>(
       UnitClassId::XPFountain);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline UnitStream<CTwinGate, 16> TwinGates() noexcept {
   return detail_q::FetchMapObjectives<CTwinGate, 16>(UnitClassId::TwinGate);
 }
 
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
+[[deprecated("Legacy list entry (SAM-197): use dota::q; removal after V3-24 (manual remainder)")]]
 inline UnitStream<CTormentor, 16> Tormentors() noexcept {
   return detail_q::FetchMapObjectives<CTormentor, 16>(UnitClassId::Miniboss);
 }

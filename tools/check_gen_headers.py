@@ -563,7 +563,14 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # +4 for the Ready() -> IsReady() review renames; no new header enters
 # the closure, omni ratio steady at ~2.30x); re-measured via this tool's
 # output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11870622
+# SAM-216 review fix 2 (B3-24 wording accuracy, no behavior change):
+# 11870622 -> 11871068 (+446 at 88 files; only closure members changed:
+# query.hpp/arena_soa.hpp World:: deprecated attributes state removal
+# after V3-24 as manual remainder instead of the stale "in V3-24",
+# abi_autogen.hpp documents the non-removed remainder set; no new header
+# enters the closure, omni ratio steady at ~2.30x); re-measured via this
+# tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11871068
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

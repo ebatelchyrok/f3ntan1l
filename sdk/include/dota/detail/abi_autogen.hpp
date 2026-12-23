@@ -119,12 +119,17 @@ namespace dota::detail {
 // Memory 30.2 + Runtime 30.1.
 // SAM-216 (plan_v3 B3-24, волна 3): удалены старые имена SDK-поверхности —
 // CEntity::Health/MaxHealth (единственные имена Hp()/MaxHp),
-// World::LocalHero/Me/Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/
+// World::LocalHero/Me()/Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/
 // Buildings/OfClass/ControllableUnits/Couriers (канон Entities/GetLocal);
 // вызовы GetOwner/GetAbility/GetCaster/GetParent/Clocks:: переведены на
 // Owner()/Ability()/Caster()/Parent()/GameRules-вербы. Вербы хоста не
 // менялись (состав и порядок таблицы те же, пин 0x768DEC4A при 602);
 // слово версии — след ломающего удаления -> 0x001E'000E.
+// Не удалены здесь (ручной остаток, трекер docs/sam216_manual_remainder.md,
+// удаление после V3-24): World::Me<T>/SoA/EnemyHeroes/Snapshot/Trees/
+// TempTrees/Runes/DroppedItems/Thinkers/Wards/Watchers/LotusPools/
+// WisdomShrines/TwinGates/Tormentors — миграция на dota::q + Live<>/Snap<>
+// с GameCtx; эквивалентные тесты держат их как оракулы.
 inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Eu;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major

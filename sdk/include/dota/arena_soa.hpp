@@ -104,15 +104,15 @@ public:
 namespace World {
 
 [[deprecated("Legacy static entry (SAM-198): use dota::q::Heroes()/g.Heroes(); "
-             "removal in V3-24, see docs/api_migration.md")]]
+             "removal after V3-24 (manual remainder), see docs/api_migration.md")]]
 inline SoAEntityView SoA() noexcept {
     return detail::g_Api && detail::g_Api->World_GetSoAView
                ? detail::g_Api->World_GetSoAView()
                : SoAEntityView{};
 }
 
-[[deprecated("Legacy static entry (SAM-198): use g.Heroes()/dota::q; removal "
-             "in V3-24, see docs/api_migration.md")]]
+[[deprecated("Legacy static entry (SAM-198): use g.Heroes()/dota::q; removal after "
+             "V3-24 (manual remainder), see docs/api_migration.md")]]
 inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
     fn::TempVec<CHero, 16> out;
     CHero me = ::dota::Heroes::GetLocal();
