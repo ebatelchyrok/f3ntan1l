@@ -106,13 +106,13 @@ struct HeroOf : CHero {
     // resolving to the CNPC::Has<Buff>/Has<Applies> presence check.
     // Cost: no allocation; one level read.
     // Thread: game thread, tick phase that may read entities.
-    template <typename Talent>
+    template <typename TalentT>
     bool Talent() const noexcept {
-        static_assert(requires { Talent::kId; },
+        static_assert(requires { TalentT::kId; },
             "[SAM181-E01] talent type must carry kId convertible to AbilityId");
-        static_assert(!AbilityWithApplies<Talent>,
+        static_assert(!AbilityWithApplies<TalentT>,
             "[SAM181-E01] kApplies-carrier is not a learned talent: use Has<>() for applied-buff presence");
-        return Has<Talent>();
+        return Has<TalentT>();
     }
     // Talent tier (unlock level 10/15/20/25) of one talent id, 0 when the
     // hero has no such talent. Position in db::TalentsFor is the tier:
