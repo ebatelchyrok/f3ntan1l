@@ -15,14 +15,17 @@
 //
 // - dota::voi (I-08): ценность информации. BestFixed — лучший вариант
 //   без разведки; PerfectInfoValue — выигрыш всезнания; ProbeInfoValue —
-//   выигрыш неидеального наблюдения (матрица правдоподобия); DecideProbe —
+//   матожидание после неидеального наблюдения (матрица правдоподобия;
+//   выигрыш зонда = возврат минус BestFixed); DecideProbe —
 //   «разведать или действовать» по сравнению ценности со стоимостью.
 // - dota::pomdp (I-13): малые дискретные POMDP поверх убеждений В6-10.
 //   Belief — распределение по скрытым состояниям; BayesUpdate — точный
 //   байесовский шаг по явным матрицам переходов/наблюдений; SolvePOMDP —
 //   однобзорный lookahead с прокаткой: общие сценарии между вариантами
-//   (I-15: один и тот же набор сидов на все действия), первый ход —
-//   кандидат, дальше — политика прокатки автора (null — держать ход).
+//   (I-15: один и тот же набор сидов на все действия — общие случайные
+//   числа), первый ход — кандидат, дальше — политика прокатки автора
+//   (null — держать ход; не-null видит истинное состояние: верхняя
+//   clairvoyant-оценка при horizon > 1, наблюдения в прокатку не входят).
 // - dota::game (I-14): матричные игры 2x2 с нулевой суммой. SolveZeroSum2x2 —
 //   седло либо смешанный Нэш в замкнутой форме; BestResponse* — лучший
 //   ответ на фиксированную смесь оппонента; BlendMix — смешивание
@@ -120,8 +123,14 @@ inline uint32_t BestFixedAction(const float *pay, uint32_t n_act,
   bool has = false;
   const uint32_t na = n_act < kMaxAct ? n_act : kMaxAct;
   const uint32_t nh = n_hyp < kMaxHyp ? n_hyp : kMaxHyp;
+  if (na == 0u || nh == 0u || pay == nullptr || prior == nullptr) {
+    if (out_value != nullptr)
+      *out_value = 0.0f;
+    return 0u;
+  }
   for (uint32_t a = 0; a < na; ++a) {
-    const float ev = detail_voi::RowEv(pay, nh, prior, a, nh);
+    // shortcut: stride исходный n_hyp — кап режет только счёт, не шаг.
+    const float ev = detail_voi::RowEv(pay, nh, prior, a, n_hyp);
     if (!has || ev > best_ev) {
       has = true;
       best = a;
@@ -158,14 +167,15 @@ inline PerfectReport PerfectInfoValue(const float *pay, uint32_t n_act,
   PerfectReport r{};
   const uint32_t na = n_act < kMaxAct ? n_act : kMaxAct;
   const uint32_t nh = n_hyp < kMaxHyp ? n_hyp : kMaxHyp;
-  if (na == 0u || nh == 0u)
+  if (na == 0u || nh == 0u || pay == nullptr || prior == nullptr)
     return r;
-  r.action_now = BestFixedAction(pay, na, nh, prior, &r.ev_now);
+  r.action_now = BestFixedAction(pay, n_act, n_hyp, prior, &r.ev_now);
   float perfect = 0.0f;
   for (uint32_t h = 0; h < nh; ++h) {
     float m = pay[h];
     for (uint32_t a = 1; a < na; ++a) {
-      const float v = pay[a * nh + h];
+      // shortcut: stride исходный n_hyp — кап режет только счёт, не шаг.
+      const float v = pay[a * n_hyp + h];
       if (v > m)
         m = v;
     }
@@ -177,9 +187,11 @@ inline PerfectReport PerfectInfoValue(const float *pay, uint32_t n_act,
   return r;
 }
 
-// What: матожидание лучшего решения после неидеального наблюдения:
+// What: матожидание лучшего решения после неидеального наблюдения
+// What: (возврат, не выигрыш: выигрыш зонда = возврат минус BestFixed):
 // What: сумма по исходам P(o) * max_a E[U | o]; like[o * n_hyp + h] = P(o|h).
-// What: Пустые размерности — 0; больше капа — первые kMaxAct/kMaxHyp/kMaxObs.
+// What: Пустые размерности и null-входы — 0; больше капа — первые
+// What: kMaxAct/kMaxHyp/kMaxObs (stride матриц — исходные n_hyp).
 // Low-level: цикл по исходам с posterior в регистрах, вербов нет.
 // Cost: O(n_obs * n_act * n_hyp); без аллокаций.
 // Thread: any.
@@ -189,13 +201,15 @@ inline float ProbeInfoValue(const float *pay, uint32_t n_act, uint32_t n_hyp,
   const uint32_t na = n_act < kMaxAct ? n_act : kMaxAct;
   const uint32_t nh = n_hyp < kMaxHyp ? n_hyp : kMaxHyp;
   const uint32_t no = n_obs < kMaxObs ? n_obs : kMaxObs;
-  if (na == 0u || nh == 0u || no == 0u)
+  if (na == 0u || nh == 0u || no == 0u || pay == nullptr ||
+      prior == nullptr || like == nullptr)
     return 0.0f;
   float total = 0.0f;
   for (uint32_t o = 0; o < no; ++o) {
     float p_o = 0.0f;
     for (uint32_t h = 0; h < nh; ++h)
-      p_o += prior[h] * like[o * nh + h];
+      // shortcut: stride исходный n_hyp — кап режет только счёт, не шаг.
+      p_o += prior[h] * like[o * n_hyp + h];
     if (!(p_o > 0.0f))
       continue;
     float best = 0.0f;
@@ -203,7 +217,7 @@ inline float ProbeInfoValue(const float *pay, uint32_t n_act, uint32_t n_hyp,
     for (uint32_t a = 0; a < na; ++a) {
       float ev = 0.0f;
       for (uint32_t h = 0; h < nh; ++h)
-        ev += prior[h] * like[o * nh + h] * pay[a * nh + h];
+        ev += prior[h] * like[o * n_hyp + h] * pay[a * n_hyp + h];
       ev /= p_o;
       if (!has || ev > best) {
         has = true;
@@ -331,7 +345,17 @@ struct Belief {
     return m - 1u;
   }
 
-  constexpr bool operator==(const Belief &) const noexcept = default;
+  // shortcut: хвост за n игнорируется и здесь: равны только n и живая часть.
+  constexpr bool operator==(const Belief &o) const noexcept {
+    if (n != o.n)
+      return false;
+    const uint32_t m = n < kMaxState ? n : kMaxState;
+    for (uint32_t i = 0; i < m; ++i) {
+      if (p[i] != o.p[i])
+        return false;
+    }
+    return true;
+  }
 };
 
 // What: шаг симуляции автора: (состояние, действие) -> (состояние,
@@ -406,8 +430,11 @@ inline void BayesUpdate(Belief &b, uint32_t a, uint32_t o, const float *trans,
 // What: однобзорный POMDP-решатель: Q(a) — средняя награда за sims
 // What: сценариев (начальное состояние — из убеждения, дальше — StepFn +
 // What: прокатка horizon шагов); побеждает максимум, равенство — первому.
-// What: Сценарии общие между вариантами (тот же sim — тот же стартовый
-// What: поток со сдвигом по варианту), поэтому итог детерминирован сидом.
+// What: Сценарии общие между вариантами (тот же sim — те же стартовое
+// What: состояние и шумы переходов/наблюдений для всех действий: общие
+// What: случайные числа), поэтому итог детерминирован сидом. Прокатка —
+// What: state-feedback: наблюдения шагов h >= 1 отбрасываются, RolloutFn
+// What: видит истинное s (clairvoyant верхняя оценка при horizon > 1).
 // What: Больше капа — первые kMaxPomdpAct вариантов; sims/horizon 0 — 1.
 // What: out_q — средние Q по вариантам (null — не писать).
 // Low-level: fn::Rng + вызовы StepFn/RolloutFn, вербов нет.
@@ -427,7 +454,8 @@ inline PomdpAnswer SolvePOMDP(const Belief &b, const uint32_t *actions,
     float sum = 0.0f;
     for (uint32_t i = 0; i < sims; ++i) {
       fn::Rng rs = detail_pomdp::SimRng(cfg.seed, i, 1u);
-      fn::Rng ra = detail_pomdp::SimRng(rs.NextU64(), a, 2u);
+      // shortcut: ra без примеси a — один и тот же шум на все действия (CRN).
+      fn::Rng ra = detail_pomdp::SimRng(rs.NextU64(), 0u, 2u);
       uint32_t s = b.Sample(rs);
       uint32_t cur_a = actions[a];
       float ret = 0.0f;
@@ -631,6 +659,8 @@ inline float BlendMix(float nash_p0, float exploit_p0,
 // What: уровни мышления (level-k): старт из предполагаемой смеси врага
 // What: q0, дальше — чередующиеся лучшие ответы (нечётный k — смесь
 // What: строки, чётный — смесь колонки); k == 0 — эхо предположения.
+// What: ВНИМАНИЕ: чётный k — это смесь колонки оппонента, а не стратегия
+// What: строки; как стратегию строки вызывайте только с нечётным k.
 // Low-level: цикл лучших ответов, вербов нет.
 // Cost: O(k); без аллокаций.
 // Thread: any.
@@ -973,6 +1003,10 @@ struct MotionTrack {
     const TrackSample a = buf_[n_ - 3u];
     const float dt = c.t - b.t;
     if (!(dt > 0.0f))
+      return 0.0f;
+    // shortcut: вырожденный сегмент — курса нет, разворота тоже (Atan2(0,0)=0
+    // shortcut: иначе дал бы ложный скачок после остановки).
+    if ((b.x == a.x && b.y == a.y) || (c.x == b.x && c.y == b.y))
       return 0.0f;
     const float h1 = fn::Atan2(b.y - a.y, b.x - a.x);
     const float h2 = fn::Atan2(c.y - b.y, c.x - b.x);

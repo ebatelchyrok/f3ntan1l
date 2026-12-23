@@ -45027,6 +45027,12 @@ float Paraboloid(float x, float y, void *) noexcept {
   const float dy = y + 2.0f;
   return -(dx * dx + dy * dy);
 }
+uint32_t CountListen(uint32_t s, void *ctx) noexcept {
+  (void)s;
+  if (ctx != nullptr)
+    ++(*static_cast<uint32_t *>(ctx));
+  return 0u; // держать ход: слушать дальше
+}
 } // namespace sam245_tiger
 
 bool RunSuiteSam245() {
@@ -45241,6 +45247,129 @@ bool RunSuiteSam245() {
     const motion::MotionTrack e1 = tn;
     CHECK(e1 == tn);
     CHECK(e1.Predict(0.5f).Raw().x == tn.Predict(0.5f).Raw().x);
+  }
+
+  // 6. Покрытие дыр: Normalize, == по живой части, RolloutFn, рестарты,
+  // переполнение кольца, усечение по капу, null-входы, вырожденный сегмент.
+  {
+    // Belief::Normalize: нулевая масса — равномерное; пустое — пустое.
+    pomdp::Belief z{};
+    z.n = 2u;
+    z.Normalize();
+    CHECK_NEAR(z.p[0], 0.5f, 1e-6f);
+    CHECK_NEAR(z.p[1], 0.5f, 1e-6f);
+    pomdp::Belief e{};
+    e.Normalize();
+    CHECK(e.n == 0u);
+    // == сравнивает только живую часть: хвост не влияет, n — влияет.
+    pomdp::Belief b1{};
+    b1.n = 2u;
+    b1.p[0] = 0.5f;
+    b1.p[1] = 0.5f;
+    b1.p[2] = 9.0f;
+    pomdp::Belief b2{};
+    b2.n = 2u;
+    b2.p[0] = 0.5f;
+    b2.p[1] = 0.5f;
+    b2.p[2] = -1.0f;
+    CHECK(b1 == b2);
+    b2.p[1] = 0.6f;
+    CHECK(!(b1 == b2));
+    b2.p[1] = 0.5f;
+    b2.n = 3u;
+    CHECK(!(b1 == b2));
+    // RolloutFn != nullptr: прокатка вызывается и детерминирована сидом.
+    pomdp::Belief uni{};
+    uni.n = 2u;
+    uni.p[0] = 0.5f;
+    uni.p[1] = 0.5f;
+    const uint32_t acts[3] = {0u, 1u, 2u};
+    uint32_t calls = 0u;
+    float qr[3] = {};
+    const pomdp::PomdpAnswer ar1 = pomdp::SolvePOMDP(
+        uni, acts, 3u, &sam245_tiger::Step, &sam245_tiger::CountListen,
+        &calls, pomdp::PomdpCfg{64u, 2u, 7u}, qr);
+    CHECK(ar1.has && ar1.action == 0u);
+    CHECK(qr[0] == -2.0f);
+    CHECK(calls > 0u);
+    uint32_t calls2 = 0u;
+    float qr2[3] = {};
+    const pomdp::PomdpAnswer ar2 = pomdp::SolvePOMDP(
+        uni, acts, 3u, &sam245_tiger::Step, &sam245_tiger::CountListen,
+        &calls2, pomdp::PomdpCfg{64u, 2u, 7u}, qr2);
+    CHECK(ar2.action == ar1.action && ar2.q == ar1.q);
+    CHECK(qr2[0] == qr[0] && qr2[1] == qr[1] && qr2[2] == qr[2]);
+    CHECK(calls2 == calls);
+    // HillClimb2D с рестартами: детерминирован, бюджет — по числу рестартов.
+    const opt::Box2 box{-10.0f, 10.0f, -10.0f, 10.0f};
+    const opt::OptCfg rc{200u, 400.0f, 0.5f, 3u, 11u};
+    const opt::OptResult m1 = opt::HillClimb2D(
+        &sam245_tiger::Paraboloid, nullptr, 0.0f, 0.0f, box, rc);
+    const opt::OptResult m2 = opt::HillClimb2D(
+        &sam245_tiger::Paraboloid, nullptr, 0.0f, 0.0f, box, rc);
+    CHECK(m1.evals == 3u * 801u);
+    CHECK(m2.evals == m1.evals && m2.x == m1.x && m2.y == m1.y &&
+          m2.value == m1.value);
+    CHECK_NEAR(m1.x, 3.0f, 0.05f);
+    // Переполнение кольца: размер capped, живёт только хвост.
+    motion::MotionTrack ov{};
+    for (uint32_t i = 0; i < 10u; ++i)
+      ov.Push(static_cast<float>(i), 0.0f, static_cast<float>(i));
+    CHECK(ov.Size() == 8u);
+    CHECK(ov.Last().x == 9.0f && ov.Last().t == 9.0f);
+    CHECK(ov.Speed() > 0.0f);
+    // Усечение по капу: хвост за kMaxHyp игнорируется (stride — исходный
+    // n_hyp: ловушка читала бы pay[8] == 100 как ячейку строки 1).
+    float pay9[18] = {};
+    pay9[0u * 9u + 8u] = 100.0f;
+    float prior9[9] = {};
+    for (uint32_t h = 0; h < 8u; ++h)
+      prior9[h] = 0.125f;
+    float ev9 = 123.0f;
+    CHECK(voi::BestFixedAction(pay9, 2u, 9u, prior9, &ev9) == 0u);
+    CHECK_NEAR(ev9, 0.0f, 1e-5f);
+    const voi::PerfectReport pr9 = voi::PerfectInfoValue(pay9, 2u, 9u, prior9);
+    CHECK_NEAR(pr9.ev_perfect, 0.0f, 1e-5f);
+    CHECK_NEAR(pr9.value, 0.0f, 1e-5f);
+    // Зонд с хвостом-мусором равен компакту из первых 8 колонок.
+    float payB[18] = {};
+    float like9[18] = {};
+    for (uint32_t h = 0; h < 8u; ++h) {
+      payB[0u * 9u + h] = static_cast<float>(h);
+      payB[1u * 9u + h] = static_cast<float>(7u - h);
+      like9[0u * 9u + h] = (h % 2u == 0u) ? 0.9f : 0.1f;
+      like9[1u * 9u + h] = (h % 2u == 0u) ? 0.1f : 0.9f;
+    }
+    payB[8u] = 1000.0f;
+    payB[17u] = -1000.0f;
+    float payC[16] = {};
+    float likeC[16] = {};
+    float priorC[8] = {};
+    for (uint32_t h = 0; h < 8u; ++h) {
+      payC[0u * 8u + h] = payB[h];
+      payC[1u * 8u + h] = payB[9u + h];
+      likeC[0u * 8u + h] = like9[h];
+      likeC[1u * 8u + h] = like9[9u + h];
+      priorC[h] = 1.0f / 9.0f;
+    }
+    float priorB[9] = {};
+    for (uint32_t h = 0; h < 9u; ++h)
+      priorB[h] = 1.0f / 9.0f;
+    CHECK(voi::ProbeInfoValue(payB, 2u, 9u, priorB, like9, 2u) ==
+          voi::ProbeInfoValue(payC, 2u, 8u, priorC, likeC, 2u));
+    // Null-входы при ненулевых размерностях — честные нули, не UB.
+    float evz = 123.0f;
+    CHECK(voi::BestFixedAction(nullptr, 2u, 2u, priorC, &evz) == 0u);
+    CHECK(evz == 0.0f);
+    CHECK(voi::BestFixedAction(payC, 2u, 2u, nullptr, nullptr) == 0u);
+    CHECK(voi::PerfectInfoValue(nullptr, 2u, 2u, priorC).value == 0.0f);
+    CHECK(voi::ProbeInfoValue(payC, 2u, 2u, priorC, nullptr, 2u) == 0.0f);
+    // Вырожденный сегмент: остановка после движения — разворота нет.
+    motion::MotionTrack dg{};
+    dg.Push(100.0f, 0.0f, 0.0f);
+    dg.Push(200.0f, 0.0f, 0.5f);
+    dg.Push(200.0f, 0.0f, 1.0f);
+    CHECK(dg.TurnRate() == 0.0f);
   }
 
   std::printf("[Suite SAM-245] PASSED\n");
