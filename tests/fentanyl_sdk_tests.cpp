@@ -42772,15 +42772,20 @@ bool RunSuiteSam212(const HostBindings & /*host*/,
   // 7. Systems: фильтр Changed<Hp> — только изменившиеся строки.
   {
     using HpCol212 = Column<&Unit::Hp>;
-    uint32_t ticks[3] = {5, 5, 5};
+    static constexpr uint32_t kHp212 =
+        static_cast<uint32_t>(HpCol212::kColumn);
+    uint32_t ticks[3 * kColumnCount]{};
+    for (size_t i = 0; i < 3; ++i)
+      for (uint32_t c = 0; c < kColumnCount; ++c)
+        ticks[i * kColumnCount + c] = 5u;
     CHECK(!dota::Changed<HpCol212>::Any(
-        5u, std::span<const uint32_t>(ticks, 3), 3));
-    ticks[1] = 6;
+        5u, std::span<const uint32_t>(ticks, 3 * kColumnCount), 3));
+    ticks[1 * kColumnCount + kHp212] = 6;
     CHECK(dota::Changed<HpCol212>::Any(
-        5u, std::span<const uint32_t>(ticks, 3), 3));
+        5u, std::span<const uint32_t>(ticks, 3 * kColumnCount), 3));
     uint32_t rows[3] = {};
     CHECK(dota::Changed<HpCol212>::Rows(
-              5u, std::span<const uint32_t>(ticks, 3), 3,
+              5u, std::span<const uint32_t>(ticks, 3 * kColumnCount), 3,
               std::span<uint32_t>(rows, 3)) == 1 &&
           rows[0] == 1);
   }
