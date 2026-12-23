@@ -132,23 +132,11 @@ private:
 
 namespace detail_phase {
 
-// Квота-независимый пул обёрток: когда Crt_QuotaAlloc недоступна или пуста,
-// deferral всё равно идёт через PhaseGateOp (проверка фазы в Dispatch), а не
-// прямым EnqueueGameTick без проверки. Слоты — статические, флаг занятости —
-// atomic (без мьютексов, COFF-safe).
+// Прямое объявление: PhaseGateOp::Alloc/Free берут слоты из пула ниже,
+// а static_assert пула требует полный тип операции. MSVC и Clang терпят
+// любой порядок, GCC — нет.
 template <TickPhase P>
-struct StaticGatePool {
-    struct Slot {
-        std::atomic<bool> used{false};
-        alignas(alignof(void*)) uint8_t buf[sizeof(void*) * 4]{};
-    };
-    static auto Slots() noexcept -> Slot (&)[8] {
-        static Slot s[8]{};
-        return s;
-    }
-    static_assert(sizeof(PhaseGateOp<P>) <= sizeof(void*) * 4,
-                  "PhaseGateOp must fit the static slot");
-};
+struct StaticGatePool;
 
 // Bounded deferral обёртка: проверяет фазу в момент dispatch на игровом
 // потоке (включая быстрый путь: фаза могла смениться между Enqueue и
@@ -232,6 +220,25 @@ struct PhaseGateOp {
             ::dota::detail::g_Api->Crt_QuotaFree(self, sizeof(PhaseGateOp),
                                                  alignof(PhaseGateOp));
     }
+};
+
+// Квота-независимый пул обёрток: когда Crt_QuotaAlloc недоступна или пуста,
+// deferral всё равно идёт через PhaseGateOp (проверка фазы в Dispatch), а не
+// прямым EnqueueGameTick без проверки. Слоты — статические, флаг занятости —
+// atomic (без мьютексов, COFF-safe). Стоит после PhaseGateOp: static_assert
+// ниже требует полный тип (MSVC откладывал проверку, GCC/Clang — нет).
+template <TickPhase P>
+struct StaticGatePool {
+    struct Slot {
+        std::atomic<bool> used{false};
+        alignas(alignof(void*)) uint8_t buf[sizeof(void*) * 4]{};
+    };
+    static auto Slots() noexcept -> Slot (&)[8] {
+        static Slot s[8]{};
+        return s;
+    }
+    static_assert(sizeof(PhaseGateOp<P>) <= sizeof(void*) * 4,
+                  "PhaseGateOp must fit the static slot");
 };
 
 } // namespace detail_phase

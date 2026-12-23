@@ -84,7 +84,10 @@ struct RetreatVerdict {
   Duration window{1.0f};
   fn::Option<CItem> save{};
 
-  constexpr bool operator==(const RetreatVerdict &) const noexcept = default;
+  // Non-constexpr by necessity: fn::Option<CItem>::operator== is not
+  // constexpr, and MSVC alone accepts the constexpr spelling (GCC/Clang
+  // diagnose the defaulted body). Runtime comparison is unaffected.
+  bool operator==(const RetreatVerdict &) const noexcept = default;
 };
 
 inline RetreatVerdict ShouldRetreat(CHero me) noexcept {

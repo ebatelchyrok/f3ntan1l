@@ -26,7 +26,11 @@ constexpr uint32_t MsgIdOf() noexcept {
     } else if constexpr (requires { ProtoMsg::kMessageId; }) {
         return static_cast<uint32_t>(ProtoMsg::kMessageId);
     } else {
+#if defined(_MSC_VER)
         return Hash(__FUNCSIG__);
+#else
+        return Hash(__PRETTY_FUNCTION__);
+#endif
     }
 }
 
