@@ -15,11 +15,12 @@
 using namespace dota;
 using namespace dota::literals;
 
-// Доска плагина: факты восприятия; CanCast/SelfHp живут 0.5 с, решение
-// мир не читает.
+// Доска плагина: факты восприятия; CanCast/SelfHp/SelfPos/SelfMana живут
+// 0.5 с, решение мир не читает.
 using Sam239Brain =
     decide::Board<decide::NearestFoe, decide::FoeCount, decide::Threat,
-                  decide::CanCast, decide::SelfHp, decide::SelfPos>;
+                  decide::CanCast, decide::SelfHp, decide::SelfPos,
+                  decide::SelfMana>;
 
 enum class Sam239Act : uint64_t { None = 0, Retreat = 1, Cast = 2, Attack = 3 };
 
@@ -193,6 +194,7 @@ public:
     decide::PerceiveCtx<Sam239Brain> pc(brain_, now);
     decide::ObserveFoes(pc, me, Distance{kSam239Radius});
     pc.Publish<decide::SelfHp>(me.HealthPct(), 1.0f, 0.5f);
+    pc.Publish<decide::SelfMana>(me.Mana().ValueOr(0.0f), 1.0f, 0.5f);
     if (const auto here = me.Pos())
       pc.Publish<decide::SelfPos>(here.Value(), 1.0f, 0.5f);
     if (auto ab = me.FindAbility(
@@ -276,18 +278,28 @@ public:
         dc.Propose(o);
       }
     } else if (act == Sam239Act::Attack) {
-      // HTN-ганк из состояния мира; исполняется первый примитив.
+      // HTN-ганк из фактов доски; исполняется первый невыполненный шаг:
+      // ведущий Approach при уже занятой позиции пропускается, иначе
+      // Disable/Strike были бы недостижимы (план всегда начинается с
+      // Approach без предусловий).
       utility::HtnState ws{};
       if (dist < kSam239NearDist)
         ws.facts |= kSam239Near;
-      ws.mana = me.Mana().ValueOr(0.0f);
+      ws.mana = dc.Get<decide::SelfMana>().ValueOr(0.0f);
       utility::HtnCfg hcfg{};
       last_htn_ = utility::DecomposeHtn(kSam239Gank, ws, GankDomain(),
                                         hcfg);
       decide::Order o{};
       o.reason = pick.action;
       if (last_htn_.complete && last_htn_.nsteps > 0) {
-        const uint64_t first = last_htn_.steps[0];
+        uint32_t exec_at = 0;
+        const bool near = (ws.facts & kSam239Near) != 0;
+        while (exec_at < last_htn_.nsteps &&
+               last_htn_.steps[exec_at] == kSam239Approach && near)
+          ++exec_at;
+        const uint64_t first = exec_at < last_htn_.nsteps
+                                   ? last_htn_.steps[exec_at]
+                                   : kSam239Strike;
         if (first == kSam239Disable && can_ab.HasValue()) {
           o.kind = decide::Order::Kind::Cast;
           o.target = foe.Value().foe;

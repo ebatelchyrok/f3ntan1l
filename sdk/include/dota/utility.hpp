@@ -19,11 +19,12 @@
 // HTN: состояние — факты + мана (ресурсы I-11: мана числом, слоты и
 // готовности — битами фактов); примитивы — те же pre/eff + min_mana /
 // mana_cost; методы — предусловие + упорядоченные подзадачи + флаг
-// unordered (частичный порядок: подзадачи независимы, исполнитель вправе
-// менять их порядок). DecomposeHtn — DFS с бэктрекингом строго по порядку
-// объявления (детерминирован), бюджет max_expansions; parallelizable —
-// истина, только когда все применённые unordered-методы попарно не
-// пересекаются по записи фактов. ValidateHtn/NeedsHtnReplan — как у GOAP.
+// unordered (частичный порядок: подзадачи независимы — ни общих записей,
+// ни чтений чужой записи, ни общей маны, — исполнитель вправе менять их
+// порядок). DecomposeHtn — DFS с бэктрекингом строго по порядку объявления
+// (детерминирован), бюджет max_expansions; parallelizable — истина, только
+// когда все применённые unordered-методы попарно независимы.
+// ValidateHtn/NeedsHtnReplan — как у GOAP.
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только plain
 // data и фиксированные массивы, без исключений/RTTI/STL-контейнеров,
@@ -291,7 +292,8 @@ struct UtilScored {
 };
 
 // What: оценить варианты общей смесью: raw и parts заполняются, norm
-// What: сбрасывается в 0 (сначала ScoreOptions, затем NormalizeMinMax).
+// What: сбрасывается в 0 (сначала ScoreOptions, затем NormalizeMinMax);
+// What: вариантов — не более kMaxUtilOptions (лишние отбрасываются).
 // Low-level: Scorer::Score по массиву автора, вербов нет.
 // Cost: O(вариантов × слагаемых × точек), без аллокаций.
 // Thread: owning thread тика.
@@ -299,6 +301,9 @@ inline void ScoreOptions(const Scorer &s, const UtilOption *opts,
                          UtilScored *out, uint32_t n) noexcept {
   if (opts == nullptr || out == nullptr)
     return;
+  FN_ASSERT(n <= kMaxUtilOptions, "ScoreOptions: n above kMaxUtilOptions");
+  if (n > kMaxUtilOptions)
+    n = kMaxUtilOptions;
   const uint32_t c = s.Size();
   for (uint32_t i = 0; i < n; ++i) {
     out[i].action = opts[i].action;
@@ -374,7 +379,10 @@ struct UtilPick {
 // What: выбор варианта (I-09/I-10): максимум norm не ниже min_score;
 // What: равенство — первому; гистерезис держит текущий по его живому norm
 // What: из этого же массива (нет в массиве либо ниже порога — удержать
-// What: нечего, побеждает лучший); пусто — причина Empty/Blocked.
+// What: нечего, побеждает лучший); пусто — причина Empty/Blocked; диапазон —
+// What: не более kMaxUtilOptions. margin знаковый (удержание гистерезисом
+// What: даёт отрицательный margin — победитель хуже лучшего), без соперника —
+// What: runner повторяет победителя и margin 0.
 // Low-level: линейные проходы по массиву автора, вербов нет.
 // Cost: O(вариантов), без аллокаций.
 // Thread: стадия решения своего тика.
@@ -387,7 +395,9 @@ inline UtilPick ChooseUtil(const UtilScored *first, const UtilScored *last,
   }
   const UtilScored *best = nullptr;
   const UtilScored *second = nullptr;
+  uint32_t count = 0;
   for (const UtilScored *it = first; it != last; ++it) {
+    ++count;
     if (it->norm < cfg.min_score)
       continue;
     if (best == nullptr || it->norm > best->norm) {
@@ -397,6 +407,7 @@ inline UtilPick ChooseUtil(const UtilScored *first, const UtilScored *last,
       second = it;
     }
   }
+  FN_ASSERT(count <= kMaxUtilOptions, "ChooseUtil: range above kMaxUtilOptions");
   if (best == nullptr) {
     pick.reason = kReasonBlocked;
     return pick;
@@ -418,15 +429,18 @@ inline UtilPick ChooseUtil(const UtilScored *first, const UtilScored *last,
   for (uint32_t t = 0; t < kMaxUtilTerms; ++t)
     pick.parts[t] = win->parts[t];
   if (win == best) {
-    pick.runner_up = second != nullptr ? second->action : 0u;
-    pick.runner_score = second != nullptr ? second->norm : 0.0f;
+    if (second != nullptr) {
+      pick.runner_up = second->action;
+      pick.runner_score = second->norm;
+    } else {
+      pick.runner_up = win->action;
+      pick.runner_score = win->norm;
+    }
   } else {
     pick.runner_up = best->action;
     pick.runner_score = best->norm;
   }
   pick.margin = pick.score - pick.runner_score;
-  if (pick.margin < 0.0f)
-    pick.margin = 0.0f;
   return pick;
 }
 
@@ -543,14 +557,17 @@ struct GoapPlan {
 
 // What: A*-поиск цепочки действий (I-11): эвристика — число невыполненных
 // What: целевых фактов × min_cost задаёт порядок раскрытия (строго по
-// What: порядку объявления, равенство f — раньше вставленному, поэтому
+// What: порядку объявления, равенство f — раньше вставленному узлу, поэтому
 // What: повтор от тех же входов даёт тот же план); целью выбирается
-// What: дешёвейшая из найденных при бюджете (оптимум, когда бюджет покрыл
-// What: пространство; иначе — лучшая найденная в допуске). Бюджет
-// What: max_expansions: 0 — только проверка цели; исчерпание без цели —
-// What: ближайший к цели префикс с complete=false (anytime); путь длиннее
-// What: kMaxGoapPlan — префикс той же формы (цена при этом — полного пути).
-// What: Цель в init — пустой полный план.
+// What: дешёвейшая из найденных при бюджете — минимум цены среди всех
+// What: сгенерированных целей, а не первая снятая (оптимум, когда бюджет
+// What: покрыл пространство; иначе — лучшая найденная в допуске). Бюджет
+// What: max_expansions: 0 — только проверка цели; исчерпание без снятой
+// What: цели — ближайший к цели префикс с complete=false (anytime), даже
+// What: если префикс уже достигает цели; путь длиннее
+// What: kMaxGoapPlan — его первые шаги как префикс той же формы (цена —
+// What: полного пути, Validate проходит с начала). Цель в init — пустой
+// What: полный план.
 // Low-level: массивы на стеке вызывателя (узлы/фронт/посещённые),
 // Low-level: только арифметика, вербов нет.
 // Cost: O(expansions × действий × фронта), без аллокаций.
@@ -612,7 +629,7 @@ inline GoapPlan PlanGoap(uint32_t init, uint32_t goal_mask, uint32_t goal_val,
           static_cast<float>(
               detail::Unsatisfied(node_state[cand], goal_mask, goal_val)) *
               h_scale;
-      if (f < bf) {
+      if (f < bf || (f == bf && cand < frontier[bi])) {
         bf = f;
         bi = i;
       }
@@ -682,23 +699,34 @@ inline GoapPlan PlanGoap(uint32_t init, uint32_t goal_mask, uint32_t goal_val,
     }
   }
   plan.expansions = expansions;
-  const int32_t target = (goal_node >= 0) ? goal_node : best_node;
+  // Дешёвейшая из найденных целей: сгенерированная, но не снятая цель может
+  // быть дешевле первой снятой (h-счётчик переоценивает), путь по родителям
+  // при этом валиден — возвращается она. Полнота — по факту снятия цели:
+  // сгенерированная при исчерпанном бюджете цель уходит как anytime-префикс
+  // (complete=false), хотя путь уже достигает цели.
+  int32_t target = best_node;
+  if (goal_node >= 0 &&
+      (best_unsat != 0 || node_g[best_node] >= goal_g))
+    target = goal_node;
   plan.complete = (goal_node >= 0);
-  // Восстановить цепочку (в обратном порядке — во временный буфер).
-  uint64_t rev[kMaxGoapPlan]{};
-  uint32_t depth = 0;
+  // Восстановить цепочку целиком (в обратном порядке), отдать первые шаги:
+  // префикс валиден с начала (суффикс рвал бы предусловия на шаге 0).
+  uint64_t rev_full[kMaxGoapFrontier]{};
+  uint32_t full_depth = 0;
   int32_t walk = target;
   float total = node_g[target];
-  while (walk > 0 && depth < kMaxGoapPlan) {
-    rev[depth++] = dom.acts[node_act[walk]].id;
+  while (walk > 0 && full_depth < kMaxGoapFrontier) {
+    rev_full[full_depth++] = dom.acts[node_act[walk]].id;
     walk = node_parent[walk];
   }
-  if (walk > 0 && plan.complete) {
+  if (full_depth > kMaxGoapPlan && plan.complete) {
     // Полный путь не влез в кап — отдать префикс как anytime-префикс.
     plan.complete = false;
   }
+  const uint32_t depth =
+      full_depth < kMaxGoapPlan ? full_depth : kMaxGoapPlan;
   for (uint32_t i = 0; i < depth; ++i)
-    plan.steps[i] = rev[depth - 1 - i];
+    plan.steps[i] = rev_full[full_depth - 1 - i];
   plan.nsteps = depth;
   plan.cost = total;
   return plan;
@@ -894,8 +922,9 @@ struct HtnDomain {
 
 // HTN-план: примитивы (id задач по порядку исполнения), цена, остаток маны
 // и полнота: complete=false — применимый префикс, а не достижение цели.
-// parallelizable — все применённые unordered-методы писали непересекающиеся
-// факты (частичный порядок I-11), иначе ложь.
+// parallelizable — все применённые unordered-методы попарно независимы: без
+// общих записей, чтений чужой записи и общей маны (частичный порядок I-11),
+// иначе ложь.
 // What: разложение цели с признаком полноты и параллелизуемости.
 // Low-level: plain data, вербов нет.
 // Cost: нет.
@@ -929,10 +958,13 @@ struct HtnCursor {
   uint64_t best_steps[kMaxHtnPlan]{};
   float best_cost = 0.0f;
   float best_mana = 0.0f;
-  // Кадры открытых unordered-методов (стек глубины): текущая подзадача
-  // и накопленные записи фактов по подзадачам для проверки независимости.
+  // Кадры открытых unordered-методов (стек глубины): текущая подзадача,
+  // накопленные записи/чтения фактов и касания маны по подзадачам — для
+  // проверки независимости (write-write, write-read, общая мана).
   uint32_t frame_cur[kMaxHtnDepth]{};
   uint32_t frame_eff[kMaxHtnDepth][kMaxHtnSub]{};
+  uint32_t frame_pre[kMaxHtnDepth][kMaxHtnSub]{};
+  bool frame_mana[kMaxHtnDepth][kMaxHtnSub]{};
   uint32_t nframes = 0;
   void NoteStep() noexcept {
     if (nsteps > best_nsteps) {
@@ -943,9 +975,14 @@ struct HtnCursor {
       best_mana = st.mana;
     }
   }
-  void NotePrimEff(uint32_t eff_mask) noexcept {
-    for (uint32_t f = 0; f < nframes; ++f)
-      frame_eff[f][frame_cur[f]] |= eff_mask;
+  void NoteTouch(uint32_t pre_mask, uint32_t eff_mask,
+                 bool mana) noexcept {
+    for (uint32_t f = 0; f < nframes; ++f) {
+      const uint32_t s = frame_cur[f];
+      frame_eff[f][s] |= eff_mask;
+      frame_pre[f][s] |= pre_mask;
+      frame_mana[f][s] = frame_mana[f][s] || mana;
+    }
   }
 };
 // Прямое объявление рекурсии разложения (глубина ≤ max_depth ≤ кап).
@@ -969,18 +1006,37 @@ bool DecomposeTask(uint64_t task, HtnCursor &c, uint32_t depth) noexcept {
       continue;
     if (!(c.st.mana >= meth.min_mana))
       continue;
-    // Снимок для отката при неудаче метода.
+    // Снимок для отката при неудаче метода (включая кадры внешних
+    // unordered-методов: иначе записи проваленной попытки останутся в слоте
+    // родителя и испортят parallelizable удачного плана).
     const HtnState saved_st = c.st;
     const uint32_t saved_n = c.nsteps;
     const float saved_cost = c.cost;
     const bool saved_par = c.parallel;
     const bool saved_any = c.any_unordered;
     const uint32_t saved_frames = c.nframes;
+    uint32_t saved_cur[kMaxHtnDepth]{};
+    uint32_t saved_eff[kMaxHtnDepth][kMaxHtnSub]{};
+    uint32_t saved_pre[kMaxHtnDepth][kMaxHtnSub]{};
+    bool saved_mana[kMaxHtnDepth][kMaxHtnSub]{};
+    for (uint32_t f = 0; f < saved_frames && f < kMaxHtnDepth; ++f) {
+      saved_cur[f] = c.frame_cur[f];
+      for (uint32_t s = 0; s < kMaxHtnSub; ++s) {
+        saved_eff[f][s] = c.frame_eff[f][s];
+        saved_pre[f][s] = c.frame_pre[f][s];
+        saved_mana[f][s] = c.frame_mana[f][s];
+      }
+    }
+    // Предусловие и мана метода — чтение текущей подзадачи родителя.
+    c.NoteTouch(meth.pre_mask, 0, meth.min_mana > 0.0f);
     bool opened = false;
     if (meth.unordered && c.nframes < kMaxHtnDepth) {
       c.frame_cur[c.nframes] = 0;
-      for (uint32_t s = 0; s < kMaxHtnSub; ++s)
+      for (uint32_t s = 0; s < kMaxHtnSub; ++s) {
         c.frame_eff[c.nframes][s] = 0;
+        c.frame_pre[c.nframes][s] = 0;
+        c.frame_mana[c.nframes][s] = false;
+      }
       ++c.nframes;
       opened = true;
       c.any_unordered = true;
@@ -998,29 +1054,46 @@ bool DecomposeTask(uint64_t task, HtnCursor &c, uint32_t depth) noexcept {
         bool disjoint = true;
         for (uint32_t a = 0; a < meth.nsub && disjoint; ++a) {
           for (uint32_t b = a + 1; b < meth.nsub; ++b) {
-            if ((c.frame_eff[f][a] & c.frame_eff[f][b]) != 0) {
+            if ((c.frame_eff[f][a] & c.frame_eff[f][b]) != 0 ||
+                (c.frame_eff[f][a] & c.frame_pre[f][b]) != 0 ||
+                (c.frame_eff[f][b] & c.frame_pre[f][a]) != 0 ||
+                (c.frame_mana[f][a] && c.frame_mana[f][b])) {
               disjoint = false;
               break;
             }
           }
         }
-        // Кадр выше тоже видит эти записи как эффект текущей подзадачи.
-        uint32_t total = 0;
-        for (uint32_t a = 0; a < meth.nsub; ++a)
-          total |= c.frame_eff[f][a];
-        c.NotePrimEff(total);
+        // Кадр выше тоже видит чтения/записи/ману как касание текущей
+        // подзадачи.
+        uint32_t total_eff = 0;
+        uint32_t total_pre = meth.pre_mask;
+        bool total_mana = meth.min_mana > 0.0f;
+        for (uint32_t a = 0; a < meth.nsub; ++a) {
+          total_eff |= c.frame_eff[f][a];
+          total_pre |= c.frame_pre[f][a];
+          total_mana = total_mana || c.frame_mana[f][a];
+        }
+        c.NoteTouch(total_pre, total_eff, total_mana);
         if (!disjoint)
           c.parallel = false;
       }
       return true;
     }
-    // Откат: состояние, план, флаг параллелизуемости и кадры.
+    // Откат: состояние, план, флаг параллелизуемости и кадры внешних методов.
     c.st = saved_st;
     c.nsteps = saved_n;
     c.cost = saved_cost;
     c.parallel = saved_par;
     c.any_unordered = saved_any;
     c.nframes = saved_frames;
+    for (uint32_t f = 0; f < saved_frames && f < kMaxHtnDepth; ++f) {
+      c.frame_cur[f] = saved_cur[f];
+      for (uint32_t s = 0; s < kMaxHtnSub; ++s) {
+        c.frame_eff[f][s] = saved_eff[f][s];
+        c.frame_pre[f][s] = saved_pre[f][s];
+        c.frame_mana[f][s] = saved_mana[f][s];
+      }
+    }
     if (c.exhausted)
       return false;
   }
@@ -1043,7 +1116,8 @@ bool DecomposeTask(uint64_t task, HtnCursor &c, uint32_t depth) noexcept {
     c.st.mana = 0.0f;
   c.cost += p->cost;
   c.steps[c.nsteps++] = p->task;
-  c.NotePrimEff(p->eff_mask);
+  c.NoteTouch(p->pre_mask, p->eff_mask,
+              p->min_mana > 0.0f || p->mana_cost > 0.0f);
   c.NoteStep();
   return true;
 }
@@ -1065,9 +1139,9 @@ struct HtnCheck {
 // What: повтор детерминирован); примитив — первый применимый; превышение
 // What: max_depth режет ветвь, исчерпание max_expansions — anytime-префикс
 // What: (длиннейший применимый) с complete=false; parallelizable — истина,
-// What: только если применялись unordered-методы и все они писали
-// What: непересекающиеся факты (частичный порядок — свойство плана, а не
-// What: обещание исполнителя).
+// What: только если применялись unordered-методы и все они попарно
+// What: независимы (без общих записей, чтений чужой записи и общей маны;
+// What: частичный порядок — свойство плана, а не обещание исполнителя).
 // Low-level: рекурсия глубины ≤ max_depth на стеке вызывателя, вербов нет.
 // Cost: O(expansions × (методов + примитивов)), без аллокаций.
 // Thread: owning thread тика.
