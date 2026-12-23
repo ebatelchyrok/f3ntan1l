@@ -85,6 +85,7 @@ static_assert(dota::schema::blob::m_CurrentQueuedOrder == 0xD6EBD48Du,
 #include "dota/snapshot.hpp"
 #include "dota/shapes.hpp"
 #include "dota/spaces.hpp"
+#include "dota/squad.hpp"
 #include "dota/tactical_intelligence.hpp"
 #include "dota/targeting.hpp"
 #include "dota/tags.hpp"
