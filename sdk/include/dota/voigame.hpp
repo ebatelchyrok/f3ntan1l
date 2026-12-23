@@ -1010,9 +1010,9 @@ struct MotionTrack {
     float total = w[0] + w[1] + w[2];
     ModeWeights out{};
     if (!(total > 0.0f)) {
-      out.w[0] = rs;
-      out.w[1] = rg;
-      out.w[2] = rt;
+      w[0] = rs;
+      w[1] = rg;
+      w[2] = rt;
       total = rs + rg + rt;
       if (!(total > 0.0f))
         return out;
