@@ -207,6 +207,11 @@ struct PromiseMemBase {
 
 struct TaskPromiseBase;
 
+// Marks a pre-stopped/OOM park on the promise. Declared here (promise still
+// incomplete: MSVC defers the member access, GCC/Clang diagnose it) and
+// defined after TaskPromiseBase; keeps SenderAwaiter above the promise.
+inline void MarkAwaitParked(TaskPromiseBase* owner) noexcept;
+
 struct AwaitHead {
     std::coroutine_handle<> handle{};
     fn::StopToken stop{};
@@ -404,7 +409,7 @@ struct SenderAwaiter {
         // No block exists, so record the park on the promise itself: Step()
         // must not resume into await_resume with an empty inline_result.
         if (stop.stop_requested()) {
-            if (owner) owner->await_parked = true;
+            MarkAwaitParked(owner);
             return true;
         }
         void* raw = AllocCoroBytes(sizeof(BlockT), alignof(BlockT));
@@ -416,7 +421,7 @@ struct SenderAwaiter {
                     fn::Option<R>(R::MakeErr(fn::exec::ExecError::Failed));
                 return false;
             }
-            if (owner) owner->await_parked = true;
+            MarkAwaitParked(owner);
             return true;
         }
         auto* b = ::new (raw) BlockT(std::move(sender));
@@ -576,6 +581,10 @@ struct TaskPromiseBase : PromiseMemBase {
         return std::forward<A>(a);
     }
 };
+
+inline void MarkAwaitParked(TaskPromiseBase* owner) noexcept {
+    if (owner) owner->await_parked = true;
+}
 
 template <typename HandleT>
 inline bool StepChildHandle(void* p) noexcept {

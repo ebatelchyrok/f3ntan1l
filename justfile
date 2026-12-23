@@ -452,6 +452,16 @@ watch *args="":
 replay-golden:
     python tools/f3n_replay.py golden tests/data/replay_golden_min.fdrp tests/data/replay_golden_min.expected
 
+# SAM-213 (plan_v3 U): единый CLI плагинов — new/build/test/pack/explain/doctor/ps/watch.
+# Интеграционная цепочка new->build->test->pack и explain-all живут в --self-test.
+# just f3n-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+f3n-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/f3n.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 test:
     . ./tools/dev.ps1

@@ -344,7 +344,10 @@ template <typename T> class Now {
                 "CWard, CProjectile, ...). См. docs/migration_live.md.");
   T val_;
   constexpr explicit Now(const T &v) noexcept : val_(v) {}
-  friend Live<T>;
+  // Квалифицированный friend не вводит имя Live в область Now, поэтому
+  // метод Live() ниже не «меняет значение» имени (GCC -Wchanges-meaning
+  // в шаблонах — ошибка; MSVC/Clang молчали). Дружба та же: Live<T>.
+  friend ::dota::Live<T>;
 
 public:
   Now(const Now &) = delete;

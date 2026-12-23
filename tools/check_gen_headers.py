@@ -544,7 +544,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # CNPC::Why/StateWhy; world_graph.hpp stays outside the lion closure, omni
 # ratio steady at ~2.26x); re-measured via this tool's output, re-pinned
 # to fact.
-CLOSURE_BYTES_PIN = 11869307
+# SAM-213 (plan_v3 B4-1): 11869307 -> 11869568 (+261 at 88 files; GCC-compat
+# fixes unblocking just f3n-check: span-wrapped Schema_* calls in
+# entities.hpp/raw.hpp, two-phase-lookup fixes in async.hpp/phase.hpp/
+# net.hpp/live.hpp/hero_base.hpp/threat.hpp, generator-faithful
+# enum_strings.gen.hpp without MSVC-only struct :: qualification);
+# re-measured via this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11869568
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

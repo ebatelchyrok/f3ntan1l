@@ -625,12 +625,15 @@ def _synthetic_obj(req_mask: int, opt_mask: int = 0) -> bytes:
     """
     rdata = struct.pack("<QQ", req_mask, opt_mask)
     text = b"\xc3"
-    # Symbol table: section defs (with 1 aux each) + two EXTERNAL symbols.
-    # Long names live in the string table (offsets from its start).
-    strtab_strings = b"DotaPluginCaps\0DotaPluginCapsOptional\0"
+    # Symbol table: section defs (with 1 aux each) + three EXTERNAL symbols
+    # (DotaPluginCaps[/Optional] + DotaPluginEntry, the loader audit needs
+    # the entry point present). Long names live in the string table
+    # (offsets from its start).
+    strtab_strings = b"DotaPluginCaps\0DotaPluginCapsOptional\0DotaPluginEntry\0"
     strtab = struct.pack("<I", 4 + len(strtab_strings)) + strtab_strings
     off_caps = 4
     off_opt = 4 + len(b"DotaPluginCaps\0")
+    off_entry = 4 + len(b"DotaPluginCaps\0DotaPluginCapsOptional\0")
     syms = b""
 
     def section_sym(name: bytes, idx: int) -> bytes:
@@ -648,7 +651,8 @@ def _synthetic_obj(req_mask: int, opt_mask: int = 0) -> bytes:
     syms += section_sym(b".text\0\0\0", 2)
     syms += extern_sym(off_caps, 0, 1)
     syms += extern_sym(off_opt, 8, 1)
-    nsyms = 2 + 2 + 2  # 2 section syms + 2 aux + 2 externs
+    syms += extern_sym(off_entry, 0, 2)
+    nsyms = 2 + 2 + 3  # 2 section syms + 2 aux + 3 externs
     nsec = 2
     hdr_size = 20
     sec_size = 40
