@@ -44998,7 +44998,7 @@ bool RunSuiteSam239(const HostBindings &host) {
     const UtilPick blocked = ChooseUtil(sc, sc + 3, cfg);
     CHECK(!blocked.has && blocked.reason == kReasonBlocked);
     // Все равные — всем 1.0, побеждает первый.
-    UtilScored eq[2]{{{7, 0.5f, 0.0f, {}}, {8, 0.5f, 0.0f, {}}}};
+    UtilScored eq[2]{{7, 0.5f, 0.0f, {}}, {8, 0.5f, 0.0f, {}}};
     NormalizeMinMax(eq, eq + 2);
     CHECK(eq[0].norm == 1.0f && eq[1].norm == 1.0f);
     cfg.min_score = 0.0f;
