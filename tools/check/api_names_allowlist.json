@@ -190,9 +190,6 @@
     "sdk/include/dota/units.hpp:Health"
   ],
   "plugin_static_counts": {
-    "plugins/arc_warden_micro.cpp": {
-      "World::": 1
-    },
     "plugins/industrial_showcase.cpp": {
       "FrameArena::": 1,
       "OrderBuilder": 2,
@@ -203,7 +200,7 @@
       "OrderBuilder": 1
     },
     "plugins/safe_auto_farmer.cpp": {
-      "World::": 10
+      "World::": 9
     },
     "plugins/sam63_map_aware.cpp": {
       "World::": 1
@@ -223,12 +220,8 @@
       "World::": 4
     },
     "plugins/sam98_industrial_typed.cpp": {
-      "World::": 1,
       "FrameArena::": 1,
       "OrderBuilder": 2
-    },
-    "plugins/tinker_typed_controller.cpp": {
-      "World::": 1
     }
   }
 }
