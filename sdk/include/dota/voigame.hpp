@@ -858,6 +858,8 @@ struct TrackSample {
   float x = 0.0f;
   float y = 0.0f;
   float t = 0.0f;
+
+  constexpr bool operator==(const TrackSample &) const noexcept = default;
 };
 
 // What: веса режимов IMM-лайт (сумма 1, порядок MoveMode).
