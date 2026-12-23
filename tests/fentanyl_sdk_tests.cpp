@@ -43576,6 +43576,22 @@ bool RunSuiteSam214() {
 // Факт устаревает по правилу; запросы детерминированы; слои изолированы
 // типами (у PerceiveCtx нет выхода к ордерам); сквозной MockWorld-сценарий
 // идёт теми же функциями, что пример-плагин plugins/sam229_decide.cpp.
+// MSVC 19.44 отклоняет ad-hoc `requires(Ctx &c, Order o) { c.F(o); }`
+// проверки отсутствия метода жёсткой ошибкой C2039 вместо false;
+// void_t-пробы ниже SFINAE-корректны и на MSVC, и на GCC/Clang.
+namespace sam229_layer_probe {
+template <typename Ctx, typename = void> struct HasPropose : std::false_type {
+};
+template <typename Ctx>
+struct HasPropose<
+    Ctx, std::void_t<decltype(std::declval<Ctx &>().Propose(
+             std::declval<dota::decide::Order>()))>> : std::true_type {};
+template <typename Ctx, typename = void> struct HasEmit : std::false_type {};
+template <typename Ctx>
+struct HasEmit<Ctx, std::void_t<decltype(std::declval<Ctx &>().Emit(
+                       std::declval<dota::decide::Order>()))>>
+    : std::true_type {};
+} // namespace sam229_layer_probe
 bool RunSuiteSam229(const HostBindings &host) {
   using namespace dota;
   std::printf("[Suite SAM-229] decision language / board / layers...\n");
@@ -43633,12 +43649,12 @@ bool RunSuiteSam229(const HostBindings &host) {
   // у решения нет чтения мира; единственный выход — Flush.
   {
     using B = decide::Board<decide::Threat>;
-    static_assert(!requires(decide::PerceiveCtx<B> &c,
-                                     decide::Order o) { c.Propose(o); });
-    static_assert(!requires(decide::DecideCtx<B> &c,
-                                     decide::Order o) { c.Emit(o); });
-    static_assert(requires(decide::DecideCtx<B> &c,
-                                    decide::Order o) { c.Propose(o); });
+    static_assert(
+        !sam229_layer_probe::HasPropose<decide::PerceiveCtx<B>>::value);
+    static_assert(
+        !sam229_layer_probe::HasEmit<decide::DecideCtx<B>>::value);
+    static_assert(
+        sam229_layer_probe::HasPropose<decide::DecideCtx<B>>::value);
     B b{};
     decide::PerceiveCtx<B> pc(b, 200.0f);
     pc.Publish<decide::Threat>(0.6f, 1.0f, 10.0f);
