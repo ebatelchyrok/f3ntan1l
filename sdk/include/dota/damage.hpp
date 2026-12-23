@@ -249,6 +249,11 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
 // Low-level: CAbility::Special, без новых вербов и формул.
 // Cost: до трёх чтений спецов; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Health
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: до трёх чтений спецов; без аллокаций.
+// Source: kv SpecialKey::Heal; kv SpecialKey::HealAmount; kv SpecialKey::HealthRestore
 inline Health RawHealAmount(CAbility spell) noexcept {
   if (!spell)
     return Health{0};

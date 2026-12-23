@@ -4,19 +4,19 @@ Doc-block convention: `What:`, `Low-level:`, `Cost:`, `Thread:`.
 Headers under `detail/` and `generated/` are out of scope
 (internals / codegen output).
 
-## Поля кодогена (SAM-222, план v3 §D-22) — откуда что на странице
+## Поля кодогена (SAM-222, план v3 §D-22) — приоритет источников
 
-- единица — `Unit:` (IR `unit`, иначе тип возврата: та же сигнатура, что в подсказке IDE);
-- уровень потока и фаза — `Thread level:`/`Phase:` (IR `thread_level`, иначе строка `Thread:`);
-- класс цены — `Price:` (строка `Cost:`: аллокации/вербы за вызов);
-- источник данных — `Source:` (IR `source` + `game_ref`: KV-ключ `SpecialKey::…` или поле схемы `FieldId::…`, иначе токены из `Low-level:`);
-- версия патча — `Since:` (IR `since_patch` + Dota build из `source2-dump/EXPECTED_REVISION`: сейчас build 11300839).
+1. строка `Unit:`/`Thread level:`/`Phase:`/`Price:`/`Source:` в док-блоке заголовка (её же показывает clangd);
+2. `docs/api/ir_enrichment.json` (`--write-enrichment` собирает её из тел функций);
+3. вывод: единица — из типа возврата (только настоящие единицы измерения: `Distance`/`Duration`/`Damage`/`Mana`/`Health`/`Gold`/… — та же сигнатура, что в подсказке IDE); уровень/фаза — из строки `Thread:` (включая русские); цена — из строки `Cost:`; источник — токены `SpecialKey::…`/`FieldId::…`/`fields::…` из тела и дока.
+- версия патча — `Since:` (только страница: IR `since_patch` + Dota build из `source2-dump/EXPECTED_REVISION`: сейчас build 11300839).
+- «—» означает отсутствие данных (нет единицы / нет бэкинга / функция без док-блока из allowlist-долга), а не пропуск генератора.
 
 ## См. также
 
 - [Справочник ошибок](../errors/README.md) (`docs/errors/registry.json`, коды E-xxxx; explain: `python tools/f3n.py explain E1203`).
 - [Как выбрать стиль](../paradigms.md) (план v3 §Y-26: Chart/Script/On/Rx/Systems/Utility/Rules — `f3n new --style …`).
-- Изменения: `python tools/changelog.py --docs-out docs/api/CHANGES.md` (публикуется вместе с доками, V-11).
+- [Изменения](CHANGES.md) (`python tools/changelog.py --docs-out docs/api/CHANGES.md`; публикуется вместе с доками, V-11).
 - Поточечные diff патча — `CHANGES-<build>.md` (`just gameir-changes`).
 
 | header | functions | documented |

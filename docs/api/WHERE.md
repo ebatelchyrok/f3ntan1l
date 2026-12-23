@@ -2,7 +2,7 @@
 
 Symbol to header, from the `What:` lines of documented public functions
 (headers under `detail/` and `generated/` are out of scope). Per-header
-pages with signatures: `docs/api/<header>.md`.
+pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/units.hpp` -> `dota.units.md`).
 
 | symbol | header | what |
 |---|---|---|

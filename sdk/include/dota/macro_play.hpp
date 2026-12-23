@@ -130,6 +130,11 @@ namespace dota::draft {
 // Note: пики/баны и предложение трёх пиков — на вызывающей стороне
 // (чтение фаз — GameRules::HeroPickPhase/AllDraftPhase/IsPlayerDraft,
 // сетевая статистика — только по kCapNet, выбор — только пользователем).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один поиск по таблице; без аллокаций.
+// Source: db::HeroSpec
 inline const db::HeroSpec *SpecOf(HeroId hero) noexcept {
   return host_data::FindHero(hero);
 }

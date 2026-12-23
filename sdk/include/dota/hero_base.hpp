@@ -52,6 +52,11 @@ struct HeroOf : CHero {
     // Low-level: db::FindHero binary search over constexpr kHeroes, evaluated at compile time.
     // Cost: zero at runtime; no allocation, no verbs.
     // Thread: any thread; constant data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero at runtime; no allocation, no verbs.
+    // Source: db::FindHero db::HeroSpec
     static constexpr const db::HeroSpec* kSpec = db::FindHero(HeroIdV);
     using CHero::CHero;
 
@@ -59,6 +64,11 @@ struct HeroOf : CHero {
     // Low-level: db::TalentsFor span copied into a SmallVec; no verbs.
     // Cost: no allocation (inline SmallVec of 8); no locks.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation (inline SmallVec of 8); no locks.
+    // Source: db::TalentsFor
     fn::SmallVec<AbilityId, 8> Talents() const noexcept {
         fn::SmallVec<AbilityId, 8> out;
         for (AbilityId id : db::TalentsFor(kHeroId)) out.Push(id);
@@ -69,6 +79,11 @@ struct HeroOf : CHero {
     // Low-level: db::TalentsFor + TalentIsLearned (ability level reads).
     // Cost: no allocation; at most two level reads.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; at most two level reads.
+    // Source: db::TalentsFor
     fn::Option<AbilityId> TalentAt(int level) const noexcept {
         if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
         const size_t tier = static_cast<size_t>(level - 10) / 5;
@@ -121,6 +136,11 @@ struct HeroOf : CHero {
     // Low-level: constexpr scan of at most 8 table entries; no verbs.
     // Cost: no allocation; constant data.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; constant data.
+    // Source: db::TalentsFor
     static constexpr int TalentTierOf(AbilityId talent) noexcept {
         std::span<const AbilityId> list = db::TalentsFor(kHeroId);
         for (size_t i = 0; i < list.size(); ++i) {
@@ -147,6 +167,11 @@ struct HeroOf : CHero {
     // Low-level: db::FacetsFor span copied into a SmallVec; no verbs.
     // Cost: no allocation (inline SmallVec of 8); no locks.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation (inline SmallVec of 8); no locks.
+    // Source: db::FacetsFor
     fn::SmallVec<FacetId, 8> Facets() const noexcept {
         fn::SmallVec<FacetId, 8> out;
         for (const db::HeroFacetSpec& f : db::FacetsFor(kHeroId))
@@ -157,6 +182,11 @@ struct HeroOf : CHero {
     // Low-level: GetFacetID schema read mapped through db::FacetsFor.
     // Cost: no allocation; one schema read.
     // Thread: game thread, tick phase that may read entities.
+    // Unit: —
+    // Thread level: Game
+    // Phase: game thread, tick phase that may read entities.
+    // Price: no allocation; one schema read.
+    // Source: db::FacetsFor
     fn::Option<FacetId> Facet() const noexcept {
         const int32_t id = GetFacetID();
         if (id == 0) return {};
@@ -173,6 +203,11 @@ struct HeroOf : CHero {
     // Low-level: db::FindHeroRoles lookup over constexpr kHeroRoles; no verbs.
     // Cost: no allocation; binary search by hero id.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; binary search by hero id.
+    // Source: db::FindHeroRoles
     HeroRoles Roles() const noexcept {
         const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId);
         return r ? HeroRoles(r->roles) : HeroRoles{};
@@ -181,6 +216,11 @@ struct HeroOf : CHero {
     // Low-level: db::FindHeroRoles lookup, bit index into role_levels.
     // Cost: no allocation; binary search.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; binary search.
+    // Source: db::FindHeroRoles
     uint8_t RoleLevel(HeroRole role) const noexcept {
         const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId);
         if (!r) return 0;
@@ -192,6 +232,11 @@ struct HeroOf : CHero {
     // Low-level: db::FindHeroRoles lookup.
     // Cost: no allocation; binary search.
     // Thread: any thread; static table data.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; binary search.
+    // Source: db::FindHeroRoles
     int Complexity() const noexcept {
         if (const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId)) return r->complexity;
         return 0;

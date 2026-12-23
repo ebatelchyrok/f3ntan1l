@@ -268,6 +268,11 @@ public:
     // Low-level: SpecialRaw on the AbilityCooldown special; no verbs.
     // Cost: O(row scan), no allocation.
     // Thread: any thread.
+    // Unit: Duration
+    // Thread level: Any
+    // Phase: —
+    // Price: O(row scan), no allocation.
+    // Source: kv SpecialKey::AbilityCooldown
     constexpr Duration Cooldown(uint32_t level) const noexcept {
         return Duration{SpecialRaw(SpecialKey::AbilityCooldown, level)};
     }

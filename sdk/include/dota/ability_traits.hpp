@@ -52,6 +52,11 @@ constexpr Target TargetOf(Enum::AbilityBehavior behavior) noexcept {
 // Low-level: none (pure over generated constexpr table).
 // Cost: one constexpr binary search; free at runtime after const-eval.
 // Thread: any (no shared state).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one constexpr binary search; free at runtime after const-eval.
+// Source: db::AbilitySpec
 constexpr const db::AbilitySpec* SpecOf(AbilityId id) noexcept {
   return db::FindAbility(id);
 }

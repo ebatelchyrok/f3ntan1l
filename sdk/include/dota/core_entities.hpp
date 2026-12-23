@@ -214,6 +214,11 @@ public:
   // Low-level: constructs UpgradedAbility from NameHash; no verbs.
   // Cost: no allocation; constant data.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: no allocation; constant data.
+  // Source: SpecialKey::Damage
   UpgradedAbility WithScepter() const noexcept {
     return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
                            true, false);

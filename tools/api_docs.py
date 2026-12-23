@@ -13,13 +13,22 @@ checks that each is preceded by a doc block with all four fields:
 Marker matching is case-insensitive; ``lowlevel:`` is accepted too.
 
 SAM-222 (plan_v3 U-12/D-22): pages also carry the codegen fields —
-unit, thread level, price class, data source (KV key / schema field),
-patch version — rendered from ``docs/api/ir_enrichment.json`` (member-IR
-encoding from tools/ir/ir.py: unit, thread_level, source, game_ref,
-since_patch) with a return-type fallback for the unit. The same header
-text feeds clangd hovers, so the IDE hint and the page agree by
-construction. The gate still checks only the four SAM-130 fields;
-Unit/Source/Since lines are informational and never fail --check.
+unit, thread level, phase, price class, data source (KV key / schema
+field), patch version. Source of truth, in priority order: (1) the
+``Unit:`` / ``Thread level:`` / ``Phase:`` / ``Price:`` / ``Source:``
+doc lines in the header itself (``--annotate-headers`` keeps them in
+sync; clangd shows the same text, so the IDE hint and the page agree by
+construction); (2) ``docs/api/ir_enrichment.json`` (member-IR encoding
+from tools/ir/ir.py: unit, thread_level, source, game_ref, since_patch;
+``--write-enrichment`` regenerates the mechanical part from function
+bodies); (3) inference from the return type (unit only, and only for
+real measurement types) and from the ``Thread:``/``Cost:`` doc lines.
+``Since:`` is page-only (IR ``since_patch`` + the Dota build pin from
+``source2-dump/EXPECTED_REVISION``): the pin changes with every game
+update, so pinning it per function in headers would churn sources.
+The gate checks the four SAM-130 fields plus the five-field consistency
+(see cmd_check); Unit/Source/Since lines never invent data ("—" means
+no unit / no data backing / undocumented).
 
 Modes:
     python tools/api_docs.py --gen               # write docs/api/*.md (+ WHERE.md)
@@ -27,6 +36,8 @@ Modes:
     python tools/api_docs.py --check             # gate: fail on gaps
     python tools/api_docs.py --self-test         # negatives + IR unit-change QA
     python tools/api_docs.py --write-allowlist   # bootstrap allowlist
+    python tools/api_docs.py --write-enrichment  # regen mechanical IR classes
+    python tools/api_docs.py --annotate-headers # materialize codegen lines
 
 Ratchet rule for the gate: the allowlist must equal the current debt
 exactly. A new undocumented function fails the gate (document it);
@@ -48,15 +59,59 @@ ALLOWLIST = Path(__file__).resolve().parent / "api_docs_allowlist.txt"
 # SAM-222: codegen enrichment input (member-IR encoding, see tools/ir/ir.py).
 IR_ENRICHMENT = ROOT / "docs" / "api" / "ir_enrichment.json"
 EXPECTED_REVISION = ROOT / "source2-dump" / "EXPECTED_REVISION"
-# Return-type tokens that already carry the D-22 unit (IDE hover shows the
-# same signature, so the page unit and the hint cannot drift apart).
+# Measurement units that double as C++ return types (SAM-222, D-22).
+# Only these may render as "Unit: X (тип возврата)": the IDE hover shows
+# the same signature, so the page unit and the hint cannot drift apart.
+# Raw tokens (void/bool/int/float/...) are NOT units: a predicate or a
+# counter has no unit of measurement, and the page must say so ("—")
+# instead of presenting the return type as a unit.
 UNIT_TOKENS = frozenset({
     "Distance", "Duration", "Damage", "Mana", "Health", "Percent",
-    "Speed", "Angle", "AngleDeg", "Gold", "float", "double", "bool",
-    "int32_t", "uint32_t", "int64_t", "uint64_t", "int", "void",
+    "Speed", "Angle", "AngleDeg", "Gold",
 })
 REF_RE = re.compile(r"\b(FieldId::[A-Za-z_0-9]+|SpecialKey::[A-Za-z_0-9]+|"
+                    r"fields::[A-Za-z_0-9]+|"
                     r"Data_[A-Za-z_0-9]+|db::[A-Za-z_0-9:]+)\b")
+# Data-backing tokens inside inline function bodies: KV specials and
+# schema fields. collect_backing() attributes them to the enclosing
+# function; the page Source: line quotes them verbatim.
+BACKING_RE = re.compile(r"\b(SpecialKey::[A-Za-z_0-9]+|"
+                        r"fields::[A-Za-z_0-9]+|"
+                        r"FieldId::[A-Za-z_0-9]+)")
+# Semantic unit of a KV special key by name (the C++ return type of the
+# accessor is often a bare float; the key itself carries the meaning).
+# Keys not listed here have no known unit (predicates, flags, ids).
+KEY_UNITS = {
+    "SpecialKey::Damage": "Damage",
+    "SpecialKey::Radius": "Distance",
+    "SpecialKey::AoeRadius": "Distance",
+    "SpecialKey::CastRange": "Distance",
+    "SpecialKey::HealthCost": "Health",
+    "SpecialKey::HealAmount": "Health",
+    "SpecialKey::Heal": "Health",
+    "SpecialKey::HealthRestore": "Health",
+    "SpecialKey::Cooldown": "Duration",
+    "SpecialKey::AbilityCooldown": "Duration",
+    "SpecialKey::StunDuration": "Duration",
+    "SpecialKey::ManaCost": "Mana",
+}
+# Header doc lines carrying the D-22 codegen fields (also shown by clangd,
+# so the IDE hint and the page agree by construction).
+CODEGEN_FIELDS = ("Unit", "Thread level", "Phase", "Price", "Source")
+CODEGEN_RES = {
+    "Unit": re.compile(r"unit\s*:", re.I),
+    "Thread level": re.compile(r"thread[\s\-]?level\s*:", re.I),
+    "Phase": re.compile(r"phase\s*:", re.I),
+    "Price": re.compile(r"price\s*:", re.I),
+    "Source": re.compile(r"source\s*:", re.I),
+}
+THREAD_GAME_RE = re.compile(
+    r"game[\s\-]?thread|игров|game[\s\-]?(tick|side)\b|\(game\)"
+    r"|\bgame\.|кроме Game|на Game|GameCtx", re.I)
+THREAD_DRAW_RE = re.compile(
+    r"draw[\s\-]?thread|поток отрисовки|^\W*отрисовка", re.I)
+PHASE_RE = re.compile(
+    r"phase|фаза|tick|тик|\bThink\b|\bOrders\b|\bRead\b|\bDraw\b")
 
 FN_RE = re.compile(
     r"([A-Za-z_~][A-Za-z0-9_:~]*)\s*\(([^;{}]*)\)\s*([^;{}]*?)([;{])",
@@ -117,8 +172,16 @@ def is_public_fn(match, decl, cls_stack):
     return True
 
 
-def parse_file(path):
-    """Return list of dicts: name, qual, sig, doc."""
+def parse_file(path, bodies=None):
+    """Return list of dicts: name, qual, sig, doc.
+
+    When bodies is a dict, inline definitions also contribute their body
+    text: bodies[short_name][qual] gains the set of data-backing tokens
+    (``SpecialKey::…``, ``fields::…``, ``FieldId::…``) found in the body.
+    Per-qual attribution (never merged across classes): overrides keep
+    their own backing; an ambiguous short name never leaks tokens into
+    an unrelated same-named function.
+    """
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     funcs = []
@@ -128,6 +191,8 @@ def parse_file(path):
     buf = ""
     pending_doc = []
     skip_until = None  # body level to skip until depth drops below it
+    cap = None  # body lines of the definition being captured (or None)
+    cap_key = None
 
     def in_hidden():
         for name, _ in ns_stack:
@@ -142,24 +207,30 @@ def parse_file(path):
 
     def record(decl, doc):
         if re.search(r"\bconcept\b", decl):
-            return  # concept definition, not a function: `A::kTraits.Has(..)`
-            # inside is a call expression, not a declaration (else it
-            # misreports as `dota::abilities::Has` and can never be documented)
+            return None  # concept definition, not a function
+            # `A::kTraits.Has(..)` inside is a call expression, not a
+            # declaration (else it misreports as `dota::abilities::Has`
+            # and can never be documented)
         fm = FN_RE.search(decl)
         if fm and is_public_fn(fm, decl, cls_stack) and not in_hidden():
+            short = fm.group(1).split("::")[-1].lstrip("~")
             qual = "::".join(
                 [n for n, _ in ns_stack if n]
                 + [c for c, _ in cls_stack]
-                + [fm.group(1).split("::")[-1].lstrip("~")]
+                + [short]
             )
             funcs.append({
                 "name": fm.group(1),
                 "qual": qual,
                 "sig": re.sub(r"\s+", " ", decl)[:240],
                 "doc": doc,
+                "line": buf_line or 0,
             })
+            return (qual, short)
+        return None
 
-    for raw in text.split("\n"):
+    buf_line = None
+    for lineno, raw in enumerate(text.split("\n"), 1):
         line = raw.rstrip()
         code = line.split("//", 1)[0] if "//" in line else line
         stripped = code.strip()
@@ -177,15 +248,25 @@ def parse_file(path):
                 buf += " "
             continue
         if skip_until is not None:
+            if cap is not None:
+                cap.append(code)
             depth += nos.count("{") - nos.count("}")
             if depth < skip_until:
                 skip_until = None
+                if cap is not None and bodies is not None:
+                    short, qual = cap_key
+                    slot = bodies.setdefault(short, {}).setdefault(qual, set())
+                    for tok in BACKING_RE.findall("\n".join(cap)):
+                        slot.add(tok)
+                cap, cap_key = None, None
                 while ns_stack and ns_stack[-1][1] > depth:
                     ns_stack.pop()
                 while cls_stack and cls_stack[-1][1] > depth:
                     cls_stack.pop()
                 pending_doc = []
             continue
+        if not buf.strip():
+            buf_line = lineno
         buf += nos + " "
         opens = buf.count("{") - buf.count("}")
         if ";" in nos and opens <= 0:
@@ -193,6 +274,7 @@ def parse_file(path):
             doc, pending_doc = pending_doc, []
             depth += decl.count("{") - decl.count("}")
             record(decl, doc)
+            buf_line = None
             while ns_stack and ns_stack[-1][1] > depth:
                 ns_stack.pop()
             while cls_stack and cls_stack[-1][1] > depth:
@@ -211,12 +293,15 @@ def parse_file(path):
             elif m:
                 cls_stack.append((m.group(3), depth))
             else:
-                record(decl, doc)
+                got = record(decl, doc)
                 skip_until = depth  # body level; stop when depth drops below
+                if bodies is not None and got is not None:
+                    cap, cap_key = [decl], (got[1], got[0])
             while ns_stack and ns_stack[-1][1] > depth:
                 ns_stack.pop()
             while cls_stack and cls_stack[-1][1] > depth:
                 cls_stack.pop()
+            buf_line = None
     return funcs
 
 
@@ -226,33 +311,51 @@ def doc_fields(doc_lines):
 
 
 def doc_text(doc_lines, key):
-    """First doc line mentioning key (without the marker), else ''."""
+    """First `key:` doc line (without the marker), else ''.
+
+    Anchored to the line start: a What: line that merely mentions the
+    word "cost" must never pose as the Cost: line.
+    """
+    rx = re.compile(r"^\s*%s\s*:" % key, re.I)
     for d in doc_lines:
-        if re.search(key, d, re.I):
-            return re.sub(r"^\s*\S+\s*:\s*", "", d).strip()
+        if rx.match(d):
+            return rx.sub("", d).strip()
     return ""
 
 
+def ir_match_hit(match, hay):
+    """True when the page-join hint names a whole token in the haystack.
+
+    A plain substring is not enough: ``values::At`` must not fire on
+    ``values::AtGains``. Fast substring prefilter, then a boundary check.
+    """
+    if not match or match not in hay:
+        return False
+    return re.search(r"(?<![\w:])" + re.escape(match) + r"(?![\w])",
+                     hay) is not None
+
+
 def load_enrichment(path=IR_ENRICHMENT):
-    """{game_ref: member} from the committed member IR (SAM-222, D-22).
+    """[member] from the committed member IR (SAM-222, D-22).
 
     Every member is validated with tools/ir/ir.py::check_member, so a bad
     unit or thread_level fails the generation instead of landing on a page.
+    A list (not a game_ref map): one backing key may back several
+    functions, each with its own page-join `match`.
     """
     if not path.exists():
-        return {}
+        return []
     doc = json.loads(path.read_text(encoding="utf-8"))
     spec = importlib.util.spec_from_file_location(
         "fentanyl_ir", ROOT / "tools" / "ir" / "ir.py")
     irmod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(irmod)
-    out = {}
+    out = []
     for cls in doc.get("classes", []):
         for m in cls.get("fields", []):
             irmod.check_member(m, "%s:%s" % (path.name, cls.get("name")))
-            ref = m.get("game_ref")
-            if ref:
-                out.setdefault(ref, m)
+            if m.get("game_ref"):
+                out.append(m)
     return out
 
 
@@ -275,48 +378,126 @@ def infer_unit(sig):
     return ""
 
 
-def enrich_lines(func, enrichment, build):
-    """Render the five D-22 codegen lines for one function page entry."""
+def codegen_field(doc_lines, key):
+    """Header `Key:` doc line for a D-22 codegen field ('' when absent).
+
+    Unlike doc_text, this matches only the marker at the start of the
+    doc line, so `Thread:` and `Thread level:` never read each other.
+    """
+    rx = CODEGEN_RES[key]
+    for d in doc_lines:
+        if rx.match(d.strip()):
+            return rx.sub("", d.strip()).strip()
+    return ""
+
+
+def map_thread_level(thread_doc):
+    """Thread: doc line -> IR thread level ('' when the doc says nothing)."""
+    if not thread_doc:
+        return ""
+    if THREAD_GAME_RE.search(thread_doc):
+        return "Game"
+    if THREAD_DRAW_RE.search(thread_doc):
+        return "Draw"
+    return "Any"
+
+
+def map_phase(thread_doc):
+    """Thread: doc line -> quoted phase constraint ('' when not mentioned)."""
+    if thread_doc and PHASE_RE.search(thread_doc):
+        return thread_doc
+    return ""
+
+
+def func_backing_tokens(func, backing):
+    """Sorted data-backing tokens for a function (body scan + doc).
+
+    Body tokens come from this exact qual; the short-name fallback
+    applies only when one qual owns the short (otherwise an unrelated
+    same-named function would inherit a foreign backing).
+    """
+    short = func["qual"].split("::")[-1]
+    per_qual = backing.get(short, {})
+    if func["qual"] in per_qual:
+        toks = set(per_qual[func["qual"]])
+    elif len(per_qual) == 1:
+        toks = set(next(iter(per_qual.values())))
+    else:
+        toks = set()
+    hay = "%s %s %s" % (func["qual"], func["sig"],
+                        "\n".join(func["doc"]))
+    toks.update(REF_RE.findall(hay))
+    return sorted(toks)
+
+
+def enrich_lines(func, enrichment, build, backing=None):
+    """Render the five D-22 codegen lines for one function page entry.
+
+    Priority per field: header `Unit:`/`Thread level:`/`Phase:`/`Price:`
+    /`Source:` doc line (the same text clangd shows) > IR enrichment >
+    inference from the return type / `Thread:` / `Cost:` doc lines.
+    """
     sig = func["sig"]
     hay = "%s %s %s" % (func["qual"], sig, "\n".join(func["doc"]))
-    hits = [m for ref, m in enrichment.items()
-            if m.get("match", ref) in hay]
+    hits = [m for m in enrichment
+            if ir_match_hit(m.get("match", m.get("game_ref", "")), hay)]
+    backing_toks = func_backing_tokens(func, backing or {})
+    header_unit = codegen_field(func["doc"], "Unit")
     units = sorted({m["unit"] for m in hits if m.get("unit")})
-    if len(units) == 1:
+    if header_unit:
+        unit = header_unit
+    elif len(units) == 1:
         unit = units[0]
     elif infer_unit(sig):
         unit = "%s (тип возврата)" % infer_unit(sig)
     else:
         unit = "—"
+    header_level = codegen_field(func["doc"], "Thread level")
     levels = sorted({m["thread_level"] for m in hits
                      if m.get("thread_level")})
     thread_doc = doc_text(func["doc"], "thread")
-    if len(levels) == 1:
+    if header_level:
+        level = header_level
+    elif len(levels) == 1:
         level = levels[0]
-    elif "game thread" in thread_doc.lower():
-        level = "Game"
-    elif "draw" in thread_doc.lower():
-        level = "Draw"
-    elif thread_doc:
-        level = "Any"
+    elif map_thread_level(thread_doc):
+        level = map_thread_level(thread_doc)
     else:
         level = "—"
-    phase = thread_doc if "phase" in thread_doc.lower() else "—"
+    header_phase = codegen_field(func["doc"], "Phase")
+    if header_phase:
+        phase = header_phase
+    elif map_phase(thread_doc):
+        phase = map_phase(thread_doc)
+    else:
+        phase = "—"
+    header_price = codegen_field(func["doc"], "Price")
     cost_doc = doc_text(func["doc"], "cost")
-    price = cost_doc if cost_doc else "—"
-    if hits:
+    if header_price:
+        price = header_price
+    elif cost_doc:
+        price = cost_doc
+    else:
+        price = "—"
+    header_source = codegen_field(func["doc"], "Source")
+    since_v = "build %s" % build
+    if header_source:
+        source = header_source
+    elif hits:
         src = "; ".join(sorted({"%s %s" % (m.get("source", "?"),
                                           m.get("game_ref", "?"))
                                  for m in hits}))
+        extra = sorted(set(backing_toks)
+                       - {m.get("game_ref", "?") for m in hits})
+        source = src + ("; " + " ".join(extra) if extra else "")
         since = "; ".join(sorted({m["since_patch"] for m in hits
                                    if m.get("since_patch")}))
-        source = src
-        since_v = "%s (build %s)" % (since, build) if since else \
-            "build %s" % build
+        if since:
+            since_v = "%s (build %s)" % (since, build)
+    elif backing_toks:
+        source = " ".join(backing_toks)
     else:
-        refs = sorted(set(REF_RE.findall(hay)))
-        source = " ".join(refs) if refs else "—"
-        since_v = "build %s" % build
+        source = "—"
     return ["- **Unit:** %s" % unit,
             "- **Thread level:** %s" % level,
             "- **Phase:** %s" % phase,
@@ -337,6 +518,187 @@ def collect():
             if funcs:
                 all_funcs[rel] = funcs
     return all_funcs
+
+
+def collect_backing(all_funcs=None):
+    """{short_name: {qual: {backing tokens}}} from inline function bodies."""
+    bodies = {}
+    for base in SCAN:
+        for path in sorted(base.rglob("*.hpp")):
+            if any(part in SKIP_PARTS for part in path.relative_to(base).parts):
+                continue
+            parse_file(path, bodies)
+    return bodies
+
+
+ENRICHMENT_GENERATED_MARK = "tools/api_docs.py --write-enrichment"
+
+
+def return_type_head(sig):
+    """Informational member type: the C++ return type without qualifiers."""
+    head = sig.split("(", 1)[0]
+    toks = re.findall(r"[A-Za-z_][A-Za-z_0-9:]*|\*", head)
+    skip = {"static", "constexpr", "const", "inline", "virtual",
+            "friend", "explicit", "noexcept", "typename", "constexpr"}
+    toks = [t for t in toks if t not in skip]
+    if len(toks) >= 2:
+        toks = toks[:-1]  # last head token is the function name
+    return " ".join(toks) or "auto"
+
+
+def build_enrichment(all_funcs, backing):
+    """Two generated classes: KV-backed and schema-backed accessors.
+
+    One member per (function, backing-key) pair: unit from the key
+    semantics (KEY_UNITS) or the typed return, thread_level omitted (the
+    per-function Thread: doc mapping in enrich_lines is more precise),
+    source kv for SpecialKey:: / offline for schema fields, match = the
+    function qual (page-join hint), doc = traceability to the header.
+    """
+    kv_fields, schema_fields = [], []
+    for rel, funcs in sorted(all_funcs.items()):
+        for f in funcs:
+            short = f["qual"].split("::")[-1]
+            per_qual = backing.get(short, {})
+            if f["qual"] in per_qual:
+                toks = per_qual[f["qual"]]
+            elif len(per_qual) == 1:
+                toks = next(iter(per_qual.values()))
+            else:
+                toks = set()
+            for tok in sorted(toks):
+                member = {"name": short, "type": return_type_head(f["sig"]),
+                          "offset": 0, "size": 0,
+                          "game_ref": tok, "match": f["qual"],
+                          "doc": "backed by %s in %s" % (tok, rel)}
+                if tok.startswith("SpecialKey::"):
+                    member["source"] = "kv"
+                    unit = KEY_UNITS.get(tok) or infer_unit(f["sig"])
+                    if unit:
+                        member["unit"] = unit
+                    kv_fields.append(member)
+                else:
+                    member["source"] = "offline"
+                    unit = infer_unit(f["sig"])
+                    if unit:
+                        member["unit"] = unit
+                    schema_fields.append(member)
+    kv_fields.sort(key=lambda m: (m["match"], m["game_ref"]))
+    schema_fields.sort(key=lambda m: (m["match"], m["game_ref"]))
+    return [
+        {"name": "kv_special_backed",
+         "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
+         "generated_by": ENRICHMENT_GENERATED_MARK,
+         "fields": kv_fields},
+        {"name": "schema_field_backed",
+         "module": "server",
+         "generated_by": ENRICHMENT_GENERATED_MARK,
+         "fields": schema_fields},
+    ]
+
+
+def cmd_write_enrichment(all_funcs, backing):
+    """Regenerate the mechanical classes of ir_enrichment.json in place.
+
+    Hand-written classes are preserved; generated ones (marked
+    `generated_by`) are replaced. Output stays valid per
+    tools/ir/ir.py::check_member (load_enrichment re-validates on read).
+    """
+    generated = build_enrichment(all_funcs, backing)
+    try:
+        doc = json.loads(IR_ENRICHMENT.read_text(encoding="utf-8"))
+    except OSError:
+        doc = {"ir_version": "1.0.0", "note": "", "classes": []}
+    kept = [c for c in doc.get("classes", [])
+            if c.get("generated_by") != ENRICHMENT_GENERATED_MARK]
+    doc["classes"] = kept + generated
+    IR_ENRICHMENT.write_text(json.dumps(doc, indent=2,
+                                        ensure_ascii=False) + "\n",
+                             encoding="utf-8")
+    n = sum(len(c["fields"]) for c in generated)
+    print("enrichment: %d generated fields in %d classes (+%d hand-written) -> %s"
+          % (n, len(generated), sum(len(c.get("fields", [])) for c in kept),
+             IR_ENRICHMENT))
+    return 0
+
+
+def header_codegen_block(func, enrichment, build, backing):
+    """The five `// Key: value` lines for a documented backing function."""
+    stripped = [d for d in func["doc"]
+                if not re.match(r"\s*(?:" + "|".join(CODEGEN_FIELDS) + r")\s*:",
+                                d, re.I)]
+    probe = dict(func)
+    probe["doc"] = stripped
+    lines = enrich_lines(probe, enrichment, build, backing)
+    vals = {}
+    for ln in lines:
+        m = re.match(r"- \*\*(\w[\w ]*):\*\* (.*)", ln)
+        if m:
+            vals[m.group(1)] = m.group(2)
+    return ["// %s: %s" % (k, vals.get(k, "—")) for k in CODEGEN_FIELDS]
+
+
+def cmd_annotate_headers(all_funcs, enrichment, build, backing):
+    """Materialize inferred codegen lines into header doc blocks.
+
+    Only documented functions with data backing are annotated (their
+    Thread:/Cost: lines map to level/phase/price); the tool owns the five
+    `// Unit:`…`// Source:` markers in those blocks and rewrites them,
+    hand-written text around them is preserved. Idempotent: re-running
+    changes nothing when headers and inference agree.
+    """
+    targets = {}  # path -> [(line, [codegen lines])]
+    for rel, funcs in sorted(all_funcs.items()):
+        for f in funcs:
+            if not all(doc_fields(f["doc"]).values()):
+                continue
+            if not func_backing_tokens(f, backing):
+                continue
+            if not f.get("line"):
+                continue
+            targets.setdefault(rel, []).append(
+                (f["line"], header_codegen_block(f, enrichment, build,
+                                                 backing)))
+    changed_files, changed_blocks = 0, 0
+    managed_re = re.compile(r"^\s*//\s*(?:" + "|".join(CODEGEN_FIELDS) +
+                            r")\s*:")
+    for rel, items in sorted(targets.items()):
+        path = ROOT / rel
+        lines = path.read_text(encoding="utf-8").split("\n")
+        file_changed = False
+        for lineno, block in sorted(items, reverse=True):
+            decl_idx = lineno - 1  # 0-based declaration line
+            end = decl_idx - 1
+            while end >= 0 and re.match(r"^\s*//", lines[end]):
+                end -= 1
+            doc_lines = lines[end + 1:decl_idx]
+            kept = [d for d in doc_lines if not managed_re.match(d)]
+            indent = re.match(r"\s*", (kept or lines[decl_idx:decl_idx + 1]
+                                       or [""])[0]).group(0)
+            block = [indent + b for b in block]
+            new_block = kept + block
+            if new_block != doc_lines:
+                lines[end + 1:decl_idx] = new_block
+                file_changed = True
+                changed_blocks += 1
+        if file_changed:
+            path.write_text("\n".join(lines), encoding="utf-8")
+            changed_files += 1
+    print("annotate-headers: %d blocks in %d headers" %
+          (changed_blocks, changed_files))
+    return 0
+
+
+def page_name(rel):
+    """Unique page file for a header relpath (no basename collisions).
+
+    Dotted sdk-relative path: sdk/include/dota/units.hpp -> dota.units.md,
+    sdk/include/dota/items/pipe.hpp -> dota.items.pipe.md. Two headers
+    never share a page again (dota/fn bricks+units used to overwrite
+    each other, silently dropping e.g. dota::Distance).
+    """
+    stem = Path(rel).relative_to("sdk/include").with_suffix("")
+    return ".".join(stem.parts) + ".md"
 
 
 def undocumented_set(all_funcs):
@@ -360,31 +722,31 @@ def read_allowlist():
     return out
 
 
-def page_footer(changes_link):
+def page_footer():
+    # Unconditional: docs/api/CHANGES.md is committed (V-11), so the footer
+    # never depends on an untracked workspace file (that used to flip every
+    # page to "stale" right after a local `decay-gates` run).
     return ("---\n"
             "*См. также: [справочник ошибок](../errors/README.md) · "
-            "[как выбрать стиль](../paradigms.md) · %s. "
+            "[как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). "
             "Сгенерировано `tools/api_docs.py --gen` из заголовков + "
-            "`docs/api/ir_enrichment.json` (SAM-222).*" % changes_link)
+            "`docs/api/ir_enrichment.json` (SAM-222).")
 
 
-def render_all(all_funcs, enrichment=None, build=None):
+def render_all(all_funcs, enrichment=None, build=None, backing=None):
     """{out_name: markdown} for every generated file (no writes)."""
     if enrichment is None:
         enrichment = load_enrichment()
     if build is None:
         build = read_build_pin()
+    if backing is None:
+        backing = collect_backing()
     rendered = {}
     total = documented = 0
     rows = []
-    if (OUT_DIR / "CHANGES.md").exists():
-        changes_link = "[изменения](CHANGES.md)"
-    else:
-        changes_link = "изменения (`python tools/changelog.py --docs-out " \
-            "docs/api/CHANGES.md`)"
-    footer = page_footer(changes_link)
+    footer = page_footer()
     for rel, funcs in sorted(all_funcs.items()):
-        name = Path(rel).name.replace(".hpp", ".md")
+        name = page_name(rel)
         lines = ["# API: `%s`" % rel, ""]
         n_doc = 0
         for f in funcs:
@@ -408,7 +770,7 @@ def render_all(all_funcs, enrichment=None, build=None):
                     lines.append("- **%s:** %s" % (key, " ".join(got)))
                 else:
                     lines.append("- **%s:** TODO" % key)
-            lines.extend(enrich_lines(f, enrichment, build))
+            lines.extend(enrich_lines(f, enrichment, build, backing))
             lines.append("")
         lines.append(footer)
         rendered[name] = "\n".join(lines)
@@ -418,17 +780,21 @@ def render_all(all_funcs, enrichment=None, build=None):
     index.append("Headers under `detail/` and `generated/` are out of scope")
     index.append("(internals / codegen output).")
     index.append("")
-    index.append("## Поля кодогена (SAM-222, план v3 §D-22) — откуда что на странице")
+    index.append("## Поля кодогена (SAM-222, план v3 §D-22) — приоритет источников")
     index.append("")
-    index.append("- единица — `Unit:` (IR `unit`, иначе тип возврата: та же сигнатура, "
-                 "что в подсказке IDE);")
-    index.append("- уровень потока и фаза — `Thread level:`/`Phase:` (IR `thread_level`, "
-                 "иначе строка `Thread:`);")
-    index.append("- класс цены — `Price:` (строка `Cost:`: аллокации/вербы за вызов);")
-    index.append("- источник данных — `Source:` (IR `source` + `game_ref`: KV-ключ "
-                 "`SpecialKey::…` или поле схемы `FieldId::…`, иначе токены из `Low-level:`);")
-    index.append("- версия патча — `Since:` (IR `since_patch` + Dota build из "
-                 "`source2-dump/EXPECTED_REVISION`: сейчас build %s)." % build)
+    index.append("1. строка `Unit:`/`Thread level:`/`Phase:`/`Price:`/`Source:` "
+                 "в док-блоке заголовка (её же показывает clangd);")
+    index.append("2. `docs/api/ir_enrichment.json` "
+                 "(`--write-enrichment` собирает её из тел функций);")
+    index.append("3. вывод: единица — из типа возврата (только настоящие единицы "
+                 "измерения: `Distance`/`Duration`/`Damage`/`Mana`/`Health`/`Gold`/… — "
+                 "та же сигнатура, что в подсказке IDE); уровень/фаза — из строки "
+                 "`Thread:` (включая русские); цена — из строки `Cost:`; источник — "
+                 "токены `SpecialKey::…`/`FieldId::…`/`fields::…` из тела и дока.")
+    index.append("- версия патча — `Since:` (только страница: IR `since_patch` + Dota build "
+                 "из `source2-dump/EXPECTED_REVISION`: сейчас build %s)." % build)
+    index.append("- «—» означает отсутствие данных (нет единицы / нет бэкинга / "
+                 "функция без док-блока из allowlist-долга), а не пропуск генератора.")
     index.append("")
     index.append("## См. также")
     index.append("")
@@ -436,13 +802,8 @@ def render_all(all_funcs, enrichment=None, build=None):
                  "коды E-xxxx; explain: `python tools/f3n.py explain E1203`).")
     index.append("- [Как выбрать стиль](../paradigms.md) (план v3 §Y-26: Chart/Script/On/Rx/"
                  "Systems/Utility/Rules — `f3n new --style …`).")
-    if (OUT_DIR / "CHANGES.md").exists():
-        index.append("- [Изменения](CHANGES.md) (`python tools/changelog.py "
-                     "--docs-out docs/api/CHANGES.md`).")
-    else:
-        index.append("- Изменения: `python tools/changelog.py --docs-out "
-                     "docs/api/CHANGES.md` (публикуется вместе с доками, "
-                     "V-11).")
+    index.append("- [Изменения](CHANGES.md) (`python tools/changelog.py "
+                 "--docs-out docs/api/CHANGES.md`; публикуется вместе с доками, V-11).")
     index.append("- Поточечные diff патча — `CHANGES-<build>.md` "
                  "(`just gameir-changes`).")
     changes = sorted(p.name for p in OUT_DIR.glob("CHANGES-*.md"))
@@ -478,7 +839,8 @@ def render_where(all_funcs):
     out = ["# Where is it? (generated by `tools/api_docs.py --where`)", "",
            "Symbol to header, from the `What:` lines of documented public functions",
            "(headers under `detail/` and `generated/` are out of scope). Per-header",
-           "pages with signatures: `docs/api/<header>.md`.", "",
+           "pages with signatures: `docs/api/<path-with-dots>.md` "
+           "(e.g. `sdk/include/dota/units.hpp` -> `dota.units.md`).", "",
            "| symbol | header | what |", "|---|---|---|"]
     for qual, rel, what in rows:
         out.append("| `%s` | `%s` | %s |" % (qual, rel, what))
@@ -524,6 +886,49 @@ def cmd_where(all_funcs):
     print("api-docs: WHERE.md refreshed")
 
 
+def check_codegen(all_funcs, enrichment, build, backing):
+    """Five-field consistency findings (SAM-222, D-22).
+
+    For every page entry: a typed-unit return must show that unit (never
+    "void (тип возврата)"); a documented entry must show thread level and
+    price (its Thread:/Cost: lines map there); an entry with data-backing
+    tokens (body or doc) must show a source. Page names must be unique:
+    two headers must never render into one page again.
+    """
+    findings = []
+    names = {}
+    for rel in all_funcs:
+        name = page_name(rel)
+        if name in names:
+            findings.append("page collision: %s and %s both render as %s"
+                            % (names[name], rel, name))
+        names[name] = rel
+    for rel, funcs in sorted(all_funcs.items()):
+        for f in funcs:
+            where = "%s:%s" % (rel, f["qual"])
+            lines = enrich_lines(f, enrichment, build, backing)
+            vals = {}
+            for ln in lines:
+                m = re.match(r"- \*\*(\w[\w ]*):\*\* (.*)", ln)
+                if m:
+                    vals[m.group(1)] = m.group(2)
+            typed = infer_unit(f["sig"])
+            if typed and typed not in vals.get("Unit", ""):
+                findings.append("%s: typed return %s missing from Unit (%s)"
+                                % (where, typed, vals.get("Unit", "")))
+            toks = func_backing_tokens(f, backing)
+            if toks and vals.get("Source", "—") == "—":
+                findings.append("%s: backing %s without Source"
+                                % (where, " ".join(toks)))
+            if all(doc_fields(f["doc"]).values()):
+                if vals.get("Thread level", "—") == "—":
+                    findings.append("%s: documented without Thread level"
+                                    % where)
+                if vals.get("Price", "—") == "—":
+                    findings.append("%s: documented without Price" % where)
+    return findings
+
+
 def cmd_check(all_funcs):
     missing = undocumented_set(all_funcs)
     allowed = read_allowlist()
@@ -542,6 +947,13 @@ def cmd_check(all_funcs):
         for e in stale:
             print("  STALE " + e)
     if new or stale:
+        return 1
+    codegen = check_codegen(all_funcs, load_enrichment(), read_build_pin(),
+                            collect_backing())
+    if codegen:
+        print("docs-check FAIL: %d codegen field(s) inconsistent:" % len(codegen))
+        for e in codegen:
+            print("  CODEGEN " + e)
         return 1
     total = sum(len(v) for v in all_funcs.values())
     print("ok docs-check: %d/%d functions fully documented, "
@@ -581,29 +993,112 @@ def self_test():
     check("infer-unit-none", infer_unit(
         "const db::HeroSpec *FindHero(HeroId hero) noexcept") == "")
     # U-13/QA: a unit change in the IR reaches the rendered page.
-    en_a = {"SpecialKey::Damage": {"unit": "Damage", "source": "kv",
-                                     "game_ref": "SpecialKey::Damage",
-                                     "thread_level": "Game",
-                                     "since_patch": "7.38"}}
-    en_b = {"SpecialKey::Damage": {"unit": "Duration", "source": "kv",
-                                     "game_ref": "SpecialKey::Damage",
-                                     "thread_level": "Game",
-                                     "since_patch": "7.38"}}
+    en_a = [{"unit": "Damage", "source": "kv",
+             "game_ref": "SpecialKey::Damage",
+             "thread_level": "Game",
+             "since_patch": "7.38"}]
+    en_b = [{"unit": "Duration", "source": "kv",
+             "game_ref": "SpecialKey::Damage",
+             "thread_level": "Game",
+             "since_patch": "7.38"}]
     la = "\n".join(enrich_lines(fake["sdk/include/dota/probe.hpp"][0],
-                                  en_a, "11300839"))
+                                en_a, "11300839"))
     lb = "\n".join(enrich_lines(fake["sdk/include/dota/probe.hpp"][0],
-                                  en_b, "11300839"))
+                                en_b, "11300839"))
     check("ir-unit-reflects", la != lb and "Damage" in la and
           "Duration" in lb, "enrich_lines must follow the IR unit")
     check("ir-source-since", "kv SpecialKey::Damage" in la and
           "7.38" in la)
+    # Raw return types are not units (SAM-222 round 2: no more
+    # "Unit: void (тип возврата)" / "Unit: bool (тип возврата)").
+    for sig in ("void Probe() noexcept",
+                "bool IsAlive() const noexcept",
+                "float CastRange() const noexcept",
+                "int32_t Charges() const noexcept",
+                "int Get() const noexcept"):
+        check("infer-unit-none-%s" % sig.split()[0],
+              infer_unit(sig) == "", sig)
+    check("infer-unit-typed", infer_unit(
+        "Gold Bounty() const noexcept") == "Gold")
+    # Bilingual Thread: mapping (EN + RU).
+    check("thread-ru-game",
+          map_thread_level("игровой.") == "Game")
+    check("thread-ru-draw",
+          map_thread_level("отрисовка.") == "Draw")
+    check("thread-en-any",
+          map_thread_level("any (no shared state).") == "Any")
+    check("thread-en-mixed",
+          map_thread_level("any (poll on game/draw tick).") == "Any")
+    check("thread-worker-pool",
+          map_thread_level("worker pool; cmp must be read-only "
+                           "w.r.t. game state.") == "Any")
+    check("phase-quoted",
+          map_phase("любой поток, любая фаза тика.") ==
+          "любой поток, любая фаза тика.")
+    check("phase-empty", map_phase("any (no shared state).") == "")
+    check("match-boundary",
+          ir_match_hit("values::At", "table math as values::AtGains") is
+          False)
+    check("match-exact",
+          ir_match_hit("values::At", "table math as values::At, chained") is
+          True)
+    # Header doc lines win over IR and inference (single source: the same
+    # text clangd shows in the IDE hint).
+    hdr = {"name": "Probe", "qual": "dota::Probe",
+           "sig": "float ProbeValue(int32_t lvl = -1) const noexcept",
+           "doc": ["What: probe.", "Low-level: SpecialKey::Damage.",
+                   "Cost: no allocation.", "Thread: игровой.",
+                   "Unit: Damage", "Thread level: Game",
+                   "Phase: любая фаза тика.", "Price: no allocation.",
+                   "Source: SpecialKey::Damage"]}
+    lh = "\n".join(enrich_lines(hdr, en_b, "11300839"))
+    check("header-beats-ir", "- **Unit:** Damage" in lh and
+          "- **Thread level:** Game" in lh and
+          "- **Source:** SpecialKey::Damage" in lh, lh)
+    check("header-unit-beats-return", "- **Unit:** Damage" in lh,
+          "a header Unit: line wins over the float return type")
+    # Page names are unique per header (no basename collisions:
+    # dota/ and fn/ bricks+units used to overwrite each other).
+    check("page-name-unique",
+          page_name("sdk/include/dota/units.hpp") == "dota.units.md" and
+          page_name("sdk/include/fn/units.hpp") == "fn.units.md" and
+          page_name("sdk/include/dota/items/pipe.hpp") ==
+          "dota.items.pipe.md")
+    # Five-field gate on fake data: a typed return missing from Unit
+    # fires; a fully consistent entry stays silent.
+    probe_doc = ["What: probe.", "Low-level: SpecialKey::Damage.",
+                 "Cost: no allocation.", "Thread: игровой."]
+    cg_bad = check_codegen(
+        {"sdk/include/dota/a.hpp": [{
+            "name": "Probe", "qual": "dota::Probe",
+            "sig": "Damage ProbeValue(int32_t lvl = -1) const noexcept",
+            "doc": probe_doc}]},
+        [{"unit": "Mana", "source": "kv", "game_ref": "SpecialKey::Damage",
+          "thread_level": "Game", "since_patch": "7.38",
+          "match": "dota::Probe"}],
+        "11300839", {})
+    check("codegen-gate-unit", len(cg_bad) == 1 and
+          "typed return Damage" in cg_bad[0], str(cg_bad))
+    cg_ok = check_codegen(
+        {"sdk/include/dota/a.hpp": [{
+            "name": "Probe", "qual": "dota::Probe",
+            "sig": "Damage ProbeValue(int32_t lvl = -1) const noexcept",
+            "doc": probe_doc}]},
+        [{"unit": "Damage", "source": "kv", "game_ref": "SpecialKey::Damage",
+          "thread_level": "Game", "since_patch": "7.38",
+          "match": "dota::Probe"}],
+        "11300839", {})
+    check("codegen-gate-quiet", cg_ok == [], str(cg_ok))
     # Committed enrichment loads and validates (tools/ir/ir.py rules).
     en = load_enrichment()
     check("enrichment-loads", len(en) > 0,
           "docs/api/ir_enrichment.json empty or missing")
+    check("enrichment-multi-class",
+          len({m.get("game_ref") for m in en}) > 5,
+          "enrichment must cover more than the 5 hand-written keys")
     # Freshness: a one-line drift in a scratch tree is reported.
     import tempfile
-    rendered = render_all(fake, enrichment={}, build="1")
+    rendered = render_all(fake, enrichment=[], build="1", backing={})
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write_all(rendered, root)
@@ -616,15 +1111,20 @@ def self_test():
                  if (root / n).read_text(encoding="utf-8") != t]
         check("freshness-clean-then-drift", ok and drift == ["index.md"],
               str(drift))
+        got = [n for n in rendered
+               if n in ("dota.probe.md", "index.md", "WHERE.md")]
+        check("freshness-page-names", len(got) == 3, str(sorted(rendered)))
     print("api-docs --self-test: " + ("OK" if failures == 0 else "FAILED"))
     return 1 if failures else 0
 
 
 def main(argv):
     if len(argv) != 2 or argv[1] not in ("--gen", "--where", "--check",
-                                         "--self-test", "--write-allowlist"):
+                                         "--self-test", "--write-allowlist",
+                                         "--write-enrichment",
+                                         "--annotate-headers"):
         print("usage: api_docs.py --gen | --where | --check | --self-test |"
-              " --write-allowlist")
+              " --write-allowlist | --write-enrichment | --annotate-headers")
         return 2
     all_funcs = collect()
     if argv[1] == "--where":
@@ -636,6 +1136,11 @@ def main(argv):
         cmd_gen(all_funcs)
         cmd_where(all_funcs)
         return 0
+    if argv[1] == "--write-enrichment":
+        return cmd_write_enrichment(all_funcs, collect_backing())
+    if argv[1] == "--annotate-headers":
+        return cmd_annotate_headers(all_funcs, load_enrichment(),
+                                    read_build_pin(), collect_backing())
     if argv[1] == "--write-allowlist":
         missing = sorted(undocumented_set(all_funcs))
         ALLOWLIST.write_text(

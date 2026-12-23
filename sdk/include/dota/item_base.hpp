@@ -21,16 +21,31 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Low-level: host_data::ItemCost, one Data_FindItemSpec verb (rows live in the host image).
     // Cost: no allocation; one verb call.
     // Thread: any thread; host rows are immutable.
+    // Unit: Gold (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one verb call.
+    // Source: Data_FindItemSpec
     static Gold Cost() noexcept { return Gold{host_data::ItemCost(Id)}; }
     // What: Recipe components of the first recipe alternative of this item type.
     // Low-level: host_data::ComponentsOf over the Data_RecipesFor verb; span into host .rdata.
     // Cost: no allocation; one verb call.
     // Thread: any thread; the span stays valid for the host lifetime.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one verb call.
+    // Source: Data_RecipesFor
     static std::span<const ItemId> Components() noexcept { return host_data::ComponentsOf(Id); }
     // What: Neutral-item tier of this item type (0 when not a neutral item).
     // Low-level: host_data::NeutralTier, one Data_FindItemSpec verb.
     // Cost: no allocation; one verb call.
     // Thread: any thread; host rows are immutable.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: no allocation; one verb call.
+    // Source: Data_FindItemSpec
     static uint8_t NeutralTierOf() noexcept { return host_data::NeutralTier(Id); }
     using Base = AbilityOf<ItemOf<Derived, Id, T>, T>;
     using Base::Base;

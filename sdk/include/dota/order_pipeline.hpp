@@ -744,8 +744,10 @@ struct OrderLinksParse {
 
 // What: стадия из текста атрибута stage= (имена — Describe(PipeStage)).
 // Грамматику проверил вызывающий (IsOrderLinkStage); последний остаток —
-// commit. Low-level: сравнение строк, без вербов хоста.
-// Cost: ноль. Thread: любой поток.
+// commit.
+// Low-level: сравнение строк, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
 constexpr PipeStage StageFromText(std::string_view s) noexcept {
   if (s == "validate")
     return PipeStage::Validate;
@@ -765,7 +767,8 @@ constexpr PipeStage StageFromText(std::string_view s) noexcept {
 // What: приоритет из текста атрибута prio= (грамматику проверил вызывающий:
 // `-?digits` в диапазоне int16, см. IsOrderLinkPrio).
 // Low-level: целочисленная арифметика, без вербов хоста.
-// Cost: ноль. Thread: любой поток.
+// Cost: ноль.
+// Thread: любой поток.
 constexpr int16_t PrioFromText(std::string_view s) noexcept {
   bool neg = false;
   size_t i = 0;
@@ -1281,7 +1284,8 @@ struct ManifestLinksVerdict {
 // дубликаты, неизвестные рёбра и циклы ловятся здесь). Грамматику уже
 // проверил вызывающий (ValidateManifestOrderLinks). Отказ — BadManifest.
 // Low-level: ParseOrderLinks + CheckNoHumanizeLinks + AuthorizeOrderLinks +
-// ResolveOrder(false). Cost: O(n^2), n <= kMaxManifestOrderLinks, без аллокаций.
+// ResolveOrder(false).
+// Cost: O(n^2), n <= kMaxManifestOrderLinks, без аллокаций.
 // Thread: любой (вызывается один раз при загрузке плагина).
 template <class Ctx>
 ManifestLinksVerdict CheckManifestLinks(std::string_view text,
@@ -1889,7 +1893,8 @@ BatchResult ArbitrateBatch(OrderCtx *ctxs, uint32_t n,
 // Commit; арбитраж батча — раньше через ArbitrateBatch, отправка — позже
 // через Ticket (привязанный тикет без прогона EnsureSent не отправляет).
 // Low-level: слайсы RunStageSlice + ValidateOrder + NormalizeOrder +
-// CheckFresh + DedupeOrder. Cost: O(звенья + окно дедупа), без аллокаций.
+// CheckFresh + DedupeOrder.
+// Cost: O(звенья + окно дедупа), без аллокаций.
 // Thread: игровой поток, фаза Commit.
 template <size_t Cap>
 LinkFlow RunOrderPipeline(OrderCtx &ctx, PipeRunner<OrderCtx> &links,

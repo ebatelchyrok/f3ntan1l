@@ -212,6 +212,11 @@ inline int32_t SlotOf(const CItem &item) noexcept { return item.Slot(); }
 // EnumInfo<BuffId>/EnumInfo<UnitClassId> scan; pure header code.
 // Cost: no allocation, no verbs, no locks.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: no allocation, no verbs, no locks.
+// Source: db::FindItem
 inline bool CatalogHas(NodeKind kind, Hash32 type) noexcept {
   switch (kind) {
   case NodeKind::Item:

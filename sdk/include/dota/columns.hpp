@@ -366,13 +366,16 @@ constexpr Expected ColumnCell(const SoAEntityView &v, size_t row) noexcept {
 // payload in NaN bits, so identical bytes mean "unchanged" while != would
 // re-report a quiet NaN cell on every tick.
 // Low-level: std::bit_cast, no CRT, no verbs.
-// Cost: O(1). Thread: any.
+// Cost: O(1).
+// Thread: any.
 inline bool BitEq(float a, float b) noexcept {
   return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
 }
 
 // What: bitwise Vec3 equality (see BitEq: NaN-stable).
-// Low-level: three u32 compares, no verbs. Cost: O(1). Thread: any.
+// Low-level: three u32 compares, no verbs.
+// Cost: O(1).
+// Thread: any.
 inline bool BitEq(const Vec3 &a, const Vec3 &b) noexcept {
   return BitEq(a.x, b.x) && BitEq(a.y, b.y) && BitEq(a.z, b.z);
 }

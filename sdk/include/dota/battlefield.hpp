@@ -37,6 +37,11 @@ struct Cycle {
 // IsRanged; hero fallbacks inside those already read db::HeroSpec.
 // Cost: до четырёх вербов чтения; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: до четырёх вербов чтения; без аллокаций.
+// Source: db::HeroSpec
 inline Cycle CycleOf(CNPC unit) noexcept {
   Cycle c{};
   if (!unit)

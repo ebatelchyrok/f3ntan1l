@@ -31,6 +31,11 @@ namespace dota::host_data {
 // Low-level: Data_FindHeroSpec verb in bridge builds, db::FindHero in Direct builds; null when absent.
 // Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Source: Data_FindHeroSpec db::FindHero db::HeroSpec
 inline const db::HeroSpec *FindHero(HeroId hero) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindHeroSpec) {
     return detail::g_Api->Data_FindHeroSpec(hero);
@@ -46,6 +51,11 @@ inline const db::HeroSpec *FindHero(HeroId hero) noexcept {
 // Low-level: Data_FindAbilitySpec verb in bridge builds, db::FindAbility in Direct builds; null when absent.
 // Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Source: Data_FindAbilitySpec db::AbilitySpec db::FindAbility
 inline const db::AbilitySpec *FindAbility(AbilityId ability) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindAbilitySpec) {
     return detail::g_Api->Data_FindAbilitySpec(ability);
@@ -61,6 +71,11 @@ inline const db::AbilitySpec *FindAbility(AbilityId ability) noexcept {
 // Low-level: Data_FindItemSpec verb in bridge builds, db::FindItem in Direct builds; null when absent.
 // Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Source: Data_FindItemSpec db::FindItem db::ItemSpec
 inline const db::ItemSpec *FindItem(ItemId item) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindItemSpec) {
     return detail::g_Api->Data_FindItemSpec(item);
@@ -76,6 +91,11 @@ inline const db::ItemSpec *FindItem(ItemId item) noexcept {
 // Low-level: Data_FindGlobalSpec verb in bridge builds, globals::FindGlobal in Direct builds; null when absent.
 // Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Source: Data_FindGlobalSpec
 inline const globals::GlobalSpec *FindGlobal(uint32_t name_hash) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindGlobalSpec) {
     return detail::g_Api->Data_FindGlobalSpec(name_hash);
@@ -93,6 +113,11 @@ inline const globals::GlobalSpec *FindGlobal(uint32_t name_hash) noexcept {
 // Low-level: Data_LinkensPoppers verb returns a span over host .rdata; Direct builds use db::LinkensPoppers.
 // Cost: no allocation; one verb call, the span is not copied; it borrows host .rdata.
 // Thread: any thread; the span stays valid for the host lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, the span is not copied; it borrows host .rdata.
+// Source: Data_LinkensPoppers db::LinkensPoppers
 inline std::span<const ItemId> LinkensPoppers() noexcept {
   if (detail::g_Api && detail::g_Api->Data_LinkensPoppers) {
     return detail::g_Api->Data_LinkensPoppers();
@@ -111,6 +136,11 @@ inline std::span<const ItemId> LinkensPoppers() noexcept {
 // Low-level: Data_ItemCastRange scalar verb; Direct builds read db::FindItem(...)->cast_range.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_ItemCastRange db::FindItem
 inline float ItemCastRange(ItemId item) noexcept {
   if (detail::g_Api && detail::g_Api->Data_ItemCastRange) {
     return detail::g_Api->Data_ItemCastRange(item);
@@ -130,6 +160,11 @@ inline float ItemCastRange(ItemId item) noexcept {
 // Low-level: Data_FindThreatSpec verb in bridge builds, db::FindThreat in Direct builds; null when absent.
 // Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Source: Data_FindThreatSpec db::FindThreat db::ThreatSpec
 inline const db::ThreatSpec *FindThreat(BuffId buff) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindThreatSpec) {
     return detail::g_Api->Data_FindThreatSpec(buff);
@@ -145,6 +180,11 @@ inline const db::ThreatSpec *FindThreat(BuffId buff) noexcept {
 // Low-level: Data_RecipesFor verb returns a span over host .rdata; Direct builds use db::RecipesFor.
 // Cost: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 // Thread: any thread; the span stays valid for the host lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+// Source: Data_RecipesFor db::RecipeSpec db::RecipesFor
 inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
   if (detail::g_Api && detail::g_Api->Data_RecipesFor) {
     return detail::g_Api->Data_RecipesFor(item);
@@ -160,6 +200,11 @@ inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
 // Low-level: first row of RecipesFor(item) (Data_RecipesFor verb); span into host .rdata.
 // Cost: no allocation; one verb call.
 // Thread: any thread; the span stays valid for the host lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_RecipesFor
 inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
   std::span<const db::RecipeSpec> recipes = RecipesFor(item);
   if (recipes.empty()) {
@@ -172,6 +217,11 @@ inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
 // Low-level: Data_TalentsFor verb returns a span over host .rdata; Direct builds use db::TalentsFor.
 // Cost: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 // Thread: any thread; the span stays valid for the host lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+// Source: Data_TalentsFor db::TalentsFor
 inline std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {
   if (detail::g_Api && detail::g_Api->Data_TalentsFor) {
     return detail::g_Api->Data_TalentsFor(hero);
@@ -200,6 +250,11 @@ inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
 // Low-level: Data_FacetsFor verb returns a span over host .rdata; Direct builds use db::FacetsFor.
 // Cost: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 // Thread: any thread; the span stays valid for the host lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+// Source: Data_FacetsFor db::FacetsFor db::HeroFacetSpec
 inline std::span<const db::HeroFacetSpec> FacetsFor(HeroId hero) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FacetsFor) {
     return detail::g_Api->Data_FacetsFor(hero);
@@ -215,6 +270,11 @@ inline std::span<const db::HeroFacetSpec> FacetsFor(HeroId hero) noexcept {
 // Low-level: Data_FindFacet verb in bridge builds, db::FindFacet in Direct builds.
 // Cost: no allocation; one verb call; the pointer borrows host .rdata.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call; the pointer borrows host .rdata.
+// Source: Data_FindFacet db::FindFacet db::HeroFacetSpec
 inline const db::HeroFacetSpec *FindFacet(HeroId hero,
                                           uint32_t name_hash) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindFacet) {
@@ -231,6 +291,11 @@ inline const db::HeroFacetSpec *FindFacet(HeroId hero,
 // Low-level: Data_GlobalCount verb; Direct builds use globals::kGlobalCount.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable; the census is fixed for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_GlobalCount
 inline std::size_t GlobalCount() noexcept {
   if (detail::g_Api && detail::g_Api->Data_GlobalCount) {
     return detail::g_Api->Data_GlobalCount();
@@ -249,6 +314,11 @@ inline std::size_t GlobalCount() noexcept {
 // Low-level: FindThreat(buff)->counter_mask, i.e. one Data_FindThreatSpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindThreatSpec
 inline Enum::SaveKind ThreatCounterMask(BuffId buff) noexcept {
   const db::ThreatSpec *threat = FindThreat(buff);
   return threat != nullptr ? threat->counter_mask : Enum::SaveKind::None;
@@ -258,6 +328,11 @@ inline Enum::SaveKind ThreatCounterMask(BuffId buff) noexcept {
 // Low-level: FindItem(item)->save_kinds, i.e. one Data_FindItemSpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindItemSpec
 inline Enum::SaveKind ItemSaveKinds(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
   return spec != nullptr ? spec->save_kinds : Enum::SaveKind::None;
@@ -267,6 +342,11 @@ inline Enum::SaveKind ItemSaveKinds(ItemId item) noexcept {
 // Low-level: FindItem(item)->cost, i.e. one Data_FindItemSpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindItemSpec
 inline int32_t ItemCost(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
   return spec != nullptr ? static_cast<int32_t>(spec->cost) : 0;
@@ -276,6 +356,11 @@ inline int32_t ItemCost(ItemId item) noexcept {
 // Low-level: FindItem(item)->neutral_tier, i.e. one Data_FindItemSpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindItemSpec
 inline uint8_t NeutralTier(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
   return spec != nullptr ? spec->neutral_tier : 0u;
@@ -285,6 +370,11 @@ inline uint8_t NeutralTier(ItemId item) noexcept {
 // Low-level: FindItem(item)->push_distance, i.e. one Data_FindItemSpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindItemSpec
 inline Distance ItemPushDistance(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
   return Distance{spec != nullptr ? spec->push_distance : 0.0f};
@@ -294,6 +384,11 @@ inline Distance ItemPushDistance(ItemId item) noexcept {
 // Low-level: FindThreat(buff)->tether_break_range, i.e. one Data_FindThreatSpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindThreatSpec
 inline Distance TetherBreakRange(BuffId buff) noexcept {
   const db::ThreatSpec *threat = FindThreat(buff);
   return Distance{threat != nullptr ? threat->tether_break_range : 0.0f};
@@ -303,6 +398,11 @@ inline Distance TetherBreakRange(BuffId buff) noexcept {
 // Low-level: FindAbility(id) flags is_nuke or damage > 0, i.e. one Data_FindAbilitySpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindAbilitySpec
 inline bool IsNuke(AbilityId id) noexcept {
   const db::AbilitySpec *spec = FindAbility(id);
   return spec != nullptr && (spec->is_nuke || spec->damage > 0.0f);
@@ -312,6 +412,11 @@ inline bool IsNuke(AbilityId id) noexcept {
 // Low-level: FindAbility(id)->is_stun_or_disable, i.e. one Data_FindAbilitySpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindAbilitySpec
 inline bool IsDisable(AbilityId id) noexcept {
   const db::AbilitySpec *spec = FindAbility(id);
   return spec != nullptr && spec->is_stun_or_disable;
@@ -321,6 +426,11 @@ inline bool IsDisable(AbilityId id) noexcept {
 // Low-level: FindAbility(id) flags is_heal/is_shield/is_mana_restore, i.e. one Data_FindAbilitySpec verb.
 // Cost: no allocation; one verb call.
 // Thread: any thread; host rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; one verb call.
+// Source: Data_FindAbilitySpec
 inline bool IsSave(AbilityId id) noexcept {
   const db::AbilitySpec *spec = FindAbility(id);
   return spec != nullptr &&

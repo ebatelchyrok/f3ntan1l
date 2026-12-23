@@ -110,6 +110,11 @@ struct HeroPack {
 // Low-level: db::FindHero/FindHeroRoles/TalentsFor/FacetsFor over constexpr tables.
 // Cost: no allocation; binary searches, free at runtime after const-eval.
 // Thread: any thread; table rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: no allocation; binary searches, free at runtime after const-eval.
+// Source: db::FindHero
 inline HeroPack For(HeroId hero) noexcept {
   HeroPack out{};
   out.hero = hero;
