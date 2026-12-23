@@ -140,6 +140,11 @@ public:
                ? detail::g_Api->Ability_IsReady(h_)
                : false;
   }
+  // What: canonical A-25 spelling of IsReady() (adjective, not Is-prefix).
+  // Low-level: same verdict as CAbility::Ready() (State() == Ready).
+  // Cost: same verbs as State(), no allocation, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  bool Ready() const noexcept { return RawAbility().Ready(); }
   bool IsCastable(float owner_mana = -1.0f) const noexcept {
     return (detail::g_Api && detail::g_Api->Ability_IsCastable)
                ? detail::g_Api->Ability_IsCastable(h_, owner_mana)

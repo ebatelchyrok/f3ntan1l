@@ -186,26 +186,15 @@
   ],
   "bool_debt": [
     "sdk/include/dota/core_entities.hpp:IsReady",
-    "sdk/include/dota/entities.hpp:Health",
     "sdk/include/dota/entities.hpp:IsReady",
-    "sdk/include/dota/entities.hpp:MaxHealth",
     "sdk/include/dota/units.hpp:Health"
   ],
   "plugin_static_counts": {
     "plugins/arc_warden_micro.cpp": {
       "World::": 1
     },
-    "plugins/clean_mod_example.cpp": {
-      "World::": 2
-    },
-    "plugins/example_umbrella.cpp": {
-      "World::": 1
-    },
-    "plugins/hud_augmenter.cpp": {
-      "World::": 1
-    },
     "plugins/industrial_showcase.cpp": {
-      "World::": 3,
+      "World::": 2,
       "Clocks::": 3,
       "FrameArena::": 1,
       "OrderBuilder": 2,
@@ -213,32 +202,22 @@
       "(void)co_await": 2
     },
     "plugins/layered_reference.cpp": {
-      "World::": 2,
       "OrderBuilder": 1
     },
     "plugins/safe_auto_farmer.cpp": {
-      "World::": 24
-    },
-    "plugins/sam63_farm_assist.cpp": {
-      "World::": 2
+      "World::": 10
     },
     "plugins/sam63_lion_combo.cpp": {
-      "World::": 2
+      "World::": 1
     },
     "plugins/sam63_map_aware.cpp": {
-      "World::": 2
+      "World::": 1
     },
     "plugins/sam63_threat_par.cpp": {
-      "World::": 2
-    },
-    "plugins/sam68_stacker.cpp": {
-      "World::": 2
-    },
-    "plugins/sam68_tinker_farm.cpp": {
-      "World::": 3
+      "World::": 1
     },
     "plugins/sam68_ward_tri.cpp": {
-      "World::": 5
+      "World::": 2
     },
     "plugins/sam75_sugar_reference.cpp": {
       "World::": 1,
@@ -246,40 +225,21 @@
       "SubmitAsync": 1
     },
     "plugins/sam76_sugar_reference.cpp": {
-      "World::": 10
+      "World::": 4
     },
     "plugins/sam91_lion_typed.cpp": {
-      "World::": 3
-    },
-    "plugins/sam97_lion_reference.cpp": {
-      "World::": 1
-    },
-    "plugins/sam98_hud_typed.cpp": {
       "World::": 1
     },
     "plugins/sam98_industrial_typed.cpp": {
-      "World::": 3,
+      "World::": 1,
       "Clocks::": 3,
       "FrameArena::": 1,
       "OrderBuilder": 2
     },
-    "plugins/sam98_starter_typed.cpp": {
-      "World::": 1
-    },
-    "plugins/smart_evade_pathing.cpp": {
-      "World::": 2
-    },
-    "plugins/starter_script.cpp": {
-      "World::": 1
-    },
     "plugins/tinker_brain.cpp": {
-      "World::": 1,
       "Clocks::": 1
     },
     "plugins/tinker_typed_controller.cpp": {
-      "World::": 1
-    },
-    "plugins/universal_guardian.cpp": {
       "World::": 1
     }
   }
