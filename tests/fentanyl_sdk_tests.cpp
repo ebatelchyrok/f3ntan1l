@@ -11,6 +11,7 @@
 #include <dota/decide.hpp>
 #include <dota/thinking.hpp>
 #include <dota/utility.hpp>
+#include <dota/voigame.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
@@ -44998,6 +44999,383 @@ bool RunSuiteSam235() {
   return true;
 }
 
+// SAM-245 [План v3][В6-11]: ценность информации, малые POMDP, матричные
+// игры, локальная оптимизация, прогноз движения. Только честная математика
+// с известными ответами: VOI на учебном 2x2, тигр (posterior 0.85, listen
+// при равномерном, open-R при 0.99), Нэш pennies/PD, level-k цикл,
+// параболоид с пиком (3,-2), CV-запись с ошибкой в пределах радиуса.
+// Детерминизм: тот же сид — те же ответы бит-в-бит.
+namespace sam245_tiger {
+// Состояния: 0 — тигр слева, 1 — справа; ходы: 0 — слушать, 1 — открыть
+// левую, 2 — открыть правую; наблюдения: 0 — рык слева, 1 — справа.
+void Step(uint32_t s, uint32_t a, fn::Rng &rng, void *ctx, uint32_t *out_s,
+          uint32_t *out_o, float *out_r) noexcept {
+  (void)ctx;
+  if (a == 0u) {
+    *out_s = s;
+    *out_o = (rng.NextFloat01() < (s == 0u ? 0.85f : 0.15f)) ? 0u : 1u;
+    *out_r = -1.0f;
+    return;
+  }
+  *out_s = s;
+  *out_o = rng.NextFloat01() < 0.5f ? 0u : 1u;
+  const bool correct = (a == 1u) ? (s == 1u) : (s == 0u);
+  *out_r = correct ? 10.0f : -100.0f;
+}
+float Paraboloid(float x, float y, void *) noexcept {
+  const float dx = x - 3.0f;
+  const float dy = y + 2.0f;
+  return -(dx * dx + dy * dy);
+}
+uint32_t CountListen(uint32_t s, void *ctx) noexcept {
+  (void)s;
+  if (ctx != nullptr)
+    ++(*static_cast<uint32_t *>(ctx));
+  return 0u; // держать ход: слушать дальше
+}
+} // namespace sam245_tiger
+
+bool RunSuiteSam245() {
+  using namespace dota;
+  std::printf(
+      "[Suite SAM-245] VOI / POMDP / game theory / optimization / motion...\n");
+
+  // 1. VOI (I-08): учебный 2x2 с ответами вручную.
+  {
+    const float pay[4] = {10.0f, -5.0f, 0.0f, 2.0f}; // [a * 2 + h]
+    const float prior[2] = {0.5f, 0.5f};
+    float ev_now = 0.0f;
+    CHECK(voi::BestFixedAction(pay, 2u, 2u, prior, &ev_now) == 0u);
+    CHECK_NEAR(ev_now, 2.5f, 1e-5f);
+    const voi::PerfectReport rep = voi::PerfectInfoValue(pay, 2u, 2u, prior);
+    CHECK(rep.action_now == 0u);
+    CHECK_NEAR(rep.ev_now, 2.5f, 1e-5f);
+    CHECK_NEAR(rep.ev_perfect, 6.0f, 1e-5f);
+    CHECK_NEAR(rep.value, 3.5f, 1e-5f);
+    const float like[4] = {0.8f, 0.2f, 0.2f, 0.8f}; // [o * 2 + h]
+    const float ev_probe = voi::ProbeInfoValue(pay, 2u, 2u, prior, like, 2u);
+    CHECK_NEAR(ev_probe, 4.3f, 1e-4f);
+    const float v_probe = ev_probe - rep.ev_now;
+    CHECK_NEAR(v_probe, 1.8f, 1e-4f);
+    const voi::ProbePick go = voi::DecideProbe(v_probe, 1.0f);
+    CHECK(go.scout && go.net > 0.0f);
+    const voi::ProbePick stop = voi::DecideProbe(v_probe, 2.0f);
+    CHECK(!stop.scout && stop.net < 0.0f);
+    // Равенство ценности и цены — действовать, не разведывать.
+    CHECK(!voi::DecideProbe(1.0f, 1.0f).scout);
+    // Пустые размерности — честные нули, не мусор.
+    CHECK(voi::BestFixedAction(pay, 0u, 2u, prior, nullptr) == 0u);
+    CHECK(voi::ProbeInfoValue(pay, 2u, 2u, prior, like, 0u) == 0.0f);
+  }
+
+  // 2. POMDP (I-13): тигр — posterior после рыка, выбор при равномерном
+  // и уверенном убеждении, горизонт 2 держит ход, детерминизм по сиду.
+  {
+    float trans[12];
+    float obs[12];
+    for (uint32_t s = 0; s < 2u; ++s)
+      for (uint32_t a = 0; a < 3u; ++a)
+        for (uint32_t sp = 0; sp < 2u; ++sp)
+          trans[(s * 3u + a) * 2u + sp] =
+              (a == 0u) ? (s == sp ? 1.0f : 0.0f) : 0.5f;
+    for (uint32_t sp = 0; sp < 2u; ++sp)
+      for (uint32_t a = 0; a < 3u; ++a)
+        for (uint32_t o = 0; o < 2u; ++o)
+          obs[(sp * 3u + a) * 2u + o] =
+              (a == 0u) ? ((sp == o) ? 0.85f : 0.15f) : 0.5f;
+    const uint32_t acts[3] = {0u, 1u, 2u};
+    // Равномерное: слушать (−1) бьёт открытие (−45).
+    pomdp::Belief uni{};
+    uni.n = 2u;
+    uni.p[0] = 0.5f;
+    uni.p[1] = 0.5f;
+    const pomdp::PomdpCfg cfg{2000u, 1u, 42u};
+    float q[3] = {};
+    const pomdp::PomdpAnswer au =
+        pomdp::SolvePOMDP(uni, acts, 3u, &sam245_tiger::Step, nullptr,
+                          nullptr, cfg, q);
+    CHECK(au.has && au.action == 0u);
+    CHECK(q[0] == -1.0f);
+    CHECK(q[1] < -40.0f && q[2] < -40.0f);
+    // Тот же сид — те же Q бит-в-бит.
+    float q2[3] = {};
+    const pomdp::PomdpAnswer au2 =
+        pomdp::SolvePOMDP(uni, acts, 3u, &sam245_tiger::Step, nullptr,
+                          nullptr, cfg, q2);
+    CHECK(au2.action == au.action && au2.q == au.q);
+    CHECK(q2[0] == q[0] && q2[1] == q[1] && q2[2] == q[2]);
+    // Горизонт 2 держит ход: слушать дважды — ровно −2.
+    float qh[3] = {};
+    const pomdp::PomdpAnswer ah = pomdp::SolvePOMDP(
+        uni, acts, 3u, &sam245_tiger::Step, nullptr, nullptr,
+        pomdp::PomdpCfg{64u, 2u, 7u}, qh);
+    CHECK(ah.has && ah.action == 0u && qh[0] == -2.0f);
+    // Рык слева при равномерном — posterior 0.85 за тигра слева.
+    pomdp::Belief post = uni;
+    pomdp::BayesUpdate(post, 0u, 0u, trans, obs, 3u, 2u);
+    CHECK_NEAR(post.p[0], 0.85f, 1e-5f);
+    CHECK_NEAR(post.p[1], 0.15f, 1e-5f);
+    pomdp::Belief post2 = uni;
+    pomdp::BayesUpdate(post2, 0u, 0u, trans, obs, 3u, 2u);
+    CHECK(post == post2);
+    // Уверенные 0.99 за тигра слева: открыть правую (+8.9 против −1).
+    pomdp::Belief sure{};
+    sure.n = 2u;
+    sure.p[0] = 0.99f;
+    sure.p[1] = 0.01f;
+    const pomdp::PomdpAnswer as =
+        pomdp::SolvePOMDP(sure, acts, 3u, &sam245_tiger::Step, nullptr,
+                          nullptr, cfg, nullptr);
+    CHECK(as.has && as.action == 2u && as.q > 5.0f);
+    // Пусто — честное «не знаю»: нет вариантов, нет шага.
+    CHECK(!pomdp::SolvePOMDP(uni, nullptr, 0u, &sam245_tiger::Step,
+                             nullptr, nullptr, cfg, nullptr)
+               .has);
+    CHECK(!pomdp::SolvePOMDP(uni, acts, 3u, nullptr, nullptr, nullptr,
+                             cfg, nullptr)
+               .has);
+  }
+
+  // 3. Теория игр (I-14): pennies — смесь, дилемма — чистое, level-k цикл.
+  {
+    const game::Matrix2 pennies{{{1.0f, -1.0f}, {-1.0f, 1.0f}}};
+    const game::Nash2 np = game::SolveZeroSum2x2(pennies);
+    CHECK(!np.pure);
+    CHECK_NEAR(np.row.p0, 0.5f, 1e-6f);
+    CHECK_NEAR(np.col.p0, 0.5f, 1e-6f);
+    CHECK_NEAR(np.value, 0.0f, 1e-6f);
+    CHECK_NEAR(game::RowValue(pennies, np.row, np.col), 0.0f, 1e-6f);
+    const game::Matrix2 pd{{{-1.0f, -3.0f}, {0.0f, -2.0f}}};
+    const game::Nash2 nd = game::SolveZeroSum2x2(pd);
+    CHECK(nd.pure && nd.row.p0 == 0.0f && nd.col.p0 == 0.0f);
+    CHECK_NEAR(nd.value, -2.0f, 1e-6f);
+    CHECK(game::BestResponseRow(pennies, 1.0f) == 0u);
+    CHECK(game::BestResponseRow(pennies, 0.0f) == 1u);
+    CHECK(game::BestResponseCol(pennies, 1.0f) == 1u);
+    CHECK(game::LevelKRow(pennies, 1u, 1.0f).p0 == 1.0f);
+    CHECK(game::LevelKRow(pennies, 2u, 1.0f).p0 == 0.0f);
+    CHECK(game::LevelKRow(pennies, 3u, 1.0f).p0 == 0.0f);
+    CHECK_NEAR(game::BlendMix(0.5f, 1.0f, 0.25f), 0.625f, 1e-6f);
+    CHECK(game::BlendMix(0.5f, 1.0f, 0.0f) == 0.5f);
+  }
+
+  // 4. Оптимизация (I-16): пик параболоида, стена, бюджет, детерминизм.
+  {
+    const opt::Box2 box{-10.0f, 10.0f, -10.0f, 10.0f};
+    const opt::OptResult r = opt::HillClimb2D(
+        &sam245_tiger::Paraboloid, nullptr, 0.0f, 0.0f, box, opt::OptCfg{});
+    CHECK(r.evals == 801u);
+    CHECK_NEAR(r.x, 3.0f, 0.05f);
+    CHECK_NEAR(r.y, -2.0f, 0.05f);
+    CHECK(r.value > -0.01f);
+    const opt::OptResult r2 = opt::HillClimb2D(
+        &sam245_tiger::Paraboloid, nullptr, 0.0f, 0.0f, box, opt::OptCfg{});
+    CHECK(r2.x == r.x && r2.y == r.y && r2.value == r.value &&
+          r2.evals == r.evals);
+    // Стена x <= 0: оптимум вне — стоим на границе у (0, −2).
+    const opt::Box2 wall{-8.0f, 0.0f, -8.0f, 8.0f};
+    const opt::OptResult w = opt::HillClimb2D(
+        &sam245_tiger::Paraboloid, nullptr, 0.0f, 0.0f, wall, opt::OptCfg{});
+    CHECK(w.x == 0.0f);
+    CHECK_NEAR(w.y, -2.0f, 0.05f);
+    CHECK(w.value > -9.01f && w.value <= -9.0f);
+  }
+
+  // 5. Движение (I-23): CV-запись — ошибка в пределах, стоп/разворот,
+  // prior намерений сдвигает веса, детерминизм — копией.
+  {
+    static_assert(std::is_trivially_copyable_v<motion::MotionTrack>);
+    motion::MotionTrack t{};
+    const float hist[5][3] = {{0.0f, 0.0f, 0.0f},
+                              {75.0f, 0.0f, 0.25f},
+                              {150.0f, 0.0f, 0.5f},
+                              {225.0f, 0.0f, 0.75f},
+                              {300.0f, 0.0f, 1.0f}};
+    float worst = 0.0f;
+    for (uint32_t i = 0; i < 5u; ++i) {
+      if (i >= 2u) {
+        const auto e = t.Predict(hist[i][2]);
+        const float dx = e.Raw().x - hist[i][0];
+        const float dy = e.Raw().y - hist[i][1];
+        const float err = fn::Sqrt(dx * dx + dy * dy);
+        if (err > worst)
+          worst = err;
+      }
+      t.Push(hist[i][0], hist[i][1], hist[i][2]);
+    }
+    CHECK(worst <= 0.5f);
+    CHECK(t.BestMode() == motion::MoveMode::Straight);
+    const auto ef = t.Predict(2.0f);
+    CHECK(ef.Model() == motion::kModelMotion);
+    CHECK_NEAR(ef.Raw().x, 600.0f, 1e-2f);
+    CHECK_NEAR(ef.Raw().y, 0.0f, 1e-2f);
+    // Стоп-запись: вес Stop, прогноз — последняя точка.
+    motion::MotionTrack st{};
+    for (uint32_t i = 0; i < 4u; ++i)
+      st.Push(10.0f, 20.0f, 0.25f * static_cast<float>(i));
+    CHECK(st.BestMode() == motion::MoveMode::Stop);
+    const auto es = st.Predict(2.0f);
+    CHECK_NEAR(es.Raw().x, 10.0f, 1e-5f);
+    CHECK_NEAR(es.Raw().y, 20.0f, 1e-5f);
+    // Разворот 90°: вес Turn и доверие ниже прямолинейного трека.
+    motion::MotionTrack tn{};
+    tn.Push(0.0f, 0.0f, 0.0f);
+    tn.Push(200.0f, 0.0f, 0.5f);
+    tn.Push(200.0f, 200.0f, 1.0f);
+    CHECK(tn.BestMode() == motion::MoveMode::Turn);
+    CHECK(tn.Predict(2.0f).Confidence() < t.Predict(2.0f).Confidence());
+    // Prior намерений: ганк ждёт разворот — вес Stop растёт.
+    motion::MotionCfg slow{};
+    slow.stop_speed = 200.0f;
+    motion::MotionTrack mv{};
+    mv.Push(0.0f, 0.0f, 0.0f);
+    mv.Push(50.0f, 0.0f, 0.5f);
+    mv.Push(100.0f, 0.0f, 1.0f);
+    const motion::ModeWeights kin = mv.Modes(slow, nullptr);
+    const float prior[3] = {0.8f, 0.1f, 0.1f};
+    const motion::ModeWeights with_p = mv.Modes(slow, prior);
+    CHECK(with_p[motion::MoveMode::Stop] > kin[motion::MoveMode::Stop]);
+    CHECK(mv.BestMode(slow, prior) == motion::MoveMode::Stop);
+    // Нулевой prior — fallback на кинематику, без NaN.
+    const float zero[3] = {0.0f, 0.0f, 0.0f};
+    const motion::ModeWeights zb = mv.Modes(slow, zero);
+    CHECK(zb[motion::MoveMode::Straight] == kin[motion::MoveMode::Straight]);
+    // Пустой трек и прошлое — честные ответы; копия — тот же прогноз.
+    motion::MotionTrack e0{};
+    CHECK(e0.Predict(1.0f).Confidence() == 0.0f);
+    CHECK(e0.Predict(1.0f).Model() == motion::kModelMotion);
+    const motion::MotionTrack e1 = tn;
+    CHECK(e1 == tn);
+    CHECK(e1.Predict(0.5f).Raw().x == tn.Predict(0.5f).Raw().x);
+  }
+
+  // 6. Покрытие дыр: Normalize, == по живой части, RolloutFn, рестарты,
+  // переполнение кольца, усечение по капу, null-входы, вырожденный сегмент.
+  {
+    // Belief::Normalize: нулевая масса — равномерное; пустое — пустое.
+    pomdp::Belief z{};
+    z.n = 2u;
+    z.Normalize();
+    CHECK_NEAR(z.p[0], 0.5f, 1e-6f);
+    CHECK_NEAR(z.p[1], 0.5f, 1e-6f);
+    pomdp::Belief e{};
+    e.Normalize();
+    CHECK(e.n == 0u);
+    // == сравнивает только живую часть: хвост не влияет, n — влияет.
+    pomdp::Belief b1{};
+    b1.n = 2u;
+    b1.p[0] = 0.5f;
+    b1.p[1] = 0.5f;
+    b1.p[2] = 9.0f;
+    pomdp::Belief b2{};
+    b2.n = 2u;
+    b2.p[0] = 0.5f;
+    b2.p[1] = 0.5f;
+    b2.p[2] = -1.0f;
+    CHECK(b1 == b2);
+    b2.p[1] = 0.6f;
+    CHECK(!(b1 == b2));
+    b2.p[1] = 0.5f;
+    b2.n = 3u;
+    CHECK(!(b1 == b2));
+    // RolloutFn != nullptr: прокатка вызывается и детерминирована сидом.
+    pomdp::Belief uni{};
+    uni.n = 2u;
+    uni.p[0] = 0.5f;
+    uni.p[1] = 0.5f;
+    const uint32_t acts[3] = {0u, 1u, 2u};
+    uint32_t calls = 0u;
+    float qr[3] = {};
+    const pomdp::PomdpAnswer ar1 = pomdp::SolvePOMDP(
+        uni, acts, 3u, &sam245_tiger::Step, &sam245_tiger::CountListen,
+        &calls, pomdp::PomdpCfg{64u, 2u, 7u}, qr);
+    CHECK(ar1.has && ar1.action == 0u);
+    CHECK(qr[0] == -2.0f);
+    CHECK(calls > 0u);
+    uint32_t calls2 = 0u;
+    float qr2[3] = {};
+    const pomdp::PomdpAnswer ar2 = pomdp::SolvePOMDP(
+        uni, acts, 3u, &sam245_tiger::Step, &sam245_tiger::CountListen,
+        &calls2, pomdp::PomdpCfg{64u, 2u, 7u}, qr2);
+    CHECK(ar2.action == ar1.action && ar2.q == ar1.q);
+    CHECK(qr2[0] == qr[0] && qr2[1] == qr[1] && qr2[2] == qr[2]);
+    CHECK(calls2 == calls);
+    // HillClimb2D с рестартами: детерминирован, бюджет — по числу рестартов.
+    const opt::Box2 box{-10.0f, 10.0f, -10.0f, 10.0f};
+    const opt::OptCfg rc{200u, 400.0f, 0.5f, 3u, 11u};
+    const opt::OptResult m1 = opt::HillClimb2D(
+        &sam245_tiger::Paraboloid, nullptr, 0.0f, 0.0f, box, rc);
+    const opt::OptResult m2 = opt::HillClimb2D(
+        &sam245_tiger::Paraboloid, nullptr, 0.0f, 0.0f, box, rc);
+    CHECK(m1.evals == 3u * 801u);
+    CHECK(m2.evals == m1.evals && m2.x == m1.x && m2.y == m1.y &&
+          m2.value == m1.value);
+    CHECK_NEAR(m1.x, 3.0f, 0.05f);
+    // Переполнение кольца: размер capped, живёт только хвост.
+    motion::MotionTrack ov{};
+    for (uint32_t i = 0; i < 10u; ++i)
+      ov.Push(static_cast<float>(i), 0.0f, static_cast<float>(i));
+    CHECK(ov.Size() == 8u);
+    CHECK(ov.Last().x == 9.0f && ov.Last().t == 9.0f);
+    CHECK(ov.Speed() > 0.0f);
+    // Усечение по капу: хвост за kMaxHyp игнорируется (stride — исходный
+    // n_hyp: ловушка читала бы pay[8] == 100 как ячейку строки 1).
+    float pay9[18] = {};
+    pay9[0u * 9u + 8u] = 100.0f;
+    float prior9[9] = {};
+    for (uint32_t h = 0; h < 8u; ++h)
+      prior9[h] = 0.125f;
+    float ev9 = 123.0f;
+    CHECK(voi::BestFixedAction(pay9, 2u, 9u, prior9, &ev9) == 0u);
+    CHECK_NEAR(ev9, 0.0f, 1e-5f);
+    const voi::PerfectReport pr9 = voi::PerfectInfoValue(pay9, 2u, 9u, prior9);
+    CHECK_NEAR(pr9.ev_perfect, 0.0f, 1e-5f);
+    CHECK_NEAR(pr9.value, 0.0f, 1e-5f);
+    // Зонд с хвостом-мусором равен компакту из первых 8 колонок.
+    float payB[18] = {};
+    float like9[18] = {};
+    for (uint32_t h = 0; h < 8u; ++h) {
+      payB[0u * 9u + h] = static_cast<float>(h);
+      payB[1u * 9u + h] = static_cast<float>(7u - h);
+      like9[0u * 9u + h] = (h % 2u == 0u) ? 0.9f : 0.1f;
+      like9[1u * 9u + h] = (h % 2u == 0u) ? 0.1f : 0.9f;
+    }
+    payB[8u] = 1000.0f;
+    payB[17u] = -1000.0f;
+    float payC[16] = {};
+    float likeC[16] = {};
+    float priorC[8] = {};
+    for (uint32_t h = 0; h < 8u; ++h) {
+      payC[0u * 8u + h] = payB[h];
+      payC[1u * 8u + h] = payB[9u + h];
+      likeC[0u * 8u + h] = like9[h];
+      likeC[1u * 8u + h] = like9[9u + h];
+      priorC[h] = 1.0f / 9.0f;
+    }
+    float priorB[9] = {};
+    for (uint32_t h = 0; h < 9u; ++h)
+      priorB[h] = 1.0f / 9.0f;
+    CHECK(voi::ProbeInfoValue(payB, 2u, 9u, priorB, like9, 2u) ==
+          voi::ProbeInfoValue(payC, 2u, 8u, priorC, likeC, 2u));
+    // Null-входы при ненулевых размерностях — честные нули, не UB.
+    float evz = 123.0f;
+    CHECK(voi::BestFixedAction(nullptr, 2u, 2u, priorC, &evz) == 0u);
+    CHECK(evz == 0.0f);
+    CHECK(voi::BestFixedAction(payC, 2u, 2u, nullptr, nullptr) == 0u);
+    CHECK(voi::PerfectInfoValue(nullptr, 2u, 2u, priorC).value == 0.0f);
+    CHECK(voi::ProbeInfoValue(payC, 2u, 2u, priorC, nullptr, 2u) == 0.0f);
+    // Вырожденный сегмент: остановка после движения — разворота нет.
+    motion::MotionTrack dg{};
+    dg.Push(100.0f, 0.0f, 0.0f);
+    dg.Push(200.0f, 0.0f, 0.5f);
+    dg.Push(200.0f, 0.0f, 1.0f);
+    CHECK(dg.TurnRate() == 0.0f);
+  }
+
+  std::printf("[Suite SAM-245] PASSED\n");
+  return true;
+}
+
 // SAM-239 [План v3][В6-8]: utility-выбор (кривые, веса, нормализация,
 // объяснение) и планировщики GOAP/HTN (anytime, реплан). Чистая логика —
 // без хоста; хвост — тот же конвейер, что в plugins/sam239_utility.cpp,
@@ -45604,6 +45982,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam241();
   ok = ok && RunSuiteSam242(host);
   ok = ok && RunSuiteSam235();
+  ok = ok && RunSuiteSam245();
   ok = ok && RunSuiteSam239(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
