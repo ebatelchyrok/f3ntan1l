@@ -403,6 +403,9 @@ inline float TreeMaxNode(Minimax &st, const sim::World &w, uint32_t depth, float
         float cv = 0.0f;
         if (TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
           ++st.hits;
+          // Попадание — тоже визит листа: тратит бюджет, как MCTS-визит.
+          if (budget > 0u)
+            --budget;
         } else {
           if (st.deadline_at > 0.0 && ::fn::HasClock() &&
               ::fn::NowSeconds() >= st.deadline_at) {
@@ -446,6 +449,9 @@ inline float TreeMaxNode(Minimax &st, const sim::World &w, uint32_t depth, float
         float cv = 0.0f;
         if (TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
           ++st.hits;
+          // Попадание — тоже визит листа: тратит бюджет, как MCTS-визит.
+          if (budget > 0u)
+            --budget;
         } else {
           if (st.deadline_at > 0.0 && ::fn::HasClock() &&
               ::fn::NowSeconds() >= st.deadline_at) {
@@ -495,6 +501,9 @@ inline float TreeMaxNode(Minimax &st, const sim::World &w, uint32_t depth, float
       float cv = 0.0f;
       if (TreeCacheHit(st.cache_key, st.cache_val, st.cache_fill, key, cv)) {
         ++st.hits;
+        // Попадание — тоже визит листа: тратит бюджет, как MCTS-визит.
+        if (budget > 0u)
+          --budget;
       } else {
         if (depth <= 1u) {
           cv = TreeSimLeaf(moved, st.own, st.own_count, st.own_team, st.cfg,
@@ -583,10 +592,11 @@ inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
 // What: порция прокруток MCTS (I-12/I-19): выбор руки по UCT (невиданные —
 // первыми по порядку), сэмпл — детерминированный цикл visits % runs
 // (Perfect — все сэмплы за визит, в статистику идёт минимум); повторная
-// оценка — из кэша (счётчик hits, бюджет не тратится); Best обновляется
-// строгим максимумом (равенство — первому). Итог — true, если шаг добавил
-// новые симуляции и остался запас max_nodes/срок; пустой шаг, одни попадания
-// в кэш и исчерпанный лимит — ложь (фронт исчерпан).
+// оценка — из кэша (счётчик hits, бюджет визита тратится); Best обновляется
+// строгим максимумом (равенство — первому). Итог — true, если шаг выполнил
+// хотя бы один визит (промах или попадание — статистика и Best обновлены)
+// и остался запас max_nodes/срок; пустой шаг без визитов и исчерпанный
+// лимит — ложь (фронт исчерпан).
 // Low-level: Fork/ApplyPlan/ApplyEnemyBehavior/Advance + ScoreCard, вербов нет.
 // Cost: O(budget x (строки + strikes)) на промахах кэша, без аллокаций и локов.
 // Thread: owning thread (Reflex-контекст не блокируется: шаг ограничен).
@@ -602,8 +612,8 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
   const float slice_sec = st.cfg.horizon.seconds;
   const uint32_t cost =
       (st.tcfg.enemy_mode == EnemyMode::Perfect && runs > 1u) ? runs : 1u;
-  const uint64_t evals_before = st.evals;
   uint32_t budget = budget_nodes;
+  bool did_visit = false;
   while (budget >= cost && st.evals < st.cfg.max_nodes) {
     if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
       break;
@@ -708,8 +718,9 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
       st.best_value = mean;
     }
     budget -= cost;
+    did_visit = true;
   }
-  if (st.evals == evals_before)
+  if (!did_visit)
     return false;
   if (st.evals >= st.cfg.max_nodes)
     return false;
@@ -800,7 +811,8 @@ inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
   return st;
 }
 
-// What: кусок minimax до budget_nodes симуляций листьев (I-12/I-19):
+// What: кусок minimax до budget_nodes визитов листьев (I-12/I-19): промах —
+// симуляция, попадание в кэш — бесплатно по evals, но тратит визит бюджета;
 // итеративное углубление 1..max_depth на фиксированной сетке срезов; каждая
 // глубина строит свой argmax с нуля (значения разных глубин несравнимы —
 // горизонт d·срез; старшая начатая глубина заменяет младшую, а не
