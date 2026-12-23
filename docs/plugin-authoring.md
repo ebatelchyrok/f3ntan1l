@@ -207,8 +207,7 @@ auto towers  = ::dota::Entities::Towers();
 auto runes   = dota::ctx::g.Runes();
 auto camps   = Camps::AllStream();
 // Pos() возвращает fn::Option<Vector>: пусто, пока поля позиции нет (см. «Спавн» в §3).
-auto trees = World::TreesInRadius(me.Pos().ValueOr(Vector{}), 400_u);
-// Варды — ручной остаток волны: dota::q + Live<>/Snap<> с GameCtx,
+// Деревья/варды — ручной остаток волны: dota::q + Live<>/Snap<> с GameCtx,
 // трекер — docs/sam216_manual_remainder.md.
 ```
 
@@ -739,7 +738,8 @@ CI. В скобках — раздел AGENTS.md.
 | локальный герой | `script::Me()` |
 | враги рядом | `::dota::Entities::Heroes().EnemiesOf(me).InRadiusOf(me, r)` |
 | крипы/башни | `::dota::Entities::LaneCreeps()`, `::dota::Entities::Towers()` |
-| руны/варды/деревья | `dota::ctx::g.Runes()`, остаток волны, `World::TreesInRadius()` |
+| руны | `dota::ctx::g.Runes()` |
+| варды/деревья | ручной остаток волны (см. §4 выше) |
 | способность | `me.GetAbility<abilities::X>()`, `me.Ultimate()` |
 | предмет | `me.Item<items::X>()`, `CItem::Cost()` |
 | каст | `ability.CanCast(t)`, `ability.CastOn(t)` |

@@ -461,7 +461,7 @@ int main(int argc, char **argv) {
   // --- Тик A: сцена, снимок, грид. Замер полной перестройки. ---
   uint32_t tick_no = 1;
   BuiltScene scene = BuildScene(h, cfg, tick_no);
-  dota::SnapshotView snap_a = dota::World::Snapshot();
+  dota::SnapshotView snap_a = dota::SnapshotAcquire();
   if (!snap_a.IsValid() || snap_a.Size() != kRows)
     Fail("tick A snapshot row count != Rows(cfg)");
   dota::SpatialGrid grid;
@@ -501,7 +501,7 @@ int main(int argc, char **argv) {
     dota::profiler::ScopedZone zone{"snapshot.rebuild.full_match"};
     const auto t0 = Clock::now();
     h.tick(++tick_no, 1.0f / 30.0f);
-    dota::SnapshotView s = dota::World::Snapshot();
+    dota::SnapshotView s = dota::SnapshotAcquire();
     dota::SpatialGrid g;
     const dota::SpatialGrid::Bounds b = dota::SpatialGrid::Measure(s.cols);
     bench_heads.assign(b.cells, 0u);
@@ -544,7 +544,7 @@ int main(int argc, char **argv) {
        ++i)
     h.mock_update(scene.handles[i], &scene.infos[i]);
   h.tick(++tick_no, 1.0f / 30.0f);
-  dota::SnapshotView snap_b = dota::World::Snapshot();
+  dota::SnapshotView snap_b = dota::SnapshotAcquire();
   if (!snap_b.IsValid() || snap_b.Size() != kRows)
     Fail("tick B snapshot row count != Rows(cfg)");
   const dota::SnapshotChangeReport ch =
@@ -724,7 +724,7 @@ int main(int argc, char **argv) {
   // против копии тика A, а не diff мутированного тика B (64/64).
   BuiltScene scene2 = BuildScene(h, cfg, ++tick_no);
   (void)scene2;
-  dota::SnapshotView snap_c = dota::World::Snapshot();
+  dota::SnapshotView snap_c = dota::SnapshotAcquire();
   const dota::SnapshotChangeReport ch2 =
       dota::CountSnapshotChanges(owned_a.view, snap_c);
   const dota::SnapshotColumnReport cols2 = dota::MeasureSnapshotColumns(snap_c);

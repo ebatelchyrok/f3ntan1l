@@ -1406,22 +1406,8 @@ inline UnitStream<TUnit, MaxCap> &UnitStream<TUnit, MaxCap>::Allies() noexcept {
 
 namespace World {
 
-// What: Local hero narrowed to a generated hero type (heroes::Lion, ...);
-// empty when there is no local hero or you are on another hero.
-// Low-level: Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>().
-// Cost: one verb per call; no allocation, no locks.
-// Thread: game thread, any tick phase that may read entities.
-// NOTE (SAM-198 fix 4): [[deprecated]] sits after the template-head —
-// MSVC 19.44 rejects the attribute before `template <...>` (C2059).
-template <typename HeroT>
-[[deprecated("Legacy static entry (SAM-198): use g.Me() + As<HeroT>/dota::q; "
-             "removal after V3-24 (manual remainder), see docs/api_migration.md")]]
-inline fn::Option<HeroT> Me() noexcept {
-  CHero me = ::dota::Heroes::GetLocal();
-  if (!me)
-    return {};
-  return me.As<HeroT>();
-}
+// SAM-216 (волна 3): World::Me<T> удалён — тот же инлайн на месте вызова:
+// ::dota::Heroes::GetLocal().As<HeroT>() (см. docs/api_migration.md).
 
 namespace detail_q {
 

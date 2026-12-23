@@ -1626,7 +1626,6 @@ sdk/include/dota/snapshot.hpp:dota::SnapshotView::IsExpired
 sdk/include/dota/snapshot.hpp:dota::SnapshotView::IsValid
 sdk/include/dota/snapshot.hpp:dota::SnapshotView::Release
 sdk/include/dota/snapshot.hpp:dota::SnapshotView::Size
-sdk/include/dota/snapshot.hpp:dota::SnapshotView::Snapshot
 sdk/include/dota/snapshot.hpp:dota::SnapshotView::Tick
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::Build
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::BuildPar
@@ -1640,11 +1639,6 @@ sdk/include/dota/snapshot.hpp:dota::SpatialGrid::InRadius
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::IsBuilt
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::Measure
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::RowsInRadius
-sdk/include/dota/snapshot.hpp:dota::World::AssertSnapshotReadable
-sdk/include/dota/snapshot.hpp:dota::World::Snapshot
-sdk/include/dota/snapshot.hpp:dota::World::SnapshotAcquire
-sdk/include/dota/snapshot.hpp:dota::World::SnapshotRelease
-sdk/include/dota/snapshot.hpp:dota::World::World_SnapshotAcquire
 sdk/include/dota/snapshot.hpp:dota::World_SnapshotAcquire
 sdk/include/dota/spaces.hpp:dota::Clocks::ToMinimap
 sdk/include/dota/spaces.hpp:dota::Clocks::ToScreen

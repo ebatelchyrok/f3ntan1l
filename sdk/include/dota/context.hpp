@@ -64,7 +64,7 @@ inline Live<CHero> Me() noexcept {
 // Cost: one verb per call; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
 template <typename HeroT> inline Live<HeroT> Me() noexcept {
-    if (auto o = ::dota::World::Me<HeroT>())
+    if (auto o = ::dota::Heroes::GetLocal().As<HeroT>())
         return Live<HeroT>(*o);
     return Live<HeroT>{};
 }
@@ -274,12 +274,12 @@ struct GameCtx : detail::CtxCore<GameCtx> {
 
     // What: local hero narrowed to a generated hero type (heroes::Lion, ...);
     // empty Live when there is no local hero or you are on another hero.
-    // Low-level: World::Me<HeroT> (Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>()).
+    // Low-level: Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>().
     // Cost: one verb per call; no allocation, no locks.
     // Thread: game thread, any tick phase that may read entities.
     template <typename HeroT> Live<HeroT> Me() const noexcept {
         if (!CheckLive()) return Live<HeroT>{};
-        if (auto o = World::Me<HeroT>())
+        if (auto o = ::dota::Heroes::GetLocal().As<HeroT>())
             return Live<HeroT>(*o);
         return Live<HeroT>{};
     }

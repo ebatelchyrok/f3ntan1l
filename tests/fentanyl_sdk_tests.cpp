@@ -15165,7 +15165,7 @@ bool RunSuiteSam200(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
-// Suite SAM-146: World::Me<T>() + fn::Match by HeroId (MockWorld).
+// Suite SAM-146: GetLocal().As<T>() + fn::Match by HeroId (MockWorld).
 //
 // QA acceptance for K12b: Me<T>() narrows the local hero without strings;
 // Match dispatches on HeroId from the handler types (no RTTI, no vtable)
@@ -15198,16 +15198,17 @@ bool RunSuiteSam146(const HostBindings &host,
   const uint64_t lina_raw = spawn_hero("npc_dota_hero_lina", false, 1500.0f);
   host.Tick(1, 0.033f);
 
-  // World::Me: untyped sugar over LocalHero, typed sugar over As<T>.
+  // GetLocal().As<T>: typed narrowing of the local hero (SAM-216: the
+  // World::Me<T> spelling is deleted, same body inline).
   {
     CHECK(::dota::Heroes::GetLocal() == ::dota::Heroes::GetLocal());
     CHECK(::dota::Heroes::GetLocal().IsAlive());
-    auto lion = World::Me<heroes::Lion>();
+    auto lion = ::dota::Heroes::GetLocal().As<heroes::Lion>();
     CHECK(lion.HasValue());
     CHECK(lion->IsAlive());
     CHECK(lion->Id() == ::dota::Heroes::GetLocal().Id());
-    CHECK(!World::Me<heroes::Tinker>().HasValue());
-    CHECK(!World::Me<heroes::Antimage>().HasValue());
+    CHECK(!::dota::Heroes::GetLocal().As<heroes::Tinker>().HasValue());
+    CHECK(!::dota::Heroes::GetLocal().As<heroes::Antimage>().HasValue());
   }
 
   // fn::Match: one branch per hero type, CHero fallback for the rest.
@@ -15245,10 +15246,10 @@ bool RunSuiteSam146(const HostBindings &host,
     CHECK(seen == 1);
 
     // Match over a by-value derived hero dispatches on its own HeroId.
-    CHECK(fn::Match(*World::Me<heroes::Lion>(),
+    CHECK(fn::Match(*::dota::Heroes::GetLocal().As<heroes::Lion>(),
                     [](heroes::Lion) { return 1; },
                     [](CHero) { return 0; }) == 1);
-    CHECK(fn::Match(*World::Me<heroes::Lion>(),
+    CHECK(fn::Match(*::dota::Heroes::GetLocal().As<heroes::Lion>(),
                     [](heroes::Tinker) { return 2; },
                     [](CHero) { return 0; }) == 0);
   }
@@ -16444,7 +16445,7 @@ bool RunSuite41(const HostBindings &host,
     // живые снапшоты разрешают чтение с воркеров, Release снимает.
     const int base_acq =
         dota::detail_snapshot::ActiveSnapshots().load(std::memory_order_acquire);
-    dota::SnapshotView live = dota::World::Snapshot();
+    dota::SnapshotView live = dota::SnapshotAcquire();
     CHECK(live.IsValid());
     CHECK(live.Tick() == api->GameRules_GetTick());
     CHECK(dota::detail_snapshot::ActiveSnapshots().load(
@@ -16466,7 +16467,7 @@ bool RunSuite41(const HostBindings &host,
     // docs/sam60_rayon_snapshot.md; локально фактажем служит печать мкс).
     {
       const auto t0 = std::chrono::steady_clock::now();
-      dota::SnapshotView s2 = dota::World::Snapshot();
+      dota::SnapshotView s2 = dota::SnapshotAcquire();
       dota::SpatialGrid g2;
       const dota::SpatialGrid::Bounds bb =
           dota::SpatialGrid::Measure(s2.cols);
@@ -24885,7 +24886,7 @@ bool RunSuiteSam157(const HostBindings &host,
   }
   host.Tick(1, 1.0f / 30.0f);
 
-  dota::SnapshotView a = dota::World::Snapshot();
+  dota::SnapshotView a = dota::SnapshotAcquire();
   CHECK(a.IsValid() && a.Size() == kRows);
   CHECK(a.Tick() == api->GameRules_GetTick());
 
@@ -24937,7 +24938,7 @@ bool RunSuiteSam157(const HostBindings &host,
   // Перестройка без мутации: diff нулевой (детерминизм тика).
   host.Tick(2, 1.0f / 30.0f);
   {
-    dota::SnapshotView a2 = dota::World::Snapshot();
+    dota::SnapshotView a2 = dota::SnapshotAcquire();
     CHECK(a2.IsValid() && a2.Size() == kRows);
     const dota::SnapshotChangeReport same =
         dota::CountSnapshotChanges(acopy, a2);
@@ -24955,7 +24956,7 @@ bool RunSuiteSam157(const HostBindings &host,
   for (size_t i = 0; i < kDirtyRows; ++i)
     host.MockUpdateUnit(handles[i], &infos[i]);
   host.Tick(3, 1.0f / 30.0f);
-  dota::SnapshotView b = dota::World::Snapshot();
+  dota::SnapshotView b = dota::SnapshotAcquire();
   CHECK(b.IsValid() && b.Size() == kRows);
   const dota::SnapshotChangeReport ch = dota::CountSnapshotChanges(acopy, b);
   dota::SnapshotRelease(b);
@@ -24985,7 +24986,7 @@ bool RunSuiteSam157(const HostBindings &host,
     CHECK(host.MockSpawnUnit(&pristine[i], uname, cname, i == 0) != 0);
   }
   host.Tick(4, 1.0f / 30.0f);
-  dota::SnapshotView c = dota::World::Snapshot();
+  dota::SnapshotView c = dota::SnapshotAcquire();
   CHECK(c.IsValid() && c.Size() == kRows);
   const dota::SnapshotChangeReport redo = dota::CountSnapshotChanges(acopy, c);
   const dota::SnapshotColumnReport cols2 = dota::MeasureSnapshotColumns(c);
@@ -25048,7 +25049,7 @@ bool RunSuiteSam162(const HostBindings &host,
 
   // Совместимость: текущие читатели работают без правок — вид валиден,
   // колонки те же 11470 Б, грид строится поверх чанков.
-  dota::SnapshotView a = dota::World::Snapshot();
+  dota::SnapshotView a = dota::SnapshotAcquire();
   CHECK(a.IsValid() && a.Size() == kRows && a.Tick() == 11);
   {
     const dota::SnapshotColumnReport cols = dota::MeasureSnapshotColumns(a);
@@ -25110,7 +25111,7 @@ bool RunSuiteSam162(const HostBindings &host,
   CHECK(st.head_total_chunks == 7 && st.head_shared_chunks == 5);
   CHECK((st.head_total_chunks - st.head_shared_chunks) * 4096u == 8192u);
   {
-    dota::SnapshotView b = dota::World::Snapshot();
+    dota::SnapshotView b = dota::SnapshotAcquire();
     CHECK(b.IsValid() && b.Size() == kRows && b.Tick() == 13);
     CHECK(b.cols.positions[0].x == infos[0].pos.x);
     const size_t creep0 = snapshot_match::kHeroRows(cfg);
@@ -25121,7 +25122,7 @@ bool RunSuiteSam162(const HostBindings &host,
   // Закрепление эпохи: читатель держит версию 13, тики идут дальше без
   // мутаций. Кольцо bound'ится восемью, пин держит v13 сверх него; «вечный»
   // читатель виден счётчиком, а не обрывом.
-  dota::SnapshotView held = dota::World::Snapshot();
+  dota::SnapshotView held = dota::SnapshotAcquire();
   CHECK(held.Tick() == 13);
   for (uint32_t t = 14; t <= 53; ++t)
     host.Tick(t, 1.0f / 30.0f);
@@ -28672,7 +28673,7 @@ bool RunSuiteSam190(const HostBindings &host,
   // 6. Bench: frozen field read costs one load, same as a snapshot column
   // cell (both plain loads: Frozen().Hp() vs healths[row]).
   {
-    dota::SnapshotView view = dota::World::Snapshot();
+    dota::SnapshotView view = dota::SnapshotAcquire();
     CHECK(view.IsValid() && view.Size() > 0 && view.cols.handles != nullptr);
     CHECK(view.cols.healths != nullptr);
     size_t row = 0;
@@ -28952,7 +28953,7 @@ bool RunSuiteSam194(const HostBindings &host,
   (void)s.hero;
   (void)PopAllOrders(host);
   host.Tick(910, 0.033f);
-  dota::SnapshotView snap = dota::World::Snapshot();
+  dota::SnapshotView snap = dota::SnapshotAcquire();
   CHECK(snap.IsValid() && snap.Size() > 0);
 
   sam194::ThreatRes threat{};
@@ -37685,7 +37686,7 @@ bool RunSuiteQ197(const HostBindings &host,
 
   // 7. Snap queries pin the same set; frozen bytes match live reads.
   {
-    dota::SnapshotView snap = World::Snapshot();
+    dota::SnapshotView snap = SnapshotAcquire();
     CHECK(snap.IsValid());
     auto sq = dota::q::SnapHeroes(snap);
     auto lq = dota::q::Heroes();
@@ -37713,7 +37714,7 @@ bool RunSuiteQ197(const HostBindings &host,
   // 7b. Snap pins belong to the snapshot tick: rebuilding from the same
   // snapshot after the world moved on keeps the old frozen bytes.
   {
-    dota::SnapshotView snap = World::Snapshot();
+    dota::SnapshotView snap = SnapshotAcquire();
     CHECK(snap.IsValid());
     auto qa = dota::q::SnapHeroes(snap);
     uint64_t ka[32]{};
@@ -37745,7 +37746,7 @@ bool RunSuiteQ197(const HostBindings &host,
       CHECK(found);
     }
     // ... and the live world really moved (fresh snapshot shows kMovedHp).
-    dota::SnapshotView fresh = World::Snapshot();
+    dota::SnapshotView fresh = SnapshotAcquire();
     CHECK(fresh.IsValid());
     size_t moved = 0;
     for (const auto &e : dota::q::SnapHeroes(fresh)) {
@@ -37898,7 +37899,7 @@ bool RunSuiteQ197(const HostBindings &host,
       CHECK(CNPC(e.Id()).IsCreep());
       CHECK(CEntity(e.Id()).IsAlive());
     }
-    dota::SnapshotView snap = World::Snapshot();
+    dota::SnapshotView snap = SnapshotAcquire();
     CHECK(snap.IsValid());
     auto sk = dota::q::SnapCreeps(snap);
     CHECK(sk.Count() == 64u);

@@ -7,6 +7,9 @@ Mechanical, semantics-preserving rewrites from docs/api_migration.md (B3-2):
     Buildings()/Couriers()/OfClass()/ControllableUnits()
         -> ::dota::Entities::*            (identical bodies, same UnitStream)
     World::LocalHero()/World::Me()  -> ::dota::Heroes::GetLocal()
+    World::Snapshot()               -> SnapshotAcquire() (identical body)
+    World::Me<T>()                  -> GetLocal().As<T>() (hand-migrated, then deleted)
+    World::EnemyHeroes()            -> deleted, had no callers
     nx::Sleeper                     -> fn::Sleeper   (nx is an alias of fn)
     .Health()/.MaxHealth()          -> .Hp()/.MaxHp() (short form calls long;
     Health() is deleted wave-wide, so concept probes such as
@@ -16,7 +19,7 @@ Mechanical, semantics-preserving rewrites from docs/api_migration.md (B3-2):
 Everything else the task lists is NOT textual and is only detected, with a
 hint printed per site (hand migration, listed in the SAM-216 report):
 World::Trees/Runes/Wards/... (no same-type replacement: Live<>/Snap<> need
-a GameCtx), World::Me<T>/SoA/EnemyHeroes/Snapshot, Clocks::/FrameArena::,
+a GameCtx; direct detail_q fetches of the same lists count too), World::SoA,
 Watchdog::SetBudgetUs (deleted: budgets do not exist, Q-30),
 orders::OrderBuilder/SubmitAsync (draft::Submit/Ticket verbs),
 IsReady() (plan-canonical Ready() tightens semantics + collides with
@@ -80,6 +83,9 @@ AUTO_RULES: list[tuple[re.Pattern, str]] = [
      "::dota::Entities::ControllableUnits("),
     (re.compile(r"(?<![\w])World::LocalHero\(\)"), "::dota::Heroes::GetLocal()"),
     (re.compile(r"(?<![\w])World::Me\(\)"), "::dota::Heroes::GetLocal()"),
+    # SnapshotAcquire holds the identical capture body (the oracle suite
+    # 16447 proves it); the World:: spelling is deleted with it.
+    (re.compile(r"(?<![\w])World::Snapshot\(\)"), "SnapshotAcquire()"),
     (re.compile(r"(?<![\w])nx::Sleeper"), "fn::Sleeper"),
     (re.compile(r"([.>])Health\(\)"), r"\1Hp()"),
     (re.compile(r"([.>])MaxHealth\(\)"), r"\1MaxHp()"),
@@ -97,6 +103,11 @@ DELETED_RES: list[tuple[str, re.Pattern]] = [
     ("World::Couriers()", re.compile(r"(?<![\w])World::Couriers\(\)")),
     ("World::LocalHero()", re.compile(r"(?<![\w])World::LocalHero\(\)")),
     ("World::Me()", re.compile(r"(?<![\w])World::Me\(\)")),
+    # Deleted with a same-type replacement in V3-24 (see AUTO_RULES for
+    # Snapshot; Me<T> inlines GetLocal().As<T>, EnemyHeroes had no callers).
+    ("World::Me<T>", re.compile(r"(?<![\w])World::Me<")),
+    ("World::EnemyHeroes()", re.compile(r"(?<![\w])World::EnemyHeroes\(\)")),
+    ("World::Snapshot()", re.compile(r"(?<![\w])World::Snapshot\(\)")),
     ("Watchdog::SetBudgetUs", re.compile(r"Watchdog::SetBudgetUs")),
     ("Clocks::", re.compile(r"(?<![\w])Clocks::")),
     ("CEntity::GetOwner", re.compile(r"\.GetOwner\(\)|->GetOwner\(\)")),
@@ -113,12 +124,18 @@ DELETED_RES: list[tuple[str, re.Pattern]] = [
 MANUAL_RES: list[tuple[str, re.Pattern, str]] = [
     ("World::Trees/Runes/Wards/objectives",
      re.compile(r"(?<![\w])World::(?:Trees|TempTrees|Runes|DroppedItems|Thinkers"
-                r"|Wards|Watchers|LotusPools|WisdomShrines|TwinGates|Tormentors"
-                r"|Snapshot|SnapshotAcquire)\b"),
+                r"|Wards|Watchers|LotusPools|WisdomShrines|TwinGates|Tormentors)\b"),
      "no same-type replacement: rebuild on dota::q + Live<>/Snap<> with a GameCtx"),
-    ("World::Me<T>/SoA/EnemyHeroes",
-     re.compile(r"(?<![\w])World::(?:Me<|SoA|EnemyHeroes)\b"),
-     "GetLocal().As<T>() / verb-fetched view / Entities::Heroes().EnemiesOf(local)"),
+    # Same legacy list entries reached past the World:: spelling through the
+    # shared detail_q fetch helper (plugins/test plugin bypasses).
+    ("World::detail_q direct fetch",
+     re.compile(r"World::detail_q::FetchAbiObjects"),
+     "same as the World:: list entry it fetches: rebuild on dota::q + "
+     "Live<>/Snap<> with a GameCtx"),
+    ("World::SoA",
+     re.compile(r"(?<![\w])World::SoA\b"),
+     "raw SoA view: pin via SnapshotAcquire + q::SnapHeroes, or "
+     "Entities::Heroes() for units"),
 
     ("Clocks::/FrameArena::",
      re.compile(r"(?<![\w])(?:Clocks|FrameArena)::"),
@@ -253,7 +270,15 @@ def findings(text: str, is_md: bool) -> tuple[list[str], list[str]]:
     body = text
     if is_md:
         # Scan code fences only for deleted names; prose may quote history.
-        body = "".join(chunk for is_code, chunk in split_fences(text) if is_code)
+        # Non-fence chunks are blanked (never dropped) so reported lines are
+        # file lines, matching the stored source line in the SAM-216 report.
+        parts: list[str] = []
+        for is_code, chunk in split_fences(text):
+            if is_code:
+                parts.append(chunk)
+            else:
+                parts.append(re.sub(r"[^\n]", " ", chunk))
+        body = "".join(parts)
     code = code_only(body)
     deleted: list[str] = []
     manual: list[str] = []
@@ -371,6 +396,9 @@ def run_self_test() -> int:
          "CHero me = World::LocalHero(); CHero me2 = World::Me();\n",
          "CHero me = ::dota::Heroes::GetLocal(); "
          "CHero me2 = ::dota::Heroes::GetLocal();\n"),
+        ("auto snapshot",
+         "auto a = World::Snapshot(); auto b = dota::World::Snapshot();\n",
+         "auto a = SnapshotAcquire(); auto b = dota::SnapshotAcquire();\n"),
         ("auto sleeper", "nx::Sleeper s;\n", "fn::Sleeper s;\n"),
         ("auto health",
          "hp = me.Health().ValueOr(0) + p->MaxHealth().ValueOr(0);\n",
@@ -392,6 +420,10 @@ def run_self_test() -> int:
          "/* World::Heroes() */ ::dota::Entities::Heroes();\n"),
         ("keep slot isready", "CHECK(slot.IsReady());\n",
          "CHECK(slot.IsReady());\n"),
+        ("keep snapshot-acquire", "auto a = SnapshotAcquire();\n",
+         "auto a = SnapshotAcquire();\n"),
+        ("keep world-snapshot-acquire", "auto a = World_SnapshotAcquire();\n",
+         "auto a = World_SnapshotAcquire();\n"),
         ("keep getbase", "x = me.GetBaseMaxHealth();\n",
          "x = me.GetBaseMaxHealth();\n"),
     ]
@@ -402,13 +434,22 @@ def run_self_test() -> int:
     # Detectors: manual remainder is found, keep-set is quiet.
     _, manual = findings("for (auto t : World::Trees()) {}\n"
                          "Clocks::Game(); FrameArena::Reset();\n"
-                         "orders::OrderBuilder b{}; dx::MyHero();\n", False)
-    check("manual-found", len(manual) == 5)
+                         "orders::OrderBuilder b{}; dx::MyHero();\n"
+                         "auto r = ::dota::World::detail_q::FetchAbiObjects"
+                         "<CRune, RuneInfoAbi, 32>(nullptr);\n", False)
+    check("manual-found", len(manual) == 6)
     _, manual = findings("for (auto s : World::WardSpots()) {}\n"
                          "SimWorld::Capture(me, r);\n", False)
     check("manual-quiet", not manual)
-    deleted, _ = findings("World::Heroes();\nClocks::Game();\n", False)
-    check("deleted-found", len(deleted) == 2)
+    deleted, _ = findings("World::Heroes();\nClocks::Game();\n"
+                            "World::Snapshot();\nWorld::EnemyHeroes();\n"
+                            "auto lion = World::Me<heroes::Lion>();\n", False)
+    check("deleted-found", len(deleted) == 5)
+    # Markdown: fences scan, prose is quiet, lines are file lines.
+    md = ("# note: World::Heroes() quoted in prose\n\n```cpp\n"
+          "auto a = World::Snapshot();\n```\n")
+    deleted_md, _ = findings(md, True)
+    check("md-file-lines", deleted_md == ["4: World::Snapshot()"])
 
     # --dry-run writes nothing (task acceptance).
     with tempfile.TemporaryDirectory() as td:

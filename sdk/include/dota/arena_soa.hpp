@@ -111,23 +111,8 @@ inline SoAEntityView SoA() noexcept {
                : SoAEntityView{};
 }
 
-[[deprecated("Legacy static entry (SAM-198): use g.Heroes()/dota::q; removal after "
-             "V3-24 (manual remainder), see docs/api_migration.md")]]
-inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
-    fn::TempVec<CHero, 16> out;
-    CHero me = ::dota::Heroes::GetLocal();
-    auto my_team = me ? me.Team() : Enum::TeamNum::None;
-    const auto all = ::dota::Heroes::All();
-    if (all.Empty()) return out;
-
-    for (CHero h : all) {
-        auto t = h.Team();
-        if (t != Enum::TeamNum::None && t != my_team) {
-            out.Push(h);
-        }
-    }
-    return out;
-}
+// SAM-216 (волна 3): World::EnemyHeroes() удалён — вызовов не осталось;
+// замена — ::dota::Entities::Heroes().EnemiesOf(::dota::Heroes::GetLocal()).
 
 } // namespace World
 
