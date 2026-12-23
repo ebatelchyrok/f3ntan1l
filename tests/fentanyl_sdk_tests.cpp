@@ -8,6 +8,7 @@
 #include <dota/columns.hpp>
 #include <dota/context.hpp>
 #include <dota/decide.hpp>
+#include <dota/thinking.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
@@ -43985,6 +43986,157 @@ bool RunSuiteSam242(const HostBindings &host) {
   return true;
 }
 
+// SAM-235 [План v3][В6-7]: anytime-мышление (Thinking, оценщики, риск,
+// устойчивость, мета-рассуждение). Чистая логика без хоста: прерывание и
+// продолжение Step дают тот же итог; смесь оценщиков — арифметика; риск
+// отсекает смертельный вариант; устойчивость — seeded свойство на шуме;
+// мета-выбор детерминирован и покрывает все ветви.
+namespace sam235_eval {
+float Ident(uint64_t, float x, void *) noexcept {
+  return x;
+}
+float Plus1(uint64_t, float x, void *) noexcept {
+  return x + 1.0f;
+}
+float Doubled(uint64_t, float x, void *) noexcept {
+  return 2.0f * x;
+}
+} // namespace sam235_eval
+
+bool RunSuiteSam235() {
+  using namespace dota::think;
+  std::printf("[Suite SAM-235] anytime thinking / evaluators / risk / robust / meta...\n");
+
+  // 1. Anytime: Best валиден после первого узла; размер чанков Step на итог
+  // не влияет (максимум, равенство — первому); Reset — новый тик.
+  {
+    static_assert(std::is_trivially_copyable_v<Thinking>);
+    Thinking whole, by_one, by_two;
+    whole.layer = Layer::Strategy;
+    by_two.layer = Layer::Background;
+    for (uint64_t i = 1; i <= 5; ++i) {
+      CHECK(whole.Push(i, static_cast<float>(i)));
+      CHECK(by_one.Push(i, static_cast<float>(i)));
+      CHECK(by_two.Push(i, static_cast<float>(i)));
+    }
+    CHECK(whole.Size() == 5u && whole.layer == Layer::Strategy);
+    CHECK(by_two.layer == Layer::Background);
+    CHECK(!whole.Current().has);
+    Evaluator ev{&sam235_eval::Ident, nullptr};
+    whole.Step(ev, 100u);
+    for (int i = 0; i < 5; ++i) {
+      const bool more = by_one.Step(ev, 1u);
+      CHECK(by_one.Current().has);
+      CHECK((i < 4 && more) || (i == 4 && !more));
+    }
+    by_two.Step(ev, 2u);
+    CHECK(by_two.Current().has && by_two.Current().action == 2u);
+    by_two.Step(ev, 1u);
+    by_two.Step(ev, 100u);
+    const Best w = whole.Current();
+    const Best o = by_one.Current();
+    const Best t = by_two.Current();
+    CHECK(w.has && w.action == 5u && w.value == 5.0f);
+    CHECK(o.action == w.action && o.value == w.value && o.gap == w.gap);
+    CHECK(t.action == w.action && t.value == w.value && t.gap == w.gap);
+    CHECK_NEAR(w.gap, 1.0f, 1e-6f);
+    CHECK_NEAR(w.confidence, 0.2f, 1e-4f);
+    // Новый тик: Reset держит кандидатов, оценки идут с нуля.
+    by_two.Reset();
+    CHECK(!by_two.Current().has);
+    by_two.Step(ev, 100u);
+    CHECK(by_two.Current().action == 5u);
+    // Переполнение таблицы — явный отказ; пустой оценщик — нули.
+    Thinking full;
+    for (uint32_t i = 0; i < kMaxThink; ++i)
+      CHECK(full.Push(i, 0.0f));
+    CHECK(!full.Push(kMaxThink, 0.0f));
+    Thinking e;
+    e.Push(7u, 3.0f);
+    e.Step(Evaluator{}, 10u);
+    CHECK(e.Current().has && e.Current().value == 0.0f);
+  }
+
+  // 2. Оценщики (I-18): взвешенная смесь подключаемых функций.
+  {
+    Mix m;
+    CHECK(m.Size() == 0u);
+    CHECK(!m.Push(nullptr, nullptr, 1.0f));
+    CHECK(m.Push(&sam235_eval::Plus1, nullptr, 1.0f));
+    CHECK(m.Push(&sam235_eval::Doubled, nullptr, 0.5f));
+    CHECK(m.Size() == 2u);
+    // (4+1)*1 + (2*4)*0.5 = 9 — точное в binary.
+    CHECK(m.Evaluate(7u, 4.0f) == 9.0f);
+    CHECK(m.Push(&sam235_eval::Plus1, nullptr, 0.0f));
+    CHECK(m.Push(&sam235_eval::Plus1, nullptr, 0.0f));
+    CHECK(!m.Push(&sam235_eval::Plus1, nullptr, 0.0f));
+  }
+
+  // 3. Риск (I-09): осторожная оценка + жёсткий Require по худшему исходу.
+  {
+    CHECK(CautiousScore(10.0f, 4.0f, 1.0f) == 4.0f);
+    CHECK(CautiousScore(10.0f, 4.0f, 0.0f) == 10.0f);
+    const RiskItem opts[3] = {{1u, 9.0f, -100.0f}, {2u, 7.0f, 6.0f}, {3u, 5.0f, 5.0f}};
+    // min_worst отсекает вариант 1 (самый жадный, но смертельный); из
+    // оставшихся побеждает 2: 7-(7-6) = 6 против 5-(5-5) = 5.
+    const RiskPick p = ChooseCautious(opts, opts + 3, RiskCfg{0.0f, 0.0f, 1.0f});
+    CHECK(p.has && p.action == 2u && p.reason == 0u);
+    CHECK(p.score == 6.0f);
+    const RiskPick empty = ChooseCautious(opts, opts, RiskCfg{});
+    CHECK(!empty.has && empty.reason == kReasonEmpty);
+    const RiskPick blocked =
+        ChooseCautious(opts, opts + 3, RiskCfg{100.0f, 0.0f, 1.0f});
+    CHECK(!blocked.has && blocked.reason == kReasonBlocked);
+  }
+
+  // 4. Устойчивость (I-10): seeded свойство на шуме входов.
+  {
+    Evaluator ev{&sam235_eval::Ident, nullptr};
+    Thinking t;
+    t.Push(1u, 1.0f);
+    t.Push(2u, 2.0f);
+    t.Step(ev, 10u);
+    // Зазор 1.0 против шума ±0.1: флип невозможен конструкцией — stable.
+    const RobustReport r = CheckRobust(t, ev, 0.1f, 12345u, 16u);
+    CHECK(r.stable && r.winner == 2u);
+    CHECK_NEAR(r.margin, 1.0f, 1e-6f);
+    // Тот же сид — тот же итог (детерминизм).
+    const RobustReport r2 = CheckRobust(t, ev, 0.1f, 12345u, 16u);
+    CHECK(r2.stable == r.stable && r2.winner == r.winner && r2.margin == r.margin);
+    // Зазор 0.01 против шума ±0.5 (seed 12345): флип на пробе 0 — unstable,
+    // победитель и margin при этом честные (margin — зазор без шума).
+    Thinking d;
+    d.Push(1u, 1.0f);
+    d.Push(2u, 1.01f);
+    d.Step(ev, 10u);
+    const RobustReport u = CheckRobust(d, ev, 0.5f, 12345u, 16u);
+    CHECK(!u.stable && u.winner == 2u);
+    CHECK(u.margin == d.Current().gap);
+    // Пустой задаче нечего держать.
+    const RobustReport z = CheckRobust(Thinking{}, ev, 0.1f, 1u, 4u);
+    CHECK(!z.stable && z.winner == 0u && z.margin == 0.0f);
+  }
+
+  // 5. Мета-рассуждение (I-20): детерминированный выбор метода.
+  {
+    const MetaCfg cfg{};
+    CHECK(ChooseMethod(200.0f, 0.1f, false, cfg) == Method::Deep);
+    CHECK(ChooseMethod(5.0f, 0.1f, false, cfg) == Method::Fast);
+    CHECK(ChooseMethod(200.0f, 0.5f, false, cfg) == Method::Fast);
+    CHECK(ChooseMethod(50.0f, 0.1f, false, cfg) == Method::Balanced);
+    CHECK(ChooseMethod(200.0f, 0.1f, true, cfg) == Method::Fast);
+    // Повтор — тот же ответ; умолчания — те же пороги.
+    CHECK(ChooseMethod(200.0f, 0.1f, false) == Method::Deep);
+    CHECK(ChooseMethod(50.0f, 0.1f, false) == Method::Balanced);
+    // Границы: ровно fast_ms — Fast; ровно deep_ms с малым зазором — Deep.
+    CHECK(ChooseMethod(10.0f, 0.0f, false, cfg) == Method::Fast);
+    CHECK(ChooseMethod(100.0f, 0.0f, false, cfg) == Method::Deep);
+  }
+
+  std::printf("[Suite SAM-235] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -44201,6 +44353,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam244(host);
   ok = ok && RunSuiteSam229(host);
   ok = ok && RunSuiteSam242(host);
+  ok = ok && RunSuiteSam235();
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
   ok = ok && RunSuiteSam202(host, api);
