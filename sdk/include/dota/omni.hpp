@@ -93,6 +93,7 @@ static_assert(dota::schema::blob::m_CurrentQueuedOrder == 0xD6EBD48Du,
 #include "dota/tags.hpp"
 #include "dota/threat.hpp"
 #include "dota/timers.hpp"
+#include "dota/tree_search.hpp"
 #include "dota/ui_canvas.hpp"
 #include "dota/ui_overlay.hpp"
 #include "dota/units.hpp"
