@@ -172,8 +172,10 @@ def write_private(path: str | Path, key: dict) -> None:
     for f in ("key_id", "seed", "public"):
         if f not in key:
             raise ValueError(f"private key needs {f!r}")
-    Path(path).write_text(json.dumps(key, indent=2, sort_keys=True) + "\n",
-                          encoding="utf-8")
+    p = Path(path)
+    p.write_text(json.dumps(key, indent=2, sort_keys=True) + "\n",
+                 encoding="utf-8")
+    os.chmod(p, 0o600)  # seed читает только владелец, независимо от umask
 
 
 def load_private(path: str | Path) -> dict:
@@ -284,6 +286,8 @@ def self_test() -> int:
         write_private(t / "k.json", key)
         back = load_private(t / "k.json")
         check(back == key, "private-roundtrip")
+        check(os.stat(t / "k.json").st_mode & 0o777 == 0o600,
+              "private-file-0600")
         digest = "ab" * 32
         sig = sign_package_hex(key["seed"], digest)
         check(verify_package_hex(key["public"], digest, sig), "package-roundtrip")

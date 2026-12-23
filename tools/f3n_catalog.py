@@ -144,6 +144,14 @@ def load_index(source: str | None) -> tuple[dict, Path | None]:
     return idx, base
 
 
+def _checked_key_id(kid: object, where: str) -> str:
+    """check_key_id без сырого ValueError наружу (всё — F3PError)."""
+    try:
+        return _keys().check_key_id(kid)  # type: ignore[arg-type]
+    except ValueError as e:
+        raise _err("F3P_02", f"{where} corrupt: bad key id ({e})") from e
+
+
 def index_keys(idx: dict) -> tuple[dict[str, str], list[str]]:
     """trusted_keys + revoked_keys индекса, строго (fail closed)."""
     keys, revoked = idx.get("trusted_keys", {}), idx.get("revoked_keys", [])
@@ -151,7 +159,7 @@ def index_keys(idx: dict) -> tuple[dict[str, str], list[str]]:
         raise _err("F3P_02", "catalog index corrupt: 'trusted_keys'/'revoked_keys' shape")
     ring: dict[str, str] = {}
     for kid, pub in keys.items():
-        _keys().check_key_id(kid)
+        _checked_key_id(kid, "catalog index")
         try:
             raw = bytes.fromhex(pub)
         except (ValueError, TypeError) as e:
@@ -160,7 +168,7 @@ def index_keys(idx: dict) -> tuple[dict[str, str], list[str]]:
             raise _err("F3P_02", f"catalog index corrupt: bad key {kid!r}")
         ring[kid] = raw.hex()
     for kid in revoked:
-        _keys().check_key_id(kid)
+        _checked_key_id(kid, "catalog index")
     return ring, list(revoked)
 
 
@@ -174,7 +182,15 @@ def find_entry(idx: dict, name: str, version: str | None = None) -> dict:
     if not cands:
         want = f"{name} {version}" if version else name
         raise _err("F3P_02", f"package not in catalog: {want}")
-    cands.sort(key=lambda e: parse_version(e["version"]))
+    for e in cands:
+        if not isinstance(e.get("version"), str):
+            raise _err("F3P_02",
+                       f"catalog entry {name!r} corrupt: no version")
+    try:
+        cands.sort(key=lambda e: parse_version(e["version"]))
+    except _f3p().F3PError as e:
+        raise _err("F3P_02",
+                   f"catalog entry {name!r} corrupt: bad version ({e.text})") from e
     return cands[-1]
 
 
@@ -234,6 +250,23 @@ def check_entry_package(
     for field in ("package_sha256", "manifest_sha256"):
         if pinned.get(field) != entry.get(field):
             raise _err("F3P_03", f"catalog entry hash differs: {field}")
+    key_id = entry["key_id"]
+    pub = ring.get(key_id)
+    if not isinstance(entry.get("public"), str) or entry["public"] != pub:
+        raise _err("F3P_03",
+                   f"catalog entry/public mismatch for {rep['name']}: "
+                   f"entry key {key_id!r} differs from the trusted keyring")
+    entry_sig = entry.get("sig")
+    pkg_sigs = pinned.get("signatures", [])
+    if (not isinstance(entry_sig, str) or not entry_sig
+            or not isinstance(pub, str)
+            or not any(isinstance(s, dict) and s.get("key_id") == key_id
+                       and s.get("sig") == entry_sig for s in pkg_sigs)
+            or not _keys().verify_package_hex(
+                pub, pinned["package_sha256"], entry_sig)):
+        raise _err("F3P_03",
+                   f"catalog entry signature mismatch for {rep['name']}: "
+                   "entry sig is not the package signature of this key")
     return rep
 
 
@@ -314,9 +347,27 @@ def _pkg_hash_of_report(rep: dict, _d: Path, _v: str) -> str:
     return pinned.get("package_sha256", "")
 
 
+_STORE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+
+
+def _check_store_name(name: str) -> str:
+    """Имя плагина как сегмент пути store: без слэшей, `..` и абсолюта.
+
+    Манифест разрешает любую непустую строку, поэтому имя из пакета
+    (данные атакующего) проверяется здесь, до первого использования в пути.
+    """
+    if not isinstance(name, str) or not _STORE_NAME_RE.fullmatch(name):
+        raise _err("F3P_02",
+                   f"unsafe plugin name {name!r} "
+                   "(want [A-Za-z0-9_.-]{1,64}, начинается с буквы/цифры)")
+    return name
+
+
 def _install_unpacked(pkg_path: str | Path, store: str | Path, name: str,
                       version: str, rep: dict, sigs: list) -> None:
     f3p = _f3p()
+    _check_store_name(name)
+    parse_version(version)
     dest = _store_dir(store) / name / version
     if dest.exists():
         import shutil
@@ -353,6 +404,8 @@ def install_local(
             f"local package {rep['name']} is unsigned: {rep['warning']} "
             "(повторите с --allow-unsigned, если доверяете источнику)",
         )
+    _check_store_name(rep["name"])
+    parse_version(rep["version"])
     st = installed_state(store, rep["name"]) or {"name": rep["name"],
                                                  "current": None, "previous": None}
     _install_unpacked(pkg_path, store, rep["name"], rep["version"], rep,
@@ -365,23 +418,54 @@ def install_local(
     return rep
 
 
+def _check_pinned(entry: dict, ring: dict[str, str],
+                  user_ring: dict[str, str]) -> None:
+    """Якорь доверия — пин ключницы пользователя, а не самоотчёт индекса.
+
+    Без пина индекс сам себе доверяет: чужой индекс со своим ключом
+    и своим подписанным пакетом ставился бы как trust=catalog.
+    """
+    kid = entry.get("key_id")
+    if not isinstance(kid, str) or not kid:
+        raise _err("F3P_03",
+                   f"catalog entry {entry.get('name')}: no key_id (unsigned entry)")
+    if kid not in ring:
+        raise _err("F3P_03",
+                   f"catalog entry {entry.get('name')}: key {kid!r} "
+                   "not in index trusted_keys")
+    if kid not in user_ring:
+        raise _err("F3P_03",
+                   f"catalog key {kid!r} is not pinned by your keyring "
+                   "(pass --keyring with this key to trust the catalog)")
+    if ring[kid] != user_ring[kid]:
+        raise _err("F3P_03",
+                   f"catalog key {kid!r} mismatch: index public differs "
+                   "from your keyring pin (possible substitution)")
+
+
 def install_from_catalog(
     index_source: str | None,
     name: str,
     store: str | Path,
     version: str | None = None,
     extra_keys: dict[str, str] | None = None,
+    extra_revoked: tuple[str, ...] | list[str] = (),
 ) -> dict:
-    """Установить из каталога (только подписанное; подмена — F3P_03)."""
+    """Установить из каталога (подписанное + пин ключа; подмена — F3P_03)."""
     idx, base = load_index(index_source)
     ring, revoked = index_keys(idx)
-    ring = {**(extra_keys or {}), **ring}
+    user_ring = dict(extra_keys or {})
+    merged = {**ring, **user_ring}  # пин пользователя побеждает индекс
+    revoked_all = list(dict.fromkeys([*revoked, *(extra_revoked or [])]))
     entry = find_entry(idx, name, version)
+    _check_pinned(entry, ring, user_ring)
     data = fetch_package_bytes(_entry_location(entry), base)
     with tempfile.TemporaryDirectory() as td:
         pkg = Path(td) / "pkg.f3p"
         pkg.write_bytes(data)
-        rep = check_entry_package(entry, pkg, ring, revoked)
+        rep = check_entry_package(entry, pkg, merged, revoked_all)
+        _check_store_name(rep["name"])
+        parse_version(rep["version"])
         st = installed_state(store, rep["name"]) or {"name": rep["name"],
                                                      "current": None,
                                                      "previous": None}
@@ -399,8 +483,10 @@ def install_from_catalog(
 def update_plugin(
     index_source: str | None, name: str, store: str | Path,
     extra_keys: dict[str, str] | None = None,
+    extra_revoked: tuple[str, ...] | list[str] = (),
 ) -> dict:
     """Обновить до новейшей версии каталога; нечего обновлять — F3P_02."""
+    _check_store_name(name)
     st = installed_state(store, name)
     if st is None or not st.get("current"):
         raise _err("F3P_02", f"plugin not installed: {name}")
@@ -411,13 +497,14 @@ def update_plugin(
                    f"no update for {name}: installed {st['current']}, "
                    f"catalog has {latest['version']}")
     rep = install_from_catalog(index_source, name, store, latest["version"],
-                               extra_keys)
+                               extra_keys, extra_revoked)
     rep["updated_from"] = st["current"]
     return rep
 
 
 def rollback_plugin(store: str | Path, name: str) -> dict:
     """Откатить к предыдущей версии (swap current/previous)."""
+    _check_store_name(name)
     st = installed_state(store, name)
     if st is None or not st.get("current") or not st.get("previous"):
         raise _err("F3P_02", f"nothing to roll back for {name!r}")
@@ -567,13 +654,40 @@ def check_store(
             continue
         prob = _recheck_dir(child / cur, receipt, ring, revoked)
         if prob is None:
-            by = ", ".join(receipt.get("verified_signatures", [])) or "без подписи"
-            out.append({"ok": True, "plugin": child.name,
-                        "detail": f"{child.name} {cur}: файлы целы, подпись {by}"})
+            kids = _verified_kids(receipt.get("package_sha256", ""),
+                                  receipt.get("signatures", []),
+                                  ring, revoked) if ring else []
+            if kids:
+                out.append({"ok": True, "plugin": child.name,
+                            "detail": f"{child.name} {cur}: файлы целы, "
+                                      f"подпись {', '.join(kids)}"})
+            else:
+                out.append({"ok": True, "plugin": child.name, "warning": True,
+                            "detail": f"{child.name} {cur}: файлы целы, "
+                                      "подпись не проверена "
+                                      "(нет ключницы: повторите с --keyring)"})
         else:
             out.append({"ok": False, "plugin": child.name,
                         "detail": f"{child.name} {cur}: {prob}"})
     return out
+
+
+def _verified_kids(package_hash: str, sigs: object, ring: dict,
+                   revoked: list) -> list[str]:
+    """Ключи с криптографически верной подписью (не самоотчёт receipt)."""
+    out: list[str] = []
+    if not isinstance(package_hash, str) or not isinstance(sigs, list):
+        return out
+    for s in sigs:
+        if not isinstance(s, dict):
+            continue
+        kid = s.get("key_id", "")
+        if not isinstance(kid, str) or kid in revoked or kid not in ring:
+            continue
+        if _keys().verify_package_hex(ring[kid], package_hash,
+                                       s.get("sig", "")):
+            out.append(kid)
+    return sorted(set(out))
 
 
 def _recheck_dir(d: Path, receipt: dict, ring: dict, revoked: list) -> str | None:
@@ -605,15 +719,18 @@ def _recheck_dir(d: Path, receipt: dict, ring: dict, revoked: list) -> str | Non
             pinned.get("package_sha256") != receipt.get("package_sha256"):
         return "хеш пакета не сошёлся с чеком установки"
     if ring and receipt.get("signatures"):
-        for s in receipt["signatures"]:
-            kid = s.get("key_id", "")
-            if kid in revoked and _keys().verify_package_hex(
-                    ring.get(kid, ""), package_hash, s.get("sig", "")):
-                return f"ключ отозван: {kid}"
-            if kid in ring and _keys().verify_package_hex(
-                    ring[kid], package_hash, s.get("sig", "")):
-                break
-        else:
+        sigs = receipt["signatures"]
+        if isinstance(sigs, list):
+            for s in sigs:
+                if not isinstance(s, dict):
+                    continue
+                kid = s.get("key_id", "")
+                if (isinstance(kid, str) and kid in revoked
+                        and _keys().verify_package_hex(
+                            ring.get(kid, ""), package_hash,
+                            s.get("sig", ""))):
+                    return f"ключ отозван: {kid}"
+        if not _verified_kids(package_hash, sigs, ring, revoked):
             return "ни одна подпись чека не проверяется ключницей"
     return None
 
@@ -678,7 +795,11 @@ def self_test() -> int:
 
         # Установка из каталога + карточка прав.
         store = t / "store"
-        rep = install_from_catalog(str(idx_path), "demo", store)
+        expect_code(lambda: install_from_catalog(str(idx_path), "demo",
+                                                 t / "store-nopin"),
+                    "F3P_03", "catalog install without key pin rejected")
+        rep = install_from_catalog(str(idx_path), "demo", store,
+                                   extra_keys=ring)
         check(rep["trust"] == "catalog" and rep["version"] == "1.0.0",
               "install-from-catalog")
         card = rep["rights_card"]
@@ -699,7 +820,8 @@ def self_test() -> int:
             {"format_version": 1, "trusted_keys": ring, "revoked_keys": [],
              "packages": [evil_entry]}, indent=2), encoding="utf-8")
         expect_code(lambda: install_from_catalog(str(evil_idx), "demo",
-                                                 t / "store2"),
+                                                 t / "store2",
+                                                 extra_keys=ring),
                     "F3P_03", "substituted catalog package rejected")
 
         # Неподписанный пакет в каталог не попадает и не ставится из него.
@@ -717,7 +839,8 @@ def self_test() -> int:
                            "caps_required": ["kCapDraw"], "file": str(pkgu)}]},
             indent=2), encoding="utf-8")
         expect_code(lambda: install_from_catalog(str(unsigned_idx), "plain",
-                                                 t / "store3"),
+                                                 t / "store3",
+                                                 extra_keys=ring),
                     "F3P_03", "unsigned package from catalog rejected")
 
         # Локальный неподписанный: без согласия отказ, с согласием — стоит.
@@ -734,8 +857,94 @@ def self_test() -> int:
              "revoked_keys": ["author-key"], "packages": [entry]},
             indent=2), encoding="utf-8")
         expect_code(lambda: install_from_catalog(str(revoked_idx), "demo",
-                                                 t / "store5"),
+                                                 t / "store5",
+                                                 extra_keys=ring),
                     "F3P_05", "revoked key rejected")
+        # Отзыв из ключницы пользователя тоже закрывает установку из каталога.
+        expect_code(lambda: install_from_catalog(str(idx_path), "demo",
+                                                 t / "store5b",
+                                                 extra_keys=ring,
+                                                 extra_revoked=["author-key"]),
+                    "F3P_05", "user-keyring revoked key rejected")
+        # Чужой индекс со своим ключом и своим пакетом: без пина — отказ,
+        # с чужим пином под тем же key_id — отказ, со своим пином — стоит.
+        rogue = keys.keygen("rogue-key")
+        rogue_ring = {"rogue-key": rogue["public"]}
+        rd = author_dir("rogue", "1.0.0")
+        rogue_pkg = t / "rogue.f3p"
+        f3p.pack(rd, rogue_pkg, sign_with=[("rogue-key", rogue["seed"])])
+        rogue_entry = make_entry(rogue_pkg, rogue_ring, [],
+                                 summary="rogue", author="rogue-key",
+                                 location=str(rogue_pkg))
+        rogue_idx = t / "rogue-index.json"
+        rogue_idx.write_text(json.dumps(
+            {"format_version": 1, "trusted_keys": rogue_ring,
+             "revoked_keys": [], "packages": [rogue_entry]}, indent=2),
+            encoding="utf-8")
+        expect_code(lambda: install_from_catalog(str(rogue_idx), "rogue",
+                                                 t / "store6"),
+                    "F3P_03", "rogue index without pin rejected")
+        expect_code(lambda: install_from_catalog(
+                        str(rogue_idx), "rogue", t / "store6",
+                        extra_keys={"rogue-key": author["public"]}),
+                    "F3P_03", "rogue index with foreign pin rejected")
+        rep_rogue = install_from_catalog(str(rogue_idx), "rogue",
+                                         t / "store6", extra_keys=rogue_ring)
+        check(rep_rogue["trust"] == "catalog", "rogue index with own pin installs")
+        # Имя из манифеста не становится путём: ../escape отклонён до записи.
+        dd = author_dir("evilname", "1.0.0")
+        man = json.loads((dd / ".f3n.manifest").read_text(encoding="utf-8"))
+        man["name"] = "../escape"
+        (dd / ".f3n.manifest").write_text(json.dumps(man), encoding="utf-8")
+        escape_pkg = t / "escape.f3p"
+        f3p.pack(dd, escape_pkg, sign_with=[("author-key", author["seed"])])
+        sentinel = t / "sentinel.txt"
+        sentinel.write_text("keep", encoding="utf-8")
+        expect_code(lambda: install_local(escape_pkg, t / "store7",
+                                          trusted_keys=ring,
+                                          local_keys=("author-key",),
+                                          allow_unsigned=True),
+                    "F3P_02", "traversal plugin name rejected")
+        check(sentinel.read_text(encoding="utf-8") == "keep"
+              and not (t / "escape").exists()
+              and not (t / "store7").exists(),
+              "traversal-no-write-outside-store")
+        # Битый индекс: ключ ../x и запись без версии — F3PError, не сырое.
+        badkey_idx = t / "badkey-index.json"
+        badkey_idx.write_text(json.dumps(
+            {"format_version": 1, "trusted_keys": {"../x": "ab" * 32},
+             "revoked_keys": [], "packages": []}, indent=2), encoding="utf-8")
+        expect_code(lambda: install_from_catalog(str(badkey_idx), "demo",
+                                                 t / "store8",
+                                                 extra_keys=ring),
+                    "F3P_02", "bad key_id in index is F3P_02")
+        nover_idx = t / "nover-index.json"
+        nover_idx.write_text(json.dumps(
+            {"format_version": 1, "trusted_keys": ring, "revoked_keys": [],
+             "packages": [{"name": "demo", "key_id": "author-key"}]},
+            indent=2), encoding="utf-8")
+        expect_code(lambda: find_entry(json.loads(
+            nover_idx.read_text(encoding="utf-8")), "demo"),
+            "F3P_02", "entry without version is F3P_02")
+        # Поля записи sig/public сверяются: чужие значения — отказ.
+        wrong_sig = dict(entry, sig="00" * 64)
+        wrongsig_idx = t / "wrongsig-index.json"
+        wrongsig_idx.write_text(json.dumps(
+            {"format_version": 1, "trusted_keys": ring, "revoked_keys": [],
+             "packages": [wrong_sig]}, indent=2), encoding="utf-8")
+        expect_code(lambda: install_from_catalog(str(wrongsig_idx), "demo",
+                                                 t / "store9",
+                                                 extra_keys=ring),
+                    "F3P_03", "entry sig mismatch rejected")
+        wrong_pub = dict(entry, public=rogue["public"])
+        wrongpub_idx = t / "wrongpub-index.json"
+        wrongpub_idx.write_text(json.dumps(
+            {"format_version": 1, "trusted_keys": ring, "revoked_keys": [],
+             "packages": [wrong_pub]}, indent=2), encoding="utf-8")
+        expect_code(lambda: install_from_catalog(str(wrongpub_idx), "demo",
+                                                 t / "store10",
+                                                 extra_keys=ring),
+                    "F3P_03", "entry public mismatch rejected")
 
         # Обновление 1.0.0 -> 2.0.0 и откат к 1.0.0.
         d2 = author_dir("demo", "2.0.0")
@@ -744,7 +953,8 @@ def self_test() -> int:
         entry2 = make_entry(pkg2, ring, [], summary="demo v2",
                             author="author-key", location=str(pkg2))
         publish_entry(idx_path, entry2)
-        rep_up = update_plugin(str(idx_path), "demo", store)
+        rep_up = update_plugin(str(idx_path), "demo", store,
+                               extra_keys=ring)
         check(rep_up["version"] == "2.0.0"
               and rep_up.get("updated_from") == "1.0.0"
               and installed_state(store, "demo")["current"] == "2.0.0",
@@ -764,6 +974,14 @@ def self_test() -> int:
         store_checks = check_store(store, ring, [])
         check(all(c["ok"] for c in store_checks) and store_checks,
               "doctor-store-clean")
+        # doctor без ключницы: подпись не claimed, а «не проверена».
+        nokey_checks = check_store(store, {}, [])
+        check(nokey_checks
+              and all(c.get("warning") for c in nokey_checks)
+              and all("не проверена" in c["detail"] for c in nokey_checks)
+              and not any("подпись author-key" in c["detail"]
+                          for c in nokey_checks),
+              "doctor-store-no-keyring-warns")
         tampered = store / "demo" / "1.0.0" / "meta" / "tool.json"
         tampered.write_bytes(b'{"evil":true}')
         store_checks2 = check_store(store, ring, [])

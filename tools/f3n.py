@@ -1052,7 +1052,8 @@ def cmd_install(args: argparse.Namespace) -> int:
     try:
         if args.name:
             rep = f3n_catalog.install_from_catalog(
-                args.index, args.name, store, args.version, ring or None)
+                args.index, args.name, store, args.version,
+                ring or None, tuple(revoked))
         elif args.pkg:
             rep = f3n_catalog.install_local(
                 args.pkg, store, trusted_keys=ring,
@@ -1078,11 +1079,12 @@ def cmd_install(args: argparse.Namespace) -> int:
 def cmd_update(args: argparse.Namespace) -> int:
     store = Path(args.store) if args.store else _default_store()
     try:
-        ring, _ = _load_keyring(args.keyring)
+        ring, revoked = _load_keyring(args.keyring)
     except f3p.F3PError as e:
         return _fail(e.code, e.text, args.json, "")
     try:
-        rep = f3n_catalog.update_plugin(args.index, args.name, store, ring or None)
+        rep = f3n_catalog.update_plugin(args.index, args.name, store,
+                                        ring or None, tuple(revoked))
     except f3p.F3PError as e:
         return _fail(e.code, e.text, args.json, "")
     card = rep.get("rights_card", "")
@@ -1566,10 +1568,14 @@ def self_test() -> int:
               cmd_publish(_ns(pkg=pkg, index=idx, location=pkg,
                               keyring=ring)) != 0)
         store = str(Path(td) / "store")
+        check("install-catalog-unpinned",
+              cmd_install(_ns(name="chain", index=idx, store=store)) != 0)
         check("install-catalog",
-              cmd_install(_ns(name="chain", index=idx, store=store)) == 0)
+              cmd_install(_ns(name="chain", index=idx, store=store,
+                              keyring=ring)) == 0)
         check("update-current",
-              cmd_update(_ns(name="chain", index=idx, store=store)) != 0)
+              cmd_update(_ns(name="chain", index=idx, store=store,
+                              keyring=ring)) != 0)
         check("rollback-none",
               cmd_rollback(_ns(name="chain", store=store)) != 0)
         ustore = str(Path(td) / "ustore")
