@@ -118,6 +118,7 @@
 #include "../plugins/sam63_map_aware_low.cpp"
 #include "../plugins/sam63_threat_par_low.cpp"
 #include "../plugins/sam126_lion_combo.cpp"
+#include "../plugins/sam212_mixed_styles.cpp"
 #undef DOTA_SCRIPT
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
@@ -42605,6 +42606,668 @@ bool RunSuiteSam211() {
   return true;
 }
 
+// SAM-212 [plan_v3 B3-17]: десять форм поверх кирпичей + общая склейка styles.
+// По одному тесту на форму (объявление → загрузка/тик → выгрузка) и смешанный
+// (автомат + дерево + правила — один инспектор styles::StyleNode).
+namespace sam212 {
+
+struct Root212 {};
+struct Idle212 {};
+struct Work212 {};
+struct EvGo212 {};
+struct Tree212 {};
+struct LeafOk212 {};
+
+fn::BrickStatus OkLeaf212(void * /*ctx*/, float /*now*/,
+                           float /*dt*/) noexcept {
+  return fn::BrickStatus::Success;
+}
+
+static constexpr fn::chart::StateDesc kChart212[] = {
+    {.type = fn::TypeId<Root212>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<Idle212>(), .parent = 0},
+    {.type = fn::TypeId<Work212>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kTrans212[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<EvGo212>()},
+};
+
+static constexpr fn::bt::NodeDesc kTree212[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<Tree212>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafOk212>(),
+     .leaf = OkLeaf212},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafOk212>(),
+     .leaf = OkLeaf212},
+};
+
+// Y-22: вторая (чужая) спека для негатива Save/Restore — тот же рантайм,
+// другой SpecId: чужой снимок отвергается, конфиг цел.
+struct Root212B {};
+struct Idle212B {};
+
+static constexpr fn::chart::StateDesc kChart212B[] = {
+    {.type = fn::TypeId<Root212B>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<Idle212B>(), .parent = 0},
+};
+
+static constexpr fn::bt::NodeDesc kTree212B[] = {
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafOk212>(),
+     .leaf = OkLeaf212},
+};
+
+struct C212 {
+  int n = 0;
+  constexpr bool operator==(const C212 &) const noexcept = default;
+};
+struct D212 {
+  int d = 0;
+};
+struct E212 {
+  int v = 0;
+  constexpr bool operator==(const E212 &) const noexcept = default;
+};
+
+C212 Upd212(const C212 &s, const D212 &m, E212 *out, size_t cap,
+            size_t *n) noexcept {
+  const C212 next{s.n + m.d};
+  size_t w = 0;
+  if (m.d != 0 && out != nullptr && cap > 0) {
+    out[0] = E212{next.n};
+    w = 1;
+  }
+  if (n != nullptr)
+    *n = w;
+  return next;
+}
+
+struct M212 {
+  int seq = -1;
+};
+
+dota::Task<void> FlagTask212(bool *out) noexcept {
+  if (out != nullptr)
+    *out = true;
+  co_return;
+}
+
+// Y-24: тест-хелперы парадигм на MockWorld и записях матчей. Тонкие обёртки
+// над кирпичами: именуют действие из плана (Run/Expect/Fire/Send), прячут
+// счётчики тиков и курсоры колец. Работают и на живом MockWorld выше, и на
+// проигрывании записей (им нужен только мир/факты/события, не источник).
+
+// Script: Run(task) до конца (бюджет max_ticks); возврат — число тиков,
+// -1 — не уложилась (детерминизм сьюта вместо бесконечного Until).
+inline int RunScriptUntilDone(dota::Script &s, dota::Task<void> t,
+                              int max_ticks = 8) {
+  s.EnsureRunning(std::move(t));
+  int ticks = 0;
+  while (s.IsRunning() && ticks < max_ticks) {
+    s.Tick();
+    ++ticks;
+  }
+  return s.IsRunning() ? -1 : ticks;
+}
+
+// Chart: Expect(chart).After(ev).In<State>() — Tick плюс проверка активного.
+template <typename State>
+bool ChartAfterEvIn(fn::chart::Chart &ch, uint64_t ev, float now_sec) {
+  return ch.Tick(ev, nullptr, now_sec) == fn::BrickStatus::Running &&
+         ch.IsActive(fn::TypeId<State>());
+}
+
+// Tree: Tick(tree, world) — один прогон от корня, возврат статуса.
+inline fn::BrickStatus TickTreeOnce(fn::bt::Tree &t, void *ctx, float now_sec,
+                                    float dt) {
+  return t.Tick(0, ctx, now_sec, dt);
+}
+
+// Rules: Fire(rules, fact=value) — выставить факт, опросить фронт, вернуть
+// число выстрелов (повтор без фронта — 0, не отказ).
+template <size_t F, size_t R, size_t N>
+int FireRules(dota::mind::RuleSet<F, R, N> &rules, const char *fact,
+              bool value) {
+  (void)rules.SetFact(fact, value);
+  int fires = 0;
+  rules.Poll([&](uint64_t /*id*/, int32_t /*prio*/) { ++fires; });
+  return fires;
+}
+
+// Elm: строка таблицы «вход → состояние + команда» (Update чистое,
+// детерминировано на записи матча; Execute дренирует команды).
+inline bool CheckElmRow(dota::forms::Elm<C212, D212, E212> &e, D212 in,
+                        C212 want_state, E212 want_cmd) {
+  if (!e.Dispatch(in))
+    return false;
+  if (!(e.Get() == want_state))
+    return false;
+  if (e.Cmds().size() != 1u || !(e.Cmds()[0] == want_cmd))
+    return false;
+  int seen = -1;
+  if (e.Execute([&](const E212 &c) { seen = c.v; }) != 1u)
+    return false;
+  return seen == want_cmd.v && e.Cmds().empty();
+}
+
+// Actor: Send(msg).Expect(1) — положить в почту key и прокачать одно.
+template <typename Handler>
+size_t SendAndPumpOnce(
+    dota::forms::ActorTable<int, M212, Handler, 4, 8> &actors, int key,
+    M212 m) {
+  if (!actors.Send(key, m))
+    return 0;
+  return actors.Pump(1);
+}
+
+// Think-форма плагина (Y-03): объявление — структура с Think/Orders,
+// как в `just new-plugin`. Ближний враг в радиусе — один AttackTarget,
+// решение откладывается в Think, уходит в Orders.
+struct ThinkPlugin212 {
+  static constexpr Distance kThinkRadius = 900_u;
+  fn::Vec<dota::OrderEvent, 4> pending_{};
+
+  size_t PendingSize() const noexcept { return pending_.Size(); }
+
+  void Think(dota::Tick<dota::TickPhase::Think>, dota::WorldView &w) {
+    if (!pending_.Empty())
+      return;
+    dota::CHero me = w.LocalHero();
+    if (!me || !me.IsAlive())
+      return;
+    dota::CHero best{};
+    float best_d = kThinkRadius.units;
+    for (dota::CHero foe : w.Heroes()
+                                .EnemiesOf(me)
+                                .Alive()
+                                .NotDormant()
+                                .InRadiusOf(me, kThinkRadius)) {
+      const float d = me.DistanceTo(foe).units;
+      if (d < best_d) {
+        best_d = d;
+        best = foe;
+      }
+    }
+    if (!best)
+      return;
+    dota::OrderEvent ev{};
+    ev.order = dota::OrderType::AttackTarget;
+    ev.issuer = me.Id();
+    ev.target_unit = best.Id();
+    ev.is_from_script = true;
+    dota::PhaseGate::SubmitPhased(ev, pending_);
+  }
+
+  void Orders(dota::Tick<dota::TickPhase::Orders>, dota::WorldView &) {
+    dota::PhaseGate::FlushPhased(pending_);
+  }
+
+  bool OnLoad() { return true; }
+  void OnUnload() { pending_.Clear(); }
+};
+
+} // namespace sam212
+
+bool RunSuiteSam212(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-212] ten styles over bricks + styles glue...\\n");
+  using dota::styles::Style;
+
+  // Y-24: весь сьют идёт на MockWorld (тот же мир видят все десять форм).
+  TestHeroEntitySet s212 = PopulateOmniMockWorld(host, 200.0f);
+  (void)s212.hero;
+  (void)PopAllOrders(host);
+
+  // 1. Think: объявление — структура с Think/Orders (плагинная форма, как в
+  // `just new-plugin`); загрузка — Register + OnLoad; тик — фазы маяка и
+  // публикации; выгрузка — OnUnload + автоснятие подписок хостом.
+  {
+    dota::scenario::Scenario<HostBindings> sc(host);
+    sc.Hero(dota::HeroId::Lion)
+        .At(0.0f, 0.0f)
+        .Mana(600.0f)
+        .Enemy(dota::HeroId::Axe)
+        .EnemyAt(420.0f, 0.0f)
+        .Run(dota::scenario::Ticks(1));
+    CHECK(sc.ExpectNoOrder());
+    const size_t hooks_base = dota::detail::g_PluginSubscriptions.hook_count;
+    dota::Plugin<sam212::ThinkPlugin212> desc{.name = "sam212-think",
+                                              .lane_weight = 1};
+    dota::PluginCallbacks cb{};
+    CHECK(desc.Register(api, &cb));
+    CHECK(cb.instance != nullptr);
+    CHECK(cb.OnLoad(cb.instance));
+    auto *plug = static_cast<sam212::ThinkPlugin212 *>(cb.instance);
+    CHECK(dota::detail::g_PluginSubscriptions.hook_count > hooks_base);
+    const auto saved_phase = dota::PhaseBeacon::Current();
+    // Тик Think: решение принято и отложено, ордеров нет.
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
+    sc.Poll();
+    CHECK(sc.ExpectNoOrder());
+    CHECK(plug->PendingSize() == 1u);
+    // Тик Orders: ровно один AttackTarget по ближнему врагу.
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
+    sc.Poll();
+    CHECK(sc.ExpectOrder(dota::Enum::UnitOrder::AttackTarget,
+                         dota::Handle{sc.EnemyRaw()}));
+    CHECK(plug->PendingSize() == 0u);
+    // Выгрузка: OnUnload + снятие всех подписок плагина. Дальнейшие
+    // публикации топиков — тишина (подписки мертвы, падений нет).
+    cb.OnUnload(cb.instance);
+    CHECK(dota::detail::g_PluginSubscriptions.hook_count == hooks_base);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
+    api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
+    dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
+    api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
+    sc.Poll();
+    CHECK(sc.ExpectNoOrder());
+    dota::PhaseBeacon::SetCurrent(saved_phase);
+    CHECK(dota::styles::LaneOf(Style::Think) == dota::styles::Lane::Game);
+  }
+
+  // 2. Script: объявление — владеющее поле (без ручных Step/Cancel);
+  // загрузка — EnsureRunning; тик — Run(task) до конца; выгрузка — Stop.
+  {
+    dota::Script s;
+    bool done = false;
+    CHECK(!s.IsRunning());
+    CHECK(sam212::RunScriptUntilDone(s, sam212::FlagTask212(&done)) >= 0);
+    CHECK(done);
+    CHECK(!s.IsRunning());
+    s.Stop(dota::CancelReason::Unload);
+    CHECK(s.Reason() == dota::CancelReason::Unload);
+  } // поле умерло вместе с экземпляром — шагов больше нет
+
+  // 3. On: объявление — dota::On; загрузка — Bind + Build; тик — Poll;
+  // выгрузка — смерть Dispatcher/bound (RAII): доставлять некому.
+  {
+    sam200_detail::KillCounter c{};
+    int before_unload = 0;
+    {
+      dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on{};
+      auto bound = on.Bind(&c);
+      dota::Dispatcher d;
+      CHECK(d.Build(bound.Erase()));
+      uint64_t cursor = 0;
+      (void)d.Poll(cursor); // слить чужие записи кольца (детерминизм сьюта)
+      const int before = c.n;
+      sam200_detail::PostKills(api, Handle{}, 3);
+      CHECK(d.Poll(cursor) == 3);
+      CHECK(c.n == before + 3);
+      before_unload = c.n;
+    } // выгрузка: подписка снята вместе с Dispatcher/bound
+    sam200_detail::PostKills(api, Handle{}, 2);
+    CHECK(c.n == before_unload); // тишина без падения: открепление явно
+    { // чужие записи кольца сливаем, чтобы не текли в следующие сьюты
+      sam200_detail::KillCounter drain{};
+      dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on_d{};
+      auto b_d = on_d.Bind(&drain);
+      dota::Dispatcher dd;
+      CHECK(dd.Build(b_d.Erase()));
+      uint64_t cur = 0;
+      (void)dd.Poll(cur);
+      CHECK(drain.n >= 2);
+    }
+  }
+
+  // 4. Chart: объявление — спека; загрузка — Validate + Reset; тик —
+  // Expect(chart).After(ev).In<State>(); выгрузка — смерть экземпляра.
+  {
+    fn::chart::Chart ch(sam212::kChart212, 3, sam212::kTrans212, 1,
+                        fn::TypeId<sam212::Root212>());
+    CHECK(ch.Validate());
+    ch.Reset(nullptr, 0.0f);
+    CHECK(ch.IsActive(fn::TypeId<sam212::Idle212>()));
+    CHECK(ch.Tick(fn::chart::kNoEvent, nullptr, 0.1f) ==
+          fn::BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam212::Idle212>())); // таймаутов нет
+    CHECK(sam212::ChartAfterEvIn<sam212::Work212>(
+        ch, fn::TypeId<sam212::EvGo212>(), 0.2f));
+    CHECK(ch.Trace().TraceSize() >= 1);
+    CHECK(dota::styles::LaneOf(Style::Chart) == dota::styles::Lane::Game);
+  } // рантайм автомата ушёл вместе с экземпляром
+
+  // 5. Tree: объявление — спека; загрузка — Validate; тик — Tick(tree);
+  // выгрузка — смерть экземпляра.
+  {
+    fn::bt::Tree t(sam212::kTree212, 3, fn::TypeId<sam212::Tree212>());
+    CHECK(t.Validate());
+    CHECK(sam212::TickTreeOnce(t, nullptr, 0.0f, 0.016f) ==
+          fn::BrickStatus::Success);
+    CHECK(t.Trace().TraceTotal() >= 1);
+  } // доска дерева ушла вместе с экземпляром
+
+  // 6. Rx: объявление — Signal/Computed/Effect; загрузка — первый Poll;
+  // тик — Poll грязного; выгрузка — смерть Effect: источник жив, наружу
+  // ничего не пересчитывается (detach явно).
+  {
+    dota::rx::Signal<int> a(2);
+    dota::rx::Computed<int> sum([&]() -> int { return a.Get() * 3; });
+    int last = 0, runs = 0;
+    {
+      dota::forms::Effect fx([&]() {
+        last = sum.Get();
+        ++runs;
+      });
+      CHECK(fx.Poll() && runs == 1 && last == 6);
+      CHECK(!fx.Poll() && runs == 1);
+      a.Set(2); // равная запись — не грязь
+      CHECK(!fx.Poll() && runs == 1);
+      a.Set(4);
+      CHECK(fx.Poll() && runs == 2 && last == 12);
+    } // выгрузка графа
+    a.Set(9);
+    CHECK(runs == 2 && last == 12); // наблюдатель мёртв: тишина
+    CHECK(dota::styles::LaneOf(Style::Rx) == dota::styles::Lane::Worker);
+  }
+
+  // 7. Systems: объявление — доступ Changed<Hp>; загрузка — образ тиков;
+  // тик — Any/Rows по образу; выгрузка — образ утих, фильтр снова пуст.
+  {
+    using HpCol212 = Column<&Unit::Hp>;
+    static constexpr uint32_t kHp212 =
+        static_cast<uint32_t>(HpCol212::kColumn);
+    uint32_t ticks[3 * kColumnCount]{};
+    for (size_t i = 0; i < 3; ++i)
+      for (uint32_t c = 0; c < kColumnCount; ++c)
+        ticks[i * kColumnCount + c] = 5u;
+    CHECK(!dota::Changed<HpCol212>::Any(
+        5u, std::span<const uint32_t>(ticks, 3 * kColumnCount), 3));
+    ticks[1 * kColumnCount + kHp212] = 6;
+    CHECK(dota::Changed<HpCol212>::Any(
+        5u, std::span<const uint32_t>(ticks, 3 * kColumnCount), 3));
+    uint32_t rows[3] = {};
+    CHECK(dota::Changed<HpCol212>::Rows(
+              5u, std::span<const uint32_t>(ticks, 3 * kColumnCount), 3,
+              std::span<uint32_t>(rows, 3)) == 1 &&
+          rows[0] == 1);
+    ticks[1 * kColumnCount + kHp212] = 5u; // образ утих — выгрузка
+    CHECK(!dota::Changed<HpCol212>::Any(
+        5u, std::span<const uint32_t>(ticks, 3 * kColumnCount), 3));
+  }
+
+  // 8. Elm: объявление — чистое Update; загрузка — начальное State; тик —
+  // таблица «вход → состояние + команда» (детерминировано на записи матча);
+  // выгрузка — команды дренены, состояние — POD в экземпляре.
+  {
+    dota::forms::Elm<sam212::C212, sam212::D212, sam212::E212> e(
+        sam212::C212{0}, sam212::Upd212, dota::Hash64Str("sam212-elm"));
+    CHECK(sam212::CheckElmRow(e, sam212::D212{5}, sam212::C212{5},
+                               sam212::E212{5}));
+    CHECK(sam212::CheckElmRow(e, sam212::D212{-2}, sam212::C212{3},
+                               sam212::E212{3}));
+    CHECK(e.Seq() == 2u && e.TraceTotal() == 2u);
+    CHECK(dota::styles::PureByConstruction(Style::Elm));
+    CHECK(!dota::styles::PureByConstruction(Style::Think));
+  } // состояние ушло вместе с экземпляром
+
+  // 9. Actor: объявление — таблица; загрузка — Send создаёт слот; тик —
+  // Send(msg).Expect(1); выгрузка — почта пуста, счётчики в экземпляре.
+  {
+    int got[2] = {-1, -1};
+    int n = 0;
+    auto handler = [&](const int &key, const sam212::M212 &m) {
+      (void)key;
+      if (n < 2)
+        got[n++] = m.seq;
+    };
+    dota::forms::ActorTable<int, sam212::M212, decltype(handler), 4, 8>
+        actors(handler, dota::Hash64Str("sam212-actors"));
+    CHECK(sam212::SendAndPumpOnce(actors, 1, sam212::M212{10}) == 1u);
+    CHECK(sam212::SendAndPumpOnce(actors, 1, sam212::M212{11}) == 1u);
+    CHECK(n == 2 && got[0] == 10 && got[1] == 11);
+    CHECK(actors.Handled() == 2u);
+    CHECK(actors.Pending() == 0u); // почта пуста — выгрузка чистая
+  }
+
+  // 10. Rules: объявление — факты + правила; загрузка — DeclareFact/AddRule;
+  // тик — Fire(rules, fact); выгрузка — фронт утих (повтор — 0, не отказ).
+  {
+    dota::mind::RuleSet<4, 4, 2> rules(dota::Hash64Str("sam212-rules"));
+    CHECK(rules.DeclareFact("vis"));
+    const dota::mind::RuleCond cond[] = {
+        dota::mind::When(dota::Hash("vis"))};
+    CHECK(rules.AddRule("go", cond, 10));
+    CHECK(sam212::FireRules(rules, "vis", false) == 0); // фронт не поднят
+    CHECK(sam212::FireRules(rules, "vis", true) == 1);  // фронт false→true
+    CHECK(sam212::FireRules(rules, "vis", true) == 0);  // повтор съеден
+    CHECK(!rules.SetFact("nope", true)); // необъявленный факт — отказ
+    CHECK(rules.TraceTotal() > 0);
+    CHECK(dota::styles::LaneOf(Style::Rules) == dota::styles::Lane::Worker);
+  } // факты и фронты ушли вместе с экземпляром
+
+  // 11. Склейка styles (Y-19/Y-20): таблица вложения и инспектор.
+  {
+    using dota::styles::CanNest;
+    using dota::styles::CanIssueOrders;
+    using dota::styles::StyleCanIssueOrders;
+    static_assert(dota::styles::kStyleCount == 10);
+    CHECK(CanNest(Style::Chart, Style::Tree));
+    CHECK(CanNest(Style::Chart, Style::Rules));
+    CHECK(CanNest(Style::Tree, Style::Rules));
+    CHECK(CanNest(Style::Actor, Style::Elm));
+    CHECK(CanNest(Style::Rx, Style::Chart)); // Y-19: AsSignal из результата
+    CHECK(CanNest(Style::Rx, Style::Rules)); // любой парадигмы, не только
+    CHECK(CanNest(Style::Rx, Style::Script)); // Script/Actor
+    CHECK(CanNest(Style::Rx, Style::Actor));
+    CHECK(!CanNest(Style::Think, Style::Chart));
+    CHECK(!CanNest(Style::Elm, Style::Chart));
+    CHECK(!CanNest(Style::Think, Style::Think));
+    CHECK(dota::styles::LaneOf(Style::Systems) ==
+          dota::styles::Lane::Worker);
+    CHECK(dota::styles::LaneOf(Style::Actor) == dota::styles::Lane::Game);
+    CHECK(CanIssueOrders(dota::styles::Lane::Game));
+    CHECK(!CanIssueOrders(dota::styles::Lane::Worker));
+    CHECK(!CanIssueOrders(dota::styles::Lane::Draw));
+    CHECK(StyleCanIssueOrders(Style::Think));
+    CHECK(StyleCanIssueOrders(Style::Actor));
+    CHECK(!StyleCanIssueOrders(Style::Rx));
+    CHECK(!StyleCanIssueOrders(Style::Elm));
+    CHECK(!StyleCanIssueOrders(Style::Systems));
+    CHECK(!StyleCanIssueOrders(Style::Rules));
+  }
+
+  // 12. Смешанный (Y-25): настоящий Sam212MixedStyles из
+  // plugins/sam212_mixed_styles.cpp (включён в TU выше — плагин компилируется
+  // сьютом, логика не копируется). Автомат + дерево + правила, один снимок
+  // styles::StyleNode на три строки; каденс демо-маршрута — 6 тиков
+  // (Fight 1 тик, Retreat 2, Farm 3), виден через инспектор: output строки
+  // Rules — число выстрелов последнего Poll (1 на тиках Fight, 0 иначе).
+  {
+    Sam212MixedStyles plug;
+    CHECK(plug.OnLoad());
+    CHECK(plug.Ticks() == 0 && plug.SnapshotSize() == 3);
+    // t1: EvSee — Farm→Fight, дерево тикает как лист Fight, правило стреляет.
+    plug.OnUpdate();
+    CHECK(plug.Ticks() == 1);
+    CHECK(plug.SnapshotAt(0).style == Style::Chart &&
+          plug.SnapshotAt(0).status == fn::BrickStatus::Running);
+    CHECK(plug.SnapshotAt(1).style == Style::Tree &&
+          plug.SnapshotAt(1).status == fn::BrickStatus::Success);
+    CHECK(plug.SnapshotAt(2).style == Style::Rules &&
+          plug.SnapshotAt(2).status == fn::BrickStatus::Success);
+    CHECK(plug.SnapshotAt(2).output == 1); // правило выстрелило на Fight
+    CHECK(plug.SnapshotAt(0).name != plug.SnapshotAt(1).name &&
+          plug.SnapshotAt(1).name != plug.SnapshotAt(2).name);
+    // t2–t3: Fight→Retreat, стоим; правило молчит (фронт упал).
+    plug.OnUpdate();
+    plug.OnUpdate();
+    CHECK(plug.Ticks() == 3);
+    CHECK(plug.SnapshotAt(2).output == 0);
+    // t4–t6: Retreat→Farm по EvSee, Farm держится (переходов нет).
+    plug.OnUpdate();
+    plug.OnUpdate();
+    plug.OnUpdate();
+    CHECK(plug.Ticks() == 6);
+    CHECK(plug.SnapshotAt(2).output == 0);
+    // t7: EvSee — снова Farm→Fight, цикл 6 тиков замкнулся, правило снова
+    // стреляет. Вложенность видна порядком строк: Chart → Tree → Rules.
+    plug.OnUpdate();
+    CHECK(plug.Ticks() == 7);
+    CHECK(plug.SnapshotAt(0).status == fn::BrickStatus::Running);
+    CHECK(plug.SnapshotAt(1).status == fn::BrickStatus::Success);
+    CHECK(plug.SnapshotAt(2).output == 1);
+    // Выгрузка: OnUpdate больше не тикает, снимок заморожен.
+    plug.OnUnload();
+    plug.OnUpdate();
+    CHECK(plug.Ticks() == 7);
+    CHECK(plug.SnapshotAt(2).output == 1);
+  }
+
+  // 13. Перезагрузка по формам (Y-22): Save/Restore и POD-снимки, чужой или
+  // битый снимок отвергается (рантайм стартует с начального — вживую).
+  {
+    // Chart: Save → сброс → Restore возвращает активное состояние.
+    fn::chart::Chart ch(sam212::kChart212, 3, sam212::kTrans212, 1,
+                        fn::TypeId<sam212::Root212>());
+    CHECK(ch.Validate());
+    ch.Reset(nullptr, 0.0f);
+    CHECK(sam212::ChartAfterEvIn<sam212::Work212>(
+        ch, fn::TypeId<sam212::EvGo212>(), 0.1f));
+    uint8_t csnap[512]{};
+    size_t cn = 0;
+    CHECK(ch.Save(csnap, sizeof(csnap), cn) && cn > 0 && cn <= sizeof(csnap));
+    size_t counted = 0;
+    CHECK(ch.Save(nullptr, 0, counted) && counted == cn); // замер без записи
+    ch.Reset(nullptr, 0.2f); // сброс как при выгрузке старого модуля
+    CHECK(ch.IsActive(fn::TypeId<sam212::Idle212>()));
+    CHECK(ch.Restore(csnap, cn, 0.3f)); // K-перезагрузка: состояние вернулось
+    CHECK(ch.IsActive(fn::TypeId<sam212::Work212>()));
+    CHECK(!ch.Restore(nullptr, 0, 0.4f)); // пустой снимок — отказ
+    CHECK(!ch.Restore(csnap, 0, 0.4f));   // усечённый снимок — отказ
+    CHECK(ch.IsActive(fn::TypeId<sam212::Work212>())); // отказ не мутирует
+    // Чужой снимок (другая спека) — отказ, живой конфиг цел.
+    fn::chart::Chart other(sam212::kChart212B, 2, nullptr, 0,
+                           fn::TypeId<sam212::Root212B>());
+    CHECK(other.Validate());
+    other.Reset(nullptr, 0.0f);
+    CHECK(!other.Restore(csnap, cn, 0.4f));
+    CHECK(other.IsActive(fn::TypeId<sam212::Idle212B>()));
+  }
+  {
+    // Tree: Save → Restore, чужой корень/пусто — отказ без мутации.
+    fn::bt::Tree t(sam212::kTree212, 3, fn::TypeId<sam212::Tree212>());
+    CHECK(t.Validate());
+    CHECK(sam212::TickTreeOnce(t, nullptr, 0.0f, 0.016f) ==
+          fn::BrickStatus::Success);
+    uint8_t tsnap[2048]{};
+    size_t tn = 0;
+    CHECK(t.Save(tsnap, sizeof(tsnap), tn) && tn > 0 && tn <= sizeof(tsnap));
+    CHECK(!t.Restore(nullptr, 0, 0, 0.1f));
+    CHECK(!t.Restore(tsnap, 0, 0, 0.1f));
+    CHECK(t.Restore(tsnap, tn, 0, 0.1f));
+    CHECK(sam212::TickTreeOnce(t, nullptr, 0.2f, 0.016f) ==
+          fn::BrickStatus::Success);
+    // Чужой снимок (другая спека) — отказ, живой конфиг цел.
+    fn::bt::Tree other(sam212::kTree212B, 1, fn::TypeId<sam212::Root212B>());
+    CHECK(other.Validate());
+    CHECK(!other.Restore(tsnap, tn, 0, 0.1f));
+    CHECK(sam212::TickTreeOnce(other, nullptr, 0.2f, 0.016f) ==
+          fn::BrickStatus::Success);
+  }
+  {
+    // Rules: состояние тривиально копируемо — побайтовая копия переживает
+    // выгрузку (HotState-путь), трасса и фронты едут вместе с ней.
+    dota::mind::RuleSet<4, 4, 2> rules(dota::Hash64Str("sam212-reload"));
+    CHECK(rules.DeclareFact("vis"));
+    const dota::mind::RuleCond cond[] = {
+        dota::mind::When(dota::Hash("vis"))};
+    CHECK(rules.AddRule("go", cond, 10));
+    CHECK(sam212::FireRules(rules, "vis", true) == 1);
+    alignas(dota::mind::RuleSet<4, 4, 2>) uint8_t rsnap[sizeof(rules)]{};
+    std::memcpy(rsnap, &rules, sizeof(rules));
+    CHECK(sam212::FireRules(rules, "vis", false) == 0); // фронт утих
+    std::memcpy(&rules, rsnap, sizeof(rules)); // K-перезагрузка
+    CHECK(rules.TraceTotal() > 0); // трасса пережила копию
+    CHECK(sam212::FireRules(rules, "vis", false) == 0); // фронт уже утихший
+    CHECK(sam212::FireRules(rules, "vis", true) == 1); // …и снова стреляет
+  }
+  {
+    // Elm: состояние — POD-копия, свежая форма стартует с неё один в один.
+    dota::forms::Elm<sam212::C212, sam212::D212, sam212::E212> e(
+        sam212::C212{0}, sam212::Upd212, dota::Hash64Str("sam212-elm-r"));
+    CHECK(sam212::CheckElmRow(e, sam212::D212{5}, sam212::C212{5},
+                               sam212::E212{5}));
+    const sam212::C212 saved = e.Get();
+    dota::forms::Elm<sam212::C212, sam212::D212, sam212::E212> e2(
+        saved, sam212::Upd212, dota::Hash64Str("sam212-elm-r2"));
+    CHECK(e2.Get() == saved); // перезагрузка: тот же стейт, те же команды
+    CHECK(sam212::CheckElmRow(e2, sam212::D212{1}, sam212::C212{6},
+                               sam212::E212{6}));
+  }
+  {
+    // Rx: снимки нет — источник переживает, граф пересчитывается заново.
+    dota::rx::Signal<int> a(2);
+    int last = 0, runs = 0;
+    {
+      dota::rx::Computed<int> sum([&]() -> int { return a.Get() * 3; });
+      dota::forms::Effect fx([&]() {
+        last = sum.Get();
+        ++runs;
+      });
+      CHECK(fx.Poll() && runs == 1 && last == 6);
+    } // выгрузка графа: источник a жив
+    {
+      dota::rx::Computed<int> sum([&]() -> int { return a.Get() * 3; });
+      dota::forms::Effect fx([&]() {
+        last = sum.Get();
+        ++runs;
+      });
+      CHECK(fx.Poll() && runs == 2 && last == 6); // пересчёт заново
+    }
+  }
+  {
+    // Actor: сохранения почты нет — drain + replay на свежей таблице дают
+    // тот же результат (детерминизм переигрывания после K).
+    int got[2] = {-1, -1};
+    int n = 0;
+    auto handler = [&](const int &key, const sam212::M212 &m) {
+      (void)key;
+      if (n < 2)
+        got[n++] = m.seq;
+    };
+    dota::forms::ActorTable<int, sam212::M212, decltype(handler), 4, 8> a1(
+        handler, dota::Hash64Str("sam212-ar1"));
+    CHECK(a1.Send(1, sam212::M212{10}) && a1.Send(1, sam212::M212{11}));
+    CHECK(a1.Pump(1) == 1u); // K застала полудренаж: одно ушло, одно в почте
+    CHECK(a1.Pending() == 1u);
+    n = 0;
+    got[0] = got[1] = -1;
+    dota::forms::ActorTable<int, sam212::M212, decltype(handler), 4, 8> a2(
+        handler, dota::Hash64Str("sam212-ar2"));
+    CHECK(a2.Send(1, sam212::M212{10}) && a2.Send(1, sam212::M212{11}));
+    CHECK(a2.Pump(10) == 2u);
+    CHECK(n == 2 && got[0] == 10 && got[1] == 11);
+    CHECK(a2.Pending() == 0u);
+  }
+  {
+    // Script: Stop + EnsureRunning — старт с начального кадра (причина
+    // останова залогирована в поле, задача идёт заново).
+    dota::Script s;
+    bool done = false;
+    CHECK(sam212::RunScriptUntilDone(s, sam212::FlagTask212(&done)) >= 0);
+    CHECK(done);
+    s.Stop(dota::CancelReason::Unload);
+    CHECK(s.Reason() == dota::CancelReason::Unload);
+    done = false; // «перезагрузка»: та же задача стартует с начала
+    CHECK(sam212::RunScriptUntilDone(s, sam212::FlagTask212(&done)) >= 0);
+    CHECK(done && !s.IsRunning());
+    s.Stop(dota::CancelReason::Unload);
+  }
+  // Think/On/Systems состояния вне хоста не держат: Think — чистая функция
+  // тика (блок 1), подписки On — RAII хоста (блок 3), фильтры Systems —
+  // чистые функции образа (блок 7). Отдельных снимков им не нужно.
+
+  std::printf("[Suite SAM-212] PASSED\\n");
+  return true;
+}
+
 // SAM-203 [plan v3 B3-15]: реактивность, ECS-фильтры, Elm, акторы, графы —
 // всё поверх кирпичей с общей трассой (B3-13).
 bool RunSuiteSam203() {
@@ -44201,6 +44864,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteSam203();
   ok = ok && RunSuiteSam211();
+  ok = ok && RunSuiteSam212(host, api);
   ok = ok && RunSuiteSam218();
   ok = ok && RunSuiteSam223();
   ok = ok && RunSuiteSam221(host);
