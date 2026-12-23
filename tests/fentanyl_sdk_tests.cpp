@@ -30552,15 +30552,42 @@ bool RunSuiteSam240() {
     CHECK(tree::MctsStep(m, 1u));
     CHECK(tree::MctsBest(m).has && m.evals == 1u);
     m.cfg.max_nodes = 1u;
-    tree::MctsStep(m, 100u);
+    CHECK(!tree::MctsStep(m, 100u));
     CHECK(m.evals == 1u && tree::MctsBest(m).has);
     tree::Minimax s =
         tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
     CHECK(tree::MinimaxStep(s, 1u));
     CHECK(tree::MinimaxBest(s).has && s.evals == 1u);
     s.cfg.max_nodes = 1u;
-    tree::MinimaxStep(s, 100u);
+    CHECK(!tree::MinimaxStep(s, 100u));
     CHECK(s.evals == 1u && tree::MinimaxBest(s).has);
+  }
+
+  // 5b. uct_c<=0 клемпится к дефолту: иначе насыщенный while висит (UCB с
+  // c<=0 не берёт отстающую руку, а возврат true ждёт её визита).
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::TreeCfg bad{};
+    bad.uct_c = 0.0f;
+    tree::Mcts m = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), bad);
+    CHECK(m.tcfg.uct_c == tree::kDefaultUctC);
+    int guard = 0;
+    while (tree::MctsStep(m, 1u) && guard < 100)
+      ++guard;
+    CHECK(tree::MctsBest(m).has && m.evals == 2u);
+    CHECK(m.best_plan.steps[0].kind == sim::PlanStepKind::Cast);
+    // Публичная мутация между тиками тоже реклемпится.
+    m.tcfg.uct_c = -1.0f;
+    tree::MctsNextTick(m, root);
+    tree::MctsStep(m, 1u);
+    CHECK(m.tcfg.uct_c == tree::kDefaultUctC);
   }
 
   // 6. Повтор между тиками (I-21): тёплый тик дешевле пересчёта с нуля.
@@ -30639,6 +30666,34 @@ bool RunSuiteSam240() {
       tree::MinimaxNextTick(s, root);
       CHECK(tree::MinimaxStep(s, 1u));
     }
+  }
+
+  // 8. Широкое пространство (>64 записей кэша): 8 комбинаций x Random(9) =
+  // 72 листа; чанки по 40 узлов завершаются за два шага, Best — Cast.
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 8u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    for (uint32_t k = 1u; k < 8u; ++k)
+      opts[0].options[k] = sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex,
+                                         Vec3{200.0f + static_cast<float>(k), 0.0f, 0.0f},
+                                         0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::TreeCfg one{};
+    one.max_depth = 1u;
+    one.enemy_mode = tree::EnemyMode::Random;
+    tree::Minimax st =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 9u), one);
+    CHECK(st.combos == 8u);
+    int guard = 0;
+    while (tree::MinimaxStep(st, 40u) && guard < 1000)
+      ++guard;
+    CHECK(st.depth_done == 1u);
+    CHECK(st.evals == 72u);
+    CHECK(tree::MinimaxBest(st).has);
+    CHECK(st.best_plan.steps[0].kind == sim::PlanStepKind::Cast);
   }
 
   std::printf("[Suite SAM-240] PASSED\\n");

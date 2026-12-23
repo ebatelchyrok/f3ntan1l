@@ -33,6 +33,9 @@
 // shortcut: uct_c по умолчанию под оценки масштаба ~[0,1] (веса ScoreCard —
 // дело автора); между тиками точен только кэш (ключи с хешем корня и
 // отпечатком конфига), статистика рук сбрасывается;
+// shortcut: рабочее множество шире 64 записей кэша перемалывается дольше
+// (кольцо вытесняет ранние листья, чанки с малым бюджетом переоценивают их);
+// держать чанки побольше или max_depth=1 для широких пространств;
 // shortcut: Mcts/Minimax ~11-14 КБ (корень World + таблицы): держать в арене
 // ветви, статике или поле плагина, не на глубоком стеке; кадр TreeMaxNode —
 // до двух форков World (~16 КБ) на уровень, глубина ≤ kMaxTreeDepth (≤4),
@@ -560,6 +563,10 @@ inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
   st.root = root;
   st.cfg = cfg;
   st.tcfg = tcfg;
+  // Клемп uct_c: неположительный/NaN/inf вешает насыщенный while (UCB с c<=0
+  // не берёт отстающую руку, а возврат true ждёт её визита).
+  if (!(st.tcfg.uct_c > 0.0f) || !(st.tcfg.uct_c < kTreeInf))
+    st.tcfg.uct_c = kDefaultUctC;
   if (p.own_count > 0u && p.own_count <= sim::kMaxOwnUnits && p.own != nullptr &&
       p.options != nullptr) {
     st.own_count = p.own_count;
@@ -599,6 +606,9 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
     return false;
   if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
     return false;
+  // Реклемп публичной мутации tcfg (как max_depth в MinimaxStep).
+  if (!(st.tcfg.uct_c > 0.0f) || !(st.tcfg.uct_c < kTreeInf))
+    st.tcfg.uct_c = kDefaultUctC;
   st.key_base = detail::TreeMix(st.root_hash, detail::TreeCfgTag(st.cfg, st.tcfg.max_depth));
   const uint32_t runs_all = sim::detail::RunCount(st.cfg);
   const uint32_t runs =
@@ -832,7 +842,9 @@ inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
 // глубина заменяет младшую, а не максимизируется с ней); частичная глубина
 // фиксирует готовые комбинации этой глубины, остальные пропускаются; пустая
 // глубина (ни одной готовой комбинации) Best не трогает; итог — true, пока
-// углубление не завершено.
+// углубление не завершено И остался запас max_nodes/срок (конвенция
+// sim_search: фронт && узлы < max_nodes && !timeout — иначе чанкованный while
+// виснет на исчерпанном лимите без прогресса).
 // Low-level: TreeMaxNode (форки + ApplyPlan/ApplyEnemyBehavior/Advance),
 // вербов нет.
 // Cost: O(budget x (строки + strikes)) + рекурсия глубины ≤ 4, без аллокаций.
@@ -878,6 +890,13 @@ inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
       break;
     st.depth_done = d;
   }
+  // Запас исчерпан — фронта нет, даже если глубина не закрыта: каждый следующий
+  // вызов тоже встанет на том же guard без прогресса (и deadline внутри шага
+  // даёт false сразу, а не со следующего вызова).
+  if (st.evals >= st.cfg.max_nodes)
+    return false;
+  if (st.deadline_at > 0.0 && ::fn::HasClock() && ::fn::NowSeconds() >= st.deadline_at)
+    return false;
   return st.depth_done < st.tcfg.max_depth;
 }
 
