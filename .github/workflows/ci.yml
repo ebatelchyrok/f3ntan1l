@@ -130,6 +130,11 @@ jobs:
       - name: API docs completeness gate
         if: ${{ !cancelled() }}
         run: just docs-check
+      # SAM-223 (plan_v3 U-24/B4-7): locale files cover every UI key;
+      # en.json is the complete fallback language.
+      - name: locale completeness gate
+        if: ${{ !cancelled() }}
+        run: just locales-check
       # SAM-164 (plan_v3 K-05): verb-descriptor snapshot (X rows + groups).
       - name: API verb descriptors snapshot
         if: ${{ !cancelled() }}

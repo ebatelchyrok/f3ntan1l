@@ -41,6 +41,10 @@ honest boundary (a signature proves origin, not benign intent).
 
 Usage:
   python3 tools/f3p.py --self-test   # error cases + round-trip, no artifacts
+
+Version evolution (SAM-237): format versions, forward migration with a
+backup first, and user-facing incompatibility messages live in
+tools/formats.py (`probe`/`migrate`/`explain f3p F3P_01`).
 """
 
 from __future__ import annotations
@@ -93,6 +97,12 @@ REQUIRED_FILES = (".f3n.manifest", "plugin.obj", "sig")
 REQUIRED_DIRS = ("meta/",)
 OPTIONAL_DIRS = ("rules/", "tables/", "locale/", "assets/")
 OPTIONAL_FILES = ("CHANGELOG.md",)
+# SAM-223 (plan_v3 U-24/B4-7): translation files live in locale/<lang>.json.
+# locale/en.json is the main language and the runtime fallback: it must exist
+# whenever locale/ is non-empty and must cover every key used by the other
+# languages. Partial non-English files are allowed: the SDK Resolve() falls
+# back to English and the host journals the miss (see dota/locale.hpp).
+LOCALE_FALLBACK = "locale/en.json"
 
 HONEST_BOUNDARY = (
     "Signing and isolation protect against corruption and substitution, "
@@ -319,6 +329,67 @@ def _iter_package_files(src_dir: Path) -> list[Path]:
     return out
 
 
+def _parse_locale_file(name: str, data: bytes) -> dict[str, str]:
+    """Parse one locale/<lang>.json file (string->non-empty-string map)."""
+    try:
+        obj = json.loads(data.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as e:
+        raise F3PError("F3P_02", f"corrupt package: locale file {name!r} unreadable ({e})")
+    if (
+        not isinstance(obj, dict)
+        or not obj
+        or any(
+            not isinstance(k, str) or not k or not isinstance(v, str) or not v
+            for k, v in obj.items()
+        )
+    ):
+        raise F3PError(
+            "F3P_05",
+            f"invalid manifest: locale file {name!r} must be a non-empty string->string object",
+        )
+    return obj
+
+
+def _check_locales(files: dict[str, bytes]) -> list[str]:
+    """Validate locale/*.json entries. Returns fallback warnings.
+
+    Hard rules (raise): en.json missing while locale/ is non-empty, en.json
+    missing a key used by another language. Soft: other languages may lag
+    behind en.json (warning per file, runtime Resolve falls back + journals).
+    """
+    loc = {n: d for n, d in files.items() if n.startswith("locale/") and not n.endswith("/")}
+    if not loc:
+        return []
+    if LOCALE_FALLBACK not in loc:
+        raise F3PError(
+            "F3P_05", "invalid manifest: locale/ without locale/en.json fallback"
+        )
+    ref = _parse_locale_file(LOCALE_FALLBACK, loc[LOCALE_FALLBACK])
+    parsed: dict[str, dict[str, str]] = {}
+    for name in sorted(loc):
+        if name == LOCALE_FALLBACK:
+            continue
+        parsed[name] = _parse_locale_file(name, loc[name])
+    union: set[str] = set(ref)
+    for table in parsed.values():
+        union |= set(table)
+    missing_en = sorted(union - set(ref))
+    if missing_en:
+        raise F3PError(
+            "F3P_05",
+            "invalid manifest: locale/en.json misses keys: " + ", ".join(missing_en),
+        )
+    warnings = []
+    for name in sorted(parsed):
+        missing = sorted(union - set(parsed[name]))
+        if missing:
+            warnings.append(
+                f"{name}: missing {len(missing)} key(s), falls back to English: "
+                + ", ".join(missing)
+            )
+    return warnings
+
+
 def _check_src_layout(src: Path) -> None:
     # Early refusal: anything pack cannot verify must not become a package.
     for p in sorted(src.rglob("*")):
@@ -352,6 +423,15 @@ def pack(src_dir: str | Path, out_path: str | Path) -> None:
     _check_src_layout(src)
     _check_image_link(obj.read_bytes(), req, opt)
     _check_manifest_shape(man, req, opt)
+    _check_locales(
+        {
+            p.relative_to(src).as_posix(): p.read_bytes()
+            for p in (src / "locale").rglob("*")
+            if p.is_file()
+        }
+        if (src / "locale").is_dir()
+        else {}
+    )
 
     files: dict[str, str] = {}
     for rel in _iter_package_files(src):
@@ -491,6 +571,7 @@ def verify(
     req, opt = _check_caps_shape(man)
     _check_manifest_shape(man, req, opt)
     _check_image_link(entries["plugin.obj"], req, opt)
+    locale_warnings = _check_locales(content)
 
     # --- Trust: v1 has no crypto backend, so signatures NEVER buy
     # catalog/local. Claimed key_ids are reported unverified; a forged
@@ -521,6 +602,7 @@ def verify(
         "trust": "unsigned",
         "warning": warning,
         "unverified_signatures": claimed,
+        "locale_warnings": locale_warnings,
     }
 
 
@@ -866,6 +948,53 @@ def self_test() -> int:
         entries["meta/"] = b""
         _rezip_with(_resign(entries), me)
         expect_code(lambda: verify(me), "F3P_02", "empty meta/")
+        # SAM-223 locales: partial ru packs fine, verify warns with the
+        # fallback list (runtime Resolve falls back to English + journals).
+        loc = t / "loc"
+        loc.mkdir()
+        _write_author_dir(loc)
+        (loc / "locale").mkdir()
+        (loc / "locale" / "en.json").write_text(
+            json.dumps({"a.b": "A", "c.d": "C"}), encoding="utf-8"
+        )
+        (loc / "locale" / "ru.json").write_text(
+            json.dumps({"a.b": "A-ru"}), encoding="utf-8"
+        )
+        lpkg = t / "loc.f3p"
+        pack(loc, lpkg)
+        rep_l = verify(lpkg)
+        check(
+            rep_l["locale_warnings"]
+            == ["locale/ru.json: missing 1 key(s), falls back to English: c.d"],
+            "partial locale warns with fallback list",
+        )
+        # A key used by ru but missing in en breaks the fallback: pack refuses.
+        (loc / "locale" / "ru.json").write_text(
+            json.dumps({"a.b": "A-ru", "e.f": "E-ru"}), encoding="utf-8"
+        )
+        expect_code(
+            lambda: pack(loc, t / "loc2.f3p"), "F3P_05", "en.json misses package key"
+        )
+        # locale/ without en.json: no fallback, pack refuses.
+        (loc / "locale" / "en.json").unlink()
+        expect_code(
+            lambda: pack(loc, t / "loc3.f3p"),
+            "F3P_05",
+            "locale without en.json fallback",
+        )
+        # Broken locale json smuggled past pack (re-signed): verify refuses.
+        (loc / "locale" / "en.json").write_text(
+            json.dumps({"a.b": "A"}), encoding="utf-8"
+        )
+        (loc / "locale" / "ru.json").write_text(
+            json.dumps({"a.b": "A-ru"}), encoding="utf-8"
+        )
+        lb = t / "lb.f3p"
+        pack(loc, lb)
+        entries = _read_entries(lb)
+        entries["locale/ru.json"] = b"{broken"
+        _rezip_with(_resign(entries), lb)
+        expect_code(lambda: verify(lb), "F3P_02", "broken locale json")
     print("self-test: OK" if failures == 0 else f"self-test: {failures} FAILURES")
     return 1 if failures else 0
 

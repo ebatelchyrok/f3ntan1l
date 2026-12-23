@@ -17,6 +17,7 @@
 #include <dota/nav_anim.hpp>
 #include <dota/nav_async.hpp>
 #include <dota/net_messages.hpp>
+#include <dota/order_rules.hpp>
 #include <dota/proto_wire.hpp>
 #include <dota/q.hpp>
 #include <dota/reload.hpp>
@@ -25,9 +26,14 @@
 #include <dota/services.hpp>
 #include <dota/systems.hpp>
 #include <dota/units.hpp>
+#include <dota/access.hpp>
+#include <dota/locale.hpp>
+#include <dota/user_panel.hpp>
 #include <dota/settings_registry.hpp>
 #include <dota/raw.hpp>
 #include <fn/bench.hpp>
+#include <fn/bt.hpp>
+#include <fn/chart.hpp>
 #include <fn/clock.hpp>
 #include <fn/compat.hpp>
 #include <fn/deque.hpp>
@@ -62,6 +68,7 @@
 #include <fn/sync_send.hpp>
 #include <fn/test.hpp>
 #include <fn/timers.hpp>
+#include <fn/type_hash.hpp>
 #include <fn/units.hpp>
 #include <fn/views.hpp>
 #include "scenario_dsl.hpp"
@@ -965,6 +972,7 @@ TestHeroEntitySet PopulateOmniMockWorld(const HostBindings &host,
   courier_info.pos = {-200.0f, 0.0f, 128.0f};
   courier_info.hp = 150.0f;
   courier_info.max_hp = 150.0f;
+  courier_info.move_speed = 350.0f;
   s.courier = host.MockSpawnUnit(&courier_info, "npc_dota_courier",
                                  "C_DOTA_Unit_Courier", false);
   SetSchema(host, s.courier, "m_hOwnerEntity", ToCHandle(s.hero));
@@ -35277,6 +35285,1664 @@ bool RunSuiteSam199(const HostBindings &host,
   return true;
 }
 
+namespace sam202 {
+
+// Теги вместо строк: тип состояния/узла/события — имя в трассе (Y-08/Y-09).
+struct ChartA {};
+struct Root {};
+struct A {};
+struct A1 {};
+struct A2 {};
+struct B {};
+struct Ev1 {};
+struct Ev2 {};
+struct ChartP {};
+struct P {};
+struct R1 {};
+struct A1p {};
+struct A2p {};
+struct R2 {};
+struct B1 {};
+struct ChartH {};
+struct H {};
+struct H1 {};
+struct H2 {};
+struct X {};
+struct ChartT {};
+struct T {};
+struct U {};
+struct ChartD {};
+struct Work {};
+struct Done {};
+struct ChartK {};
+struct W1 {};
+struct W2 {};
+struct Retreat {};
+struct EvRetreat {};
+struct TreeE {};
+struct LeafOk {};
+struct LeafFail {};
+struct LeafRun {};
+struct LeafCount {};
+struct LeafFlaky {};
+struct CondFlag {};
+struct BoardTag {};
+struct ChartC {};
+struct CWork {};
+struct CDone {};
+struct EvC {};
+struct EvG {};
+struct BenchTag {};
+struct BenchLeaf {};
+
+struct ChartLog {
+  bool allow = true;
+  uint64_t enter[16] = {};
+  uint8_t n_enter = 0;
+  uint64_t exit[16] = {};
+  uint8_t n_exit = 0;
+  void Enter(uint64_t t) noexcept {
+    if (n_enter < 16)
+      enter[n_enter++] = t;
+  }
+  void Exit(uint64_t t) noexcept {
+    if (n_exit < 16)
+      exit[n_exit++] = t;
+  }
+};
+
+bool AllowGuard(const void *ctx) noexcept {
+  return static_cast<const ChartLog *>(ctx)->allow;
+}
+
+void LogEnterA(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<A>());
+}
+void LogExitA(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Exit(fn::TypeId<A>());
+}
+void LogEnterA1(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<A1>());
+}
+void LogExitA1(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Exit(fn::TypeId<A1>());
+}
+void LogEnterA2(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<A2>());
+}
+void LogExitA2(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Exit(fn::TypeId<A2>());
+}
+void LogEnterB(void *ctx, float now) noexcept {
+  (void)now;
+  static_cast<ChartLog *>(ctx)->Enter(fn::TypeId<B>());
+}
+
+struct LeafCtx {
+  int calls = 0;
+  int fails_left = 0;
+  int running_left = 0;
+  bool cond = true;
+  fn::chart::Chart *chart = nullptr;
+  uint64_t chart_event = 0;
+};
+
+fn::BrickStatus OkLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Success;
+}
+fn::BrickStatus FailLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Failure;
+}
+fn::BrickStatus RunLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Running;
+}
+fn::BrickStatus RunThenOkLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  auto *c = static_cast<LeafCtx *>(ctx);
+  ++c->calls;
+  if (c->running_left > 0) {
+    --c->running_left;
+    return fn::BrickStatus::Running;
+  }
+  return fn::BrickStatus::Success;
+}
+fn::BrickStatus FlakyLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  auto *c = static_cast<LeafCtx *>(ctx);
+  ++c->calls;
+  if (c->fails_left > 0) {
+    --c->fails_left;
+    return fn::BrickStatus::Failure;
+  }
+  return fn::BrickStatus::Success;
+}
+fn::BrickStatus ChartLeaf(void *ctx, float now, float dt) noexcept {
+  (void)dt;
+  auto *c = static_cast<LeafCtx *>(ctx);
+  return c->chart->Tick(c->chart_event, ctx, now);
+}
+fn::BrickStatus IdleLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Idle; // нарушение контракта листа (Y-09)
+}
+fn::BrickStatus CancelledLeaf(void *ctx, float now, float dt) noexcept {
+  (void)now;
+  (void)dt;
+  ++static_cast<LeafCtx *>(ctx)->calls;
+  return fn::BrickStatus::Cancelled; // тоже нарушение контракта (Y-09)
+}
+
+// Счётчик входов/выходов с порядком (регрессия раундов 1-2: дубли EnterPath,
+// порядок ExitScope, повторные on_enter из RepairParallels).
+struct CountCtx {
+  int n_enter = 0;
+  int n_exit = 0;
+  uint64_t enters[16] = {};
+  uint8_t n_en = 0;
+  uint64_t exits[16] = {};
+  uint8_t n_ex = 0;
+};
+template <uint64_t V>
+void RecEnter(void *ctx, float now) noexcept {
+  (void)now;
+  auto *c = static_cast<CountCtx *>(ctx);
+  ++c->n_enter;
+  if (c->n_en < 16)
+    c->enters[c->n_en++] = V;
+}
+template <uint64_t V>
+void RecExit(void *ctx, float now) noexcept {
+  (void)now;
+  auto *c = static_cast<CountCtx *>(ctx);
+  ++c->n_exit;
+  if (c->n_ex < 16)
+    c->exits[c->n_ex++] = V;
+}
+bool CondLeaf(const void *ctx) noexcept {
+  return static_cast<const LeafCtx *>(ctx)->cond;
+}
+
+struct GuardTreeCtx {
+  fn::bt::Tree *tree = nullptr;
+  void *tctx = nullptr;
+  float now = 0.0f;
+  float dt = 0.0f;
+};
+bool TreeGuard(const void *ctx) noexcept {
+  auto *g = static_cast<const GuardTreeCtx *>(ctx);
+  return g->tree->Tick(0, g->tctx, g->now, g->dt) ==
+         fn::BrickStatus::Success;
+}
+
+// Фикстура A: вложенность + события + guard (A1->A2 на Ev1, A->B на Ev2).
+static constexpr fn::chart::StateDesc kChartAStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<A>(),
+     .parent = 0,
+     .initial = 2,
+     .on_enter = LogEnterA,
+     .on_exit = LogExitA},
+    {.type = fn::TypeId<A1>(),
+     .parent = 1,
+     .on_enter = LogEnterA1,
+     .on_exit = LogExitA1},
+    {.type = fn::TypeId<A2>(),
+     .parent = 1,
+     .on_enter = LogEnterA2,
+     .on_exit = LogExitA2},
+    {.type = fn::TypeId<B>(), .parent = 0, .on_enter = LogEnterB},
+};
+static constexpr fn::chart::TransDesc kChartATrans[] = {
+    {.from = 2,
+     .to = 3,
+     .event = fn::TypeId<Ev1>(),
+     .guard = AllowGuard},
+    {.from = 1, .to = 4, .event = fn::TypeId<Ev2>()},
+};
+
+// Фикстура P: параллельные регионы R1{a1,a2} + R2{b1}.
+static constexpr fn::chart::StateDesc kChartPStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<P>(), .parent = 0, .flags = fn::chart::kChartParallel},
+    {.type = fn::TypeId<R1>(), .parent = 1, .initial = 3},
+    {.type = fn::TypeId<A1p>(), .parent = 2},
+    {.type = fn::TypeId<A2p>(), .parent = 2},
+    {.type = fn::TypeId<R2>(), .parent = 1, .initial = 6},
+    {.type = fn::TypeId<B1>(), .parent = 5},
+};
+static constexpr fn::chart::TransDesc kChartPTrans[] = {
+    {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура H: history (вход в H — запомненный ребёнок, иначе initial h2).
+static constexpr fn::chart::StateDesc kChartHStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<H>(),
+     .parent = 0,
+     .initial = 3,
+     .flags = fn::chart::kChartHistory},
+    {.type = fn::TypeId<H1>(), .parent = 1},
+    {.type = fn::TypeId<H2>(), .parent = 1},
+    {.type = fn::TypeId<X>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kChartHTrans[] = {
+    {.from = 3, .to = 2, .event = fn::TypeId<Ev1>()},
+    {.from = 1, .to = 4, .event = fn::TypeId<Ev2>()},
+    {.from = 4, .to = 1, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура T: таймаут After (T->U через 1.0 c).
+static constexpr fn::chart::StateDesc kChartTStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<T>(), .parent = 0},
+    {.type = fn::TypeId<U>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kChartTTrans[] = {
+    {.from = 1, .to = 2, .timeout_sec = 1.0f},
+};
+
+// Фикстура D: терминал (Work->Done на Ev; Done — Success, липкий).
+static constexpr fn::chart::StateDesc kChartDStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<Work>(), .parent = 0},
+    {.type = fn::TypeId<Done>(),
+     .parent = 0,
+     .flags = fn::chart::kChartTerminal | fn::chart::kChartTerminalOk},
+};
+static constexpr fn::chart::TransDesc kChartDTrans[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура K: kAny (из любого состояния — в Retreat).
+static constexpr fn::chart::StateDesc kChartKStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<W1>(), .parent = 0},
+    {.type = fn::TypeId<W2>(), .parent = 0},
+    {.type = fn::TypeId<Retreat>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kChartKTrans[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<Ev1>()},
+    {.from = fn::chart::kChartAny,
+     .to = 3,
+     .event = fn::TypeId<EvRetreat>()},
+};
+
+// Плохие спеки: два корня / from вне диапазона / параллель без детей /
+// таймаут с kAny.
+static constexpr fn::chart::StateDesc kBadTwoRoots[] = {
+    {.type = 1, .parent = -1}, {.type = 2, .parent = -1},
+};
+static constexpr fn::chart::TransDesc kBadFrom[] = {
+    {.from = 9, .to = 0, .event = 1},
+};
+static constexpr fn::chart::StateDesc kBadParStates[] = {
+    {.type = 1, .parent = -1, .initial = 1},
+    {.type = 2, .parent = 0, .flags = fn::chart::kChartParallel},
+};
+static constexpr fn::chart::TransDesc kBadAnyTimeout[] = {
+    {.from = fn::chart::kChartAny, .to = 0, .timeout_sec = 1.0f},
+};
+
+// Фикстура C: вложенный автомат для композиции (Work->Done на EvC).
+static constexpr fn::chart::StateDesc kChartCStates[] = {
+    {.type = fn::TypeId<Root>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<CWork>(), .parent = 0},
+    {.type = fn::TypeId<CDone>(),
+     .parent = 0,
+     .flags = fn::chart::kChartTerminal | fn::chart::kChartTerminalOk},
+};
+static constexpr fn::chart::TransDesc kChartCTrans[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<EvC>()},
+};
+
+// Фикстура Deep: глубокий таргет B->A1 (вход ровно один, без дубля листа).
+static constexpr fn::chart::StateDesc kDeepStates[] = {
+    {.type = 100, .parent = -1, .initial = 1},
+    {.type = 101,
+     .parent = 0,
+     .initial = 2,
+     .on_enter = RecEnter<101>,
+     .on_exit = RecExit<101>},
+    {.type = 102,
+     .parent = 1,
+     .on_enter = RecEnter<102>,
+     .on_exit = RecExit<102>},
+    {.type = 103,
+     .parent = 0,
+     .on_enter = RecEnter<103>,
+     .on_exit = RecExit<103>},
+};
+static constexpr fn::chart::TransDesc kDeepTrans[] = {
+    {.from = 1, .to = 3, .event = fn::TypeId<Ev1>()},
+    {.from = 3, .to = 2, .event = fn::TypeId<Ev2>()},
+};
+
+// Фикстура PExit: параллель с хуками везде (порядок выхода на Reset).
+static constexpr fn::chart::StateDesc kPExitStates[] = {
+    {.type = 200, .parent = -1, .initial = 1},
+    {.type = 201,
+     .parent = 0,
+     .flags = fn::chart::kChartParallel,
+     .on_enter = RecEnter<201>,
+     .on_exit = RecExit<201>},
+    {.type = 202,
+     .parent = 1,
+     .initial = 3,
+     .on_enter = RecEnter<202>,
+     .on_exit = RecExit<202>},
+    {.type = 203,
+     .parent = 2,
+     .on_enter = RecEnter<203>,
+     .on_exit = RecExit<203>},
+    {.type = 204,
+     .parent = 2,
+     .on_enter = RecEnter<204>,
+     .on_exit = RecExit<204>},
+    {.type = 205,
+     .parent = 1,
+     .initial = 6,
+     .on_enter = RecEnter<205>,
+     .on_exit = RecExit<205>},
+    {.type = 206,
+     .parent = 5,
+     .on_enter = RecEnter<206>,
+     .on_exit = RecExit<206>},
+};
+// Второй ребёнок R1 достижим только переходом (иначе Validate откажет).
+static constexpr fn::chart::TransDesc kPExitTrans[] = {
+    {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура AsymExit: асимметричная параллель P[R1{a}, R2{M{b}}] — выход на
+// Reset обязан идти по глубине дерева, а не по расстоянию от листа (иначе P
+// выходит раньше потомка R2 соседнего региона).
+static constexpr fn::chart::StateDesc kAsymExitStates[] = {
+    {.type = 610, .parent = -1, .initial = 1},
+    {.type = 611,
+     .parent = 0,
+     .flags = fn::chart::kChartParallel,
+     .on_enter = RecEnter<611>,
+     .on_exit = RecExit<611>},
+    {.type = 612,
+     .parent = 1,
+     .initial = 3,
+     .on_enter = RecEnter<612>,
+     .on_exit = RecExit<612>},
+    {.type = 613,
+     .parent = 2,
+     .on_enter = RecEnter<613>,
+     .on_exit = RecExit<613>},
+    {.type = 614,
+     .parent = 1,
+     .initial = 5,
+     .on_enter = RecEnter<614>,
+     .on_exit = RecExit<614>},
+    {.type = 615,
+     .parent = 4,
+     .initial = 6,
+     .on_enter = RecEnter<615>,
+     .on_exit = RecExit<615>},
+    {.type = 616,
+     .parent = 5,
+     .on_enter = RecEnter<616>,
+     .on_exit = RecExit<616>},
+};
+
+// Фикстура NoInit: композит с детьми без initial (Validate обязан отказать).
+static constexpr fn::chart::StateDesc kNoInitStates[] = {
+    {.type = 300, .parent = -1, .initial = 1},
+    {.type = 301, .parent = 0},
+    {.type = 302, .parent = 1},
+};
+
+// Фикстура Unreach: поддерево B достижимо только из самого себя.
+static constexpr fn::chart::StateDesc kUnreachStates[] = {
+    {.type = 400, .parent = -1, .initial = 1},
+    {.type = 401, .parent = 0},
+    {.type = 402, .parent = 0, .initial = 3},
+    {.type = 403, .parent = 2},
+    {.type = 404, .parent = 2},
+};
+static constexpr fn::chart::TransDesc kUnreachTrans[] = {
+    {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура Wide: переход a->Y в параллель на 4 листа при уцелевшем b
+// (4 + 1 > kChartMaxRegions: Validate обязан отказать).
+static constexpr fn::chart::StateDesc kWideStates[] = {
+    {.type = 500, .parent = -1, .initial = 1},
+    {.type = 501, .parent = 0, .flags = fn::chart::kChartParallel},
+    {.type = 502, .parent = 1, .initial = 3},
+    {.type = 503, .parent = 2},
+    {.type = 504, .parent = 2, .flags = fn::chart::kChartParallel},
+    {.type = 505, .parent = 4},
+    {.type = 506, .parent = 4},
+    {.type = 507, .parent = 4},
+    {.type = 508, .parent = 4},
+    {.type = 509, .parent = 1, .initial = 10},
+    {.type = 510, .parent = 9},
+};
+static constexpr fn::chart::TransDesc kWideTrans[] = {
+    {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура Narrow: та же форма, но Y на 2 листа (2 + 1 <= капа: валидна,
+// рантайм входит без потерь и повторных on_enter).
+static constexpr fn::chart::StateDesc kNarrowStates[] = {
+    {.type = 500, .parent = -1, .initial = 1},
+    {.type = 501, .parent = 0, .flags = fn::chart::kChartParallel},
+    {.type = 502, .parent = 1, .initial = 3},
+    {.type = 503, .parent = 2},
+    {.type = 504,
+     .parent = 2,
+     .flags = fn::chart::kChartParallel,
+     .on_enter = RecEnter<504>},
+    {.type = 505, .parent = 4, .on_enter = RecEnter<505>},
+    {.type = 506, .parent = 4, .on_enter = RecEnter<506>},
+    {.type = 507, .parent = 1, .initial = 8},
+    {.type = 508, .parent = 7},
+};
+static constexpr fn::chart::TransDesc kNarrowTrans[] = {
+    {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
+};
+
+// Фикстура Overlap: регион R1 уже двинут (a->a2), переход P->X из
+// перекрывающего скоупа в том же Tick обязан пропускаться.
+static constexpr fn::chart::StateDesc kOverlapStates[] = {
+    {.type = 700, .parent = -1, .initial = 1},
+    {.type = 701, .parent = 0, .flags = fn::chart::kChartParallel},
+    {.type = 702, .parent = 1, .initial = 3},
+    {.type = 703, .parent = 2},
+    {.type = 704, .parent = 2},
+    {.type = 705, .parent = 1, .initial = 6},
+    {.type = 706, .parent = 5},
+    {.type = 707, .parent = 5},
+    {.type = 708, .parent = 0},
+};
+static constexpr fn::chart::TransDesc kOverlapTrans[] = {
+    {.from = 3, .to = 4, .event = fn::TypeId<Ev1>()},
+    {.from = 1, .to = 8, .event = fn::TypeId<Ev1>()},
+    {.from = 6, .to = 7, .event = fn::TypeId<Ev2>()},
+};
+
+// BT-фикстуры: композиты.
+static constexpr fn::bt::NodeDesc kSeqOk[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+};
+static constexpr fn::bt::NodeDesc kSeqFail[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+};
+static constexpr fn::bt::NodeDesc kSelOk[] = {
+    {.kind = fn::bt::Kind::Selector,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+};
+static constexpr fn::bt::NodeDesc kParAll[] = {
+    {.kind = fn::bt::Kind::Parallel,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafRun>(),
+     .leaf = RunThenOkLeaf},
+};
+static constexpr fn::bt::NodeDesc kParFail[] = {
+    {.kind = fn::bt::Kind::Parallel,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+};
+static constexpr fn::bt::NodeDesc kParOne[] = {
+    {.kind = fn::bt::Kind::Parallel,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .param = 1},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafFail>(),
+     .leaf = FailLeaf},
+    {.kind = fn::bt::Kind::Leaf, .key = fn::TypeId<LeafOk>(), .leaf = OkLeaf},
+};
+
+// BT-фикстура R: реактивный Sequence [cond, run] + memory-вариант.
+static constexpr fn::bt::NodeDesc kSeqReactive[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2,
+     .flags = fn::bt::kBtReactive},
+    {.kind = fn::bt::Kind::Condition,
+     .key = fn::TypeId<CondFlag>(),
+     .cond = CondLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafRun>(),
+     .leaf = RunThenOkLeaf},
+};
+static constexpr fn::bt::NodeDesc kSeqMemory[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<TreeE>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Condition,
+     .key = fn::TypeId<CondFlag>(),
+     .cond = CondLeaf},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafRun>(),
+     .leaf = RunThenOkLeaf},
+};
+
+bool HasTraceReason(const fn::Node &n, uint64_t reason) noexcept {
+  for (uint8_t i = 0; i < n.TraceSize(); ++i)
+    if (n.TraceAt(i).reason == reason)
+      return true;
+  return false;
+}
+
+} // namespace sam202
+
+bool RunSuiteSam202(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-202] statecharts + behavior trees in host (Y-08/Y-09)...\n");
+  using fn::BrickStatus;
+
+  // 1. TypeId: имя типа без строк — стабильно и различно.
+  {
+    CHECK(fn::TypeId<sam202::A1>() == fn::TypeId<sam202::A1>());
+    CHECK(fn::TypeId<sam202::A1>() != fn::TypeId<sam202::A2>());
+    CHECK(fn::TypeId<sam202::Ev1>() != fn::TypeId<sam202::Ev2>());
+    static_assert(fn::TypeId<sam202::A1>() != fn::TypeId<sam202::A2>());
+  }
+
+  // 2. Chart: вложенность, событие, guard, пузырь к родителю, порядок хуков.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                        fn::TypeId<sam202::ChartA>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.Status() == BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1>()));
+    CHECK(ch.IsActive(fn::TypeId<sam202::A>())); // предок активен
+    CHECK(!ch.IsActive(fn::TypeId<sam202::B>()));
+    // Guard держит переход.
+    cx.allow = false;
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1>()));
+    cx.allow = true;
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A2>()));
+    CHECK(!ch.IsActive(fn::TypeId<sam202::A1>()));
+    // Трасса: вход/выход/причина — ид типов, строк нет.
+    CHECK(ch.Trace().TraceSize() >= 1);
+    const fn::NodeTrace &t =
+        ch.Trace().TraceAt(ch.Trace().TraceSize() - 1);
+    CHECK(t.input == fn::TypeId<sam202::A1>());
+    CHECK(t.output == fn::TypeId<sam202::A2>());
+    CHECK(t.reason == fn::TypeId<sam202::Ev1>());
+    // Пузырь: из A2 событие Ev2 ловит переход A->B.
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev2>(), &cx, 0.3f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::B>()));
+    CHECK(!ch.IsActive(fn::TypeId<sam202::A>()));
+    // Порядок: выход A1 (первый переход), выход A2, выход A, вход B.
+    CHECK(cx.n_exit == 3);
+    CHECK(cx.exit[0] == fn::TypeId<sam202::A1>());
+    CHECK(cx.exit[1] == fn::TypeId<sam202::A2>());
+    CHECK(cx.exit[2] == fn::TypeId<sam202::A>());
+    CHECK(cx.n_enter >= 1 &&
+          cx.enter[cx.n_enter - 1] == fn::TypeId<sam202::B>());
+  }
+
+  // 3. Chart: параллельные регионы двигаются за один Tick независимо.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartPStates, 7, sam202::kChartPTrans, 1,
+                        fn::TypeId<sam202::ChartP>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1p>()));
+    CHECK(ch.IsActive(fn::TypeId<sam202::B1>()));
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(ch.IsActive(fn::TypeId<sam202::A2p>())); // регион R1 продвинулся
+    CHECK(ch.IsActive(fn::TypeId<sam202::B1>()));  // регион R2 не тронут
+  }
+
+  // 4. Chart: history возвращает запомненного ребёнка, а не initial.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartHStates, 5, sam202::kChartHTrans, 3,
+                        fn::TypeId<sam202::ChartH>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.IsActive(fn::TypeId<sam202::H2>())); // initial
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::H1>()));
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev2>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::X>()));
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.3f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::H1>())); // history, не initial H2
+    CHECK(!ch.IsActive(fn::TypeId<sam202::H2>()));
+  }
+
+  // 5. Chart: таймаут After срабатывает по часам вызывающего.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartTStates, 3, sam202::kChartTTrans, 1,
+                        fn::TypeId<sam202::ChartT>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.IsActive(fn::TypeId<sam202::T>()));
+    CHECK(ch.Tick(fn::chart::kNoEvent, &cx, 0.5f) == BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::T>()));
+    CHECK(ch.Tick(fn::chart::kNoEvent, &cx, 1.5f) == BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::U>()));
+    CHECK(sam202::HasTraceReason(ch.Trace(), fn::chart::detail::kReasonTimeout));
+  }
+
+  // 6. Chart: терминал липкий, событие после терминала игнорируется.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartDStates, 3, sam202::kChartDTrans, 1,
+                        fn::TypeId<sam202::ChartD>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    const uint32_t total0 = ch.Trace().TraceTotal();
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Success);
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.2f) ==
+          BrickStatus::Success); // залип, новых записей нет
+    CHECK(ch.Trace().TraceTotal() == total0 + 2); // переход + Complete
+    const fn::NodeTrace &t =
+        ch.Trace().TraceAt(ch.Trace().TraceSize() - 1);
+    CHECK(t.status == BrickStatus::Success);
+  }
+
+  // 7. Chart: kAny работает из любого листа.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartKStates, 4, sam202::kChartKTrans, 2,
+                        fn::TypeId<sam202::ChartK>());
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.Tick(fn::TypeId<sam202::EvRetreat>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam202::Retreat>()));
+    fn::chart::Chart ch2(sam202::kChartKStates, 4, sam202::kChartKTrans, 2,
+                         fn::TypeId<sam202::ChartK>());
+    ch2.Reset(&cx, 0.0f);
+    CHECK(ch2.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::W2>()));
+    CHECK(ch2.Tick(fn::TypeId<sam202::EvRetreat>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::Retreat>()));
+  }
+
+  // 8. Chart: плохие спеки отвергаются, хорошие принимаются.
+  {
+    fn::chart::Chart bad_roots(sam202::kBadTwoRoots, 2, nullptr, 0, 1);
+    CHECK(!bad_roots.Validate());
+    fn::chart::Chart bad_from(sam202::kChartAStates, 5, sam202::kBadFrom, 1, 1);
+    CHECK(!bad_from.Validate());
+    fn::chart::Chart bad_par(sam202::kBadParStates, 2, nullptr, 0, 1);
+    CHECK(!bad_par.Validate());
+    fn::chart::Chart bad_any(sam202::kChartTStates, 3, sam202::kBadAnyTimeout,
+                             1, 1);
+    CHECK(!bad_any.Validate());
+    fn::chart::Chart good(sam202::kChartAStates, 5, sam202::kChartATrans, 2, 1);
+    CHECK(good.Validate());
+  }
+
+  // 9. Chart: Save/Restore — продолжение с того же состояния; чужой снимок
+  // и обрезок отвергаются.
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                        fn::TypeId<sam202::ChartA>());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    uint8_t buf[256] = {};
+    size_t n = 0;
+    CHECK(ch.Save(buf, sizeof(buf), n) && n > 0 && n <= sizeof(buf));
+    size_t counted = 0;
+    CHECK(ch.Save(nullptr, 0, counted) && counted == n);
+    fn::chart::Chart ch2(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                         fn::TypeId<sam202::ChartA>());
+    ch2.Reset(&cx, 9.0f);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::A1>()));
+    CHECK(ch2.Restore(buf, n, 0.2f));
+    CHECK(ch2.IsActive(fn::TypeId<sam202::A2>())); // продолжили с A2
+    CHECK(ch2.Tick(fn::TypeId<sam202::Ev2>(), &cx, 0.3f) ==
+          BrickStatus::Running);
+    CHECK(ch2.IsActive(fn::TypeId<sam202::B>()));
+    // Чужой снимок и обрезок — false, конфиг цел.
+    fn::chart::Chart other(sam202::kChartPStates, 7, sam202::kChartPTrans, 1,
+                           fn::TypeId<sam202::ChartP>());
+    other.Reset(&cx, 0.0f);
+    CHECK(!other.Restore(buf, n, 0.0f));
+    CHECK(other.IsActive(fn::TypeId<sam202::A1p>()));
+    CHECK(!ch2.Restore(buf, n - 1, 0.0f));
+    CHECK(ch2.IsActive(fn::TypeId<sam202::B>()));
+  }
+
+  // 10. BT: Sequence/Selector/Parallel incl. порог.
+  {
+    sam202::LeafCtx cx{};
+    fn::bt::Tree seq(sam202::kSeqOk, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(seq.Validate());
+    CHECK(seq.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cx.calls == 2);
+    sam202::LeafCtx cx2{};
+    fn::bt::Tree seqf(sam202::kSeqFail, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(seqf.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(cx2.calls == 2); // ok отработал, fail завершил
+    sam202::LeafCtx cx3{};
+    fn::bt::Tree sel(sam202::kSelOk, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(sel.Tick(0, &cx3, 0.0f, 0.016f) == BrickStatus::Success);
+    sam202::LeafCtx cx4{};
+    fn::bt::Tree par(sam202::kParAll, 3, fn::TypeId<sam202::TreeE>());
+    cx4.running_left = 1;
+    CHECK(par.Tick(0, &cx4, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(par.Tick(0, &cx4, 0.016f, 0.016f) == BrickStatus::Success);
+    CHECK(cx4.calls == 4); // два тика x (ok + run)
+    sam202::LeafCtx cx5{};
+    fn::bt::Tree parf(sam202::kParFail, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(parf.Tick(0, &cx5, 0.0f, 0.016f) == BrickStatus::Failure);
+    sam202::LeafCtx cx6{};
+    fn::bt::Tree par1(sam202::kParOne, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(par1.Tick(0, &cx6, 0.0f, 0.016f) == BrickStatus::Success);
+  }
+
+  // 11. BT: реактивное условие прерывает Running-ветвь; memory — нет.
+  {
+    sam202::LeafCtx cx{};
+    cx.running_left = 5;
+    fn::bt::Tree t(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Validate());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(t.NodeStatus(2) == BrickStatus::Running);
+    cx.cond = false;
+    CHECK(t.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Failure);
+    CHECK(t.NodeStatus(2) == BrickStatus::Cancelled); // ветвь прервана
+    CHECK(sam202::HasTraceReason(t.Trace(), fn::bt::detail::kReasonPreempt));
+    sam202::LeafCtx cx2{};
+    cx2.running_left = 5;
+    fn::bt::Tree tm(sam202::kSeqMemory, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(tm.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Running);
+    cx2.cond = false;
+    CHECK(tm.Tick(0, &cx2, 0.016f, 0.016f) ==
+          BrickStatus::Running); // условие не перепроверено
+    CHECK(tm.NodeStatus(2) == BrickStatus::Running);
+  }
+
+  // 12. BT: декораторы Repeat/Retry/Timeout/Cooldown/Invert/Guard.
+  {
+    // Repeat(3): два Running, третий — Success; затем рестарт.
+    static constexpr fn::bt::NodeDesc kRepeat[] = {
+        {.kind = fn::bt::Kind::Repeat,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .param = 3},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx{};
+    fn::bt::Tree rep(kRepeat, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(rep.Validate());
+    CHECK(rep.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(rep.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Running);
+    CHECK(rep.Tick(0, &cx, 0.032f, 0.016f) == BrickStatus::Success);
+    CHECK(cx.calls == 3);
+    CHECK(rep.Tick(0, &cx, 0.048f, 0.016f) == BrickStatus::Running);
+    // Retry(2): два провала, затем успех.
+    static constexpr fn::bt::NodeDesc kRetry[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .param = 2},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::FlakyLeaf},
+    };
+    sam202::LeafCtx cx2{};
+    cx2.fails_left = 2;
+    fn::bt::Tree ret(kRetry, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(ret.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(ret.Tick(0, &cx2, 0.016f, 0.016f) == BrickStatus::Running);
+    CHECK(ret.Tick(0, &cx2, 0.032f, 0.016f) == BrickStatus::Success);
+    CHECK(cx2.calls == 3);
+    // Retry(1) над вечным провалом: провал после исчерпания.
+    sam202::LeafCtx cx2b{};
+    cx2b.fails_left = 100;
+    static constexpr fn::bt::NodeDesc kRetry1[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .param = 1},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::FlakyLeaf},
+    };
+    fn::bt::Tree ret1(kRetry1, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(ret1.Tick(0, &cx2b, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(ret1.Tick(0, &cx2b, 0.016f, 0.016f) == BrickStatus::Failure);
+    // Timeout(1.0): висящий лист сбрасывается по сроку.
+    static constexpr fn::bt::NodeDesc kTimeout[] = {
+        {.kind = fn::bt::Kind::Timeout,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .budget_sec = 1.0f},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafRun>(),
+         .leaf = sam202::RunLeaf},
+    };
+    sam202::LeafCtx cx3{};
+    fn::bt::Tree tmo(kTimeout, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(tmo.Tick(0, &cx3, 0.0f, 0.016f) == BrickStatus::Running);
+    CHECK(tmo.Tick(0, &cx3, 0.5f, 0.016f) == BrickStatus::Running);
+    CHECK(tmo.Tick(0, &cx3, 2.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(tmo.NodeStatus(1) == BrickStatus::Cancelled);
+    // Cooldown(10.0): повтор раньше срока не тикает ребёнка.
+    static constexpr fn::bt::NodeDesc kCooldown[] = {
+        {.kind = fn::bt::Kind::Cooldown,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .budget_sec = 10.0f},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx4{};
+    fn::bt::Tree cdn(kCooldown, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(cdn.Tick(0, &cx4, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cx4.calls == 1);
+    CHECK(cdn.Tick(0, &cx4, 1.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(cx4.calls == 1);
+    CHECK(cdn.Tick(0, &cx4, 11.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cx4.calls == 2);
+    // Invert: обмен Success/Failure.
+    static constexpr fn::bt::NodeDesc kInvert[] = {
+        {.kind = fn::bt::Kind::Invert,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafFail>(),
+         .leaf = sam202::FailLeaf},
+    };
+    sam202::LeafCtx cx5{};
+    fn::bt::Tree inv(kInvert, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(inv.Tick(0, &cx5, 0.0f, 0.016f) == BrickStatus::Success);
+    // Guard: ложь — Failure без тика; сброс Running-ребёнка при падении.
+    static constexpr fn::bt::NodeDesc kGuard[] = {
+        {.kind = fn::bt::Kind::Guard,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .cond = sam202::CondLeaf},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafRun>(),
+         .leaf = sam202::RunLeaf},
+    };
+    sam202::LeafCtx cx6{};
+    cx6.cond = false;
+    fn::bt::Tree grd(kGuard, 2, fn::TypeId<sam202::TreeE>());
+    CHECK(grd.Tick(0, &cx6, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(cx6.calls == 0);
+    cx6.cond = true;
+    CHECK(grd.Tick(0, &cx6, 0.016f, 0.016f) == BrickStatus::Running);
+    CHECK(cx6.calls == 1);
+    cx6.cond = false;
+    CHECK(grd.Tick(0, &cx6, 0.032f, 0.016f) == BrickStatus::Failure);
+    CHECK(grd.NodeStatus(1) == BrickStatus::Cancelled);
+  }
+
+  // 13. BT: доска — типизированные ключи, отсутствие, перезапись, переполнение.
+  {
+    fn::bt::Board b{};
+    const fn::bt::Key<int64_t> ki = fn::bt::TypeKey<sam202::BoardTag, int64_t>();
+    const fn::bt::Key<double> kd = fn::bt::TypeKey<sam202::BoardTag, double>();
+    const fn::bt::Key<bool> kb = fn::bt::TypeKey<sam202::BoardTag, bool>();
+    CHECK(!b.Get(ki).HasValue());
+    CHECK(b.Set(ki, int64_t{41}));
+    CHECK(b.Get(ki).HasValue() && b.Get(ki).Value() == 41);
+    CHECK(b.Set(ki, int64_t{42})); // перезапись
+    CHECK(b.Get(ki).Value() == 42);
+    CHECK(b.Set(kd, 0.5));
+    CHECK(b.Get(kd).Value() == 0.5);
+    CHECK(b.Set(kb, true));
+    CHECK(b.Get(kb).Value());
+    CHECK(b.Size() == 3);
+    for (int i = 0; i < 15; ++i) {
+      const fn::bt::Key<int64_t> k{2000 + i};
+      CHECK(b.Set(k, int64_t{i}));
+    }
+    const fn::bt::Key<int64_t> kfull{1000};
+    CHECK(!b.Set(kfull, int64_t{1})); // 16 слотов занято
+    CHECK(!b.Get(kfull).HasValue());
+  }
+
+  // 14. BT: плохие спеки отвергаются (счётчик, DAG, null-лист).
+  {
+    static constexpr fn::bt::NodeDesc kBadRepeat[] = {
+        {.kind = fn::bt::Kind::Repeat,
+         .key = 1,
+         .first_child = 1,
+         .child_count = 1,
+         .param = 0},
+        {.kind = fn::bt::Kind::Leaf, .key = 2, .leaf = sam202::OkLeaf},
+    };
+    fn::bt::Tree bad_rep(kBadRepeat, 2, 1);
+    CHECK(!bad_rep.Validate());
+    static constexpr fn::bt::NodeDesc kDag[] = {
+        {.kind = fn::bt::Kind::Sequence,
+         .key = 1,
+         .first_child = 1,
+         .child_count = 2,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Invert, .key = 2, .first_child = 3, .child_count = 1},
+        {.kind = fn::bt::Kind::Sequence,
+         .key = 3,
+         .first_child = 3,
+         .child_count = 1,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Leaf, .key = 4, .leaf = sam202::OkLeaf},
+    };
+    fn::bt::Tree dag(kDag, 4, 1);
+    CHECK(!dag.Validate()); // узел 3 — ребёнок дважды
+    static constexpr fn::bt::NodeDesc kNullLeaf[] = {
+        {.kind = fn::bt::Kind::Leaf, .key = 1},
+    };
+    fn::bt::Tree null_leaf(kNullLeaf, 1, 1);
+    CHECK(!null_leaf.Validate());
+    fn::bt::Tree good(sam202::kSeqOk, 3, 1);
+    CHECK(good.Validate());
+  }
+
+  // 15. BT: снимок — статусы, курсоры и доска переживают перезагрузку.
+  {
+    sam202::LeafCtx cx{};
+    cx.running_left = 5;
+    fn::bt::Tree t(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    const fn::bt::Key<int64_t> ki = fn::bt::TypeKey<sam202::BoardTag, int64_t>();
+    CHECK(t.BoardRef().Set(ki, int64_t{7}));
+    uint8_t buf[1024] = {};
+    size_t n = 0;
+    CHECK(t.Save(buf, sizeof(buf), n) && n > 0);
+    fn::bt::Tree t2(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t2.Restore(buf, n, 0, 0.016f));
+    CHECK(t2.NodeStatus(0) == BrickStatus::Running);
+    CHECK(t2.NodeStatus(2) == BrickStatus::Running);
+    CHECK(t2.BoardRef().Get(ki).Value() == 7);
+    // Чужой снимок и обрезок — false.
+    fn::bt::Tree other(sam202::kSeqOk, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(!other.Restore(buf, n, 0, 0.0f));
+    CHECK(!t2.Restore(buf, n - 1, 0, 0.0f));
+  }
+
+  // 16. Композиция Y-19: BT-лист тикает автомат; guard автомата тикает дерево.
+  {
+    // Лист = автомат: дерево ждёт завершения чарта.
+    sam202::ChartLog ccx{};
+    fn::chart::Chart ch(sam202::kChartCStates, 3, sam202::kChartCTrans, 1,
+                        fn::TypeId<sam202::ChartC>());
+    ch.Reset(&ccx, 0.0f);
+    static constexpr fn::bt::NodeDesc kChartLeafTree[] = {
+        {.kind = fn::bt::Kind::Sequence,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 2,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::ChartC>(),
+         .leaf = sam202::ChartLeaf},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = fn::TypeId<sam202::LeafOk>(),
+         .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx{};
+    cx.chart = &ch;
+    cx.chart_event = fn::chart::kNoEvent;
+    fn::bt::Tree t(kChartLeafTree, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    cx.chart_event = fn::TypeId<sam202::EvC>();
+    CHECK(t.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Success);
+    CHECK(ch.Status() == BrickStatus::Success);
+    // Guard = дерево: переход разрешён, когда поддерево успешно.
+    static constexpr fn::bt::NodeDesc kSub[] = {
+        {.kind = fn::bt::Kind::Sequence,
+         .key = fn::TypeId<sam202::TreeE>(),
+         .first_child = 1,
+         .child_count = 1,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Condition,
+         .key = fn::TypeId<sam202::CondFlag>(),
+         .cond = sam202::CondLeaf},
+    };
+    static constexpr fn::chart::StateDesc kGuardStates[] = {
+        {.type = fn::TypeId<sam202::Root>(), .parent = -1, .initial = 1},
+        {.type = fn::TypeId<sam202::A1>(), .parent = 0},
+        {.type = fn::TypeId<sam202::A2>(), .parent = 0},
+    };
+    static constexpr fn::chart::TransDesc kGuardTrans[] = {
+        {.from = 1,
+         .to = 2,
+         .event = fn::TypeId<sam202::EvG>(),
+         .guard = sam202::TreeGuard},
+    };
+    sam202::LeafCtx scx{};
+    scx.cond = false;
+    fn::bt::Tree sub(kSub, 2, fn::TypeId<sam202::TreeE>());
+    sam202::GuardTreeCtx gtx{&sub, &scx, 0.0f, 0.016f};
+    fn::chart::Chart gch(kGuardStates, 3, kGuardTrans, 1,
+                         fn::TypeId<sam202::ChartA>());
+    CHECK(gch.Validate());
+    gch.Reset(&gtx, 0.0f);
+    CHECK(gch.Tick(fn::TypeId<sam202::EvG>(), &gtx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(gch.IsActive(fn::TypeId<sam202::A1>())); // поддерево ложно
+    scx.cond = true;
+    gtx.now = 0.1f;
+    CHECK(gch.Tick(fn::TypeId<sam202::EvG>(), &gtx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(gch.IsActive(fn::TypeId<sam202::A2>()));
+  }
+
+  // 17. Композиция Y-02: Task ждёт Chart через fn::AsTask(Trace) + GameTick.
+  {
+    host.MockReset();
+    host.MockSetTime(500.0f, 470.0f,
+                     static_cast<int32_t>(dota::Enum::GameState::GameInProgress),
+                     true);
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartDStates, 3, sam202::kChartDTrans, 1,
+                        fn::TypeId<sam202::ChartD>());
+    ch.Reset(&cx, 500.0f);
+    auto wrap = fn::AsTask(ch.Trace());
+    wrap.Step();
+    CHECK(wrap.IsRunning());
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 500.5f) ==
+          BrickStatus::Success);
+    uint32_t tick_no = 1;
+    for (int i = 0; i < 3 && wrap.IsRunning(); ++i) {
+      wrap.Step();
+      host.Tick(++tick_no, 0.033f);
+    }
+    CHECK(!wrap.IsRunning());
+    CHECK(wrap.Result().HasValue() &&
+          wrap.Result().Value() == BrickStatus::Success);
+  }
+
+  // 18. Детерминизм ветвей W: два дерева на тех же входах — те же статусы.
+  {
+    sam202::LeafCtx a{};
+    a.running_left = 2;
+    sam202::LeafCtx b{};
+    b.running_left = 2;
+    fn::bt::Tree ta(sam202::kParAll, 3, fn::TypeId<sam202::TreeE>());
+    fn::bt::Tree tb(sam202::kParAll, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(ta.SpecId() == tb.SpecId());
+    for (int k = 0; k < 3; ++k) {
+      const float now = static_cast<float>(k) * 0.016f;
+      CHECK(ta.Tick(0, &a, now, 0.016f) == tb.Tick(0, &b, now, 0.016f));
+      for (uint16_t i = 0; i < 3; ++i)
+        CHECK(ta.NodeStatus(i) == tb.NodeStatus(i));
+      CHECK(a.calls == b.calls);
+    }
+  }
+
+  // 19. Бенч приёмки: тик дерева из 100 узлов без аллокаций (квота CRT стоит).
+  {
+    static fn::bt::NodeDesc bench_nodes[101] = {};
+    bench_nodes[0].kind = fn::bt::Kind::Sequence;
+    bench_nodes[0].key = fn::TypeId<sam202::BenchTag>();
+    bench_nodes[0].first_child = 1;
+    bench_nodes[0].child_count = 100;
+    bench_nodes[0].flags = fn::bt::kBtReactive;
+    for (uint16_t i = 1; i <= 100; ++i) {
+      bench_nodes[i].kind = fn::bt::Kind::Leaf;
+      bench_nodes[i].key = fn::TypeId<sam202::BenchLeaf>();
+      bench_nodes[i].leaf = sam202::OkLeaf;
+    }
+    fn::bt::Tree bt(bench_nodes, 101, fn::TypeId<sam202::BenchTag>());
+    CHECK(bt.Validate());
+    sam202::LeafCtx cx{};
+    const uint64_t q0 = api->Crt_GetQuotaUsedBytes();
+    auto t0 = std::chrono::steady_clock::now();
+    for (int k = 0; k < 2000; ++k)
+      CHECK(bt.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Success);
+    auto t1 = std::chrono::steady_clock::now();
+    const double ns =
+        static_cast<double>((t1 - t0).count()) / 2000.0;
+    std::printf("[Suite SAM-202] bench 100-node tree tick: %.2f ns/op\n", ns);
+    CHECK(cx.calls == 200000);
+    CHECK(api->Crt_GetQuotaUsedBytes() == q0);
+  }
+
+  // 20. Выгрузка схемы: dot и JSON без строковых имён (только ид).
+  {
+    sam202::ChartLog cx{};
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2,
+                        fn::TypeId<sam202::ChartA>());
+    ch.Reset(&cx, 0.0f);
+    fn::StrBuf<1024> dot{};
+    ch.WriteDot(dot);
+    CHECK(dot.View().find("digraph chart") != std::string_view::npos);
+    CHECK(dot.View().find("->") != std::string_view::npos);
+    fn::StrBuf<4096> jb{};
+    fn::JsonWriter<fn::StrBuf<4096>> jw(jb);
+    ch.WriteJson(jw);
+    CHECK(!jw.Overflowed());
+    CHECK(jb.View().find("\"spec\"") != std::string_view::npos);
+    CHECK(jb.View().find("\"trans\"") != std::string_view::npos);
+    fn::bt::Tree t(sam202::kSeqOk, 3, fn::TypeId<sam202::TreeE>());
+    sam202::LeafCtx tx{};
+    CHECK(t.Tick(0, &tx, 0.0f, 0.016f) == BrickStatus::Success);
+    fn::StrBuf<1024> tdot{};
+    t.WriteDot(tdot);
+    CHECK(tdot.View().find("digraph bt") != std::string_view::npos);
+    fn::StrBuf<4096> tjb{};
+    fn::JsonWriter<fn::StrBuf<4096>> tjw(tjb);
+    t.WriteJson(tjw);
+    CHECK(!tjw.Overflowed());
+    CHECK(tjb.View().find("\"board\"") != std::string_view::npos);
+  }
+
+  // 21. Chart: глубокий таргет B->A1 входит ровно один раз (без дубля
+  // EnterPath: раньше EnterState на каждом узле пути входил дважды).
+  {
+    sam202::CountCtx cx{};
+    fn::chart::Chart ch(sam202::kDeepStates, 4, sam202::kDeepTrans, 2, 100);
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.ActiveSize() == 1 && ch.IsActive(102));
+    CHECK(cx.n_enter == 2); // A, A1
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ch.IsActive(103));
+    CHECK(cx.n_exit == 2); // лист раньше предка: A1, затем A
+    CHECK(cx.exits[0] == 102 && cx.exits[1] == 101);
+    CHECK(ch.Tick(fn::TypeId<sam202::Ev2>(), &cx, 0.2f) ==
+          BrickStatus::Running);
+    CHECK(ch.ActiveSize() == 1); // без дубля листа
+    CHECK(ch.IsActive(102));
+    CHECK(cx.n_enter == 5); // +B, +A(мелко), +A1; при дубле было бы 6
+    CHECK(cx.enters[cx.n_en - 1] == 102);
+  }
+
+  // 22. Chart: Reset выходит по глубине — листы раньше предков, каждый раз.
+  {
+    sam202::CountCtx cx{};
+    fn::chart::Chart ch(sam202::kPExitStates, 7, sam202::kPExitTrans, 1, 200);
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(cx.n_enter == 5); // P, R1, лист, R2, лист
+    ch.Reset(&cx, 1.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(cx.n_ex == 5); // Root без хука; дублей нет
+    CHECK(cx.exits[0] == 203 && cx.exits[1] == 206); // листы первыми
+    CHECK(cx.exits[2] == 202 && cx.exits[3] == 205); // затем регионы
+    CHECK(cx.exits[4] == 201);                       // затем параллель
+  }
+
+  // 23. Chart: спека без initial и с недостижимым поддеревом отвергаются
+  // (цель перехода из недостижимого from достижимости не даёт).
+  {
+    fn::chart::Chart no_init(sam202::kNoInitStates, 3, nullptr, 0, 300);
+    CHECK(!no_init.Validate());
+    fn::chart::Chart unreach(sam202::kUnreachStates, 5,
+                             sam202::kUnreachTrans, 1, 400);
+    CHECK(!unreach.Validate());
+  }
+
+  // 24. Chart: worst-case капы регионов — переход в широкую параллель поверх
+  // уцелевшего региона отвергается, узкая проходит и входит без потерь.
+  {
+    fn::chart::Chart wide(sam202::kWideStates, 11, sam202::kWideTrans, 1,
+                          500);
+    CHECK(!wide.Validate()); // 4 листа Y + уцелевший b = 5 > 4
+    sam202::CountCtx cx{};
+    fn::chart::Chart narrow(sam202::kNarrowStates, 9, sam202::kNarrowTrans,
+                            1, 500);
+    CHECK(narrow.Validate());
+    narrow.Reset(&cx, 0.0f);
+    CHECK(narrow.ActiveSize() == 2);
+    CHECK(narrow.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(narrow.ActiveSize() == 3); // Y (2 листа) + b, без потерь
+    CHECK(narrow.IsActive(505) && narrow.IsActive(506));
+    CHECK(narrow.IsActive(508));
+  }
+
+  // 25. Chart: регион, уже двинутый в этом Tick, второй переход по тому же
+  // событию не получает — даже другим переходом из перекрывающего скоупа.
+  {
+    sam202::CountCtx cx{};
+    fn::chart::Chart ov(sam202::kOverlapStates, 9, sam202::kOverlapTrans, 3,
+                        700);
+    CHECK(ov.Validate());
+    ov.Reset(&cx, 0.0f);
+    CHECK(ov.ActiveSize() == 2);
+    CHECK(ov.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(ov.IsActive(704));  // a2: регион R1 двинулся
+    CHECK(ov.IsActive(706));  // b: регион R2 уцелел
+    CHECK(!ov.IsActive(708)); // X: переход P->X пропущен (конфликт регионов)
+    CHECK(ov.ActiveSize() == 2);
+  }
+
+  // 26. Chart: цепочка из 20 композитов проходит Validate и доходит до листа.
+  {
+    fn::chart::StateDesc deep[21] = {};
+    for (uint16_t i = 0; i <= 20; ++i) {
+      deep[i].type = static_cast<uint64_t>(800 + i);
+      deep[i].parent =
+          static_cast<int16_t>((i == 0) ? -1 : static_cast<int>(i) - 1);
+      deep[i].initial =
+          static_cast<int16_t>((i < 20) ? static_cast<int>(i) + 1 : -1);
+    }
+    fn::chart::Chart ch(deep, 21, nullptr, 0, 800);
+    CHECK(ch.Validate());
+    sam202::CountCtx cx{};
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.ActiveSize() == 1);
+    CHECK(ch.ActiveType(0) == 820);
+  }
+
+  // 27. BT: цепочка из 60 Sequence тикает в Success (гард глубины +1/уровень).
+  {
+    fn::bt::NodeDesc nodes[61] = {};
+    for (uint16_t i = 0; i < 60; ++i) {
+      nodes[i].kind = fn::bt::Kind::Sequence;
+      nodes[i].key = static_cast<uint64_t>(900 + i);
+      nodes[i].first_child = static_cast<int16_t>(i + 1);
+      nodes[i].child_count = 1;
+    }
+    nodes[60].kind = fn::bt::Kind::Leaf;
+    nodes[60].key = fn::TypeId<sam202::LeafOk>();
+    nodes[60].leaf = sam202::OkLeaf;
+    fn::bt::Tree t(nodes, 61, 900);
+    CHECK(t.Validate());
+    sam202::LeafCtx cx{};
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cx.calls == 1);
+  }
+
+  // 28. BT: лист с Idle нарушает контракт — Sequence/Parallel/Repeat
+  // диагностируют Failure с записью; Cooldown в окне сбрасывает ребёнка.
+  {
+    static constexpr fn::bt::NodeDesc kSeqIdle[] = {
+        {.kind = fn::bt::Kind::Sequence,
+         .key = 1,
+         .first_child = 1,
+         .child_count = 2,
+         .flags = fn::bt::kBtReactive},
+        {.kind = fn::bt::Kind::Leaf, .key = 2, .leaf = sam202::IdleLeaf},
+        {.kind = fn::bt::Kind::Leaf, .key = 3, .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx{};
+    fn::bt::Tree sq(kSeqIdle, 3, 1);
+    CHECK(sq.Validate());
+    CHECK(sq.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(sam202::HasTraceReason(sq.Trace(), 1));
+    static constexpr fn::bt::NodeDesc kParIdle[] = {
+        {.kind = fn::bt::Kind::Parallel,
+         .key = 4,
+         .first_child = 1,
+         .child_count = 2},
+        {.kind = fn::bt::Kind::Leaf, .key = 5, .leaf = sam202::OkLeaf},
+        {.kind = fn::bt::Kind::Leaf, .key = 6, .leaf = sam202::IdleLeaf},
+    };
+    sam202::LeafCtx cx2{};
+    fn::bt::Tree pa(kParIdle, 3, 4);
+    CHECK(pa.Validate());
+    CHECK(pa.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(sam202::HasTraceReason(pa.Trace(), 4));
+    static constexpr fn::bt::NodeDesc kRepIdle[] = {
+        {.kind = fn::bt::Kind::Repeat,
+         .key = 7,
+         .first_child = 1,
+         .child_count = 1,
+         .param = 3},
+        {.kind = fn::bt::Kind::Leaf, .key = 8, .leaf = sam202::IdleLeaf},
+    };
+    sam202::LeafCtx cx3{};
+    fn::bt::Tree rp(kRepIdle, 2, 7);
+    CHECK(rp.Validate());
+    CHECK(rp.Tick(0, &cx3, 0.0f, 0.016f) == BrickStatus::Failure);
+    static constexpr fn::bt::NodeDesc kCd[] = {
+        {.kind = fn::bt::Kind::Cooldown,
+         .key = 9,
+         .first_child = 1,
+         .child_count = 1,
+         .budget_sec = 10.0f},
+        {.kind = fn::bt::Kind::Leaf, .key = 10, .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx4{};
+    fn::bt::Tree cd(kCd, 2, 9);
+    CHECK(cd.Tick(0, &cx4, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(cd.NodeStatus(1) == BrickStatus::Success);
+    CHECK(cd.Tick(0, &cx4, 1.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(cd.NodeStatus(1) == BrickStatus::Idle); // сброшен, не Success
+  }
+
+  // 29. BT: битый статус на i>0 — Restore false, живой конфиг и доска целы
+  // (валидация снимка идёт полностью до мутации).
+  {
+    sam202::LeafCtx cx{};
+    cx.running_left = 5;
+    fn::bt::Tree t(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    const fn::bt::Key<int64_t> ki =
+        fn::bt::TypeKey<sam202::BoardTag, int64_t>();
+    CHECK(t.BoardRef().Set(ki, int64_t{7}));
+    uint8_t buf[1024] = {};
+    size_t n = 0;
+    CHECK(t.Save(buf, sizeof(buf), n) && n > 0 && n <= sizeof(buf));
+    // Статусы [Running, Success, Running] лежат подряд как (tag,1),(tag,2),
+    // (tag,1); следом курсоры zigzag [1,-1,-1] как (tag,2),(tag,1),(tag,1).
+    // Ищем байт status[1] по этой паре якорей.
+    size_t pos = 0;
+    bool found = false;
+    for (size_t k = 0; k + 12 <= n; ++k) {
+      if (buf[k] == buf[k + 2] && buf[k] == buf[k + 4] &&
+          (buf[k] & 7) == 0 && buf[k + 1] == 1 && buf[k + 3] == 2 &&
+          buf[k + 5] == 1 && buf[k + 6] == buf[k + 8] &&
+          buf[k + 6] == buf[k + 10] && (buf[k + 6] & 7) == 0 &&
+          buf[k + 7] == 2 && buf[k + 9] == 1 && buf[k + 11] == 1 && k >= 2 &&
+          buf[k - 1] == 1) {
+        pos = k + 3;
+        found = true;
+        break;
+      }
+    }
+    CHECK(found);
+    // Позитивный контроль: подмена status[1] на валидный Failure проходит
+    // и видна — значит, байт найден верно.
+    uint8_t probe[1024] = {};
+    for (size_t k = 0; k < n; ++k)
+      probe[k] = buf[k];
+    probe[pos] = static_cast<uint8_t>(fn::BrickStatus::Failure);
+    fn::bt::Tree tp(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(tp.Restore(probe, n, 0, 0.016f));
+    CHECK(tp.NodeStatus(1) == BrickStatus::Failure);
+    // Негатив: недопустимый статус на i=1 — false, живой конфиг цел.
+    probe[pos] = static_cast<uint8_t>(9);
+    CHECK(!t.Restore(probe, n, 0, 0.0f));
+    CHECK(t.NodeStatus(0) == BrickStatus::Running);
+    CHECK(t.NodeStatus(1) == BrickStatus::Success);
+    CHECK(t.NodeStatus(2) == BrickStatus::Running);
+    CHECK(t.BoardRef().Get(ki).Value() == 7);
+  }
+
+  // 30. Chart: асимметричная параллель выходит строго по глубине дерева
+  // (потомки раньше предков в любом регионе; P — после R2, а не до).
+  {
+    sam202::CountCtx cx{};
+    fn::chart::Chart ch(sam202::kAsymExitStates, 7, nullptr, 0, 610);
+    CHECK(ch.Validate());
+    ch.Reset(&cx, 0.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(ch.IsActive(613) && ch.IsActive(616));
+    CHECK(cx.n_enter == 6); // P, R1, a, R2, M, b
+    ch.Reset(&cx, 1.0f);
+    CHECK(ch.ActiveSize() == 2);
+    CHECK(cx.n_ex == 6);
+    CHECK(cx.exits[0] == 616 && cx.exits[1] == 613 && cx.exits[2] == 615);
+    CHECK(cx.exits[3] == 612 && cx.exits[4] == 614 && cx.exits[5] == 611);
+  }
+
+  // 31. Chart: Restore отвергает недостижимые конфигурации с тем же SpecId —
+  // два листа под одним непараллельным композитом и неполную параллель.
+  {
+    sam202::ChartLog cx{};
+    // Два листа A1+A2 под непараллельным A: рантайм так не входит.
+    fn::chart::Chart ch(sam202::kChartAStates, 5, sam202::kChartATrans, 2, 1);
+    ch.Reset(&cx, 0.0f);
+    fn::chart::ChartSnapshot bad{};
+    bad.spec = ch.SpecId();
+    bad.status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(bad.active.Push(2).IsOk());
+    CHECK(bad.active.Push(3).IsOk());
+    for (uint16_t i = 0; i < 5; ++i) {
+      CHECK(bad.hist.Push(static_cast<int16_t>(-1)).IsOk());
+      CHECK(bad.entered.Push(0.0f).IsOk());
+    }
+    uint8_t bbuf[256] = {};
+    fn::ser::Writer bw(bbuf, sizeof(bbuf));
+    CHECK(fn::ser::WriteMessage(bw, bad).IsOk());
+    CHECK(!ch.Restore(bbuf, bw.Size(), 0.0f));
+    CHECK(ch.IsActive(fn::TypeId<sam202::A1>())); // живой конфиг цел
+    // Неполная параллель P: только R1-лист, регион R2 пуст.
+    fn::chart::Chart chp(sam202::kChartPStates, 7, sam202::kChartPTrans, 1,
+                        fn::TypeId<sam202::ChartP>());
+    chp.Reset(&cx, 0.0f);
+    fn::chart::ChartSnapshot half{};
+    half.spec = chp.SpecId();
+    half.status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(half.active.Push(3).IsOk());
+    for (uint16_t i = 0; i < 7; ++i) {
+      CHECK(half.hist.Push(static_cast<int16_t>(-1)).IsOk());
+      CHECK(half.entered.Push(0.0f).IsOk());
+    }
+    uint8_t hbuf[256] = {};
+    fn::ser::Writer hw(hbuf, sizeof(hbuf));
+    CHECK(fn::ser::WriteMessage(hw, half).IsOk());
+    CHECK(!chp.Restore(hbuf, hw.Size(), 0.0f));
+    CHECK(chp.ActiveSize() == 2); // оба региона на месте
+    // Позитивный контроль: полная конфигурация принимается.
+    CHECK(half.active.Push(6).IsOk());
+    fn::ser::Writer hw2(hbuf, sizeof(hbuf));
+    CHECK(fn::ser::WriteMessage(hw2, half).IsOk());
+    CHECK(chp.Restore(hbuf, hw2.Size(), 0.0f));
+    CHECK(chp.IsActive(fn::TypeId<sam202::A1p>()));
+    CHECK(chp.IsActive(fn::TypeId<sam202::B1>()));
+  }
+
+  // 32. Chart: мёртвый (без события и таймаута) и смешанный
+  // (событие + таймаут) переходы Validate отвергает.
+  {
+    static constexpr fn::chart::StateDesc kDeadStates[] = {
+        {.type = 1001, .parent = -1, .initial = 1},
+        {.type = 1002, .parent = 0},
+    };
+    static constexpr fn::chart::TransDesc kDeadTrans[] = {
+        {.from = 1, .to = 1}, // ни события, ни таймаута
+    };
+    fn::chart::Chart dead(kDeadStates, 2, kDeadTrans, 1, 1001);
+    CHECK(!dead.Validate());
+    static constexpr fn::chart::TransDesc kMixedTrans[] = {
+        {.from = 1,
+         .to = 1,
+         .event = fn::TypeId<sam202::Ev1>(),
+         .timeout_sec = 1.0f}, // таймаут при событии игнорировался бы молча
+    };
+    fn::chart::Chart mixed(kDeadStates, 2, kMixedTrans, 1, 1001);
+    CHECK(!mixed.Validate());
+  }
+
+  // 33. BT: Guard сбрасывает ранее-успешного ребёнка (не остаётся Success
+  // под упавшим условием).
+  {
+    static constexpr fn::bt::NodeDesc kGuardSucc[] = {
+        {.kind = fn::bt::Kind::Guard,
+         .key = 11,
+         .first_child = 1,
+         .child_count = 1,
+         .cond = sam202::CondLeaf},
+        {.kind = fn::bt::Kind::Leaf, .key = 12, .leaf = sam202::OkLeaf},
+    };
+    sam202::LeafCtx cx{};
+    fn::bt::Tree g(kGuardSucc, 2, 11);
+    CHECK(g.Validate());
+    CHECK(g.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Success);
+    CHECK(g.NodeStatus(1) == BrickStatus::Success);
+    CHECK(cx.calls == 1);
+    cx.cond = false;
+    CHECK(g.Tick(0, &cx, 0.016f, 0.016f) == BrickStatus::Failure);
+    CHECK(g.NodeStatus(1) == BrickStatus::Idle); // сброшен, не Success
+    CHECK(cx.calls == 1);                       // ребёнок не тикал
+  }
+
+  // 34. Chart: вход в узкую параллель — каждый лист ровно по одному on_enter
+  // (без потерь и без повторных входов из RepairParallels).
+  {
+    sam202::CountCtx cx{};
+    fn::chart::Chart narrow(sam202::kNarrowStates, 9, sam202::kNarrowTrans,
+                           1, 500);
+    CHECK(narrow.Validate());
+    narrow.Reset(&cx, 0.0f);
+    CHECK(narrow.ActiveSize() == 2);
+    CHECK(cx.n_enter == 0); // Y ещё не активна — хуков её поддерева не было
+    CHECK(narrow.Tick(fn::TypeId<sam202::Ev1>(), &cx, 0.1f) ==
+          BrickStatus::Running);
+    CHECK(narrow.ActiveSize() == 3);
+    CHECK(cx.n_enter == 3); // Y, y1, y2 — по одному разу
+    CHECK(cx.enters[0] == 504 && cx.enters[1] == 505 && cx.enters[2] == 506);
+  }
+
+  // 35. BT: Retry не тратит попытку молча на Idle/Cancelled — это
+  // диагностированный Failure с записью (как в Repeat).
+  {
+    static constexpr fn::bt::NodeDesc kRetryIdle[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = 13,
+         .first_child = 1,
+         .child_count = 1,
+         .param = 2},
+        {.kind = fn::bt::Kind::Leaf, .key = 14, .leaf = sam202::IdleLeaf},
+    };
+    sam202::LeafCtx cx{};
+    fn::bt::Tree ri(kRetryIdle, 2, 13);
+    CHECK(ri.Validate());
+    CHECK(ri.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(sam202::HasTraceReason(ri.Trace(), 13));
+    CHECK(cx.calls == 1); // провал сразу, без расхода попыток
+    static constexpr fn::bt::NodeDesc kRetryCancel[] = {
+        {.kind = fn::bt::Kind::Retry,
+         .key = 15,
+         .first_child = 1,
+         .child_count = 1,
+         .param = 2},
+        {.kind = fn::bt::Kind::Leaf,
+         .key = 16,
+         .leaf = sam202::CancelledLeaf},
+    };
+    sam202::LeafCtx cx2{};
+    fn::bt::Tree rc(kRetryCancel, 2, 15);
+    CHECK(rc.Tick(0, &cx2, 0.0f, 0.016f) == BrickStatus::Failure);
+    CHECK(sam202::HasTraceReason(rc.Trace(), 15));
+    CHECK(cx2.calls == 1);
+  }
+
+  // 36. BT: Restore отвергает cursor вне диапазона вида (атомарно — живой
+  // конфиг цел), валидный cursor принимается.
+  {
+    sam202::LeafCtx cx{};
+    cx.running_left = 5;
+    fn::bt::Tree t(sam202::kSeqReactive, 3, fn::TypeId<sam202::TreeE>());
+    CHECK(t.Tick(0, &cx, 0.0f, 0.016f) == BrickStatus::Running);
+    fn::bt::TreeSnapshot bad{};
+    bad.spec = t.SpecId();
+    bad.root_status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(bad.status.Push(1).IsOk());
+    CHECK(bad.status.Push(2).IsOk());
+    CHECK(bad.status.Push(1).IsOk());
+    CHECK(bad.cursor.Push(1).IsOk());
+    CHECK(bad.cursor.Push(9).IsOk()); // Condition: допустимы только -1..0
+    CHECK(bad.cursor.Push(-1).IsOk());
+    for (uint16_t i = 0; i < 3; ++i)
+      CHECK(bad.stamp.Push(0.0f).IsOk());
+    uint8_t cbuf[256] = {};
+    fn::ser::Writer cw(cbuf, sizeof(cbuf));
+    CHECK(fn::ser::WriteMessage(cw, bad).IsOk());
+    CHECK(!t.Restore(cbuf, cw.Size(), 0, 0.0f));
+    CHECK(t.NodeStatus(0) == BrickStatus::Running);
+    CHECK(t.NodeStatus(1) == BrickStatus::Success);
+    CHECK(t.NodeStatus(2) == BrickStatus::Running);
+    // Позитивный контроль: тот же снимок с валидным cursor проходит.
+    fn::bt::TreeSnapshot good{};
+    good.spec = t.SpecId();
+    good.root_status = static_cast<uint8_t>(BrickStatus::Running);
+    CHECK(good.status.Push(1).IsOk());
+    CHECK(good.status.Push(2).IsOk());
+    CHECK(good.status.Push(1).IsOk());
+    CHECK(good.cursor.Push(1).IsOk());
+    CHECK(good.cursor.Push(-1).IsOk());
+    CHECK(good.cursor.Push(-1).IsOk());
+    for (uint16_t i = 0; i < 3; ++i)
+      CHECK(good.stamp.Push(0.0f).IsOk());
+    fn::ser::Writer gw(cbuf, sizeof(cbuf));
+    CHECK(fn::ser::WriteMessage(gw, good).IsOk());
+    CHECK(t.Restore(cbuf, gw.Size(), 0, 0.0f));
+    CHECK(t.NodeStatus(0) == BrickStatus::Running);
+  }
+
+  std::printf("[Suite SAM-202] PASSED\n");
+  return true;
+}
+
 struct SuiteSam215WhyCase {
   State state;
   BuffId id;
@@ -36624,6 +38290,744 @@ bool RunSuiteSam225(const HostBindings &host) {
   return true;
 }
 
+namespace suite_sam214 {
+fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param);
+} // namespace suite_sam214
+
+namespace record_check {
+
+// Общий core record-тестов областей: тик с кодом ордера области пишется
+// в codec-запись, перечитывается побайтово, мутация видна как diff.
+inline bool CheckArea(const char *plugin, uint32_t base, uint32_t area,
+                      uint32_t order) {
+  using namespace fentanyl::replay;
+  ReplayTick t = suite_sam214::MakeTick(base + area, static_cast<int32_t>(area));
+  t.orders[0].order = order;
+  const std::vector<ReplayTick> ticks{t};
+  const std::vector<uint8_t> bytes = EncodeFile(plugin, ticks);
+  ReplayFile file{};
+  std::string err;
+  CHECK(DecodeFile(bytes, file, err));
+  CHECK(err.empty());
+  CHECK(file.ticks.size() == 1);
+  CHECK(CompareOutputs(ticks, file.ticks).empty());
+  CHECK(EncodeFile(file.plugin_name, file.ticks) == bytes);
+  std::vector<ReplayTick> bad = file.ticks;
+  bad[0].orders[0].int_param = static_cast<int32_t>(area) + 1;
+  CHECK(!CompareOutputs(file.ticks, bad).empty());
+  return true;
+}
+
+} // namespace record_check
+
+namespace sam232rec {
+
+// Record-тест области (общий core — record_check::CheckArea).
+inline bool Check(uint32_t area, uint32_t order) {
+  return record_check::CheckArea("sam232", 5000, area, order);
+}
+
+} // namespace sam232rec
+
+// SAM-232 [В5-7]: каталог областей 24.5/24.6/24.11-24.15/24.24-24.28.
+// По каждой области: один сценарий MockWorld + один record-тест на записи.
+bool RunSuiteSam232(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-232] combat & items areas 24.5/24.6/24.11-15/24.24-28...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CHero lina(Handle{s.hero});
+  const CHero foe(Handle{s.enemy_hero});
+  const CNPC creep(Handle{s.enemy_creep});
+  const CAbility laguna(Handle{s.laguna});
+  const CAbility lsa(Handle{s.lsa});
+  const CItem blink(Handle{s.blink});
+
+  // 24.5. Сборки: следующий компонент и стоимость из host_data, не констант.
+  // Мок-герой уже владеет Blink и Bottle, поэтому NextBuy пропускает их
+  // и возвращает первый невладеемый компонент (StaffOfWizardry, 1000 <= 2700).
+  {
+    CHECK(build::BuildCost(ItemId::Blink).amount == 2250);
+    const ItemId build_list[3] = {ItemId::Blink, ItemId::Bottle,
+                                  ItemId::StaffOfWizardry};
+    const build::BuyStep step = build::NextBuy(lina, build_list);
+    CHECK(step.next_component == ItemId::StaffOfWizardry);
+    CHECK(step.buy_now == ItemId::StaffOfWizardry);
+    CHECK(step.missing.amount == 0);
+    CHECK(sam232rec::Check(5, 205));
+  }
+
+  // 24.11. Драки: угроза и ценность цели; иллюзия и неуязвимый дешевле
+  // настоящей цели при равных статах (иначе разницу давал бы уровень).
+  {
+    HeroInfo twin{};
+    twin.kind = EntityKind::Hero;
+    twin.team = Enum::TeamNum::Dire;
+    twin.is_alive = true;
+    twin.pos = {1500.0f, 0.0f, 128.0f};
+    twin.hp = 700.0f;
+    twin.max_hp = 1000.0f;
+    twin.armor = 2.0f;
+    twin.magic_resist = 0.25f;
+    twin.level = 6;
+    twin.is_illusion = true;
+    const CNPC illusion(Handle{host.MockSpawnUnit(
+        &twin, "npc_dota_hero_antimage", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(clones::KindOf(illusion) == clones::Kind::Illusion);
+    twin.is_illusion = false;
+    twin.states = Enum::UnitState::Invulnerable;
+    twin.pos = {1560.0f, 0.0f, 128.0f};
+    const CNPC shielded(Handle{host.MockSpawnUnit(
+        &twin, "npc_dota_hero_antimage", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(shielded.IsInvulnerable());
+    const float threat_foe = fight::Threat(lina, foe);
+    const float threat_ill = fight::Threat(lina, illusion);
+    const float threat_inv = fight::Threat(lina, shielded);
+    CHECK(threat_foe > 0.0f);
+    CHECK(threat_ill == 0.0f);
+    CHECK(threat_inv == 0.0f);
+    const float value = fight::Value(foe);
+    CHECK(value > 700.0f && value < 900.0f); // 700 hp / mult(2.0 брони)
+    CHECK(fight::Value(foe, Enum::DamageType::Magical) > 0.0f);
+    CHECK(fight::Threat(lina, CNPC{}) == 0.0f);
+    CHECK(fight::Value(CNPC{}) == 0.0f);
+    CHECK(sam232rec::Check(11, 211));
+  }
+
+  // 24.12. Комбо: сколько заклинаний пула доступно прямо сейчас.
+  {
+    ActionInfo cd_info{};
+    cd_info.level = 1;
+    cd_info.is_learned = true;
+    cd_info.is_ready = false;
+    cd_info.cd_rem = 5.0f;
+    cd_info.mana_cost = 100.0f;
+    cd_info.behavior = Enum::AbilityBehavior::UnitTarget;
+    const CAbility cd(Handle{host.MockAddAction(s.hero, &cd_info, "sam232_cd", 0, 0)});
+    CHECK(!cd.Ready());
+    const CAbility pool[3] = {laguna, lsa, cd};
+    CHECK(combo::ReadyCount(lina, pool) == 2);
+    CHECK(combo::ReadyCount(lina, std::span<const CAbility>{}) == 0);
+    CHECK(combo::ReadyCount(CHero{}, pool) == 0);
+    // Цель/дистанция и суммарная мана — через PlanCombo, а не ReadyCount.
+    const auto plan = combo::PlanCombo(lina, foe, pool);
+    CHECK(plan.HasValue() && plan->n == 2);
+    CHECK(plan->total_dealt.value > 0.0f);
+    CHECK(sam232rec::Check(12, 212));
+  }
+
+  // 24.13. Уклонения: угрозы в окне + правило «не тратить на безвредное».
+  {
+    CHECK(dodge::IncomingCount(creep, Duration{10.0f}) >= 1);
+    CHECK(dodge::IncomingCount(creep, Duration{0.0f}) == 0);
+    CHECK(dodge::IncomingCount(CNPC{}, Duration{1.0f}) == 0);
+    const Health full{1000};
+    CHECK(dodge::WorthDodging(Damage{300.0f}, full, 0.25f));
+    CHECK(!dodge::WorthDodging(Damage{300.0f}, full, 0.5f));
+    CHECK(!dodge::WorthDodging(Damage{300.0f}, full, 0.0f));
+    CHECK(!dodge::WorthDodging(Damage{300.0f}, Health{}, 0.25f));
+    CHECK(sam232rec::Check(13, 213));
+  }
+
+  // 24.14. Кайт: цикл атаки из вербов + посадка снаряда по формуле.
+  {
+    const attack::Cycle c = attack::CycleOf(lina);
+    CHECK(c.ranged);
+    CHECK(c.point.seconds > 0.0f && c.interval.seconds > c.point.seconds);
+    CHECK(c.projectile_speed > 0.0f);
+    CHECK_NEAR(attack::LandsAfter(c, Distance{670.0f}).seconds,
+               c.point.seconds + 670.0f / c.projectile_speed, 1e-3f);
+    combat::Orbwalker ow;
+    CHECK(ow.Step(lina, CNPC{}, WorldPos{100.0f, 0.0f, 128.0f}) ==
+          combat::Orbwalker::Action::None);
+    CHECK(sam232rec::Check(14, 214));
+  }
+
+  // 24.15. Микро: иллюзия классифицируется, владелец читается.
+  {
+    HeroInfo sum{};
+    sum.kind = EntityKind::Hero;
+    sum.team = Enum::TeamNum::Radiant;
+    sum.is_alive = true;
+    sum.pos = {1600.0f, 0.0f, 128.0f};
+    sum.hp = 500.0f;
+    sum.max_hp = 500.0f;
+    const CNPC unit(Handle{host.MockSpawnUnit(
+        &sum, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(clones::KindOf(unit) != clones::Kind::Illusion);
+    CHECK(!micro::IsControlledBy(unit, lina)); // в моке хозяин не проставлен
+    CHECK(!micro::IsControlledBy(CNPC{}, lina));
+    CHECK(!micro::IsControlledBy(unit, CHero{}));
+    // Позитив: у курьера omni-мока владелец проставлен (m_hOwnerEntity).
+    const CNPC courier(Handle{s.courier});
+    CHECK(courier);
+    CHECK(courier.GetOwner().Id() == lina.Id());
+    CHECK(micro::IsControlledBy(courier, lina));
+    CHECK(!micro::IsControlledBy(courier, foe));
+    CHECK(sam232rec::Check(15, 215));
+  }
+
+  // 24.24. Выживание: «проживу ли 2_s» через PredictHP + WillSurvive.
+  {
+    const float hp = static_cast<float>(creep.Health().ValueOr(0));
+    const float pred =
+        HealthPrediction::PredictHP(creep, lina.AttackLandingTime(creep));
+    CHECK(pred < hp);
+    // Окно 2_s собирается из той же формулы, что PredictHP: hp + реген*dt
+    // минус входящий, пол — ноль. Детерминировано на любом входящем.
+    const Duration two{2.0f};
+    const float inc2 = HealthPrediction::IncomingDamage(creep, two).value;
+    const float expect = hp + creep.GetHealthRegen() * two.seconds - inc2;
+    CHECK_NEAR(HealthPrediction::PredictHP(creep, two),
+               expect > 0.0f ? expect : 0.0f, 1e-3f);
+    CHECK(survive::WillSurvive(lina, Duration{0.0f}));
+    CHECK(!survive::WillSurvive(CNPC{}, two));
+    CHECK(survive::WillSurvive(creep, two) ==
+          (HealthPrediction::PredictHP(creep, two) > 0.0f));
+    CHECK(sam232rec::Check(24, 224));
+  }
+
+  // 24.25. Механики героев: типизированный пакет Lion над MockWorld.
+  {
+    CHECK(heroes::Lion::kHeroId == HeroId::Lion);
+    CHECK(heroes::Invoker::kHeroId == HeroId::Invoker);
+    CHECK(!db::TalentsFor(HeroId::Lion).empty());
+    CHECK(host_data::FindHero(HeroId::Lion) != nullptr);
+    HeroInfo lion_info{};
+    lion_info.kind = EntityKind::Hero;
+    lion_info.team = Enum::TeamNum::Radiant;
+    lion_info.is_alive = true;
+    lion_info.pos = {1700.0f, 0.0f, 128.0f};
+    lion_info.hp = 800.0f;
+    lion_info.max_hp = 800.0f;
+    lion_info.level = 6;
+    const uint64_t lion_raw = host.MockSpawnUnit(
+        &lion_info, "npc_dota_hero_lion", "C_DOTA_BaseNPC_Hero", false);
+    ActionInfo voodoo_info{};
+    voodoo_info.level = 1;
+    voodoo_info.is_learned = true;
+    voodoo_info.is_ready = true;
+    voodoo_info.mana_cost = 200.0f;
+    voodoo_info.cast_range = 575.0f;
+    voodoo_info.behavior = Enum::AbilityBehavior::UnitTarget;
+    host.MockAddAction(lion_raw, &voodoo_info, "lion_voodoo", 0, 0);
+    const heroes::Lion lion(Handle{lion_raw});
+    const auto voodoo = lion.Voodoo();
+    CHECK(voodoo);
+    CHECK(voodoo.IsLearned());
+    CHECK(lion.Sheet().level == 6);
+    CHECK(sam232rec::Check(25, 225));
+  }
+
+  // 24.26. Таланты, аспекты, врождённые: выученность, фасет и innate-флаг.
+  {
+    const std::span<const AbilityId> talents = db::TalentsFor(HeroId::Lion);
+    CHECK(!talents.empty());
+    CHECK(!lina.TalentIsLearned(talents[0]));
+    // Аспект: omni-мок ставит m_iHeroFacetKey=1, табличные фасеты непусты.
+    CHECK(lina.GetFacetID() == 1);
+    CHECK(!lina.Facets().empty());
+    CHECK(!host_data::FacetsFor(HeroId::Lina).empty());
+    // Врождённость — флаг AbilitySpec через host_data::FindAbility.
+    const db::AbilitySpec *innate =
+        host_data::FindAbility(AbilityId::LionToHellAndBack);
+    CHECK(innate != nullptr && innate->is_innate);
+    const db::AbilitySpec *usual =
+        host_data::FindAbility(AbilityId::LionImpale);
+    CHECK(usual != nullptr && !usual->is_innate);
+    CHECK(sam232rec::Check(26, 226));
+  }
+
+  // 24.6. Инвентарь: гвард перекладки + ордер Swap виден в журнале.
+  {
+    CHECK(blink);
+    CHECK(blink.InActiveSlot());
+    CHECK(inv::CanSwap(lina, blink, Enum::InventorySlot::Backpack1));
+    CHECK(!inv::CanSwap(lina, blink, Enum::InventorySlot::Slot1));
+    CHECK(!inv::CanSwap(lina, CItem{}, Enum::InventorySlot::Backpack1));
+    CHECK(!inv::Swap(lina, Enum::InventorySlot::Slot1,
+                     Enum::InventorySlot::Slot1));
+    CHECK(inv::Swap(lina, Enum::InventorySlot::Slot1,
+                    Enum::InventorySlot::Backpack1));
+    const auto orders = PopAllOrders(host);
+    CHECK(HasOrder(orders, Enum::UnitOrder::MoveItem));
+    CHECK(sam232rec::Check(6, 206));
+  }
+
+  // 24.27. Невидимость: детекшен сентри + нулевые состояния осведомлённости.
+  {
+    WardInfoAbi sentry{};
+    sentry.team = Enum::TeamNum::Radiant;
+    sentry.is_sentry = true;
+    sentry.pos = {1000.0f, 1000.0f, 128.0f};
+    host.MockAddWard(&sentry);
+    CHECK_NEAR(vision::TrueSightAt(Vector{1000.0f, 1000.0f, 128.0f},
+                                    Enum::TeamNum::Radiant)
+                   .units,
+               1000.0f, 1e-3f);
+    CHECK(awareness::EstimatedCooldown(CAbility{}).seconds == 0.0f);
+    CHECK(!awareness::IsConfirmedRealHero(CEntity{}));
+    CHECK(sam232rec::Check(27, 227));
+  }
+
+  // 24.28. Ауры: не-аура классифицируется, пустой модификатор нулевой.
+  {
+    const CModifier regen(Handle{s.buff});
+    CHECK(regen);
+    CHECK(!regen.IsAura());
+    CHECK(!regen.AuraOwner());
+    CHECK(vscript::GetAuraRadius(CModifier{}).units == 0.0f);
+    CHECK(sam232rec::Check(28, 228));
+  }
+
+  std::printf("[Suite SAM-232] PASSED\\n");
+  return true;
+}
+
+namespace sam238rec {
+
+// Record-тест области (общий core — record_check::CheckArea).
+inline bool Check(uint32_t area, uint32_t order) {
+  return record_check::CheckArea("sam238", 6000, area, order);
+}
+
+} // namespace sam238rec
+
+// SAM-238 [В5-8]: каталог областей 24.1-24.4/24.7-24.9/24.16-24.17/24.19/24.22.
+// По каждой области: один сценарий MockWorld + один record-тест на записи.
+bool RunSuiteSam238(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-238] map & farm areas 24.1-4/24.7-9/24.16-17/24.19/24.22...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CHero lina(Handle{s.hero});
+  const CHero foe(Handle{s.enemy_hero});
+  const CNPC creep(Handle{s.enemy_creep});
+  const CNPC allied_creep(Handle{s.allied_creep});
+  const CAbility laguna(Handle{s.laguna});
+
+  // 24.1. Линия: волны из крипов мока, фронт и точка встречи, агро/деагро.
+  {
+    const auto waves = lane::WavesStream();
+    CHECK(waves.Size() == 2u);
+    const Enum::LaneId lane = waves[0].lane;
+    const LaneClashPredictionAbi eq = lane::Equilibrium(lane);
+    CHECK(eq.lane == lane);
+    const Vector meet = lane::Meet(lane);
+    CHECK(meet.Dist2D(eq.clash_pos) == 0.0f);
+    CHECK(meet.Dist2D(lane::PredictClash(lane).clash_pos) == 0.0f);
+    // Без волн/API прогноз невалиден — Meet тогда неотличим от origin.
+    CHECK(!lane::Equilibrium(Enum::LaneId::Unknown).is_valid);
+    CHECK(Entities::LaneCreeps().Size() == 2u);
+    CHECK(Aggro::TriggerCreepAggro(allied_creep, foe));
+    CHECK(Aggro::DropTowerAggro(creep, CNPC(Handle{s.enemy_tower})));
+    CHECK(!Aggro::TriggerCreepAggro(CNPC{}, foe));
+    CHECK(!Aggro::DropCreepAggro(CNPC{}, allied_creep));
+    const auto orders = PopAllOrders(host);
+    CHECK(HasOrder(orders, Enum::UnitOrder::AttackTarget));
+    CHECK(sam238rec::Check(1, 201));
+  }
+
+  // 24.2. Ласт-хиты: окно убийства, цикл атаки, прогноз урона.
+  {
+    HeroInfo tiny_info{};
+    tiny_info.kind = EntityKind::Creep;
+    tiny_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    tiny_info.team = Enum::TeamNum::Dire;
+    tiny_info.is_alive = true;
+    tiny_info.is_dormant = false;
+    tiny_info.pos = {100.0f, 0.0f, 128.0f};
+    tiny_info.hp = 10.0f;
+    tiny_info.max_hp = 550.0f;
+    const CNPC tiny(Handle{host.MockSpawnUnit(
+        &tiny_info, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane",
+        false)});
+    const auto kw = attack::KillWindow(lina, tiny);
+    CHECK(kw.Confidence() == attack::kKillWindowConfidence);
+    CHECK(kw.Raw().seconds == 0.0f);
+    CHECK(kw.Value(0.9f).HasValue());
+    const auto kw_none = attack::KillWindow(lina, CNPC{});
+    CHECK(kw_none.Confidence() == 0.0f);
+    CHECK(!kw_none.Value(0.9f).HasValue());
+    // Подранный крип: входящий урон мока (атака 50 + снаряд 55 по умолчанию)
+    // опускает прогноз к моей посадке до 15 hp — добивание прямо сейчас,
+    // wait строго 0 (прямая проверка вместо зеркала CanKillWithAttack).
+    CHECK(HealthPrediction::CanKillWithAttack(lina, creep));
+    CHECK(HealthPrediction::OptimalAttackWaitTime(lina, creep).seconds == 0.0f);
+    const auto kw_now = attack::KillWindow(lina, creep);
+    CHECK(kw_now.Confidence() == attack::kKillWindowConfidence);
+    CHECK(kw_now.Raw().seconds == 0.0f);
+    CHECK(kw_now.Value(0.9f).HasValue());
+    // Полный крип союзной волны — тоже окно закрыто (доверие 0).
+    CHECK(!HealthPrediction::CanKillWithAttack(lina, allied_creep));
+    CHECK(HealthPrediction::OptimalAttackWaitTime(lina, allied_creep).seconds <
+          0.0f);
+    const auto kw_full = attack::KillWindow(lina, allied_creep);
+    CHECK(kw_full.Confidence() == 0.0f);
+    CHECK(!kw_full.Value(0.9f).HasValue());
+    CHECK(!HealthPrediction::CanLastHitAfterTowerHit(CNPC{}, creep));
+    const attack::Cycle c = attack::CycleOf(lina);
+    CHECK(c.ranged);
+    CHECK_NEAR(attack::LandsAfter(c, Distance{670.0f}).seconds,
+               c.point.seconds + 670.0f / c.projectile_speed, 1e-3f);
+    CHECK(damage::Predict(lina, laguna, foe).Raw().value > 0.0f);
+    const auto plan = farm::BestLastHit(lina);
+    CHECK(plan.HasValue() && plan->expected.value > 0.0f);
+    // Отложенное окно: моих ~58 сейчас не хватает на 100 hp, но удар
+    // союзника на 50, прилетающий после моей посадки, открывает добивание —
+    // KillWindow возвращает wait > 0 с тем же доверием 0.9.
+    HeroInfo queued_info{};
+    queued_info.kind = EntityKind::Creep;
+    queued_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    queued_info.team = Enum::TeamNum::Dire;
+    queued_info.is_alive = true;
+    queued_info.is_dormant = false;
+    queued_info.pos = {500.0f, 0.0f, 128.0f};
+    queued_info.hp = 100.0f;
+    queued_info.max_hp = 550.0f;
+    const uint64_t queued_raw = host.MockSpawnUnit(
+        &queued_info, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane",
+        false);
+    const CNPC queued(Handle{queued_raw});
+    const float land = lina.AttackLandingTime(queued).seconds;
+    CHECK(!HealthPrediction::CanKillWithAttack(lina, queued));
+    AttackEventAbi setup{};
+    setup.source = Handle{s.allied_creep};
+    setup.target = Handle{queued_raw};
+    setup.start_time = detail_pred::NowGameTime() - 0.1f;
+    setup.attack_point = 0.25f;
+    setup.impact_time = detail_pred::NowGameTime() + land + 0.5f;
+    setup.damage = 50.0f;
+    setup.is_ranged = false;
+    host.MockAddAttack(&setup);
+    const Duration delayed =
+        HealthPrediction::OptimalAttackWaitTime(lina, queued);
+    CHECK(delayed.seconds > 0.0f);
+    CHECK_NEAR(delayed.seconds, 0.5f + 0.033f, 1e-3f);
+    const auto kw_wait = attack::KillWindow(lina, queued);
+    CHECK(kw_wait.Confidence() == attack::kKillWindowConfidence);
+    CHECK_NEAR(kw_wait.Raw().seconds, delayed.seconds, 1e-5f);
+    CHECK(kw_wait.Value(0.9f).HasValue());
+    CHECK(sam238rec::Check(2, 202));
+  }
+
+  // 24.3. Фарм: лагеря, безопасность точки, ценность крипа.
+  {
+    HeroInfo camp_creep{};
+    camp_creep.kind = EntityKind::Creep;
+    camp_creep.name_hash = static_cast<Hash32>(UnitClassId::CreepNeutral);
+    camp_creep.team = Enum::TeamNum::Neutral;
+    camp_creep.is_alive = true;
+    camp_creep.pos = {3200.0f, -4500.0f, 128.0f};
+    camp_creep.hp = 400.0f;
+    camp_creep.max_hp = 400.0f;
+    host.MockSpawnUnit(&camp_creep, "C_DOTA_BaseNPC_Creep_Neutral",
+                       "C_DOTA_BaseNPC_Creep_Neutral", false);
+    const auto boxes = Camps::AllStream();
+    CHECK(boxes.Size() == 4u);
+    const auto nearest = Camps::NearestUnclear(Vector{0.0f, 0.0f, 128.0f});
+    CHECK(nearest.HasValue());
+    const auto spot = farm::SafeFarmSpot(lina, Distance{6000.0f});
+    CHECK(spot.HasValue());
+    CHECK(World::IsPositionSafeForFarming(*spot, lina));
+    CHECK(World::EnemyHeroesNearCount(*spot, lina, Distance{1400.0f}) == 0u);
+    CHECK(monitors::GetNeutralCampsStream().Size() == 0u);
+    CHECK(creep.GoldBountyMin() == 38);
+    CHECK(creep.GoldBountyMax() == 44);
+    CHECK(creep.GoldBountyAvg() == 41);
+    const auto eta = nav::Eta(Distance{600.0f}, Speed{300.0f}, 0.0f);
+    CHECK_NEAR(eta.Raw().seconds, 2.0f, 1e-5f);
+    CHECK(Entities::NeutralCreeps().Size() >= 1u);
+    CHECK(sam238rec::Check(3, 203));
+  }
+
+  // 24.4. Стаки: минутная фаза, окно, время подхода.
+  {
+    CHECK_NEAR(GameRules::MinutePhase().seconds, 50.0f, 1e-3f);
+    CHECK(!GameRules::IsInStackPullWindow());
+    CHECK_NEAR(mapobj::NextWindowIn(170.0f, 60.0f, 53.0f).seconds, 3.0f,
+               1e-3f);
+    CHECK(!mapobj::WindowOpen(170.0f, 60.0f, 53.0f, 2.5f));
+    CHECK(mapobj::WindowOpen(174.0f, 60.0f, 53.0f, 2.5f));
+    const auto boxes = Camps::AllStream();
+    CHECK(boxes.Size() > 0u);
+    const auto pt = stack::PullTime(lina, boxes[0]);
+    CHECK(pt.Confidence() == 1.0f);
+    CHECK(pt.Raw().seconds > 0.0f);
+    CHECK(stack::PullTime(CNPC{}, boxes[0]).Confidence() == 0.0f);
+    CHECK(stack::PullTime(lina, CCampBox{}).Confidence() == 0.0f);
+    // Неподвижный (скорость 0) и мёртвый — доверие 0, а не ETA к origin.
+    HeroInfo rooted_info{};
+    rooted_info.kind = EntityKind::Creep;
+    rooted_info.name_hash = static_cast<Hash32>(UnitClassId::CreepLane);
+    rooted_info.team = Enum::TeamNum::Dire;
+    rooted_info.is_alive = true;
+    rooted_info.pos = {2000.0f, 0.0f, 128.0f};
+    rooted_info.hp = 550.0f;
+    rooted_info.max_hp = 550.0f;
+    const CNPC rooted(Handle{host.MockSpawnUnit(
+        &rooted_info, "C_DOTA_BaseNPC_Creep_Lane", "C_DOTA_BaseNPC_Creep_Lane",
+        false)});
+    CHECK(stack::PullTime(rooted, boxes[0]).Confidence() == 0.0f);
+    HeroInfo grave_info{};
+    grave_info.kind = EntityKind::Hero;
+    grave_info.team = Enum::TeamNum::Radiant;
+    grave_info.is_alive = false;
+    grave_info.pos = {2500.0f, 0.0f, 128.0f};
+    grave_info.move_speed = 300.0f;
+    grave_info.hp = 0.0f;
+    grave_info.max_hp = 1000.0f;
+    const CNPC grave(Handle{host.MockSpawnUnit(
+        &grave_info, "npc_dota_hero_axe", "C_DOTA_BaseNPC_Hero", false)});
+    CHECK(stack::PullTime(grave, boxes[0]).Confidence() == 0.0f);
+    CHECK(monitors::GetNeutralCampsStream().Size() == 0u);
+    CHECK(sam238rec::Check(4, 204));
+  }
+
+  // 24.7. Курьер: состояние, владелец, ETA доставки.
+  {
+    const CCourier c(Handle{s.courier});
+    CHECK(c);
+    CHECK(c.State() == Enum::CourierState::DeliveringItems);
+    CHECK(c.IsFlying());
+    CHECK(c.RespawnRemaining().seconds == 0.0f);
+    CHECK(c.GetOwner().Id() == lina.Id());
+    CHECK(Couriers::AlliedStream().Size() == 1u);
+    CHECK(Couriers::Local().Id() == c.Id());
+    const Vector home{0.0f, 0.0f, 128.0f};
+    const auto eta = courier::DeliveryEta(c, home);
+    CHECK(eta.Confidence() == 1.0f);
+    CHECK(eta.Raw().seconds >= 0.0f);
+    CHECK(courier::DeliveryEta(CCourier{}, home).Confidence() == 0.0f);
+    // Мёртвый курьер — доверие 0, сырое значение — время респауна.
+    HeroInfo dead_info{};
+    dead_info.kind = EntityKind::Courier;
+    dead_info.name_hash = static_cast<Hash32>(UnitClassId::Courier);
+    dead_info.team = Enum::TeamNum::Radiant;
+    dead_info.is_alive = false;
+    dead_info.pos = {-200.0f, 0.0f, 128.0f};
+    dead_info.hp = 0.0f;
+    dead_info.max_hp = 150.0f;
+    const uint64_t dead_raw = host.MockSpawnUnit(
+        &dead_info, "npc_dota_courier", "C_DOTA_Unit_Courier", false);
+    const CCourier dead(Handle{dead_raw});
+    SetSchema(host, dead_raw, "m_nCourierState",
+              static_cast<int32_t>(Enum::CourierState::Dead));
+    SetSchema(host, dead_raw, "m_flRespawnTime", 230.0f);
+    CHECK(dead.State() == Enum::CourierState::Dead);
+    const auto dead_eta = courier::DeliveryEta(dead, home);
+    CHECK(dead_eta.Confidence() == 0.0f);
+    CHECK_NEAR(dead_eta.Raw().seconds, 30.0f, 1e-3f);
+    CHECK(sam238rec::Check(7, 207));
+  }
+
+  // 24.8. Обзор: сентри-детект, покрытие, эвристика точки.
+  {
+    WardInfoAbi sentry{};
+    sentry.team = Enum::TeamNum::Radiant;
+    sentry.is_sentry = true;
+    sentry.pos = {1000.0f, 1000.0f, 128.0f};
+    host.MockAddWard(&sentry);
+    CHECK_NEAR(vision::TrueSightAt(Vector{1000.0f, 1000.0f, 128.0f},
+                                    Enum::TeamNum::Radiant)
+                   .units,
+               1000.0f, 1e-3f);
+    CHECK(vision::TrueSightAt(Vector{1000.0f, 1000.0f, 128.0f},
+                              Enum::TeamNum::Dire)
+              .units == 0.0f);
+    const Vector ward_pos{-100.0f, 200.0f, 128.0f};
+    CHECK(vision::ObservedAt(ward_pos, Enum::TeamNum::Radiant));
+    CHECK(!vision::ObservedAt(Vector{5000.0f, 5000.0f, 128.0f},
+                              Enum::TeamNum::Radiant));
+    CHECK(vision::CoveredByWard(ward_pos, ward_pos, Distance{1600.0f}));
+    CHECK(!vision::CoveredByWard(Vector{5000.0f, 5000.0f, 128.0f}, ward_pos,
+                                 Distance{1600.0f}));
+    const auto obs = map_aware::WardSpot(Vector{0.0f, 0.0f, 128.0f}, false);
+    CHECK(obs.HasValue());
+    const auto sen = map_aware::WardSpot(Vector{0.0f, 0.0f, 128.0f}, true);
+    CHECK(sen.HasValue());
+    CHECK(World::WardSpots().size() == 100u);
+    CHECK(sam238rec::Check(8, 208));
+  }
+
+  // 24.9. Осведомлённость: враги рядом, нулевые состояния, опасность пути.
+  {
+    const Vector here = lina.Pos().ValueOr(Vector{});
+    CHECK(World::EnemyHeroesNearCount(here, lina, Distance{1400.0f}) == 1u);
+    CHECK(World::EnemyHeroesNearCount(here, lina, Distance{10.0f}) == 0u);
+    CHECK(awareness::EstimatedCooldown(CAbility{}).seconds == 0.0f);
+    CHECK(!awareness::IsConfirmedRealHero(CEntity{}));
+    CHECK(!awareness::IsSuspectedIllusion(CEntity{}));
+    const auto missing = Entities::Heroes().EnemiesOf(
+        lina).Where([](const CHero &h) noexcept { return h.IsDormant(); });
+    CHECK(missing.Size() == 0u);
+    const map_aware::DangerField field = map_aware::PathDanger(
+        here, Vector{800.0f, 0.0f, 128.0f});
+    CHECK(field.score > 0.0f);
+    CHECK(sam238rec::Check(9, 209));
+  }
+
+  // 24.16. Рошан и строения: статус, таймер, башни, глиф.
+  {
+    const monitors::RoshanStatus st = monitors::GetRoshanStatus();
+    CHECK(st.is_alive);
+    const timers::Timers t{};
+    CHECK(t.Next<timers::Roshan>().seconds == 0.0f);
+    CHECK(t.Next<timers::Tormentor>().seconds == -1.0f);
+    CHECK(t.Next<timers::Outpost>().seconds == -1.0f);
+    CHECK(Entities::Towers().Size() == 2u);
+    CHECK(Entities::Buildings().Size() == 2u);
+    CHECK(TeamActions::CanUseGlyph());
+    CHECK(!CTormentor{});
+    CHECK(sam238rec::Check(16, 216));
+  }
+
+  // 24.17. Руны: ближайшая, таймеры, бутылка.
+  {
+    const auto next = runes::Next(lina);
+    CHECK(next.HasValue());
+    CHECK(next->rune == Enum::RuneType::Bounty);
+    CHECK(next->in.seconds == 0.0f);
+    CHECK(next->pos.Dist2D(Vector{180.0f, -30.0f, 128.0f}) == 0.0f);
+    CHECK_NEAR(GameRules::NextBountyRuneIn().seconds, 70.0f, 1e-3f);
+    CHECK_NEAR(GameRules::NextPowerRuneIn().seconds, 190.0f, 1e-3f);
+    CHECK_NEAR(GameRules::NextWisdomIn().seconds, 250.0f, 1e-3f);
+    CHECK_NEAR(GameRules::NextLotusIn().seconds, 10.0f, 1e-3f);
+    CHECK(CBottle(Handle{s.bottle}).RuneType() == Enum::RuneType::Haste);
+    CHECK(sam238rec::Check(17, 217));
+  }
+
+  // 24.19. Таймеры: теги, фаза минуты, sentinel без источника.
+  {
+    const timers::Timers t{};
+    CHECK_NEAR(t.Next<timers::PowerRune>().seconds,
+               GameRules::NextPowerRuneIn().seconds, 1e-6f);
+    CHECK_NEAR(t.Next<timers::BountyRune>().seconds, 70.0f, 1e-3f);
+    CHECK_NEAR(t.Next<timers::Night>().seconds, 150.0f, 1e-3f);
+    CHECK(t.Next<timers::Day>().seconds == 0.0f);
+    CHECK_NEAR(GameRules::MinutePhase().seconds, 50.0f, 1e-3f);
+    CHECK_NEAR(GameRules::GetGameTime(), 200.0f, 1e-3f);
+    CHECK(!fn::timers::Timer{});
+    CHECK(sam238rec::Check(19, 219));
+  }
+
+  // 24.22. Телепорты: пусто в моке, ETA и угроза точке.
+  {
+    monitors::TeleportInfo tp_buf[16]{};
+    CHECK(monitors::GetActiveTeleportsInto(
+              std::span<monitors::TeleportInfo>(tp_buf, 16)) == 0u);
+    CHECK(monitors::GetActiveTeleportsStream().Size() == 0u);
+    CHECK(!World::HasIncomingEnemyTeleportNear(Vector{0.0f, 0.0f, 128.0f},
+                                               lina, Distance{1800.0f}));
+    const auto e = nav::Eta(Distance{600.0f}, Speed{300.0f}, 1.0f);
+    CHECK_NEAR(e.Raw().seconds, 3.0f, 1e-5f);
+    CHECK_NEAR(e.Confidence(), 0.5f, 1e-5f);
+    CHECK(sam238rec::Check(22, 222));
+  }
+
+  std::printf("[Suite SAM-238] PASSED\\n");
+  return true;
+}
+
+namespace sam244rec {
+
+// Record-тест области (общий core — record_check::CheckArea).
+inline bool Check(uint32_t area, uint32_t order) {
+  return record_check::CheckArea("sam244", 7000, area, order);
+}
+
+} // namespace sam244rec
+
+// SAM-244 [В5-9]: каталог областей 24.10/24.18/24.20/24.21/24.23.
+// По каждой области: один сценарий MockWorld + один record-тест на записи.
+bool RunSuiteSam244(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-244] macro/draft/economy areas 24.10/18/20/21/23...\\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CHero lina(Handle{s.hero});
+  const CHero foe(Handle{s.enemy_hero});
+  const CNPC me(Handle{s.hero});
+
+  // 24.10. Ганки и ротации: ETA до цели и до точки, угроза маршрута.
+  {
+    const auto eta = gank::EtaTo(me, foe);
+    CHECK(eta.Confidence() == 1.0f);
+    CHECK_NEAR(eta.Raw().seconds, 420.0f / 300.0f, 1e-3f);
+    const auto slow = gank::EtaTo(me, foe, 1.0f);
+    CHECK_NEAR(slow.Raw().seconds, 420.0f / 300.0f * 1.5f, 1e-3f);
+    CHECK_NEAR(slow.Confidence(), 0.5f, 1e-5f);
+    CHECK(gank::EtaTo(me, CHero{}).Confidence() == 0.0f);
+    CHECK(gank::EtaTo(CNPC{}, foe.Pos().ValueOr(Vector{})).Confidence() ==
+          0.0f);
+    const Vector here = lina.Pos().ValueOr(Vector{});
+    const Vector there = foe.Pos().ValueOr(Vector{});
+    const map_aware::DangerField field = map_aware::PathDanger(here, there);
+    CHECK(field.score > 0.0f);
+    CHECK(!awareness::LastSeen(CEntity{}).HasValue());
+    CHECK(monitors::GetActiveTeleportsStream().Size() == 0u);
+    CHECK(!World::HasIncomingEnemyTeleportNear(there, lina,
+                                               Distance{1800.0f}));
+    CHECK(sam244rec::Check(10, 210));
+  }
+
+  // 24.18. Смерть и Buyback: золото, стоимость выкупа, резерв после покупки.
+  {
+    const CPlayer p = Players::ById(0);
+    CHECK(p.IsValid());
+    CHECK(p.TotalGold() == Gold{2700});
+    CHECK(p.ReliableGold() == Gold{1200});
+    CHECK(p.UnreliableGold() == Gold{1500});
+    CHECK(p.NetWorth() == Gold{4500});
+    CHECK(p.BuybackCost() == Gold{400});
+    CHECK(p.CanBuyback());
+    CHECK(p.RespawnRemaining().seconds == 0.0f);
+    CHECK(death::KeepsBuyback(p, Gold{2300}));
+    CHECK(!death::KeepsBuyback(p, Gold{2301}));
+    CHECK(!death::KeepsBuyback(p, Gold{2701}));
+    CHECK(sam244rec::Check(18, 218));
+  }
+
+  // 24.20. Экономика: нетворс команды и лидерство из среза economies.
+  {
+    CHECK(economy::TeamNetWorth(Enum::TeamNum::Radiant) == Gold{4500});
+    CHECK(economy::TeamNetWorth(Enum::TeamNum::None) == Gold{0});
+    PlayerEconomyAbi dire_econ{};
+    dire_econ.player_id = 1;
+    dire_econ.team = Enum::TeamNum::Dire;
+    dire_econ.hero = Handle{s.enemy_hero};
+    dire_econ.total_gold = 1800;
+    dire_econ.net_worth = 3000;
+    host.MockSetPlayerEconomy(&dire_econ);
+    CHECK(economy::TeamNetWorth(Enum::TeamNum::Dire) == Gold{3000});
+    CHECK(economy::Lead() == Gold{1500});
+    CHECK(Players::AllStream().Size() >= 2u);
+    CHECK(sam244rec::Check(20, 220));
+  }
+
+  // 24.21. Драфт: статика героя и чтения фаз драфта без игры.
+  {
+    CHECK(draft::SpecOf(HeroId::Lina) != nullptr);
+    CHECK(draft::SpecOf(HeroId::Lina) == host_data::FindHero(HeroId::Lina));
+    CHECK(static_cast<int32_t>(GameRules::HeroPickPhase()) == 0);
+    CHECK(!GameRules::IsPlayerDraft());
+    CHECK(GameRules::PlayerDraftPick() == 0);
+    CHECK(sam244rec::Check(21, 221));
+  }
+
+  // 24.23. Пуш, сплит, оборона: защитники точки, строения, глиф.
+  {
+    CHECK(Entities::Towers().Size() == 2u);
+    CHECK(Entities::Buildings().Size() == 2u);
+    const Vector enemy_tower{600.0f, 0.0f, 256.0f};
+    CHECK(push::DefendersNear(enemy_tower, Distance{1400.0f}) == 1u);
+    CHECK(push::DefendersNear(enemy_tower, Distance{10.0f}) == 0u);
+    CHECK(TeamActions::CanUseGlyph());
+    CHECK(GameRules::GlyphCooldown().seconds >= 0.0f);
+    CHECK(sam244rec::Check(23, 223));
+  }
+
+  std::printf("[Suite SAM-244] PASSED\\n");
+  return true;
+}
+
 bool RunSuiteSam201(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace dota;
@@ -36862,6 +39266,577 @@ bool RunSuiteSam201(const HostBindings &host,
   for (uint32_t i = 0; i < 32; ++i) host.Tick(9200u + i, 0.033f);
 
   std::printf("[Suite SAM-201] PASSED\\n");
+  return true;
+}
+
+// ==================== SUITE SAM-226: policy rules as data ====================
+// plan_v3 O-12/O-13/O-14 (В5-3): правила-данные условие → действие, семь
+// встроенных правил, стадия политик с журналом причин, правила плагинов в
+// порядке списка плагинов. Header-only: без хоста.
+namespace sam226 {
+namespace op = dota::order_pipe;
+namespace rl = dota::rules;
+
+inline bool g_immune = false;
+inline bool g_invisible = false;
+inline bool g_available = true;
+inline bool g_mana_ok = true;
+inline bool g_ready = true;
+inline bool g_illusion = false;
+inline bool g_safe = true;
+
+inline void ResetWorld() noexcept {
+  g_immune = false;
+  g_invisible = false;
+  g_available = true;
+  g_mana_ok = true;
+  g_ready = true;
+  g_illusion = false;
+  g_safe = true;
+}
+
+bool ProbeImmune(dota::CEntity) noexcept { return g_immune; }
+bool ProbeInvisible(dota::CEntity) noexcept { return g_invisible; }
+bool ProbeAvailable(dota::CEntity) noexcept { return g_available; }
+bool ProbeMana(dota::CEntity, dota::CAbility) noexcept { return g_mana_ok; }
+bool ProbeReady(dota::CAbility) noexcept { return g_ready; }
+bool ProbeIllusion(dota::CEntity) noexcept { return g_illusion; }
+bool ProbeSafe(dota::WorldPos) noexcept { return g_safe; }
+
+inline rl::RuleProbes Probes() noexcept {
+  rl::RuleProbes p{};
+  p.is_immune = &ProbeImmune;
+  p.is_invisible = &ProbeInvisible;
+  p.is_available = &ProbeAvailable;
+  p.has_mana = &ProbeMana;
+  p.is_ready = &ProbeReady;
+  p.is_illusion = &ProbeIllusion;
+  p.is_safe_pos = &ProbeSafe;
+  return p;
+}
+
+inline op::OrderCtx AttackCtx(uint32_t plugin) noexcept {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::AttackTarget;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.target = dota::CEntity(dota::Handle{201});
+  s.priority = dota::Enum::OrderPriority::StandardCast;
+  return op::MakeCtx(s, plugin, 41233u, op::ChainFromEvent(777u));
+}
+
+inline op::OrderCtx CastCtx(uint32_t plugin) noexcept {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::CastTarget;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.target = dota::CEntity(dota::Handle{201});
+  s.ability = dota::CAbility(dota::Handle{301});
+  s.priority = dota::Enum::OrderPriority::StandardCast;
+  return op::MakeCtx(s, plugin, 41233u, op::ChainFromEvent(777u));
+}
+
+inline op::OrderCtx MoveCtx(uint32_t plugin, float x) noexcept {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::MoveToPosition;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.priority = dota::Enum::OrderPriority::Move;
+  s.pos = fn::Option<dota::WorldPos>{dota::WorldPos{x, 0.0f, 128.0f}};
+  return op::MakeCtx(s, plugin, 41233u, op::ChainFromEvent(777u));
+}
+
+bool MatchAlways(const op::OrderCtx &, const rl::RuleProbes &) noexcept {
+  return true;
+}
+
+bool FixShiftX(op::OrderCtx &c) noexcept {
+  if (!c.spec.pos.HasValue())
+    return false;
+  dota::WorldPos p = *c.spec.pos;
+  p.x += 50.0f;
+  c.spec.pos = fn::Option<dota::WorldPos>{p};
+  return true;
+}
+
+// Ломающий fix: чистит обязательную точку движения — форма спеки становится
+// невалидной (ToBuilder — BadPosition), коммит обязан уйти в fail-closed.
+bool FixDropPos(op::OrderCtx &c) noexcept {
+  c.spec.pos = fn::Option<dota::WorldPos>{};
+  return true;
+}
+
+// Статика звена стадии Policy: звено вызывает PolicyLinkStep с ними.
+inline rl::PolicyRule g_link_rules[4]{};
+inline uint32_t g_link_n = 0;
+inline rl::RuleProbes g_link_probes{};
+inline fn::RingBuffer<rl::PolicyHit, 16> g_link_journal{};
+
+op::LinkFlow PolicyLink(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  return rl::PolicyLinkStep(c, n, g_link_rules, g_link_n, g_link_probes,
+                            g_link_journal);
+}
+
+} // namespace sam226
+
+bool RunSuiteSam226() {
+  std::printf("[Suite SAM-226] policy rules as data: builtins, order, JSON...\n");
+  namespace op = dota::order_pipe;
+  namespace rl = dota::rules;
+
+  // 1. Встроенная таблица: 7 правил, id различны, все включены, владельцы —
+  // дикая карта (судят ордера любого плагина, но только свои для цепочки).
+  {
+    rl::PolicyRule rs[8]{};
+    CHECK(rl::BuiltinRules(rs, 8u) == rl::kBuiltinRuleCount);
+    CHECK(rl::BuiltinRules(nullptr, 8u) == 0u);
+    CHECK(rl::BuiltinRules(rs, 0u) == 0u);
+    for (uint32_t i = 0; i < rl::kBuiltinRuleCount; ++i) {
+      CHECK(rs[i].enabled);
+      CHECK(rs[i].owner == rl::kAnyOwner);
+      CHECK(rs[i].action == rl::RuleAction::Reject);
+      CHECK(rs[i].reason != nullptr);
+      for (uint32_t j = 0; j < i; ++j)
+        CHECK(rs[i].id != rs[j].id);
+    }
+    CHECK(rl::BuiltinRules(rs, 3u) == 3u); // cap режет без переполнения
+  }
+
+  // 2. Семь встроенных: ордер отклоняется с корректной причиной, причина —
+  // в журнале с id правила; без срабатывания жизнь не трогается.
+  {
+    const rl::RuleCond conds[7] = {
+        rl::RuleCond::TargetImmune,   rl::RuleCond::TargetInvisible,
+        rl::RuleCond::TargetUnreachable, rl::RuleCond::CasterNoMana,
+        rl::RuleCond::CasterOnCooldown, rl::RuleCond::TargetIllusion,
+        rl::RuleCond::DeadlyZone};
+    const char *reasons[7] = {"цель неуязвима",
+                              "цель невидима",
+                              "цель недоступна",
+                              "не хватает маны",
+                              "способность на откате",
+                              "цель — иллюзия",
+                              "смертельная зона"};
+    for (uint32_t k = 0; k < 7u; ++k) {
+      sam226::ResetWorld();
+      switch (k) {
+      case 0: sam226::g_immune = true; break;
+      case 1: sam226::g_invisible = true; break;
+      case 2: sam226::g_available = false; break;
+      case 3: sam226::g_mana_ok = false; break;
+      case 4: sam226::g_ready = false; break;
+      case 5: sam226::g_illusion = true; break;
+      default: sam226::g_safe = false; break;
+      }
+      op::OrderCtx c = (k <= 2u || k == 5u) ? sam226::AttackCtx(0u)
+                       : (k <= 4u)          ? sam226::CastCtx(0u)
+                                            : sam226::MoveCtx(0u, 10.0f);
+      rl::PolicyRule rs[8]{};
+      const uint32_t nb = rl::BuiltinRules(rs, 8u);
+      fn::RingBuffer<rl::PolicyHit, 16> j{};
+      const rl::PolicyVerdict v =
+          rl::ApplyPolicyRules(c, rs, nb, sam226::Probes(), j);
+      CHECK(v.hit);
+      CHECK(v.action == rl::RuleAction::Reject);
+      CHECK(v.rule == rs[k].id);
+      CHECK(std::string_view(v.reason) == std::string_view(reasons[k]));
+      CHECK(c.life == op::OrderLife::Failed);
+      CHECK(c.error == dota::orders::OrderError::Denied);
+      CHECK(c.note != nullptr &&
+            std::string_view(c.note) == std::string_view(reasons[k]));
+      CHECK(j.Size() == 1u);
+      const auto h = j.At(0);
+      CHECK(h.HasValue());
+      CHECK((*h)->rule == rs[k].id);
+      CHECK((*h)->action == rl::RuleAction::Reject);
+      CHECK(std::string_view((*h)->reason) == std::string_view(reasons[k]));
+      CHECK((*h)->plugin == 0u);
+      CHECK((*h)->chain_order == c.chain.order);
+      CHECK(conds[k] == rs[k].cond);
+      // Триггер мимо (движение не судит цель, атака — не ману): несовпадение.
+      op::OrderCtx other = (k <= 2u || k == 5u) ? sam226::MoveCtx(0u, 10.0f)
+                                               : sam226::AttackCtx(0u);
+      fn::RingBuffer<rl::PolicyHit, 16> j2{};
+      const rl::PolicyVerdict v2 =
+          rl::ApplyPolicyRules(other, rs, nb, sam226::Probes(), j2);
+      // Движение тоже может задеть DeadlyZone (k==6) — остальные мимо.
+      if (k != 6u) {
+        CHECK(!v2.hit);
+        CHECK(other.life == op::OrderLife::Intent);
+        CHECK(j2.Size() == 0u);
+      }
+    }
+  }
+
+  // 3. Тишина мира (все пробы спокойны): ни одно встроенное не срабатывает.
+  {
+    sam226::ResetWorld();
+    rl::PolicyRule rs[8]{};
+    const uint32_t nb = rl::BuiltinRules(rs, 8u);
+    op::OrderCtx c = sam226::CastCtx(0u);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    const rl::PolicyVerdict v =
+        rl::ApplyPolicyRules(c, rs, nb, sam226::Probes(), j);
+    CHECK(!v.hit);
+    CHECK(c.life == op::OrderLife::Intent);
+    CHECK(j.Size() == 0u);
+    // Null-пробы: правило без данных молчит, а не гадает.
+    const rl::RuleProbes empty{};
+    op::OrderCtx c2 = sam226::AttackCtx(0u);
+    fn::RingBuffer<rl::PolicyHit, 16> j3{};
+    CHECK(!rl::ApplyPolicyRules(c2, rs, nb, empty, j3).hit);
+  }
+
+  // 4. Отказ зеркалится в привязанный Ticket типизированным кодом.
+  {
+    sam226::ResetWorld();
+    sam226::g_immune = true;
+    rl::PolicyRule rs[8]{};
+    const uint32_t nb = rl::BuiltinRules(rs, 8u);
+    op::OrderCtx c = sam226::AttackCtx(0u);
+    dota::Ticket t(c.spec);
+    c.BindTicket(&t);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    CHECK(rl::ApplyPolicyRules(c, rs, nb, sam226::Probes(), j).hit);
+    CHECK(t.Is(dota::TicketState::Failed));
+    CHECK(t.Fail() == dota::orders::OrderError::Denied);
+  }
+
+  // 5. Выключение правила возвращает прежнее поведение.
+  {
+    sam226::ResetWorld();
+    sam226::g_immune = true;
+    rl::PolicyRule rs[8]{};
+    const uint32_t nb = rl::BuiltinRules(rs, 8u);
+    rs[0].enabled = false;
+    op::OrderCtx c = sam226::AttackCtx(0u);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    CHECK(!rl::ApplyPolicyRules(c, rs, nb, sam226::Probes(), j).hit);
+    CHECK(c.life == op::OrderLife::Intent);
+    CHECK(j.Size() == 0u);
+    rs[0].enabled = true;
+    op::OrderCtx c2 = sam226::AttackCtx(0u);
+    fn::RingBuffer<rl::PolicyHit, 16> j2{};
+    CHECK(rl::ApplyPolicyRules(c2, rs, nb, sam226::Probes(), j2).hit);
+  }
+
+  // 6. Порядок двух плагинов: чужое правило свой ордер не судит (только
+  // собственные, M-13) — порядок списка решает, изоляцию не ломает.
+  {
+    const rl::PolicyRule a{dota::Hash("t.a"), rl::RuleCond::Custom,
+                           rl::RuleAction::Reject, "A-stop", 1, 0u, true,
+                           &sam226::MatchAlways, nullptr};
+    const rl::PolicyRule b{dota::Hash("t.b"), rl::RuleCond::Custom,
+                           rl::RuleAction::Reject, "B-stop", 1, 1u, true,
+                           &sam226::MatchAlways, nullptr};
+    const rl::RuleProbes p{};
+    {
+      const rl::PolicyRule ab[2] = {a, b}; // порядок списка: 0, затем 1
+      op::OrderCtx c0 = sam226::MoveCtx(0u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> j0{};
+      const rl::PolicyVerdict v0 = rl::ApplyPolicyRules(c0, ab, 2u, p, j0);
+      CHECK(v0.hit && std::string_view(v0.reason) == std::string_view("A-stop"));
+      CHECK(j0.Size() == 1u);
+      op::OrderCtx c1 = sam226::MoveCtx(1u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> j1{};
+      const rl::PolicyVerdict v1 = rl::ApplyPolicyRules(c1, ab, 2u, p, j1);
+      CHECK(v1.hit && std::string_view(v1.reason) == std::string_view("B-stop"));
+      CHECK(j1.Size() == 1u);
+    }
+    {
+      // Обратный массив — изоляция та же: фильтр владельца держит своё,
+      // этот подблок доказывает изоляцию, а не порядок.
+      const rl::PolicyRule ba[2] = {b, a};
+      op::OrderCtx c0 = sam226::MoveCtx(0u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> j0{};
+      const rl::PolicyVerdict v0 = rl::ApplyPolicyRules(c0, ba, 2u, p, j0);
+      CHECK(v0.hit && std::string_view(v0.reason) == std::string_view("A-stop"));
+      CHECK(j0.Size() == 1u);
+    }
+    // Порядок между правилами разных плагинов: wildcard-правила (kAnyOwner,
+    // как встроенные) судят ордер любого плагина — побеждает первое в
+    // массиве, обратный массив даёт другого победителя.
+    {
+      const rl::PolicyRule wa{dota::Hash("t.wa"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "plug0-first", 1,
+                              rl::kAnyOwner, true, &sam226::MatchAlways,
+                              nullptr};
+      const rl::PolicyRule wb{dota::Hash("t.wb"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "plug1-first", 1,
+                              rl::kAnyOwner, true, &sam226::MatchAlways,
+                              nullptr};
+      const rl::PolicyRule ab[2] = {wa, wb};
+      op::OrderCtx c = sam226::MoveCtx(1u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> j{};
+      const rl::PolicyVerdict v = rl::ApplyPolicyRules(c, ab, 2u, p, j);
+      CHECK(v.hit && std::string_view(v.reason) == std::string_view("plug0-first"));
+      CHECK(j.Size() == 2u);
+      const rl::PolicyRule ba[2] = {wb, wa};
+      op::OrderCtx c2 = sam226::MoveCtx(1u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> jr{};
+      const rl::PolicyVerdict v2 = rl::ApplyPolicyRules(c2, ba, 2u, p, jr);
+      CHECK(v2.hit && std::string_view(v2.reason) == std::string_view("plug1-first"));
+      CHECK(jr.Size() == 2u);
+    }
+    // Внутри одного владельца побеждает первое в порядке списка.
+    {
+      const rl::PolicyRule w1{dota::Hash("t.w1"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "first", 1, 0u, true,
+                              &sam226::MatchAlways, nullptr};
+      const rl::PolicyRule w2{dota::Hash("t.w2"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "second", 1, 0u, true,
+                              &sam226::MatchAlways, nullptr};
+      const rl::PolicyRule ord[2] = {w1, w2};
+      op::OrderCtx c = sam226::MoveCtx(0u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> j{};
+      const rl::PolicyVerdict v = rl::ApplyPolicyRules(c, ord, 2u, p, j);
+      CHECK(v.hit && v.action == rl::RuleAction::Warn);
+      CHECK(std::string_view(v.reason) == std::string_view("first"));
+      CHECK(j.Size() == 2u); // оба объяснения — в журнале (O-14)
+      const rl::PolicyRule rev[2] = {w2, w1};
+      op::OrderCtx c2 = sam226::MoveCtx(0u, 1.0f);
+      fn::RingBuffer<rl::PolicyHit, 16> jr{};
+      CHECK(std::string_view(
+                rl::ApplyPolicyRules(c2, rev, 2u, p, jr).reason) ==
+            std::string_view("second"));
+    }
+  }
+
+  // 7. Warn: журнал есть, жизнь и спека не тронуты.
+  {
+    const rl::PolicyRule w{dota::Hash("t.w"), rl::RuleCond::Custom,
+                           rl::RuleAction::Warn, "careful", 1, 0u, true,
+                           &sam226::MatchAlways, nullptr};
+    op::OrderCtx c = sam226::MoveCtx(0u, 7.0f);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    const rl::PolicyVerdict v =
+        rl::ApplyPolicyRules(c, &w, 1u, rl::RuleProbes{}, j);
+    CHECK(v.hit && v.action == rl::RuleAction::Warn);
+    CHECK(c.life == op::OrderLife::Intent);
+    CHECK((*c.spec.pos).x == 7.0f);
+    CHECK(j.Size() == 1u);
+  }
+
+  // 8. Replace: fix правит спеку (и копию в Ticket), вердикт — замена.
+  {
+    const rl::PolicyRule r{dota::Hash("t.r"), rl::RuleCond::Custom,
+                           rl::RuleAction::Replace, "shifted", 1, 0u, true,
+                           &sam226::MatchAlways, &sam226::FixShiftX};
+    op::OrderCtx c = sam226::MoveCtx(0u, 10.0f);
+    dota::Ticket t(c.spec);
+    c.BindTicket(&t);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    const rl::PolicyVerdict v =
+        rl::ApplyPolicyRules(c, &r, 1u, rl::RuleProbes{}, j);
+    CHECK(v.hit && v.action == rl::RuleAction::Replace);
+    CHECK(std::string_view(v.reason) == std::string_view("shifted"));
+    CHECK((*c.spec.pos).x == 60.0f);
+    CHECK((*t.Spec().pos).x == 60.0f);
+    CHECK(j.Size() == 1u);
+  }
+
+  // 9. Replace без fix — fail-closed в Reject; слияние block > replace:
+  // Reject побеждает независимо от порядка, fix не применяется.
+  {
+    const rl::RuleProbes p{};
+    const rl::PolicyRule bad{dota::Hash("t.bad"), rl::RuleCond::Custom,
+                             rl::RuleAction::Replace, "broken", 1, 0u, true,
+                             &sam226::MatchAlways, nullptr};
+    op::OrderCtx c = sam226::MoveCtx(0u, 10.0f);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    const rl::PolicyVerdict v = rl::ApplyPolicyRules(c, &bad, 1u, p, j);
+    CHECK(v.hit && v.action == rl::RuleAction::Reject);
+    CHECK(c.life == op::OrderLife::Failed);
+
+    const rl::PolicyRule rep{dota::Hash("t.rep"), rl::RuleCond::Custom,
+                             rl::RuleAction::Replace, "shifted", 1, 0u, true,
+                             &sam226::MatchAlways, &sam226::FixShiftX};
+    const rl::PolicyRule rej{dota::Hash("t.rej"), rl::RuleCond::Custom,
+                             rl::RuleAction::Reject, "stop", 1, 0u, true,
+                             &sam226::MatchAlways, nullptr};
+    const rl::PolicyRule mix[2] = {rep, rej}; // replace раньше — всё равно блок
+    op::OrderCtx c2 = sam226::MoveCtx(0u, 10.0f);
+    fn::RingBuffer<rl::PolicyHit, 16> j2{};
+    const rl::PolicyVerdict v2 = rl::ApplyPolicyRules(c2, mix, 2u, p, j2);
+    CHECK(v2.hit && v2.action == rl::RuleAction::Reject);
+    CHECK(std::string_view(v2.reason) == std::string_view("stop"));
+    CHECK((*c2.spec.pos).x == 10.0f); // fix не трогал спеку
+    CHECK(j2.Size() == 2u);           // оба объяснения — в журнале
+  }
+
+  // 10. JSON: round-trip встроенных + ошибки формата с кодами.
+  {
+    rl::PolicyRule rs[8]{};
+    CHECK(rl::BuiltinRules(rs, 8u) == rl::kBuiltinRuleCount);
+    fn::StrBuf<2048> sb{};
+    CHECK(rl::EmitRulesJson(rs, rl::kBuiltinRuleCount, sb));
+    fn::json::Doc<128, 2048> doc{};
+    rl::PolicyRule back[8]{};
+    char room[2048]{};
+    const auto pr =
+        rl::ParseRulesJson(sb.View(), doc, back, 8u, std::span<char>(room, 2048));
+    CHECK(pr.IsOk() && pr.Value() == rl::kBuiltinRuleCount);
+    for (uint32_t i = 0; i < rl::kBuiltinRuleCount; ++i) {
+      CHECK(back[i].id == rs[i].id);
+      CHECK(back[i].cond == rs[i].cond);
+      CHECK(back[i].action == rs[i].action);
+      CHECK(std::string_view(back[i].reason) == std::string_view(rs[i].reason));
+      CHECK(back[i].version == rs[i].version);
+      CHECK(back[i].owner == rs[i].owner);
+      CHECK(back[i].enabled);
+    }
+    // Переиздание разобранного совпадает с исходным текстом.
+    fn::StrBuf<2048> sb2{};
+    CHECK(rl::EmitRulesJson(back, rl::kBuiltinRuleCount, sb2));
+    CHECK(sb.View() == sb2.View());
+
+    auto err_of = [&](std::string_view t) {
+      fn::json::Doc<32, 512> d{};
+      rl::PolicyRule o[2]{};
+      char room[512]{};
+      return rl::ParseRulesJson(t, d, o, 2u, std::span<char>(room, 512));
+    };
+    CHECK(!err_of("{\"version\":").IsOk());
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"cond\":\"nope\"}]}").Err() ==
+          rl::RuleJsonError::UnknownCond);
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"cond\":\"target_immune\","
+                  "\"action\":\"nuke\"}]}")
+              .Err() == rl::RuleJsonError::UnknownAction);
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"cond\":\"custom\"}]}").Err() ==
+          rl::RuleJsonError::CustomNotData);
+    CHECK(*err_of("{\"version\":2,\"rules\":[]}").Err() ==
+          rl::RuleJsonError::BadVersion);
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"action\":\"reject\"}]}").Err() ==
+          rl::RuleJsonError::MissingCond);
+    // Больше правил, чем cap: TooMany (исходные 7 в буфер на 2).
+    {
+      fn::json::Doc<128, 2048> d{};
+      rl::PolicyRule o[2]{};
+      char room[2048]{};
+      CHECK(*rl::ParseRulesJson(sb.View(), d, o, 2u, std::span<char>(room, 2048))
+                 .Err() == rl::RuleJsonError::TooMany);
+    }
+    // Имена схемы: опечатка не молчит, коды с текстом.
+    CHECK(!rl::ParseCond("target_imune").HasValue());
+    CHECK(rl::ParseCond("deadly_zone").Value() == rl::RuleCond::DeadlyZone);
+    CHECK(rl::ParseAction("warn").Value() == rl::RuleAction::Warn);
+    CHECK(std::string_view(rl::Describe(rl::RuleJsonError::TooMany)) ==
+          std::string_view("more rules than storage"));
+    // Знак чисел проверяется: отрицательные не кастятся в wildcard/версию.
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"cond\":\"target_immune\","
+                  "\"version\":-1}]}")
+              .Err() == rl::RuleJsonError::BadJson);
+    CHECK(*err_of("{\"version\":1,\"rules\":[{\"cond\":\"target_immune\","
+                  "\"source\":-1}]}")
+              .Err() == rl::RuleJsonError::BadJson);
+    // Custom и Replace в JSON не переживают обратный разбор: Emit сигналит.
+    {
+      const rl::PolicyRule cu{dota::Hash("t.cu"), rl::RuleCond::Custom,
+                              rl::RuleAction::Warn, "code-only", 1, 0u, true,
+                              &sam226::MatchAlways, nullptr};
+      fn::StrBuf<512> sbc{};
+      CHECK(!rl::EmitRulesJson(&cu, 1u, sbc));
+      const rl::PolicyRule rp{dota::Hash("t.rp"),
+                              rl::RuleCond::TargetImmune,
+                              rl::RuleAction::Replace, "shift", 1, 0u, true,
+                              nullptr, &sam226::FixShiftX};
+      fn::StrBuf<512> sbr{};
+      CHECK(!rl::EmitRulesJson(&rp, 1u, sbr));
+    }
+  }
+
+  // 11. Чужие ордера и приказы игрока правила не судят (M-13, принцип 13):
+  // встроенное правило молчит, журнал пуст, жизнь не тронута.
+  {
+    sam226::ResetWorld();
+    sam226::g_immune = true;
+    rl::PolicyRule rs[8]{};
+    const uint32_t nb = rl::BuiltinRules(rs, 8u);
+    dota::OrderSpec s{};
+    s.kind = dota::Enum::UnitOrder::AttackTarget;
+    s.issuer = dota::CEntity(dota::Handle{101});
+    s.target = dota::CEntity(dota::Handle{201});
+    s.priority = dota::Enum::OrderPriority::StandardCast;
+    op::OrderCtx u =
+        op::MakeUserCtx(s, 0u, 41233u, op::ChainFromEvent(777u));
+    fn::RingBuffer<rl::PolicyHit, 16> ju{};
+    CHECK(!rl::ApplyPolicyRules(u, rs, nb, sam226::Probes(), ju).hit);
+    CHECK(u.life == op::OrderLife::Intent);
+    CHECK(ju.Size() == 0u);
+    op::OrderCtx f = sam226::AttackCtx(0u);
+    f.own = false;
+    fn::RingBuffer<rl::PolicyHit, 16> jf{};
+    CHECK(!rl::ApplyPolicyRules(f, rs, nb, sam226::Probes(), jf).hit);
+    CHECK(f.life == op::OrderLife::Intent);
+    CHECK(jf.Size() == 0u);
+  }
+
+  // 12. Терминальная жизнь: правила молчат (журнал пуст, fix спеку не
+  // трогает, первая причина не затирается).
+  {
+    const rl::PolicyRule r{dota::Hash("t.r"), rl::RuleCond::Custom,
+                           rl::RuleAction::Replace, "shifted", 1, 0u, true,
+                           &sam226::MatchAlways, &sam226::FixShiftX};
+    op::OrderCtx c = sam226::MoveCtx(0u, 10.0f);
+    c.Fail("earlier veto", dota::orders::OrderError::Vetoed);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    CHECK(!rl::ApplyPolicyRules(c, &r, 1u, rl::RuleProbes{}, j).hit);
+    CHECK(j.Size() == 0u);
+    CHECK((*c.spec.pos).x == 10.0f);
+    CHECK(std::string_view(c.note) == std::string_view("earlier veto"));
+  }
+
+  // 13. Подмена, сломавшая форму: fail-closed в Reject, копия Ticket —
+  // прежняя валидная спека.
+  {
+    const rl::PolicyRule r{dota::Hash("t.brk"), rl::RuleCond::Custom,
+                           rl::RuleAction::Replace, "broken-shift", 1, 0u,
+                           true, &sam226::MatchAlways, &sam226::FixDropPos};
+    op::OrderCtx c = sam226::MoveCtx(0u, 10.0f);
+    dota::Ticket t(c.spec);
+    c.BindTicket(&t);
+    fn::RingBuffer<rl::PolicyHit, 16> j{};
+    const rl::PolicyVerdict v =
+        rl::ApplyPolicyRules(c, &r, 1u, rl::RuleProbes{}, j);
+    CHECK(v.hit && v.action == rl::RuleAction::Reject);
+    CHECK(c.life == op::OrderLife::Failed);
+    CHECK((*t.Spec().pos).x == 10.0f);
+    CHECK(j.Size() == 1u);
+  }
+
+  // 14. Мост стадии Policy: звено Policy в RunOrderPipeline судит правилами —
+  // Reject останавливает конвейер, Warn пропускает дальше.
+  {
+    sam226::ResetWorld();
+    sam226::g_immune = true;
+    sam226::g_link_n = rl::BuiltinRules(sam226::g_link_rules, 4u);
+    sam226::g_link_probes = sam226::Probes();
+    sam226::g_link_journal.Clear();
+    op::LinkDecl<op::OrderCtx> pd[1]{};
+    pd[0].name = "P";
+    pd[0].stage = op::PipeStage::Policy;
+    pd[0].fn = &sam226::PolicyLink;
+    const op::LinkDecl<op::OrderCtx> *chain[1] = {&pd[0]};
+    op::PipeRunner<op::OrderCtx> r{};
+    r.chain = chain;
+    r.n = 1u;
+    op::PipeAuth auth{};
+    op::NormProbes np{};
+    op::DedupeWindow<8> w{};
+    op::OrderCtx c = sam226::AttackCtx(0u);
+    CHECK(op::RunOrderPipeline(c, r, auth, np, &w, 6u) ==
+          op::LinkFlow::Stop);
+    CHECK(c.life == op::OrderLife::Failed);
+    CHECK(sam226::g_link_journal.Size() == 1u);
+    sam226::ResetWorld();
+    sam226::g_link_journal.Clear();
+    op::OrderCtx c2 = sam226::AttackCtx(0u);
+    op::DedupeWindow<8> w2{};
+    CHECK(op::RunOrderPipeline(c2, r, auth, np, &w2, 6u) ==
+          op::LinkFlow::Continue);
+    CHECK(c2.life == op::OrderLife::Committed);
+    CHECK(sam226::g_link_journal.Size() == 0u);
+    sam226::g_link_n = 0;
+  }
+
+  std::printf("[Suite SAM-226] PASSED\n");
   return true;
 }
 
@@ -38051,6 +41026,1212 @@ bool RunSuiteSam204() {
   return true;
 }
 
+// ==================== SUITE SAM-210: middlewares B3-6 ====================
+// plan_v3 M-10/M-11/M-14…M-17/M-20/M-21 (В3-6): звенья событий, перехватчики
+// глаголов, сервисы/конфиг/ввод/отрисовка на форме звена, режим наблюдения,
+// реестр цепочек. Header-only, без хоста (отправка — через счётный fake
+// Orders_SubmitTagged, как в suite134).
+namespace sam210 {
+namespace op = dota::order_pipe;
+namespace mid = dota::middle;
+
+op::LinkFlow Pass(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  return n.Invoke(c);
+}
+
+op::OrderCtx Move(uint32_t plugin, float x, uint64_t tick) {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::MoveToPosition;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.priority = dota::Enum::OrderPriority::Move;
+  s.pos = fn::Option<dota::WorldPos>{dota::WorldPos{x, 0.0f, 128.0f}};
+  return op::MakeCtx(s, plugin, tick, op::ChainFromEvent(777u));
+}
+
+// --- События M-10 ---
+struct Dmg {
+  int32_t amount = 0;
+  uint32_t target = 0;
+};
+
+bool KeepBig(const Dmg &d) noexcept { return d.amount >= 100; }
+
+void AddBonus(Dmg &d) noexcept { d.amount += 10; }
+
+void MergeDmg(Dmg &acc, const Dmg &next) noexcept { acc.amount += next.amount; }
+
+// --- Глаголы M-11: типизированная сигнатура глагола X-таблицы ---
+struct CastArgs {
+  int32_t range = 0;
+};
+
+int32_t OrigCast(const CastArgs &a) noexcept { return a.range; }
+
+void PreBlock(mid::VerbCall<CastArgs, int32_t> &c) noexcept {
+  c.verdict = mid::InterceptVerdict::Block;
+  c.note = "blink too far";
+}
+
+void PrePatch(mid::VerbCall<CastArgs, int32_t> &c) noexcept {
+  if (c.args != nullptr)
+    c.args->range = 960;
+  c.verdict = mid::InterceptVerdict::Changed;
+  c.note = "clamped";
+}
+
+void PostWatch(const mid::VerbCall<CastArgs, int32_t> &c,
+               const int32_t &r) noexcept {
+  (void)c;
+  (void)r;
+}
+
+// Ключ debounce для Dmg + окно звена (глобальное: DebounceLink без захватов
+// берёт его NTTP-указателем).
+uint64_t DmgKey(const Dmg &d) noexcept { return d.target; }
+
+inline mid::DebounceWindow<8> g_deb{};
+
+// --- Сервисы M-14: попытка, которая никогда не успешна ---
+bool NeverAttempt() noexcept { return false; }
+
+// --- Наблюдение M-20: звено подмены (правит точку, возвращается БЕЗ next) ---
+op::LinkFlow LinkReplacePos(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  (void)n;
+  if (c.spec.pos.HasValue()) {
+    dota::WorldPos p = *c.spec.pos;
+    p.x += 100.0f;
+    c.spec.pos = fn::Option<dota::WorldPos>{p};
+  }
+  return op::LinkFlow::Replace;
+}
+
+// --- Сервисы M-14 ---
+int g_flaky = 0;
+
+bool FlakyAttempt() noexcept { return ++g_flaky >= 3; }
+
+void NoSleep(float) noexcept {}
+
+// --- Наблюдение M-20: счётный транспорт вместо MockWorld ---
+int g_sent = 0;
+
+bool FakeSubmit(const dota::TaggedOrderAbi &o) noexcept {
+  (void)o;
+  ++g_sent;
+  return true;
+}
+
+} // namespace sam210
+
+bool RunSuiteSam210() {
+  std::printf("[Suite SAM-210] middlewares: events, verbs, observe, registry...\n");
+  namespace op = dota::order_pipe;
+  namespace mid = dota::middle;
+
+  // 1. Реестр M-21: цепочка из 5 звеньев, объявленных статически при
+  // загрузке (порядок объявления перемешан), порядок виден в реестре.
+  {
+    op::LinkDecl<op::OrderCtx> decls[5]{};
+    decls[0].name = "commit-log";
+    decls[0].stage = op::PipeStage::Commit;
+    decls[0].fn = &sam210::Pass;
+    decls[1].name = "validate-antifail";
+    decls[1].stage = op::PipeStage::Validate;
+    decls[1].fn = &sam210::Pass;
+    decls[2].name = "policy-override";
+    decls[2].stage = op::PipeStage::Policy;
+    decls[2].fn = &sam210::Pass;
+    decls[3].name = "dedupe-window";
+    decls[3].stage = op::PipeStage::Dedupe;
+    decls[3].fn = &sam210::Pass;
+    decls[4].name = "normalize-clamp";
+    decls[4].stage = op::PipeStage::Normalize;
+    decls[4].fn = &sam210::Pass;
+    const auto res = op::ResolveOrder<op::OrderCtx, 8>(decls, 5u);
+    CHECK(res.error == op::ResolveError::Ok && res.count == 5u);
+    const op::LinkDecl<op::OrderCtx> *chain[5]{};
+    for (uint32_t i = 0; i < 5u; ++i)
+      chain[i] = &decls[res.seq[i]];
+    mid::ChainRegistry<> reg{};
+    CHECK(reg.Register(chain, 5u));
+    CHECK(reg.Size() == 5u);
+    CHECK(reg.At(0).name == "validate-antifail");
+    CHECK(reg.At(1).name == "normalize-clamp");
+    CHECK(reg.At(2).name == "dedupe-window");
+    CHECK(reg.At(3).name == "policy-override");
+    CHECK(reg.At(4).name == "commit-log");
+    // Время каждого звена + счётчики Stop/Replace за N тиков + журнал.
+    reg.NoteTime(0, 120u);
+    reg.NoteTime(0, 80u);
+    CHECK(reg.At(0).total_ns == 200u && reg.At(0).calls == 2u);
+    reg.NoteFlow(1, op::LinkFlow::Stop, "veto", 7u);
+    reg.NoteFlow(2, op::LinkFlow::Replace, "swap", 7u);
+    CHECK(reg.At(1).stops == 1u && reg.At(2).replaces == 1u);
+    CHECK(reg.StopsInWindow(7u, 16u) == 1u);
+    CHECK(reg.ReplacesInWindow(9u, 2u) == 1u);
+    CHECK(reg.ReplacesInWindow(10u, 2u) == 0u); // тик 7 выбыл из окна
+    CHECK(reg.ReasonCount() == 2u);
+    CHECK(reg.ReasonAt(0).link == "normalize-clamp");
+    CHECK(reg.ReasonAt(1).flow == op::LinkFlow::Replace);
+    // Fail-closed: больше лимита и битая цепочка — отказ, не срез.
+    CHECK(!reg.Register(chain, 33u));
+    const op::LinkDecl<op::OrderCtx> *bad[1]{nullptr};
+    CHECK(!reg.Register(bad, 1u));
+    CHECK(reg.Size() == 5u); // отказ не тронул построенный реестр
+    // Отказ с nullptr не на нулевой позиции: реестр не рвётся на середине.
+    {
+      mid::ChainRegistry<> reg2{};
+      op::LinkDecl<op::OrderCtx> d2[2]{};
+      d2[0].name = "first";
+      d2[0].fn = &sam210::Pass;
+      d2[1].name = "second";
+      d2[1].fn = &sam210::Pass;
+      const op::LinkDecl<op::OrderCtx> *c2[2]{&d2[0], &d2[1]};
+      CHECK(reg2.Register(c2, 2u));
+      reg2.NoteFlow(0, op::LinkFlow::Stop, "veto", 3u);
+      const op::LinkDecl<op::OrderCtx> *bad2[2]{&d2[0], nullptr};
+      CHECK(!reg2.Register(bad2, 2u));
+      CHECK(reg2.Size() == 2u);
+      CHECK(reg2.At(0).name == "first");
+      CHECK(reg2.At(1).name == "second");
+      CHECK(reg2.At(0).stops == 1u);
+      CHECK(reg2.ReasonCount() == 1u);
+      // Успешная перерегистрация чистит и журнал причин.
+      CHECK(reg2.Register(c2, 2u));
+      CHECK(reg2.ReasonCount() == 0u);
+      CHECK(reg2.At(0).stops == 0u);
+    }
+  }
+
+  // 2. События M-10: фильтр, преобразование, debounce, склейка — синхронно.
+  {
+    using E = mid::EventCtx<sam210::Dmg>;
+    const op::PipeAuth auth{};
+    // Фильтр: маленькое снято, большое идёт дальше.
+    op::LinkDecl<E> f[1]{};
+    f[0].name = "keep-big";
+    f[0].fn = &mid::FilterLink<sam210::Dmg, &sam210::KeepBig>;
+    const op::LinkDecl<E> *fc[1]{&f[0]};
+    op::PipeRunner<E> fr{};
+    fr.chain = fc;
+    fr.n = 1u;
+    E small{};
+    small.payload = sam210::Dmg{50, 7u};
+    small.tick = 3u;
+    CHECK(op::RunPipeChecked(fr, small, auth) == op::LinkFlow::Stop);
+    CHECK(!small.Alive());
+    E big{};
+    big.payload = sam210::Dmg{150, 7u};
+    big.tick = 3u;
+    CHECK(op::RunPipeChecked(fr, big, auth) == op::LinkFlow::Continue);
+    CHECK(big.Alive());
+    // Преобразование: +10 к урону на месте.
+    op::LinkDecl<E> m[1]{};
+    m[0].name = "add-bonus";
+    m[0].fn = &mid::MapLink<sam210::Dmg, &sam210::AddBonus>;
+    const op::LinkDecl<E> *mc[1]{&m[0]};
+    op::PipeRunner<E> mr{};
+    mr.chain = mc;
+    mr.n = 1u;
+    E e{};
+    e.payload = sam210::Dmg{100, 7u};
+    CHECK(op::RunPipeChecked(mr, e, auth) == op::LinkFlow::Continue);
+    CHECK(e.payload.amount == 110);
+    // Debounce: повтор ключа внутри окна — дроп, вне окна — пропуск.
+    mid::DebounceWindow<8> deb{};
+    CHECK(!deb.SeenOrAdd(5u, 10u, 3u));
+    CHECK(deb.SeenOrAdd(5u, 12u, 3u));
+    CHECK(!deb.SeenOrAdd(5u, 20u, 3u));
+    CHECK(!deb.SeenOrAdd(6u, 12u, 3u));
+    // Склейка: три урона одного тика в одно событие с суммой.
+    mid::EventCtx<sam210::Dmg> evts[3]{};
+    evts[0].payload = sam210::Dmg{10, 7u};
+    evts[0].tick = 9u;
+    evts[1].payload = sam210::Dmg{20, 7u};
+    evts[1].tick = 9u;
+    evts[2].payload = sam210::Dmg{30, 7u};
+    evts[2].tick = 9u;
+    CHECK(mid::CoalesceEvents(evts, 3u, &sam210::MergeDmg) == 1u);
+    CHECK(evts[0].payload.amount == 60);
+    // Debounce-звено на форме B3-4: повтор ключа в окне снят, вне окна идёт.
+    sam210::g_deb.Clear();
+    op::LinkDecl<E> dl[1]{};
+    dl[0].name = "debounce";
+    dl[0].fn = &mid::DebounceLink<sam210::Dmg, &sam210::DmgKey,
+                                  &sam210::g_deb, 3u>;
+    const op::LinkDecl<E> *dc[1]{&dl[0]};
+    op::PipeRunner<E> dr{};
+    dr.chain = dc;
+    dr.n = 1u;
+    E first{};
+    first.payload = sam210::Dmg{10, 7u};
+    first.tick = 10u;
+    CHECK(op::RunPipeChecked(dr, first, auth) == op::LinkFlow::Continue);
+    CHECK(first.Alive());
+    E dup{};
+    dup.payload = sam210::Dmg{10, 7u};
+    dup.tick = 12u;
+    op::PipeRunner<E> dr2{};
+    dr2.chain = dc;
+    dr2.n = 1u;
+    CHECK(op::RunPipeChecked(dr2, dup, auth) == op::LinkFlow::Stop);
+    CHECK(!dup.Alive());
+    E later{};
+    later.payload = sam210::Dmg{10, 7u};
+    later.tick = 20u;
+    op::PipeRunner<E> dr3{};
+    dr3.chain = dc;
+    dr3.n = 1u;
+    CHECK(op::RunPipeChecked(dr3, later, auth) == op::LinkFlow::Continue);
+    CHECK(later.Alive());
+  }
+
+  // 3. Глаголы M-11: без kCapIntercept — отказ с кодом, диспетч fail-closed.
+  {
+    const mid::InterceptAuth no_caps{0u};
+    const mid::InterceptAuth with_cap{fn::caps::kCapIntercept};
+    CHECK(mid::CheckInterceptAuth(no_caps) ==
+          mid::InterceptError::NeedCapIntercept);
+    CHECK(mid::CheckInterceptAuth(with_cap) == mid::InterceptError::Ok);
+    sam210::CastArgs args{1200};
+    // Без прав даже Block не снимает вызов: только Observe (оригинал идёт).
+    mid::VerbCall<sam210::CastArgs, int32_t> denied{};
+    denied.args = &args;
+    denied.verdict = mid::InterceptVerdict::Block;
+    CHECK(mid::DispatchVerb(denied, mid::CheckInterceptAuth(no_caps),
+                            &sam210::OrigCast, -1)
+          == 1200);
+    // С правами: Block снимает, Changed идёт с патчем, Replace подменяет.
+    mid::VerbCall<sam210::CastArgs, int32_t> blocked{};
+    blocked.args = &args;
+    blocked.verdict = mid::InterceptVerdict::Block;
+    blocked.note = "blink too far";
+    CHECK(mid::DispatchVerb(blocked, mid::CheckInterceptAuth(with_cap),
+                            &sam210::OrigCast, -1)
+          == -1);
+    sam210::CastArgs args2{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> changed{};
+    changed.args = &args2;
+    changed.verdict = mid::InterceptVerdict::Changed;
+    args2.range = 960; // pre пропатчил аргументы
+    CHECK(mid::DispatchVerb(changed, mid::CheckInterceptAuth(with_cap),
+                            &sam210::OrigCast, -1)
+          == 960);
+    const int32_t repl = 500;
+    mid::VerbCall<sam210::CastArgs, int32_t> replaced{};
+    replaced.args = &args2;
+    replaced.verdict = mid::InterceptVerdict::Replace;
+    replaced.replacement = &repl;
+    CHECK(mid::DispatchVerb(replaced, mid::CheckInterceptAuth(with_cap),
+                            &sam210::OrigCast, -1)
+          == 500);
+    // Pre/post связка: pre правит, post наблюдает результат.
+    sam210::CastArgs args3{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> call{};
+    call.args = &args3;
+    const int32_t r = mid::RunIntercepted(
+        call, mid::CheckInterceptAuth(with_cap), -1, &sam210::PrePatch,
+        &sam210::OrigCast, &sam210::PostWatch);
+    CHECK(r == 960 && call.args->range == 960);
+    // Без прав pre может просить Block, но вызов всё равно идёт (Observe).
+    sam210::CastArgs args4{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> call2{};
+    call2.args = &args4;
+    const int32_t r2 = mid::RunIntercepted(
+        call2, mid::CheckInterceptAuth(no_caps), -1, &sam210::PreBlock,
+        &sam210::OrigCast, &sam210::PostWatch);
+    CHECK(r2 == 1200);
+    // Denied-pre с мутацией: pre правил args (Changed), но оригинал идёт
+    // с исходными — мутация откачена, утечки патча нет.
+    sam210::CastArgs args5{1200};
+    mid::VerbCall<sam210::CastArgs, int32_t> call3{};
+    call3.args = &args5;
+    const int32_t r3 = mid::RunIntercepted(
+        call3, mid::CheckInterceptAuth(no_caps), -1, &sam210::PrePatch,
+        &sam210::OrigCast, &sam210::PostWatch);
+    CHECK(r3 == 1200 && args5.range == 1200);
+  }
+
+  // 4. Сервисы/конфиг/ввод/отрисовка на форме звена (M-14…M-17).
+  {
+    const op::PipeAuth auth{};
+    // Retry: две неудачи + успех — ок, повторы учтены.
+    sam210::g_flaky = 0;
+    dota::svc::SvcMetrics m{};
+    dota::svc::CircuitBreaker br{3, 5.0f};
+    mid::SvcCtx svc{};
+    svc.attempt = &sam210::FlakyAttempt;
+    svc.sleep = &sam210::NoSleep;
+    svc.metrics = &m;
+    svc.breaker = &br;
+    svc.policy = dota::svc::RetryBackoff{3, 0.0f, 1.0f, 0.0f};
+    op::LinkDecl<mid::SvcCtx> sl[1]{};
+    sl[0].name = "retry";
+    sl[0].fn = &mid::SvcGuardLink;
+    const op::LinkDecl<mid::SvcCtx> *sc[1]{&sl[0]};
+    op::PipeRunner<mid::SvcCtx> sr{};
+    sr.chain = sc;
+    sr.n = 1u;
+    CHECK(op::RunPipeChecked(sr, svc, auth) == op::LinkFlow::Continue);
+    CHECK(svc.ok && m.ok == 1u && m.retries == 2u);
+    // Нет attempt — Stop fail-closed, не гадание.
+    mid::SvcCtx nosvc{};
+    nosvc.metrics = &m;
+    nosvc.breaker = &br;
+    op::PipeRunner<mid::SvcCtx> sr2{};
+    sr2.chain = sc;
+    sr2.n = 1u;
+    CHECK(op::RunPipeChecked(sr2, nosvc, auth) == op::LinkFlow::Stop);
+    CHECK(!nosvc.ok);
+    CHECK(nosvc.note != nullptr); // причина несобранного контекста в note
+    // Разомкнутый breaker: без вызова, отказ учтён.
+    dota::svc::CircuitBreaker open{1, 60.0f};
+    open.ReportFail(100.0f);
+    CHECK(open.IsOpen());
+    mid::SvcCtx held{};
+    held.attempt = &sam210::FlakyAttempt;
+    held.sleep = &sam210::NoSleep;
+    held.metrics = &m;
+    held.breaker = &open;
+    held.now = 100.0f;
+    op::PipeRunner<mid::SvcCtx> sr3{};
+    sr3.chain = sc;
+    sr3.n = 1u;
+    sam210::g_flaky = 0;
+    CHECK(op::RunPipeChecked(sr3, held, auth) == op::LinkFlow::Continue);
+    CHECK(!held.ok && sam210::g_flaky == 0);
+    CHECK(held.note != nullptr); // breaker открыт — причина в note
+    // Исчерпанные попытки: Continue с ok=false и причиной в note.
+    dota::svc::SvcMetrics m2{};
+    dota::svc::CircuitBreaker br2{100, 60.0f};
+    mid::SvcCtx fail{};
+    fail.attempt = &sam210::NeverAttempt;
+    fail.sleep = &sam210::NoSleep;
+    fail.metrics = &m2;
+    fail.breaker = &br2;
+    fail.policy = dota::svc::RetryBackoff{2, 0.0f, 1.0f, 0.0f};
+    op::PipeRunner<mid::SvcCtx> sr4{};
+    sr4.chain = sc;
+    sr4.n = 1u;
+    CHECK(op::RunPipeChecked(sr4, fail, auth) == op::LinkFlow::Continue);
+    CHECK(!fail.ok && fail.note != nullptr);
+    // Конфиг: миграция + кламп + аудит.
+    mid::CfgAudit audit{999u, 0, 0, false};
+    mid::CfgCtx cfg{};
+    cfg.version = 1;
+    cfg.current = 2;
+    cfg.value = 999;
+    cfg.lo = 0;
+    cfg.hi = 100;
+    cfg.tick = 42u;
+    cfg.audit = &audit;
+    op::LinkDecl<mid::CfgCtx> cl[1]{};
+    cl[0].name = "check";
+    cl[0].fn = &mid::CfgLink;
+    const op::LinkDecl<mid::CfgCtx> *cc[1]{&cl[0]};
+    op::PipeRunner<mid::CfgCtx> cr{};
+    cr.chain = cc;
+    cr.n = 1u;
+    CHECK(op::RunPipeChecked(cr, cfg, auth) == op::LinkFlow::Continue);
+    CHECK(cfg.migrated && cfg.version == 2);
+    CHECK(cfg.clamped && cfg.value == 100);
+    CHECK(audit.tick == 42u && audit.from_version == 1 &&
+          audit.to_version == 2 && audit.clamped);
+    // Чистый конфиг: без действий, аудит не тронут.
+    mid::CfgAudit clean{7u, 0, 0, false};
+    mid::CfgCtx cfg2{};
+    cfg2.version = 2;
+    cfg2.current = 2;
+    cfg2.value = 50;
+    cfg2.lo = 0;
+    cfg2.hi = 100;
+    cfg2.audit = &clean;
+    op::PipeRunner<mid::CfgCtx> cr2{};
+    cr2.chain = cc;
+    cr2.n = 1u;
+    CHECK(op::RunPipeChecked(cr2, cfg2, auth) == op::LinkFlow::Continue);
+    CHECK(!cfg2.migrated && !cfg2.clamped && clean.tick == 7u);
+    // Ввод: конфликт на одной клавише — первый потребил, второй видит.
+    op::LinkDecl<mid::InputCtx> il[2]{};
+    il[0].name = "combo-key";
+    il[0].fn = &mid::InputConsumeLink<0x20u, 1u>;
+    il[1].name = "farm-key";
+    il[1].fn = &mid::InputConsumeLink<0x20u, 2u>;
+    const op::LinkDecl<mid::InputCtx> *ic[2]{&il[0], &il[1]};
+    op::PipeRunner<mid::InputCtx> ir{};
+    ir.chain = ic;
+    ir.n = 2u;
+    mid::InputCtx key{};
+    key.vk = 0x20u;
+    CHECK(op::RunPipeChecked(ir, key, auth) == op::LinkFlow::Continue);
+    CHECK(key.consumed && key.owner == 1u);
+    mid::InputCtx other{};
+    other.vk = 0x21u;
+    op::PipeRunner<mid::InputCtx> ir2{};
+    ir2.chain = ic;
+    ir2.n = 2u;
+    CHECK(op::RunPipeChecked(ir2, other, auth) == op::LinkFlow::Continue);
+    CHECK(!other.consumed);
+    // Отрисовка: стример скрывает слой, ноль прозрачности скрывает.
+    op::LinkDecl<mid::DrawCtx> dl[1]{};
+    dl[0].name = "policy";
+    dl[0].fn = &mid::DrawPolicyLink<3u>;
+    const op::LinkDecl<mid::DrawCtx> *dc[1]{&dl[0]};
+    op::PipeRunner<mid::DrawCtx> dr{};
+    dr.chain = dc;
+    dr.n = 1u;
+    mid::DrawCtx hidden{};
+    hidden.layer = 3u;
+    hidden.streamer_mode = true;
+    CHECK(op::RunPipeChecked(dr, hidden, auth) == op::LinkFlow::Stop);
+    CHECK(!hidden.visible);
+    mid::DrawCtx ghost{};
+    ghost.opacity = 0.0f;
+    op::PipeRunner<mid::DrawCtx> dr2{};
+    dr2.chain = dc;
+    dr2.n = 1u;
+    CHECK(op::RunPipeChecked(dr2, ghost, auth) == op::LinkFlow::Stop);
+    mid::DrawCtx shown{};
+    op::PipeRunner<mid::DrawCtx> dr3{};
+    dr3.chain = dc;
+    dr3.n = 1u;
+    CHECK(op::RunPipeChecked(dr3, shown, auth) == op::LinkFlow::Continue);
+    CHECK(shown.visible);
+  }
+
+  // 5. Режим наблюдения M-20: ордера в журнале, ни одного в игру.
+  {
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::CoreApiTable fake{};
+    fake.version = dota::detail::kCurrentApiVersion;
+    fake.Orders_SubmitTagged = &sam210::FakeSubmit;
+    dota::detail::g_Api = &fake;
+    sam210::g_sent = 0;
+
+    const op::PipeAuth auth{};
+    const op::NormProbes probes{};
+    op::LinkDecl<op::OrderCtx> decls[2]{};
+    decls[0].name = "validate-antifail";
+    decls[0].fn = &sam210::Pass;
+    decls[1].name = "normalize-clamp";
+    decls[1].stage = op::PipeStage::Normalize;
+    decls[1].fn = &sam210::Pass;
+    const op::LinkDecl<op::OrderCtx> *chain[2]{&decls[0], &decls[1]};
+
+    // Контроль: обычный прогон уходит в игру (счётчик доказывает, что тест
+    // не вакуумен — отправки видны).
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 2u;
+      op::DedupeWindow<8> w{};
+      op::OrderCtx c = sam210::Move(0u, 10.0f, 100u);
+      dota::Ticket t(c.spec);
+      c.BindTicket(&t);
+      CHECK(op::RunOrderPipeline(c, r, auth, probes, &w, 10u) ==
+            op::LinkFlow::Continue);
+      t.EnsureSent();
+      CHECK(t.Is(dota::TicketState::Sent));
+      CHECK(sam210::g_sent == 1);
+    }
+    // Наблюдение: весь конвейер + журнал, отправки нет.
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 2u;
+      op::DedupeWindow<8> w{};
+      op::OrderCtx c = sam210::Move(0u, 20.0f, 101u);
+      dota::Ticket t(c.spec);
+      c.BindTicket(&t);
+      mid::ObserveJournal<> journal{};
+      CHECK(mid::RunObserved(c, r, auth, probes, &w, 10u, journal) ==
+            op::LinkFlow::Continue);
+      CHECK(c.life == op::OrderLife::Committed);
+      CHECK(journal.Size() == 1u);
+      CHECK(journal.At(0).issuer_raw == dota::Handle{101}.raw);
+      t.EnsureSent();
+      CHECK(t.Is(dota::TicketState::Failed));
+      CHECK(t.IsObserveOnly());
+      CHECK(sam210::g_sent == 1); // ни одного нового в игру
+    }
+    // Наблюдение без тикета: журнал есть, жизнь не трогаем (Committed).
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 2u;
+      op::DedupeWindow<8> w{};
+      op::OrderCtx c = sam210::Move(0u, 40.0f, 103u);
+      mid::ObserveJournal<> journal{};
+      CHECK(mid::RunObserved(c, r, auth, probes, &w, 10u, journal) ==
+            op::LinkFlow::Continue);
+      CHECK(c.life == op::OrderLife::Committed);
+      CHECK(journal.Size() == 1u);
+    }
+    // Наблюдение с Replace-звеном: подмена журналируется и не уходит в игру.
+    {
+      op::LinkDecl<op::OrderCtx> rdecls[1]{};
+      rdecls[0].name = "replace-pos";
+      rdecls[0].fn = &sam210::LinkReplacePos;
+      const op::LinkDecl<op::OrderCtx> *rchain[1]{&rdecls[0]};
+      op::PipeRunner<op::OrderCtx> rr{};
+      rr.chain = rchain;
+      rr.n = 1u;
+      op::DedupeWindow<8> rw{};
+      op::OrderCtx rc = sam210::Move(0u, 30.0f, 102u);
+      dota::Ticket rt(rc.spec);
+      rc.BindTicket(&rt);
+      mid::ObserveJournal<> rjournal{};
+      CHECK(mid::RunObserved(rc, rr, auth, probes, &rw, 10u, rjournal) ==
+            op::LinkFlow::Continue);
+      CHECK(rc.life == op::OrderLife::Committed);
+      CHECK(rjournal.Size() == 1u);
+      rt.EnsureSent();
+      CHECK(rt.Is(dota::TicketState::Failed));
+      CHECK(rt.IsObserveOnly());
+      CHECK(sam210::g_sent == 1); // тихо: подмена не ушла в игру
+    }
+    dota::detail::g_Api = saved;
+  }
+
+  std::printf("[Suite SAM-210] PASSED\n");
+  return true;
+}
+
+namespace sam209 {
+namespace op = dota::order_pipe;
+
+inline fn::RingBuffer<op::UserGuardDecision, 8> *g_guard_journal = nullptr;
+inline int g_guard_calls = 0;
+inline bool g_guard_cancel = true;
+inline uint32_t g_guard_plugin = 0;
+
+op::LinkFlow GuardLink(op::OrderCtx &c, op::Next<op::OrderCtx> n) noexcept {
+  ++g_guard_calls;
+  if (g_guard_journal == nullptr)
+    return n.Invoke(c);
+  if (g_guard_cancel) {
+    op::NoteUserGuard<8>(c, *g_guard_journal,
+                         op::UserGuardVerdict::Cancelled, "blink into nothing",
+                         g_guard_plugin, "no-blink-into-nothing");
+    return op::LinkFlow::Stop;
+  }
+  op::NoteUserGuard<8>(c, *g_guard_journal, op::UserGuardVerdict::Fixed,
+                       "clamped to walkable", g_guard_plugin,
+                       "no-blink-into-nothing");
+  return n.Invoke(c);
+}
+
+op::OrderCtx UserAttack(uint32_t plugin) {
+  dota::OrderSpec s{};
+  s.kind = dota::Enum::UnitOrder::AttackTarget;
+  s.issuer = dota::CEntity(dota::Handle{101});
+  s.target = dota::CEntity(dota::Handle{201});
+  return op::MakeUserCtx(s, plugin, 500u, op::ChainFromEvent(9u));
+}
+
+} // namespace sam209
+
+bool RunSuiteSam209() {
+  std::printf("[Suite SAM-209] order latency, user guard, engine limit...\\n");
+  namespace op = dota::order_pipe;
+
+  // 1. Оценка задержки: синтетический поток сходится к эталону (медиана и
+  // квантиль 0.9), доверие растёт с заполнением, значение квантуется в тик.
+  {
+    op::LatencyEstimator<16> est{};
+    CHECK(est.Size() == 0u);
+    CHECK(!est.Median().HasValue());
+    CHECK(est.Estimate().Confidence() == 0.0f);
+    const float raw[16] = {0.10f, 0.11f, 0.09f, 0.12f, 0.10f, 0.13f,
+                           0.09f, 0.11f, 0.10f, 0.12f, 0.30f, 0.11f,
+                           0.10f, 0.09f, 0.12f, 0.11f};
+    for (float v : raw)
+      est.Observe(dota::Duration{v});
+    est.Observe(dota::Duration{0.0f}); // неположительный замер — не выборка
+    CHECK(est.Size() == 16u);
+    float sorted[16];
+    for (uint32_t i = 0; i < 16u; ++i)
+      sorted[i] = raw[i];
+    std::sort(sorted, sorted + 16u);
+    // Индекс — та же формула, что в fn::Distribution::Quantile
+    // (idx = q*(n-1) + 0.5): медиана sorted[8], хвост 0.9 — sorted[14].
+    const auto med = est.Median();
+    CHECK(med.HasValue());
+    CHECK_NEAR((*med).seconds, sorted[8], 1e-6);
+    const auto tail = est.Tail(0.9f);
+    CHECK(tail.HasValue());
+    CHECK_NEAR((*tail).seconds, sorted[14], 1e-6);
+    CHECK(est.Estimate().Confidence() == 1.0f);
+    // Медиана 0.11 с при 30 Гц — 4 тика вверх (0.11/DT = 3.3).
+    const auto e30 = est.Estimate(30.0f);
+    CHECK(e30.Raw().seconds == 4.0f * (1.0f / 30.0f));
+    CHECK(e30.Model() == fn::Fnv1a32("order-ack-latency"));
+    // Тот же поток при 60 Гц — 7 тиков вверх.
+    const auto e60 = est.Estimate(60.0f);
+    CHECK(e60.Raw().seconds == 7.0f * (1.0f / 60.0f));
+    // Частичное заполнение — пропорциональное доверие.
+    op::LatencyEstimator<16> half{};
+    for (uint32_t i = 0; i < 8u; ++i)
+      half.Observe(dota::Duration{0.10f});
+    CHECK(half.Estimate().Confidence() == 0.5f);
+  }
+
+  // 2. Таблица по видам: свой вид — своя оценка, чужой — доверие 0.
+  {
+    op::LatencyTable<4, 8> tab{};
+    using U = dota::Enum::UnitOrder;
+    for (uint32_t i = 0; i < 8u; ++i) {
+      tab.Observe(U::MoveToPosition, dota::Duration{0.09f});
+      tab.Observe(U::AttackTarget, dota::Duration{0.15f});
+    }
+    const auto mv = tab.EstimateFor(U::MoveToPosition);
+    const auto at = tab.EstimateFor(U::AttackTarget);
+    CHECK(mv.Confidence() == 1.0f);
+    CHECK(at.Confidence() == 1.0f);
+    CHECK(mv.Raw().seconds < at.Raw().seconds);
+    const auto unknown = tab.EstimateFor(U::CastPosition);
+    CHECK(unknown.Confidence() == 0.0f);
+  }
+
+  // 3. Ticket: ожидаемый срок, Overdue, NoAck (M-03).
+  {
+    dota::OrderSpec s{};
+    s.issuer = dota::CEntity(dota::Handle{101});
+    dota::Ticket t(s);
+    CHECK(!t.Overdue(dota::Duration{100.0f})); // срок не ставился — не истёк
+    t.ExpectAck(dota::Duration{0.10f});
+    CHECK(t.ExpectedAck().seconds == 0.10f);
+    CHECK(!t.Overdue(dota::Duration{0.29f}));
+    CHECK(t.Overdue(dota::Duration{0.31f})); // порог — три медианы
+    t.NoteNoAck();
+    CHECK(t.Is(dota::TicketState::Queued)); // Sent не было — no-op, не Failed
+    CHECK(dota::orders::Describe(dota::orders::OrderError::NoAck) != nullptr);
+  }
+
+  // 4. Приказ игрока: origin=User, Override по умолчанию, перебивает Combo;
+  // данные панели — origins победителя и проигравшего.
+  {
+    op::OrderCtx u = sam209::UserAttack(1u);
+    CHECK(u.user_order);
+    CHECK(u.spec.origin == op::kOriginUser);
+    CHECK(op::IsUserOrigin(u.spec.origin));
+    CHECK(u.tier == op::OrderTier::Override);
+    // Явно выбранный приоритет не переписывается.
+    dota::OrderSpec ms{};
+    ms.kind = dota::Enum::UnitOrder::MoveToPosition;
+    ms.issuer = dota::CEntity(dota::Handle{101});
+    ms.priority = dota::Enum::OrderPriority::Move;
+    ms.pos = fn::Option<dota::WorldPos>{dota::WorldPos{1.0f, 0.0f, 0.0f}};
+    op::OrderCtx um = op::MakeUserCtx(ms, 1u, 5u, op::ChainFromEvent(9u));
+    CHECK(um.user_order);
+    CHECK(um.tier == op::OrderTier::Move);
+    CHECK(um.spec.priority == dota::Enum::OrderPriority::Move);
+    // Арбитраж: приказ игрока бьёт Combo плагина вопреки списку.
+    op::OrderCtx c[2] = {sam204::Attack(0u,
+                                        dota::Enum::OrderPriority::ComboCast,
+                                        false),
+                         sam209::UserAttack(1u)};
+    const uint32_t ranks[2] = {0u, 1u}; // список за плагина 0
+    fn::RingBuffer<op::Conflict, 16> journal{};
+    CHECK(op::Arbitrate<16>(c, 2u, ranks, 2u, nullptr, 0u, journal, 7u) ==
+          1u);
+    CHECK(c[1].life == op::OrderLife::Arbitrated);
+    CHECK(c[0].life == op::OrderLife::Replaced);
+    auto e0 = journal.At(0);
+    CHECK(e0.HasValue());
+    CHECK((*e0)->winner == 1u);
+    CHECK((*e0)->winner_origin == op::kOriginUser);
+    CHECK((*e0)->loser_origin == op::PluginOrigin(0u));
+    // Плагинный ордер без метки получает PluginOrigin(plugin); чужие метки
+    // (Intent/Host) MakeCtx не трогает.
+    CHECK(c[0].spec.origin == op::PluginOrigin(0u));
+    dota::OrderSpec ps = sam209::UserAttack(1u).spec;
+    ps.origin = op::IntentOrigin(9u);
+    op::OrderCtx ic = op::MakeCtx(ps, 3u, 6u, op::ChainFromEvent(1u));
+    CHECK(ic.spec.origin == op::IntentOrigin(9u));
+    CHECK(!ic.user_order);
+    ps.origin = op::kOriginHost;
+    op::OrderCtx hc = op::MakeCtx(ps, 3u, 6u, op::ChainFromEvent(1u));
+    CHECK(hc.spec.origin == op::kOriginHost);
+  }
+
+  // 5. UserGuard: без kCapUserOrders звено не ставится (Denied до вызова),
+  // с правом — отмена/правка, решение в журнале и в тикете.
+  {
+    namespace C = fn::caps;
+    op::LinkDecl<op::OrderCtx> gd[1]{};
+    gd[0].name = "no-blink-into-nothing";
+    gd[0].fn = &sam209::GuardLink;
+    gd[0].stage = op::PipeStage::UserGuard;
+    gd[0].op = op::LinkOp::Filter;
+    gd[0].plugin = 7u;
+    sam209::g_guard_plugin = 7u;
+    const op::LinkDecl<op::OrderCtx> *chain[1] = {&gd[0]};
+    // Право: чужой фильтр — да, ордер игрока без kCapUserOrders — нет.
+    CHECK(op::LinkAllowed(C::kCapOverride, op::LinkScope::Plugin,
+                          op::LinkOp::Filter, false, false, false));
+    CHECK(!op::LinkAllowed(C::kCapOverride, op::LinkScope::Plugin,
+                           op::LinkOp::Filter, false, true, false));
+    CHECK(op::LinkAllowed(C::kCapUserOrders, op::LinkScope::Plugin,
+                          op::LinkOp::Filter, false, true, false));
+    // Без права: звено не вызывается, ордер снят Denied.
+    {
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 1u;
+      op::OrderCtx u = sam209::UserAttack(1u);
+      u.own = false;
+      sam209::g_guard_calls = 0;
+      CHECK(op::RunPipeChecked(r, u, op::PipeAuth{}) ==
+            op::LinkFlow::Stop);
+      CHECK(sam209::g_guard_calls == 0);
+      CHECK(u.life == op::OrderLife::Failed);
+      CHECK(u.error == dota::orders::OrderError::Denied);
+    }
+    // С правом: отмена блинка — запись Cancelled, тикет Failed(Vetoed).
+    {
+      fn::RingBuffer<op::UserGuardDecision, 8> journal{};
+      sam209::g_guard_journal = &journal;
+      sam209::g_guard_cancel = true;
+      sam209::g_guard_calls = 0;
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 1u;
+      dota::Ticket t(sam209::UserAttack(1u).spec);
+      op::OrderCtx u = sam209::UserAttack(1u);
+      u.BindTicket(&t);
+      op::PipeAuth auth{C::kCapUserOrders, false};
+      CHECK(op::RunPipeChecked(r, u, auth) == op::LinkFlow::Stop);
+      CHECK(sam209::g_guard_calls == 1);
+      CHECK(u.life == op::OrderLife::Failed);
+      CHECK(u.error == dota::orders::OrderError::Vetoed);
+      CHECK(t.Is(dota::TicketState::Failed));
+      CHECK(journal.Size() == 1u);
+      auto d0 = journal.At(0);
+      CHECK(d0.HasValue());
+      CHECK((*d0)->verdict == op::UserGuardVerdict::Cancelled);
+      CHECK((*d0)->tick == 500u);
+      CHECK((*d0)->unit_raw == 101u);
+      CHECK((*d0)->plugin == 7u);
+      CHECK((*d0)->note != nullptr);
+      CHECK((*d0)->link != nullptr);
+      CHECK(std::string_view((*d0)->link) == "no-blink-into-nothing");
+    }
+    // С правом: правка — приказ идёт дальше, запись Fixed.
+    {
+      fn::RingBuffer<op::UserGuardDecision, 8> journal{};
+      sam209::g_guard_journal = &journal;
+      sam209::g_guard_cancel = false;
+      sam209::g_guard_calls = 0;
+      op::PipeRunner<op::OrderCtx> r{};
+      r.chain = chain;
+      r.n = 1u;
+      op::OrderCtx u = sam209::UserAttack(1u);
+      op::PipeAuth auth{C::kCapUserOrders, false};
+      CHECK(op::RunPipeChecked(r, u, auth) == op::LinkFlow::Continue);
+      CHECK(sam209::g_guard_calls == 1);
+      CHECK(journal.Size() == 1u);
+      auto d0 = journal.At(0);
+      CHECK(d0.HasValue());
+      CHECK((*d0)->verdict == op::UserGuardVerdict::Fixed);
+      CHECK((*d0)->plugin == 7u);
+      CHECK((*d0)->link != nullptr);
+      CHECK(std::string_view((*d0)->link) == "no-blink-into-nothing");
+      sam209::g_guard_journal = nullptr;
+    }
+  }
+
+  // 6. Дедуп держит повтор до истечения ожидаемого срока (M-03).
+  {
+    op::DedupeWindow<32> w{};
+    op::OrderCtx a = sam204::Move(0u, 7.0f);
+    a.tick = 100u;
+    a.expected_ack = dota::Duration{0.30f}; // просрочка — 27 тиков при 30 Гц
+    CHECK(op::DedupeOrder(a, w, 6u, 1.0f / 30.0f));
+    op::OrderCtx b = sam204::Move(0u, 7.0f);
+    b.tick = 110u;
+    b.expected_ack = dota::Duration{0.30f};
+    CHECK(!op::DedupeOrder(b, w, 6u, 1.0f / 30.0f)); // 10 < 27 — дроп
+    CHECK(b.life == op::OrderLife::Failed);
+    op::OrderCtx c = sam204::Move(0u, 7.0f);
+    c.tick = 200u;
+    c.expected_ack = dota::Duration{0.30f};
+    CHECK(op::DedupeOrder(c, w, 6u, 1.0f / 30.0f)); // 100 > 27 — пропуск
+    // Без оценки — старое окно в 6 тиков.
+    op::DedupeWindow<32> w2{};
+    op::OrderCtx d = sam204::Move(0u, 7.0f);
+    d.tick = 100u;
+    CHECK(op::DedupeOrder(d, w2, 6u, 1.0f / 30.0f));
+    op::OrderCtx e = sam204::Move(0u, 7.0f);
+    e.tick = 110u;
+    CHECK(op::DedupeOrder(e, w2, 6u, 1.0f / 30.0f));
+    // Сквозь конвейер: повтор внутри срока — Stop, после — Continue.
+    op::PipeRunner<op::OrderCtx> empty{};
+    op::PipeAuth pauth{};
+    op::NormProbes nprobes{};
+    op::DedupeWindow<32> w3{};
+    op::OrderCtx pa = sam204::Move(0u, 7.0f);
+    pa.tick = 100u;
+    pa.expected_ack = dota::Duration{0.30f};
+    CHECK(op::RunOrderPipeline(pa, empty, pauth, nprobes, &w3, 6u) ==
+          op::LinkFlow::Continue);
+    op::OrderCtx pb = sam204::Move(0u, 7.0f);
+    pb.tick = 110u;
+    pb.expected_ack = dota::Duration{0.30f};
+    CHECK(op::RunOrderPipeline(pb, empty, pauth, nprobes, &w3, 6u) ==
+          op::LinkFlow::Stop);
+    CHECK(pb.error == dota::orders::OrderError::Denied);
+    op::OrderCtx pc = sam204::Move(0u, 7.0f);
+    pc.tick = 200u;
+    pc.expected_ack = dota::Duration{0.30f};
+    CHECK(op::RunOrderPipeline(pc, empty, pauth, nprobes, &w3, 6u) ==
+          op::LinkFlow::Continue);
+  }
+
+  // 7. ApplyExpectedAck: медиана — в ордер и в тикет; пусто — no-op.
+  {
+    op::LatencyEstimator<8> est{};
+    for (uint32_t i = 0; i < 8u; ++i)
+      est.Observe(dota::Duration{0.12f});
+    op::OrderCtx c = sam204::Move(0u, 7.0f);
+    dota::Ticket t(c.spec);
+    c.BindTicket(&t);
+    op::ApplyExpectedAck(c, est);
+    CHECK(c.expected_ack.seconds == t.ExpectedAck().seconds);
+    CHECK(c.expected_ack.seconds == 4.0f * (1.0f / 30.0f)); // 0.12 → 4 тика
+    op::LatencyEstimator<8> empty{};
+    op::OrderCtx d = sam204::Move(0u, 7.0f);
+    op::ApplyExpectedAck(d, empty);
+    CHECK(d.expected_ack.seconds == 0.0f);
+  }
+
+  // 8. EngineLimit — единственное звено частоты (M-09): каноническая форма
+  // хоста, не-хосту закрыта; хуманайзера/jitter в именах нет — явный аудит.
+  {
+    op::LinkDecl<op::OrderCtx> el = op::EngineLimitDecl(&sam204::LinkA);
+    CHECK(el.name == op::kEngineLimitLinkName);
+    CHECK(el.stage == op::PipeStage::Commit);
+    CHECK(el.scope == op::LinkScope::Global);
+    CHECK(el.op == op::LinkOp::EngineGuard);
+    CHECK(!op::LinkAllowed(0u, op::LinkScope::Global, op::LinkOp::EngineGuard,
+                           true, false, false));
+    CHECK(op::LinkAllowed(0u, op::LinkScope::Global, op::LinkOp::EngineGuard,
+                          true, false, true));
+    CHECK(op::CheckNoHumanizeLinks(&el, 1u).ok);
+    op::LinkDecl<op::OrderCtx> good[2]{};
+    good[0].name = "validate-orders";
+    good[0].fn = &sam204::LinkA;
+    good[1].name = "engine-limit";
+    good[1].fn = &sam204::LinkA;
+    CHECK(op::CheckNoHumanizeLinks(good, 2u).ok);
+    CHECK(op::CheckNoHumanizeLinks<op::OrderCtx>(nullptr, 0u).ok);
+    CHECK(!op::CheckNoHumanizeLinks<op::OrderCtx>(nullptr, 1u).ok);
+    op::LinkDecl<op::OrderCtx> bad[4]{};
+    bad[0].name = "humanize-delay";
+    bad[1].name = "Humanizer";
+    bad[2].name = "output-jitter";
+    bad[3].name = "JITTer-guard";
+    for (uint32_t i = 0; i < 4u; ++i)
+      bad[i].fn = &sam204::LinkA;
+    for (uint32_t i = 0; i < 4u; ++i) {
+      const op::HumanizeAudit ad = op::CheckNoHumanizeLinks(bad + i, 1u);
+      CHECK(!ad.ok && ad.bad == 0u);
+    }
+    CHECK(!op::HasBannedPipelineLinkName("engine-limit"));
+    CHECK(op::HasBannedPipelineLinkName("humanize-delay"));
+    CHECK(op::HasBannedPipelineLinkName("JITTER"));
+    // Гейт загрузки режет запрещённое имя (BadManifest), чистое — пускает.
+    const op::ManifestLinksVerdict banned =
+        op::CheckManifestLinks<op::OrderCtx>("humanize-delay:stage=commit",
+                                            0u, false);
+    CHECK(banned.error != nullptr);
+    const op::ManifestLinksVerdict clean =
+        op::CheckManifestLinks<op::OrderCtx>("validate-orders:stage=commit",
+                                            0u, false);
+    CHECK(clean.error == nullptr);
+  }
+
+  // 9. g.Net().OrderLatency(): честный фолбэк без сигнала хоста — доверие 0;
+  // при валидном снимке — квант до тика, доверие из потерь канала; по-видовой
+  // путь OrderLatencyFor — медиана замеров таблицы, мусор — игнор и фолбэк.
+  {
+    const dota::NetChannelStatsAbi ch = dota::net::GetChannelStats();
+    const auto lat = dota::net::OrderLatency();
+    if (!ch.valid) {
+      CHECK(lat.Confidence() == 0.0f);
+    } else {
+      const float tick = 1.0f / 30.0f;
+      const float t = (ch.avg_latency_ms / 1000.0f) / tick;
+      int32_t q = static_cast<int32_t>(t);
+      if (static_cast<float>(q) < t)
+        ++q;
+      CHECK_NEAR(lat.Raw().seconds, static_cast<float>(q) * tick, 1e-6);
+      float conf = 1.0f - ch.avg_loss;
+      if (conf < 0.0f)
+        conf = 0.0f;
+      if (conf > 1.0f)
+        conf = 1.0f;
+      CHECK_NEAR(lat.Confidence(), conf, 1e-6);
+      CHECK(lat.Model() == fn::Fnv1a32("net-channel"));
+    }
+    for (uint32_t i = 0; i < 16u; ++i)
+      dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::CastPosition,
+                                   dota::Duration{0.12f});
+    const auto per = dota::net::OrderLatencyFor(
+        dota::Enum::UnitOrder::CastPosition);
+    CHECK(per.Confidence() > 0.0f);
+    CHECK(per.Model() == fn::Fnv1a32("order-ack-latency"));
+    CHECK(per.Raw().seconds == 4.0f * (1.0f / 30.0f));
+    dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::None,
+                                 dota::Duration{0.5f});
+    dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::Glyph,
+                                 dota::Duration{0.0f});
+    const auto unknown =
+        dota::net::OrderLatencyFor(dota::Enum::UnitOrder::Glyph);
+    CHECK(unknown.Model() == fn::Fnv1a32("net-channel"));
+  }
+
+  // 10. Ревью раунд 1: коалесценция щадит игрока и чужой тир; равный тир —
+  // игрок бьёт пин/список; повтор мимо UserGuard; Observe игнорит мусор;
+  // окно EngineLimit + флаг ожидания в тикете.
+  {
+    // Коалесценция: игрок и плагинный мув того же юнита в том же тике оба
+    // живы (рассудит арбитраж), два плагинных — схлопываются.
+    dota::OrderSpec ms{};
+    ms.kind = dota::Enum::UnitOrder::MoveToPosition;
+    ms.issuer = dota::CEntity(dota::Handle{101});
+    ms.priority = dota::Enum::OrderPriority::Move;
+    ms.pos = fn::Option<dota::WorldPos>{dota::WorldPos{1.0f, 0.0f, 0.0f}};
+    dota::OrderSpec rs = ms;
+    rs.priority = dota::Enum::OrderPriority::OrbwalkMove; // тир Reflex
+    op::OrderCtx reflex = op::MakeCtx(rs, 0u, 9u, op::ChainFromEvent(4u));
+    op::OrderCtx mixed[3] = {op::MakeUserCtx(ms, 1u, 9u,
+                                            op::ChainFromEvent(3u)),
+                             sam204::Move(0u, 7.0f), reflex};
+    mixed[1].tick = 9u;
+    CHECK(op::CoalesceMoves(mixed, 3u) == 3u);
+    CHECK(mixed[0].life == op::OrderLife::Intent);
+    CHECK(mixed[1].life == op::OrderLife::Intent);
+    CHECK(mixed[2].life == op::OrderLife::Intent);
+    // Арбитраж: игрок Override бьёт плагинный Override вопреки пину и списку.
+    op::OrderCtx duel[2] = {
+        sam204::Attack(0u, dota::Enum::OrderPriority::PanicInterrupt, false),
+        sam209::UserAttack(1u)};
+    const uint32_t ranks[2] = {0u, 1u};
+    const op::Pin pins[1] = {{101u, op::OrderSlot::Attack, 0u, 1u}};
+    fn::RingBuffer<op::Conflict, 16> journal{};
+    CHECK(op::Arbitrate<16>(duel, 2u, ranks, 2u, pins, 1u, journal, 11u) ==
+          1u);
+    CHECK(duel[1].life == op::OrderLife::Arbitrated);
+    CHECK(duel[0].life == op::OrderLife::Replaced);
+    auto w0 = journal.At(0);
+    CHECK(w0.HasValue());
+    CHECK(std::string_view((*w0)->why) == "user order");
+    // Повтор: та же команда в окне — мимо guard, чужая/просрочка — проверка.
+    op::UserGuardRepeat rep{};
+    const uint64_t key = op::IdempotencyKey(sam209::UserAttack(1u).spec);
+    CHECK(!rep.ShouldBypass(key, 100u, 10u));
+    rep.Remember(key, 100u);
+    CHECK(rep.ShouldBypass(key, 105u, 10u));
+    CHECK(rep.ShouldBypass(key, 110u, 10u));
+    CHECK(!rep.ShouldBypass(key, 111u, 10u));
+    CHECK(!rep.ShouldBypass(key + 1u, 105u, 10u));
+    // Observe: мусор не занимает слот и не трогает чужую оценку.
+    op::LatencyTable<4, 8> tab{};
+    tab.Observe(dota::Enum::UnitOrder::MoveToPosition, dota::Duration{0.0f});
+    tab.Observe(dota::Enum::UnitOrder::None, dota::Duration{0.5f});
+    CHECK(tab.EstimateFor(dota::Enum::UnitOrder::MoveToPosition)
+              .Confidence() == 0.0f);
+    for (uint32_t i = 0; i < 8u; ++i)
+      tab.Observe(dota::Enum::UnitOrder::MoveToPosition,
+                  dota::Duration{0.09f});
+    CHECK(tab.EstimateFor(dota::Enum::UnitOrder::MoveToPosition)
+              .Confidence() == 1.0f);
+    // EngineLimit: бюджет окна, Override вне очереди, флаг ожидания в тикете.
+    op::EngineLimitWindow lim{2u, 10u};
+    CHECK(lim.Admit(op::OrderTier::Action, 0u));
+    CHECK(lim.Admit(op::OrderTier::Action, 0u));
+    CHECK(!lim.Admit(op::OrderTier::Action, 0u));
+    CHECK(lim.Admit(op::OrderTier::Override, 0u));
+    CHECK(lim.Admit(op::OrderTier::Action, 10u));
+    dota::Ticket lt(sam209::UserAttack(1u).spec);
+    CHECK(!lt.WaitingOnEngineLimit());
+    lt.NoteLimitWait();
+    CHECK(lt.WaitingOnEngineLimit());
+  }
+
+  std::printf("[Suite SAM-209] PASSED\\n");
+  return true;
+}
+
+// SAM-220 [plan v3 B5-6]: тикрейт/сеть/задержки как данные (g.Net) и режимы
+// Demo/Spectate без ордеров (связь с моделью задержки B3-5: B3-5 даёт
+// Sent→Acked замеры, здесь — чтение через g.Net() и гейт режимов).
+bool RunSuiteSam220(const HostBindings &host,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-220] net estimates, tick rate, demo order denial...\\n");
+  using namespace dota;
+
+  // 1. Предикат режимов — allow-list Match|Test: Menu (мира нет), Lobby
+  // (только выбор/бан через интерфейс), Demo/Spectate — ордеров нет; ноль,
+  // kModeAny и мультибиты — fail closed (хост хранит один бит, SetHostMode
+  // мультибиты режет).
+  {
+    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeMatch));
+    CHECK(dota::coff::ModeAllowsOrders(::fn::kModeTest));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeMenu));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeLobby));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeDemo));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeSpectate));
+    CHECK(!dota::coff::ModeAllowsOrders(::fn::kModeAny));
+    CHECK(!dota::coff::ModeAllowsOrders(0u));
+  }
+
+  // 2. Ping/Loss/TickRate/InterpWindow/NetRef против мок-канала. Мок-канал
+  // детерминирован (omni_pillars.inl: 33 мс, потерь нет, valid) — ожидаемые
+  // значения ниже заданы литералами, а не формулой реализации; ветви loss>0
+  // и no-signal мок выдать не может (константы зашиты, valid всегда true),
+  // это пути живого хоста. Синтетика по-видовых замеров — через
+  // NoteOrderAckSample ниже (таблица OrderAckTable).
+  {
+    NetChannelStatsAbi ch{};
+    CHECK(api->Net_GetChannelStats(&ch));
+    CHECK(ch.valid);
+    CHECK_NEAR(ch.avg_latency_ms, 33.0f, 1e-6);
+    CHECK(ch.avg_loss == 0.0f);
+    const auto ping = net::Ping();
+    CHECK_NEAR(ping.Raw().seconds, 0.033f, 1e-6);
+    CHECK(ping.Confidence() == 1.0f);
+    CHECK(ping.Model() == fn::Fnv1a32("net-channel"));
+    const auto loss = net::Loss();
+    CHECK(loss.Raw() == 0.0f);
+    CHECK(loss.Confidence() == 1.0f);
+    CHECK(loss.Model() == fn::Fnv1a32("net-channel"));
+    const auto tick = net::TickRate();
+    CHECK(tick.Raw() == net::kNominalTickHz);
+    CHECK(tick.Raw() == 30.0f);
+    CHECK(tick.Confidence() == 1.0f);
+    CHECK(tick.Model() == fn::Fnv1a32("net-nominal-tick"));
+    const auto interp = net::InterpWindow();
+    CHECK(interp.Raw().seconds == 1.0f / 30.0f);
+    CHECK(interp.Confidence() == 1.0f);
+    CHECK(interp.Model() == fn::Fnv1a32("net-nominal-tick"));
+    // g.Net() — те же замеры через фасад (spelling из плана).
+    const net::NetRef n = ctx::g.Net();
+    CHECK(n.Ping().Raw().seconds == ping.Raw().seconds);
+    CHECK(n.Ping().Confidence() == ping.Confidence());
+    CHECK(n.Loss().Raw() == loss.Raw());
+    CHECK(n.TickRate().Raw() == tick.Raw());
+    CHECK(n.TickRate().Model() == tick.Model());
+    CHECK(n.InterpWindow().Raw().seconds == interp.Raw().seconds);
+    CHECK(n.InterpWindow().Model() == interp.Model());
+    CHECK(n.OrderLatency().Raw().seconds ==
+          net::OrderLatency().Raw().seconds);
+    CHECK(n.OrderLatency().Confidence() ==
+          net::OrderLatency().Confidence());
+    // Синтетика: 16 замеров Sent→Acked вида MoveToPosition по 90 мс —
+    // медиана 0.09 с квантуется вверх до 3 тиков, доверие полное.
+    for (uint32_t i = 0; i < 16u; ++i)
+      dota::net::NoteOrderAckSample(dota::Enum::UnitOrder::MoveToPosition,
+                                    dota::Duration{0.09f});
+    const auto per = dota::net::OrderLatencyFor(
+        dota::Enum::UnitOrder::MoveToPosition);
+    CHECK(per.Model() == fn::Fnv1a32("order-ack-latency"));
+    CHECK(per.Confidence() == 1.0f);
+    CHECK(per.Raw().seconds == 3.0f * (1.0f / 30.0f));
+    CHECK(n.OrderLatencyFor(dota::Enum::UnitOrder::MoveToPosition).Raw()
+              .seconds == per.Raw().seconds);
+  }
+
+  // 3. Реплей: глаголы ордеров недоступны — bool-верб отказывает (SDK маппит
+  // в Denied), void-вербы дропаются мимо записи; возврат в Match чинит всё.
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    (void)PopAllOrders(host);
+    TaggedOrderAbi req{};
+    req.order.order = Enum::UnitOrder::MoveToPosition;
+    req.order.issuer = Handle{s.hero};
+    req.dedup_window_sec = 0.0f;
+    CHECK(api->Orders_SubmitTagged != nullptr);
+    CHECK(api->Orders_SubmitTagged(req)); // Match: принято
+    CHECK(PopAllOrders(host).size() == 1);
+    dota::orders::OrderBuilder b{};
+    b.order = Enum::UnitOrder::MoveToPosition;
+    b.issuer = CEntity(Handle{s.hero});
+    b.pos = WorldPos{100.0f, 200.0f, 128.0f};
+    CHECK(dota::orders::Submit(b).IsOk()); // Match: Result Ok
+    (void)PopAllOrders(host);
+
+    host.SetHostMode(::fn::kModeDemo);
+    const bool demo_mode = (host.GetHostMode() == ::fn::kModeDemo);
+    bool verb_refused = false;
+    bool sdk_code = false;
+    bool void_dropped = false;
+    bool planner_refused = false;
+    if (demo_mode) {
+      verb_refused = !api->Orders_SubmitTagged(req);
+      const auto r = dota::orders::Submit(b);
+      sdk_code =
+          r.IsErr() && r.Error() == dota::orders::OrderError::Denied;
+      StructuredOrderAbi sord{};
+      sord.order = Enum::UnitOrder::MoveToPosition;
+      sord.issuers[0] = Handle{s.hero};
+      sord.issuer_count = 1;
+      sord.position = {100.0f, 200.0f, 128.0f};
+      api->Net_IssueStructuredOrder(sord, 100);
+      OrderEvent oe{};
+      oe.order = Enum::UnitOrder::MoveToPosition;
+      oe.issuer = Handle{s.hero};
+      api->Order_Submit(oe, 100, 250);
+      planner_refused =
+          !api->Planner_SubmitIntent(Handle{s.hero}, 0x01, 100, 777u, oe);
+      void_dropped = PopAllOrders(host).empty();
+    }
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(demo_mode);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    CHECK(verb_refused);
+    CHECK(sdk_code);
+    CHECK(void_dropped);
+    CHECK(planner_refused);
+
+    host.SetHostMode(::fn::kModeSpectate);
+    const bool spec_mode = (host.GetHostMode() == ::fn::kModeSpectate);
+    bool spec_refused = false;
+    if (spec_mode)
+      spec_refused = !api->Orders_SubmitTagged(req);
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(spec_mode);
+    CHECK(spec_refused);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    // Menu (мира нет) и Lobby (только выбор/бан через интерфейс) — тоже
+    // отказ глаголов ордеров (allow-list Match|Test).
+    host.SetHostMode(::fn::kModeLobby);
+    const bool lobby_mode = (host.GetHostMode() == ::fn::kModeLobby);
+    bool lobby_refused = false;
+    if (lobby_mode)
+      lobby_refused = !api->Orders_SubmitTagged(req);
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(lobby_mode);
+    CHECK(lobby_refused);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    host.SetHostMode(::fn::kModeMenu);
+    const bool menu_mode = (host.GetHostMode() == ::fn::kModeMenu);
+    bool menu_refused = false;
+    if (menu_mode)
+      menu_refused = !api->Orders_SubmitTagged(req);
+    host.SetHostMode(::fn::kModeMatch); // restore first, assert after
+    CHECK(menu_mode);
+    CHECK(menu_refused);
+    CHECK(host.GetHostMode() == ::fn::kModeMatch);
+    CHECK(api->Orders_SubmitTagged(req)); // Match снова принимает
+    (void)PopAllOrders(host);
+  }
+
+  std::printf("[Suite SAM-220] PASSED\\n");
+  return true;
+}
+
 namespace suite_sam214 {
 
 fentanyl::replay::ReplayTick MakeTick(uint32_t tick_no, int32_t int_param) {
@@ -38149,6 +42330,278 @@ float MulEv(const float *in, size_t n) noexcept {
 }
 
 } // namespace sam203
+
+// SAM-211 [plan_v3 B3-16]: правила (Rete), намерения и сверка, anytime-
+// решатель и журнал — всё поверх кирпичей с общей трассой и HotState-POD.
+bool RunSuiteSam211() {
+  std::printf("[Suite SAM-211] mind forms over bricks...\n");
+
+  // 1. Rete: пересчёт только затронутых правил (счётчики вычислений).
+  {
+    dota::mind::RuleSet<8, 8, 4> rules(dota::Hash64Str("sam211-rules"));
+    CHECK(rules.DeclareFact("enemy_visible"));
+    CHECK(rules.DeclareFact("stunned"));
+    CHECK(rules.DeclareFact("bkb_ready"));
+    CHECK(rules.DeclareFact("enemy_visible")); // идемпотентно
+    CHECK(rules.FactCount() == 3);
+    const dota::mind::RuleCond hex_on[] = {
+        dota::mind::When(dota::Hash("enemy_visible")),
+        dota::mind::When(dota::Hash("stunned"))};
+    const dota::mind::RuleCond bkb[] = {
+        dota::mind::When(dota::Hash("bkb_ready"))};
+    CHECK(rules.AddRule("hex_combo", hex_on, 10, dota::Hash("disable")));
+    CHECK(rules.AddRule("keep_bkb", bkb, 5));
+    CHECK(rules.RuleCount() == 2);
+    CHECK(!rules.AddRule("hex_combo", bkb)); // дубликат id
+    uint64_t fired_id = 0;
+    int32_t fired_prio = 0;
+    int nfires = 0;
+    auto fire = [&](uint64_t id, int32_t prio) {
+      fired_id = id;
+      fired_prio = prio;
+      ++nfires;
+    };
+    CHECK(rules.Poll(fire) == 0 && nfires == 0); // всё ложно
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 1);
+    CHECK(rules.Evals(dota::Hash("keep_bkb")) == 1);
+    CHECK(rules.SetFact("enemy_visible", true));
+    CHECK(!rules.SetFact("enemy_visible", true)); // та же запись — не грязь
+    CHECK(rules.Poll(fire) == 0);                 // hex ждёт stunned
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 2);
+    CHECK(rules.Evals(dota::Hash("keep_bkb")) == 1); // чужое правило не трогали
+    CHECK(rules.SetFact("stunned", true));
+    CHECK(rules.Poll(fire) == 1 && nfires == 1);
+    CHECK(fired_id == dota::Hash("hex_combo") && fired_prio == 10);
+    CHECK(rules.Poll(fire) == 0 && nfires == 1); // фронт съеден, повтора нет
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 3);
+    CHECK(rules.IsTrue(dota::Hash("hex_combo")));
+    CHECK(rules.RemoveFact("stunned")); // ретракция: правило гаснет
+    CHECK(rules.Poll(fire) == 0 && nfires == 1);
+    CHECK(rules.Evals(dota::Hash("hex_combo")) == 4);
+    CHECK(!rules.IsTrue(dota::Hash("hex_combo")));
+    CHECK(rules.SetFact("stunned", true)); // фронт снова — огонь снова
+    CHECK(rules.Poll(fire) == 1 && nfires == 2);
+    CHECK(rules.TraceTotal() > 0);
+  }
+
+  // 1b. Приоритеты и взаимные исключения.
+  {
+    dota::mind::RuleSet<8, 8, 2> g;
+    CHECK(g.DeclareFact("f"));
+    CHECK(g.SetFact("f", true));
+    const dota::mind::RuleCond c[] = {dota::mind::When(dota::Hash("f"))};
+    CHECK(g.AddRule("lo", c, 1, dota::Hash("grp")));
+    CHECK(g.AddRule("hi", c, 9, dota::Hash("grp")));
+    uint64_t wid = 0;
+    int wins = 0;
+    CHECK(g.Poll([&](uint64_t id, int32_t) {
+            ++wins;
+            wid = id;
+          }) == 1);
+    CHECK(wins == 1 && wid == dota::Hash("hi")); // только победитель
+    uint64_t seq_ids[2]{};
+    int k = 0;
+    dota::mind::RuleSet<8, 8, 2> ord;
+    CHECK(ord.DeclareFact("a"));
+    CHECK(ord.DeclareFact("b"));
+    CHECK(ord.SetFact("a", true));
+    CHECK(ord.SetFact("b", true));
+    const dota::mind::RuleCond ca[] = {dota::mind::When(dota::Hash("a"))};
+    const dota::mind::RuleCond cb[] = {dota::mind::When(dota::Hash("b"))};
+    CHECK(ord.AddRule("low", ca, 1));
+    CHECK(ord.AddRule("high", cb, 9));
+    CHECK(ord.Poll([&](uint64_t id, int32_t) {
+            if (k < 2)
+              seq_ids[k++] = id;
+          }) == 2);
+    CHECK(k == 2 && seq_ids[0] == dota::Hash("high") &&
+          seq_ids[1] == dota::Hash("low"));
+  }
+
+  // 2. Намерения: нарушенное чинится ордерами, повтор не плодит дубли.
+  {
+    static_assert(std::is_same_v<decltype(dota::mind::IntentOrigin(1)),
+                                 dota::Hash32>,
+                  "IntentOrigin must fit Ticket::Origin");
+    CHECK(dota::mind::IntentOrigin(42) != dota::mind::IntentOrigin(43));
+    dota::mind::Intentions<8> board(dota::Hash64Str("sam211-intents"));
+    CHECK(board.Declare(dota::Hash("bkb_ready"), 10, 1));
+    CHECK(board.Declare(dota::Hash("behind_creeps"), 5, 1));
+    CHECK(!board.Declare(0, 1, 1));
+    CHECK(board.Count() == 2);
+    CHECK(board.At(0) != nullptr && board.At(1) != nullptr);
+    CHECK(board.At(2) == nullptr);
+    uint64_t world = 0; // всё нарушено
+    auto read = [&](uint64_t) -> uint64_t { return world; };
+    uint64_t emit_order[4]{};
+    int nemit = 0;
+    auto emit = [&](uint64_t id, uint64_t, uint32_t) -> bool {
+      if (nemit < 4)
+        emit_order[nemit] = id;
+      ++nemit;
+      return true;
+    };
+    CHECK(board.Reconcile(read, emit) == 2 && nemit == 2);
+    CHECK(emit_order[0] == dota::Hash("bkb_ready")); // приоритет первым
+    CHECK(board.Reconcile(read, emit) == 0 && nemit == 2); // дедуп
+    CHECK(board.MarkStale(dota::Hash("bkb_ready")));       // перебили — повтор
+    CHECK(board.Reconcile(read, emit) == 1 && nemit == 3);
+    CHECK(emit_order[2] == dota::Hash("bkb_ready"));
+    world = 1; // мир совпал — пометки сброшены
+    CHECK(board.Reconcile(read, emit) == 0 && nemit == 3);
+    world = 0; // нарушили заново — ордера заново
+    CHECK(board.Reconcile(read, emit) == 2 && nemit == 5);
+    CHECK(board.Drop(dota::Hash("behind_creeps")));
+    CHECK(board.Count() == 1);
+    CHECK(board.TraceTotal() > 0);
+  }
+
+  // 3. Решатель: лучшее найденное к дедлайну (anytime, с продолжением).
+  {
+    dota::mind::Solver<4> s;
+    const uint8_t doms[] = {4, 4, 4};
+    CHECK(!s.Configure(0, doms));
+    const uint8_t bad_dom[] = {0};
+    CHECK(!s.Configure(1, bad_dom));
+    CHECK(s.Configure(3, doms));
+    auto hard = [](const uint8_t *a, uint8_t) -> bool {
+      return a[0] != a[1] && a[0] != a[2] && a[1] != a[2];
+    };
+    auto score = [](const uint8_t *a, uint8_t) -> int32_t {
+      return static_cast<int32_t>(a[0] + a[1] + a[2]);
+    };
+    const fn::Estimate<int32_t> p1 = s.Solve(hard, score, 7);
+    CHECK(s.HasSolution() && p1.Raw() == 3); // первое допустимое (2,1,0)
+    CHECK(p1.Confidence() < 1.0f);
+    CHECK(s.EvalsUsed() == 7 && !s.Done());
+    const fn::Estimate<int32_t> p2 = s.Solve(hard, score, 7); // продолжение
+    CHECK(p2.Raw() >= p1.Raw());
+    CHECK(s.EvalsUsed() == 14);
+    const fn::Estimate<int32_t> full = s.Solve(hard, score, 1000);
+    CHECK(full.Raw() == 6 && full.Confidence() == 1.0f); // 3+2+1
+    CHECK(s.Done());
+    CHECK(s.Best(0) + s.Best(1) + s.Best(2) == 6);
+    uint8_t got[4]{};
+    CHECK(s.BestInto(got) == 3);
+    dota::mind::Solver<4> empty;
+    CHECK(empty.Configure(1, doms));
+    auto never = [](const uint8_t *, uint8_t) -> bool { return false; };
+    const fn::Estimate<int32_t> no = empty.Solve(never, score, 100);
+    CHECK(!empty.HasSolution() && no.Raw() == INT32_MIN);
+    CHECK(no.Confidence() == 0.0f);
+  }
+
+  // 4. JSON-форма: валидная загрузка, опечатка с подсказкой, триггеры по дампу.
+  {
+    dota::mind::RuleSet<8, 8, 4> rules;
+    CHECK(rules.DeclareFact("bottle_regen"));
+    CHECK(rules.DeclareFact("in_fountain"));
+    const std::string_view trigs[] = {"UseItem<Bottle>", "CastAt<point>"};
+    fn::StrBuf<256> err;
+    const char *text = R"JSON({"rules": [
+      {"id": "bottle.no_overlap", "on": "UseItem<Bottle>",
+       "block": ["bottle_regen"], "unless": "in_fountain", "priority": 10,
+       "exclusive": "consumable", "explain": "Bottle still ticking",
+       "insist_ms": 400},
+      {"id": "fountain.ok", "when": ["in_fountain"]}
+    ]})JSON";
+    CHECK(dota::mind::LoadRulesJson(text, rules, trigs, err));
+    CHECK(rules.RuleCount() == 2);
+    CHECK(rules.TriggerOf(dota::Hash("bottle.no_overlap")) ==
+          dota::Hash("UseItem<Bottle>"));
+    CHECK(rules.InsistMs(dota::Hash("bottle.no_overlap")) == 400);
+    CHECK(rules.ExplainOf(dota::Hash("bottle.no_overlap")) ==
+          "Bottle still ticking");
+    CHECK(rules.SetFact("bottle_regen", true));
+    int nf = 0;
+    CHECK(rules.Poll([&](uint64_t, int32_t) { ++nf; }) == 1 && nf == 1);
+    // O-12: ключ "rule" вместо "rules".
+    dota::mind::RuleSet<8, 8, 4> alt;
+    CHECK(alt.DeclareFact("in_fountain"));
+    fn::StrBuf<256> err_alt;
+    CHECK(dota::mind::LoadRulesJson(
+        R"JSON({"rule": [{"id": "a", "when": "in_fountain"}]})JSON", alt, {},
+        err_alt));
+    CHECK(alt.RuleCount() == 1);
+    // Опечатка в факте — ошибка с подсказкой ближайшего.
+    dota::mind::RuleSet<8, 8, 4> typo;
+    CHECK(typo.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_typo;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "when": "bttle_regen"}]})JSON", typo,
+        {}, err_typo));
+    CHECK(err_typo.View().find("bottle_regen") != std::string_view::npos);
+    // Неизвестный триггер — ошибка с подсказкой из таблицы дампа.
+    dota::mind::RuleSet<8, 8, 4> bad_trig;
+    CHECK(bad_trig.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_trig;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "on": "UseItem<Bottel",
+          "when": "bottle_regen"}]})JSON",
+        bad_trig, trigs, err_trig));
+    CHECK(err_trig.View().find("UseItem<Bottle>") != std::string_view::npos);
+    // Битый JSON и дубликат id — отказ без частичного мусора.
+    dota::mind::RuleSet<8, 8, 4> broken;
+    CHECK(broken.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_broken;
+    CHECK(!dota::mind::LoadRulesJson("{oops", broken, {}, err_broken));
+    CHECK(broken.RuleCount() == 0);
+    fn::StrBuf<256> err_dup;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "when": "bottle_regen"},
+          {"id": "x", "when": "bottle_regen"}]})JSON",
+        broken, {}, err_dup));
+    CHECK(broken.RuleCount() == 1);
+    // Переполнение капов — ошибка, не срез.
+    dota::mind::RuleSet<2, 1, 1> tiny;
+    CHECK(tiny.DeclareFact("bottle_regen"));
+    fn::StrBuf<256> err_tiny;
+    CHECK(!dota::mind::LoadRulesJson(
+        R"JSON({"rules": [{"id": "x", "when": "bottle_regen"},
+          {"id": "y", "when": "bottle_regen"}]})JSON",
+        tiny, {}, err_tiny));
+    CHECK(tiny.RuleCount() == 1);
+  }
+
+  // 5. Журнал: входы/выходы с chain в локальном кольце (бэктест).
+  {
+    dota::mind::Journal<8> j(dota::Hash64Str("sam211-journal"));
+    const CNPC actor{Handle{7}};
+    const WorldPos pos{100.0f, 200.0f, 0.0f};
+    j.RecordInput("saw_enemy", actor, pos, 42);
+    j.RecordOutput("hex", actor, pos, 100, 42,
+                   static_cast<uint8_t>(TicketState::Done));
+    CHECK(j.Size() == 2 && j.Seq() == 2);
+    dota::mind::JournalRecord out[8]{};
+    CHECK(j.CopyTo(out) == 2);
+    CHECK(out[0].seq == 1 && out[0].kind == dota::mind::JournalKind::Input);
+    CHECK(out[1].seq == 2 && out[1].kind == dota::mind::JournalKind::Output);
+    CHECK(out[1].chain == 42 && out[1].priority == 100);
+    CHECK(out[1].ticket == static_cast<uint8_t>(TicketState::Done));
+    CHECK(out[0].tag == dota::Hash("saw_enemy"));
+    CHECK(j.TraceTotal() == 2);
+  }
+
+  // 6. Перезагрузка: копия состояния ведёт себя как оригинал (HotState-POD).
+  {
+    dota::mind::RuleSet<4, 4, 2> a(dota::Hash64Str("sam211"));
+    CHECK(a.DeclareFact("f"));
+    const dota::mind::RuleCond c[] = {dota::mind::When(dota::Hash("f"))};
+    CHECK(a.AddRule("r", c, 1));
+    CHECK(a.SetFact("f", true));
+    dota::mind::RuleSet<4, 4, 2> b = a; // состояние переживает перезагрузку
+    CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r"))); // копия хранит счётчики
+    int n = 0;
+    CHECK(b.Poll([&](uint64_t, int32_t) { ++n; }) == 1 && n == 1);
+    CHECK(b.Evals(dota::Hash("r")) == a.Evals(dota::Hash("r")) + 1); // Poll оценил копию
+    dota::HotState<dota::mind::RuleSet<4, 4, 2>> cell(
+        "sam211.rules", dota::mind::RuleSet<4, 4, 2>{dota::Hash64Str("sam211.rules")});
+    CHECK(cell.Get().DeclareFact("hf"));
+    CHECK(cell.Get().FactCount() == 1);
+  }
+
+  return true;
+}
 
 // SAM-203 [plan v3 B3-15]: реактивность, ECS-фильтры, Elm, акторы, графы —
 // всё поверх кирпичей с общей трассой (B3-13).
@@ -38435,6 +42888,418 @@ bool RunSuiteSam203() {
   }
 
   std::printf("[Suite SAM-203] PASSED\n");
+  return true;
+}
+
+// SAM-218 [В4-5]: карточка прав, панель «что делают плагины», конфликты,
+// Observe, kill switch, безопасный сбой, обновления, отчёт о проблеме.
+bool RunSuiteSam218() {
+  std::printf("[Suite SAM-218] user panel: rights card, conflicts, kill switch, report...\\n");
+
+  // 1. Карточка прав: тексты простыми словами; отказ в optional праве —
+  // сокращённый режим, отказ в обязательном — понятный отказ.
+  {
+    using namespace dota::user;
+    for (uint64_t cap : kUserCaps) {
+      CHECK(!CapKey(cap).empty());
+      CHECK(CapKey(cap).substr(0, 5) == "user.");
+      CHECK(!CapText(cap, Lang::Ru).empty());
+      CHECK(!CapText(cap, Lang::En).empty());
+      CHECK(CapText(cap, Lang::Ru) != CapText(cap, Lang::En));
+    }
+    CHECK(!TrustText(TrustLevel::Unknown, Lang::Ru).empty());
+    constexpr uint64_t kReq = ::fn::caps::kCapOrders | ::fn::caps::kCapDraw;
+    constexpr uint64_t kOpt = ::fn::caps::kCapDraw;
+    constexpr CardVerdict v_full = DecideCard(kReq, kOpt, kReq);
+    CHECK(v_full.loads && !v_full.reduced);
+    constexpr CardVerdict v_red = DecideCard(kReq, kOpt, ::fn::caps::kCapOrders);
+    CHECK(v_red.loads && v_red.reduced && v_red.missing == 0);
+    constexpr CardVerdict v_no = DecideCard(kReq, kOpt, ::fn::caps::kCapDraw);
+    CHECK(!v_no.loads && v_no.missing == ::fn::caps::kCapOrders);
+    CHECK(!RowFor(::fn::caps::kCapNet, kReq, kOpt, 0).required);
+    const Compat same = CheckCompat(dota::detail::kCurrentApiVersion,
+                                    dota::detail::kCurrentApiVersion);
+    CHECK(same.host_ok);
+    const Compat alien = CheckCompat(0x00010000u, 0x00020000u);
+    CHECK(!alien.host_ok);
+    const Compat legacy = CheckCompat(dota::detail::kCurrentApiVersion,
+                                       dota::detail::kCurrentApiVersion, "");
+    CHECK(legacy.host_ok);
+    const Compat too_new =
+        CheckCompat(dota::detail::kCurrentApiVersion,
+                    dota::detail::kCurrentApiVersion, "NoSuchGroup>=1.0");
+    CHECK(!too_new.host_ok);
+  }
+
+  // 2. Два плагина спорят за юнит: арбитраж → панель → JSON.
+  {
+    using namespace dota;
+    order_pipe::OrderCtx ctxs[2]{};
+    ctxs[0].plugin = 0;
+    ctxs[1].plugin = 1;
+    ctxs[0].slot = order_pipe::OrderSlot::Attack;
+    ctxs[1].slot = order_pipe::OrderSlot::Attack;
+    const uint32_t ranks[2] = {0, 1};
+    ::fn::RingBuffer<order_pipe::Conflict, 8> journal{};
+    const order_pipe::BatchResult br = order_pipe::ArbitrateBatch<8>(
+        ctxs, 2, ranks, 2, nullptr, 0, journal, 41233u);
+    CHECK(br.conflicts == 1);
+    CHECK(journal.Size() == 1);
+    CHECK(journal[0].winner == 0 && journal[0].loser == 1);
+    CHECK(journal[0].tick == 41233u);
+    user::PanelSnapshot panel{};
+    user::PluginRow lion{};
+    lion.name = "lion";
+    lion.id = 0;
+    lion.active_orders = 2;
+    lion.load_ms = 1.5f;
+    user::PluginRow axe{};
+    axe.name = "axe";
+    axe.id = 1;
+    axe.active_orders = 1;
+    axe.load_ms = 0.5f;
+    user::UpdateRow(panel, lion);
+    user::UpdateRow(panel, axe);
+    CHECK(user::FindRow(panel, 0)->overridden_by ==
+          order_pipe::kNoPlugin);
+    CHECK(user::FindRow(panel, 1)->overridden_by ==
+          order_pipe::kNoPlugin);
+    user::ApplyConflict(panel, journal[0]);
+    CHECK(panel.n_conflicts == 1);
+    CHECK(user::FindRow(panel, 0)->overrides_won == 1);
+    CHECK(user::FindRow(panel, 0)->overridden_by ==
+          order_pipe::kNoPlugin);
+    CHECK(user::FindRow(panel, 1)->overridden_by == 0);
+    ::fn::StrBuf<1024> js{};
+    user::RenderJson(panel, js);
+    const std::string_view jv = js.View();
+    CHECK(jv.find("\"winner\":0") != std::string_view::npos);
+    CHECK(jv.find("\"loser\":1") != std::string_view::npos);
+    CHECK(jv.find("\"name\":\"lion\"") != std::string_view::npos);
+    CHECK(jv.find("\"overrides_won\":1") != std::string_view::npos);
+    CHECK(jv.find("\"state\":\"running\"") != std::string_view::npos);
+    CHECK(jv.find("\"overridden_by\":4294967295") !=
+          std::string_view::npos);
+    ::fn::StrBuf<256> line{};
+    user::ConflictLine(journal[0], "lion", "axe", line);
+    CHECK(line.View().find("lion overrides axe") != std::string_view::npos);
+    user::ConflictLine(journal[0], nullptr, nullptr, line, user::Lang::Ru);
+    CHECK(line.View().find("перебил") != std::string_view::npos);
+  }
+
+  // 2b. Кольцо конфликтов со сдвигом, замена строки с сохранением
+  // счётчиков, пустой снимок и экранирование кавычек в JSON.
+  {
+    using namespace dota::user;
+    PanelSnapshot p{};
+    ::fn::StrBuf<64> empty{};
+    RenderJson(p, empty);
+    CHECK(empty.View() == "{\"plugins\":[],\"conflicts\":[]}");
+    PluginRow a{};
+    a.name = "a";
+    a.id = 7;
+    PluginRow b{};
+    b.name = "b";
+    b.id = 9;
+    UpdateRow(p, a);
+    UpdateRow(p, b);
+    for (uint32_t t = 0; t < kMaxPanelConflicts + 5; ++t) {
+      dota::order_pipe::Conflict c{};
+      c.tick = t;
+      c.winner = 7;
+      c.loser = 9;
+      c.why = "t";
+      ApplyConflict(p, c);
+    }
+    CHECK(p.n_conflicts == kMaxPanelConflicts);
+    CHECK(p.conflicts[0].tick == 5);
+    CHECK(p.conflicts[kMaxPanelConflicts - 1].tick ==
+          kMaxPanelConflicts + 4);
+    CHECK(FindRow(p, 7)->overrides_won == kMaxPanelConflicts + 5);
+    CHECK(FindRow(p, 9)->overridden_by == 7);
+    PluginRow a2{};
+    a2.name = "a";
+    a2.id = 7;
+    a2.active_orders = 3;
+    UpdateRow(p, a2);
+    CHECK(FindRow(p, 7)->active_orders == 3);
+    CHECK(FindRow(p, 7)->overrides_won == kMaxPanelConflicts + 5);
+    CHECK(FindRow(p, 7)->overridden_by == order_pipe::kNoPlugin);
+    PanelSnapshot q{};
+    PluginRow e{};
+    e.name = "a\"b";
+    e.id = 3;
+    UpdateRow(q, e);
+    ::fn::StrBuf<256> jq{};
+    RenderJson(q, jq);
+    CHECK(jq.View().find("a\\\"b") != std::string_view::npos);
+  }
+
+  // 3. Observe + kill switch (глобальный, на плагин, safe mode).
+  {
+    using namespace dota::user;
+    KillSwitch ks{};
+    CHECK(ControlModeOf(ks) == ControlMode::Normal);
+    CHECK(!IsBlocked(ks, 1));
+    CHECK(HaltPlugin(ks, 1));
+    CHECK(!HaltPlugin(ks, kMaxPanelPlugins));
+    CHECK(IsBlocked(ks, 1) && !IsBlocked(ks, 0));
+    CHECK(UnhaltPlugin(ks, 1));
+    CHECK(!UnhaltPlugin(ks, kMaxPanelPlugins));
+    CHECK(!IsBlocked(ks, 1));
+    EngageGlobal(ks);
+    CHECK(ControlModeOf(ks) == ControlMode::HaltOrders);
+    CHECK(IsBlocked(ks, 0) && IsBlocked(ks, 1));
+    ReleaseGlobal(ks);
+    ks.safe_mode = true;
+    CHECK(ControlModeOf(ks) == ControlMode::SafeMode);
+    CHECK(IsBlocked(ks, 3));
+    ks.safe_mode = false;
+    CHECK(ModeKey(ControlMode::HaltOrders) == "user.mode.halt_orders");
+    PanelSnapshot p{};
+    PluginRow r{};
+    r.name = "evade";
+    r.id = 2;
+    NoteObserve(r, true);
+    UpdateRow(p, r);
+    CHECK(FindRow(p, 2)->observe);
+    CHECK(IsObserved(*FindRow(p, 2)));
+    NoteObserve(*FindRow(p, 2), false);
+    CHECK(!IsObserved(*FindRow(p, 2)));
+  }
+
+  // 4. Безопасный сбой: короткое сообщение без стека.
+  {
+    using namespace dota::user;
+    const ::fn::Fault f =
+        ::fn::Fault::Make(::fn::FaultCode::Timeout, "tick watchdog 3s");
+    const SafeFailure s = FromFault("evade", f);
+    CHECK(s.code == ::fn::FaultCode::Timeout);
+    ::fn::StrBuf<256> msg{};
+    FailureLine(s, msg);
+    CHECK(msg.View().find("evade off: tick watchdog 3s") !=
+          std::string_view::npos);
+    CHECK(msg.View().find(".cpp") == std::string_view::npos);
+    CHECK(msg.View().find("restart") != std::string_view::npos);
+    CHECK(s.can_restart && s.can_rollback && s.can_report);
+    CHECK(!FailureKey().empty());
+  }
+
+  // 5. Обновления: новее → предложить; сломанный глагол гасит возможность.
+  {
+    using namespace dota::user;
+    constexpr ::fn::ManifestVersion cur{1, 2, 0};
+    constexpr ::fn::ManifestVersion avail{1, 3, 0};
+    CHECK(NeedsUpdate(cur, avail) && !NeedsUpdate(avail, cur));
+    UpdateOffer u{};
+    u.plugin = "evade";
+    u.from = cur;
+    u.to = avail;
+    u.notes_key = "user.changelog.evade.1_3_0";
+    u.rollback = cur;
+    u.verb_break = true;
+    u.disabled_what = "Orders_Submit";
+    ::fn::StrBuf<256> line{};
+    UpdateLine(u, line);
+    CHECK(line.View().find("1.2.0 -> 1.3.0") != std::string_view::npos);
+    CHECK(line.View().find("Orders_Submit") != std::string_view::npos);
+    CHECK(line.View().find("user.changelog.evade.1_3_0") !=
+          std::string_view::npos);
+    CHECK(line.View().find("[rollback") == std::string_view::npos);
+    CHECK(!UpdateKey().empty());
+  }
+
+  // 6. Отчёт: приватность — матч только по явному выбору, пакет только
+  // после просмотра и согласия.
+  {
+    using namespace dota::user;
+    ProblemReport r{};
+    r.core_log_bytes = 1234;
+    r.settings_bytes = 56;
+    const ::fn::ManifestVersion kPv{1, 2, 0};
+    SetReportVersions(r, dota::detail::kCurrentApiVersion, kPv);
+    const ::fn::Fault f = ::fn::Fault::Make(::fn::FaultCode::Assert, "boom");
+    SetReportFault(r, "evade", f);
+    ::fn::StrBuf<512> pv{};
+    PreviewReport(r, pv);
+    CHECK(pv.View().find("1.2.0") != std::string_view::npos);
+    CHECK(!ReportKey().empty());
+    CHECK(pv.View().find("not included (stays on your disk)") !=
+          std::string_view::npos);
+    CHECK(pv.View().find("NOT confirmed") != std::string_view::npos);
+    CHECK(SealForSend(r).IsErr());
+    IncludeMatchRecording(r);
+    ConfirmReport(r);
+    pv.Clear();
+    PreviewReport(r, pv);
+    CHECK(pv.View().find("INCLUDED (you attached it)") !=
+          std::string_view::npos);
+    CHECK(SealForSend(r).IsOk());
+    const ProblemReport empty{};
+    CHECK(SealForSend(empty).IsErr());
+  }
+
+  std::printf("[Suite SAM-218] PASSED\\n");
+  return true;
+}
+
+// SAM-223 [B4-7]: локализация (ключи + запасной язык + формат),
+// доступность (шрифт/контраст/дальтонизм/фокус/подсказки),
+// приватность телеметрии (по умолчанию молчит, согласие, без чужих данных).
+bool RunSuiteSam223() {
+  std::printf("[Suite SAM-223] locale fallback, a11y, telemetry consent...\\n");
+
+  // 1. Ключи и запасной язык: ru-пробел падает в en с флагом для журнала.
+  {
+    using namespace dota::locale;
+    const Entry en[] = {{"user.cap.draw", "draws an overlay"},
+                        {"a11y.hint.focus", "Focus. Tab moves forward"}};
+    constexpr size_t kEn = sizeof(en) / sizeof(en[0]);
+    const Entry ru[] = {{"user.cap.draw", "рисует поверх игры"}};
+    constexpr size_t kRu = sizeof(ru) / sizeof(ru[0]);
+    const Resolved hit = Resolve("user.cap.draw", ru, kRu, en, kEn);
+    CHECK(!hit.fell_back && std::string_view(hit.text) == "рисует поверх игры");
+    const Resolved fb = Resolve("a11y.hint.focus", ru, kRu, en, kEn);
+    CHECK(fb.fell_back &&
+          std::string_view(fb.text) == "Focus. Tab moves forward");
+    const Resolved gone = Resolve("no.such.key", ru, kRu, en, kEn);
+    CHECK(gone.fell_back && std::string_view(gone.text) == "?");
+    CHECK(FindText(nullptr, 0, "x") == nullptr);
+    CHECK(FindText(en, kEn, "no.such.key") == nullptr);
+    CHECK(kFallbackLang == Lang::En);
+    CHECK(GroupSep(Lang::Ru) == ' ' && GroupSep(Lang::En) == ',');
+    CHECK(DecimalSep(Lang::Ru) == ',' && DecimalSep(Lang::En) == '.');
+  }
+
+  // 2. Формат чисел и времени: языковые разделители, компактные часы.
+  {
+    using namespace dota::locale;
+    ::fn::StrBuf<64> nb{};
+    FormatNumber(nb, int64_t{1234567}, Lang::Ru);
+    CHECK(nb.View() == "1 234 567");
+    nb.Clear();
+    FormatNumber(nb, int64_t{1234567}, Lang::En);
+    CHECK(nb.View() == "1,234,567");
+    nb.Clear();
+    FormatNumber(nb, int64_t{-42}, Lang::En);
+    CHECK(nb.View() == "-42");
+    nb.Clear();
+    FormatNumber(nb, 3.14159, 2, Lang::Ru);
+    CHECK(nb.View() == "3,14");
+    nb.Clear();
+    FormatNumber(nb, 1234.5, 2, Lang::En);
+    CHECK(nb.View() == "1,234.50");
+    nb.Clear();
+    FormatNumber(nb, 2.0, 0, Lang::Ru);
+    CHECK(nb.View() == "2");
+    nb.Clear();
+    FormatClock(nb, 45.0);
+    CHECK(nb.View() == "0:45");
+    nb.Clear();
+    FormatClock(nb, 125.0);
+    CHECK(nb.View() == "2:05");
+    nb.Clear();
+    FormatClock(nb, 3661.0);
+    CHECK(nb.View() == "1:01:01");
+    nb.Clear();
+    FormatClock(nb, -5.0);
+    CHECK(nb.View() == "0:00");
+  }
+
+  // 3. Доступность: масштаб шрифта, контраст, палитры, фокус, подсказки.
+  {
+    using namespace dota::access;
+    using dota::Color;
+    CHECK(ClampFontScale(0.5f) == 1.0f);
+    CHECK(ClampFontScale(3.0f) == 2.0f);
+    CHECK(ClampFontScale(1.25f) == 1.25f);
+    AccessSettings s{};
+    CHECK(FontSizePx(16.0f, s) == 16.0f);
+    s.font_scale = 1.5f;
+    CHECK(FontSizePx(16.0f, s) == 24.0f);
+    const Color black{0, 0, 0, 255};
+    const Color white{255, 255, 255, 255};
+    const Color light{140, 140, 140, 255};
+    CHECK(ContrastRatio(black, white) > 15.0f);
+    CHECK(MeetsContrast(black, white, false));
+    CHECK(MeetsContrast(white, black, false));
+    CHECK(!MeetsContrast(light, white, false));
+    CHECK(MeetsContrast(light, white, true));
+    CHECK(MeetsContrast(EnsureContrast(light, white, false), white, false));
+    const Color red{200, 30, 30, 255};
+    const Color green{30, 200, 30, 255};
+    const Color blue{30, 30, 200, 255};
+    const Color yellow{230, 220, 50, 255};
+    CHECK(RemapForColorBlind(red, ColorBlind::None) == red);
+    CHECK(RemapForColorBlind(red, ColorBlind::Deuteranopia) ==
+          Color(213, 94, 0, 255));
+    CHECK(RemapForColorBlind(green, ColorBlind::Protanopia) ==
+          Color(0, 158, 115, 255));
+    CHECK(RemapForColorBlind(blue, ColorBlind::Tritanopia) ==
+          Color(0, 114, 178, 255));
+    CHECK(RemapForColorBlind(yellow, ColorBlind::Tritanopia) ==
+          Color(240, 228, 66, 255));
+    CHECK(RemapForColorBlind(yellow, ColorBlind::Deuteranopia) == yellow);
+    CHECK(AdvanceFocus(2, 3, 1) == 0);
+    CHECK(AdvanceFocus(0, 3, -1) == 2);
+    CHECK(AdvanceFocus(0, 0, 1) == 0);
+    CHECK(ColorBlindKey(ColorBlind::Deuteranopia) ==
+          "a11y.mode.deuteranopia");
+    const dota::locale::Entry en[] = {{"a11y.hint.focus", "Focus hint"}};
+    const dota::locale::Resolved h =
+        HintText(HintFocusKey(), nullptr, 0, en, 1);
+    CHECK(h.fell_back && std::string_view(h.text) == "Focus hint");
+    CHECK(HintTimerKey() == "a11y.hint.timer");
+    CHECK(HintConflictKey() == "a11y.hint.conflict");
+  }
+
+  // 4. Телеметрия: по умолчанию молчит (мок-сеть считает вызовы — ноль),
+  // согласие отдельно, чужие данные не уходят никогда.
+  {
+    using namespace dota::user;
+    TelemetryGate g{}; // выключена по умолчанию
+    TelemetryEvent e{};
+    e.category = "perf";
+    e.detail = "tick_p95_ms=4";
+    CHECK(!TelemetryCanSend(g));
+    CHECK(SealTelemetry(g, e).IsErr());
+    uint32_t sent = 0;
+    const auto submit = [&](const TelemetryGate &gg, const TelemetryEvent &ee) {
+      if (SealTelemetry(gg, ee).IsOk())
+        ++sent; // здесь был бы Http POST с kCapNet
+    };
+    submit(g, e);
+    CHECK(sent == 0);
+    g.enabled = true;
+    submit(g, e);
+    CHECK(sent == 0); // согласия ещё нет
+    CHECK(SealTelemetry(g, e).IsErr());
+    g.consent = true;
+    TelemetryEvent evil = e;
+    evil.has_other_players = true;
+    CHECK(SealTelemetry(g, evil).IsErr());
+    submit(g, evil);
+    CHECK(sent == 0); // чужие данные не уходят даже с согласием
+    submit(g, e);
+    CHECK(sent == 1);
+    CHECK(TelemetryCanSend(g));
+    CHECK(TelemetryPreviewKey() == "telemetry.preview.title");
+    CHECK(TelemetryConsentKey() == "telemetry.consent.line");
+    ::fn::StrBuf<256> pv{};
+    PreviewTelemetry(e, g, pv);
+    CHECK(pv.View().find("perf") != std::string_view::npos);
+    CHECK(pv.View().find("given") != std::string_view::npos);
+    CHECK(pv.View().find("none") != std::string_view::npos);
+    pv.Clear();
+    PreviewTelemetry(evil, g, pv, Lang::Ru);
+    CHECK(pv.View().find("ЕСТЬ") != std::string_view::npos);
+    pv.Clear();
+    TelemetryGate off{};
+    PreviewTelemetry(e, off, pv, Lang::Ru);
+    CHECK(pv.View().find("НЕ дано") != std::string_view::npos);
+  }
+
+  std::printf("[Suite SAM-223] PASSED\\n");
   return true;
 }
 
@@ -38887,6 +43752,10 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam228(host, api);
   ok = ok && RunSuiteSam233();
   ok = ok && RunSuiteSam204();
+  ok = ok && RunSuiteSam226();
+  ok = ok && RunSuiteSam209();
+  ok = ok && RunSuiteSam210();
+  ok = ok && RunSuiteSam220(host, api);
   ok = ok && RunSuiteSam175(host, api, paths);
   ok = ok && RunSuiteSam179(host, api, paths);
   ok = ok && RunSuiteSam207(host, api);
@@ -38908,10 +43777,17 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam231(host);
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteSam203();
+  ok = ok && RunSuiteSam211();
+  ok = ok && RunSuiteSam218();
+  ok = ok && RunSuiteSam223();
   ok = ok && RunSuiteSam221(host);
   ok = ok && RunSuiteSam225(host);
+  ok = ok && RunSuiteSam232(host);
+  ok = ok && RunSuiteSam238(host);
+  ok = ok && RunSuiteSam244(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
+  ok = ok && RunSuiteSam202(host, api);
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

@@ -112,9 +112,17 @@ bool Trackers_GetUnitAnimation(dota::Handle unit, dota::UnitAnimationStateAbi* o
 }
 
 bool Orders_SubmitTagged(const dota::TaggedOrderAbi& ord) {
+    // SAM-220 (plan_v3 K-15): в Demo/Spectate мир есть, а глаголов
+    // ордеров нет — отказ кодом (SDK маппит false в OrderError::Denied).
+    if (!dota::coff::ModeAllowsOrders(
+            host::GetModuleManager().GetHostMode())) {
+        return false;
+    }
+    float submit_now = 0.0f;
     {
         std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
         float now = host::g_Runtime.game_time;
+        submit_now = now;
         if (ord.order.issuer.IsValid()) {
             if (auto lit = host::g_Runtime.unit_leases.find(ord.order.issuer.raw);
                 lit != host::g_Runtime.unit_leases.end()) {
@@ -153,6 +161,23 @@ bool Orders_SubmitTagged(const dota::TaggedOrderAbi& ord) {
         }
     }
     Order_Submit(ord.order, ord.priority, ord.ttl_ms);
+    // SAM-220 supr 1/7: повторный гейт — режим мог смениться между
+    // верхним гейтом и вызовом выше (Order_Submit дропнул ордер
+    // молча). Откатываем только что записанный dedup-слот и
+    // отказываем кодом вместо true при дропнутом ордере.
+    if (!dota::coff::ModeAllowsOrders(
+            host::GetModuleManager().GetHostMode())) {
+        std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+        std::erase_if(host::g_Runtime.recent_tagged_orders,
+                      [&](const host::RecentOrderTagEntry& e) {
+                        return e.unit == ord.order.issuer &&
+                               e.order == ord.order.order &&
+                               e.target == ord.order.target_unit &&
+                               e.tag_hash == ord.tag_hash &&
+                               e.game_time == submit_now;
+                      });
+        return false;
+    }
     return true;
 }
 

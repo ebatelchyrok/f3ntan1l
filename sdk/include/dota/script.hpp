@@ -220,10 +220,14 @@
 //   detail/bridge_def.hpp    ABI. A new X() needs a host function and a version
 //   bump.
 
+#include "dota/access.hpp"
 #include "dota/human_errors.hpp"
+#include "dota/locale.hpp"
 #include "dota/omni.hpp"
 #include "dota/ticket.hpp"
+#include "dota/middleware.hpp"
 #include "dota/order_pipeline.hpp"
+#include "dota/user_panel.hpp"
 #include "dota/zone.hpp"
 
 namespace dota::script {
