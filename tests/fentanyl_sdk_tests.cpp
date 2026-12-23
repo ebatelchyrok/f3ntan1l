@@ -28,6 +28,7 @@
 #include <dota/world_graph.hpp>
 #include <dota/scopes.hpp>
 #include <dota/services.hpp>
+#include <dota/squad.hpp>
 #include <dota/systems.hpp>
 #include <dota/units.hpp>
 #include <dota/access.hpp>
@@ -44519,6 +44520,148 @@ bool RunSuiteSam229(const HostBindings &host) {
   return true;
 }
 
+// SAM-242 (plan_v3 I-17/I-22/I-24): координация своих юнитов, сценарии,
+// надзор за планом. Чистая логика + handle из MockWorld (мир нужен только
+// как источник id, вербы мира сьют не дёргает).
+bool RunSuiteSam242(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-242] squad assign / scenario / plan watch...\n");
+
+  static_assert(std::is_trivially_copyable_v<squad::Member>);
+  static_assert(std::is_trivially_copyable_v<squad::Candidate>);
+  static_assert(std::is_trivially_copyable_v<squad::Assignment>);
+  static_assert(std::is_trivially_copyable_v<squad::Scenario<>>);
+  static_assert(std::is_trivially_copyable_v<squad::PlanWatch>);
+
+  // 1. Два своих юнита не выбирают одну цель (I-24); спор решает приоритет M.
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    HeroInfo ally_info{};
+    ally_info.kind = EntityKind::Hero;
+    ally_info.team = Enum::TeamNum::Radiant;
+    ally_info.is_alive = true;
+    ally_info.is_dormant = false;
+    ally_info.pos = {50.0f, 0.0f, 128.0f};
+    ally_info.hp = 800.0f;
+    ally_info.max_hp = 1000.0f;
+    const uint64_t ally = host.MockSpawnUnit(
+        &ally_info, "npc_dota_hero_lion", "C_DOTA_BaseNPC_Hero", true);
+    CHECK(ally != 0);
+
+    squad::Member units[2] = {{{s.hero}, 10}, {{ally}, 5}};
+    squad::Candidate targets[2] = {{{s.enemy_hero}}, {{s.enemy_creep}}};
+    // Обе единицы предпочитают цель 0 — достанется старшему по приоритету.
+    const float score[2][2] = {{100.0f, 10.0f}, {90.0f, 20.0f}};
+    const squad::Assignment a = squad::AssignTargets(units, targets, score);
+    CHECK(a.count == 2);
+    CHECK(a.picked[0] == 0);
+    CHECK(a.picked[1] == 1);
+    CHECK(a.picked[0] != a.picked[1]);
+
+    // Приоритет перевернулся — спорная цель ушла второму юниту.
+    units[0].priority = 1;
+    units[1].priority = 9;
+    const squad::Assignment b = squad::AssignTargets(units, targets, score);
+    CHECK(b.count == 2);
+    CHECK(b.picked[1] == 0);
+    CHECK(b.picked[0] == 1);
+
+    // Целей меньше, чем юнитов: лишнему — kNoTarget, а не чужая цель.
+    squad::Member three[3] = {{{s.hero}, 3}, {{ally}, 2}, {{s.hero}, 1}};
+    squad::Candidate one[1] = {{{s.enemy_hero}}};
+    const float tight[3][1] = {{5.0f}, {7.0f}, {9.0f}};
+    const squad::Assignment c = squad::AssignTargets(three, one, tight);
+    CHECK(c.count == 1);
+    CHECK(c.picked[0] == 0);
+    CHECK(c.picked[1] == squad::kNoTarget);
+    CHECK(c.picked[2] == squad::kNoTarget);
+  }
+
+  // 2. Сценарий прерывается по условию (I-17); аборт важнее шага.
+  {
+    squad::Scenario<> sc(Hash64Str("push-t1"));
+    CHECK(sc.Name() == Hash64Str("push-t1"));
+    CHECK(sc.AddStep(Hash64Str("gather")));
+    CHECK(sc.AddStep(Hash64Str("siege")));
+    CHECK(!sc.AddStep(0));
+    CHECK(sc.StepCount() == 2);
+    CHECK(!sc.Start(false));
+    CHECK(sc.State() == squad::RunState::Idle);
+    CHECK(sc.Start(true));
+    CHECK(sc.State() == squad::RunState::Running);
+    CHECK(sc.At() == 0 && sc.Step() == Hash64Str("gather"));
+    sc.Tick(false, false);
+    CHECK(sc.At() == 0 && sc.State() == squad::RunState::Running);
+    sc.Tick(true, false);
+    CHECK(sc.At() == 1 && sc.Step() == Hash64Str("siege"));
+    // Шаг готов и аборт одновременно — побеждает аборт.
+    sc.Tick(true, true);
+    CHECK(sc.State() == squad::RunState::Aborted);
+    sc.Reset();
+    CHECK(sc.State() == squad::RunState::Idle && sc.At() == 0);
+    CHECK(sc.Start(true));
+    sc.Tick(true, false);
+    sc.Tick(true, false);
+    CHECK(sc.State() == squad::RunState::Done);
+    CHECK(sc.Step() == 0);
+    // Вне Running тики — no-op (Done липкое без Reset).
+    sc.Tick(false, true);
+    CHECK(sc.State() == squad::RunState::Done);
+
+    squad::Scenario<> empty(Hash64Str("noop"));
+    CHECK(empty.Start(true));
+    CHECK(empty.State() == squad::RunState::Done);
+  }
+
+  // 3. Отклонение плана вызывает перепланирование (I-22).
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+    squad::PlanWatch w{}; // дефолт — Replan::OnDiverge
+    w.Expect(Handle{s.enemy_hero}, 100);
+    CHECK(!w.Diverged() && w.Replans() == 0);
+    CHECK(w.Observe(50, true) == squad::WatchStatus::Ok);
+    // Цель потеряна — расхождение и одно перепланирование.
+    CHECK(w.Observe(60, false) == squad::WatchStatus::Diverged);
+    CHECK(w.Diverged() && w.Replans() == 1);
+    // Битый handle — тоже расхождение (fail-closed, не «всё хорошо»).
+    w.ReplanNow(Handle{}, 200);
+    CHECK(!w.Diverged());
+    CHECK(w.Observe(150, true) == squad::WatchStatus::Diverged);
+    CHECK(w.Replans() == 2);
+    // Дедлайн прошёл при живой цели — расхождение по времени.
+    w.ReplanNow(Handle{s.enemy_creep}, 200);
+    CHECK(w.Observe(201, true) == squad::WatchStatus::Diverged);
+    CHECK(w.Replans() == 3);
+
+    // Never: флаг без счёта.
+    w.SetPolicy(squad::Replan::Never);
+    w.ReplanNow(Handle{s.enemy_creep}, 300);
+    CHECK(w.Observe(301, true) == squad::WatchStatus::Diverged);
+    CHECK(w.Replans() == 3);
+
+    // Repair: первая починка — re-arm на окно (+1), вторая подряд — Diverged.
+    w.SetPolicy(squad::Replan::Repair, 10);
+    w.ReplanNow(Handle{s.enemy_creep}, 400);
+    CHECK(w.Observe(401, true) == squad::WatchStatus::Ok);
+    CHECK(w.Replans() == 4);
+    CHECK(w.Observe(412, true) == squad::WatchStatus::Diverged);
+    CHECK(w.Replans() == 4);
+
+    // Periodic: плановое перепланирование каждые 10 тиков без расхождения.
+    squad::PlanWatch p{};
+    p.SetPolicy(squad::Replan::Periodic, 10);
+    p.Expect(Handle{s.enemy_hero}, 1000);
+    CHECK(p.Observe(0, true) == squad::WatchStatus::Ok);
+    CHECK(p.Observe(5, true) == squad::WatchStatus::Ok);
+    CHECK(p.Observe(10, true) == squad::WatchStatus::Ok);
+    CHECK(p.Replans() == 1);
+    CHECK(!p.Diverged());
+  }
+
+  std::printf("[Suite SAM-242] PASSED\n");
+  return true;
+}
+
 // SAM-241 [План v3][В6-10]: убеждения под туманом — Ghost<T>, намерения,
 // предсказанные таймеры. Только легальные входы (наблюдения из видимого),
 // скрытое состояние сервера не читается: где данных нет — честное
@@ -45320,6 +45463,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam244(host);
   ok = ok && RunSuiteSam229(host);
   ok = ok && RunSuiteSam241();
+  ok = ok && RunSuiteSam242(host);
   ok = ok && RunSuiteSam235();
   ok = ok && RunSuiteSam245();
   ok = ok && RunSuiteQ197(host, api);
