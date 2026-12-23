@@ -8,9 +8,14 @@
   python3 tools/f3n.py new <имя> --form <форма> --style <стиль>
   python3 tools/f3n.py build --dir <каталог> | --plugin <имя>
   python3 tools/f3n.py test --dir <каталог>
-  python3 tools/f3n.py pack <каталог> <пакет.f3p>
+  python3 tools/f3n.py pack <каталог> <пакет.f3p> [--sign-key ключ.json]
+  python3 tools/f3n.py keygen --key-id <id> --out <ключ.json>
+  python3 tools/f3n.py publish <пакет.f3p> --index <каталог.json> --location <url|файл>
+  python3 tools/f3n.py install <пакет.f3p> | --name <имя> --index <каталог.json>
+  python3 tools/f3n.py update <имя> --index <каталог.json>
+  python3 tools/f3n.py rollback <имя>
   python3 tools/f3n.py explain <КОД>
-  python3 tools/f3n.py doctor
+  python3 tools/f3n.py doctor [--pkg <пакет.f3p>] [--store <каталог>]
   python3 tools/f3n.py ps --input <снимок.json>
   python3 tools/f3n.py watch --src <obj> --dest <obj> [--once] [--run CMD --cycle-out FILE]
 
@@ -41,7 +46,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
+import f3n_catalog  # noqa: E402
 import f3n_explain  # noqa: E402
+import f3n_keys  # noqa: E402
 import f3n_ps  # noqa: E402
 import f3n_watch  # noqa: E402
 import f3p  # noqa: E402
@@ -927,12 +934,39 @@ _PACK_DIRS = ("meta", "rules", "tables", "locale", "assets")
 _PACK_FILES = (".f3n.manifest", "plugin.obj", "CHANGELOG.md")
 
 
+def _load_private_keys(files: list[str] | None) -> list[tuple[str, str]]:
+    """Приватные ключи для подписи: [(key_id, seed_hex)]."""
+    out: list[tuple[str, str]] = []
+    for f in files or []:
+        try:
+            key = f3n_keys.load_private(f)
+        except ValueError as e:
+            raise f3p.F3PError("F3P_05", f"bad signing key {f}: {e}")
+        out.append((key["key_id"], key["seed"]))
+    return out
+
+
+def _load_keyring(path: str | None) -> tuple[dict[str, str], list[str]]:
+    """Keyring-файл: (trusted_keys, revoked). Без файла — пустые."""
+    if not path:
+        return {}, []
+    try:
+        ring = f3n_keys.load_keyring(path)
+    except ValueError as e:
+        raise f3p.F3PError("F3P_02", f"keyring unreadable: {e}")
+    return ring["keys"], ring["revoked"]
+
+
 def cmd_pack(args: argparse.Namespace) -> int:
     src = Path(args.src)
     out = Path(args.out)
     if not (src / "plugin.obj").is_file():
         return _fail("F3N_USAGE", f"{src}/plugin.obj not found",
                      args.json, f"сначала f3n build --dir {src}")
+    try:
+        sign_with = _load_private_keys(args.sign_key)
+    except f3p.F3PError as e:
+        return _fail(e.code, e.text, args.json, "сгенерируйте ключ: f3n keygen --key-id ID --out key.json")
     try:
         with tempfile.TemporaryDirectory() as td:
             stage = Path(td)
@@ -944,7 +978,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
                 p = src / name
                 if p.is_dir():
                     shutil.copytree(p, stage / name)
-            f3p.pack(stage, out)
+            f3p.pack(stage, out, sign_with=sign_with or None)
     except f3p.F3PError as e:
         return _fail(e.code, e.text, args.json,
                      "исправьте пакет и повторите; права/манифест образа: f3n explain E1019")
@@ -953,11 +987,125 @@ def cmd_pack(args: argparse.Namespace) -> int:
     except f3p.F3PError as e:
         return _fail(e.code, f"packed but verify failed: {e.text}", args.json, "")
     trust = report.get("trust", "unsigned") if isinstance(report, dict) else "unsigned"
+    by = ", ".join((report.get("verified_signatures", []) or []) if isinstance(report, dict) else [])
+    if not by and sign_with:
+        by = ", ".join(k for k, _ in sign_with)
     if not args.json:
-        print(f"f3n pack: {out} ok (trust: {trust} — v1 без криптобэкенда, см. tools/f3p.py)")
+        if by:
+            print(f"f3n pack: {out} ok (подписан: {by}; без ключницы trust: {trust})")
+        else:
+            print(f"f3n pack: {out} ok (без подписи — только локальная установка с предупреждением)")
     else:
         _emit({"ok": True, "package": str(out), "trust": trust,
+               "signed_by": by,
                "report": report if isinstance(report, dict) else {}}, True)
+    return 0
+
+
+def _default_store() -> Path:
+    return Path.home() / ".f3n" / "plugins"
+
+
+def cmd_keygen(args: argparse.Namespace) -> int:
+    try:
+        kid = f3n_keys.check_key_id(args.key_id)
+    except ValueError as e:
+        return _fail("F3N_USAGE", str(e), args.json, "f3n keygen --key-id author-key --out key.json")
+    out = Path(args.out)
+    if out.exists():
+        return _fail("F3N_EXISTS", f"{out} already exists", args.json, "удалите файл или укажите другой --out")
+    key = f3n_keys.keygen(kid)
+    f3n_keys.write_private(out, key)
+    if not args.json:
+        print(f"f3n keygen: {kid} -> {out} (приватный ключ никому не показывайте)")
+    else:
+        _emit({"ok": True, "key_id": kid, "out": str(out), "public": key["public"]}, True)
+    return 0
+
+
+def cmd_publish(args: argparse.Namespace) -> int:
+    try:
+        ring, revoked = _load_keyring(args.keyring)
+    except f3p.F3PError as e:
+        return _fail(e.code, e.text, args.json, "")
+    try:
+        entry = f3n_catalog.make_entry(
+            args.pkg, ring, revoked, summary=args.summary or "",
+            author=args.author or "", location=args.location,
+            compat={"game": args.game or "", "sdk": args.sdk or ""})
+        f3n_catalog.publish_entry(args.index, entry)
+    except f3p.F3PError as e:
+        return _fail(e.code, e.text, args.json, "подпишите пакет: f3n pack --sign-key key.json")
+    if not args.json:
+        print(f"f3n publish: {entry['name']} {entry['version']} -> {args.index} (ключ {entry['key_id']})")
+    else:
+        _emit({"ok": True, "index": str(args.index), "entry": entry}, True)
+    return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    store = Path(args.store) if args.store else _default_store()
+    try:
+        ring, revoked = _load_keyring(args.keyring)
+    except f3p.F3PError as e:
+        return _fail(e.code, e.text, args.json, "")
+    try:
+        if args.name:
+            rep = f3n_catalog.install_from_catalog(
+                args.index, args.name, store, args.version, ring or None)
+        elif args.pkg:
+            rep = f3n_catalog.install_local(
+                args.pkg, store, trusted_keys=ring,
+                local_keys=tuple(ring), revoked=tuple(revoked),
+                allow_unsigned=args.allow_unsigned)
+        else:
+            return _fail("F3N_USAGE", "install needs PKG or --name",
+                         args.json, "f3n install pkg.f3p | f3n install --name demo --index catalog.json")
+    except f3p.F3PError as e:
+        hint = ("проверьте подпись/хеш; локальный без подписи — "
+                "только с --allow-unsigned") if e.code == "F3P_03" else ""
+        return _fail(e.code, e.text, args.json, hint)
+    card = rep.get("rights_card", "")
+    if not args.json:
+        print(card)
+        print(f"f3n install: {rep['name']} {rep['version']} -> {store} (доверие: {rep['trust']})")
+    else:
+        _emit({"ok": True, "name": rep["name"], "version": rep["version"],
+               "trust": rep["trust"], "rights_card": card}, True)
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    store = Path(args.store) if args.store else _default_store()
+    try:
+        ring, _ = _load_keyring(args.keyring)
+    except f3p.F3PError as e:
+        return _fail(e.code, e.text, args.json, "")
+    try:
+        rep = f3n_catalog.update_plugin(args.index, args.name, store, ring or None)
+    except f3p.F3PError as e:
+        return _fail(e.code, e.text, args.json, "")
+    card = rep.get("rights_card", "")
+    if not args.json:
+        print(card)
+        print(f"f3n update: {rep['name']} {rep.get('updated_from')} -> {rep['version']} (доверие: {rep['trust']})")
+    else:
+        _emit({"ok": True, "name": rep["name"], "version": rep["version"],
+               "updated_from": rep.get("updated_from"), "trust": rep["trust"],
+               "rights_card": card}, True)
+    return 0
+
+
+def cmd_rollback(args: argparse.Namespace) -> int:
+    store = Path(args.store) if args.store else _default_store()
+    try:
+        rep = f3n_catalog.rollback_plugin(store, args.name)
+    except f3p.F3PError as e:
+        return _fail(e.code, e.text, args.json, "")
+    if not args.json:
+        print(f"f3n rollback: {rep['name']} -> {rep['current']} (было {rep['previous']})")
+    else:
+        _emit({"ok": True, **rep}, True)
     return 0
 
 
@@ -1100,8 +1248,43 @@ def _doctor_checks() -> list[dict]:
     return checks
 
 
+def _sig_checks(args: argparse.Namespace) -> list[dict]:
+    """Проверки подписей для `f3n doctor --pkg/--store [--keyring]` (SAM-224)."""
+    pkgs = getattr(args, "pkg", None) or []
+    store = getattr(args, "store", None)
+    if not pkgs and not store:
+        return []
+    try:
+        ring, revoked = _load_keyring(getattr(args, "keyring", None))
+    except f3p.F3PError as e:
+        return [{"name": "sig-keyring", "ok": False, "detail": str(e),
+                 "fix": "проверьте --keyring файл (f3n keygen --key-id ID --out key.json)"}]
+    out: list[dict] = []
+
+    def _push(name: str, r: dict, sign_hint: str) -> None:
+        if r["ok"] and not r.get("warning"):
+            out.append({"name": name, "ok": True, "detail": r["detail"], "fix": ""})
+        elif r["ok"]:
+            out.append({"name": name, "ok": False, "optional": True,
+                        "detail": r["detail"], "fix": sign_hint})
+        else:
+            out.append({"name": name, "ok": False,
+                        "detail": r["detail"],
+                        "fix": "переустановите пакет из доверенного источника"})
+
+    for pkg in pkgs:
+        _push(f"sig:{pkg}",
+              f3n_catalog.check_package_file(pkg, ring, revoked),
+              "подпишите пакет: f3n pack --sign-key key.json")
+    if store:
+        for r in f3n_catalog.check_store(store, ring, revoked):
+            _push(f"store:{r.get('plugin', '?')}", r,
+                  "подпишите пакет: f3n pack --sign-key key.json")
+    return out
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
-    checks = _doctor_checks()
+    checks = _doctor_checks() + _sig_checks(args)
     bad = [c for c in checks if not c["ok"] and not c.get("optional")]
     warns = [c for c in checks if not c["ok"] and c.get("optional")]
     if args.json:
@@ -1225,7 +1408,10 @@ def _ns(**kw) -> argparse.Namespace:
             "dir": None, "plugin": None, "stub_ok": False, "src": None,
             "out": None, "input": None, "code": None, "all": False,
             "dest": None, "poll": 0.5, "once": False, "run": None,
-            "cycle_out": None}
+            "cycle_out": None, "sign_key": None, "key_id": None,
+            "keyring": None, "summary": "", "author": "", "location": None,
+            "index": None, "game": "", "sdk": "", "pkg": None, "name": None,
+            "version": None, "store": None, "allow_unsigned": False}
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -1356,6 +1542,54 @@ def self_test() -> int:
         cmd_new(_ns(name="bad", dir=baddir))
         (Path(baddir) / "plugin.cpp").write_text("void f() { throw 1; }\n", encoding="utf-8")
         check("build-preflight-throw", cmd_build(_ns(dir=baddir)) != 0)
+        # SAM-224: keygen -> pack(sign) -> publish -> install/update/rollback,
+        # doctor --pkg/--store; unsigned local warns, catalog unsigned refused.
+        key = str(Path(td) / "author.json")
+        check("keygen-ok", cmd_keygen(_ns(key_id="author-key", out=key)) == 0
+              and Path(key).is_file())
+        check("keygen-exists", cmd_keygen(_ns(key_id="author-key", out=key)) != 0)
+        check("keygen-bad-id", cmd_keygen(_ns(key_id="../x", out=key + "2")) != 0)
+        ring = str(Path(td) / "ring.json")
+        Path(ring).write_text(json.dumps(
+            {"keys": {"author-key": json.loads(Path(key).read_text(
+                encoding="utf-8"))["public"]}, "revoked": []}), encoding="utf-8")
+        spkg = str(Path(td) / "signed.f3p")
+        check("pack-sign",
+              cmd_pack(_ns(src=c, out=spkg, sign_key=[key])) == 0
+              and Path(spkg).is_file())
+        idx = str(Path(td) / "catalog.json")
+        check("publish-ok", cmd_publish(_ns(
+            pkg=spkg, index=idx, location=spkg, keyring=ring,
+            summary="demo", author="author-key")) == 0
+            and Path(idx).is_file())
+        check("publish-unsigned",
+              cmd_publish(_ns(pkg=pkg, index=idx, location=pkg,
+                              keyring=ring)) != 0)
+        store = str(Path(td) / "store")
+        check("install-catalog",
+              cmd_install(_ns(name="chain", index=idx, store=store)) == 0)
+        check("update-current",
+              cmd_update(_ns(name="chain", index=idx, store=store)) != 0)
+        check("rollback-none",
+              cmd_rollback(_ns(name="chain", store=store)) != 0)
+        ustore = str(Path(td) / "ustore")
+        check("install-local-unsigned-refused",
+              cmd_install(_ns(pkg=pkg, store=ustore)) != 0)
+        check("install-local-unsigned-consent",
+              cmd_install(_ns(pkg=pkg, store=ustore,
+                              allow_unsigned=True)) == 0)
+        checks = _doctor_checks() + _sig_checks(
+            _ns(pkg=[spkg], store=store, keyring=ring))
+        check("doctor-sig-shape",
+              all({"name", "ok", "detail", "fix"} <= set(x) for x in checks))
+        check("doctor-sig-pass",
+              all(x["ok"] or x.get("optional") for x in checks
+                  if x["name"].startswith(("sig:", "store:"))))
+        bad_checks = [x for x in _sig_checks(_ns(pkg=[pkg], keyring=ring))
+                      if x["name"].startswith("sig:")]
+        check("doctor-unsigned-warns",
+              len(bad_checks) == 1 and not bad_checks[0]["ok"]
+              and bad_checks[0].get("optional") is True)
 
     # explain renders every registry code (acceptance: page per code).
     reg = json.loads((REPO / "docs" / "errors" / "registry.json").read_text(encoding="utf-8"))
@@ -1588,6 +1822,48 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json(p)
     p.add_argument("src")
     p.add_argument("out")
+    p.add_argument("--sign-key", action="append", default=None,
+                   help="private key JSON for ed25519 signing (repeatable)")
+
+    p = sub.add_parser("keygen", help="generate an ed25519 signing key (U-27)")
+    _add_json(p)
+    p.add_argument("--key-id", required=True)
+    p.add_argument("--out", required=True)
+
+    p = sub.add_parser("publish", help="prepare a catalog index entry (U-27)")
+    _add_json(p)
+    p.add_argument("pkg")
+    p.add_argument("--index", required=True)
+    p.add_argument("--location", required=True,
+                   help="package url or index-relative file path")
+    p.add_argument("--keyring", default=None)
+    p.add_argument("--summary", default="")
+    p.add_argument("--author", default="")
+    p.add_argument("--game", default="")
+    p.add_argument("--sdk", default="")
+
+    p = sub.add_parser("install", help="install a plugin (local .f3p or catalog) (U-16)")
+    _add_json(p)
+    p.add_argument("pkg", nargs="?", default=None)
+    p.add_argument("--name", default=None)
+    p.add_argument("--index", default=None)
+    p.add_argument("--version", default=None)
+    p.add_argument("--store", default=None)
+    p.add_argument("--keyring", default=None)
+    p.add_argument("--allow-unsigned", action="store_true",
+                   help="explicit consent for an unsigned LOCAL package")
+
+    p = sub.add_parser("update", help="update a plugin from the catalog (U-21)")
+    _add_json(p)
+    p.add_argument("name")
+    p.add_argument("--index", default=None)
+    p.add_argument("--store", default=None)
+    p.add_argument("--keyring", default=None)
+
+    p = sub.add_parser("rollback", help="roll a plugin back to the previous version (U-21)")
+    _add_json(p)
+    p.add_argument("name")
+    p.add_argument("--store", default=None)
 
     p = sub.add_parser("explain", help="error-code page from the registry (U-05)")
     _add_json(p)
@@ -1596,6 +1872,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("doctor", help="environment diagnostics (U-14)")
     _add_json(p)
+    p.add_argument("--pkg", action="append", default=None,
+                   help="verify a .f3p file signature+hash (repeatable)")
+    p.add_argument("--store", default=None, help="re-verify an install store")
+    p.add_argument("--keyring", default=None)
 
     p = sub.add_parser("ps", help="plugin processes from a host snapshot (U-15)")
     _add_json(p)
@@ -1627,6 +1907,16 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_test(args)
     if args.cmd == "pack":
         return cmd_pack(args)
+    if args.cmd == "keygen":
+        return cmd_keygen(args)
+    if args.cmd == "publish":
+        return cmd_publish(args)
+    if args.cmd == "install":
+        return cmd_install(args)
+    if args.cmd == "update":
+        return cmd_update(args)
+    if args.cmd == "rollback":
+        return cmd_rollback(args)
     if args.cmd == "explain":
         if not args.code and not args.all:
             if args.json:
