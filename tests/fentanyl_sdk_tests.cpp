@@ -30426,8 +30426,10 @@ bool RunSuiteSam240() {
     static_assert(std::is_trivially_copyable_v<tree::Minimax>);
     CHECK(!tree::MctsBest(tree::Mcts{}).has);
     CHECK(!tree::MinimaxBest(tree::Minimax{}).has);
-    CHECK(!tree::MctsStep(tree::Mcts{}, 4u));
-    CHECK(!tree::MinimaxStep(tree::Minimax{}, 4u));
+    tree::Mcts empty_mcts{};
+    tree::Minimax empty_minimax{};
+    CHECK(!tree::MctsStep(empty_mcts, 4u));
+    CHECK(!tree::MinimaxStep(empty_minimax, 4u));
   }
 
   // 2. MCTS: известный оптимум — Cast (убивает), Move — нет.
