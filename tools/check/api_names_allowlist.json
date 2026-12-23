@@ -261,9 +261,7 @@
       "World::": 3,
       "Clocks::": 3,
       "FrameArena::": 1,
-      "OrderBuilder": 2,
-      "SubmitAsync": 2,
-      "(void)co_await": 2
+      "OrderBuilder": 2
     },
     "plugins/sam98_starter_typed.cpp": {
       "World::": 1
