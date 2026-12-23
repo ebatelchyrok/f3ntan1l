@@ -5,6 +5,7 @@
 #include "dota/automation.hpp"
 #include "dota/awareness.hpp"
 #include "dota/battlefield.hpp"
+#include "dota/belief.hpp"
 #include "dota/build.hpp"
 #include "dota/channel_state.hpp"
 #include "dota/clash.hpp"

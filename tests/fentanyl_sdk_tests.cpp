@@ -1,5 +1,6 @@
 #include <dota/ability_traits.hpp>
 #include <dota/ability_values.hpp>
+#include <dota/belief.hpp>
 #include <dota/bricks.hpp>
 #include <dota/generated/heroes/facets.gen.hpp>
 #include <dota/heroes/lion.hpp>
@@ -43842,6 +43843,191 @@ bool RunSuiteSam229(const HostBindings &host) {
   return true;
 }
 
+// SAM-241 [План v3][В6-10]: убеждения под туманом — Ghost<T>, намерения,
+// предсказанные таймеры. Только легальные входы (наблюдения из видимого),
+// скрытое состояние сервера не читается: где данных нет — честное
+// «неизвестно» (нулевое доверие, окно {-1,-1}, prior 0.5).
+// Фикстуры — записи синтетических треков: движение с постоянной скоростью,
+// моменты кастов/смертей/заборов; ошибка предсказания — в пределах радиуса.
+bool RunSuiteSam241() {
+  using namespace dota;
+  std::printf("[Suite SAM-241] beliefs / intents / predicted timers...\n");
+
+  // 1. Ghost<WorldPos>: трек видимый -> туман; ошибка в пределах радиуса.
+  {
+    belief::Ghost<WorldPos> g{};
+    CHECK(!g.Has());
+    CHECK(g.Predict(0.0f).Confidence() == 0.0f);
+    CHECK(g.Predict(0.0f).Model() == belief::kModelGhost);
+    CHECK(g.ChanceWithin(WorldPos{0.0f, 0.0f, 0.0f}, Distance{100.0f},
+                         0.0f) == 0.0f);
+    g.ObservePos(WorldPos{0.0f, 0.0f, 0.0f}, WorldVec{300.0f, 0.0f, 0.0f},
+                 0.0f, 1.0f);
+    CHECK(g.Has());
+    const auto e0 = g.Predict(0.0f);
+    CHECK_NEAR(e0.Raw().x, 0.0f, 1e-3f);
+    CHECK_NEAR(e0.Confidence(), 1.0f, 1e-5f);
+    // t=1: истина (300, 0); радиус = 150 + 550 * 1 = 700.
+    const auto e1 = g.Predict(1.0f);
+    CHECK_NEAR(e1.Raw().x, 300.0f, 1e-3f);
+    CHECK_NEAR(e1.Raw().y, 0.0f, 1e-3f);
+    CHECK_NEAR(g.Radius(1.0f).units, 700.0f, 1e-3f);
+    CHECK(e1.Confidence() < 1.0f && e1.Confidence() > 0.0f);
+    CHECK(Dist(e1.Raw(), WorldPos{300.0f, 0.0f, 0.0f}).units <=
+          g.Radius(1.0f).units);
+    // Радиус растёт, доверие падает с возрастом.
+    CHECK(g.Radius(2.0f).units > g.Radius(1.0f).units);
+    CHECK(g.Predict(2.0f).Confidence() < e1.Confidence());
+    // За горизонтом забывания (30 с) доверие 0, но значение retained.
+    CHECK(g.Predict(31.0f).Confidence() == 0.0f);
+    // Дрейф быстрее капа режется до капа (ошибка наблюдения, не телепорт).
+    g.ObservePos(WorldPos{0.0f, 0.0f, 0.0f}, WorldVec{1000.0f, 0.0f, 0.0f},
+                 0.0f, 1.0f);
+    CHECK_NEAR(g.Predict(1.0f).Raw().x, 550.0f, 1e-2f);
+    // Пере-наблюдение освежает: новая точка и направление.
+    g.ObservePos(WorldPos{600.0f, 0.0f, 0.0f}, WorldVec{0.0f, 300.0f, 0.0f},
+                 2.0f, 0.8f);
+    CHECK_NEAR(g.Predict(2.0f).Raw().x, 600.0f, 1e-3f);
+    CHECK_NEAR(g.Predict(3.0f).Raw().y, 300.0f, 1e-3f);
+    // P(в зоне): покрывающий круг — 1, далёкий — 0.
+    CHECK_NEAR(g.ChanceWithin(WorldPos{600.0f, 0.0f, 0.0f},
+                              Distance{2000.0f}, 2.0f),
+               1.0f, 1e-5f);
+    CHECK(g.ChanceWithin(WorldPos{5000.0f, 0.0f, 0.0f}, Distance{10.0f},
+                         2.0f) == 0.0f);
+    // Sample детерминирована сидом и лежит в диске.
+    fn::Pcg32 ra{7u, 1u}, rb{7u, 1u};
+    const WorldPos s1 = g.Sample(ra, 3.0f);
+    CHECK(s1 == g.Sample(rb, 3.0f));
+    CHECK(Dist(s1, g.Predict(3.0f).Raw()).units <=
+          g.Radius(3.0f).units + 1e-3f);
+    g.Clear();
+    CHECK(!g.Has());
+  }
+
+  // 2. Ghost-скаляры: удержание значения, расходящееся окно, выборка в нём.
+  {
+    belief::Ghost<float> gold{};
+    CHECK(!gold.Has());
+    gold.Observe(1000.0f, 10.0f, 1.0f);
+    CHECK_NEAR(gold.Predict(10.0f).Confidence(), 1.0f, 1e-5f);
+    CHECK(gold.Predict(15.0f).Confidence() < 1.0f);
+    const auto w0 = belief::GhostInterval(gold, 10.0f, 50.0f, 10.0f);
+    CHECK(w0.lo == 950.0f && w0.hi == 1050.0f);
+    const auto w1 = belief::GhostInterval(gold, 15.0f, 50.0f, 10.0f);
+    CHECK((w1.hi - w1.lo) > (w0.hi - w0.lo));
+    fn::Pcg32 rng{3u, 1u};
+    const float s = belief::GhostSample(gold, rng, 12.0f, 50.0f, 10.0f);
+    CHECK(s >= 930.0f && s <= 1070.0f);
+    belief::Ghost<Duration> cd{};
+    cd.Observe(Duration{8.0f}, 0.0f, 1.0f);
+    CHECK(cd.Predict(0.0f).Raw().seconds == 8.0f);
+    const auto wd = belief::GhostInterval(cd, 2.0f, Duration{1.0f},
+                                          Duration{0.5f});
+    CHECK(wd.lo.seconds == 6.0f && wd.hi.seconds == 10.0f);
+    belief::Ghost<float> empty{};
+    const auto we = belief::GhostInterval(empty, 5.0f, 1.0f, 1.0f);
+    CHECK(we.lo == 0.0f && we.hi == 0.0f);
+  }
+
+  // 3. Намерения: явные правила без ML; слабые улики — Unknown.
+  {
+    belief::IntentFeatures gank{};
+    gank.missing_sec = 15.0f;
+    gank.dist_to_ally = 800.0f;
+    gank.approach = 0.8f;
+    gank.has_initiation = true;
+    gank.night = true;
+    gank.game_min = 22.0f;
+    gank.allies_near = 0;
+    const belief::IntentScores gs = belief::ScoreIntents(gank);
+    float total = 0.0f;
+    for (size_t i = 0; i < belief::kIntentCount; ++i)
+      total += gs.p[i];
+    CHECK_NEAR(total, 1.0f, 1e-5f);
+    CHECK(belief::BestIntent(gs) == belief::Intent::Gank);
+    CHECK(gs[belief::Intent::Gank] > 0.35f);
+
+    belief::IntentFeatures farm{};
+    farm.missing_sec = 0.5f;
+    farm.dist_to_ally = 5500.0f;
+    farm.approach = 0.0f;
+    farm.night = false;
+    farm.game_min = 4.0f;
+    farm.allies_near = 1;
+    CHECK(belief::BestIntent(belief::ScoreIntents(farm)) ==
+          belief::Intent::Farm);
+
+    // Середина признаков: ни одно правило не перебивает базу Unknown.
+    belief::IntentFeatures mid{};
+    mid.missing_sec = 10.0f;
+    mid.dist_to_ally = 3000.0f;
+    mid.approach = 0.0f;
+    mid.game_min = 10.0f;
+    mid.allies_near = 2;
+    CHECK(belief::BestIntent(belief::ScoreIntents(mid)) ==
+          belief::Intent::Unknown);
+
+    // Фильтр: повторные ганк-наблюдения держат Gank с отрывом.
+    belief::IntentFilter flt{};
+    CHECK(!flt.Has());
+    CHECK(flt.Best() == belief::Intent::Unknown);
+    flt.Update(gs, 0.5f);
+    flt.Update(gs, 0.5f);
+    CHECK(flt.Has());
+    CHECK(flt.Best() == belief::Intent::Gank);
+    CHECK(flt.Margin() > 0.0f);
+    CHECK(flt.Scores()[belief::Intent::Gank] > 0.35f);
+    flt.Clear();
+    CHECK(!flt.Has());
+    CHECK(flt.Best() == belief::Intent::Unknown);
+  }
+
+  // 4. Таймеры: видели событие — точный отсчёт; не видели — неизвестно.
+  {
+    belief::CooldownBelief cd{};
+    CHECK(!cd.Has());
+    CHECK(cd.Predict(100.0f).ready_prob == belief::kUnseenReadyPrior);
+    CHECK(cd.Predict(100.0f).remaining.Raw().seconds == -1.0f);
+    CHECK(cd.Predict(100.0f).remaining.Confidence() == 0.0f);
+    cd.ObserveCast(10.0f, Duration{20.0f});
+    CHECK(cd.Has());
+    const belief::PredictedTimer p25 = cd.Predict(25.0f);
+    CHECK_NEAR(p25.remaining.Raw().seconds, 5.0f, 1e-4f);
+    CHECK_NEAR(p25.remaining.Confidence(), 1.0f, 1e-5f);
+    CHECK(p25.lo.seconds == 5.0f && p25.hi.seconds == 5.0f);
+    CHECK(p25.ready_prob == 0.0f);
+    const belief::PredictedTimer p31 = cd.Predict(31.0f);
+    CHECK(p31.remaining.Raw().seconds == 0.0f && p31.ready_prob == 1.0f);
+
+    belief::RespawnBelief rs{};
+    CHECK(!rs.Has());
+    rs.ObserveDeath(100.0f, Duration{30.0f});
+    CHECK_NEAR(rs.Predict(110.0f).remaining.Raw().seconds, 20.0f, 1e-4f);
+    CHECK(rs.Predict(110.0f).ready_prob == 0.0f);
+    CHECK(rs.Predict(135.0f).ready_prob == 1.0f);
+    CHECK(rs.Predict(135.0f).remaining.Raw().seconds == 0.0f);
+
+    belief::EventTimer rune{};
+    CHECK(!rune.Has());
+    CHECK(rune.Predict(0.0f).ready_prob == belief::kUnseenReadyPrior);
+    rune.SetPeriod(Duration{120.0f});
+    rune.ObserveEvent(100.0f);
+    CHECK(rune.Has());
+    CHECK_NEAR(rune.Predict(150.0f).remaining.Raw().seconds, 70.0f, 1e-4f);
+    CHECK(rune.Predict(150.0f).ready_prob == 0.0f);
+    CHECK(rune.Predict(230.0f).ready_prob == 1.0f);
+    // Период неизвестен — честное «неизвестно» даже с наблюдением.
+    belief::EventTimer nop{};
+    nop.ObserveEvent(10.0f);
+    CHECK(nop.Predict(20.0f).remaining.Confidence() == 0.0f);
+    CHECK(nop.Predict(20.0f).ready_prob == belief::kUnseenReadyPrior);
+  }
+
+  std::printf("[Suite SAM-241] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -44057,6 +44243,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam238(host);
   ok = ok && RunSuiteSam244(host);
   ok = ok && RunSuiteSam229(host);
+  ok = ok && RunSuiteSam241();
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
   ok = ok && RunSuiteSam202(host, api);
