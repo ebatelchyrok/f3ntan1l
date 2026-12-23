@@ -12,6 +12,10 @@
 
 #include <dota/omni.hpp>
 
+#include <fn/bt.hpp>
+#include <fn/chart.hpp>
+#include <fn/type_hash.hpp>
+
 using namespace dota;
 
 namespace {
