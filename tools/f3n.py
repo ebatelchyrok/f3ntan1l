@@ -110,6 +110,13 @@ def _strip_code(text: str, keep_strings: bool = False) -> str:
                 blank(i, min(j + 1, n))
             i = min(j + 1, n)
         elif c == "'":
+            # C++ digit separator (0x0011'0000u): a quote with a word char
+            # on both sides is not a literal, keep it as code.
+            prev = text[i - 1] if i > 0 else ""
+            nxt = text[i + 1] if i + 1 < n else ""
+            if (prev.isalnum() or prev == "_") and (nxt.isalnum() or nxt == "_"):
+                i += 1
+                continue
             j = i + 1
             while j < n and text[j] != "'":
                 j += 2 if text[j] == "\\" else 1
@@ -141,13 +148,246 @@ _STR_CALL = (
 
 
 # SAM-222 (plan_v3 U-13): каждый пример из документации — тест.
-# Проверяются только канонические запреты AGENTS.md §2/§3 (те же паттерны,
-# что _preflight для плагинов) и баланс скобок: сниппеты — фрагменты,
-# а не полные TU, поэтому полного compile нет. Полная компилируемость
-# покрыта сборкой plugins/*.cpp в CI (build-test): cookbook-эталоны —
-# это те же sam63_* плагины.
-DOCS_EXAMPLE_FILES = ("docs/cookbook.md", "docs/plugin-authoring.md",
-                      "docs/paradigms.md")
+# Баланс скобок и запреты AGENTS.md §2/§3 (те же паттерны, что _preflight
+# для плагинов) гоняются по всем пользовательским docs/*.md с cpp-блоками;
+# docs/errors/*.md намеренно показывают нарушения и не гейтуются.
+# Файлы из DOCS_SEMANTIC_FILES — рабочие примеры (не псевдокод): каждое
+# вызываемое/квалифицированное имя и каждый тип резолвятся против символов
+# реального SDK (см. _check_names). Сниппеты — фрагменты, поэтому голые
+# идентификаторы (me/pos/snap — контекст автора) не проверяются; остальное
+# (неизвестный вызов, неизвестный тип, строка в число) роняет гейт так же,
+# как несобирающийся пример. Полные TU плагинов собирает build-test в CI.
+DOCS_EXAMPLE_FILES = (
+    "docs/SDK-DESIGN-RU.md", "docs/codegen_v4.md", "docs/cookbook.md",
+    "docs/core-objects.md", "docs/dx_quickstart.md", "docs/fn_runtime.md",
+    "docs/migration_live.md", "docs/paradigms.md", "docs/plan_v3.md",
+    "docs/plugin-authoring.md", "docs/sdk_ideal_gap.md",
+    "docs/sdk_improvement_plan.md", "docs/sdk_native_api_design.md",
+    "docs/sdk_v4_runtime_and_dx.md", "docs/systems_graph.md",
+    "docs/value_kinds.md",
+)
+# Рабочие примеры: имена обязаны резолвиться (подмножество списка выше).
+DOCS_SEMANTIC_FILES = ("docs/cookbook.md", "docs/plugin-authoring.md",
+                       "docs/paradigms.md", "docs/dx_quickstart.md")
+
+# Слова, не являющиеся именами для _check_names.
+_NAME_KEYWORDS = frozenset({
+    "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor",
+    "bool", "break", "case", "catch", "char", "char8_t", "char16_t",
+    "char32_t", "class", "compl", "concept", "const", "consteval",
+    "constexpr", "constinit", "const_cast", "continue", "co_await",
+    "co_return", "co_yield", "decltype", "default", "delete", "do",
+    "double", "dynamic_cast", "else", "enum", "explicit", "export",
+    "extern", "false", "float", "for", "friend", "goto", "if", "inline",
+    "int", "long", "mutable", "namespace", "new", "noexcept", "not",
+    "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected",
+    "public", "register", "reinterpret_cast", "requires", "return",
+    "short", "signed", "sizeof", "static", "static_assert", "static_cast",
+    "struct", "switch", "template", "this", "thread_local", "throw",
+    "true", "try", "typedef", "typeid", "typename", "union", "unsigned",
+    "using", "virtual", "void", "volatile", "wchar_t", "while", "xor",
+    "xor_eq", "size_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t",
+    "int8_t", "int16_t", "int32_t", "int64_t", "uintptr_t", "intptr_t",
+})
+# Фундаментальные типы для позиции типа в объявлении.
+_NAME_FUND = frozenset({
+    "void", "bool", "char", "int", "float", "double", "auto",
+    "size_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t",
+    "int8_t", "int16_t", "int32_t", "int64_t", "uintptr_t", "intptr_t",
+})
+
+_NAME_QUAL_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_]\w*(?:::\w+)+)")
+_NAME_CALL_RE = re.compile(r"(?<![A-Za-z0-9_:.>])([A-Za-z_]\w*)\s*\(")
+_NAME_VAR_RE = re.compile(
+    r"(?:^|[;{}(),=])\s*(?:(?:const|constexpr|static|inline|thread_local|"
+    r"unsigned|signed|long|short)\s+)*"
+    r"((?:[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*))"
+    r"((?:\s+[*&]*\s*)|(?:\s*[*&]+\s*))"
+    r"([A-Za-z_]\w*)\s*(?=[=;,){}\[])")
+_NAME_FUNC_PREFIX_RE = re.compile(
+    r"(^|[\s,;{}])((?:const\s+)?(?:unsigned\s+)?[\w:]+\s*[*&]*\s*)$")
+
+
+def _sdk_names():
+    """Словарь имён SDK для проверки примеров (существование, не сигнатуры).
+
+    quals — полные пути функций из api_docs.collect (+ все хвостовые
+    суффиксы: `dx::InGame` резолвится как хвост `dota::dx::InGame`);
+    types/types_ns — классы/структуры/enum/алиасы с неймспейсами;
+    остальное — все идентификаторы заголовков sdk/include + host/include
+    (включая generated/ и detail/: примеры вправе их использовать).
+    """
+    import api_docs as _ad
+    quals, qsuffix = set(), set()
+    for _rel, funcs in _ad.collect().items():
+        for _f in funcs:
+            quals.add(_f["qual"])
+            _segs = _f["qual"].split("::")
+            for _k in range(len(_segs)):
+                qsuffix.add("::".join(_segs[_k:]))
+    types, types_ns, macros, idents = set(), set(), set(), set()
+    for base in (REPO / "sdk" / "include", REPO / "host" / "include"):
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob("*.hpp")):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            noc = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+            ns_stack, depth = [], 0
+            for raw in noc.split("\n"):
+                code = raw.split("//", 1)[0]
+                if not code.strip() or code.strip().startswith("#"):
+                    continue
+                mns = re.match(r"^\s*namespace\s+([\w:]*)\s*\{", code)
+                if mns and "operator" not in code:
+                    for seg in mns.group(1).split("::"):
+                        if seg:
+                            ns_stack.append((seg, depth))
+                else:
+                    for m in re.finditer(
+                            r"(?:class|struct|enum(?:\s+class|\s+struct)?|"
+                            r"union)\s+(\w+)", code):
+                        if code.lstrip().startswith(("template", "friend")):
+                            continue
+                        types.add(m.group(1))
+                        types_ns.add("::".join(
+                            [n for n, _ in ns_stack] + [m.group(1)]))
+                    for m in re.finditer(r"using\s+(\w+)\s*=", code):
+                        types.add(m.group(1))
+                        types_ns.add("::".join(
+                            [n for n, _ in ns_stack] + [m.group(1)]))
+                depth += code.count("{") - code.count("}")
+                while ns_stack and ns_stack[-1][1] >= depth:
+                    ns_stack.pop()
+            for m in re.finditer(r"^\s*#\s*define\s+(\w+)", noc, re.M):
+                macros.add(m.group(1))
+            for m in re.finditer(r"[A-Za-z_]\w*", _strip_code(noc)):
+                if m.group(0) not in _NAME_KEYWORDS:
+                    idents.add(m.group(0))
+    return {"quals": quals, "qsuffix": qsuffix, "types": types,
+            "types_ns": types_ns, "macros": macros, "idents": idents,
+            "bare_fns": {q.split("::")[-1] for q in quals}}
+
+
+def _check_names(code, label, idx):
+    """Неизвестные вызовы/имена/типы в примере (пусто = резолвится)."""
+    quals, qsuffix = idx["quals"], idx["qsuffix"]
+    types, types_ns = idx["types"], idx["types_ns"]
+    macros, idents = idx["macros"], idx["idents"]
+    bare_fns = idx["bare_fns"]
+    findings = []
+    stripped = _strip_code(code, keep_strings=False)
+    lines = ["" if ln.lstrip().startswith("#") else ln
+             for ln in stripped.splitlines()]
+    text = "\n".join(lines)
+    # Обращения к членам (me.Foo, plan->wait, .prio = ...) — не проверки.
+    text = re.sub(r"(?<=[A-Za-z0-9_)\]\}'])\s*\.\s*[A-Za-z_]\w*", ".", text)
+    text = re.sub(r"->\s*[A-Za-z_]\w*", "->", text)
+    local_types = set(re.findall(
+        r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
+        r"union)\s+(\w+)", text))
+    local_types.update(re.findall(r"(?:^|[\s;{}])using\s+(\w+)\s*=", text))
+    declared = set()
+    for m in re.finditer(r"for\s*\([^;:]*?([A-Za-z_]\w*)\s*:", text):
+        declared.add(m.group(1))
+    for m in re.finditer(r"\[[^\]]*\]\s*\(([^()]*)\)", text):
+        for p in m.group(1).split(","):
+            mm = re.search(r"([A-Za-z_]\w*)\s*$", p.strip())
+            if mm and mm.group(1) not in _NAME_KEYWORDS:
+                declared.add(mm.group(1))
+    for m in re.finditer(r"template\s*<([^;{}]*?)>", text):
+        for p in m.group(1).split(","):
+            mm = re.search(r"([A-Za-z_]\w*)\s*(\.\.\.)?\s*$", p.strip())
+            if mm and mm.group(1) not in _NAME_KEYWORDS:
+                declared.add(mm.group(1))
+    for m in _NAME_VAR_RE.finditer(text):
+        typ, sep, nm = m.group(1), m.group(2), m.group(3)
+        if nm in _NAME_KEYWORDS:
+            continue
+        segs = typ.split("::")
+        if segs[0] in _NAME_KEYWORDS:
+            continue  # `return foo;`, `mutable`, ... — не объявление
+        if re.match(r"\s*\(", text[m.end(1):]):
+            continue  # `Foo(bar)` — вызов, типовая позиция мнимая
+        unknown = [s for s in segs if s not in _NAME_FUND
+                   and s not in types and s not in local_types
+                   and s not in idents and s not in _NAME_KEYWORDS]
+        if unknown:
+            findings.append(f"{label}: unknown type `{typ}`")
+            continue
+        declared.add(nm)
+    for m in _NAME_CALL_RE.finditer(text):
+        name = m.group(1)
+        if name in _NAME_KEYWORDS or name in declared or name in macros:
+            continue
+        j, depth, k = m.end(), 1, m.end()
+        while k < len(text) and depth:
+            if text[k] == "(":
+                depth += 1
+            elif text[k] == ")":
+                depth -= 1
+            k += 1
+        rest = text[k:k + 16].lstrip()
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        pm = _NAME_FUNC_PREFIX_RE.search(text[line_start:m.start()])
+        if pm:
+            toks = [x for x in pm.group(2).replace("*", " ").replace(
+                "&", " ").split() if x not in (
+                    "const", "constexpr", "static", "inline", "virtual",
+                    "explicit", "friend", "unsigned", "signed", "long",
+                    "short")]
+            if toks and (toks[0] in _NAME_FUND or toks[0] in types
+                         or toks[0] in local_types or "::" in toks[0]):
+                declared.add(name)  # `Type name(` — объявление
+                continue
+        head = text[k:k + 64].split(";", 1)[0]
+        if "{" in head or rest.startswith(":"):
+            declared.add(name)  # определение (в т.ч. `) noexcept {`)
+            continue
+        if name not in idents:
+            findings.append(f"{label}: unknown call `{name}`")
+    for m in _NAME_QUAL_RE.finditer(text):
+        chain = m.group(1)
+        if chain in quals or chain in qsuffix:
+            continue
+        segs = chain.split("::")
+        if segs[0] in declared or segs[0] in local_types:
+            continue  # область видимости сниппета
+        for k in range(1, len(segs) + 1):
+            pre = "::".join(segs[:k])
+            if k > 1 and (pre in quals or pre in qsuffix):
+                break  # ведущий путь — функция/квалифайр
+            if any(t == pre or t.endswith("::" + pre) for t in types_ns):
+                break  # ведущий путь — тип (`ItemId::Blink`, `ns::Type::X`)
+        else:
+            if segs[-1] in bare_fns and all(
+                    s in types or s in macros or s in idents
+                    or s in _NAME_KEYWORDS for s in segs):
+                continue  # известная функция (неймспейс мог съехать в парсере)
+            if segs[-1] in types:
+                if any(t == chain or t.endswith("::" + chain)
+                       for t in types_ns):
+                    continue  # короткая форма под `using namespace dota`
+                owned = [t for t in types_ns
+                         if t.split("::")[-1] == segs[-1]]
+                if owned:
+                    findings.append(
+                        f"{label}: unknown name `{chain}` "
+                        f"(did you mean `{sorted(owned)[0]}`?)")
+                    continue
+            if all(s in types or s in macros or s in idents
+                   or s in _NAME_KEYWORDS for s in segs):
+                continue
+            bad = [s for s in segs if s not in types and s not in macros
+                   and s not in idents and s not in _NAME_KEYWORDS][0]
+            findings.append(f"{label}: unknown name `{chain}` (no `{bad}`)")
+    for m in re.finditer(
+            r"\b(u?int\d*_t|int|float|double|bool|char|size_t)\s+\w+"
+            r"\s*[{=]\s*\"", code):
+        findings.append(f"{label}: string literal into `{m.group(1)}`")
+    return findings
 
 
 def _lint_text(text: str, label: str, base: int = 0) -> list[str]:
@@ -203,9 +443,23 @@ def _check_docs_dir(root: Path) -> list[str]:
     findings: list[str] = []
     blocks, missing = _docs_examples(root)
     findings.extend(missing)
+    by_file: dict[str, list[tuple[int, str]]] = {}
     for rel, first, code in blocks:
         findings.extend(_check_balance(code, rel, first - 1))
         findings.extend(_lint_text(code, rel, first - 1))
+        by_file.setdefault(rel, []).append((first, code))
+    idx = None
+    for rel in DOCS_SEMANTIC_FILES:
+        if rel not in by_file:
+            continue
+        if idx is None:
+            try:
+                idx = _sdk_names()
+            except Exception as e:  # noqa: BLE001 — fail closed, not traceback
+                findings.append(f"docs: SDK name index unreadable ({e})")
+                break
+        for first, code in by_file[rel]:
+            findings.extend(_check_names(code, f"{rel}:{first}", idx))
     return findings
 
 
@@ -220,7 +474,7 @@ def cmd_docs(args: argparse.Namespace) -> int:
         for name in _ad.check_fresh(_ad.collect()):
             findings.append(f"docs/api/{name}: stale, "
                             "run python tools/api_docs.py --gen")
-    except (ImportError, OSError) as e:
+    except Exception as e:  # noqa: BLE001 — битый IR/JSON тоже находка
         findings.append(f"docs/api: freshness unreadable ({e})")
     if findings:
         if as_json:
@@ -1645,7 +1899,27 @@ def self_test() -> int:
             'bad\n```cpp\nauto x = GetItem("blink");\n```\n',
             encoding="utf-8")
         check("docs-strcall", _check_docs_dir(droo) != [])
-        (droo / "docs" / "cookbook.md").unlink()
+        # Semantic probes go to a semantic file (cookbook): an unknown
+        # call, an unknown type and a string-into-number all fail, while a
+        # snippet over real SDK names passes (no false positives).
+        sem = droo / "docs" / "cookbook.md"
+        sem.write_text(
+            "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
+            encoding="utf-8")
+        check("docs-unknown-call", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nUndefinedTypeNoSuchThing v;\n```\n",
+            encoding="utf-8")
+        check("docs-unknown-type", _check_docs_dir(droo) != [])
+        sem.write_text(
+            'bad\n```cpp\nint y = "hello";\n```\n', encoding="utf-8")
+        check("docs-string-number", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "ok\n```cpp\nfor (CNPC c : World::LaneCreeps()) { (void)c; }\n```\n",
+            encoding="utf-8")
+        check("docs-resolve-ok", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        sem.unlink()
         check("docs-missing", _check_docs_dir(droo) != [])
     # real tree: examples canonical (pages freshness is api_docs' gate;
     # here only examples, so a stale page never fails this probe).

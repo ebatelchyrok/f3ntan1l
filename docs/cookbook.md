@@ -148,7 +148,7 @@ void Tick(CHero me) {
   // WardSpot — эвристика без ABI-базы вард-спотов (UNVERIFIED):
   // кольцо сэмплов вокруг zone, фильтр IsTraversable + HasLineOfSight.
   if (auto spot = map_aware::WardSpot(me.Pos().ValueOr(Vector{}), false)) {
-    if (auto ward = me.Item<items::ObserverWard>()) {
+    if (auto ward = me.Item(ItemId::ObserverWard)) {
       if (ward->CanCastAt(*spot))
         script::CastAtIfReady(*ward, *spot);
     }
@@ -218,13 +218,13 @@ void OnDraw() {
 ```cpp
 void OnGameEventEx(const events::GameEventView &v) {
   switch (v.Id()) {
-  case events::GameEventId::DotaPlayerKill: {
+  case game_events::GameEventId::DotaPlayerKill: {
     auto kill = v.As<events::payload::DotaPlayerKill::View>();
     if (auto victim = kill.VictimUserid())
       Log::Info("kill detected");
     break;
   }
-  case events::GameEventId::DotaRunePickup: {
+  case game_events::GameEventId::DotaRunePickup: {
     auto rune = v.As<events::payload::DotaRunePickup::View>();
     if (auto runeHash = rune.Rune())
       Log::Info("rune picked");
@@ -378,7 +378,7 @@ just codegen-rs-check
 
 1. `script::Playing()` + `script::Me()` — гейт матча и локальный герой.
 2. `World::Heroes().EnemiesOf(me).Alive().NotDormant()` — выбор цели.
-3. `script::CastIfReady(*me.Item<items::Sheepstick>(), target)` — каст без
+3. `script::CastIfReady(*me.Item(ItemId::Sheepstick), target)` — каст без
    обречённых приказов: `false` вместо приказа, который не исполнится.
 4. `combo::PlanCombo` / `combo::CommitCombo` — жадный typed-план до 8 шагов,
    Linken-pop обрабатывает `Commit`.
@@ -441,7 +441,7 @@ public:
 
 `CAbility::CanCast(caster, target)` возвращает
 `fn::Result<bool, CastError>` с типизированной причиной отказа.
-Типизированные обёртки (`CTargetedUnitAbility`, `items::Sheepstick`, ...)
+Типизированные обёртки (`CTargetedUnitAbility`, `ItemOf<ItemId::Sheepstick>`, ...)
 дают bool-проверку на месте: `CanCastOn(target)` / `CanCastAt(pos)`.
 Лукап: `Item<T>()` возвращает `fn::Option<T>`,
 `FindAbility()` — `fn::Option<CAbility>`, `GetAbility<T>()` — обёртку
@@ -454,7 +454,7 @@ public:
 
 void TryHex(CHero me, CNPC target) {
   // 1. Предмет может отсутствовать: пустой Option — норма, не ошибка.
-  auto hex = me.Item<items::Sheepstick>();
+  auto hex = me.Item(ItemId::Sheepstick);
   if (!hex.HasValue())
     return;
   // 2. Готовность — bool-вердикт: дальность, живость цели, мана, кулдаун.
@@ -466,7 +466,7 @@ void TryHex(CHero me, CNPC target) {
 
 void TryHexVerbose(CHero me, CNPC target) {
   // Тот же путь, но с типизированной причиной отказа.
-  auto hex = me.Item<items::Sheepstick>();
+  auto hex = me.Item(ItemId::Sheepstick);
   if (!hex.HasValue())
     return;
   fn::Result<bool, CastError> can =
@@ -597,6 +597,10 @@ struct PushState {
   fn::Channel<uint32_t, 8> decisions_; // член плагина: живёт дольше задач
 };
 
+// Скоринг и выдача — код автора (объявления ради компилируемости примера).
+float EvalLane(uint32_t i);       // только чтение мира, без кастов
+void CastPush(uint32_t decision); // ордера — только на игровом потоке
+
 // Воркер: тяжёлый скоринг без доступа к кастам.
 void ScoreThunk(void* ctx) noexcept {
   auto* st = static_cast<PushState*>(ctx);
@@ -676,6 +680,7 @@ void Tick(CHero me, CNPC target) {
 
 ```cpp
 // using namespace dota;
+void TryHex(CHero me, CNPC target); // определено в §13 выше
 
 class Hunter {
   targeting::TargetLock lock_{};
@@ -739,7 +744,7 @@ Task<void> WatchStun(CNPC foe) {
 // 3. Каст как awaitable: приказ уходит на следующем тике, co_await ждёт
 // фазу/КД и возвращает типизированную причину отказа.
 Task<void> HexCast(CHero me, CNPC foe) {
-  auto hex = me.Item<items::Sheepstick>();
+  auto hex = me.Item(ItemId::Sheepstick);
   if (!hex.HasValue())
     co_return;
   fn::Result<bool, CastError> r = co_await hex->RawAbility().CastVerified(foe);

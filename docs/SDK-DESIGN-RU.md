@@ -165,6 +165,7 @@ if (call) {
     Distance r = call->Specials().Radius(call->Level());
     if (me.DistanceTo(enemy) <= r) call->CastNoTarget();
 }
+}
 ```
 
 Тип спешла выводится из IR: KV-значение + семантический тег (`radius/area → Distance`, `duration/stun_time → Seconds`, `damage → Damage`, `bonus_speed → Speed`, `*_percent → Percent`, без тега — `float`/`int32_t` по KV-типу). Теги — часть IR и пополняются данными, не кодом SDK. Строковый `GetLevelSpecialValueFor(name)` уходит в `detail::` (§4). Тот же шаблон — для талантов, нейтральных предметов, facet-параметров и Aghanim-модификаций спешлов: модифицированное значение — тот же аксессор, уровень/флаги — параметры, а не отдельные строки.
